@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Domain.Interfaces;
@@ -25,7 +25,8 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -41,7 +42,8 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("facility") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -57,9 +59,16 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
 
         if (entity.RowVersion is not null && entity.RowVersion.Length > 0)
         {
-            if (request.RowVersion is null || request.RowVersion.Length == 0 || !entity.RowVersion.SequenceEqual(request.RowVersion))
+            if (
+                request.RowVersion is null
+                || request.RowVersion.Length == 0
+                || !entity.RowVersion.SequenceEqual(request.RowVersion)
+            )
             {
-                return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
+                return Error.Conflict(
+                    ErrorCodes.ConcurrencyConflict,
+                    _l["venue.concurrencyConflict"]
+                );
             }
             _unitOfWork.SetOriginalRowVersion(entity, request.RowVersion);
         }

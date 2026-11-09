@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -47,7 +47,11 @@ public sealed class RequestPasswordResetCommandHandler
         }
 
         // Check rate limiting
-        var canSend = await _otpService.CanSendOtpAsync(request.Email, OtpPurpose.PasswordReset, ct);
+        var canSend = await _otpService.CanSendOtpAsync(
+            request.Email,
+            OtpPurpose.PasswordReset,
+            ct
+        );
 
         if (!canSend.CanSend)
         {
@@ -66,16 +70,18 @@ public sealed class RequestPasswordResetCommandHandler
 
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                request.Email,
-                "PasswordReset",
-                new Dictionary<string, string>
-                {
-                    { "Code", code },
-                    { "UserName", user.FirstName ?? user.Username },
-                },
-                ct
-            );
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    request.Email,
+                    "PasswordReset",
+                    new Dictionary<string, string>
+                    {
+                        { "Code", code },
+                        { "UserName", user.FirstName ?? user.Username },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {

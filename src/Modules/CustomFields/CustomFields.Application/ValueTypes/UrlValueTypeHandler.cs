@@ -49,12 +49,14 @@ public sealed class UrlValueTypeHandler : IValueTypeHandler
     /// structural-constraint family; badge variants are not required to be
     /// unique.
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.url",
-        BadgeVariant: "secondary",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "url");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.url",
+            BadgeVariant: "secondary",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "url"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -106,15 +108,22 @@ public sealed class UrlValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                _l["customFields.values.urlTooLong",
-                    new { key = definition.Key, max = MaxUrlLength }]);
+                _l[
+                    "customFields.values.urlTooLong",
+                    new { key = definition.Key, max = MaxUrlLength }
+                ]
+            );
         }
 
-        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || !AllowedSchemes.Contains(uri.Scheme))
+        if (
+            !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            || !AllowedSchemes.Contains(uri.Scheme)
+        )
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.urlInvalid", new { key = definition.Key }]);
+                _l["customFields.values.urlInvalid", new { key = definition.Key }]
+            );
         }
 
         return trimmed;
@@ -128,8 +137,13 @@ public sealed class UrlValueTypeHandler : IValueTypeHandler
     /// <see cref="Uri.UriSchemeHttps"/> are themselves the lowercase literals
     /// "http"/"https", so no case-insensitive comparer is needed here.
     /// </summary>
-    private static readonly IReadOnlySet<string> AllowedSchemes =
-        new HashSet<string>(StringComparer.Ordinal) { Uri.UriSchemeHttp, Uri.UriSchemeHttps };
+    private static readonly IReadOnlySet<string> AllowedSchemes = new HashSet<string>(
+        StringComparer.Ordinal
+    )
+    {
+        Uri.UriSchemeHttp,
+        Uri.UriSchemeHttps,
+    };
 
     public void Write(object? validatedScalar, ValueColumnWriter columns)
     {

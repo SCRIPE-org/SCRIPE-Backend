@@ -14,7 +14,10 @@ namespace CustomFields.Application.Commands;
 /// everything else from that plus the current caller's identity.
 /// </summary>
 public sealed record BackfillFieldDefinitionsCommand
-    : ICommand<BackfillFieldDefinitionsResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<BackfillFieldDefinitionsResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -32,7 +35,8 @@ public sealed record BackfillFieldDefinitionsResult(
     int DefinitionsSkippedAlreadyMigrated,
     int OptionsCreated,
     int DefinitionsFailed,
-    IReadOnlyList<BackfillFailureDetail> Failures);
+    IReadOnlyList<BackfillFailureDetail> Failures
+);
 
 /// <summary>
 /// One source CustomField row that failed to backfill. "Log every unmatched
@@ -45,4 +49,5 @@ public sealed record BackfillFailureDetail(
     Guid? TenantId,
     string EntityTypeKey,
     string Key,
-    string ErrorMessage);
+    string ErrorMessage
+);

@@ -1,11 +1,11 @@
-using Entitlements.Application.Queries.Analytics.ExportAnalytics;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.ExportAnalytics;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.ExportAnalytics;
@@ -28,7 +28,8 @@ public sealed class ExportAnalyticsCommandHandler
         IAnalyticsExportService exportService,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IPermissionChecker permissionChecker)
+        IPermissionChecker permissionChecker
+    )
     {
         _snapshotRepo = snapshotRepo;
         _exportService = exportService;
@@ -37,8 +38,7 @@ public sealed class ExportAnalyticsCommandHandler
         _permissionChecker = permissionChecker;
     }
 
-    public async Task<Result<byte[]>> Handle(
-        ExportAnalyticsCommand request, CancellationToken ct)
+    public async Task<Result<byte[]>> Handle(ExportAnalyticsCommand request, CancellationToken ct)
     {
         // Ownership gate — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
         if (request.TenantId.HasValue)
@@ -49,13 +49,21 @@ public sealed class ExportAnalyticsCommandHandler
         else if (_permissionChecker.GetCurrentTenantId().HasValue)
         {
             return Result.Failure<byte[]>(
-                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+                Error.Forbidden(
+                    "Analytics.PlatformWideForbidden",
+                    "Platform-wide analytics require platform admin access."
+                )
+            );
         }
 
         var format = (request.Format ?? "csv").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "xlsx" or "pdf"))
             return Result.Failure<byte[]>(
-                Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', 'xlsx', or 'pdf'."));
+                Error.Validation(
+                    "Export.InvalidFormat",
+                    "Format must be 'csv', 'excel', 'xlsx', or 'pdf'."
+                )
+            );
 
         // Date range defaults (last 12 months)
         var to = request.To ?? DateTime.UtcNow;
@@ -81,15 +89,24 @@ public sealed class ExportAnalyticsCommandHandler
             Arpu = latest?.Arpu ?? 0,
             ActiveSubscriptions = latest?.ActiveSubscriptions ?? 0,
             TrialSubscriptions = latest?.TrialSubscriptions ?? 0,
-            TrialConversionRate = latest != null && latest.TrialSubscriptions > 0
-                ? Math.Round((decimal)latest.TrialConversions / latest.TrialSubscriptions * 100, 1)
-                : 0,
-            ChurnRate = latest != null && latest.ActiveSubscriptions > 0
-                ? Math.Round((decimal)latest.ChurnedSubscriptions / latest.ActiveSubscriptions * 100, 1)
-                : 0,
-            NetRevenueRetention = latest != null && latest.MrrStart > 0
-                ? Math.Round((latest.MrrEnd - latest.MrrNew) / latest.MrrStart * 100, 1)
-                : 100,
+            TrialConversionRate =
+                latest != null && latest.TrialSubscriptions > 0
+                    ? Math.Round(
+                        (decimal)latest.TrialConversions / latest.TrialSubscriptions * 100,
+                        1
+                    )
+                    : 0,
+            ChurnRate =
+                latest != null && latest.ActiveSubscriptions > 0
+                    ? Math.Round(
+                        (decimal)latest.ChurnedSubscriptions / latest.ActiveSubscriptions * 100,
+                        1
+                    )
+                    : 0,
+            NetRevenueRetention =
+                latest != null && latest.MrrStart > 0
+                    ? Math.Round((latest.MrrEnd - latest.MrrNew) / latest.MrrStart * 100, 1)
+                    : 100,
         };
 
         // Include optional sections
@@ -98,9 +115,16 @@ public sealed class ExportAnalyticsCommandHandler
             exportData.MrrMovements = snapshots
                 .OrderBy(s => s.Month)
                 .Select(s => new MrrMovementPoint(
-                    s.Month, s.MrrStart, s.MrrEnd, s.MrrNew, s.MrrExpansion,
-                    s.MrrContraction, s.MrrChurn, s.MrrReactivation,
-                    s.MrrEnd - s.MrrStart))
+                    s.Month,
+                    s.MrrStart,
+                    s.MrrEnd,
+                    s.MrrNew,
+                    s.MrrExpansion,
+                    s.MrrContraction,
+                    s.MrrChurn,
+                    s.MrrReactivation,
+                    s.MrrEnd - s.MrrStart
+                ))
                 .ToList();
         }
 
@@ -111,7 +135,12 @@ public sealed class ExportAnalyticsCommandHandler
             // ownership gate above already confirmed was scoped to one specific, access-
             // confirmed tenant — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
             var allSnapshots = request.TenantId.HasValue
-                ? await _snapshotRepo.GetByTenantAsync(request.TenantId.Value, to.AddMonths(-1), to, ct)
+                ? await _snapshotRepo.GetByTenantAsync(
+                    request.TenantId.Value,
+                    to.AddMonths(-1),
+                    to,
+                    ct
+                )
                 : await _snapshotRepo.GetPlatformAggregatesAsync(to.AddMonths(-1), to, ct);
             exportData.HealthScores = allSnapshots
                 .Where(s => s.TenantId != Guid.Empty)
@@ -133,11 +162,10 @@ public sealed class ExportAnalyticsCommandHandler
         return format switch
         {
             "excel" or "xlsx" => Result.Success(
-                await _exportService.GenerateExcelAsync(exportData, ct)),
-            "pdf" => Result.Success(
-                await _exportService.GeneratePdfAsync(exportData, ct)),
-            _ => Result.Success(
-                await _exportService.GenerateCsvAsync(exportData, ct)),
+                await _exportService.GenerateExcelAsync(exportData, ct)
+            ),
+            "pdf" => Result.Success(await _exportService.GeneratePdfAsync(exportData, ct)),
+            _ => Result.Success(await _exportService.GenerateCsvAsync(exportData, ct)),
         };
     }
 }

@@ -74,6 +74,8 @@ public sealed class UpdateAccountPreferencesCommandHandler
             pref.CalendarSystem = p.CalendarSystem.Trim().ToLowerInvariant();
         if (!string.IsNullOrWhiteSpace(p.FirstDayOfWeek))
             pref.FirstDayOfWeek = p.FirstDayOfWeek.Trim().ToLowerInvariant();
+        if (!string.IsNullOrWhiteSpace(p.ToastPosition))
+            pref.ToastPosition = p.ToastPosition.Trim().ToLowerInvariant();
 
         if (p.Hotkeys is not null)
         {

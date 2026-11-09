@@ -5,7 +5,8 @@ namespace Marketplace.Application.Commands;
 /// <summary>
 /// Validator for UpdateDeveloperProfileCommand.
 /// </summary>
-public sealed class UpdateDeveloperProfileCommandValidator : AbstractValidator<UpdateDeveloperProfileCommand>
+public sealed class UpdateDeveloperProfileCommandValidator
+    : AbstractValidator<UpdateDeveloperProfileCommand>
 {
     public UpdateDeveloperProfileCommandValidator()
     {

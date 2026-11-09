@@ -1,4 +1,3 @@
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
@@ -7,6 +6,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Contacts;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
 
@@ -15,7 +15,8 @@ namespace CRM.Application.Commands.Contacts;
 /// <summary>
 /// Handles <see cref="UpdateContactCommand"/> with optimistic concurrency and idempotency support.
 /// </summary>
-public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactCommand, Result<CrmContactDto>>
+public sealed class UpdateContactCommandHandler
+    : IRequestHandler<UpdateContactCommand, Result<CrmContactDto>>
 {
     public const string OperationKey = "crm.contacts.update";
 
@@ -36,7 +37,8 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICrmPartyReadService partyReadService,
-        ICrmIdempotencyStore? idempotencyStore = null)
+        ICrmIdempotencyStore? idempotencyStore = null
+    )
     {
         _contactRepository = contactRepository;
         _accountRepository = accountRepository;
@@ -48,24 +50,36 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         _idempotencyStore = idempotencyStore;
     }
 
-    public async Task<Result<CrmContactDto>> Handle(UpdateContactCommand request, CancellationToken ct)
+    public async Task<Result<CrmContactDto>> Handle(
+        UpdateContactCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return Error.Validation("CRM_CONTACT_INVALID_ID", "A valid contact identifier is required.");
+            return Error.Validation(
+                "CRM_CONTACT_INVALID_ID",
+                "A valid contact identifier is required."
+            );
         }
 
         string keyHash = string.Empty;
@@ -75,7 +89,10 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             var trimmedKey = request.IdempotencyKey.Trim();
             if (trimmedKey.Length > 255)
             {
-                return Error.Validation("CRM_VALIDATION_FAILED", "IdempotencyKey cannot exceed 255 characters.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "IdempotencyKey cannot exceed 255 characters."
+                );
             }
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(trimmedKey);
@@ -87,7 +104,8 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
                     tenantId.Value,
                     OperationKey,
                     keyHash,
-                    ct);
+                    ct
+                );
 
                 if (existingReceipt is not null)
                 {
@@ -96,7 +114,11 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
                         return CrmIdempotencyHelper.PayloadMismatchError();
                     }
 
-                    return await RehydrateReplayResponseAsync(existingReceipt, decryptedId.Value, ct);
+                    return await RehydrateReplayResponseAsync(
+                        existingReceipt,
+                        decryptedId.Value,
+                        ct
+                    );
                 }
             }
         }
@@ -104,7 +126,10 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         var contact = await _contactRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct);
         if (contact == null || contact.TenantId != tenantId.Value || contact.IsDeleted)
         {
-            return Error.NotFound("CRM_CONTACT_NOT_FOUND", "The specified commercial contact does not exist.");
+            return Error.NotFound(
+                "CRM_CONTACT_NOT_FOUND",
+                "The specified commercial contact does not exist."
+            );
         }
 
         var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
@@ -112,11 +137,23 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             callerUserId.Value,
             DateTime.UtcNow,
             null,
-            ct);
+            ct
+        );
 
-        if (!_visibilityPolicy.IsVisible(contact, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+        if (
+            !_visibilityPolicy.IsVisible(
+                contact,
+                tenantId.Value,
+                callerUserId.Value,
+                Array.Empty<Guid>(),
+                activeGrants
+            )
+        )
         {
-            return Error.Forbidden("CRM_CONTACT_ACCESS_DENIED", "You do not have permission to modify this contact.");
+            return Error.Forbidden(
+                "CRM_CONTACT_ACCESS_DENIED",
+                "You do not have permission to modify this contact."
+            );
         }
 
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && contact.RowVersion != null)
@@ -124,7 +161,10 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             var currentBase64 = Convert.ToBase64String(contact.RowVersion);
             if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
             {
-                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The contact was modified by another operation. Please refresh and retry.");
+                return Error.Conflict(
+                    "CRM_CONCURRENCY_CONFLICT",
+                    "The contact was modified by another operation. Please refresh and retry."
+                );
             }
         }
 
@@ -142,7 +182,10 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
                     var acc = await _accountRepository.GetByIdAsync(decAcc.Value, ct);
                     if (acc == null || acc.TenantId != tenantId.Value || acc.IsDeleted)
                     {
-                        return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "The specified primary account does not exist.");
+                        return Error.NotFound(
+                            "CRM_ACCOUNT_NOT_FOUND",
+                            "The specified primary account does not exist."
+                        );
                     }
                     contact.PrimaryAccountId = decAcc.Value;
                 }
@@ -203,7 +246,7 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
                 StatusCode = 200,
                 ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(responseDto),
                 ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
-                ReplayCount = 0
+                ReplayCount = 0,
             };
             _idempotencyStore.AddReceipt(receipt);
         }
@@ -216,7 +259,8 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             keyHash,
             payloadHash,
             winningReceipt => RehydrateReplayResponseAsync(winningReceipt, decryptedId.Value, ct),
-            ct);
+            ct
+        );
 
         if (raceOutcome.HasValue)
         {
@@ -226,7 +270,10 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         return responseDto;
     }
 
-    private async Task<CrmContactDto> BuildContactDtoAsync(CrmContactPartyRef contact, CancellationToken ct)
+    private async Task<CrmContactDto> BuildContactDtoAsync(
+        CrmContactPartyRef contact,
+        CancellationToken ct
+    )
     {
         CrmPartyMaskedSummaryDto? personSummary = null;
         CrmPartyMaskedSummaryDto? accountSummary = null;
@@ -235,9 +282,16 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         try
         {
             personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
-            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(contact.PersonPartyId, ct);
-            email = contactPoints.FirstOrDefault(cp => cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase))?.Value;
-            phone = contactPoints.FirstOrDefault(cp => cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase))?.Value;
+            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
+                contact.PersonPartyId,
+                ct
+            );
+            email = contactPoints
+                .FirstOrDefault(cp => cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase))
+                ?.Value;
+            phone = contactPoints
+                .FirstOrDefault(cp => cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase))
+                ?.Value;
 
             if (contact.PrimaryAccountId.HasValue)
             {
@@ -253,20 +307,30 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             // Graceful fallback
         }
 
-        return CrmContactDtoMapper.MapToDto(contact, _idEncryption, personSummary, accountSummary, email, phone);
+        return CrmContactDtoMapper.MapToDto(
+            contact,
+            _idEncryption,
+            personSummary,
+            accountSummary,
+            email,
+            phone
+        );
     }
 
     private async Task<Result<CrmContactDto>> RehydrateReplayResponseAsync(
         CrmIdempotencyReceipt receipt,
         Guid fallbackContactId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (_idempotencyStore is not null)
         {
             await _idempotencyStore.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
         }
 
-        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmContactDto>(receipt.ResponsePayloadJson);
+        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmContactDto>(
+            receipt.ResponsePayloadJson
+        );
         if (cachedDto is not null)
         {
             return Result.Replay(cachedDto);
@@ -279,7 +343,10 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             return Result.Replay(await BuildContactDtoAsync(existingContact, ct));
         }
 
-        return Error.NotFound("CRM_CONTACT_NOT_FOUND", "The specified commercial contact does not exist.");
+        return Error.NotFound(
+            "CRM_CONTACT_NOT_FOUND",
+            "The specified commercial contact does not exist."
+        );
     }
 
     private static string ComputePayloadHash(Guid contactId, UpdateContactCommand request)
@@ -292,7 +359,8 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             request.DepartmentName?.Trim() ?? string.Empty,
             request.CommercialNotes?.Trim() ?? string.Empty,
             request.OwnerUserId?.Trim() ?? string.Empty,
-            request.OwnerTeamId?.Trim() ?? string.Empty);
+            request.OwnerTeamId?.Trim() ?? string.Empty
+        );
 
         return CrmIdempotencyHelper.ComputeSha256(raw);
     }

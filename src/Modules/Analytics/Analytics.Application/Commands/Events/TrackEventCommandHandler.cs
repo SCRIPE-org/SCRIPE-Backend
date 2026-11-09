@@ -1,7 +1,7 @@
-using Core.Application.Common;
-using AstraFlow.Mediator;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Analytics.Application.Commands.Events;
 

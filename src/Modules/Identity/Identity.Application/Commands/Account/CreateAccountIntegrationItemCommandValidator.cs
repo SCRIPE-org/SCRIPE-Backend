@@ -17,9 +17,6 @@ public sealed class CreateAccountIntegrationItemCommandValidator
             .NotEmpty()
             .MaximumLength(32)
             .When(v => v.Payload is not null);
-        RuleFor(v => v.Payload.Name)
-            .NotEmpty()
-            .MaximumLength(120)
-            .When(v => v.Payload is not null);
+        RuleFor(v => v.Payload.Name).NotEmpty().MaximumLength(120).When(v => v.Payload is not null);
     }
 }

@@ -24,5 +24,3 @@ public sealed record StreamAdminsQuery(
     bool? IsActive = null,
     bool? IsSuperAdmin = null
 ) : IStreamQuery<AdminListResponse>; // Complies with BE-005: IQuery
-
-

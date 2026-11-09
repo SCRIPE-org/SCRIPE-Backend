@@ -1,10 +1,9 @@
-using Entitlements.Application.Queries.Commissions.GetTenantCommissions;
-using Entitlements.Application.Queries.Connect;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-
+using Entitlements.Application.Queries.Commissions.GetTenantCommissions;
+using Entitlements.Application.Queries.Connect;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -44,35 +43,45 @@ public sealed class GetTenantCommissionsQueryHandler
         var pageSize = Math.Min(request.PageSize, 100);
 
         CommissionStatus? statusFilter = null;
-        if (!string.IsNullOrEmpty(request.Status) &&
-            Enum.TryParse<CommissionStatus>(request.Status, true, out var parsed))
+        if (
+            !string.IsNullOrEmpty(request.Status)
+            && Enum.TryParse<CommissionStatus>(request.Status, true, out var parsed)
+        )
         {
             statusFilter = parsed;
         }
 
         var (items, totalCount) = await _commissionRepo.GetByTenantIdPagedAsync(
-            tenantId, request.Page, pageSize, statusFilter,
-            request.FromDate, request.ToDate, ct
+            tenantId,
+            request.Page,
+            pageSize,
+            statusFilter,
+            request.FromDate,
+            request.ToDate,
+            ct
         );
 
         var responses = items.Select(MapToResponse).ToList();
         return new PagedResult<CommissionResponse>(responses, totalCount, request.Page, pageSize);
     }
 
-    private CommissionResponse MapToResponse(PlatformCommission c) => new(
-        Id: _idEncryption.Encrypt(c.Id),
-        TenantId: _idEncryption.Encrypt(c.TenantId),
-        UserSubscriptionId: c.UserSubscriptionId.HasValue ? _idEncryption.Encrypt(c.UserSubscriptionId.Value) : null,
-        StripePaymentIntentId: c.StripePaymentIntentId,
-        GrossAmount: c.GrossAmount,
-        CommissionAmount: c.CommissionAmount,
-        CommissionRate: c.CommissionRate,
-        NetAmount: c.NetAmount,
-        Currency: c.Currency,
-        Status: c.Status.ToString(),
-        CollectedAt: c.CollectedAt,
-        RefundedAt: c.RefundedAt,
-        RefundedAmount: c.RefundedAmount,
-        CreatedAt: c.CreatedAt
-    );
+    private CommissionResponse MapToResponse(PlatformCommission c) =>
+        new(
+            Id: _idEncryption.Encrypt(c.Id),
+            TenantId: _idEncryption.Encrypt(c.TenantId),
+            UserSubscriptionId: c.UserSubscriptionId.HasValue
+                ? _idEncryption.Encrypt(c.UserSubscriptionId.Value)
+                : null,
+            StripePaymentIntentId: c.StripePaymentIntentId,
+            GrossAmount: c.GrossAmount,
+            CommissionAmount: c.CommissionAmount,
+            CommissionRate: c.CommissionRate,
+            NetAmount: c.NetAmount,
+            Currency: c.Currency,
+            Status: c.Status.ToString(),
+            CollectedAt: c.CollectedAt,
+            RefundedAt: c.RefundedAt,
+            RefundedAmount: c.RefundedAmount,
+            CreatedAt: c.CreatedAt
+        );
 }

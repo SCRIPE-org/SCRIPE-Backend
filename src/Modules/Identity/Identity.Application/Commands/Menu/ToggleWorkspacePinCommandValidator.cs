@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Menu;
 /// <summary>
 /// Validator for ToggleWorkspacePinCommand.
 /// </summary>
-public sealed class ToggleWorkspacePinCommandValidator : AbstractValidator<ToggleWorkspacePinCommand>
+public sealed class ToggleWorkspacePinCommandValidator
+    : AbstractValidator<ToggleWorkspacePinCommand>
 {
     public ToggleWorkspacePinCommandValidator()
     {

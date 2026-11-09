@@ -1,7 +1,7 @@
-using Core.Application.Common;
-using Identity.Application.DTOs.Menu;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Menu;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -16,7 +16,9 @@ namespace Identity.Application.Commands.Menu;
 ///   - PinSortOrder: the backend-assigned sort order (null when unpinned).
 ///     Always use this value — never compute sort order client-side.
 /// </summary>
-public sealed record ToggleWorkspacePinCommand(string WorkspaceKey) : ICommand<TogglePinResponse>, IIdempotentCommand
+public sealed record ToggleWorkspacePinCommand(string WorkspaceKey)
+    : ICommand<TogglePinResponse>,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CatalogPricing.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
@@ -16,7 +16,8 @@ public class ResourceRentalOfferingConfiguration : IEntityTypeConfiguration<Reso
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.OfferingId).IsRequired();
-        builder.HasOne<Offering>()
+        builder
+            .HasOne<Offering>()
             .WithMany()
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -24,7 +25,8 @@ public class ResourceRentalOfferingConfiguration : IEntityTypeConfiguration<Reso
         builder.HasIndex(e => new { e.TenantId, e.OfferingId }).IsUnique();
 
         builder.Property(e => e.PriceBookId).IsRequired(false);
-        builder.HasOne<PriceBook>()
+        builder
+            .HasOne<PriceBook>()
             .WithMany()
             .HasForeignKey(e => e.PriceBookId)
             .OnDelete(DeleteBehavior.Restrict);

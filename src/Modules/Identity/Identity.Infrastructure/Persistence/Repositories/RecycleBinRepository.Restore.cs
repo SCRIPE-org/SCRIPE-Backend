@@ -27,12 +27,19 @@ public partial class RecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<Admin?> RestoreAdminAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default)
+    public async Task<Admin?> RestoreAdminAsync(
+        Guid id,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
         var entity = await _context
             .Admins.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                a => a.Id == id && a.IsDeleted && (!tenantId.HasValue || a.TenantId == tenantId.Value),
+                a =>
+                    a.Id == id
+                    && a.IsDeleted
+                    && (!tenantId.HasValue || a.TenantId == tenantId.Value),
                 ct
             );
 
@@ -48,12 +55,19 @@ public partial class RecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<User?> RestoreUserAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default)
+    public async Task<User?> RestoreUserAsync(
+        Guid id,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
         var entity = await _context
             .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                u => u.Id == id && u.IsDeleted && (!tenantId.HasValue || u.TenantId == tenantId.Value),
+                u =>
+                    u.Id == id
+                    && u.IsDeleted
+                    && (!tenantId.HasValue || u.TenantId == tenantId.Value),
                 ct
             );
 
@@ -69,12 +83,19 @@ public partial class RecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<Role?> RestoreRoleAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default)
+    public async Task<Role?> RestoreRoleAsync(
+        Guid id,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
         var entity = await _context
             .Roles.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                r => r.Id == id && r.IsDeleted && (!tenantId.HasValue || r.TenantId == tenantId.Value),
+                r =>
+                    r.Id == id
+                    && r.IsDeleted
+                    && (!tenantId.HasValue || r.TenantId == tenantId.Value),
                 ct
             );
 
@@ -100,7 +121,10 @@ public partial class RecycleBinRepository
         var entity = await _context
             .UserGroups.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                g => g.Id == id && g.IsDeleted && (!tenantId.HasValue || g.TenantId == tenantId.Value),
+                g =>
+                    g.Id == id
+                    && g.IsDeleted
+                    && (!tenantId.HasValue || g.TenantId == tenantId.Value),
                 ct
             );
 

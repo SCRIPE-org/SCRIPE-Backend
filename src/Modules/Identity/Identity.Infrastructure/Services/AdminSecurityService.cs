@@ -24,9 +24,7 @@ public sealed class AdminSecurityService : IAdminSecurityService
         var roles = activeRoles.Select(ar => ar.Role.Code).Distinct().ToList();
 
         // Extract permissions (RolePermissions already filtered !IsDeleted at DB level)
-        var rolePermissions = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions)
-            .ToList();
+        var rolePermissions = activeRoles.SelectMany(ar => ar.Role.RolePermissions).ToList();
 
         // Get primary role using Priority (higher = more important)
         var primaryAdminRole = activeRoles
@@ -38,17 +36,20 @@ public sealed class AdminSecurityService : IAdminSecurityService
         // Fallback: Admin.TenantId (for admins created before the TenantId fix)
         var tenantId = primaryAdminRole?.TenantId ?? admin.TenantId;
 
-        var isSystemProtectedAdmin = admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null;
+        var isSystemProtectedAdmin =
+            admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null;
 
         // Defense-in-depth: For tenant-scoped admins, enforce strict tenant entitlement intersection.
         // A tenant-scoped admin cannot possess permissions beyond what their tenant is entitled to.
         // If tenant has no permissions (empty or null), effective permissions evaluate to empty (fail closed).
         if (tenantId.HasValue && !isSystemProtectedAdmin)
         {
-            var allowedPermissionIds = admin.Tenant?.TenantPermissions?
-                .Where(tp => !tp.IsDeleted && tp.IsActive)
-                .Select(tp => tp.PermissionId)
-                .ToHashSet() ?? [];
+            var allowedPermissionIds =
+                admin
+                    .Tenant?.TenantPermissions?.Where(tp => !tp.IsDeleted && tp.IsActive)
+                    .Select(tp => tp.PermissionId)
+                    .ToHashSet()
+                ?? [];
 
             rolePermissions = rolePermissions
                 .Where(rp => allowedPermissionIds.Contains(rp.PermissionId))
@@ -131,7 +132,9 @@ public sealed class AdminSecurityService : IAdminSecurityService
             HierarchyPath: hierarchyPath,
             RestrictedFields: restrictedFields,
             PermissionScopes: permissionScopes,
-            IsSystemProtectedAdmin: admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null
+            IsSystemProtectedAdmin: admin.IsProtected
+                && admin.IsSuperAdmin
+                && admin.TenantId == null
         );
     }
 

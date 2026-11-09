@@ -42,7 +42,8 @@ namespace Core.Application.Behaviors;
 /// </item>
 /// </list>
 /// </summary>
-public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
+public sealed class IdempotencyBehavior<TRequest, TResponse>
+    : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
     private readonly IServiceProvider _serviceProvider;
@@ -68,7 +69,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             return await next();
         }
 
-        var idempotencyContext = _serviceProvider.GetService<IIdempotencyContext>() ?? IdempotencyContext.Current;
+        var idempotencyContext =
+            _serviceProvider.GetService<IIdempotencyContext>() ?? IdempotencyContext.Current;
 
         // 1. Hydrate IdempotencyKey between request and ambient IIdempotencyContext before ValidationBehavior
         var effectiveKey = SynchronizeAndResolveKey(request, idempotencyContext);
@@ -77,7 +79,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         var usesModuleReceiptStore = ResolveUsesModuleReceiptStore(request);
 
         // Check explicit key enforcement policy: if the command requires an idempotency key and none was supplied
-        if (request is IIdempotentCommand { RequiresIdempotencyKey: true } && string.IsNullOrWhiteSpace(effectiveKey))
+        if (
+            request is IIdempotentCommand { RequiresIdempotencyKey: true }
+            && string.IsNullOrWhiteSpace(effectiveKey)
+        )
         {
             return CreateFailureResponse(
                 Error.Validation(
@@ -111,7 +116,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         var moduleResolver = _serviceProvider.GetService<IModuleDbContextResolver>();
         var moduleContext = moduleResolver?.ResolveContextForCommand(request);
 
-        if (moduleContext is not null && request is not IIdempotentCommand { UsesModuleReceiptStore: true })
+        if (
+            moduleContext is not null
+            && request is not IIdempotentCommand { UsesModuleReceiptStore: true }
+        )
         {
             return await ExecuteDurableModuleReceiptAsync(
                 moduleContext,
@@ -140,14 +148,17 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         }
 
         var currentUser = _serviceProvider.GetService<ICurrentUser>();
-        var tenantScope = (currentUser?.EffectiveTenantId ?? currentUser?.TenantId)?.ToString("N") ?? "global";
+        var tenantScope =
+            (currentUser?.EffectiveTenantId ?? currentUser?.TenantId)?.ToString("N") ?? "global";
         var actorScope = currentUser?.Id?.ToString("N") ?? "anonymous";
         var operationScope = RequestMetadata.OperationName;
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash(normalizedKey);
         var payloadHash = IdempotencyReceiptHelper.ComputePayloadHash(request);
 
-        var receiptCacheKey = $"idempotency:receipt:{tenantScope}:{actorScope}:{operationScope}:{keyHash}";
-        var inFlightLockKey = $"idempotency:lock:{tenantScope}:{actorScope}:{operationScope}:{keyHash}";
+        var receiptCacheKey =
+            $"idempotency:receipt:{tenantScope}:{actorScope}:{operationScope}:{keyHash}";
+        var inFlightLockKey =
+            $"idempotency:lock:{tenantScope}:{actorScope}:{operationScope}:{keyHash}";
 
         // 5. Fast-path check for an existing committed receipt (L1 Cache)
         var existingReceipt = await cacheService.GetAsync<PipelineIdempotencyReceipt>(
@@ -248,14 +259,23 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                 );
                 if (existingReceipt is not null)
                 {
-                    return ResolveReplayOrMismatch(existingReceipt, payloadHash, idempotencyContext);
+                    return ResolveReplayOrMismatch(
+                        existingReceipt,
+                        payloadHash,
+                        idempotencyContext
+                    );
                 }
 
                 var response = await next();
                 SynchronizeReplayState(response, idempotencyContext);
 
-                var isCacheable = request is not IIdempotentCommand { IsResponseCacheable: false } && request is not IContainsSecretsInResponse;
-                if (response is Result { IsSuccess: true } successResult && !successResult.IsReplay())
+                var isCacheable =
+                    request is not IIdempotentCommand { IsResponseCacheable: false }
+                    && request is not IContainsSecretsInResponse;
+                if (
+                    response is Result { IsSuccess: true } successResult
+                    && !successResult.IsReplay()
+                )
                 {
                     var snapshotJson = isCacheable ? SerializeResponseValue(response) : null;
                     var receipt = new PipelineIdempotencyReceipt
@@ -275,7 +295,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                         cancellationToken
                     );
 
-                    var durableStore = _serviceProvider.GetService<IDurableIdempotencyReceiptStore>();
+                    var durableStore =
+                        _serviceProvider.GetService<IDurableIdempotencyReceiptStore>();
                     if (durableStore is not null)
                     {
                         try
@@ -290,7 +311,11 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                         {
                             // Unique constraint violation or concurrency collision on durable store
                             // Fallback race recovery: receipt is safely in L1 cache, log diagnostic warning (matching CRM SaveWithRaceRecovery pattern)
-                            _logger.LogWarning(ex, "Durable idempotency receipt race recovery for operation {Operation}", operationScope);
+                            _logger.LogWarning(
+                                ex,
+                                "Durable idempotency receipt race recovery for operation {Operation}",
+                                operationScope
+                            );
                         }
                     }
 
@@ -324,14 +349,20 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         RequestHandlerDelegate<TResponse> next,
         string normalizedKey,
         IIdempotencyContext? idempotencyContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var currentUser = _serviceProvider.GetService<ICurrentUser>();
         var encryptionService = _serviceProvider.GetService<IIdEncryptionService>();
         var cacheService = _serviceProvider.GetService<ICacheService>();
 
         var tenantId = currentUser?.EffectiveTenantId ?? currentUser?.TenantId ?? Guid.Empty;
-        var (actorKey, hasStableSubject) = ResolveActorScope(request, currentUser, idempotencyContext, _serviceProvider);
+        var (actorKey, hasStableSubject) = ResolveActorScope(
+            request,
+            currentUser,
+            idempotencyContext,
+            _serviceProvider
+        );
         var operation = RequestMetadata.OperationName;
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash(normalizedKey);
         var payloadHash = IdempotencyReceiptHelper.ComputePayloadHash(request);
@@ -342,7 +373,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         var receiptCacheKey = $"idempotency:receipt:{tenantId:N}:{actorKey}:{operation}:{keyHash}";
         if (cacheService is not null)
         {
-            var cached = await cacheService.GetAsync<PipelineIdempotencyReceipt>(receiptCacheKey, cancellationToken);
+            var cached = await cacheService.GetAsync<PipelineIdempotencyReceipt>(
+                receiptCacheKey,
+                cancellationToken
+            );
             if (cached is not null)
             {
                 return ResolveReplayOrMismatch(cached, payloadHash, idempotencyContext);
@@ -350,21 +384,35 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         }
 
         // 2. Transaction 1: Claim-First Insert (Autonomous short Claim TX)
-        var existing = await receiptSet.AsNoTracking()
-            .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.ActorKey == actorKey && r.Operation == operation && r.KeyHash == keyHash, cancellationToken);
+        var existing = await receiptSet
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                r =>
+                    r.TenantId == tenantId
+                    && r.ActorKey == actorKey
+                    && r.Operation == operation
+                    && r.KeyHash == keyHash,
+                cancellationToken
+            );
 
         if (existing is not null)
         {
             if (existing.Status == IdempotencyReceiptStatus.InProgress)
             {
-                if (existing.LeaseExpiresAtUtc.HasValue && existing.LeaseExpiresAtUtc.Value > DateTime.UtcNow)
+                if (
+                    existing.LeaseExpiresAtUtc.HasValue
+                    && existing.LeaseExpiresAtUtc.Value > DateTime.UtcNow
+                )
                 {
                     return CreateFailureResponse(IdempotencyReceiptHelper.InProgressConflictError);
                 }
 
                 // Stale lease: takeover expired claim
                 var staleClaim = await receiptSet.FindAsync([existing.Id], cancellationToken);
-                if (staleClaim is not null && staleClaim.Status == IdempotencyReceiptStatus.InProgress)
+                if (
+                    staleClaim is not null
+                    && staleClaim.Status == IdempotencyReceiptStatus.InProgress
+                )
                 {
                     staleClaim.LeaseExpiresAtUtc = DateTime.UtcNow.AddMinutes(2);
                     staleClaim.PayloadHash = payloadHash;
@@ -379,11 +427,18 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                         encryptionService,
                         cacheService,
                         idempotencyContext,
-                        cancellationToken);
+                        cancellationToken
+                    );
                 }
             }
 
-            return HandleExistingReceipt(existing, payloadHash, hasStableSubject, encryptionService, idempotencyContext);
+            return HandleExistingReceipt(
+                existing,
+                payloadHash,
+                hasStableSubject,
+                encryptionService,
+                idempotencyContext
+            );
         }
 
         var claim = new ModuleIdempotencyReceipt
@@ -397,7 +452,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             Status = IdempotencyReceiptStatus.InProgress,
             CreatedAtUtc = DateTime.UtcNow,
             LeaseExpiresAtUtc = DateTime.UtcNow.AddMinutes(2),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
         };
 
         receiptSet.Add(claim);
@@ -409,12 +464,26 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         {
             moduleContext.Entry(claim).State = EntityState.Detached;
 
-            var raced = await receiptSet.AsNoTracking()
-                .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.ActorKey == actorKey && r.Operation == operation && r.KeyHash == keyHash, cancellationToken);
+            var raced = await receiptSet
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    r =>
+                        r.TenantId == tenantId
+                        && r.ActorKey == actorKey
+                        && r.Operation == operation
+                        && r.KeyHash == keyHash,
+                    cancellationToken
+                );
 
             if (raced is not null)
             {
-                return HandleExistingReceipt(raced, payloadHash, hasStableSubject, encryptionService, idempotencyContext);
+                return HandleExistingReceipt(
+                    raced,
+                    payloadHash,
+                    hasStableSubject,
+                    encryptionService,
+                    idempotencyContext
+                );
             }
 
             return CreateFailureResponse(IdempotencyReceiptHelper.InProgressConflictError);
@@ -430,7 +499,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             encryptionService,
             cacheService,
             idempotencyContext,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private async Task<TResponse> ExecuteBusinessTransactionAsync(
@@ -443,9 +513,14 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         IIdEncryptionService? encryptionService,
         ICacheService? cacheService,
         IIdempotencyContext? idempotencyContext,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var isRelational = moduleContext.Database.ProviderName?.Contains("InMemory", StringComparison.OrdinalIgnoreCase) != true;
+        var isRelational =
+            moduleContext.Database.ProviderName?.Contains(
+                "InMemory",
+                StringComparison.OrdinalIgnoreCase
+            ) != true;
         if (isRelational)
         {
             var strategy = moduleContext.Database.CreateExecutionStrategy();
@@ -461,7 +536,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                     var response = await next();
                     SynchronizeReplayState(response, idempotencyContext);
 
-                    if (response is Result { IsSuccess: true } successResult && !successResult.IsReplay())
+                    if (
+                        response is Result { IsSuccess: true } successResult
+                        && !successResult.IsReplay()
+                    )
                     {
                         await CommitCompletionAsync(
                             moduleContext,
@@ -472,7 +550,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                             hasStableSubject,
                             encryptionService,
                             cacheService,
-                            cancellationToken);
+                            cancellationToken
+                        );
 
                         if (ownsTransaction)
                         {
@@ -512,7 +591,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                 var response = await next();
                 SynchronizeReplayState(response, idempotencyContext);
 
-                if (response is Result { IsSuccess: true } successResult && !successResult.IsReplay())
+                if (
+                    response is Result { IsSuccess: true } successResult
+                    && !successResult.IsReplay()
+                )
                 {
                     await CommitCompletionAsync(
                         moduleContext,
@@ -523,7 +605,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                         hasStableSubject,
                         encryptionService,
                         cacheService,
-                        cancellationToken);
+                        cancellationToken
+                    );
                 }
                 else
                 {
@@ -552,9 +635,11 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         bool hasStableSubject,
         IIdEncryptionService? encryptionService,
         ICacheService? cacheService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        var isCacheable = hasStableSubject
+        var isCacheable =
+            hasStableSubject
             && request is not IIdempotentCommand { IsResponseCacheable: false }
             && request is not IContainsSecretsInResponse;
 
@@ -576,7 +661,9 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             }
         }
 
-        claim.Status = isCacheable ? IdempotencyReceiptStatus.Completed : IdempotencyReceiptStatus.NonReplayable;
+        claim.Status = isCacheable
+            ? IdempotencyReceiptStatus.Completed
+            : IdempotencyReceiptStatus.NonReplayable;
         claim.SnapshotJson = snapshotJsonToStore;
         claim.IsEncrypted = isEncrypted;
         claim.CompletedAtUtc = DateTime.UtcNow;
@@ -599,15 +686,25 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                 OperationName = claim.Operation,
                 SnapshotJson = rawSnapshotJson,
                 IsNonReplayableSecret = false,
-                CreatedAtUtc = claim.CreatedAtUtc
+                CreatedAtUtc = claim.CreatedAtUtc,
             };
 
-            var receiptCacheKey = $"idempotency:receipt:{claim.TenantId:N}:{claim.ActorKey}:{claim.Operation}:{claim.KeyHash}";
-            _ = cacheService.SetAsync(receiptCacheKey, cachedReceipt, IdempotencyConstants.DefaultTtl, cancellationToken);
+            var receiptCacheKey =
+                $"idempotency:receipt:{claim.TenantId:N}:{claim.ActorKey}:{claim.Operation}:{claim.KeyHash}";
+            _ = cacheService.SetAsync(
+                receiptCacheKey,
+                cachedReceipt,
+                IdempotencyConstants.DefaultTtl,
+                cancellationToken
+            );
         }
     }
 
-    private static async Task ReleaseClaimAsync(DbContext context, Guid claimId, CancellationToken cancellationToken)
+    private static async Task ReleaseClaimAsync(
+        DbContext context,
+        Guid claimId,
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -631,7 +728,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         string incomingPayloadHash,
         bool hasStableSubject,
         IIdEncryptionService? encryptionService,
-        IIdempotencyContext? idempotencyContext)
+        IIdempotencyContext? idempotencyContext
+    )
     {
         if (existing.Status == IdempotencyReceiptStatus.Completed)
         {
@@ -642,12 +740,16 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
 
             if (!hasStableSubject || string.IsNullOrWhiteSpace(existing.SnapshotJson))
             {
-                return CreateFailureResponse(IdempotencyReceiptHelper.NonReplayableSecretConflictError);
+                return CreateFailureResponse(
+                    IdempotencyReceiptHelper.NonReplayableSecretConflictError
+                );
             }
 
-            var replayJson = existing.IsEncrypted && !string.IsNullOrWhiteSpace(existing.SnapshotJson)
-                ? encryptionService?.DecryptString(existing.SnapshotJson) ?? existing.SnapshotJson
-                : existing.SnapshotJson;
+            var replayJson =
+                existing.IsEncrypted && !string.IsNullOrWhiteSpace(existing.SnapshotJson)
+                    ? encryptionService?.DecryptString(existing.SnapshotJson)
+                        ?? existing.SnapshotJson
+                    : existing.SnapshotJson;
 
             idempotencyContext?.MarkReplay(true);
             return CreateReplayResponse(replayJson);
@@ -665,7 +767,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
 
         if (existing.Status == IdempotencyReceiptStatus.InProgress)
         {
-            if (existing.LeaseExpiresAtUtc.HasValue && existing.LeaseExpiresAtUtc.Value > DateTime.UtcNow)
+            if (
+                existing.LeaseExpiresAtUtc.HasValue
+                && existing.LeaseExpiresAtUtc.Value > DateTime.UtcNow
+            )
             {
                 return CreateFailureResponse(IdempotencyReceiptHelper.InProgressConflictError);
             }
@@ -678,25 +783,32 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         TRequest request,
         ICurrentUser? currentUser,
         IIdempotencyContext? idempotencyContext,
-        IServiceProvider serviceProvider)
+        IServiceProvider serviceProvider
+    )
     {
         if (currentUser?.IsAuthenticated == true && currentUser.Id.HasValue)
         {
-            var userKey = IdempotencyReceiptHelper.ComputeKeyHash("user:" + currentUser.Id.Value.ToString("D"));
+            var userKey = IdempotencyReceiptHelper.ComputeKeyHash(
+                "user:" + currentUser.Id.Value.ToString("D")
+            );
             return (userKey, true);
         }
 
         var subjectFromRequest = ExtractSubjectFromRequest(request);
         if (!string.IsNullOrWhiteSpace(subjectFromRequest))
         {
-            var subjectKey = IdempotencyReceiptHelper.ComputeKeyHash("subject:" + subjectFromRequest.Trim());
+            var subjectKey = IdempotencyReceiptHelper.ComputeKeyHash(
+                "subject:" + subjectFromRequest.Trim()
+            );
             return (subjectKey, true);
         }
 
         var subjectFromHeaders = ExtractSubjectFromHttpHeaders(serviceProvider);
         if (!string.IsNullOrWhiteSpace(subjectFromHeaders))
         {
-            var headerKey = IdempotencyReceiptHelper.ComputeKeyHash("header:" + subjectFromHeaders.Trim());
+            var headerKey = IdempotencyReceiptHelper.ComputeKeyHash(
+                "header:" + subjectFromHeaders.Trim()
+            );
             // Client HTTP headers (e.g. X-Session-Id) are unvalidated client-controlled inputs.
             // Provide caller isolation but mark hasStableSubject = false to ensure Status = NonReplayable
             // and SnapshotJson = null, preventing forged headers from replaying or leaking responses.
@@ -705,11 +817,15 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
 
         if (!string.IsNullOrWhiteSpace(idempotencyContext?.RequestNonce))
         {
-            var nonceKey = IdempotencyReceiptHelper.ComputeKeyHash("nonce:" + idempotencyContext.RequestNonce.Trim());
+            var nonceKey = IdempotencyReceiptHelper.ComputeKeyHash(
+                "nonce:" + idempotencyContext.RequestNonce.Trim()
+            );
             return (nonceKey, true);
         }
 
-        var ephemeralKey = IdempotencyReceiptHelper.ComputeKeyHash("anon:unbound:" + Guid.NewGuid().ToString("N"));
+        var ephemeralKey = IdempotencyReceiptHelper.ComputeKeyHash(
+            "anon:unbound:" + Guid.NewGuid().ToString("N")
+        );
         return (ephemeralKey, false);
     }
 
@@ -726,12 +842,15 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             "ClientNonce",
             "GuestToken",
             "Email",
-            "UserId"
+            "UserId",
         ];
 
         foreach (var propName in candidateProps)
         {
-            var prop = type.GetProperty(propName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+            var prop = type.GetProperty(
+                propName,
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase
+            );
             if (prop is not null)
             {
                 var val = prop.GetValue(request);
@@ -762,7 +881,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                     "X-Guest-Session",
                     "X-Flow-Id",
                     "X-Client-Nonce",
-                    "X-Verification-Token"
+                    "X-Verification-Token",
                 ];
 
                 foreach (var headerName in headerNames)
@@ -770,7 +889,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
                     if (headers.TryGetValue(headerName, out var val))
                     {
                         var str = val.ToString();
-                        if (!string.IsNullOrWhiteSpace(str)) return str;
+                        if (!string.IsNullOrWhiteSpace(str))
+                            return str;
                     }
                 }
             }
@@ -862,7 +982,10 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             return null;
         }
 
-        if (ResponseMetadata.ResultValueType is not null && typeof(System.IO.Stream).IsAssignableFrom(ResponseMetadata.ResultValueType))
+        if (
+            ResponseMetadata.ResultValueType is not null
+            && typeof(System.IO.Stream).IsAssignableFrom(ResponseMetadata.ResultValueType)
+        )
         {
             return null;
         }
@@ -879,7 +1002,9 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
         }
 
         object? deserializedValue = null;
-        if (!string.IsNullOrWhiteSpace(snapshotJson) && ResponseMetadata.ResultValueType is not null)
+        if (
+            !string.IsNullOrWhiteSpace(snapshotJson) && ResponseMetadata.ResultValueType is not null
+        )
         {
             deserializedValue = JsonSerializer.Deserialize(
                 snapshotJson,
@@ -888,10 +1013,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             );
         }
 
-        var replayResult = (Result)ResponseMetadata.GenericReplayFactory!.Invoke(
-            null,
-            [deserializedValue]
-        )!;
+        var replayResult = (Result)
+            ResponseMetadata.GenericReplayFactory!.Invoke(null, [deserializedValue])!;
         return (TResponse)(object)replayResult;
     }
 
@@ -917,19 +1040,25 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             typeof(TRequest).GetProperty(
                 nameof(IIdempotentCommand.IdempotencyKey),
                 BindingFlags.Public | BindingFlags.Instance
-            ) is { PropertyType: var propType } prop && propType == typeof(string)
+            )
+                is { PropertyType: var propType } prop
+            && propType == typeof(string)
                 ? prop
                 : null;
 
         public static readonly bool IsCommand = DetermineIsCommand();
 
-        public static readonly string OperationName =
-            IdempotencyReceiptHelper.NormalizeOperation(typeof(TRequest).FullName ?? typeof(TRequest).Name);
+        public static readonly string OperationName = IdempotencyReceiptHelper.NormalizeOperation(
+            typeof(TRequest).FullName ?? typeof(TRequest).Name
+        );
 
         private static bool DetermineIsCommand()
         {
             var type = typeof(TRequest);
-            if (typeof(IIdempotentCommand).IsAssignableFrom(type) || IdempotencyKeyProperty is not null)
+            if (
+                typeof(IIdempotentCommand).IsAssignableFrom(type)
+                || IdempotencyKeyProperty is not null
+            )
             {
                 return true;
             }
@@ -962,7 +1091,9 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
 
     private static class ResponseMetadata
     {
-        public static readonly bool IsResultType = typeof(Result).IsAssignableFrom(typeof(TResponse));
+        public static readonly bool IsResultType = typeof(Result).IsAssignableFrom(
+            typeof(TResponse)
+        );
 
         public static readonly bool IsGenericResult =
             typeof(TResponse).IsGenericType
@@ -973,31 +1104,33 @@ public sealed class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior
             : null;
 
         public static readonly PropertyInfo? ValueProperty = IsGenericResult
-            ? typeof(TResponse).GetProperty(nameof(Result<object>.Value), BindingFlags.Public | BindingFlags.Instance)
+            ? typeof(TResponse).GetProperty(
+                nameof(Result<object>.Value),
+                BindingFlags.Public | BindingFlags.Instance
+            )
             : null;
 
-        public static readonly MethodInfo? GenericReplayFactory =
-            ResultValueType is not null
-                ? typeof(Result)
-                    .GetMethods(BindingFlags.Public | BindingFlags.Static)
-                    .First(m => m.Name == nameof(Result.Replay) && m.IsGenericMethodDefinition)
-                    .MakeGenericMethod(ResultValueType)
-                : null;
+        public static readonly MethodInfo? GenericReplayFactory = ResultValueType is not null
+            ? typeof(Result)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .First(m => m.Name == nameof(Result.Replay) && m.IsGenericMethodDefinition)
+                .MakeGenericMethod(ResultValueType)
+            : null;
 
-        public static readonly MethodInfo? GenericFailureFactory =
-            ResultValueType is not null
-                ? typeof(Result)
-                    .GetMethods(BindingFlags.Public | BindingFlags.Static)
-                    .First(m =>
-                        m.Name == nameof(Result.Failure)
-                        && m.IsGenericMethodDefinition
-                        && m.GetParameters().Length == 1
-                        && m.GetParameters()[0].ParameterType == typeof(Error)
-                    )
-                    .MakeGenericMethod(ResultValueType)
-                : null;
+        public static readonly MethodInfo? GenericFailureFactory = ResultValueType is not null
+            ? typeof(Result)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .First(m =>
+                    m.Name == nameof(Result.Failure)
+                    && m.IsGenericMethodDefinition
+                    && m.GetParameters().Length == 1
+                    && m.GetParameters()[0].ParameterType == typeof(Error)
+                )
+                .MakeGenericMethod(ResultValueType)
+            : null;
 
-        public static readonly Func<object, bool>? InnerReplayFlagGetter = BuildInnerReplayFlagGetter();
+        public static readonly Func<object, bool>? InnerReplayFlagGetter =
+            BuildInnerReplayFlagGetter();
 
         private static Func<object, bool>? BuildInnerReplayFlagGetter()
         {
@@ -1075,7 +1208,9 @@ public static class IdempotencyKeyHydrator<TRequest>
         typeof(TRequest).GetProperty(
             nameof(IIdempotentCommand.IdempotencyKey),
             BindingFlags.Public | BindingFlags.Instance
-        ) is { PropertyType: var propType } prop && propType == typeof(string)
+        )
+            is { PropertyType: var propType } prop
+        && propType == typeof(string)
             ? prop
             : null;
 
@@ -1112,7 +1247,10 @@ public static class IdempotencyKeyHydrator<TRequest>
         if (!string.IsNullOrWhiteSpace(explicitKey))
         {
             var trimmed = explicitKey.Trim();
-            if (IdempotencyKeyProperty is { CanWrite: true } explicitProp && !string.Equals(explicitKey, trimmed, StringComparison.Ordinal))
+            if (
+                IdempotencyKeyProperty is { CanWrite: true } explicitProp
+                && !string.Equals(explicitKey, trimmed, StringComparison.Ordinal)
+            )
             {
                 explicitProp.SetValue(request, trimmed);
             }
@@ -1133,4 +1271,3 @@ public static class IdempotencyKeyHydrator<TRequest>
         return ambientKey;
     }
 }
-

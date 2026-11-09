@@ -1,5 +1,5 @@
-using FluentValidation;
 using Core.Application.Idempotency;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Passkey;
 
@@ -7,7 +7,8 @@ namespace Identity.Application.Commands.Passkey;
 /// Validator for CompletePasskeyRegistrationCommand.
 /// Enforces realistic WebAuthn Level 3 payload size bounds and idempotency key limits.
 /// </summary>
-public sealed class CompletePasskeyRegistrationCommandValidator : AbstractValidator<CompletePasskeyRegistrationCommand>
+public sealed class CompletePasskeyRegistrationCommandValidator
+    : AbstractValidator<CompletePasskeyRegistrationCommand>
 {
     public CompletePasskeyRegistrationCommandValidator()
     {

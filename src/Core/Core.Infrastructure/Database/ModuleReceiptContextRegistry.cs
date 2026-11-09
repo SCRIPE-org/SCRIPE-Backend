@@ -13,11 +13,11 @@ public sealed record ModuleReceiptRegistration(string ModuleName, Type ContextTy
 /// </summary>
 public sealed class ModuleReceiptContextRegistry
 {
-    private readonly ConcurrentDictionary<string, Type> _contexts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Type> _contexts = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
-    public ModuleReceiptContextRegistry()
-    {
-    }
+    public ModuleReceiptContextRegistry() { }
 
     public ModuleReceiptContextRegistry(IEnumerable<ModuleReceiptRegistration> registrations)
     {

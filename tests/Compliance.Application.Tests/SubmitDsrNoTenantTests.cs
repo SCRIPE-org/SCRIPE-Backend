@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Dsr;
 using Compliance.Domain.Entities;
@@ -5,7 +6,6 @@ using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;
@@ -23,8 +23,10 @@ namespace Compliance.Application.Tests;
 /// </summary>
 public sealed class SubmitDsrNoTenantTests
 {
-    private readonly IDataSubjectRequestRepository _dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
-    private readonly IRegulationProfileRepository _regulationRepo = Substitute.For<IRegulationProfileRepository>();
+    private readonly IDataSubjectRequestRepository _dsrRepo =
+        Substitute.For<IDataSubjectRequestRepository>();
+    private readonly IRegulationProfileRepository _regulationRepo =
+        Substitute.For<IRegulationProfileRepository>();
     private readonly IComplianceUnitOfWork _unitOfWork = Substitute.For<IComplianceUnitOfWork>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -32,32 +34,54 @@ public sealed class SubmitDsrNoTenantTests
 
     public SubmitDsrNoTenantTests()
     {
-        _handler = new SubmitDsrCommandHandler(_dsrRepo, _regulationRepo, _unitOfWork, _enc, _featureChecker);
-        _regulationRepo.GetByCodeAsync("GDPR", Arg.Any<CancellationToken>())
-            .Returns(new RegulationProfile { Id = Guid.NewGuid(), Code = "GDPR", Name = "General Data Protection Regulation", DsrDeadlineDays = 30 });
+        _handler = new SubmitDsrCommandHandler(
+            _dsrRepo,
+            _regulationRepo,
+            _unitOfWork,
+            _enc,
+            _featureChecker
+        );
+        _regulationRepo
+            .GetByCodeAsync("GDPR", Arg.Any<CancellationToken>())
+            .Returns(
+                new RegulationProfile
+                {
+                    Id = Guid.NewGuid(),
+                    Code = "GDPR",
+                    Name = "General Data Protection Regulation",
+                    DsrDeadlineDays = 30,
+                }
+            );
         _enc.Encrypt(Arg.Any<Guid>()).Returns("encrypted-dsr-id");
     }
 
-    private static SubmitDsrCommand Command(Guid? tenantId) => new(
-        TenantId: tenantId,
-        SubjectType: SubjectType.Admin,
-        SubjectId: Guid.NewGuid(),
-        SubjectEmail: "subject@example.test",
-        RequestType: DsrRequestType.Export,
-        RegulationCode: "GDPR",
-        RequesterNotes: null);
+    private static SubmitDsrCommand Command(Guid? tenantId) =>
+        new(
+            TenantId: tenantId,
+            SubjectType: SubjectType.Admin,
+            SubjectId: Guid.NewGuid(),
+            SubjectEmail: "subject@example.test",
+            RequestType: DsrRequestType.Export,
+            RegulationCode: "GDPR",
+            RequesterNotes: null
+        );
 
     [Fact]
     public async Task Handle_NoTenantContext_SkipsQuotaCheck_AndSubmitsGenuineGlobalDsr()
     {
         DataSubjectRequest? saved = null;
-        await _dsrRepo.AddAsync(Arg.Do<DataSubjectRequest>(d => saved = d), Arg.Any<CancellationToken>());
+        await _dsrRepo.AddAsync(
+            Arg.Do<DataSubjectRequest>(d => saved = d),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(Command(tenantId: null), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         saved.Should().NotBeNull();
-        saved!.TenantId.Should().BeNull("a no-tenant caller submits a genuine global DSR, not a Guid.Empty-tenant row");
+        saved!
+            .TenantId.Should()
+            .BeNull("a no-tenant caller submits a genuine global DSR, not a Guid.Empty-tenant row");
 
         // The real bug: previously the controller coalesced the no-tenant case to Guid.Empty and
         // the handler DID call GetLimitAsync against that fake tenant, sharing one fake
@@ -73,13 +97,23 @@ public sealed class SubmitDsrNoTenantTests
         // tenant's quota check still runs exactly as before (see SubmitDsrQuotaTests for the
         // reject-at-limit path).
         var tenantId = Guid.NewGuid();
-        _featureChecker.GetLimitAsync(tenantId, "Compliance.Dsr.MaxActivePerTenant", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Compliance.Dsr.MaxActivePerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
 
         var result = await _handler.Handle(Command(tenantId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _featureChecker.Received(1).GetLimitAsync(
-            tenantId, "Compliance.Dsr.MaxActivePerTenant", Arg.Any<CancellationToken>());
+        await _featureChecker
+            .Received(1)
+            .GetLimitAsync(
+                tenantId,
+                "Compliance.Dsr.MaxActivePerTenant",
+                Arg.Any<CancellationToken>()
+            );
     }
 }

@@ -7,15 +7,16 @@ using CRM.Application.DTOs.Pipelines;
 using FluentValidation;
 
 namespace CRM.Application.Commands.Pipelines;
+
 /// <summary>
 /// Represents ActivatePipelineCommand in the CRM module.
 /// </summary>
-
-public sealed record ActivatePipelineCommand(
-    string PipelineIdOrCode,
-    string? IdempotencyKey = null
-) : ICommand<PipelineDefinitionDto>, IRequireFeature, IIdempotentCommand
+public sealed record ActivatePipelineCommand(string PipelineIdOrCode, string? IdempotencyKey = null)
+    : ICommand<PipelineDefinitionDto>,
+        IRequireFeature,
+        IIdempotentCommand
 {
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
 }

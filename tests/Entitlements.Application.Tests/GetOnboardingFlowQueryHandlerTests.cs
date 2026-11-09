@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Common;
 using Entitlements.Application.Queries.Onboarding.GetOnboardingFlow;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;
@@ -14,7 +14,8 @@ namespace Entitlements.Application.Tests;
 /// </summary>
 public class GetOnboardingFlowQueryHandlerTests
 {
-    private readonly IOnboardingQuestionRepository _repo = Substitute.For<IOnboardingQuestionRepository>();
+    private readonly IOnboardingQuestionRepository _repo =
+        Substitute.For<IOnboardingQuestionRepository>();
     private readonly GetOnboardingFlowQueryHandler _sut;
 
     public GetOnboardingFlowQueryHandlerTests()
@@ -59,7 +60,8 @@ public class GetOnboardingFlowQueryHandlerTests
             Options = new List<OnboardingAnswerOption> { option },
         };
 
-        _repo.GetFlowAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _repo
+            .GetFlowAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<OnboardingQuestion> { question });
 
         // Act
@@ -100,7 +102,8 @@ public class GetOnboardingFlowQueryHandlerTests
             Options = new List<OnboardingAnswerOption> { option },
         };
 
-        _repo.GetFlowAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _repo
+            .GetFlowAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<OnboardingQuestion> { question });
 
         // Act

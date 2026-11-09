@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions.Seeding;
 
 namespace Entitlements.Infrastructure.Providers;
@@ -29,7 +28,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
             ColorHue: 270,
             ColorChroma: 0.22,
             ContextScope: WorkspaceContextScope.PlatformOnly,
-            HomeRoute: "/entitlements/billing-hub",             // Platform-only workspace
+            HomeRoute: "/entitlements/billing-hub", // Platform-only workspace
             PlatformHomeRoute: "/entitlements/billing-hub" // Platform context: billing hub
         );
 

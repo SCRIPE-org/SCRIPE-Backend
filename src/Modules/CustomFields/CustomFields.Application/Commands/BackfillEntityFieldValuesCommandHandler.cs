@@ -76,7 +76,8 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<BackfillEntityFieldValuesCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customFieldValues = customFieldValues;
         _fieldDefinitions = fieldDefinitions;
@@ -91,7 +92,9 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
     }
 
     public async Task<Result<BackfillEntityFieldValuesResult>> Handle(
-        BackfillEntityFieldValuesCommand request, CancellationToken ct)
+        BackfillEntityFieldValuesCommand request,
+        CancellationToken ct
+    )
     {
         // Defense in depth: the endpoint is [PermissionRequired] + [AdminOnly],
         // but a dangerous one-shot data operation re-checks server-side
@@ -99,7 +102,10 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
         // BackfillFieldDefinitionsCommandHandler uses.
         if (!_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+            );
         }
 
         // Cross-tenant historical read: AsNoTrackingIgnoreFilters() (Repository.cs)
@@ -131,18 +137,25 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
         // to Published and pick the latest by VersionNumber, same defensive
         // shape SaveEntityCustomFieldValuesCommandHandler already uses for
         // this exact lookup.
-        var versionsByDefinitionId = (await _fieldVersions
-                .GetByDefinitionIdsAsync(definitionIds, ct))
+        var versionsByDefinitionId = (
+            await _fieldVersions.GetByDefinitionIdsAsync(definitionIds, ct)
+        )
             .Where(v => v.Status == FieldVersionStatus.Published)
             .GroupBy(v => v.FieldDefinitionId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.VersionNumber).First());
 
-        var optionsByVersionId = (await _fieldOptions
-                .GetByVersionIdsAsync(versionsByDefinitionId.Values.Select(v => v.Id).ToList(), ct))
+        var optionsByVersionId = (
+            await _fieldOptions.GetByVersionIdsAsync(
+                versionsByDefinitionId.Values.Select(v => v.Id).ToList(),
+                ct
+            )
+        )
             .GroupBy(o => o.FieldVersionId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<FieldOption>)g.ToList());
 
-        var alreadyMigrated = (await _entityFieldValues.GetAllIdsIgnoringTenantAsync(ct)).ToHashSet();
+        var alreadyMigrated = (
+            await _entityFieldValues.GetAllIdsIgnoringTenantAsync(ct)
+        ).ToHashSet();
 
         var created = 0;
         var skippedMigrated = 0;
@@ -167,7 +180,8 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
             }
 
             using var scope = _scopeFactory.CreateScope();
-            var entityFieldValues = scope.ServiceProvider.GetRequiredService<IEntityFieldValueRepository>();
+            var entityFieldValues =
+                scope.ServiceProvider.GetRequiredService<IEntityFieldValueRepository>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
 
             foreach (var (_, target) in pending)
@@ -193,7 +207,8 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
                 _logger.LogWarning(
                     ex,
                     "Value backfill batch of {Count} rows failed to persist -- recording every row in the batch as failed",
-                    pending.Count);
+                    pending.Count
+                );
                 // Every row in the failed batch is recorded as a failure
                 // (not just the one whose iteration happened to trigger the
                 // flush) -- this is what actually delivers the coarser,
@@ -201,8 +216,15 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
                 // trade for not doing per-row isolation at this volume.
                 foreach (var (source, _) in pending)
                 {
-                    failures.Add(new BackfillValueFailureDetail(
-                        source.Id, source.TenantId, source.EntityTypeKey, source.CustomFieldId, ex.GetBaseException().Message));
+                    failures.Add(
+                        new BackfillValueFailureDetail(
+                            source.Id,
+                            source.TenantId,
+                            source.EntityTypeKey,
+                            source.CustomFieldId,
+                            ex.GetBaseException().Message
+                        )
+                    );
                 }
             }
             finally
@@ -256,6 +278,7 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
             ValuesSkippedAlreadyMigrated: skippedMigrated,
             ValuesSkippedNoDefinitionTwin: skippedNoTwin,
             ValuesFailed: failures.Count,
-            Failures: failures);
+            Failures: failures
+        );
     }
 }

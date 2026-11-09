@@ -1,8 +1,8 @@
-using CRM.Application.Mapping;
 using System.Text.Json;
 using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -19,7 +19,8 @@ public sealed partial class CloseOpportunityCommandHandler
         Guid tenantId,
         Guid callerUserId,
         DateTime closedAtUtc,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         string toStageKey;
         string toStageLabelEn;
@@ -31,12 +32,18 @@ public sealed partial class CloseOpportunityCommandHandler
         {
             if (!opportunity.PartyId.HasValue)
             {
-                return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment.");
+                return Error.Validation(
+                    "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                    "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
+                );
             }
 
             if (string.IsNullOrWhiteSpace(request.CloseNotes))
             {
-                return Error.Validation("CRM_VALIDATION_FAILED", "Close notes are required when closing an opportunity as Won.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "Close notes are required when closing an opportunity as Won."
+                );
             }
 
             Guid? targetExistingTenantId = null;
@@ -65,7 +72,7 @@ public sealed partial class CloseOpportunityCommandHandler
                     ActorUserId = callerUserId,
                     ActorDisplaySnapshot = _currentUser.Username ?? "CRM User",
                     OccurredAtUtc = closedAtUtc,
-                    IsActive = true
+                    IsActive = true,
                 };
                 await _activityRepository.AddAsync(wonActivity, ct);
             }
@@ -83,7 +90,8 @@ public sealed partial class CloseOpportunityCommandHandler
                 request.DealKind,
                 request.HqOutcomeKind,
                 targetExistingTenantId,
-                request.ApprovalEvidenceRef?.Trim());
+                request.ApprovalEvidenceRef?.Trim()
+            );
 
             // SCRIPE-758: Snapshot and lock exchange rate metadata on CloseWon
             var checklistDict = new Dictionary<string, object?>();
@@ -91,10 +99,13 @@ public sealed partial class CloseOpportunityCommandHandler
             {
                 try
                 {
-                    var existing = JsonSerializer.Deserialize<Dictionary<string, object?>>(opportunity.ExitChecklistJson);
+                    var existing = JsonSerializer.Deserialize<Dictionary<string, object?>>(
+                        opportunity.ExitChecklistJson
+                    );
                     if (existing != null)
                     {
-                        foreach (var kv in existing) checklistDict[kv.Key] = kv.Value;
+                        foreach (var kv in existing)
+                            checklistDict[kv.Key] = kv.Value;
                     }
                 }
                 catch (JsonException) { }
@@ -105,19 +116,26 @@ public sealed partial class CloseOpportunityCommandHandler
             checklistDict["lockedEstimatedAmount"] = opportunity.EstimatedAmount;
             opportunity.ExitChecklistJson = JsonSerializer.Serialize(checklistDict);
         }
-
         else
         {
             if (string.IsNullOrWhiteSpace(request.LossReasonCode))
             {
-                return Error.Validation("CRM_VALIDATION_FAILED", "Loss reason code is required when closing an opportunity as Lost.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "Loss reason code is required when closing an opportunity as Lost."
+                );
             }
 
             var lossCode = request.LossReasonCode.Trim();
-            if (string.Equals(lossCode, "competitor", StringComparison.OrdinalIgnoreCase) &&
-                string.IsNullOrWhiteSpace(request.CompetitorName))
+            if (
+                string.Equals(lossCode, "competitor", StringComparison.OrdinalIgnoreCase)
+                && string.IsNullOrWhiteSpace(request.CompetitorName)
+            )
             {
-                return Error.Validation("CRM_VALIDATION_FAILED", "Competitor name is required when closing with loss reason 'competitor'.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "Competitor name is required when closing with loss reason 'competitor'."
+                );
             }
 
             toStageKey = "default.closed_lost";
@@ -131,7 +149,8 @@ public sealed partial class CloseOpportunityCommandHandler
                 request.CompetitorName?.Trim(),
                 closedAtUtc,
                 callerUserId,
-                request.CloseNotes?.Trim());
+                request.CloseNotes?.Trim()
+            );
         }
 
         var history = new CrmOpportunityStageHistory
@@ -152,7 +171,7 @@ public sealed partial class CloseOpportunityCommandHandler
             TransitionKind = transitionKind,
             UsedStageOverride = false,
             ActorUserId = callerUserId,
-            OccurredAtUtc = closedAtUtc
+            OccurredAtUtc = closedAtUtc,
         };
 
         _opportunityRepository.AddStageHistory(history);
@@ -165,7 +184,8 @@ public sealed partial class CloseOpportunityCommandHandler
         Guid opportunityId,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
         {
@@ -185,7 +205,8 @@ public sealed partial class CloseOpportunityCommandHandler
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Opportunity,
-            ct);
+            ct
+        );
 
         if (!canViewCached)
         {
@@ -193,8 +214,16 @@ public sealed partial class CloseOpportunityCommandHandler
         }
 
         await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        return CrmOpportunityDtoMapper.MapToDto(cached, replayRestricted, _idEncryption, isReplay: true);
+        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        return CrmOpportunityDtoMapper.MapToDto(
+            cached,
+            replayRestricted,
+            _idEncryption,
+            isReplay: true
+        );
     }
 
     private static string ComputePayloadHash(CloseOpportunityCommand request)
@@ -214,7 +243,7 @@ public sealed partial class CloseOpportunityCommandHandler
             request.ProvisioningTenantCode,
             request.ProvisioningAdminEmail,
             request.ProvisioningEditionId,
-            request.ProvisioningSubscriptionType
+            request.ProvisioningSubscriptionType,
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);

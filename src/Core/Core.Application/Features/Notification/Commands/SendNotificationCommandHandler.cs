@@ -1,18 +1,18 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Notification.Commands;
 
-
 /// <summary>
 /// Handle sending a notification: persist + push via SignalR.
 /// </summary>
-public sealed class SendNotificationCommandHandler : IRequestHandler<SendNotificationCommand, Result>
+public sealed class SendNotificationCommandHandler
+    : IRequestHandler<SendNotificationCommand, Result>
 {
     private readonly INotificationService _notificationService;
     private readonly ILocalizer _l;
@@ -32,7 +32,10 @@ public sealed class SendNotificationCommandHandler : IRequestHandler<SendNotific
         _currentUser = currentUser;
     }
 
-    public async Task<Result> Handle(SendNotificationCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        SendNotificationCommand request,
+        CancellationToken cancellationToken
+    )
     {
         // Tenant context is authoritative for tenant-scoped callers. A tenantless caller must
         // prove access to any explicitly selected tenant through the existing PBAC policy; only
@@ -40,9 +43,14 @@ public sealed class SendNotificationCommandHandler : IRequestHandler<SendNotific
         var tenantId = _currentUser.EffectiveTenantId ?? request.TenantId;
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (tenantId is null || !_currentUser.HasPermissionForTenant("notifications.create", tenantId))
+            if (
+                tenantId is null
+                || !_currentUser.HasPermissionForTenant("notifications.create", tenantId)
+            )
             {
-                return Result.Failure(Error.Forbidden("You are not authorized to send notifications for this tenant."));
+                return Result.Failure(
+                    Error.Forbidden("You are not authorized to send notifications for this tenant.")
+                );
             }
         }
 

@@ -31,7 +31,8 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
         OpportunityStatus? status = null,
         string? stageKey = null,
         string? currencyCode = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves a single opportunity by ID with EF change tracking enabled for mutations.
@@ -47,7 +48,10 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
     /// <param name="opportunityId">Identifier of the target opportunity.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Read-only collection of stage history entries ordered chronologically.</returns>
-    Task<IReadOnlyList<CrmOpportunityStageHistory>> GetStageHistoryAsync(Guid opportunityId, CancellationToken ct = default);
+    Task<IReadOnlyList<CrmOpportunityStageHistory>> GetStageHistoryAsync(
+        Guid opportunityId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Adds a new append-only stage history record to the persistence context.
@@ -65,19 +69,25 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
     /// <summary>
     /// Retrieves Buying Committee stakeholder contact roles for the specified opportunity (`SCRIPE-765`).
     /// </summary>
-    Task<IReadOnlyList<CrmDealContactRole>> GetContactRolesAsync(Guid opportunityId, CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<CrmDealContactRole>>(Array.Empty<CrmDealContactRole>());
+    Task<IReadOnlyList<CrmDealContactRole>> GetContactRolesAsync(
+        Guid opportunityId,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<CrmDealContactRole>>(Array.Empty<CrmDealContactRole>());
 
     /// <summary>
     /// Adds a Buying Committee stakeholder contact role (`SCRIPE-765`).
     /// </summary>
-    Task<CrmDealContactRole> AddContactRoleAsync(CrmDealContactRole role, CancellationToken ct = default)
-        => Task.FromResult(role);
+    Task<CrmDealContactRole> AddContactRoleAsync(
+        CrmDealContactRole role,
+        CancellationToken ct = default
+    ) => Task.FromResult(role);
 
     /// <summary>
     /// Removes a Buying Committee stakeholder contact role (`SCRIPE-765`).
     /// </summary>
-    Task<bool> RemoveContactRoleAsync(Guid opportunityId, Guid roleId, CancellationToken ct = default)
-        => Task.FromResult(true);
+    Task<bool> RemoveContactRoleAsync(
+        Guid opportunityId,
+        Guid roleId,
+        CancellationToken ct = default
+    ) => Task.FromResult(true);
 }
-

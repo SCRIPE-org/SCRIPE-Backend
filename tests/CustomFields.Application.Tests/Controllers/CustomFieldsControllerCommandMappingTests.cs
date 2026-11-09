@@ -36,9 +36,11 @@ public sealed class CustomFieldsControllerCommandMappingTests
     public CustomFieldsControllerCommandMappingTests()
     {
         _controller = new CustomFieldsController(_mediator);
-        _mediator.Send(Arg.Any<CreateCustomFieldCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<CreateCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<string>.Success("enc-new-id"));
-        _mediator.Send(Arg.Any<UpdateCustomFieldCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<UpdateCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
     }
 
@@ -46,47 +48,51 @@ public sealed class CustomFieldsControllerCommandMappingTests
     /// Every property carries a value distinguishable from its type's default, so a forwarded-but-
     /// hardcoded argument fails just as loudly as a dropped one.
     /// </summary>
-    private static CreateCustomFieldRequest FullyPopulatedCreate() => new(
-        EntityTypeKey: "staff",
-        Key: "jersey_size",
-        LabelEn: "Jersey size",
-        LabelAr: "مقاس القميص",
-        PlaceholderEn: "Pick a size",
-        PlaceholderAr: "اختر مقاسا",
-        ValueType: CustomFieldValueType.Select,
-        IsRequired: true,
-        Options: "Small\nLarge",
-        SortOrder: 7,
-        IsGlobal: true,
-        ValidatorKind: ValidatorKind.PostalCode,
-        ValidatorParam: "EG",
-        FieldGroupId: "enc-group-id",
-        OptionsAr: "صغير\nكبير",
-        Sensitivity: FieldSensitivity.Confidential,
-        IsExportable: false,
-        // Distinguishable from the property's default (null), same rule every value here follows --
-        // otherwise a controller that hardcoded null would forward "correctly" and this sweep would say
-        // nothing. Deliberately inconsistent with ValueType above (a Select field cannot be pinned):
-        // this test asserts FORWARDING only, and the handler's own gate is what refuses the
-        // combination. Its refusal is pinned by CustomFieldReferenceTargetOwnershipDriftTests.
-        ReferenceTargetEntityTypeKey: "hrms.staff-member");
+    private static CreateCustomFieldRequest FullyPopulatedCreate() =>
+        new(
+            EntityTypeKey: "staff",
+            Key: "jersey_size",
+            LabelEn: "Jersey size",
+            LabelAr: "مقاس القميص",
+            PlaceholderEn: "Pick a size",
+            PlaceholderAr: "اختر مقاسا",
+            ValueType: CustomFieldValueType.Select,
+            IsRequired: true,
+            Options: "Small\nLarge",
+            SortOrder: 7,
+            IsGlobal: true,
+            ValidatorKind: ValidatorKind.PostalCode,
+            ValidatorParam: "EG",
+            FieldGroupId: "enc-group-id",
+            OptionsAr: "صغير\nكبير",
+            Sensitivity: FieldSensitivity.Confidential,
+            IsExportable: false,
+            // Distinguishable from the property's default (null), same rule every value here follows --
+            // otherwise a controller that hardcoded null would forward "correctly" and this sweep would say
+            // nothing. Deliberately inconsistent with ValueType above (a Select field cannot be pinned):
+            // this test asserts FORWARDING only, and the handler's own gate is what refuses the
+            // combination. Its refusal is pinned by CustomFieldReferenceTargetOwnershipDriftTests.
+            ReferenceTargetEntityTypeKey: "hrms.staff-member"
+        );
 
-    private static UpdateCustomFieldRequest FullyPopulatedUpdate() => new(
-        LabelEn: "Jersey size",
-        LabelAr: "مقاس القميص",
-        PlaceholderEn: "Pick a size",
-        PlaceholderAr: "اختر مقاسا",
-        IsRequired: true,
-        Options: "Small\nLarge",
-        SortOrder: 7,
-        IsActive: false,
-        ValidatorKind: ValidatorKind.PostalCode,
-        ValidatorParam: "EG",
-        FieldGroupId: "enc-group-id",
-        OptionsAr: "صغير\nكبير",
-        Sensitivity: FieldSensitivity.Confidential,
-        IsExportable: false,
-        ReferenceTargetEntityTypeKey: "hrms.staff-member");
+    private static UpdateCustomFieldRequest FullyPopulatedUpdate() =>
+        new(
+            LabelEn: "Jersey size",
+            LabelAr: "مقاس القميص",
+            PlaceholderEn: "Pick a size",
+            PlaceholderAr: "اختر مقاسا",
+            IsRequired: true,
+            Options: "Small\nLarge",
+            SortOrder: 7,
+            IsActive: false,
+            ValidatorKind: ValidatorKind.PostalCode,
+            ValidatorParam: "EG",
+            FieldGroupId: "enc-group-id",
+            OptionsAr: "صغير\nكبير",
+            Sensitivity: FieldSensitivity.Confidential,
+            IsExportable: false,
+            ReferenceTargetEntityTypeKey: "hrms.staff-member"
+        );
 
     private static IEnumerable<PropertyInfo> PublicProps(Type t) =>
         t.GetProperties(BindingFlags.Public | BindingFlags.Instance);
@@ -101,8 +107,10 @@ public sealed class CustomFieldsControllerCommandMappingTests
 
         foreach (var requestProp in PublicProps(request.GetType()))
         {
-            if (skip.Contains(requestProp.Name)
-                || !commandProps.TryGetValue(requestProp.Name, out var commandProp))
+            if (
+                skip.Contains(requestProp.Name)
+                || !commandProps.TryGetValue(requestProp.Name, out var commandProp)
+            )
             {
                 continue;
             }
@@ -111,7 +119,9 @@ public sealed class CustomFieldsControllerCommandMappingTests
             var received = commandProp.GetValue(command);
             if (!Equals(sent, received))
             {
-                mismatches.Add($"{requestProp.Name}: sent {sent ?? "null"}, command got {received ?? "null"}");
+                mismatches.Add(
+                    $"{requestProp.Name}: sent {sent ?? "null"}, command got {received ?? "null"}"
+                );
             }
         }
 
@@ -125,10 +135,11 @@ public sealed class CustomFieldsControllerCommandMappingTests
 
         await _controller.CreateCustomField(request, CancellationToken.None);
 
-        var command = (CreateCustomFieldCommand)_mediator
-            .ReceivedCalls()
-            .Select(c => c.GetArguments()[0])
-            .Single(a => a is CreateCustomFieldCommand);
+        var command = (CreateCustomFieldCommand)
+            _mediator
+                .ReceivedCalls()
+                .Select(c => c.GetArguments()[0])
+                .Single(a => a is CreateCustomFieldCommand);
 
         Mismatches(request, command, new HashSet<string>())
             .Should()
@@ -142,10 +153,11 @@ public sealed class CustomFieldsControllerCommandMappingTests
 
         await _controller.UpdateCustomField("enc-id", request, CancellationToken.None);
 
-        var command = (UpdateCustomFieldCommand)_mediator
-            .ReceivedCalls()
-            .Select(c => c.GetArguments()[0])
-            .Single(a => a is UpdateCustomFieldCommand);
+        var command = (UpdateCustomFieldCommand)
+            _mediator
+                .ReceivedCalls()
+                .Select(c => c.GetArguments()[0])
+                .Single(a => a is UpdateCustomFieldCommand);
 
         // IsActive is skipped: the request's bool? is deliberately coerced by the controller
         // (`request.IsActive ?? true`), so an equality check on the raw values is wrong here. Its
@@ -161,12 +173,19 @@ public sealed class CustomFieldsControllerCommandMappingTests
         // The null-coalesce is for an OMITTED flag. An explicit false must survive, or deactivating a
         // field through the API would silently do nothing -- and the caller would get a 204.
         await _controller.UpdateCustomField(
-            "enc-id", FullyPopulatedUpdate() with { IsActive = false }, CancellationToken.None);
+            "enc-id",
+            FullyPopulatedUpdate() with
+            {
+                IsActive = false,
+            },
+            CancellationToken.None
+        );
 
-        var command = (UpdateCustomFieldCommand)_mediator
-            .ReceivedCalls()
-            .Select(c => c.GetArguments()[0])
-            .Single(a => a is UpdateCustomFieldCommand);
+        var command = (UpdateCustomFieldCommand)
+            _mediator
+                .ReceivedCalls()
+                .Select(c => c.GetArguments()[0])
+                .Single(a => a is UpdateCustomFieldCommand);
 
         command.IsActive.Should().BeFalse();
     }
@@ -175,12 +194,19 @@ public sealed class CustomFieldsControllerCommandMappingTests
     public async Task UpdateCustomField_ShouldTreatAnOmittedIsActiveAsTrue()
     {
         await _controller.UpdateCustomField(
-            "enc-id", FullyPopulatedUpdate() with { IsActive = null }, CancellationToken.None);
+            "enc-id",
+            FullyPopulatedUpdate() with
+            {
+                IsActive = null,
+            },
+            CancellationToken.None
+        );
 
-        var command = (UpdateCustomFieldCommand)_mediator
-            .ReceivedCalls()
-            .Select(c => c.GetArguments()[0])
-            .Single(a => a is UpdateCustomFieldCommand);
+        var command = (UpdateCustomFieldCommand)
+            _mediator
+                .ReceivedCalls()
+                .Select(c => c.GetArguments()[0])
+                .Single(a => a is UpdateCustomFieldCommand);
 
         command.IsActive.Should().BeTrue();
     }
@@ -190,12 +216,16 @@ public sealed class CustomFieldsControllerCommandMappingTests
     {
         // The one command property with no request counterpart, so the reflection sweep skips it.
         await _controller.UpdateCustomField(
-            "enc-route-id", FullyPopulatedUpdate(), CancellationToken.None);
+            "enc-route-id",
+            FullyPopulatedUpdate(),
+            CancellationToken.None
+        );
 
-        var command = (UpdateCustomFieldCommand)_mediator
-            .ReceivedCalls()
-            .Select(c => c.GetArguments()[0])
-            .Single(a => a is UpdateCustomFieldCommand);
+        var command = (UpdateCustomFieldCommand)
+            _mediator
+                .ReceivedCalls()
+                .Select(c => c.GetArguments()[0])
+                .Single(a => a is UpdateCustomFieldCommand);
 
         command.Id.Should().Be("enc-route-id");
     }
@@ -203,15 +233,17 @@ public sealed class CustomFieldsControllerCommandMappingTests
     [Fact]
     public async Task DeleteCustomField_ShouldForwardTheForceFlag()
     {
-        _mediator.Send(Arg.Any<DeleteCustomFieldCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<DeleteCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
         await _controller.DeleteCustomField("enc-id", force: true, CancellationToken.None);
 
-        var command = (DeleteCustomFieldCommand)_mediator
-            .ReceivedCalls()
-            .Select(c => c.GetArguments()[0])
-            .Single(a => a is DeleteCustomFieldCommand);
+        var command = (DeleteCustomFieldCommand)
+            _mediator
+                .ReceivedCalls()
+                .Select(c => c.GetArguments()[0])
+                .Single(a => a is DeleteCustomFieldCommand);
 
         // A dropped force flag would turn every confirmed delete into a 409 the user already
         // answered -- the gate would be unbypassable and the field undeletable.

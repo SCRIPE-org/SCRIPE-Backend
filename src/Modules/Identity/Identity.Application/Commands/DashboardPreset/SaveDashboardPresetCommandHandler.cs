@@ -1,15 +1,14 @@
+using System.Text.RegularExpressions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using System.Text.RegularExpressions;
 
 namespace Identity.Application.Commands.DashboardPreset;
-
 
 // ═══════════════════════════════════════════════════════════
 // SAVE CURRENT DASHBOARD AS PRESET
@@ -35,7 +34,8 @@ public sealed class SaveDashboardPresetCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customizationRepo = customizationRepo;
         _tenantRepository = tenantRepository;
@@ -45,7 +45,10 @@ public sealed class SaveDashboardPresetCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(SaveDashboardPresetCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        SaveDashboardPresetCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
 
@@ -68,8 +71,11 @@ public sealed class SaveDashboardPresetCommandHandler
         }
 
         if (string.IsNullOrEmpty(themeDataJson))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["dashboardPreset.noThemeToSave"] ?? "No dashboard theme configured to save as a preset.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["dashboardPreset.noThemeToSave"]
+                    ?? "No dashboard theme configured to save as a preset."
+            );
 
         // Generate slug from name
         var slug = GenerateSlug(request.Name);

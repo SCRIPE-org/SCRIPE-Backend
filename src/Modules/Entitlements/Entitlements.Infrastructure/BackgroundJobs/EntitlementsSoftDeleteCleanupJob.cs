@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
@@ -21,12 +20,11 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 public class EntitlementsSoftDeleteCleanupJob : SoftDeleteCleanupJob<EntitlementsDbContext>
 {
     public EntitlementsSoftDeleteCleanupJob(
-    EntitlementsDbContext context,
-    IOptions<SoftDeleteCleanupOptions> options,
-          ILogger<EntitlementsSoftDeleteCleanupJob> logger)
-                : base(context, options, logger)
-    {
-    }
+        EntitlementsDbContext context,
+        IOptions<SoftDeleteCleanupOptions> options,
+        ILogger<EntitlementsSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "entitlements-soft-delete-cleanup";
 

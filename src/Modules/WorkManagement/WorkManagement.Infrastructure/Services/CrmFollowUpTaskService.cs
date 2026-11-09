@@ -17,9 +17,7 @@ public sealed class CrmFollowUpTaskService : ICrmFollowUpTaskService
     private readonly WorkManagementDbContext _context;
     private readonly ICurrentUser _currentUser;
 
-    public CrmFollowUpTaskService(
-        WorkManagementDbContext context,
-        ICurrentUser currentUser)
+    public CrmFollowUpTaskService(WorkManagementDbContext context, ICurrentUser currentUser)
     {
         _context = context;
         _currentUser = currentUser;
@@ -34,7 +32,8 @@ public sealed class CrmFollowUpTaskService : ICrmFollowUpTaskService
         DateTime? dueAtUtc,
         string idempotencyKeyHash,
         string payloadHash,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
@@ -43,17 +42,19 @@ public sealed class CrmFollowUpTaskService : ICrmFollowUpTaskService
         }
 
         var normalizedTitle = title.Trim();
-        var existingWorkItem = await _context.WorkItems
-            .AsNoTracking()
-            .FirstOrDefaultAsync(w =>
-                w.TenantId == tenantId.Value &&
-                !w.IsDeleted &&
-                w.IsActive &&
-                w.OwnerEntityTypeKey == crmEntityTypeKey &&
-                w.OwnerEntityId == crmEntityId &&
-                w.Title == normalizedTitle &&
-                w.AssignedToId == assigneeUserId,
-                ct);
+        var existingWorkItem = await _context
+            .WorkItems.AsNoTracking()
+            .FirstOrDefaultAsync(
+                w =>
+                    w.TenantId == tenantId.Value
+                    && !w.IsDeleted
+                    && w.IsActive
+                    && w.OwnerEntityTypeKey == crmEntityTypeKey
+                    && w.OwnerEntityId == crmEntityId
+                    && w.Title == normalizedTitle
+                    && w.AssignedToId == assigneeUserId,
+                ct
+            );
 
         if (existingWorkItem != null)
         {
@@ -72,7 +73,7 @@ public sealed class CrmFollowUpTaskService : ICrmFollowUpTaskService
             OwnerEntityTypeKey = crmEntityTypeKey,
             OwnerEntityId = crmEntityId,
             AssignedToId = assigneeUserId,
-            IsActive = true
+            IsActive = true,
         };
 
         _context.WorkItems.Add(workItem);
@@ -83,7 +84,8 @@ public sealed class CrmFollowUpTaskService : ICrmFollowUpTaskService
 
     public async Task<Result<IReadOnlyDictionary<Guid, string>>> GetWorkItemStatusesAsync(
         IReadOnlyCollection<Guid> workItemIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (workItemIds.Count == 0)
         {
@@ -92,8 +94,8 @@ public sealed class CrmFollowUpTaskService : ICrmFollowUpTaskService
         }
 
         var tenantId = _currentUser.EffectiveTenantId;
-        var query = _context.WorkItems
-            .AsNoTracking()
+        var query = _context
+            .WorkItems.AsNoTracking()
             .Where(w => !w.IsDeleted && workItemIds.Contains(w.Id));
 
         if (tenantId.HasValue && tenantId.Value != Guid.Empty)

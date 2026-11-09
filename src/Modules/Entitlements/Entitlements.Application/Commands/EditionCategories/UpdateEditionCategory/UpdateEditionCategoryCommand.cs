@@ -1,9 +1,9 @@
-﻿using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
 
 namespace Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
 

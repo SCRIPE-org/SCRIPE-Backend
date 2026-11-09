@@ -12,27 +12,40 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 {
     private async Task AutoProvisionPartiesForLeadAsync(CrmLead lead, CancellationToken ct)
     {
-        if (_partyWriteFacade == null ||
-            lead.VerifiedPartyId.HasValue ||
-            lead.OrganizationPartyId.HasValue ||
-            lead.PersonPartyId.HasValue)
+        if (
+            _partyWriteFacade == null
+            || lead.VerifiedPartyId.HasValue
+            || lead.OrganizationPartyId.HasValue
+            || lead.PersonPartyId.HasValue
+        )
         {
             return;
         }
 
-        var orgName = !string.IsNullOrWhiteSpace(lead.SubmissionCompanyName) ? lead.SubmissionCompanyName.Trim()
-                    : !string.IsNullOrWhiteSpace(lead.CompanyName) ? lead.CompanyName.Trim() : null;
+        var orgName =
+            !string.IsNullOrWhiteSpace(lead.SubmissionCompanyName)
+                ? lead.SubmissionCompanyName.Trim()
+            : !string.IsNullOrWhiteSpace(lead.CompanyName) ? lead.CompanyName.Trim()
+            : null;
 
-        var personName = !string.IsNullOrWhiteSpace(lead.SubmissionContactName) ? lead.SubmissionContactName.Trim()
-                       : !string.IsNullOrWhiteSpace(lead.ContactName) ? lead.ContactName.Trim()
-                       : !string.IsNullOrWhiteSpace(lead.FirstName) ? $"{lead.FirstName} {lead.LastName}".Trim() : null;
+        var personName =
+            !string.IsNullOrWhiteSpace(lead.SubmissionContactName)
+                ? lead.SubmissionContactName.Trim()
+            : !string.IsNullOrWhiteSpace(lead.ContactName) ? lead.ContactName.Trim()
+            : !string.IsNullOrWhiteSpace(lead.FirstName)
+                ? $"{lead.FirstName} {lead.LastName}".Trim()
+            : null;
 
         Guid? autoOrgPartyId = null;
         Guid? autoPersonPartyId = null;
 
         if (!string.IsNullOrWhiteSpace(orgName))
         {
-            var createdOrgId = await _partyWriteFacade.EnsureOrganizationPartyAsync(orgName, null, ct);
+            var createdOrgId = await _partyWriteFacade.EnsureOrganizationPartyAsync(
+                orgName,
+                null,
+                ct
+            );
             if (createdOrgId != Guid.Empty)
             {
                 autoOrgPartyId = createdOrgId;
@@ -41,7 +54,11 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         if (!string.IsNullOrWhiteSpace(personName))
         {
-            var createdPersonId = await _partyWriteFacade.EnsurePersonPartyAsync(personName, null, ct);
+            var createdPersonId = await _partyWriteFacade.EnsurePersonPartyAsync(
+                personName,
+                null,
+                ct
+            );
             if (createdPersonId != Guid.Empty)
             {
                 autoPersonPartyId = createdPersonId;
@@ -53,17 +70,34 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         {
             if (!string.IsNullOrWhiteSpace(lead.Email))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(targetPartyForContacts.Value, "Email", lead.Email, true, ct);
+                await _partyWriteFacade.EnsureContactPointAsync(
+                    targetPartyForContacts.Value,
+                    "Email",
+                    lead.Email,
+                    true,
+                    ct
+                );
             }
             if (!string.IsNullOrWhiteSpace(lead.Phone))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(targetPartyForContacts.Value, "Phone", lead.Phone, false, ct);
+                await _partyWriteFacade.EnsureContactPointAsync(
+                    targetPartyForContacts.Value,
+                    "Phone",
+                    lead.Phone,
+                    false,
+                    ct
+                );
             }
         }
 
         if (autoOrgPartyId.HasValue && autoPersonPartyId.HasValue)
         {
-            await _partyWriteFacade.EnsureRelationshipAsync(autoPersonPartyId.Value, autoOrgPartyId.Value, "PrimaryContact", ct);
+            await _partyWriteFacade.EnsureRelationshipAsync(
+                autoPersonPartyId.Value,
+                autoOrgPartyId.Value,
+                "PrimaryContact",
+                ct
+            );
         }
 
         if (autoOrgPartyId.HasValue || autoPersonPartyId.HasValue)
@@ -76,52 +110,106 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         CrmPipeline pipeline,
         CrmPipelineStage stage,
         Guid? effectivePartyId,
-        ConvertLeadToOpportunityCommand request)
+        ConvertLeadToOpportunityCommand request
+    )
     {
         var proposalStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == "default.proposal");
-        if (proposalStage != null && stage.SortOrder >= proposalStage.SortOrder && !effectivePartyId.HasValue)
+        if (
+            proposalStage != null
+            && stage.SortOrder >= proposalStage.SortOrder
+            && !effectivePartyId.HasValue
+        )
         {
             return Error.Validation(
                 "CRM_OPPORTUNITY_PARTY_REQUIRED",
-                "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment.");
+                "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
+            );
         }
 
-        var priorStages = pipeline.Stages
-            .Where(s => s.SortOrder < stage.SortOrder && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson))
+        var priorStages = pipeline
+            .Stages.Where(s =>
+                s.SortOrder < stage.SortOrder
+                && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson)
+            )
             .OrderBy(s => s.SortOrder);
 
         foreach (var priorStage in priorStages)
         {
             try
             {
-                var exitFields = JsonSerializer.Deserialize<List<string>>(priorStage.RequiredExitFieldsJson!);
+                var exitFields = JsonSerializer.Deserialize<List<string>>(
+                    priorStage.RequiredExitFieldsJson!
+                );
                 if (exitFields is { Count: > 0 })
                 {
                     foreach (var field in exitFields)
                     {
-                        if (string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase) && !effectivePartyId.HasValue)
+                        if (
+                            string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
+                            && !effectivePartyId.HasValue
+                        )
                         {
-                            return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", $"A verified Account or Contact must be linked before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                                $"A verified Account or Contact must be linked before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
 
-                        if (string.Equals(field, "estimatedAmount", StringComparison.OrdinalIgnoreCase) && request.EstimatedAmount <= 0m)
+                        if (
+                            string.Equals(
+                                field,
+                                "estimatedAmount",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            && request.EstimatedAmount <= 0m
+                        )
                         {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Estimated Deal Amount is required before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                $"Estimated Deal Amount is required before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
 
-                        if (string.Equals(field, "targetCloseDate", StringComparison.OrdinalIgnoreCase) && !request.TargetCloseDate.HasValue)
+                        if (
+                            string.Equals(
+                                field,
+                                "targetCloseDate",
+                                StringComparison.OrdinalIgnoreCase
+                            ) && !request.TargetCloseDate.HasValue
+                        )
                         {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Target Close Date is required before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                $"Target Close Date is required before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
 
-                        if (string.Equals(field, "primaryContactRole", StringComparison.OrdinalIgnoreCase))
+                        if (
+                            string.Equals(
+                                field,
+                                "primaryContactRole",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Primary Contact Role is required before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                $"Primary Contact Role is required before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
 
-                        if (string.Equals(field, "solutionFitConfirmed", StringComparison.OrdinalIgnoreCase))
+                        if (
+                            string.Equals(
+                                field,
+                                "solutionFitConfirmed",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Solution Fit Confirmed is required before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                $"Solution Fit Confirmed is required before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
                     }
                 }
@@ -139,11 +227,15 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         CrmLead lead,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!lead.AccountId.HasValue && lead.OrganizationPartyId.HasValue)
         {
-            var existingAccount = await _accountPartyRefRepository.GetByPartyIdAsync(lead.OrganizationPartyId.Value, ct);
+            var existingAccount = await _accountPartyRefRepository.GetByPartyIdAsync(
+                lead.OrganizationPartyId.Value,
+                ct
+            );
             if (existingAccount != null)
             {
                 lead.AccountId = existingAccount.Id;
@@ -157,7 +249,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                     PartyId = lead.OrganizationPartyId.Value,
                     PartyTypeSnapshot = PartyTypeSnapshot.Organization,
                     OwnerUserId = lead.OwnerUserId ?? callerUserId,
-                    OwnerTeamId = lead.OwnerTeamId
+                    OwnerTeamId = lead.OwnerTeamId,
                 };
                 await _accountPartyRefRepository.AddAsync(newAccount, ct);
                 lead.AccountId = newAccount.Id;
@@ -166,7 +258,10 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         if (!lead.ConvertedContactId.HasValue && lead.PersonPartyId.HasValue)
         {
-            var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(lead.PersonPartyId.Value, ct);
+            var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(
+                lead.PersonPartyId.Value,
+                ct
+            );
             if (existingContact != null)
             {
                 lead.ConvertedContactId = existingContact.Id;
@@ -181,7 +276,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                     PrimaryAccountId = lead.AccountId,
                     JobTitleSnapshot = null,
                     OwnerUserId = lead.OwnerUserId ?? callerUserId,
-                    OwnerTeamId = lead.OwnerTeamId
+                    OwnerTeamId = lead.OwnerTeamId,
                 };
                 await _contactPartyRefRepository.AddAsync(newContact, ct);
                 lead.ConvertedContactId = newContact.Id;
@@ -196,7 +291,8 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         ConvertLeadToOpportunityCommand request,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var partyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
         var opportunityId = Guid.NewGuid();
@@ -223,7 +319,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             TargetCloseDate = request.TargetCloseDate,
             Status = OpportunityStatus.Open,
             DirectCreateRationale = request.DirectCreateRationale?.Trim(),
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
         var history = new CrmOpportunityStageHistory
@@ -244,7 +340,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             TransitionKind = OpportunityStageTransitionKind.Created,
             UsedStageOverride = false,
             ActorUserId = callerUserId,
-            OccurredAtUtc = DateTime.UtcNow
+            OccurredAtUtc = DateTime.UtcNow,
         };
 
         if (partyId.HasValue)
@@ -254,7 +350,8 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                 opportunity.Id,
                 partyId.Value,
                 "OpportunityPartyLink",
-                ct);
+                ct
+            );
 
             if (!hasOppCorrelation)
             {
@@ -266,7 +363,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                     CrmEntityId = opportunity.Id,
                     PartyId = partyId.Value,
                     CorrelationKind = "OpportunityPartyLink",
-                    CorrelatedAtUtc = DateTime.UtcNow
+                    CorrelatedAtUtc = DateTime.UtcNow,
                 };
                 await _correlationRepository.AddAsync(oppCorrelation, ct);
             }

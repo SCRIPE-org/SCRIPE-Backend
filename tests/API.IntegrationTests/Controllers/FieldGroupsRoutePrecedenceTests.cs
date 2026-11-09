@@ -29,7 +29,8 @@ namespace API.IntegrationTests.Controllers;
 /// </summary>
 public class FieldGroupsRoutePrecedenceTests : BaseIntegrationTest
 {
-    public FieldGroupsRoutePrecedenceTests(TestWebApplicationFactory factory) : base(factory) { }
+    public FieldGroupsRoutePrecedenceTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public void ReorderRoute_HasALiteralFinalSegment_AndUpdateRoute_HasAParameterFinalSegment()
@@ -38,26 +39,45 @@ public class FieldGroupsRoutePrecedenceTests : BaseIntegrationTest
         // before reading them back out of the container.
         using var _ = Factory.CreateDefaultClient();
 
-        var routeEndpoints = Factory.Services.GetServices<EndpointDataSource>()
+        var routeEndpoints = Factory
+            .Services.GetServices<EndpointDataSource>()
             .SelectMany(ds => ds.Endpoints)
             .OfType<RouteEndpoint>()
             .ToList();
-        routeEndpoints.Should().NotBeEmpty("MapControllers() must have registered at least one endpoint");
+        routeEndpoints
+            .Should()
+            .NotBeEmpty("MapControllers() must have registered at least one endpoint");
 
         var reorderEndpoint = routeEndpoints.SingleOrDefault(e =>
-            e.Metadata.GetMetadata<ControllerActionDescriptor>() is { ControllerName: "FieldGroups", ActionName: "ReorderFieldGroups" });
+            e.Metadata.GetMetadata<ControllerActionDescriptor>()
+                is { ControllerName: "FieldGroups", ActionName: "ReorderFieldGroups" }
+        );
         var updateEndpoint = routeEndpoints.SingleOrDefault(e =>
-            e.Metadata.GetMetadata<ControllerActionDescriptor>() is { ControllerName: "FieldGroups", ActionName: "UpdateFieldGroup" });
+            e.Metadata.GetMetadata<ControllerActionDescriptor>()
+                is { ControllerName: "FieldGroups", ActionName: "UpdateFieldGroup" }
+        );
 
-        reorderEndpoint.Should().NotBeNull("FieldGroupsController.ReorderFieldGroups must resolve to exactly one endpoint");
-        updateEndpoint.Should().NotBeNull("FieldGroupsController.UpdateFieldGroup must resolve to exactly one endpoint");
+        reorderEndpoint
+            .Should()
+            .NotBeNull(
+                "FieldGroupsController.ReorderFieldGroups must resolve to exactly one endpoint"
+            );
+        updateEndpoint
+            .Should()
+            .NotBeNull(
+                "FieldGroupsController.UpdateFieldGroup must resolve to exactly one endpoint"
+            );
 
         var reorderLastSegment = reorderEndpoint!.RoutePattern.PathSegments[^1];
         var updateLastSegment = updateEndpoint!.RoutePattern.PathSegments[^1];
 
         reorderLastSegment.Parts.Should().ContainSingle();
-        reorderLastSegment.Parts[0].Should().BeOfType<RoutePatternLiteralPart>()
-            .Which.Content.Should().Be("reorder");
+        reorderLastSegment
+            .Parts[0]
+            .Should()
+            .BeOfType<RoutePatternLiteralPart>()
+            .Which.Content.Should()
+            .Be("reorder");
 
         updateLastSegment.Parts.Should().ContainSingle();
         updateLastSegment.Parts[0].Should().BeOfType<RoutePatternParameterPart>();
@@ -65,11 +85,16 @@ public class FieldGroupsRoutePrecedenceTests : BaseIntegrationTest
         // Both endpoints share every OTHER path segment (the controller-level route
         // prefix) -- this is what makes it a genuine precedence question between the two,
         // not two unrelated routes that happen not to collide.
-        reorderEndpoint.RoutePattern.PathSegments.Count.Should().Be(updateEndpoint.RoutePattern.PathSegments.Count);
+        reorderEndpoint
+            .RoutePattern.PathSegments.Count.Should()
+            .Be(updateEndpoint.RoutePattern.PathSegments.Count);
         for (var i = 0; i < reorderEndpoint.RoutePattern.PathSegments.Count - 1; i++)
         {
-            reorderEndpoint.RoutePattern.PathSegments[i].ToString()
-                .Should().Be(updateEndpoint.RoutePattern.PathSegments[i].ToString());
+            reorderEndpoint
+                .RoutePattern.PathSegments[i]
+                .ToString()
+                .Should()
+                .Be(updateEndpoint.RoutePattern.PathSegments[i].ToString());
         }
     }
 }

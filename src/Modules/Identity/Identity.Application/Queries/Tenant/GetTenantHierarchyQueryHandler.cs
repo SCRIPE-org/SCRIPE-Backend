@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -47,8 +47,10 @@ public sealed class GetTenantHierarchyQueryHandler
         CancellationToken cancellationToken
     )
     {
-        if (!_currentUser.HasPermission("tenants.view")
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue))
+        if (
+            !_currentUser.HasPermission("tenants.view")
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+        )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
@@ -70,8 +72,11 @@ public sealed class GetTenantHierarchyQueryHandler
 
         // Batch-fetch subscription statuses for all visible tenants
         var tenantGuids = activeTenants.Select(t => t.Id).ToList();
-        var subscriptionStatuses = await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(
-            tenantGuids, cancellationToken);
+        var subscriptionStatuses =
+            await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(
+                tenantGuids,
+                cancellationToken
+            );
 
         Guid? rootId = null;
         if (!string.IsNullOrEmpty(request.RootTenantId))
@@ -79,7 +84,10 @@ public sealed class GetTenantHierarchyQueryHandler
             rootId = _idEncryption.TryDecrypt(request.RootTenantId);
             if (rootId is null)
             {
-                return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
             }
 
             if (!_currentUser.CanAccessTenant(rootId.Value))
@@ -110,11 +118,16 @@ public sealed class GetTenantHierarchyQueryHandler
             var rootTenant = activeTenants.FirstOrDefault(t => t.Id == rootId.Value);
             if (rootTenant != null)
             {
-                return new List<TenantTreeNode> { BuildTreeNode(rootTenant, activeTenants, subscriptionStatuses) };
+                return new List<TenantTreeNode>
+                {
+                    BuildTreeNode(rootTenant, activeTenants, subscriptionStatuses),
+                };
             }
         }
 
-        return rootTenants.Select(t => BuildTreeNode(t, activeTenants, subscriptionStatuses)).ToList();
+        return rootTenants
+            .Select(t => BuildTreeNode(t, activeTenants, subscriptionStatuses))
+            .ToList();
     }
 
     private TenantTreeNode BuildTreeNode(

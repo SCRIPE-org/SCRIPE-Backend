@@ -1,9 +1,8 @@
 using API.Extensions;
-using Identity.Application.Queries.Public;
 using Asp.Versioning;
-using Core.Infrastructure.Architecture;
-
 using AstraFlow.Mediator;
+using Core.Infrastructure.Architecture;
+using Identity.Application.Queries.Public;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -41,8 +40,6 @@ public class PublicPlatformStatsController : ControllerBase
     public async Task<IActionResult> GetPlatformStats(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetPublicPlatformStatsQuery(), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

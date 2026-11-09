@@ -20,7 +20,8 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
 
     public GetSetupAccountCustomFieldsQueryHandler(
         IAdminRepository adminRepository,
-        ISetupAccountCustomFieldService customFieldService)
+        ISetupAccountCustomFieldService customFieldService
+    )
     {
         _adminRepository = adminRepository;
         _customFieldService = customFieldService;
@@ -28,11 +29,14 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
 
     public async Task<Result<IReadOnlyList<SetupCustomFieldDto>>> Handle(
         GetSetupAccountCustomFieldsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(request.Token))
         {
-            return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(Array.Empty<SetupCustomFieldDto>());
+            return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(
+                Array.Empty<SetupCustomFieldDto>()
+            );
         }
 
         var tokenHash = HashToken(request.Token);
@@ -40,19 +44,27 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
 
         if (admin == null || admin.IsAccountActivated)
         {
-            return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(Array.Empty<SetupCustomFieldDto>());
+            return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(
+                Array.Empty<SetupCustomFieldDto>()
+            );
         }
 
-        if (admin.AccountSetupTokenExpiry.HasValue && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow)
+        if (
+            admin.AccountSetupTokenExpiry.HasValue
+            && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow
+        )
         {
-            return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(Array.Empty<SetupCustomFieldDto>());
+            return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(
+                Array.Empty<SetupCustomFieldDto>()
+            );
         }
 
         var fields = await _customFieldService.GetFieldsForSetupAsync(
             "identity.admin",
             admin.Id,
             admin.TenantId,
-            ct);
+            ct
+        );
 
         return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(fields);
     }

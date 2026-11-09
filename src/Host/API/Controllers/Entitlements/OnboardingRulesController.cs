@@ -1,15 +1,15 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Onboarding.Rules.CreateRecommendationRule;
-using Entitlements.Application.Commands.Onboarding.Rules.UpdateRecommendationRule;
 using Entitlements.Application.Commands.Onboarding.Rules.DeleteRecommendationRule;
+using Entitlements.Application.Commands.Onboarding.Rules.UpdateRecommendationRule;
 using Entitlements.Application.DTOs.Onboarding;
-using Entitlements.Application.Queries.Onboarding.Rules.GetRecommendationRules;
 using Entitlements.Application.Queries.Onboarding.Rules.GetRecommendationRuleById;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Onboarding.Rules.GetRecommendationRules;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -35,7 +35,10 @@ public class OnboardingRulesController : ControllerBase
     /// <summary>Get paginated list of recommendation rules.</summary>
     [HttpGet]
     [PermissionRequired("onboarding_rules.view")]
-    [ProducesResponseType(typeof(PagedResult<AdminRecommendationRuleListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<AdminRecommendationRuleListResponse>),
+        StatusCodes.Status200OK
+    )]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetRules(
         [FromQuery] int page = 1,
@@ -43,11 +46,14 @@ public class OnboardingRulesController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] string? categoryId = null,
         [FromQuery] bool? isSystem = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
-            new GetRecommendationRulesQuery(page, pageSize, search, categoryId, isSystem), ct);
+            new GetRecommendationRulesQuery(page, pageSize, search, categoryId, isSystem),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -59,9 +65,7 @@ public class OnboardingRulesController : ControllerBase
     public async Task<IActionResult> GetRuleById(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetRecommendationRuleByIdQuery(id), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new recommendation rule.</summary>
@@ -72,7 +76,8 @@ public class OnboardingRulesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateRule(
         [FromBody] CreateRecommendationRuleCommand command,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
@@ -90,13 +95,12 @@ public class OnboardingRulesController : ControllerBase
     public async Task<IActionResult> UpdateRule(
         string id,
         [FromBody] UpdateRecommendationRuleCommand command,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var commandWithId = command with { Id = id };
         var result = await _mediator.Send(commandWithId, ct);
-        return result.IsSuccess
-            ? NoContent()
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Soft-delete a recommendation rule (blocked for system rules).</summary>
@@ -108,8 +112,6 @@ public class OnboardingRulesController : ControllerBase
     public async Task<IActionResult> DeleteRule(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new DeleteRecommendationRuleCommand(id), ct);
-        return result.IsSuccess
-            ? NoContent()
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }

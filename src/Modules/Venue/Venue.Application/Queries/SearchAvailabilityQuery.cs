@@ -13,8 +13,8 @@ public sealed record SearchAvailabilityQuery(
     string TimeZoneId,
     DateTime StartLocal,
     DateTime EndLocal,
-    int Quantity = 1)
-    : IQuery<Result<AvailabilitySearchResponse>>, IRequireFeature
+    int Quantity = 1
+) : IQuery<Result<AvailabilitySearchResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Venue.Enabled";
 }

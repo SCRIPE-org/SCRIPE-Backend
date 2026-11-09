@@ -24,15 +24,21 @@ public sealed class VenueAttentionRepositoryTests
 
         await using var context = harness.CreateContext(tenantId);
         var repository = new VenueAttentionRepository(context);
-        var allowedKinds = new[] { VenueAttentionSignalKind.PublishedResourceWithoutUsableBaseCalendar };
+        var allowedKinds = new[]
+        {
+            VenueAttentionSignalKind.PublishedResourceWithoutUsableBaseCalendar,
+        };
 
         var missing = await repository.GetPagedAsync([profileId], allowedKinds, AsOfUtc, 1, 20);
 
         missing.TotalCount.Should().Be(1);
-        missing.Items.Should().ContainSingle(signal =>
-            signal.Kind == VenueAttentionSignalKind.PublishedResourceWithoutUsableBaseCalendar &&
-            signal.Severity == VenueAttentionSeverity.Warning &&
-            signal.ResourceId == resourceId);
+        missing
+            .Items.Should()
+            .ContainSingle(signal =>
+                signal.Kind == VenueAttentionSignalKind.PublishedResourceWithoutUsableBaseCalendar
+                && signal.Severity == VenueAttentionSeverity.Warning
+                && signal.ResourceId == resourceId
+            );
 
         var calendar = new AvailabilityCalendar
         {
@@ -43,22 +49,26 @@ public sealed class VenueAttentionRepositoryTests
             Status = AvailabilityCalendarStatus.Active,
             EffectiveFrom = AsOfUtc,
         };
-        calendar.Windows.Add(new AvailabilityWindow
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ResourceId = resourceId,
-            AvailabilityCalendarId = calendar.Id,
-            DayOfWeek = DayOfWeek.Tuesday,
-            StartLocal = new TimeOnly(9, 0),
-            EndLocal = new TimeOnly(17, 0),
-        });
+        calendar.Windows.Add(
+            new AvailabilityWindow
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ResourceId = resourceId,
+                AvailabilityCalendarId = calendar.Id,
+                DayOfWeek = DayOfWeek.Tuesday,
+                StartLocal = new TimeOnly(9, 0),
+                EndLocal = new TimeOnly(17, 0),
+            }
+        );
         context.AvailabilityCalendars.Add(calendar);
         await context.SaveChangesAsync();
 
         var usable = await repository.GetPagedAsync([profileId], allowedKinds, AsOfUtc, 1, 20);
 
-        usable.TotalCount.Should().Be(0, "a calendar beginning at the evaluation instant is usable");
+        usable
+            .TotalCount.Should()
+            .Be(0, "a calendar beginning at the evaluation instant is usable");
     }
 
     [Fact]
@@ -69,7 +79,12 @@ public sealed class VenueAttentionRepositoryTests
         var profileId = Guid.NewGuid();
         var resourceId = await SeedPublishedResourceAsync(harness, tenantId, profileId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, AsOfUtc, AsOfUtc.AddHours(2), ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            AsOfUtc,
+            AsOfUtc.AddHours(2),
+            ReservationStatus.Confirmed
+        );
 
         await using var context = harness.CreateContext(tenantId);
         context.Blackouts.AddRange(
@@ -105,16 +120,24 @@ public sealed class VenueAttentionRepositoryTests
                 TimeZoneId = "UTC",
                 HardBlock = true,
                 Reason = "Safety closure",
-            });
+            }
+        );
         await context.SaveChangesAsync();
 
         var page = await new VenueAttentionRepository(context).GetPagedAsync(
-            [profileId], [VenueAttentionSignalKind.HardBlackoutOverlapsLiveAllocation], AsOfUtc, 1, 20);
+            [profileId],
+            [VenueAttentionSignalKind.HardBlackoutOverlapsLiveAllocation],
+            AsOfUtc,
+            1,
+            20
+        );
 
         page.TotalCount.Should().Be(1);
-        page.Items.Should().ContainSingle(signal =>
-            signal.Kind == VenueAttentionSignalKind.HardBlackoutOverlapsLiveAllocation &&
-            signal.ReservationId == reservationId);
+        page.Items.Should()
+            .ContainSingle(signal =>
+                signal.Kind == VenueAttentionSignalKind.HardBlackoutOverlapsLiveAllocation
+                && signal.ReservationId == reservationId
+            );
     }
 
     [Fact]
@@ -125,21 +148,28 @@ public sealed class VenueAttentionRepositoryTests
         var profileId = Guid.NewGuid();
         var resourceId = await SeedPublishedResourceAsync(harness, tenantId, profileId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, AsOfUtc, AsOfUtc.AddHours(2), ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            AsOfUtc,
+            AsOfUtc.AddHours(2),
+            ReservationStatus.Held
+        );
         await harness.SeedHoldAsync(tenantId, reservationId, BookingHoldStatus.Active, AsOfUtc);
 
         await using var context = harness.CreateContext(tenantId);
-        context.MaintenanceBlocks.Add(new MaintenanceBlock
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ResourceId = resourceId,
-            StartUtc = AsOfUtc.AddMinutes(30),
-            EndUtc = AsOfUtc.AddHours(1),
-            TimeZoneId = "UTC",
-            HardBlock = true,
-            Reason = "Safety maintenance",
-        });
+        context.MaintenanceBlocks.Add(
+            new MaintenanceBlock
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ResourceId = resourceId,
+                StartUtc = AsOfUtc.AddMinutes(30),
+                EndUtc = AsOfUtc.AddHours(1),
+                TimeZoneId = "UTC",
+                HardBlock = true,
+                Reason = "Safety maintenance",
+            }
+        );
         await context.SaveChangesAsync();
 
         var repository = new VenueAttentionRepository(context);
@@ -155,15 +185,18 @@ public sealed class VenueAttentionRepositoryTests
         var live = await repository.GetPagedAsync([profileId], kinds, AsOfUtc, 1, 20);
 
         live.TotalCount.Should().Be(1);
-        live.Items.Should().ContainSingle(signal =>
-            signal.Kind == VenueAttentionSignalKind.HardMaintenanceBlockOverlapsLiveAllocation &&
-            signal.ReservationId == reservationId);
+        live.Items.Should()
+            .ContainSingle(signal =>
+                signal.Kind == VenueAttentionSignalKind.HardMaintenanceBlockOverlapsLiveAllocation
+                && signal.ReservationId == reservationId
+            );
     }
 
     private static async Task<Guid> SeedPublishedResourceAsync(
         ReservationRepositoryTestHarness harness,
         Guid tenantId,
-        Guid facilityResourceProfileId)
+        Guid facilityResourceProfileId
+    )
     {
         var resourceId = await harness.SeedResourceAsync(tenantId);
         await using var context = harness.CreateContext(tenantId);
@@ -176,4 +209,3 @@ public sealed class VenueAttentionRepositoryTests
         return resourceId;
     }
 }
-

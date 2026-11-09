@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.IdentityContext;
 /// <summary>
 /// Validator for GrantOperationalScopeCommand.
 /// </summary>
-public sealed class GrantOperationalScopeCommandValidator : AbstractValidator<GrantOperationalScopeCommand>
+public sealed class GrantOperationalScopeCommandValidator
+    : AbstractValidator<GrantOperationalScopeCommand>
 {
     public GrantOperationalScopeCommandValidator()
     {

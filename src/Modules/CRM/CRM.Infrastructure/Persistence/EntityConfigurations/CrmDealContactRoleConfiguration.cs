@@ -16,12 +16,28 @@ public class CrmDealContactRoleConfiguration : IEntityTypeConfiguration<CrmDealC
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);
-        builder.HasIndex(e => new { e.TenantId, e.OpportunityId, e.ContactPartyId }).IsUnique();
-        builder.HasIndex(e => new { e.TenantId, e.OpportunityId, e.StakeholderRole });
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.OpportunityId,
+                e.ContactPartyId,
+            })
+            .IsUnique();
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.OpportunityId,
+            e.StakeholderRole,
+        });
 
         builder.Property(e => e.OpportunityId).IsRequired();
         builder.Property(e => e.ContactPartyId).IsRequired();
-        builder.Property(e => e.StakeholderRole).IsRequired().HasMaxLength(64).HasDefaultValue("DecisionMaker");
+        builder
+            .Property(e => e.StakeholderRole)
+            .IsRequired()
+            .HasMaxLength(64)
+            .HasDefaultValue("DecisionMaker");
         builder.Property(e => e.IsPrimary).HasDefaultValue(false);
 
         builder.HasQueryFilter(e => !e.IsDeleted);

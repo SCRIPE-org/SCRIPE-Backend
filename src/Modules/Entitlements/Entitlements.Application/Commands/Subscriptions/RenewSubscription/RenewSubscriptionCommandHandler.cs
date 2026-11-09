@@ -1,14 +1,14 @@
-using Entitlements.Application.Commands.Subscriptions;
-using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -19,7 +19,8 @@ namespace Entitlements.Application.Commands.Subscriptions.RenewSubscription;
 /// <summary>
 /// Represents the RenewSubscriptionCommandHandler type.
 /// </summary>
-public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubscriptionCommand, Result>
+public sealed class RenewSubscriptionCommandHandler
+    : IRequestHandler<RenewSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
@@ -59,16 +60,24 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
             var keyBytes = System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes($"{tenantId:N}:subscriptions.renew:{request.IdempotencyKey.Trim()}"));
+                System.Text.Encoding.UTF8.GetBytes(
+                    $"{tenantId:N}:subscriptions.renew:{request.IdempotencyKey.Trim()}"
+                )
+            );
             renewedId = new Guid(keyBytes.AsSpan(0, 16));
             var existingRenewal = await _subscriptionRepo.GetByIdAsync(renewedId, ct);
-            if (existingRenewal is not null && !existingRenewal.IsDeleted && existingRenewal.TenantId == tenantId)
+            if (
+                existingRenewal is not null
+                && !existingRenewal.IsDeleted
+                && existingRenewal.TenantId == tenantId
+            )
             {
                 if (existingRenewal.Type != request.NewType)
                 {
                     return Error.Conflict(
                         ErrorCodes.OperationConflict,
-                        "An idempotency key collision with mismatched payload was detected.");
+                        "An idempotency key collision with mismatched payload was detected."
+                    );
                 }
 
                 return Result.Replay();
@@ -219,7 +228,8 @@ public sealed class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubsc
                 {
                     return Error.Conflict(
                         ErrorCodes.OperationConflict,
-                        "An idempotency key collision with mismatched payload was detected.");
+                        "An idempotency key collision with mismatched payload was detected."
+                    );
                 }
 
                 return Result.Replay();

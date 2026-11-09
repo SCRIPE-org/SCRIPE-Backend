@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
@@ -33,14 +33,18 @@ namespace Marketplace.Application.Tests;
 /// </summary>
 public sealed class UpdateDeveloperProfileFieldRestrictionTests
 {
-    private readonly IDeveloperProfileRepository _repository = Substitute.For<IDeveloperProfileRepository>();
+    private readonly IDeveloperProfileRepository _repository =
+        Substitute.For<IDeveloperProfileRepository>();
     private readonly IMarketplaceUnitOfWork _unitOfWork = Substitute.For<IMarketplaceUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateDeveloperProfileCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateDeveloperProfileCommand, Result<bool>> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateDeveloperProfileCommand,
+        Result<bool>
+    > _behavior;
     private readonly DeveloperProfile _profile;
 
     private readonly Guid _profileId = Guid.NewGuid();
@@ -68,10 +72,10 @@ public sealed class UpdateDeveloperProfileFieldRestrictionTests
 
         _handler = new UpdateDeveloperProfileCommandHandler(_repository, _unitOfWork);
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateDeveloperProfileCommand, Result<bool>>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateDeveloperProfileCommand,
+            Result<bool>
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)

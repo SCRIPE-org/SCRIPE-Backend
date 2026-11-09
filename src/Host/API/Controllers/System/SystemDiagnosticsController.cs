@@ -40,10 +40,16 @@ public class SystemDiagnosticsController : ControllerBase
     {
         // Infrastructure disclosure: only available in Development/Testing, or when explicitly enabled
         // via Diagnostics:EnableDatabaseTarget (default false). Hidden (404) otherwise.
-        if (!_environment.IsDevelopment() && !_environment.IsEnvironment("Testing") && !_configuration.GetValue<bool>("Diagnostics:EnableDatabaseTarget"))
+        if (
+            !_environment.IsDevelopment()
+            && !_environment.IsEnvironment("Testing")
+            && !_configuration.GetValue<bool>("Diagnostics:EnableDatabaseTarget")
+        )
             return NotFound();
 
-        var (database, server, port, provider, mode) = HostConfiguration.GetActiveDatabaseTarget(_configuration);
+        var (database, server, port, provider, mode) = HostConfiguration.GetActiveDatabaseTarget(
+            _configuration
+        );
 
         var response = new DatabaseTargetDiagnosticResponse
         {
@@ -52,7 +58,7 @@ public class SystemDiagnosticsController : ControllerBase
             Port = port,
             Environment = _environment.EnvironmentName,
             Provider = provider,
-            Mode = mode
+            Mode = mode,
         };
 
         return Ok(response);

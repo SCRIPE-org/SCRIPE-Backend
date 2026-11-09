@@ -39,7 +39,12 @@ public interface ITenantUrlResolver
     /// In production: "https://acme.scripe.org/{path}"
     /// In dev: "http://localhost:3000/{path}?_tenant=ACME"
     /// </summary>
-    Task<string> GetTenantUrlAsync(Guid tenantId, string tenantCode, string path, CancellationToken ct = default);
+    Task<string> GetTenantUrlAsync(
+        Guid tenantId,
+        string tenantCode,
+        string path,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Builds a complete URL using the platform base domain (no tenant context).

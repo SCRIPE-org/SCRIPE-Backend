@@ -19,68 +19,118 @@ public sealed class PartyIdentityAuditReader : IPartyIdentityAuditReader
         _context = context;
     }
 
-    public async Task<PartyIdentityAuditResponse> GetForTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<PartyIdentityAuditResponse> GetForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
-        var parties = _context.Parties.IgnoreQueryFilters().AsNoTracking()
+        var parties = _context
+            .Parties.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(party => party.TenantId == tenantId && !party.IsDeleted);
-        var people = _context.PartyPeople.IgnoreQueryFilters().AsNoTracking()
+        var people = _context
+            .PartyPeople.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(person => !person.IsDeleted);
-        var organizations = _context.PartyOrganizations.IgnoreQueryFilters().AsNoTracking()
+        var organizations = _context
+            .PartyOrganizations.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(organization => !organization.IsDeleted);
 
         var personRootsWithoutProfile = await parties
-            .Where(party => party.Type == PartyType.Person
-                && !people.Any(person => person.PartyId == party.Id && person.TenantId == tenantId))
+            .Where(party =>
+                party.Type == PartyType.Person
+                && !people.Any(person => person.PartyId == party.Id && person.TenantId == tenantId)
+            )
             .CountAsync(ct);
 
         var organizationRootsWithoutProfile = await parties
-            .Where(party => party.Type == PartyType.Organization
-                && !organizations.Any(organization => organization.PartyId == party.Id && organization.TenantId == tenantId))
+            .Where(party =>
+                party.Type == PartyType.Organization
+                && !organizations.Any(organization =>
+                    organization.PartyId == party.Id && organization.TenantId == tenantId
+                )
+            )
             .CountAsync(ct);
 
         var personProfilesWithoutParty = await people
-            .Where(person => person.TenantId == tenantId
-                && !parties.Any(party => party.Id == person.PartyId
-                    && party.Type == PartyType.Person))
+            .Where(person =>
+                person.TenantId == tenantId
+                && !parties.Any(party =>
+                    party.Id == person.PartyId && party.Type == PartyType.Person
+                )
+            )
             .CountAsync(ct);
 
         var organizationProfilesWithoutParty = await organizations
-            .Where(organization => organization.TenantId == tenantId
-                && !parties.Any(party => party.Id == organization.PartyId
-                    && party.Type == PartyType.Organization))
+            .Where(organization =>
+                organization.TenantId == tenantId
+                && !parties.Any(party =>
+                    party.Id == organization.PartyId && party.Type == PartyType.Organization
+                )
+            )
             .CountAsync(ct);
 
         var mismatchedPersonProfiles = await people
-            .Where(person => person.TenantId == tenantId
-                && parties.Any(party => party.Id == person.PartyId
-                    && party.Type != PartyType.Person))
+            .Where(person =>
+                person.TenantId == tenantId
+                && parties.Any(party =>
+                    party.Id == person.PartyId && party.Type != PartyType.Person
+                )
+            )
             .CountAsync(ct);
 
         var mismatchedOrganizationProfiles = await organizations
-            .Where(organization => organization.TenantId == tenantId
-                && parties.Any(party => party.Id == organization.PartyId
-                    && party.Type != PartyType.Organization))
+            .Where(organization =>
+                organization.TenantId == tenantId
+                && parties.Any(party =>
+                    party.Id == organization.PartyId && party.Type != PartyType.Organization
+                )
+            )
             .CountAsync(ct);
 
         var partiesWithBothProfiles = await parties
-            .Where(party => people.Any(person => person.PartyId == party.Id && person.TenantId == tenantId)
-                && organizations.Any(organization => organization.PartyId == party.Id && organization.TenantId == tenantId))
+            .Where(party =>
+                people.Any(person => person.PartyId == party.Id && person.TenantId == tenantId)
+                && organizations.Any(organization =>
+                    organization.PartyId == party.Id && organization.TenantId == tenantId
+                )
+            )
             .CountAsync(ct);
 
         var tenantMismatchFromTenantRoot = await parties
-            .Where(party => people.Any(person => person.PartyId == party.Id && person.TenantId != tenantId)
-                || organizations.Any(organization => organization.PartyId == party.Id && organization.TenantId != tenantId))
+            .Where(party =>
+                people.Any(person => person.PartyId == party.Id && person.TenantId != tenantId)
+                || organizations.Any(organization =>
+                    organization.PartyId == party.Id && organization.TenantId != tenantId
+                )
+            )
             .CountAsync(ct);
 
-        var tenantMismatchFromTenantProfile = await people
-            .Where(person => person.TenantId == tenantId
-                && _context.Parties.IgnoreQueryFilters().Any(party => party.Id == person.PartyId
-                    && party.TenantId != tenantId && !party.IsDeleted))
-            .CountAsync(ct)
+        var tenantMismatchFromTenantProfile =
+            await people
+                .Where(person =>
+                    person.TenantId == tenantId
+                    && _context
+                        .Parties.IgnoreQueryFilters()
+                        .Any(party =>
+                            party.Id == person.PartyId
+                            && party.TenantId != tenantId
+                            && !party.IsDeleted
+                        )
+                )
+                .CountAsync(ct)
             + await organizations
-                .Where(organization => organization.TenantId == tenantId
-                    && _context.Parties.IgnoreQueryFilters().Any(party => party.Id == organization.PartyId
-                        && party.TenantId != tenantId && !party.IsDeleted))
+                .Where(organization =>
+                    organization.TenantId == tenantId
+                    && _context
+                        .Parties.IgnoreQueryFilters()
+                        .Any(party =>
+                            party.Id == organization.PartyId
+                            && party.TenantId != tenantId
+                            && !party.IsDeleted
+                        )
+                )
                 .CountAsync(ct);
 
         return new PartyIdentityAuditResponse(
@@ -91,6 +141,7 @@ public sealed class PartyIdentityAuditReader : IPartyIdentityAuditReader
             mismatchedPersonProfiles,
             mismatchedOrganizationProfiles,
             partiesWithBothProfiles,
-            tenantMismatchFromTenantRoot + tenantMismatchFromTenantProfile);
+            tenantMismatchFromTenantRoot + tenantMismatchFromTenantProfile
+        );
     }
 }

@@ -1,20 +1,18 @@
-using Entitlements.Application.Commands.Features.CreateFeature;
-using Entitlements.Application.Commands.Features.DeleteFeature;
-using Entitlements.Application.Commands.Features.UpdateFeature;
-using Entitlements.Application.Queries.Features.GetFeatureById;
-using Entitlements.Application.Queries.Features.GetFeatures;
-using Entitlements.Application.Queries.Features.GetGroupedFeatures;
-using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-
+using Entitlements.Application.Commands.Features.CreateFeature;
+using Entitlements.Application.Commands.Features.DeleteFeature;
+using Entitlements.Application.Commands.Features.UpdateFeature;
 using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Features.GetFeatureById;
+using Entitlements.Application.Queries.Features.GetFeatures;
+using Entitlements.Application.Queries.Features.GetGroupedFeatures;
+using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -57,9 +55,7 @@ public class FeaturesController : ControllerBase
         var query = new GetFeaturesQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get effective features for a tenant (resolved edition values + overrides).</summary>
@@ -199,9 +195,7 @@ public class FeaturesController : ControllerBase
         var query = new GetGroupedFeaturesQuery(search);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ─── Internal Cross-Module Endpoints (Microservices) ──────
@@ -210,7 +204,11 @@ public class FeaturesController : ControllerBase
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> CheckEnabled([FromQuery] Guid tenantId, [FromQuery] string featureName, CancellationToken ct)
+    public async Task<IActionResult> CheckEnabled(
+        [FromQuery] Guid tenantId,
+        [FromQuery] string featureName,
+        CancellationToken ct
+    )
     {
         var enabled = await _featureChecker.IsEnabledAsync(tenantId, featureName, ct);
         return Ok(enabled);
@@ -220,7 +218,11 @@ public class FeaturesController : ControllerBase
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> GetLimit([FromQuery] Guid tenantId, [FromQuery] string featureName, CancellationToken ct)
+    public async Task<IActionResult> GetLimit(
+        [FromQuery] Guid tenantId,
+        [FromQuery] string featureName,
+        CancellationToken ct
+    )
     {
         var limit = await _featureChecker.GetLimitAsync(tenantId, featureName, ct);
         return Ok(limit);
@@ -236,4 +238,3 @@ public class FeaturesController : ControllerBase
         return Ok(tier);
     }
 }
-

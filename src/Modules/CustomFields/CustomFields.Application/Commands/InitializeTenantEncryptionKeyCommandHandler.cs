@@ -34,7 +34,8 @@ public sealed class InitializeTenantEncryptionKeyCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _keyRepo = keyRepo;
         _encryptionService = encryptionService;
@@ -48,7 +49,8 @@ public sealed class InitializeTenantEncryptionKeyCommandHandler
 
     public async Task<Result<TenantEncryptionStatusDto>> Handle(
         InitializeTenantEncryptionKeyCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         TenantBasicInfo? tenant = null;
 
@@ -63,14 +65,25 @@ public sealed class InitializeTenantEncryptionKeyCommandHandler
 
         if (tenant is null)
         {
-            return Error.Validation("TENANT_CONTEXT_REQUIRED", _l["customFields.tenantContextRequiredForInitialization", "Tenant context is required to initialize a tenant cryptographic key. Please switch to a specific tenant."]);
+            return Error.Validation(
+                "TENANT_CONTEXT_REQUIRED",
+                _l[
+                    "customFields.tenantContextRequiredForInitialization",
+                    "Tenant context is required to initialize a tenant cryptographic key. Please switch to a specific tenant."
+                ]
+            );
         }
 
-        if (_currentUser.EffectiveTenantId.HasValue &&
-            _currentUser.EffectiveTenantId.Value != tenant.Id &&
-            !_currentUser.IsSuperAdmin)
+        if (
+            _currentUser.EffectiveTenantId.HasValue
+            && _currentUser.EffectiveTenantId.Value != tenant.Id
+            && !_currentUser.IsSuperAdmin
+        )
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.cannotManageOtherTenantKey", "Access denied."]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.cannotManageOtherTenantKey", "Access denied."]
+            );
         }
 
         var existing = await _keyRepo.GetByTenantIdAsync(tenant.Id, ct);
@@ -78,7 +91,11 @@ public sealed class InitializeTenantEncryptionKeyCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
-                _l["customFields.keyAlreadyInitialized", "Tenant encryption key is already initialized and active. Use rotate instead."]);
+                _l[
+                    "customFields.keyAlreadyInitialized",
+                    "Tenant encryption key is already initialized and active. Use rotate instead."
+                ]
+            );
         }
 
         var rawSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
@@ -95,7 +112,7 @@ public sealed class InitializeTenantEncryptionKeyCommandHandler
                 Status = EncryptionKeyStatus.Active,
                 ProviderType = KeyManagementProviderType.Local,
                 LastRotatedAt = DateTime.UtcNow,
-                LastRotatedBy = _currentUser.Username ?? "System"
+                LastRotatedBy = _currentUser.Username ?? "System",
             };
             await _keyRepo.AddAsync(existing, ct);
         }
@@ -123,7 +140,8 @@ public sealed class InitializeTenantEncryptionKeyCommandHandler
             UpToDateValues: 0,
             OutdatedValues: 0,
             Distribution: [],
-            ActiveSession: null);
+            ActiveSession: null
+        );
 
         return dto;
     }

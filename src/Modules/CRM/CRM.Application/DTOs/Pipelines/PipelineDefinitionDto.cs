@@ -17,5 +17,3 @@ public record PipelineDefinitionDto(
     bool IsDefault = true,
     string? PropertiesJson = null
 );
-
-

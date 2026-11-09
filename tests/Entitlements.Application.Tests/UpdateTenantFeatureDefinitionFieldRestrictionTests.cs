@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 
@@ -31,12 +31,17 @@ public sealed class UpdateTenantFeatureDefinitionFieldRestrictionTests
     private readonly ITenantFeatureDefinitionRepository _repository =
         Substitute.For<ITenantFeatureDefinitionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IRestrictedFieldsResolver _resolver = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _resolver =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateTenantFeatureDefinitionCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateTenantFeatureDefinitionCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateTenantFeatureDefinitionCommand,
+        Result
+    > _behavior;
 
     private static readonly Guid DefinitionId = Guid.NewGuid();
     private static readonly Guid TenantId = Guid.NewGuid();
@@ -51,7 +56,9 @@ public sealed class UpdateTenantFeatureDefinitionFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
         _localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
-        _localizer.AlreadyExists(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} already exists");
+        _localizer
+            .AlreadyExists(Arg.Any<string>())
+            .Returns(ci => $"{ci.Arg<string>()} already exists");
 
         _idEncryption.TryDecrypt(EncodedDefinitionId).Returns(DefinitionId);
         _idEncryption.TryDecrypt(EncodedTenantId).Returns(TenantId);
@@ -68,7 +75,12 @@ public sealed class UpdateTenantFeatureDefinitionFieldRestrictionTests
         };
         _repository.GetByIdAsync(DefinitionId, Arg.Any<CancellationToken>()).Returns(_definition);
         _repository
-            .KeyExistsAsync(TenantId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .KeyExistsAsync(
+                TenantId,
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         _handler = new UpdateTenantFeatureDefinitionCommandHandler(
@@ -78,10 +90,10 @@ public sealed class UpdateTenantFeatureDefinitionFieldRestrictionTests
             _localizer
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateTenantFeatureDefinitionCommand, Result>(
-            _resolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateTenantFeatureDefinitionCommand,
+            Result
+        >(_resolver, _localizer);
     }
 
     private static UpdateTenantFeatureDefinitionCommand BuildCommand(
@@ -122,7 +134,9 @@ public sealed class UpdateTenantFeatureDefinitionFieldRestrictionTests
         var command = BuildCommand();
 
         command.Should().BeAssignableTo<IHasRestrictableFields>();
-        ((IHasRestrictableFields)command).RestrictableResource.Should().Be("tenantfeaturedefinitions");
+        ((IHasRestrictableFields)command)
+            .RestrictableResource.Should()
+            .Be("tenantfeaturedefinitions");
     }
 
     // (b) DisplayNameEn NOT restricted, real value sent -> unchanged behavior, update succeeds.
@@ -166,7 +180,11 @@ public sealed class UpdateTenantFeatureDefinitionFieldRestrictionTests
     {
         _resolver
             .GetRestrictedFieldsAsync("features", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "DisplayNameEn" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "DisplayNameEn" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         SetRestrictedFields(); // nothing restricted for "tenantfeaturedefinitions"
 
         var command = BuildCommand("New Display Name");

@@ -1,18 +1,18 @@
-using Core.Domain.Abstractions;
+using Analytics.Application;
+using Analytics.Application.Abstractions;
+using Analytics.Domain.Interfaces;
+using Analytics.Infrastructure.Persistence;
+using Analytics.Infrastructure.Persistence.Repositories;
+using Analytics.Infrastructure.Providers;
+using Analytics.Infrastructure.Recording;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
-using Analytics.Application;
-using Analytics.Application.Abstractions;
-using Analytics.Domain.Interfaces;
-using Analytics.Infrastructure.Providers;
-using Analytics.Infrastructure.Persistence;
-using Analytics.Infrastructure.Persistence.Repositories;
-using Analytics.Infrastructure.Recording;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,7 +30,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddAnalyticsModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddAnalyticsApplication();

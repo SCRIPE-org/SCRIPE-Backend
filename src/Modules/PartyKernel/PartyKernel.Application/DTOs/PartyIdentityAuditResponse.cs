@@ -12,4 +12,5 @@ public sealed record PartyIdentityAuditResponse(
     int MismatchedPersonProfiles,
     int MismatchedOrganizationProfiles,
     int PartiesWithBothProfiles,
-    int TenantOwnershipMismatches);
+    int TenantOwnershipMismatches
+);

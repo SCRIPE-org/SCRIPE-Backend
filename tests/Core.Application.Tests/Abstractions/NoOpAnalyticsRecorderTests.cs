@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Xunit;
 
 namespace Core.Application.Tests.Abstractions;
@@ -10,7 +10,11 @@ public sealed class NoOpAnalyticsRecorderTests
     public async Task RecordAsync_AlwaysSucceedsWithoutRecordingAnything()
     {
         var recorder = new NoOpAnalyticsRecorder();
-        var evt = new RecordAnalyticsEvent { EventName = "Booking.HoldCreated", SourceModule = "Booking" };
+        var evt = new RecordAnalyticsEvent
+        {
+            EventName = "Booking.HoldCreated",
+            SourceModule = "Booking",
+        };
 
         var result = await recorder.RecordAsync(evt, CancellationToken.None);
 

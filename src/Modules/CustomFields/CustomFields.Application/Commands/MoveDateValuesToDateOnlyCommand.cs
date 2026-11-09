@@ -35,7 +35,10 @@ namespace CustomFields.Application.Commands;
 /// per-request recomputation cost for that row from then on.
 /// </summary>
 public sealed record MoveDateValuesToDateOnlyCommand
-    : ICommand<MoveDateValuesToDateOnlyResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<MoveDateValuesToDateOnlyResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -60,7 +63,8 @@ public sealed record MoveDateValuesToDateOnlyResult(
     IReadOnlyList<DateValueMoveFailureDetail> CustomFieldValueFailures,
     int EntityFieldValueRowsMoved,
     int EntityFieldValueRowsFailed,
-    IReadOnlyList<DateValueMoveFailureDetail> EntityFieldValueFailures);
+    IReadOnlyList<DateValueMoveFailureDetail> EntityFieldValueFailures
+);
 
 /// <summary>
 /// One row (on either table) that failed to move in this run. "Log every
@@ -70,7 +74,4 @@ public sealed record MoveDateValuesToDateOnlyResult(
 /// silently swallowed. The row's ValueDate residue is left exactly as it was
 /// -- nothing here can lose data, only fail to move it forward yet.
 /// </summary>
-public sealed record DateValueMoveFailureDetail(
-    Guid RowId,
-    Guid? TenantId,
-    string ErrorMessage);
+public sealed record DateValueMoveFailureDetail(Guid RowId, Guid? TenantId, string ErrorMessage);

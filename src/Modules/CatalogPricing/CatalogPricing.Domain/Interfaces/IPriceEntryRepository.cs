@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Interfaces;
 
@@ -18,7 +18,8 @@ public sealed record EffectivePriceBookEntry(
     decimal UnitPrice,
     string CurrencyCode,
     DateTime EffectiveFromUtc,
-    DateTime? EffectiveToUtc);
+    DateTime? EffectiveToUtc
+);
 
 /// <summary>PriceEntry repository interface.</summary>
 /// <summary>
@@ -27,14 +28,24 @@ public sealed record EffectivePriceBookEntry(
 public interface IPriceEntryRepository : IRepository<Entity, Guid>
 {
     /// <summary>All price entries within a given price book version.</summary>
-    Task<IReadOnlyList<Entity>> GetByPriceBookVersionIdAsync(Guid priceBookVersionId, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByPriceBookVersionIdAsync(
+        Guid priceBookVersionId,
+        CancellationToken ct = default
+    );
 
     /// <summary>The entry for a given offering within a given price book version, or null when the
     /// version carries no price for that offering.</summary>
-    Task<Entity?> GetByVersionAndOfferingAsync(Guid priceBookVersionId, Guid offeringId, CancellationToken ct = default);
+    Task<Entity?> GetByVersionAndOfferingAsync(
+        Guid priceBookVersionId,
+        Guid offeringId,
+        CancellationToken ct = default
+    );
 
     /// <summary>Active, published, effective default-price candidates for an offering at the
     /// supplied UTC instant. Conditional rules are deliberately not folded into this query.</summary>
     Task<IReadOnlyList<EffectivePriceBookEntry>> GetEffectiveByOfferingAsync(
-        Guid offeringId, DateTime asOfUtc, CancellationToken ct = default);
+        Guid offeringId,
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    );
 }

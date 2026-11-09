@@ -1,4 +1,5 @@
 using CRM.Application.DTOs.Workflows;
+
 namespace CRM.Application.Abstractions;
 
 /// <summary>
@@ -14,7 +15,8 @@ public interface IWorkflowEngine
     /// </summary>
     WorkflowEvaluationResult EvaluateTransition(
         WorkflowDefinitionSpec workflow,
-        WorkflowEvaluationContext context);
+        WorkflowEvaluationContext context
+    );
 
     /// <summary>
     /// Validates and plans a safe status replacement / record migration before retiring a stage (`SCRIPE-750`).
@@ -23,5 +25,6 @@ public interface IWorkflowEngine
         WorkflowDefinitionSpec workflow,
         string stageKeyToRemove,
         string replacementStageKey,
-        int activeRecordCount = 0);
+        int activeRecordCount = 0
+    );
 }

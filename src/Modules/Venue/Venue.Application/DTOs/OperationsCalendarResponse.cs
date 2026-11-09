@@ -15,7 +15,8 @@ public sealed record OperationsCalendarResponse(
     bool IsTruncated,
     IReadOnlyList<OperationsCalendarBlockResponse> Blocks,
     IReadOnlyList<OperationsCalendarResourceProjection>? Resources = null,
-    IReadOnlyList<OperationsCalendarClosureResponse>? Closures = null);
+    IReadOnlyList<OperationsCalendarClosureResponse>? Closures = null
+);
 
 /// <summary>One capacity-occupying reservation block. Cross-module values remain encrypted IDs.</summary>
 /// <summary>
@@ -30,7 +31,8 @@ public sealed record OperationsCalendarBlockResponse(
     DateTime EndUtc,
     int Quantity,
     string CustomerPartyId,
-    DateTime? HoldExpiresAtUtc);
+    DateTime? HoldExpiresAtUtc
+);
 
 /// <summary>Resource projection with authoritative booking slot policy and working windows.</summary>
 /// <summary>
@@ -40,7 +42,8 @@ public sealed record OperationsCalendarResourceProjection(
     string ResourceId,
     string Name,
     BookingSlotPolicyResponse? SlotPolicy,
-    IReadOnlyList<OperationsCalendarWorkingWindowResponse> WorkingWindows);
+    IReadOnlyList<OperationsCalendarWorkingWindowResponse> WorkingWindows
+);
 
 /// <summary>A working window for a resource on the calendar.</summary>
 /// <summary>
@@ -50,7 +53,8 @@ public sealed record OperationsCalendarWorkingWindowResponse(
     DayOfWeek DayOfWeek,
     TimeOnly StartLocal,
     TimeOnly EndLocal,
-    int? CapacityOverride);
+    int? CapacityOverride
+);
 
 /// <summary>Authoritative closure interval (blackout, maintenance, exception) on the calendar.</summary>
 /// <summary>
@@ -62,4 +66,5 @@ public sealed record OperationsCalendarClosureResponse(
     DateTime StartUtc,
     DateTime EndUtc,
     string Reason,
-    bool IsHardBlock);
+    bool IsHardBlock
+);

@@ -1,9 +1,9 @@
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
-
 using Core.Application.Abstractions;
 using Core.Application.Common;
+
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
@@ -36,9 +36,10 @@ public sealed class ReviewDsrCommandHandler(
         if (request.IsApproved && dsr.RequestType == DsrRequestType.Erasure)
         {
             var timeToDeadline = dsr.Deadline - DateTime.UtcNow;
-            var gracePeriod = timeToDeadline.TotalHours < 48
-                ? TimeSpan.FromHours(2)   // Near SLA — minimum grace
-                : TimeSpan.FromHours(24);
+            var gracePeriod =
+                timeToDeadline.TotalHours < 48
+                    ? TimeSpan.FromHours(2) // Near SLA — minimum grace
+                    : TimeSpan.FromHours(24);
             dsr.ErasureExecuteAfter = DateTime.UtcNow.Add(gracePeriod);
         }
 

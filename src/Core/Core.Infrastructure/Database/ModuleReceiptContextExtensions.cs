@@ -16,7 +16,8 @@ public static class ModuleReceiptContextExtensions
     /// </summary>
     public static IServiceCollection AddModuleReceiptContext<TContext>(
         this IServiceCollection services,
-        string moduleName)
+        string moduleName
+    )
         where TContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(services);

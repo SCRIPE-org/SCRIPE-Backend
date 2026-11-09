@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Validator for RemovePermissionFromRoleCommand.
 /// </summary>
-public sealed class RemovePermissionFromRoleCommandValidator : AbstractValidator<RemovePermissionFromRoleCommand>
+public sealed class RemovePermissionFromRoleCommandValidator
+    : AbstractValidator<RemovePermissionFromRoleCommand>
 {
     public RemovePermissionFromRoleCommandValidator()
     {

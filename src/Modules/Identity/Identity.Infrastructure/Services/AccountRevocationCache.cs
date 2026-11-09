@@ -27,17 +27,26 @@ public sealed class AccountRevocationCache : IAccountRevocationCache
         await MarkRevokedAtAsync(accountId, DateTime.UtcNow, ct);
     }
 
-    public async Task MarkRevokedAtAsync(Guid accountId, DateTime revokedAtUtc, CancellationToken ct = default)
+    public async Task MarkRevokedAtAsync(
+        Guid accountId,
+        DateTime revokedAtUtc,
+        CancellationToken ct = default
+    )
     {
         var utcCutoff = DateTime.SpecifyKind(revokedAtUtc, DateTimeKind.Utc);
         await _cache.SetMaxAsync(
             Key(accountId),
             new DateTimeOffset(utcCutoff).ToUnixTimeMilliseconds(),
             _entryLifetime,
-            ct);
+            ct
+        );
     }
 
-    public async Task<bool> IsTokenRevokedAsync(Guid accountId, DateTime tokenIssuedAtUtc, CancellationToken ct = default)
+    public async Task<bool> IsTokenRevokedAsync(
+        Guid accountId,
+        DateTime tokenIssuedAtUtc,
+        CancellationToken ct = default
+    )
     {
         var revokedAt = await _cache.GetLongAsync(Key(accountId), ct);
         return revokedAt.HasValue

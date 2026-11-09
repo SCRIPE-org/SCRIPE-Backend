@@ -1,16 +1,15 @@
-
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
-using Core.Application.Authorization;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers.Marketplace;
 
@@ -23,10 +22,8 @@ namespace API.Controllers.Marketplace;
 [Authorize]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
-public class DeveloperProfileController(
-    ISender mediator,
-    IIdEncryptionService idEncryption
-) : ControllerBase
+public class DeveloperProfileController(ISender mediator, IIdEncryptionService idEncryption)
+    : ControllerBase
 {
     /// <summary>List all developer profiles with pagination and search</summary>
     [HttpGet]
@@ -36,10 +33,13 @@ public class DeveloperProfileController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await mediator.Send(
-            new GetDeveloperProfilesQuery(page, Math.Min(pageSize, 100), search), ct);
+            new GetDeveloperProfilesQuery(page, Math.Min(pageSize, 100), search),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -54,7 +54,8 @@ public class DeveloperProfileController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.NotFoundError("Invalid developer profile ID.");
         var result = await mediator.Send(new GetDeveloperProfileByIdQuery(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -68,8 +69,12 @@ public class DeveloperProfileController(
         var decryptedTenantId = idEncryption.TryDecrypt(tenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return this.NotFoundError("Invalid tenant ID.");
-        var result = await mediator.Send(new GetDeveloperProfileByTenantQuery(decryptedTenantId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        var result = await mediator.Send(
+            new GetDeveloperProfileByTenantQuery(decryptedTenantId.Value),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -81,17 +86,25 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Register([FromBody] CreateDeveloperProfileRequest request, CancellationToken ct)
+    public async Task<IActionResult> Register(
+        [FromBody] CreateDeveloperProfileRequest request,
+        CancellationToken ct
+    )
     {
         var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return this.BadRequestError("Invalid tenant ID.");
         var command = new RegisterDeveloperProfileCommand(
-            decryptedTenantId.Value, request.DeveloperName,
-            request.Website, request.SupportEmail, request.Bio);
+            decryptedTenantId.Value,
+            request.DeveloperName,
+            request.Website,
+            request.SupportEmail,
+            request.Bio
+        );
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/marketplace/developers/{encryptedId}", new { id = encryptedId });
     }
@@ -103,17 +116,26 @@ public class DeveloperProfileController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Update(string id, [FromBody] UpdateDeveloperProfileRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(
+        string id,
+        [FromBody] UpdateDeveloperProfileRequest request,
+        CancellationToken ct
+    )
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.BadRequestError("Invalid developer profile ID.");
         var command = new UpdateDeveloperProfileCommand(
-            decryptedId.Value, request.DeveloperName, request.Website,
-            request.SupportEmail, request.Bio);
+            decryptedId.Value,
+            request.DeveloperName,
+            request.Website,
+            request.SupportEmail,
+            request.Bio
+        );
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -130,7 +152,8 @@ public class DeveloperProfileController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.BadRequestError("Invalid developer profile ID.");
         var result = await mediator.Send(new VerifyDeveloperCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

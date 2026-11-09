@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.Audit;
 
@@ -32,4 +32,3 @@ public sealed record StreamAuditLogsQuery(
 {
     public string RequiredFeatureName => "Identity.Audit.Enabled";
 }
-

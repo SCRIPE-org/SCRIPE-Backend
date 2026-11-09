@@ -1,8 +1,8 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
-using CustomFields.Domain.Enums;
 using Core.Application.Idempotency;
+using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.TypeChange;
 
@@ -35,8 +35,8 @@ namespace CustomFields.Application.TypeChange;
 public sealed record ChangeFieldTypeCommand(
     string FieldId,
     CustomFieldValueType TargetType,
-    bool ConfirmDataLoss = false)
-    : ICommand<ChangeFieldTypeResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    bool ConfirmDataLoss = false
+) : ICommand<ChangeFieldTypeResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -87,7 +87,8 @@ public sealed record ChangeFieldTypeResult(
     int Converted,
     IReadOnlyList<ConversionRefusal> Refusals,
     int TotalRefusals,
-    bool Applied)
+    bool Applied
+)
 {
     /// <summary>
     /// A refusal list is a diagnostic, not a data export. An admin fixing a hundred records works from

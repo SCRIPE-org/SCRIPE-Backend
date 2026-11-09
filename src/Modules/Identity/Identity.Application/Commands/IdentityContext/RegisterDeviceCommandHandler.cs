@@ -22,7 +22,8 @@ public sealed class RegisterDeviceCommandHandler
         IDeviceRegistrationRepository devices,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _devices = devices;
         _unitOfWork = unitOfWork;

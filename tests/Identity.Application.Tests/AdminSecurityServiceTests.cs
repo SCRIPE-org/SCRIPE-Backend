@@ -10,17 +10,26 @@ public sealed class AdminSecurityServiceTests
     private readonly AdminSecurityService _sut = new();
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    private static Permission CreatePermission(Guid id, string resource, string action, bool platformOnly = false) =>
+    private static Permission CreatePermission(
+        Guid id,
+        string resource,
+        string action,
+        bool platformOnly = false
+    ) =>
         new()
         {
             Id = id,
             Resource = resource,
             Action = action,
             PlatformOnly = platformOnly,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
-    private static Role CreateRoleWithPermissions(Guid roleId, Guid tenantId, params Permission[] permissions)
+    private static Role CreateRoleWithPermissions(
+        Guid roleId,
+        Guid tenantId,
+        params Permission[] permissions
+    )
     {
         var role = new Role
         {
@@ -31,18 +40,20 @@ public sealed class AdminSecurityServiceTests
             TenantId = tenantId,
             Priority = 10,
             IsActive = true,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
-        role.RolePermissions = permissions.Select(p => new RolePermission
-        {
-            Id = Guid.NewGuid(),
-            RoleId = roleId,
-            PermissionId = p.Id,
-            Role = role,
-            Permission = p,
-            IsDeleted = false
-        }).ToList();
+        role.RolePermissions = permissions
+            .Select(p => new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleId,
+                PermissionId = p.Id,
+                Role = role,
+                Permission = p,
+                IsDeleted = false,
+            })
+            .ToList();
 
         return role;
     }
@@ -66,7 +77,7 @@ public sealed class AdminSecurityServiceTests
                 Id = _tenantId,
                 Name = "Test Tenant",
                 Code = "TEST",
-                TenantPermissions = [] // Tenant capability pool is empty (no active entitlements)
+                TenantPermissions = [], // Tenant capability pool is empty (no active entitlements)
             },
             AdminRoles =
             [
@@ -77,14 +88,16 @@ public sealed class AdminSecurityServiceTests
                     RoleId = role.Id,
                     Role = role,
                     IsActive = true,
-                    IsDeleted = false
-                }
-            ]
+                    IsDeleted = false,
+                },
+            ],
         };
 
         var result = _sut.ExtractTokenData(admin);
 
-        result.Permissions.Should().BeEmpty("tenant capability pool is empty so effective permissions must fail closed");
+        result
+            .Permissions.Should()
+            .BeEmpty("tenant capability pool is empty so effective permissions must fail closed");
     }
 
     [Fact]
@@ -105,7 +118,7 @@ public sealed class AdminSecurityServiceTests
                 Id = _tenantId,
                 Name = "Test Tenant",
                 Code = "TEST",
-                TenantPermissions = null! // Navigation property not loaded
+                TenantPermissions = null!, // Navigation property not loaded
             },
             AdminRoles =
             [
@@ -116,14 +129,18 @@ public sealed class AdminSecurityServiceTests
                     RoleId = role.Id,
                     Role = role,
                     IsActive = true,
-                    IsDeleted = false
-                }
-            ]
+                    IsDeleted = false,
+                },
+            ],
         };
 
         var result = _sut.ExtractTokenData(admin);
 
-        result.Permissions.Should().BeEmpty("tenant permissions are null/unloaded so effective permissions must fail closed");
+        result
+            .Permissions.Should()
+            .BeEmpty(
+                "tenant permissions are null/unloaded so effective permissions must fail closed"
+            );
     }
 
     [Fact]
@@ -131,7 +148,12 @@ public sealed class AdminSecurityServiceTests
     {
         var entitledPerm = CreatePermission(Guid.NewGuid(), "tenants", "view_self");
         var unentitledPerm = CreatePermission(Guid.NewGuid(), "venue", "manage");
-        var role = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, entitledPerm, unentitledPerm);
+        var role = CreateRoleWithPermissions(
+            Guid.NewGuid(),
+            _tenantId,
+            entitledPerm,
+            unentitledPerm
+        );
 
         var admin = new Admin
         {
@@ -153,9 +175,9 @@ public sealed class AdminSecurityServiceTests
                         TenantId = _tenantId,
                         PermissionId = entitledPerm.Id,
                         IsActive = true,
-                        IsDeleted = false
-                    }
-                ]
+                        IsDeleted = false,
+                    },
+                ],
             },
             AdminRoles =
             [
@@ -166,15 +188,14 @@ public sealed class AdminSecurityServiceTests
                     RoleId = role.Id,
                     Role = role,
                     IsActive = true,
-                    IsDeleted = false
-                }
-            ]
+                    IsDeleted = false,
+                },
+            ],
         };
 
         var result = _sut.ExtractTokenData(admin);
 
-        result.Permissions.Should().ContainSingle()
-            .Which.Should().Be("tenants.view_self");
+        result.Permissions.Should().ContainSingle().Which.Should().Be("tenants.view_self");
         result.Permissions.Should().NotContain("venue.manage");
     }
 
@@ -184,7 +205,13 @@ public sealed class AdminSecurityServiceTests
         var activePerm = CreatePermission(Guid.NewGuid(), "tenants", "view_self");
         var deletedPerm = CreatePermission(Guid.NewGuid(), "crm", "view");
         var inactivePerm = CreatePermission(Guid.NewGuid(), "billing", "view");
-        var role = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, activePerm, deletedPerm, inactivePerm);
+        var role = CreateRoleWithPermissions(
+            Guid.NewGuid(),
+            _tenantId,
+            activePerm,
+            deletedPerm,
+            inactivePerm
+        );
 
         var admin = new Admin
         {
@@ -206,7 +233,7 @@ public sealed class AdminSecurityServiceTests
                         TenantId = _tenantId,
                         PermissionId = activePerm.Id,
                         IsActive = true,
-                        IsDeleted = false
+                        IsDeleted = false,
                     },
                     new TenantPermission
                     {
@@ -214,7 +241,7 @@ public sealed class AdminSecurityServiceTests
                         TenantId = _tenantId,
                         PermissionId = deletedPerm.Id,
                         IsActive = true,
-                        IsDeleted = true // Soft-deleted
+                        IsDeleted = true, // Soft-deleted
                     },
                     new TenantPermission
                     {
@@ -222,9 +249,9 @@ public sealed class AdminSecurityServiceTests
                         TenantId = _tenantId,
                         PermissionId = inactivePerm.Id,
                         IsActive = false, // Inactive
-                        IsDeleted = false
-                    }
-                ]
+                        IsDeleted = false,
+                    },
+                ],
             },
             AdminRoles =
             [
@@ -235,15 +262,14 @@ public sealed class AdminSecurityServiceTests
                     RoleId = role.Id,
                     Role = role,
                     IsActive = true,
-                    IsDeleted = false
-                }
-            ]
+                    IsDeleted = false,
+                },
+            ],
         };
 
         var result = _sut.ExtractTokenData(admin);
 
-        result.Permissions.Should().ContainSingle()
-            .Which.Should().Be("tenants.view_self");
+        result.Permissions.Should().ContainSingle().Which.Should().Be("tenants.view_self");
         result.Permissions.Should().NotContain("crm.view");
         result.Permissions.Should().NotContain("billing.view");
     }
@@ -274,9 +300,9 @@ public sealed class AdminSecurityServiceTests
                     RoleId = role.Id,
                     Role = role,
                     IsActive = true,
-                    IsDeleted = false
-                }
-            ]
+                    IsDeleted = false,
+                },
+            ],
         };
 
         var result = _sut.ExtractTokenData(platformAdmin);

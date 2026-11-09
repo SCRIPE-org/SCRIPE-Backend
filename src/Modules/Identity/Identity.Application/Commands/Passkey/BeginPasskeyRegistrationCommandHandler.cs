@@ -1,7 +1,7 @@
-using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -35,7 +35,8 @@ public sealed class BeginPasskeyRegistrationHandler
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,
         ILogger<BeginPasskeyRegistrationHandler> logger,
-        IMemoryCache? cache = null)
+        IMemoryCache? cache = null
+    )
     {
         _currentUser = currentUser;
         _adminRepository = adminRepository;
@@ -49,7 +50,8 @@ public sealed class BeginPasskeyRegistrationHandler
 
     public async Task<Result<PasskeyRegistrationOptions>> Handle(
         BeginPasskeyRegistrationCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
@@ -70,17 +72,27 @@ public sealed class BeginPasskeyRegistrationHandler
             adminId.Value,
             admin.Username,
             $"{admin.FirstName} {admin.LastName}".Trim(),
-            existingCredentialIds);
+            existingCredentialIds
+        );
 
         var stdBase64 = Convert.ToBase64String(challengeBytes);
         var b64Url = stdBase64.TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
         if (_cache != null)
         {
-            var cached = new CachedWebAuthnChallenge(adminId.Value, challengeBytes, "registration", DateTime.UtcNow.AddMinutes(5));
+            var cached = new CachedWebAuthnChallenge(
+                adminId.Value,
+                challengeBytes,
+                "registration",
+                DateTime.UtcNow.AddMinutes(5)
+            );
             _cache.Set($"passkey_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
             _cache.Set($"passkey_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
-            _cache.Set($"passkey_registration_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
+            _cache.Set(
+                $"passkey_registration_challenge:{stdBase64}",
+                cached,
+                TimeSpan.FromMinutes(5)
+            );
             _cache.Set($"passkey_registration_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
         }
 
@@ -93,21 +105,29 @@ public sealed class BeginPasskeyRegistrationHandler
             CeremonyType = "registration",
             ExpiresAt = DateTime.UtcNow.AddMinutes(5),
             IsUsed = false,
-            Origin = _currentUser.GetClaim("iss")
+            Origin = _currentUser.GetClaim("iss"),
         };
         await _challengeRepository.AddAsync(challenge, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
             "Passkey registration begun for admin {AdminId}, device: {DeviceName}",
-            adminId.Value, request.DeviceName ?? "Unknown");
+            adminId.Value,
+            request.DeviceName ?? "Unknown"
+        );
 
         // Map Fido2 options to our DTO
-        var excludeCredentials = existingPasskeys.Select(p => new ExcludeCredential(
-            p.CredentialId,
-            "public-key",
-            p.Transports?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
-        )).ToList();
+        var excludeCredentials = existingPasskeys
+            .Select(p => new ExcludeCredential(
+                p.CredentialId,
+                "public-key",
+                p.Transports?.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                    .ToList()
+            ))
+            .ToList();
 
         return new PasskeyRegistrationOptions(
             Challenge: Convert.ToBase64String(challengeBytes),

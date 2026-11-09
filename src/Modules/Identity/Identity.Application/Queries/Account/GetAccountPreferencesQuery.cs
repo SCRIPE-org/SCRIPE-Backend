@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/preferences (Page 7: Workstation, Theme, Density & Regional Formatting).
 /// </summary>
 public sealed record GetAccountPreferencesQuery() : IQuery<Result<AccountPreferencesDto>>;
-
-
-

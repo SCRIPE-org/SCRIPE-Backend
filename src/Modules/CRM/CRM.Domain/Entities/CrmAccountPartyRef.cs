@@ -1,7 +1,7 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using CRM.Domain.Interfaces;
 using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
 
 namespace CRM.Domain.Entities;
 
@@ -9,7 +9,11 @@ namespace CRM.Domain.Entities;
 /// Commercial account projection referencing a canonical PartyKernel Party (D1=B).
 /// Governed by D4/B row-level security.
 /// </summary>
-public class CrmAccountPartyRef : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedRecord, IConcurrencyAwareEntity
+public class CrmAccountPartyRef
+    : AuditableEntity<Guid>,
+        ITenantAwareEntity,
+        ICrmScopedRecord,
+        IConcurrencyAwareEntity
 {
     /// <summary>
     /// Tenant identifier for multi-tenant isolation.

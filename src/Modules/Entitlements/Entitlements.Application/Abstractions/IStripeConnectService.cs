@@ -1,6 +1,4 @@
-﻿
-
-namespace Entitlements.Application.Abstractions;
+﻿namespace Entitlements.Application.Abstractions;
 
 /// <summary>
 /// Abstraction for Stripe Connect operations.
@@ -17,10 +15,7 @@ public interface IStripeConnectService
     );
 
     /// <summary>Generate an onboarding link for the given Stripe account.</summary>
-    Task<string> CreateOnboardingLinkAsync(
-        string stripeAccountId,
-        CancellationToken ct = default
-    );
+    Task<string> CreateOnboardingLinkAsync(string stripeAccountId, CancellationToken ct = default);
 
     /// <summary>Generate a login link for the Stripe Express dashboard.</summary>
     Task<string> CreateDashboardLoginLinkAsync(
@@ -29,10 +24,7 @@ public interface IStripeConnectService
     );
 
     /// <summary>Verify and parse a Connect webhook event.</summary>
-    ConnectWebhookEvent? VerifyAndParseWebhook(
-        string json,
-        string signature
-    );
+    ConnectWebhookEvent? VerifyAndParseWebhook(string json, string signature);
 
     /// <summary>Get the configured payout delay in days.</summary>
     int GetPayoutDelayDays();
@@ -84,10 +76,7 @@ public record ConnectAccountUpdate(
 /// <summary>
 /// Represents the ConnectPayoutEvent type.
 /// </summary>
-public record ConnectPayoutEvent(
-    string ConnectedAccountId,
-    decimal AmountInCents
-);
+public record ConnectPayoutEvent(string ConnectedAccountId, decimal AmountInCents);
 
 /// <summary>Data from payment_intent.succeeded on a Connected Account — used for commission recording.</summary>
 /// <summary>

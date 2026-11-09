@@ -1,8 +1,8 @@
-using Core.Application.Abstractions;
 using AwesomeAssertions;
-using NSubstitute;
-using CustomFields.Application.Queries;
+using Core.Application.Abstractions;
 using CustomFields.Application.DTOs;
+using CustomFields.Application.Queries;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Queries;
 
@@ -24,7 +24,7 @@ public sealed class GetEntityTypesQueryHandlerTests
         var registeredItems = new List<EntityTypeItem>
         {
             new("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"),
-            new("hrms.staff-member", "Hrms", "Staff Member", "الموظف", "staff-members")
+            new("hrms.staff-member", "Hrms", "Staff Member", "الموظف", "staff-members"),
         };
 
         _registry.GetAll().Returns(registeredItems);
@@ -49,11 +49,15 @@ public sealed class GetEntityTypesQueryHandlerTests
         // unable to map a permission resource (what restrictions are keyed on) to its
         // entity types (what custom fields are defined on). The restricted-field picker
         // cannot offer real field names without it.
-        _registry.GetAll().Returns(new List<EntityTypeItem>
-        {
-            new("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"),
-            new("hrms.staff-member", "Hrms", "Staff Member", "الموظف", "staff-members"),
-        });
+        _registry
+            .GetAll()
+            .Returns(
+                new List<EntityTypeItem>
+                {
+                    new("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"),
+                    new("hrms.staff-member", "Hrms", "Staff Member", "الموظف", "staff-members"),
+                }
+            );
 
         var result = await _handler.Handle(new GetEntityTypesQuery(), CancellationToken.None);
 
@@ -70,11 +74,15 @@ public sealed class GetEntityTypesQueryHandlerTests
         // it rather than stopping at the first match. Pinned here because a projection
         // that deduplicated by resource would look tidier and silently drop half the
         // custom fields the picker should offer.
-        _registry.GetAll().Returns(new List<EntityTypeItem>
-        {
-            new("media.medias", "Media", "Media", "الوسائط", "medias"),
-            new("media.file", "Media", "File", "ملف", "medias"),
-        });
+        _registry
+            .GetAll()
+            .Returns(
+                new List<EntityTypeItem>
+                {
+                    new("media.medias", "Media", "Media", "الوسائط", "medias"),
+                    new("media.file", "Media", "File", "ملف", "medias"),
+                }
+            );
 
         var result = await _handler.Handle(new GetEntityTypesQuery(), CancellationToken.None);
 

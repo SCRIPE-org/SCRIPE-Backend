@@ -24,15 +24,13 @@ public class CustomizationRepository : ICustomizationRepository
         await _dbContext.SettingsAuditLogs.AddAsync(entry, ct);
     }
 
-    public async Task<(IReadOnlyList<SettingsAuditLog> Items, int TotalCount)> GetAuditLogPagedAsync(
-        Guid? tenantId,
-        int page,
-        int pageSize,
-        CancellationToken ct = default
-    )
+    public async Task<(
+        IReadOnlyList<SettingsAuditLog> Items,
+        int TotalCount
+    )> GetAuditLogPagedAsync(Guid? tenantId, int page, int pageSize, CancellationToken ct = default)
     {
-        var query = _dbContext.SettingsAuditLogs
-            .Where(x => x.TenantId == tenantId) // null == null works in EF Core
+        var query = _dbContext
+            .SettingsAuditLogs.Where(x => x.TenantId == tenantId) // null == null works in EF Core
             .OrderByDescending(x => x.ChangedAt);
 
         var totalCount = await query.CountAsync(ct);
@@ -52,8 +50,10 @@ public class CustomizationRepository : ICustomizationRepository
         CancellationToken ct = default
     )
     {
-        return await _dbContext.SettingsAuditLogs
-            .Where(x => x.TenantId == tenantId && x.VersionNumber == versionNumber)
+        return await _dbContext
+            .SettingsAuditLogs.Where(x =>
+                x.TenantId == tenantId && x.VersionNumber == versionNumber
+            )
             .AsNoTracking()
             .FirstOrDefaultAsync(ct);
     }
@@ -65,7 +65,10 @@ public class CustomizationRepository : ICustomizationRepository
         return await _dbContext.SystemSettings.FirstOrDefaultAsync(ct);
     }
 
-    public async Task UpsertSystemSettingsAsync(SystemSettings settings, CancellationToken ct = default)
+    public async Task UpsertSystemSettingsAsync(
+        SystemSettings settings,
+        CancellationToken ct = default
+    )
     {
         var existing = await _dbContext.SystemSettings.FirstOrDefaultAsync(ct);
         if (existing == null)
@@ -84,12 +87,15 @@ public class CustomizationRepository : ICustomizationRepository
     // ─── Dashboard Presets ──────────────────────────────
 
     public async Task<IReadOnlyList<DashboardPreset>> GetDashboardPresetsAsync(
-        Guid? tenantId, CancellationToken ct = default)
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         // Return system presets + tenant-owned presets (if tenant is specified)
-        return await _dbContext.DashboardPresets
-            .Where(p => !p.IsDeleted && p.IsActive &&
-                        (p.IsSystem || p.TenantId == tenantId))
+        return await _dbContext
+            .DashboardPresets.Where(p =>
+                !p.IsDeleted && p.IsActive && (p.IsSystem || p.TenantId == tenantId)
+            )
             .OrderBy(p => p.DisplayOrder)
             .ThenBy(p => p.Name)
             .AsNoTracking()
@@ -97,13 +103,20 @@ public class CustomizationRepository : ICustomizationRepository
     }
 
     public async Task<DashboardPreset?> GetDashboardPresetByIdAsync(
-        Guid id, CancellationToken ct = default)
+        Guid id,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.DashboardPresets
-            .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted, ct);
+        return await _dbContext.DashboardPresets.FirstOrDefaultAsync(
+            p => p.Id == id && !p.IsDeleted,
+            ct
+        );
     }
 
-    public async Task AddDashboardPresetAsync(DashboardPreset preset, CancellationToken ct = default)
+    public async Task AddDashboardPresetAsync(
+        DashboardPreset preset,
+        CancellationToken ct = default
+    )
     {
         await _dbContext.DashboardPresets.AddAsync(preset, ct);
     }
@@ -118,7 +131,9 @@ public class CustomizationRepository : ICustomizationRepository
 
     public async Task<int> CountTenantPresetsAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await _dbContext.DashboardPresets
-            .CountAsync(p => p.TenantId == tenantId && !p.IsDeleted && !p.IsSystem, ct);
+        return await _dbContext.DashboardPresets.CountAsync(
+            p => p.TenantId == tenantId && !p.IsDeleted && !p.IsSystem,
+            ct
+        );
     }
 }

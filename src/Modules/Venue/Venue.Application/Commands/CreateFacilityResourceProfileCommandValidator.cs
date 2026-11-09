@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for CreateFacilityResourceProfileCommand.
 /// </summary>
-public sealed class CreateFacilityResourceProfileCommandValidator : AbstractValidator<CreateFacilityResourceProfileCommand>
+public sealed class CreateFacilityResourceProfileCommandValidator
+    : AbstractValidator<CreateFacilityResourceProfileCommand>
 {
     public CreateFacilityResourceProfileCommandValidator()
     {

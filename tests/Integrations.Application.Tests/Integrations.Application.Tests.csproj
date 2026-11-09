@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -16,7 +15,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
     <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
     <PackageReference Include="NSubstitute" Version="6.*" />
-    <PackageReference Include="AstraFlow.Testing" Version="1.13.0" />
+    <PackageReference Include="AstraFlow.Testing" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,5 +31,4 @@
          by CustomFields.Application.Tests. See Controllers/IntegrationsControllerTenantGuardTests.cs. -->
     <ProjectReference Include="..\..\src\Host\API\API.csproj" />
   </ItemGroup>
-
 </Project>

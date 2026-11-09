@@ -21,15 +21,14 @@ public sealed record ReservationOperationalDetailResponse(
     DateTime? ModifiedAt,
     DateTime AsOfUtc,
     ReservationOperationalHoldResponse? ActiveHold,
-    IReadOnlyList<ReservationStatusHistoryResponse> History);
+    IReadOnlyList<ReservationStatusHistoryResponse> History
+);
 
 /// <summary>A currently live active hold. Technical idempotency data is not exposed.</summary>
 /// <summary>
 /// Represents the ReservationOperationalHoldResponse type.
 /// </summary>
-public sealed record ReservationOperationalHoldResponse(
-    string Id,
-    DateTime ExpiresAtUtc);
+public sealed record ReservationOperationalHoldResponse(string Id, DateTime ExpiresAtUtc);
 
 /// <summary>One append-only lifecycle event. Actor identity is omitted until an approved identity reader exists.</summary>
 /// <summary>
@@ -40,4 +39,5 @@ public sealed record ReservationStatusHistoryResponse(
     ReservationStatus ToStatus,
     string TransitionCode,
     DateTime OccurredAtUtc,
-    string? Reason);
+    string? Reason
+);

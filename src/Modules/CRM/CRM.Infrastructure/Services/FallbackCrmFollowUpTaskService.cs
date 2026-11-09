@@ -20,7 +20,8 @@ public sealed class FallbackCrmFollowUpTaskService : ICrmFollowUpTaskService
         DateTime? dueAtUtc,
         string idempotencyKeyHash,
         string payloadHash,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var workItemId = Guid.NewGuid();
         StatusCache[workItemId] = "Todo";
@@ -29,7 +30,8 @@ public sealed class FallbackCrmFollowUpTaskService : ICrmFollowUpTaskService
 
     public Task<Result<IReadOnlyDictionary<Guid, string>>> GetWorkItemStatusesAsync(
         IReadOnlyCollection<Guid> workItemIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = new Dictionary<Guid, string>();
         foreach (var id in workItemIds)

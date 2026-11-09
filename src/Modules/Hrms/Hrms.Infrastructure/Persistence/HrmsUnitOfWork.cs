@@ -9,7 +9,6 @@ namespace Hrms.Infrastructure.Persistence;
 /// </summary>
 public sealed class HrmsUnitOfWork : UnitOfWork, IHrmsUnitOfWork
 {
-    public HrmsUnitOfWork(HrmsDbContext context) : base(context)
-    {
-    }
+    public HrmsUnitOfWork(HrmsDbContext context)
+        : base(context) { }
 }

@@ -64,7 +64,8 @@ public sealed class IdempotencyConditionsTests
     [Fact]
     public void NormalizeOperation_Over128Chars_TruncatesWithSha256SuffixToExactly128Chars()
     {
-        var longName = "Scripe.Module.VeryLongNamespaceWithDeepHierarchy.SubModule.SpecializedDomain.Workflows.Commands.CreateExtremelyLongSpecializedBusinessEntityWithNestedGenericParametersCommand";
+        var longName =
+            "Scripe.Module.VeryLongNamespaceWithDeepHierarchy.SubModule.SpecializedDomain.Workflows.Commands.CreateExtremelyLongSpecializedBusinessEntityWithNestedGenericParametersCommand";
         Assert.True(longName.Length > 128);
 
         var normalized = IdempotencyReceiptHelper.NormalizeOperation(longName);
@@ -104,8 +105,14 @@ public sealed class IdempotencyConditionsTests
         const int totalKeySizeBytes = tenantIdBytes + actorKeyBytes + operationBytes + keyHashBytes;
 
         Assert.Equal(528, totalKeySizeBytes);
-        Assert.True(totalKeySizeBytes <= 900, "Must satisfy SQL Server 900-byte nonclustered index limit");
-        Assert.True(totalKeySizeBytes <= 1700, "Must satisfy SQL Server 1700-byte modern index limit");
+        Assert.True(
+            totalKeySizeBytes <= 900,
+            "Must satisfy SQL Server 900-byte nonclustered index limit"
+        );
+        Assert.True(
+            totalKeySizeBytes <= 1700,
+            "Must satisfy SQL Server 1700-byte modern index limit"
+        );
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -121,29 +128,40 @@ public sealed class IdempotencyConditionsTests
 
         var command = new TestItemCommand("item-101", "Secret confidential payload")
         {
-            IdempotencyKey = "key-forged-001"
+            IdempotencyKey = "key-forged-001",
         };
 
-        var expectedResult = Result<TestItemResponseDto>.Success(new TestItemResponseDto("item-101", "Confidential Result Data"));
+        var expectedResult = Result<TestItemResponseDto>.Success(
+            new TestItemResponseDto("item-101", "Confidential Result Data")
+        );
 
         // Act 1: Initial call with unvalidated client header
-        var result1 = await harness.Behavior.Handle(command, () => Task.FromResult(expectedResult), CancellationToken.None);
+        var result1 = await harness.Behavior.Handle(
+            command,
+            () => Task.FromResult(expectedResult),
+            CancellationToken.None
+        );
 
         // Assert 1: Side-effect executed, but receipt stored as NonReplayable with null snapshot
         Assert.True(result1.IsSuccess);
 
-        var receipt = await harness.DbContext.IdempotencyReceipts
-            .FirstOrDefaultAsync(r => r.KeyHash == IdempotencyReceiptHelper.ComputeKeyHash("key-forged-001"));
+        var receipt = await harness.DbContext.IdempotencyReceipts.FirstOrDefaultAsync(r =>
+            r.KeyHash == IdempotencyReceiptHelper.ComputeKeyHash("key-forged-001")
+        );
 
         Assert.NotNull(receipt);
         Assert.Equal(IdempotencyReceiptStatus.NonReplayable, receipt!.Status);
         Assert.Null(receipt.SnapshotJson); // Proves no body is persisted for unvalidated header
 
         // Act 2: Replay attempt with the same key and forged header
-        var result2 = await harness.Behavior.Handle(command, () =>
-        {
-            throw new InvalidOperationException("Handler must not be executed on replay!");
-        }, CancellationToken.None);
+        var result2 = await harness.Behavior.Handle(
+            command,
+            () =>
+            {
+                throw new InvalidOperationException("Handler must not be executed on replay!");
+            },
+            CancellationToken.None
+        );
 
         // Assert 2: Returns 409 NonReplayable error and does NOT leak the confidential response
         Assert.False(result2.IsSuccess);
@@ -158,19 +176,37 @@ public sealed class IdempotencyConditionsTests
         // Caller 1: Header "session-alice"
         harness.SetHttpRequestHeader("X-Session-Id", "session-alice");
         var cmd1 = new TestItemCommand("item-A", "Alice payload") { IdempotencyKey = "shared-key" };
-        var res1 = await harness.Behavior.Handle(cmd1, () => Task.FromResult(Result<TestItemResponseDto>.Success(new TestItemResponseDto("item-A", "Alice Result"))), CancellationToken.None);
+        var res1 = await harness.Behavior.Handle(
+            cmd1,
+            () =>
+                Task.FromResult(
+                    Result<TestItemResponseDto>.Success(
+                        new TestItemResponseDto("item-A", "Alice Result")
+                    )
+                ),
+            CancellationToken.None
+        );
         Assert.True(res1.IsSuccess);
 
         // Caller 2: Header "session-bob" with the EXACT SAME idempotency key
         harness.SetHttpRequestHeader("X-Session-Id", "session-bob");
         var cmd2 = new TestItemCommand("item-B", "Bob payload") { IdempotencyKey = "shared-key" };
-        var res2 = await harness.Behavior.Handle(cmd2, () => Task.FromResult(Result<TestItemResponseDto>.Success(new TestItemResponseDto("item-B", "Bob Result"))), CancellationToken.None);
+        var res2 = await harness.Behavior.Handle(
+            cmd2,
+            () =>
+                Task.FromResult(
+                    Result<TestItemResponseDto>.Success(
+                        new TestItemResponseDto("item-B", "Bob Result")
+                    )
+                ),
+            CancellationToken.None
+        );
         Assert.True(res2.IsSuccess);
 
         // Assert: Two distinct receipts were stored because ActorKey isolated them
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash("shared-key");
-        var receipts = await harness.DbContext.IdempotencyReceipts
-            .Where(r => r.KeyHash == keyHash)
+        var receipts = await harness
+            .DbContext.IdempotencyReceipts.Where(r => r.KeyHash == keyHash)
             .ToListAsync();
 
         Assert.Equal(2, receipts.Count);
@@ -190,14 +226,16 @@ public sealed class IdempotencyConditionsTests
 
         var keylessCommand = new TestItemCommand("item-keyless", "payload without key")
         {
-            IdempotencyKey = null // No key provided
+            IdempotencyKey = null, // No key provided
         };
 
         var handlerExecuted = false;
         RequestHandlerDelegate<Result<TestItemResponseDto>> next = () =>
         {
             handlerExecuted = true;
-            return Task.FromResult(Result<TestItemResponseDto>.Success(new TestItemResponseDto("item-keyless", "OK")));
+            return Task.FromResult(
+                Result<TestItemResponseDto>.Success(new TestItemResponseDto("item-keyless", "OK"))
+            );
         };
 
         // Act
@@ -220,7 +258,14 @@ public sealed class IdempotencyConditionsTests
 
         // Warm up
         var warmupCmd = new TestItemCommand("warmup", "data") { IdempotencyKey = null };
-        await harness.Behavior.Handle(warmupCmd, () => Task.FromResult(Result<TestItemResponseDto>.Success(new TestItemResponseDto("w", "w"))), CancellationToken.None);
+        await harness.Behavior.Handle(
+            warmupCmd,
+            () =>
+                Task.FromResult(
+                    Result<TestItemResponseDto>.Success(new TestItemResponseDto("w", "w"))
+                ),
+            CancellationToken.None
+        );
 
         // 1. Measure Keyless Fast-Path (0 DB operations)
         harness.QueryInterceptor.Reset();
@@ -228,7 +273,16 @@ public sealed class IdempotencyConditionsTests
         for (var i = 0; i < iterations; i++)
         {
             var cmd = new TestItemCommand($"item-{i}", "fast") { IdempotencyKey = null };
-            await harness.Behavior.Handle(cmd, () => Task.FromResult(Result<TestItemResponseDto>.Success(new TestItemResponseDto($"item-{i}", "OK"))), CancellationToken.None);
+            await harness.Behavior.Handle(
+                cmd,
+                () =>
+                    Task.FromResult(
+                        Result<TestItemResponseDto>.Success(
+                            new TestItemResponseDto($"item-{i}", "OK")
+                        )
+                    ),
+                CancellationToken.None
+            );
         }
         swFast.Stop();
 
@@ -240,8 +294,20 @@ public sealed class IdempotencyConditionsTests
         var swKeyed = Stopwatch.StartNew();
         for (var i = 0; i < iterations; i++)
         {
-            var cmd = new TestItemCommand($"item-{i}", "keyed") { IdempotencyKey = $"bench-key-{i}" };
-            await harness.Behavior.Handle(cmd, () => Task.FromResult(Result<TestItemResponseDto>.Success(new TestItemResponseDto($"item-{i}", "OK"))), CancellationToken.None);
+            var cmd = new TestItemCommand($"item-{i}", "keyed")
+            {
+                IdempotencyKey = $"bench-key-{i}",
+            };
+            await harness.Behavior.Handle(
+                cmd,
+                () =>
+                    Task.FromResult(
+                        Result<TestItemResponseDto>.Success(
+                            new TestItemResponseDto($"item-{i}", "OK")
+                        )
+                    ),
+                CancellationToken.None
+            );
         }
         swKeyed.Stop();
 
@@ -252,7 +318,10 @@ public sealed class IdempotencyConditionsTests
         var avgFastMs = swFast.Elapsed.TotalMilliseconds / iterations;
         var avgKeyedMs = swKeyed.Elapsed.TotalMilliseconds / iterations;
 
-        Assert.True(avgFastMs < avgKeyedMs || avgFastMs < 1.0, "Keyless fast path avoids DB roundtrips");
+        Assert.True(
+            avgFastMs < avgKeyedMs || avgFastMs < 1.0,
+            "Keyless fast path avoids DB roundtrips"
+        );
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -269,17 +338,15 @@ public sealed class IdempotencyConditionsTests
 
         var command = new TestItemCommand("item-crash", "atomicity payload")
         {
-            IdempotencyKey = idempotencyKey
+            IdempotencyKey = idempotencyKey,
         };
 
         // Handler writes a business entity and calls SaveChangesAsync within the behavior's transaction
         RequestHandlerDelegate<Result<TestItemResponseDto>> next = async () =>
         {
-            harness.DbContext.BusinessEntities.Add(new TestBusinessEntity
-            {
-                Id = targetEntityId,
-                Name = "Should Be Rolled Back"
-            });
+            harness.DbContext.BusinessEntities.Add(
+                new TestBusinessEntity { Id = targetEntityId, Name = "Should Be Rolled Back" }
+            );
             await harness.DbContext.SaveChangesAsync();
 
             // Simulate simulated server crash / fatal exception right after SaveChanges succeeds
@@ -301,13 +368,15 @@ public sealed class IdempotencyConditionsTests
 
         // 2. PROVE: Receipt is NOT marked Completed!
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash(idempotencyKey);
-        var completedReceipt = await verifyContext.IdempotencyReceipts
-            .FirstOrDefaultAsync(r => r.KeyHash == keyHash && r.Status == IdempotencyReceiptStatus.Completed);
+        var completedReceipt = await verifyContext.IdempotencyReceipts.FirstOrDefaultAsync(r =>
+            r.KeyHash == keyHash && r.Status == IdempotencyReceiptStatus.Completed
+        );
         Assert.Null(completedReceipt);
 
         // 3. PROVE: The transient InProgress claim was released, allowing a clean retry!
-        var anyClaim = await verifyContext.IdempotencyReceipts
-            .FirstOrDefaultAsync(r => r.KeyHash == keyHash);
+        var anyClaim = await verifyContext.IdempotencyReceipts.FirstOrDefaultAsync(r =>
+            r.KeyHash == keyHash
+        );
         Assert.Null(anyClaim);
     }
 
@@ -321,7 +390,10 @@ public sealed class IdempotencyConditionsTests
         var registry = new ModuleReceiptContextRegistry();
         registry.Register("Core", typeof(TestModuleDbContext));
 
-        var validator = new IdempotencyStartupValidator(registry, NullLogger<IdempotencyStartupValidator>.Instance);
+        var validator = new IdempotencyStartupValidator(
+            registry,
+            NullLogger<IdempotencyStartupValidator>.Instance
+        );
 
         // Validate assembly containing TestItemCommand (which implements IIdempotentCommand)
         var assemblies = new[] { typeof(TestItemCommand).Assembly };
@@ -335,12 +407,17 @@ public sealed class IdempotencyConditionsTests
     {
         // Registry is empty (no module registered)
         var registry = new ModuleReceiptContextRegistry();
-        var validator = new IdempotencyStartupValidator(registry, NullLogger<IdempotencyStartupValidator>.Instance);
+        var validator = new IdempotencyStartupValidator(
+            registry,
+            NullLogger<IdempotencyStartupValidator>.Instance
+        );
 
         var assemblies = new[] { typeof(TestItemCommand).Assembly };
 
         // Act & Assert: Throws InvalidOperationException naming the missing module
-        var ex = Assert.Throws<InvalidOperationException>(() => validator.ValidateAssemblies(assemblies));
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            validator.ValidateAssemblies(assemblies)
+        );
         Assert.Contains("declare commands implementing IIdempotentCommand", ex.Message);
     }
 
@@ -348,11 +425,18 @@ public sealed class IdempotencyConditionsTests
     public void StartupValidator_ExemptsCrmAndVenueCustomStores()
     {
         var registry = new ModuleReceiptContextRegistry();
-        var validator = new IdempotencyStartupValidator(registry, NullLogger<IdempotencyStartupValidator>.Instance);
+        var validator = new IdempotencyStartupValidator(
+            registry,
+            NullLogger<IdempotencyStartupValidator>.Instance
+        );
 
         // Verify that assemblies for CRM or Venue are explicitly exempted
-        var assemblies = AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => a.GetName().Name?.Contains("CRM.Application") == true || a.GetName().Name?.Contains("Venue.Application") == true)
+        var assemblies = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .Where(a =>
+                a.GetName().Name?.Contains("CRM.Application") == true
+                || a.GetName().Name?.Contains("Venue.Application") == true
+            )
             .ToArray();
 
         // Should not throw even if CRM/Venue are not registered in ModuleReceiptContextRegistry
@@ -395,12 +479,13 @@ public sealed class IdempotencyConditionsTests
         services.AddScoped<IModuleDbContextResolver, ModuleDbContextResolver>();
 
         services.AddSingleton(currentUser);
-        services.AddSingleton<IIdEncryptionService>(new IdEncryptionService(
-            Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions
-            {
-                Key = "scripe-test-aes-gcm-32byte-key!!"
-            })
-        ));
+        services.AddSingleton<IIdEncryptionService>(
+            new IdEncryptionService(
+                Microsoft.Extensions.Options.Options.Create(
+                    new IdEncryptionOptions { Key = "scripe-test-aes-gcm-32byte-key!!" }
+                )
+            )
+        );
 
         var idempotencyContext = new IdempotencyContext();
         services.AddSingleton<IIdempotencyContext>(idempotencyContext);
@@ -417,7 +502,18 @@ public sealed class IdempotencyConditionsTests
             NullLogger<IdempotencyBehavior<TestItemCommand, Result<TestItemResponseDto>>>.Instance
         );
 
-        return new TestHarness(sp, testContext, connection, behavior, idempotencyContext, queryInterceptor, httpContextAccessor, efOptions, dbOptions, currentUser);
+        return new TestHarness(
+            sp,
+            testContext,
+            connection,
+            behavior,
+            idempotencyContext,
+            queryInterceptor,
+            httpContextAccessor,
+            efOptions,
+            dbOptions,
+            currentUser
+        );
     }
 
     private sealed class TestHarness : IDisposable
@@ -444,7 +540,8 @@ public sealed class IdempotencyConditionsTests
             HttpContextAccessor httpContextAccessor,
             DbContextOptions<TestModuleDbContext> efOptions,
             DatabaseOptions dbOptions,
-            ICurrentUser currentUser)
+            ICurrentUser currentUser
+        )
         {
             ServiceProvider = sp;
             DbContext = dbContext;
@@ -487,7 +584,8 @@ public sealed class IdempotencyConditionsTests
         public override InterceptionResult<DbDataReader> ReaderExecuting(
             DbCommand command,
             CommandEventData eventData,
-            InterceptionResult<DbDataReader> result)
+            InterceptionResult<DbDataReader> result
+        )
         {
             Interlocked.Increment(ref _count);
             return base.ReaderExecuting(command, eventData, result);
@@ -497,7 +595,8 @@ public sealed class IdempotencyConditionsTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             Interlocked.Increment(ref _count);
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
@@ -506,7 +605,8 @@ public sealed class IdempotencyConditionsTests
         public override InterceptionResult<int> NonQueryExecuting(
             DbCommand command,
             CommandEventData eventData,
-            InterceptionResult<int> result)
+            InterceptionResult<int> result
+        )
         {
             Interlocked.Increment(ref _count);
             return base.NonQueryExecuting(command, eventData, result);
@@ -516,7 +616,8 @@ public sealed class IdempotencyConditionsTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             Interlocked.Increment(ref _count);
             return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
@@ -534,10 +635,9 @@ public sealed class IdempotencyConditionsTests
         public TestModuleDbContext(
             DbContextOptions<TestModuleDbContext> options,
             DatabaseOptions databaseOptions,
-            ICurrentUser? currentUser = null)
-            : base(options, databaseOptions, currentUser)
-        {
-        }
+            ICurrentUser? currentUser = null
+        )
+            : base(options, databaseOptions, currentUser) { }
 
         protected override string? ModuleName => "TestModule";
         protected override string? Schema => "test_module";
@@ -555,7 +655,9 @@ public sealed class IdempotencyConditionsTests
         }
     }
 
-    public sealed record TestItemCommand(string ItemId, string Data) : ICommand<TestItemResponseDto>, IIdempotentCommand
+    public sealed record TestItemCommand(string ItemId, string Data)
+        : ICommand<TestItemResponseDto>,
+            IIdempotentCommand
     {
         public string? IdempotencyKey { get; init; }
         public bool RequiresIdempotencyKey => false;

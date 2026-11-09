@@ -24,7 +24,8 @@ public sealed class UpdateOnboardingQuestionCommandHandler
         IOnboardingQuestionRepository questionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _questionRepo = questionRepo;
         _idEncryption = idEncryption;
@@ -38,13 +39,16 @@ public sealed class UpdateOnboardingQuestionCommandHandler
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("onboarding question") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("onboarding question") }]
+            );
         }
         var id = decryptedId.Value;
 
         // 2. Load entity with options
-        var entity = await _questionRepo.AsQueryable()
+        var entity = await _questionRepo
+            .AsQueryable()
             .Include(q => q.Options)
             .FirstOrDefaultAsync(q => q.Id == id && !q.IsDeleted, ct);
 
@@ -54,7 +58,10 @@ public sealed class UpdateOnboardingQuestionCommandHandler
         }
 
         // 3. System-key protection
-        if (entity.IsSystem && !string.Equals(request.Key, entity.Key, StringComparison.OrdinalIgnoreCase))
+        if (
+            entity.IsSystem
+            && !string.Equals(request.Key, entity.Key, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return Error.Validation("SystemKey", "Cannot change the key of a system question.");
         }
@@ -62,13 +69,19 @@ public sealed class UpdateOnboardingQuestionCommandHandler
         // 4. Uniqueness check on Key
         if (await _questionRepo.KeyExistsAsync(request.Key, id, ct))
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("onboarding question key"));
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l.AlreadyExists("onboarding question key")
+            );
         }
 
         // 5. Parse QuestionType enum
         if (!Enum.TryParse<QuestionType>(request.QuestionType, ignoreCase: true, out var qType))
         {
-            return Error.Validation("InvalidQuestionType", "QuestionType must be SingleSelect or MultiSelect.");
+            return Error.Validation(
+                "InvalidQuestionType",
+                "QuestionType must be SingleSelect or MultiSelect."
+            );
         }
 
         // 6. Decrypt optional EditionCategoryId
@@ -98,12 +111,14 @@ public sealed class UpdateOnboardingQuestionCommandHandler
         entity.IconKey = request.IconKey?.Trim();
 
         // 8. Sync options
-        var requestValues = request.Options
-            .Select(o => o.Value)
+        var requestValues = request
+            .Options.Select(o => o.Value)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Soft-delete options not present in the new list
-        foreach (var opt in entity.Options.Where(o => !requestValues.Contains(o.Value) && !o.IsDeleted))
+        foreach (
+            var opt in entity.Options.Where(o => !requestValues.Contains(o.Value) && !o.IsDeleted)
+        )
         {
             opt.IsDeleted = true;
             opt.IsActive = false;
@@ -113,7 +128,9 @@ public sealed class UpdateOnboardingQuestionCommandHandler
         foreach (var optReq in request.Options)
         {
             var existing = entity.Options.FirstOrDefault(o =>
-                string.Equals(o.Value, optReq.Value, StringComparison.OrdinalIgnoreCase) && !o.IsDeleted);
+                string.Equals(o.Value, optReq.Value, StringComparison.OrdinalIgnoreCase)
+                && !o.IsDeleted
+            );
 
             if (existing is not null)
             {
@@ -127,20 +144,22 @@ public sealed class UpdateOnboardingQuestionCommandHandler
             }
             else
             {
-                entity.Options.Add(new OnboardingAnswerOption
-                {
-                    Id = Guid.NewGuid(),
-                    OnboardingQuestionId = entity.Id,
-                    Value = optReq.Value,
-                    LabelEn = optReq.LabelEn,
-                    LabelAr = optReq.LabelAr,
-                    SublabelEn = optReq.SublabelEn,
-                    SublabelAr = optReq.SublabelAr,
-                    IconKey = optReq.IconKey,
-                    SortOrder = optReq.SortOrder,
-                    SignalWeight = optReq.SignalWeight,
-                    IsActive = true
-                });
+                entity.Options.Add(
+                    new OnboardingAnswerOption
+                    {
+                        Id = Guid.NewGuid(),
+                        OnboardingQuestionId = entity.Id,
+                        Value = optReq.Value,
+                        LabelEn = optReq.LabelEn,
+                        LabelAr = optReq.LabelAr,
+                        SublabelEn = optReq.SublabelEn,
+                        SublabelAr = optReq.SublabelAr,
+                        IconKey = optReq.IconKey,
+                        SortOrder = optReq.SortOrder,
+                        SignalWeight = optReq.SignalWeight,
+                        IsActive = true,
+                    }
+                );
             }
         }
 

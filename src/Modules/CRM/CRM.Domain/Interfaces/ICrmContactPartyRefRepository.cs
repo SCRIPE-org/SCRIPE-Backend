@@ -16,7 +16,10 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     /// <param name="personPartyId">PartyKernel person party identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Contact reference projection or null if unmapped.</returns>
-    Task<CrmContactPartyRef?> GetByPersonPartyIdAsync(Guid personPartyId, CancellationToken ct = default);
+    Task<CrmContactPartyRef?> GetByPersonPartyIdAsync(
+        Guid personPartyId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves a contact projection by its CRM identifier with change tracking enabled.
@@ -42,5 +45,6 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
         Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
         string? search = null,
         Guid? primaryAccountId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

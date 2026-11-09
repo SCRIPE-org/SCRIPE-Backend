@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +11,8 @@ namespace Identity.Application.Queries.Tenant;
 /// <summary>
 /// Handler for GetTenantByIdQuery
 /// </summary>
-public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQuery, Result<TenantResponse>>
+public sealed class GetTenantByIdQueryHandler
+    : IRequestHandler<GetTenantByIdQuery, Result<TenantResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -58,10 +59,12 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
         // Match the detailed/self permission that authorizes the API route. Using the
         // general tenants.view scope here can incorrectly reject a caller whose
         // tenants.view_details scope grants access to this tenant.
-        var hasDetailsAccess = _currentUser.HasPermission("tenants.view_details")
+        var hasDetailsAccess =
+            _currentUser.HasPermission("tenants.view_details")
             && _currentUser.CanAccessTenant(id)
             && await IsWithinPermissionScopeAsync("tenants.view_details", id, ct);
-        var hasSelfAccess = !hasDetailsAccess
+        var hasSelfAccess =
+            !hasDetailsAccess
             && _currentUser.TenantId == id
             && _currentUser.HasPermission("tenants.view_self")
             && await IsWithinPermissionScopeAsync("tenants.view_self", id, ct);
@@ -98,8 +101,8 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
         }
 
         // Enrich with primary admin email (first active admin)
-        var primaryAdminEmail = tenant.AdminRoles
-            .Where(ar => ar.Admin != null && !ar.Admin.IsDeleted)
+        var primaryAdminEmail = tenant
+            .AdminRoles.Where(ar => ar.Admin != null && !ar.Admin.IsDeleted)
             .Select(ar => ar.Admin.Email)
             .FirstOrDefault();
         if (!string.IsNullOrEmpty(primaryAdminEmail))
@@ -116,7 +119,10 @@ public sealed class GetTenantByIdQueryHandler : IRequestHandler<GetTenantByIdQue
         CancellationToken ct
     )
     {
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(permissionCode, ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            permissionCode,
+            ct
+        );
         return accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId);
     }
 }

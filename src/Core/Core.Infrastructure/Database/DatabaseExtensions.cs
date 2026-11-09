@@ -56,7 +56,8 @@ public static class DatabaseExtensions
                 // processor forwards committed events to the centralized Identity audit store.
                 dbOptions.AddInterceptors(
                     sp.GetRequiredService<AuditableEntityInterceptor>(),
-                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>());
+                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
+                );
             }
         );
 
@@ -127,7 +128,8 @@ public static class DatabaseExtensions
                 // processor forwards committed events to the centralized Identity audit store.
                 dbOptions.AddInterceptors(
                     sp.GetRequiredService<AuditableEntityInterceptor>(),
-                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>());
+                    sp.GetRequiredService<AuditableEntityTransactionInterceptor>()
+                );
             }
         );
 
@@ -400,8 +402,22 @@ public static class DatabaseExtensions
         // Suppress expected warnings about query filters on required child relationships,
         // and log pending model changes during runtime migration rather than throwing an exception.
         options.ConfigureWarnings(warnings =>
-            warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)
-                    .Log(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+            warnings
+                .Ignore(
+                    Microsoft
+                        .EntityFrameworkCore
+                        .Diagnostics
+                        .CoreEventId
+                        .PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning
+                )
+                .Log(
+                    Microsoft
+                        .EntityFrameworkCore
+                        .Diagnostics
+                        .RelationalEventId
+                        .PendingModelChangesWarning
+                )
+        );
 
         // Configuration-driven (never compile-time): off by default, guarded in Production.
         if (dbOptions.IsSensitiveDataLoggingEffective)
@@ -517,10 +533,15 @@ public static class OutboxContextRegistryExtensions
     /// <summary>
     /// Load dot env file keys/values into the configuration builder.
     /// </summary>
-    public static IConfigurationBuilder LoadDotEnvFile(this IConfigurationBuilder configBuilder, string searchDirectory, string fileName)
+    public static IConfigurationBuilder LoadDotEnvFile(
+        this IConfigurationBuilder configBuilder,
+        string searchDirectory,
+        string fileName
+    )
     {
         var filePath = Path.Combine(searchDirectory, fileName);
-        if (!File.Exists(filePath)) return configBuilder;
+        if (!File.Exists(filePath))
+            return configBuilder;
 
         try
         {
@@ -529,17 +550,22 @@ public static class OutboxContextRegistryExtensions
             foreach (var line in lines)
             {
                 var trimmed = line.Trim();
-                if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith("#")) continue;
+                if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith("#"))
+                    continue;
 
                 var parts = trimmed.Split('=', 2);
-                if (parts.Length != 2) continue;
+                if (parts.Length != 2)
+                    continue;
 
                 var key = parts[0].Trim();
                 var val = parts[1].Trim();
 
                 if (val.Length >= 2)
                 {
-                    if ((val.StartsWith("\"") && val.EndsWith("\"")) || (val.StartsWith("'") && val.EndsWith("'")))
+                    if (
+                        (val.StartsWith("\"") && val.EndsWith("\""))
+                        || (val.StartsWith("'") && val.EndsWith("'"))
+                    )
                     {
                         val = val[1..^1];
                     }

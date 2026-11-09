@@ -1,9 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -40,11 +40,12 @@ public class MergeCandidatesController : ControllerBase
     [HttpGet]
     [PermissionRequired("merge-candidates.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          [FromQuery] string? partyId = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? partyId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -54,7 +55,9 @@ public class MergeCandidatesController : ControllerBase
         {
             if (!TryDecryptId(partyId, out var pid))
             {
-                return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+                return this.ErrorResult(
+                    Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid.")
+                );
             }
             decryptedPartyId = pid;
         }
@@ -74,7 +77,9 @@ public class MergeCandidatesController : ControllerBase
     {
         if (!TryDecryptId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "MergeCandidate ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "MergeCandidate ID is invalid.")
+            );
         }
 
         var query = new GetMergeCandidateByIdQuery(entityId);
@@ -89,25 +94,30 @@ public class MergeCandidatesController : ControllerBase
     [HttpPost]
     [PermissionRequired("merge-candidates.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateMergeCandidateRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateMergeCandidateRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptId(request.PrimaryPartyId, out var primaryPartyId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Primary Party ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Primary Party ID is invalid.")
+            );
         }
 
         if (!TryDecryptId(request.DuplicatePartyId, out var duplicatePartyId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Duplicate Party ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Duplicate Party ID is invalid.")
+            );
         }
 
         var command = new CreateMergeCandidateCommand(
-        primaryPartyId,
-        duplicatePartyId,
-        request.Status,
-        request.MatchScore,
-        request.Reason
+            primaryPartyId,
+            duplicatePartyId,
+            request.Status,
+            request.MatchScore,
+            request.Reason
         );
         var result = await _mediator.Send(command, ct);
 
@@ -126,35 +136,42 @@ public class MergeCandidatesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("merge-candidates.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateMergeCandidateRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateMergeCandidateRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "MergeCandidate ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "MergeCandidate ID is invalid.")
+            );
         }
 
         if (!TryDecryptId(request.PrimaryPartyId, out var primaryPartyId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Primary Party ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Primary Party ID is invalid.")
+            );
         }
 
         if (!TryDecryptId(request.DuplicatePartyId, out var duplicatePartyId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Duplicate Party ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Duplicate Party ID is invalid.")
+            );
         }
 
         var command = new UpdateMergeCandidateCommand(
-        entityId,
-        primaryPartyId,
-        duplicatePartyId,
-        request.Status,
-        request.MatchScore,
-        request.Reason
+            entityId,
+            primaryPartyId,
+            duplicatePartyId,
+            request.Status,
+            request.MatchScore,
+            request.Reason
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 
@@ -175,7 +192,9 @@ public class MergeCandidatesController : ControllerBase
     {
         if (!TryDecryptId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "MergeCandidate ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "MergeCandidate ID is invalid.")
+            );
         }
 
         var command = new DeleteMergeCandidateCommand(entityId);
@@ -183,11 +202,13 @@ public class MergeCandidatesController : ControllerBase
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
     private bool TryDecryptId(string? token, out Guid partyId)
     {
-        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > 2048 || Guid.TryParse(token, out _)
-            ? null
-            : _idEncryption.TryDecrypt(token);
+        var decrypted =
+            string.IsNullOrWhiteSpace(token) || token.Length > 2048 || Guid.TryParse(token, out _)
+                ? null
+                : _idEncryption.TryDecrypt(token);
         if (decrypted.HasValue && decrypted.Value != Guid.Empty)
         {
             partyId = decrypted.Value;

@@ -45,7 +45,10 @@ public sealed class GetAccountPlanQueryHandler
         _featureChecker = featureChecker;
     }
 
-    public async Task<Result<AccountPlanDto>> Handle(GetAccountPlanQuery request, CancellationToken ct)
+    public async Task<Result<AccountPlanDto>> Handle(
+        GetAccountPlanQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
@@ -82,11 +85,18 @@ public sealed class GetAccountPlanQueryHandler
             : "Multi-Workspace B2B Enterprise Subscription governing enabled modules, seat allocations, and API quotas.";
 
         var renewsAtUtc = admin.Tenant?.EditionEndDate ?? DateTime.UtcNow.Date.AddDays(214);
-        var daysRemaining = Math.Max(1, (int)Math.Ceiling((renewsAtUtc - DateTime.UtcNow).TotalDays));
+        var daysRemaining = Math.Max(
+            1,
+            (int)Math.Ceiling((renewsAtUtc - DateTime.UtcNow).TotalDays)
+        );
 
         var assignedSeatType = isPlatformSovereign
             ? "Platform Sovereign Root Seat"
-            : (admin.IsSuperAdmin ? "Enterprise Executive & Tenant Owner Seat" : "Operations Administrator Seat");
+            : (
+                admin.IsSuperAdmin
+                    ? "Enterprise Executive & Tenant Owner Seat"
+                    : "Operations Administrator Seat"
+            );
 
         var slaTierLabel = isPlatformSovereign
             ? "99.999% Sovereign Mission-Critical SLA (< 15m Response)"
@@ -232,9 +242,7 @@ public sealed class GetAccountPlanQueryHandler
                 "Academy",
                 "Multi-Sport Term Schedules & Roster Administration",
                 "Academy Operations",
-                HasPermPrefix("academy")
-                    ? "AllowedAndActive"
-                    : "OrgOwnsRequestRole",
+                HasPermPrefix("academy") ? "AllowedAndActive" : "OrgOwnsRequestRole",
                 null,
                 "academy.programs.read"
             ),

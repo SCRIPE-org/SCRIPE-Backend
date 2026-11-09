@@ -25,14 +25,15 @@ public sealed record CreateFacilityCommand(
 /// <summary>
 /// Represents the UpdateFacilityCommand type.
 /// </summary>
-public sealed record UpdateFacilityCommand(
-    string Id,
-    string Code,
-    string Name,
-    string? Description
-) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
+public sealed record UpdateFacilityCommand(string Id, string Code, string Name, string? Description)
+    : ICommand,
+        IRequireFeature,
+        IInvalidatesCache,
+        IHasRestrictableFields,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -54,7 +55,11 @@ public sealed record UpdateFacilityCommand(
 /// <summary>
 /// Represents the DeleteFacilityCommand type.
 /// </summary>
-public sealed record DeleteFacilityCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record DeleteFacilityCommand(string Id)
+    : ICommand,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";

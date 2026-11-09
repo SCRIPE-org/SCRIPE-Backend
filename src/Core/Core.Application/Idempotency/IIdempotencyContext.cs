@@ -78,7 +78,10 @@ public sealed class IdempotencyContext : IIdempotencyContext
     /// (strictly preferring the HTTP <c>Idempotency-Key</c> header over any body fallback),
     /// or trims <paramref name="fallbackKey"/> when no ambient header is active.
     /// </summary>
-    public static string? ResolveAmbientKey(string? fallbackKey = null, bool allowNonceFallback = false)
+    public static string? ResolveAmbientKey(
+        string? fallbackKey = null,
+        bool allowNonceFallback = false
+    )
     {
         var current = AmbientCurrent.Value;
         if (current is not null)
@@ -93,8 +96,10 @@ public sealed class IdempotencyContext : IIdempotencyContext
     /// Resolves the effective idempotency key from the ambient <see cref="Current"/> context,
     /// returning <see cref="string.Empty"/> when none is present.
     /// </summary>
-    public static string ResolveAmbientKeyOrEmpty(string? fallbackKey = null, bool allowNonceFallback = false) =>
-        ResolveAmbientKey(fallbackKey, allowNonceFallback) ?? string.Empty;
+    public static string ResolveAmbientKeyOrEmpty(
+        string? fallbackKey = null,
+        bool allowNonceFallback = false
+    ) => ResolveAmbientKey(fallbackKey, allowNonceFallback) ?? string.Empty;
 
     public string? IdempotencyKey { get; private set; }
 
@@ -124,16 +129,12 @@ public sealed class IdempotencyContext : IIdempotencyContext
 
     public void SetIdempotencyKey(string? idempotencyKey)
     {
-        IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey)
-            ? null
-            : idempotencyKey.Trim();
+        IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
     }
 
     public void SetRequestNonce(string? requestNonce)
     {
-        RequestNonce = string.IsNullOrWhiteSpace(requestNonce)
-            ? null
-            : requestNonce.Trim();
+        RequestNonce = string.IsNullOrWhiteSpace(requestNonce) ? null : requestNonce.Trim();
     }
 
     public void MarkReplay(bool isReplay = true)

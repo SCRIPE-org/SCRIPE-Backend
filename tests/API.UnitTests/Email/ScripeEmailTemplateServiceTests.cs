@@ -1,5 +1,5 @@
-using Communication.Infrastructure.Services;
 using AwesomeAssertions;
+using Communication.Infrastructure.Services;
 using Xunit;
 
 namespace API.UnitTests.Email;
@@ -12,11 +12,7 @@ public sealed class ScripeEmailTemplateServiceTests
     public void Render_SignupVerification_ReturnsExpectedSubjectAndCode()
     {
         // Arrange
-        var data = new Dictionary<string, string>
-        {
-            ["UserName"] = "Alex",
-            ["Code"] = "987654"
-        };
+        var data = new Dictionary<string, string> { ["UserName"] = "Alex", ["Code"] = "987654" };
 
         // Act
         var (subject, htmlBody, plainTextBody) = _service.Render("SignupVerification", data);
@@ -34,11 +30,7 @@ public sealed class ScripeEmailTemplateServiceTests
     public void Render_PasswordReset_ReturnsExpectedSubjectAndCode()
     {
         // Arrange
-        var data = new Dictionary<string, string>
-        {
-            ["UserName"] = "Taylor",
-            ["Code"] = "123456"
-        };
+        var data = new Dictionary<string, string> { ["UserName"] = "Taylor", ["Code"] = "123456" };
 
         // Act
         var (subject, htmlBody, plainTextBody) = _service.Render("PasswordReset", data);
@@ -53,10 +45,7 @@ public sealed class ScripeEmailTemplateServiceTests
     public void Render_UnknownTemplate_FallsBackToDefaultNotification()
     {
         // Arrange
-        var data = new Dictionary<string, string>
-        {
-            ["Code"] = "REF-999"
-        };
+        var data = new Dictionary<string, string> { ["Code"] = "REF-999" };
 
         // Act
         var (subject, htmlBody, plainTextBody) = _service.Render("NonExistentTemplate", data);
@@ -71,7 +60,8 @@ public sealed class ScripeEmailTemplateServiceTests
     public void BuildPlainTextAlternative_StripsHtmlTagsAndDecodesEntities()
     {
         // Arrange
-        var html = "<p>Hello &amp; welcome to <strong>SCRIPE</strong>!</p><br/><div>Code: 123456</div>";
+        var html =
+            "<p>Hello &amp; welcome to <strong>SCRIPE</strong>!</p><br/><div>Code: 123456</div>";
 
         // Act
         var plain = _service.BuildPlainTextAlternative(html);

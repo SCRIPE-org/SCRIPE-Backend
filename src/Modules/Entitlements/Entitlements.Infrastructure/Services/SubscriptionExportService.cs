@@ -918,7 +918,12 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                 );
                 CoverKpi(row, $"{coverSym}{data.TotalRevenue:N2}", "Revenue", Colors.Teal.Darken1);
                 CoverKpi(row, $"{coverSym}{data.TotalRefunded:N2}", "Refunded", Colors.Red.Darken1);
-                CoverKpi(row, $"{coverSym}{data.NetRevenue:N2}", "Net Revenue", Colors.Green.Darken1);
+                CoverKpi(
+                    row,
+                    $"{coverSym}{data.NetRevenue:N2}",
+                    "Net Revenue",
+                    Colors.Green.Darken1
+                );
                 CoverKpi(row, $"{activeRate:F0}%", "Active Rate", Colors.Green.Medium);
             });
     }

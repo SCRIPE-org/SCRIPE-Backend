@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Entities;
@@ -12,7 +12,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Handler for CreateStaffMemberCommand
 /// </summary>
-public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaffMemberCommand, Result<string>>
+public sealed class CreateStaffMemberCommandHandler
+    : IRequestHandler<CreateStaffMemberCommand, Result<string>>
 {
     private readonly IStaffMemberRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -31,7 +32,8 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
         IUserReader userReader,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -51,13 +53,23 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        var maxStaff = await _featureChecker.GetLimitAsync(tenantId.Value, "Hrms.Staff.MaxPerTenant", ct);
+        var maxStaff = await _featureChecker.GetLimitAsync(
+            tenantId.Value,
+            "Hrms.Staff.MaxPerTenant",
+            ct
+        );
         if (maxStaff >= 0)
         {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId.Value && !x.IsDeleted, ct);
+            var currentCount = await _repository.CountAsync(
+                x => x.TenantId == tenantId.Value && !x.IsDeleted,
+                ct
+            );
             if (currentCount >= maxStaff)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum staff profiles limit reached ({maxStaff}).");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Maximum staff profiles limit reached ({maxStaff})."
+                );
             }
         }
 
@@ -77,15 +89,24 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("user") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("user") }]
+                );
             }
 
             if (_currentUser.TenantId.HasValue)
             {
-                var adminResult = await _adminReader.GetByIdAsync(_currentUser.TenantId.Value, decryptedIdentityUserId.Value, ct);
+                var adminResult = await _adminReader.GetByIdAsync(
+                    _currentUser.TenantId.Value,
+                    decryptedIdentityUserId.Value,
+                    ct
+                );
                 if (adminResult.IsFailure)
                 {
-                    var userResult = await _userReader.GetByIdAsync(_currentUser.TenantId.Value, decryptedIdentityUserId.Value, ct);
+                    var userResult = await _userReader.GetByIdAsync(
+                        _currentUser.TenantId.Value,
+                        decryptedIdentityUserId.Value,
+                        ct
+                    );
                     if (userResult.IsFailure)
                     {
                         return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));

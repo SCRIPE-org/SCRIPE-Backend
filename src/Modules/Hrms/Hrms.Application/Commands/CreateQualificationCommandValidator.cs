@@ -5,7 +5,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Validator for CreateQualificationCommand.
 /// </summary>
-public sealed class CreateQualificationCommandValidator : AbstractValidator<CreateQualificationCommand>
+public sealed class CreateQualificationCommandValidator
+    : AbstractValidator<CreateQualificationCommand>
 {
     public CreateQualificationCommandValidator()
     {

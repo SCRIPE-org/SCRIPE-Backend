@@ -30,7 +30,8 @@ public sealed partial class UpdateCustomFieldCommandHandler
             IFieldDefinitionRepository fieldDefinitions,
             IFieldVersionRepository fieldVersions,
             IFieldOptionRepository fieldOptions,
-            IValueTypeHandlerRegistry registry)
+            IValueTypeHandlerRegistry registry
+        )
         {
             _fieldDefinitions = fieldDefinitions;
             _fieldVersions = fieldVersions;
@@ -49,7 +50,8 @@ public sealed partial class UpdateCustomFieldCommandHandler
             CustomField entity,
             FieldDefinition? twin,
             Guid? resolvedFieldGroupId,
-            CancellationToken ct)
+            CancellationToken ct
+        )
         {
             if (twin is null)
             {
@@ -104,10 +106,18 @@ public sealed partial class UpdateCustomFieldCommandHandler
             // no-op label edit must not orphan every stored Select
             // value), add only rows beyond the existing count, and
             // deactivate the tail surplus when the new count shrinks.
-            var existingOptions = await _fieldOptions.GetByVersionIdsAsync(new[] { publishedVersion.Id }, ct);
+            var existingOptions = await _fieldOptions.GetByVersionIdsAsync(
+                new[] { publishedVersion.Id },
+                ct
+            );
             // Registry-driven options-ownership check determines whether this value type manages selectable options.
             var desiredOptions = _registry.OwnsOptions(entity.ValueType)
-                ? FieldDefinitionBundleBuilder.BuildOptions(entity.Options, publishedVersion.Id, entity.TenantId, entity.OptionsAr)
+                ? FieldDefinitionBundleBuilder.BuildOptions(
+                    entity.Options,
+                    publishedVersion.Id,
+                    entity.TenantId,
+                    entity.OptionsAr
+                )
                 : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();
 
             var liveByKey = existingOptions.ToDictionary(o => o.Key, StringComparer.Ordinal);
@@ -144,4 +154,3 @@ public sealed partial class UpdateCustomFieldCommandHandler
         }
     }
 }
-

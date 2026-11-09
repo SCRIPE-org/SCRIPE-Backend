@@ -21,9 +21,11 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
     /// </summary>
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
@@ -41,8 +43,10 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -51,7 +55,8 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -62,19 +67,26 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
         }
 
         var connectionString = databaseOptions.GetConnectionString("CRM");
 
-        if (string.IsNullOrEmpty(connectionString) ||
-            !string.Equals(databaseOptions.GetModuleProvider("CRM").ToString(), ProviderName, StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrEmpty(connectionString)
+            || !string.Equals(
+                databaseOptions.GetModuleProvider("CRM").ToString(),
+                ProviderName,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             connectionString = ProviderName switch
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -91,13 +103,22 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
         var optionsBuilder = new DbContextOptionsBuilder<TContext>();
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions, null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
     /// <summary>
     /// Configures provider-specific <see cref="DbContextOptionsBuilder"/> options.
     /// </summary>
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {

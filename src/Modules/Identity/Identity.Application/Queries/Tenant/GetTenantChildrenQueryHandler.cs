@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -63,8 +63,10 @@ public sealed class GetTenantChildrenQueryHandler
         // tenant scope here; tenants.view may have a different override and must not
         // broaden or silently narrow this request. CanAccessTenant also prevents a
         // tenantless, non-protected admin from treating a null scope as global access.
-        if (!_currentUser.HasPermission("tenants.view_subTenants")
-            || !_currentUser.CanAccessTenant(parentId))
+        if (
+            !_currentUser.HasPermission("tenants.view_subTenants")
+            || !_currentUser.CanAccessTenant(parentId)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -114,8 +116,8 @@ public sealed class GetTenantChildrenQueryHandler
 
         // Batch-fetch subscription statuses for children
         var childGuids = children.Select(t => t.Id).ToList();
-        var subscriptionStatuses = await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(
-            childGuids, ct);
+        var subscriptionStatuses =
+            await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(childGuids, ct);
 
         // Map to tree nodes (without recursive children for performance)
         var result = children
@@ -133,4 +135,3 @@ public sealed class GetTenantChildrenQueryHandler
         return result;
     }
 }
-

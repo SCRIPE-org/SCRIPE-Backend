@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using Identity.Application.Queries.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -10,31 +10,47 @@ namespace Identity.Application.Tests;
 
 public sealed class GetMyMenuQueryHandlerTests
 {
-    private readonly IMenuItemRepository _menuItemRepository = Substitute.For<IMenuItemRepository>();
-    private readonly IRoleMenuItemRepository _roleMenuItemRepository = Substitute.For<IRoleMenuItemRepository>();
-    private readonly ITenantMenuOverrideRepository _overrideRepository = Substitute.For<ITenantMenuOverrideRepository>();
+    private readonly IMenuItemRepository _menuItemRepository =
+        Substitute.For<IMenuItemRepository>();
+    private readonly IRoleMenuItemRepository _roleMenuItemRepository =
+        Substitute.For<IRoleMenuItemRepository>();
+    private readonly ITenantMenuOverrideRepository _overrideRepository =
+        Substitute.For<ITenantMenuOverrideRepository>();
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
-    private readonly IWorkspaceRepository _workspaceRepository = Substitute.For<IWorkspaceRepository>();
+    private readonly IWorkspaceRepository _workspaceRepository =
+        Substitute.For<IWorkspaceRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IAdminWorkspacePinRepository _pinRepository = Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IAdminWorkspacePinRepository _pinRepository =
+        Substitute.For<IAdminWorkspacePinRepository>();
     private readonly GetMyMenuQueryHandler _handler;
 
     public GetMyMenuQueryHandlerTests()
     {
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem>());
-        _roleMenuItemRepository.GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _roleMenuItemRepository
+            .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<RoleMenuItem>());
-        _overrideRepository.GetResolvedOverridesAsync(Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _overrideRepository
+            .GetResolvedOverridesAsync(
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TenantMenuOverride>());
-        _adminRepository.GetRoleIdsForAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetRoleIdsForAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
-        _pinRepository.GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _pinRepository
+            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<AdminWorkspacePin>());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
-        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
         _currentUser.Permissions.Returns(Array.Empty<string>());
         _currentUser.Id.Returns((Guid?)null);
 
@@ -47,7 +63,8 @@ public sealed class GetMyMenuQueryHandlerTests
             _currentUser,
             _featureChecker,
             _idEncryption,
-            _pinRepository);
+            _pinRepository
+        );
     }
 
     [Fact]
@@ -68,16 +85,23 @@ public sealed class GetMyMenuQueryHandlerTests
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyMenuQuery(WorkspaceKey: null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetMyMenuQuery(WorkspaceKey: null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.WorkspaceGroups.Should().ContainSingle(g => g.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should().BeTrue();
+        result
+            .Value.WorkspaceGroups.Should()
+            .ContainSingle(g => g.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -97,12 +121,14 @@ public sealed class GetMyMenuQueryHandlerTests
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
-        _workspaceRepository.GetByKeyAsync("hrms", Arg.Any<CancellationToken>())
-            .Returns(workspace);
+        _workspaceRepository.GetByKeyAsync("hrms", Arg.Any<CancellationToken>()).Returns(workspace);
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyMenuQuery(WorkspaceKey: "hrms"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetMyMenuQuery(WorkspaceKey: "hrms"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().BeEmpty();
@@ -136,9 +162,11 @@ public sealed class GetMyMenuQueryHandlerTests
             RequiresTenantContext = false,
         };
 
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { platformItem });
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.ContextTenantId.Returns((Guid?)null);
@@ -177,9 +205,11 @@ public sealed class GetMyMenuQueryHandlerTests
             RequiresTenantContext = false,
         };
 
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { platformItem });
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.ContextTenantId.Returns(Guid.NewGuid());
@@ -206,16 +236,23 @@ public sealed class GetMyMenuQueryHandlerTests
             ContextScope = WorkspaceContextScope.TenantOnly,
             SortOrder = 1,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyMenuQuery(WorkspaceKey: null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetMyMenuQuery(WorkspaceKey: null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.WorkspaceGroups.Should().ContainSingle(g => g.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should().BeTrue();
+        result
+            .Value.WorkspaceGroups.Should()
+            .ContainSingle(g => g.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -233,13 +270,17 @@ public sealed class GetMyMenuQueryHandlerTests
             ContextScope = WorkspaceContextScope.TenantOnly,
             SortOrder = 1,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "some.other.permission" });
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyMenuQuery(WorkspaceKey: null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetMyMenuQuery(WorkspaceKey: null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.WorkspaceGroups.Should().NotContain(g => g.WorkspaceKey == workspace.Key);
@@ -273,9 +314,11 @@ public sealed class GetMyMenuQueryHandlerTests
             RequiresPlatformContext = true,
         };
 
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { tenantsItem });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
@@ -315,9 +358,11 @@ public sealed class GetMyMenuQueryHandlerTests
             RequiresPlatformContext = true,
         };
 
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { tenantsItem });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view" });
@@ -357,9 +402,11 @@ public sealed class GetMyMenuQueryHandlerTests
             Resource = null,
         };
 
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { overviewItem });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(Array.Empty<string>());
@@ -370,4 +417,3 @@ public sealed class GetMyMenuQueryHandlerTests
         result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "overview");
     }
 }
-

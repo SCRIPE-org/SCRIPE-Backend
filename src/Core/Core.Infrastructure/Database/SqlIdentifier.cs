@@ -23,7 +23,8 @@ public static partial class SqlIdentifier
         if (string.IsNullOrWhiteSpace(identifier) || !Safe().IsMatch(identifier))
             throw new ArgumentException(
                 "Unsafe SQL identifier rejected. Only letters, digits and underscores are allowed.",
-                nameof(identifier));
+                nameof(identifier)
+            );
 
         return identifier;
     }

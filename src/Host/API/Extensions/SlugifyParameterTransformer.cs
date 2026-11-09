@@ -23,7 +23,9 @@ public sealed partial class SlugifyParameterTransformer : IOutboundParameterTran
         }
 
         var valueString = value.ToString();
-        return valueString is null ? null : KebabCaseRegex().Replace(valueString, "$1-$2").ToLowerInvariant();
+        return valueString is null
+            ? null
+            : KebabCaseRegex().Replace(valueString, "$1-$2").ToLowerInvariant();
     }
 
     [GeneratedRegex("([a-z0-9])([A-Z])")]

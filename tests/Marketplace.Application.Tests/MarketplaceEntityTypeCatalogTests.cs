@@ -62,6 +62,7 @@ public class MarketplaceEntityTypeCatalogTests
         var checker = new MarketplaceEntityExistenceChecker(null!, null!, null!);
         Assert.Equal(
             ["marketplace.developer-profile", "marketplace.applisting", "marketplace.app-review"],
-            checker.HandledKeys);
+            checker.HandledKeys
+        );
     }
 }

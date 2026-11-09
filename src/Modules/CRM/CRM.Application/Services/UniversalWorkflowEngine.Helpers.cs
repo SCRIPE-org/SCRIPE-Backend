@@ -1,11 +1,11 @@
-using CRM.Application.DTOs.Workflows;
 using System.Globalization;
+using CRM.Application.DTOs.Workflows;
 
 namespace CRM.Application.Services;
+
 /// <summary>
 /// Represents UniversalWorkflowEngine in the CRM module.
 /// </summary>
-
 public sealed partial class UniversalWorkflowEngine
 {
     private static bool EvaluateFieldCondition(string? actual, string op, string expected)
@@ -22,33 +22,76 @@ public sealed partial class UniversalWorkflowEngine
             case "greater_than":
             case "gt":
             case ">":
-                return decimal.TryParse(actual, NumberStyles.Any, CultureInfo.InvariantCulture, out var aGt) &&
-                       decimal.TryParse(expected, NumberStyles.Any, CultureInfo.InvariantCulture, out var eGt) &&
-                       aGt > eGt;
+                return decimal.TryParse(
+                        actual,
+                        NumberStyles.Any,
+                        CultureInfo.InvariantCulture,
+                        out var aGt
+                    )
+                    && decimal.TryParse(
+                        expected,
+                        NumberStyles.Any,
+                        CultureInfo.InvariantCulture,
+                        out var eGt
+                    )
+                    && aGt > eGt;
             case "greater_or_equal":
             case "gte":
             case ">=":
-                return decimal.TryParse(actual, NumberStyles.Any, CultureInfo.InvariantCulture, out var aGte) &&
-                       decimal.TryParse(expected, NumberStyles.Any, CultureInfo.InvariantCulture, out var eGte) &&
-                       aGte >= eGte;
+                return decimal.TryParse(
+                        actual,
+                        NumberStyles.Any,
+                        CultureInfo.InvariantCulture,
+                        out var aGte
+                    )
+                    && decimal.TryParse(
+                        expected,
+                        NumberStyles.Any,
+                        CultureInfo.InvariantCulture,
+                        out var eGte
+                    )
+                    && aGte >= eGte;
             case "less_than":
             case "lt":
             case "<":
-                return decimal.TryParse(actual, NumberStyles.Any, CultureInfo.InvariantCulture, out var aLt) &&
-                       decimal.TryParse(expected, NumberStyles.Any, CultureInfo.InvariantCulture, out var eLt) &&
-                       aLt < eLt;
+                return decimal.TryParse(
+                        actual,
+                        NumberStyles.Any,
+                        CultureInfo.InvariantCulture,
+                        out var aLt
+                    )
+                    && decimal.TryParse(
+                        expected,
+                        NumberStyles.Any,
+                        CultureInfo.InvariantCulture,
+                        out var eLt
+                    )
+                    && aLt < eLt;
             case "less_or_equal":
             case "lte":
             case "<=":
-                return decimal.TryParse(actual, NumberStyles.Any, CultureInfo.InvariantCulture, out var aLte) &&
-                       decimal.TryParse(expected, NumberStyles.Any, CultureInfo.InvariantCulture, out var eLte) &&
-                       aLte <= eLte;
+                return decimal.TryParse(
+                        actual,
+                        NumberStyles.Any,
+                        CultureInfo.InvariantCulture,
+                        out var aLte
+                    )
+                    && decimal.TryParse(
+                        expected,
+                        NumberStyles.Any,
+                        CultureInfo.InvariantCulture,
+                        out var eLte
+                    )
+                    && aLte <= eLte;
             case "in":
                 if (string.IsNullOrWhiteSpace(actual) || string.IsNullOrWhiteSpace(expected))
                 {
                     return false;
                 }
-                var allowedSet = expected.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var allowedSet = expected.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                );
                 return allowedSet.Contains(actual.Trim(), StringComparer.OrdinalIgnoreCase);
             default:
                 return string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase);
@@ -56,8 +99,8 @@ public sealed partial class UniversalWorkflowEngine
     }
 
     private static bool IsWildcard(string? key) =>
-        string.Equals(key, "*", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(key, "any", StringComparison.OrdinalIgnoreCase);
+        string.Equals(key, "*", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(key, "any", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsCategory(string? actual, string? ruleTypeKey, string expected)
     {
@@ -68,55 +111,77 @@ public sealed partial class UniversalWorkflowEngine
 
         return expected switch
         {
-            "Restrict" => string.Equals(actual, "restrict", StringComparison.OrdinalIgnoreCase) ||
-                          (ruleTypeKey?.StartsWith("restrict.", StringComparison.OrdinalIgnoreCase) ?? false),
-            "RequestInput" => string.Equals(actual, "input", StringComparison.OrdinalIgnoreCase) ||
-                              (ruleTypeKey?.StartsWith("input.", StringComparison.OrdinalIgnoreCase) ?? false),
-            "ValidateDetails" => string.Equals(actual, "validate", StringComparison.OrdinalIgnoreCase) ||
-                                 (ruleTypeKey?.StartsWith("validate.", StringComparison.OrdinalIgnoreCase) ?? false),
-            "PerformAction" => string.Equals(actual, "actions", StringComparison.OrdinalIgnoreCase) ||
-                               string.Equals(actual, "action", StringComparison.OrdinalIgnoreCase) ||
-                               (ruleTypeKey?.StartsWith("action.", StringComparison.OrdinalIgnoreCase) ?? false),
-            _ => false
+            "Restrict" => string.Equals(actual, "restrict", StringComparison.OrdinalIgnoreCase)
+                || (
+                    ruleTypeKey?.StartsWith("restrict.", StringComparison.OrdinalIgnoreCase)
+                    ?? false
+                ),
+            "RequestInput" => string.Equals(actual, "input", StringComparison.OrdinalIgnoreCase)
+                || (ruleTypeKey?.StartsWith("input.", StringComparison.OrdinalIgnoreCase) ?? false),
+            "ValidateDetails" => string.Equals(
+                actual,
+                "validate",
+                StringComparison.OrdinalIgnoreCase
+            )
+                || (
+                    ruleTypeKey?.StartsWith("validate.", StringComparison.OrdinalIgnoreCase)
+                    ?? false
+                ),
+            "PerformAction" => string.Equals(actual, "actions", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(actual, "action", StringComparison.OrdinalIgnoreCase)
+                || (
+                    ruleTypeKey?.StartsWith("action.", StringComparison.OrdinalIgnoreCase) ?? false
+                ),
+            _ => false,
         };
     }
 
     private static bool IsPromptedFieldPopulated(string field, WorkflowEvaluationContext context)
     {
-        if (string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(field, "leadAccountOrContact", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(field, "leadAccountOrContact", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return context.HasVerifiedParty || HasRecordFieldValue(context.RecordFields, field);
         }
 
         if (string.Equals(field, "estimatedAmount", StringComparison.OrdinalIgnoreCase))
         {
-            return (context.EstimatedAmount.HasValue && context.EstimatedAmount.Value > 0m) ||
-                   HasRecordFieldValue(context.RecordFields, field);
+            return (context.EstimatedAmount.HasValue && context.EstimatedAmount.Value > 0m)
+                || HasRecordFieldValue(context.RecordFields, field);
         }
 
         if (string.Equals(field, "targetCloseDate", StringComparison.OrdinalIgnoreCase))
         {
-            return context.TargetCloseDate.HasValue || HasRecordFieldValue(context.RecordFields, field);
+            return context.TargetCloseDate.HasValue
+                || HasRecordFieldValue(context.RecordFields, field);
         }
 
         if (string.Equals(field, "primaryContactRole", StringComparison.OrdinalIgnoreCase))
         {
-            return (context.BuyingCommitteeRoles is { Count: > 0 }) ||
-                   HasRecordFieldValue(context.RecordFields, field);
+            return (context.BuyingCommitteeRoles is { Count: > 0 })
+                || HasRecordFieldValue(context.RecordFields, field);
         }
 
         return HasRecordFieldValue(context.RecordFields, field);
     }
 
-    private static bool HasRecordFieldValue(IReadOnlyDictionary<string, string?>? fields, string key)
+    private static bool HasRecordFieldValue(
+        IReadOnlyDictionary<string, string?>? fields,
+        string key
+    )
     {
         if (fields is null || fields.Count == 0)
         {
             return false;
         }
 
-        if (fields.TryGetValue(key, out var v1) && !string.IsNullOrWhiteSpace(v1) && !string.Equals(v1, "false", StringComparison.OrdinalIgnoreCase))
+        if (
+            fields.TryGetValue(key, out var v1)
+            && !string.IsNullOrWhiteSpace(v1)
+            && !string.Equals(v1, "false", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return true;
         }
@@ -125,7 +190,9 @@ public sealed partial class UniversalWorkflowEngine
             ? key.Substring("custom:".Length)
             : $"custom:{key}";
 
-        return fields.TryGetValue(bare, out var v2) && !string.IsNullOrWhiteSpace(v2) && !string.Equals(v2, "false", StringComparison.OrdinalIgnoreCase);
+        return fields.TryGetValue(bare, out var v2)
+            && !string.IsNullOrWhiteSpace(v2)
+            && !string.Equals(v2, "false", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? GetParam(WorkflowRuleSpec rule, string key) =>
@@ -139,7 +206,8 @@ public sealed partial class UniversalWorkflowEngine
         bool isBackward,
         bool requiresReason = false,
         bool requiresAuditNote = false,
-        IEnumerable<string>? promptFields = null) =>
+        IEnumerable<string>? promptFields = null
+    ) =>
         new(
             IsAllowed: false,
             ErrorCode: code,
@@ -152,5 +220,6 @@ public sealed partial class UniversalWorkflowEngine
             RequiresAuditNote: requiresAuditNote,
             RequiredPromptFields: promptFields?.ToList() ?? new List<string>(),
             PostActionsToExecute: Array.Empty<string>(),
-            DomainEventToEmit: "GenericEvent");
+            DomainEventToEmit: "GenericEvent"
+        );
 }

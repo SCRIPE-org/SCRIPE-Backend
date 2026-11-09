@@ -11,10 +11,16 @@ public interface IPlatformCommissionRepository
     Task<PlatformCommission?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>Get a commission by Stripe PaymentIntent ID (idempotency check).</summary>
-    Task<PlatformCommission?> GetByPaymentIntentIdAsync(string paymentIntentId, CancellationToken ct = default);
+    Task<PlatformCommission?> GetByPaymentIntentIdAsync(
+        string paymentIntentId,
+        CancellationToken ct = default
+    );
 
     /// <summary>Create a new commission record.</summary>
-    Task<PlatformCommission> AddAsync(PlatformCommission commission, CancellationToken ct = default);
+    Task<PlatformCommission> AddAsync(
+        PlatformCommission commission,
+        CancellationToken ct = default
+    );
 
     /// <summary>Update an existing commission record.</summary>
     void Update(PlatformCommission commission);
@@ -47,9 +53,13 @@ public interface IPlatformCommissionRepository
     );
 
     /// <summary>Get platform-wide commission stats (MRR, total earned).</summary>
-    Task<(decimal TotalCommission, decimal TotalRefunded, decimal TotalPending, int TotalCount, int ActiveTenants)> GetPlatformStatsAsync(
-        CancellationToken ct = default
-    );
+    Task<(
+        decimal TotalCommission,
+        decimal TotalRefunded,
+        decimal TotalPending,
+        int TotalCount,
+        int ActiveTenants
+    )> GetPlatformStatsAsync(CancellationToken ct = default);
 
     /// <summary>Get commission trends grouped by day for a given period.</summary>
     Task<IReadOnlyList<(DateTime Date, decimal Amount, int Count)>> GetDailyTrendsAsync(
@@ -59,9 +69,7 @@ public interface IPlatformCommissionRepository
     );
 
     /// <summary>Get top tenants by commission revenue.</summary>
-    Task<IReadOnlyList<(Guid TenantId, decimal TotalCommission, int TransactionCount)>> GetTopTenantsAsync(
-        int top,
-        DateTime? fromDate = null,
-        CancellationToken ct = default
-    );
+    Task<
+        IReadOnlyList<(Guid TenantId, decimal TotalCommission, int TransactionCount)>
+    > GetTopTenantsAsync(int top, DateTime? fromDate = null, CancellationToken ct = default);
 }

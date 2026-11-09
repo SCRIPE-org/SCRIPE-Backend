@@ -12,33 +12,47 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class MoveOpportunityStageCommandHandler
 {
-    private Error? ApplyAndSnapshotStageGateFields(CrmOpportunity opportunity, MoveOpportunityStageCommand request)
+    private Error? ApplyAndSnapshotStageGateFields(
+        CrmOpportunity opportunity,
+        MoveOpportunityStageCommand request
+    )
     {
         if (!string.IsNullOrWhiteSpace(request.PartyId))
         {
             var decParty = _idEncryption.TryDecrypt(request.PartyId);
-            if (decParty.HasValue && decParty.Value != Guid.Empty) opportunity.PartyId = decParty.Value;
+            if (decParty.HasValue && decParty.Value != Guid.Empty)
+                opportunity.PartyId = decParty.Value;
         }
         if (!string.IsNullOrWhiteSpace(request.AccountId))
         {
             var decAcc = _idEncryption.TryDecrypt(request.AccountId);
-            if (decAcc.HasValue && decAcc.Value != Guid.Empty) opportunity.AccountId = decAcc.Value;
+            if (decAcc.HasValue && decAcc.Value != Guid.Empty)
+                opportunity.AccountId = decAcc.Value;
         }
         if (request.EstimatedAmount.HasValue)
         {
-            if (request.EstimatedAmount.Value < 0m) return Error.Validation("CRM_VALIDATION_FAILED", "Estimated amount cannot be negative.");
+            if (request.EstimatedAmount.Value < 0m)
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "Estimated amount cannot be negative."
+                );
             opportunity.EstimatedAmount = request.EstimatedAmount.Value;
         }
-        if (request.TargetCloseDate.HasValue) opportunity.TargetCloseDate = request.TargetCloseDate.Value;
-        if (!string.IsNullOrWhiteSpace(request.PrimaryContactRole)) opportunity.PrimaryContactRole = request.PrimaryContactRole.Trim();
-        if (request.SolutionFitConfirmed.HasValue) opportunity.SolutionFitConfirmed = request.SolutionFitConfirmed.Value;
+        if (request.TargetCloseDate.HasValue)
+            opportunity.TargetCloseDate = request.TargetCloseDate.Value;
+        if (!string.IsNullOrWhiteSpace(request.PrimaryContactRole))
+            opportunity.PrimaryContactRole = request.PrimaryContactRole.Trim();
+        if (request.SolutionFitConfirmed.HasValue)
+            opportunity.SolutionFitConfirmed = request.SolutionFitConfirmed.Value;
 
         var checklistDict = new Dictionary<string, object?>();
         if (!string.IsNullOrWhiteSpace(opportunity.ExitChecklistJson))
         {
             try
             {
-                var existingDict = JsonSerializer.Deserialize<Dictionary<string, object?>>(opportunity.ExitChecklistJson);
+                var existingDict = JsonSerializer.Deserialize<Dictionary<string, object?>>(
+                    opportunity.ExitChecklistJson
+                );
                 if (existingDict != null)
                 {
                     foreach (var kv in existingDict)
@@ -91,65 +105,122 @@ public sealed partial class MoveOpportunityStageCommandHandler
         CrmOpportunity opportunity,
         List<CrmPipelineStage> stages,
         CrmPipelineStage? currentStage,
-        CrmPipelineStage targetStage)
+        CrmPipelineStage targetStage
+    )
     {
         var partyGateStage = stages
             .OrderBy(s => s.SortOrder)
             .FirstOrDefault(s => s.RequiresVerifiedParty());
 
-        if (targetStage.RequiresVerifiedParty(partyGateStage?.SortOrder) && !opportunity.PartyId.HasValue)
+        if (
+            targetStage.RequiresVerifiedParty(partyGateStage?.SortOrder)
+            && !opportunity.PartyId.HasValue
+        )
         {
             return Error.Validation(
                 "CRM_OPPORTUNITY_PARTY_REQUIRED",
-                "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment.");
+                "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
+            );
         }
 
         if (currentStage != null && targetStage.SortOrder > currentStage.SortOrder)
         {
             var traversedStages = stages
-                .Where(s => s.SortOrder >= currentStage.SortOrder &&
-                            s.SortOrder < targetStage.SortOrder &&
-                            !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson))
+                .Where(s =>
+                    s.SortOrder >= currentStage.SortOrder
+                    && s.SortOrder < targetStage.SortOrder
+                    && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson)
+                )
                 .OrderBy(s => s.SortOrder);
 
             foreach (var traversedStage in traversedStages)
             {
                 try
                 {
-                    var exitFields = JsonSerializer.Deserialize<List<string>>(traversedStage.RequiredExitFieldsJson!);
+                    var exitFields = JsonSerializer.Deserialize<List<string>>(
+                        traversedStage.RequiredExitFieldsJson!
+                    );
                     if (exitFields is { Count: > 0 })
                     {
                         foreach (var field in exitFields)
                         {
-                            if (string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase) && !opportunity.PartyId.HasValue)
+                            if (
+                                string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
+                                && !opportunity.PartyId.HasValue
+                            )
                             {
-                                return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", $"A verified Account or Contact must be linked before exiting stage '{traversedStage.LabelEn}'.");
+                                return Error.Validation(
+                                    "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                                    $"A verified Account or Contact must be linked before exiting stage '{traversedStage.LabelEn}'."
+                                );
                             }
 
-                            if (string.Equals(field, "estimatedAmount", StringComparison.OrdinalIgnoreCase) && opportunity.EstimatedAmount <= 0m)
+                            if (
+                                string.Equals(
+                                    field,
+                                    "estimatedAmount",
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                                && opportunity.EstimatedAmount <= 0m
+                            )
                             {
-                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Estimated Deal Amount is required before exiting stage '{traversedStage.LabelEn}'.");
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Estimated Deal Amount is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
                             }
 
-                            if (string.Equals(field, "targetCloseDate", StringComparison.OrdinalIgnoreCase) && !opportunity.TargetCloseDate.HasValue)
+                            if (
+                                string.Equals(
+                                    field,
+                                    "targetCloseDate",
+                                    StringComparison.OrdinalIgnoreCase
+                                ) && !opportunity.TargetCloseDate.HasValue
+                            )
                             {
-                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Target Close Date is required before exiting stage '{traversedStage.LabelEn}'.");
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Target Close Date is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
                             }
 
-                            if (string.Equals(field, "primaryContactRole", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
+                            if (
+                                string.Equals(
+                                    field,
+                                    "primaryContactRole",
+                                    StringComparison.OrdinalIgnoreCase
+                                ) && string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole)
+                            )
                             {
-                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Primary Contact Role is required before exiting stage '{traversedStage.LabelEn}'.");
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Primary Contact Role is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
                             }
 
-                            if (string.Equals(field, "solutionFitConfirmed", StringComparison.OrdinalIgnoreCase) && !opportunity.SolutionFitConfirmed)
+                            if (
+                                string.Equals(
+                                    field,
+                                    "solutionFitConfirmed",
+                                    StringComparison.OrdinalIgnoreCase
+                                ) && !opportunity.SolutionFitConfirmed
+                            )
                             {
-                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Solution Fit Confirmed is required before exiting stage '{traversedStage.LabelEn}'.");
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Solution Fit Confirmed is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
                             }
 
-                            if (field.StartsWith("custom:", StringComparison.OrdinalIgnoreCase) &&
-                                !IsCustomExitFieldPopulated(opportunity.ExitChecklistJson, field))
+                            if (
+                                field.StartsWith("custom:", StringComparison.OrdinalIgnoreCase)
+                                && !IsCustomExitFieldPopulated(opportunity.ExitChecklistJson, field)
+                            )
                             {
-                                return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Required custom field '{field}' must be populated before exiting stage '{traversedStage.LabelEn}'.");
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Required custom field '{field}' must be populated before exiting stage '{traversedStage.LabelEn}'."
+                                );
                             }
                         }
                     }
@@ -164,7 +235,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
         return null;
     }
 
-    internal static bool IsCustomExitFieldPopulated(string? checklistOrCustomJson, string customFieldKey)
+    internal static bool IsCustomExitFieldPopulated(
+        string? checklistOrCustomJson,
+        string customFieldKey
+    )
     {
         if (string.IsNullOrWhiteSpace(checklistOrCustomJson))
         {
@@ -187,15 +261,19 @@ public sealed partial class MoveOpportunityStageCommandHandler
             {
                 foreach (var prop in obj.EnumerateObject())
                 {
-                    if (string.Equals(prop.Name, fullKey, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(prop.Name, shortKey, StringComparison.OrdinalIgnoreCase))
+                    if (
+                        string.Equals(prop.Name, fullKey, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(prop.Name, shortKey, StringComparison.OrdinalIgnoreCase)
+                    )
                     {
                         return prop.Value.ValueKind switch
                         {
-                            JsonValueKind.String => !string.IsNullOrWhiteSpace(prop.Value.GetString()),
+                            JsonValueKind.String => !string.IsNullOrWhiteSpace(
+                                prop.Value.GetString()
+                            ),
                             JsonValueKind.True => true,
                             JsonValueKind.Number => true,
-                            _ => false
+                            _ => false,
                         };
                     }
                 }
@@ -207,7 +285,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 return true;
             }
 
-            if (doc.RootElement.TryGetProperty("customFields", out var cfEl) && cfEl.ValueKind == JsonValueKind.Object)
+            if (
+                doc.RootElement.TryGetProperty("customFields", out var cfEl)
+                && cfEl.ValueKind == JsonValueKind.Object
+            )
             {
                 return HasPopulatedProperty(cfEl, customFieldKey, bareKey);
             }
@@ -220,16 +301,20 @@ public sealed partial class MoveOpportunityStageCommandHandler
         return false;
     }
 
-    internal static Dictionary<string, string?> BuildOpportunityRecordFields(CrmOpportunity opportunity)
+    internal static Dictionary<string, string?> BuildOpportunityRecordFields(
+        CrmOpportunity opportunity
+    )
     {
         var fields = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["estimatedAmount"] = opportunity.EstimatedAmount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["estimatedAmount"] = opportunity.EstimatedAmount.ToString(
+                System.Globalization.CultureInfo.InvariantCulture
+            ),
             ["primaryContactRole"] = opportunity.PrimaryContactRole,
             ["solutionFitConfirmed"] = opportunity.SolutionFitConfirmed ? "true" : "false",
             ["partyId"] = opportunity.PartyId?.ToString(),
             ["accountId"] = opportunity.AccountId?.ToString(),
-            ["targetCloseDate"] = opportunity.TargetCloseDate?.ToString("O")
+            ["targetCloseDate"] = opportunity.TargetCloseDate?.ToString("O"),
         };
 
         if (!string.IsNullOrWhiteSpace(opportunity.ExitChecklistJson))
@@ -241,7 +326,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 {
                     foreach (var prop in doc.RootElement.EnumerateObject())
                     {
-                        if (prop.Value.ValueKind == JsonValueKind.Object && string.Equals(prop.Name, "customFields", StringComparison.OrdinalIgnoreCase))
+                        if (
+                            prop.Value.ValueKind == JsonValueKind.Object
+                            && string.Equals(
+                                prop.Name,
+                                "customFields",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
                             foreach (var cf in prop.Value.EnumerateObject())
                             {
@@ -254,7 +346,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         {
                             var val = prop.Value.ToString();
                             fields[prop.Name] = val;
-                            if (!prop.Name.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+                            if (
+                                !prop.Name.StartsWith("custom:", StringComparison.OrdinalIgnoreCase)
+                            )
                             {
                                 fields[$"custom:{prop.Name}"] = val;
                             }

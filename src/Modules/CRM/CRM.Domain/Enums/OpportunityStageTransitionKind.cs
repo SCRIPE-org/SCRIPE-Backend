@@ -24,5 +24,5 @@ public enum OpportunityStageTransitionKind
     ClosedLost = 5,
 
     /// <summary>Reopen of terminal opportunity restoring LastActiveStageKey (PD-3).</summary>
-    Reopened = 6
+    Reopened = 6,
 }

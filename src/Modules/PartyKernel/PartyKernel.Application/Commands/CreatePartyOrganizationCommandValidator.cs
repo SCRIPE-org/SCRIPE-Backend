@@ -5,7 +5,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Validator for CreatePartyOrganizationCommand.
 /// </summary>
-public sealed class CreatePartyOrganizationCommandValidator : AbstractValidator<CreatePartyOrganizationCommand>
+public sealed class CreatePartyOrganizationCommandValidator
+    : AbstractValidator<CreatePartyOrganizationCommand>
 {
     public CreatePartyOrganizationCommandValidator()
     {

@@ -34,10 +34,7 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Retrieves active roles by ID in a single no-tracking query.
     /// Used by assignment flows that need role metadata for validation.
     /// </summary>
-    Task<IReadOnlyList<Role>> GetByIdsAsync(
-        IEnumerable<Guid> ids,
-        CancellationToken ct = default
-    );
+    Task<IReadOnlyList<Role>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default);
 
     /// <summary>
     /// Get paginated list of roles with server-side filtering.

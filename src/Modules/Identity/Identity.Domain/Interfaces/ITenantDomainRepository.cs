@@ -17,12 +17,19 @@ public interface ITenantDomainRepository : IRepository<TenantDomain, Guid>
     /// <summary>
     /// Get all domains belonging to a tenant.
     /// </summary>
-    Task<IReadOnlyList<TenantDomain>> GetByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
+    Task<IReadOnlyList<TenantDomain>> GetByTenantIdAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Check if a domain already exists (for uniqueness validation).
     /// </summary>
-    Task<bool> DomainExistsAsync(string domain, Guid? excludeId = null, CancellationToken ct = default);
+    Task<bool> DomainExistsAsync(
+        string domain,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Find any domain record by its domain name (case-insensitive), including soft-deleted ones.

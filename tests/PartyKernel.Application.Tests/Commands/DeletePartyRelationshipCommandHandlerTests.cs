@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
-using PartyKernel.Application.Abstractions;
 
 namespace PartyKernel.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ using Entity = PartyKernel.Domain.Entities.PartyRelationship;
 
 public sealed class DeletePartyRelationshipCommandHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository = Substitute.For<IPartyRelationshipRepository>();
+    private readonly IPartyRelationshipRepository _repository =
+        Substitute.For<IPartyRelationshipRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -24,7 +25,12 @@ public sealed class DeletePartyRelationshipCommandHandlerTests
     public DeletePartyRelationshipCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new DeletePartyRelationshipCommandHandler(_repository, _unitOfWork, _l, _currentUser);
+        _handler = new DeletePartyRelationshipCommandHandler(
+            _repository,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -35,7 +41,9 @@ public sealed class DeletePartyRelationshipCommandHandlerTests
         var command = new DeletePartyRelationshipCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -71,7 +79,9 @@ public sealed class DeletePartyRelationshipCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var command = new DeletePartyRelationshipCommand(decryptedGuid);
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

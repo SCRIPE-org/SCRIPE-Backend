@@ -10,7 +10,7 @@ namespace Marketplace.Infrastructure.BackgroundJobs;
 /// Daily SLA enforcement job for stale marketplace submissions.
 /// Identifies submissions that have been in "Pending" status longer than the SLA threshold
 /// (default: 7 days) and logs warnings for reviewer attention.
-/// 
+///
 /// <para><b>Schedule:</b> Daily at 6:00 AM UTC.</para>
 /// <para><b>SLA Threshold:</b> 7 days (configurable via appsettings override).</para>
 /// </summary>
@@ -35,8 +35,8 @@ public class StaleSubmissionReminderJob(
     {
         var cutoffDate = DateTime.UtcNow.AddDays(-SlaThresholdDays);
 
-        var staleSubmissions = await context.AppSubmissions
-            .Where(s => s.Status == SubmissionStatus.Submitted)
+        var staleSubmissions = await context
+            .AppSubmissions.Where(s => s.Status == SubmissionStatus.Submitted)
             .Where(s => !s.IsDeleted)
             .Where(s => s.CreatedAt <= cutoffDate)
             .Select(s => new
@@ -44,9 +44,10 @@ public class StaleSubmissionReminderJob(
                 s.Id,
                 AppName = s.AppListing != null ? s.AppListing.Name : "Unknown",
                 DeveloperName = s.AppListing != null && s.AppListing.DeveloperProfile != null
-                    ? s.AppListing.DeveloperProfile.DeveloperName : "Unknown",
+                    ? s.AppListing.DeveloperProfile.DeveloperName
+                    : "Unknown",
                 s.CreatedAt,
-                DaysStale = EF.Functions.DateDiffDay(s.CreatedAt, DateTime.UtcNow)
+                DaysStale = EF.Functions.DateDiffDay(s.CreatedAt, DateTime.UtcNow),
             })
             .ToListAsync(ct);
 
@@ -56,19 +57,26 @@ public class StaleSubmissionReminderJob(
             {
                 logger.LogWarning(
                     "Stale submission detected: {SubmissionId} for app '{AppName}' by '{Developer}' — pending for {Days} days (SLA: {SLA} days)",
-                    submission.Id, submission.AppName, submission.DeveloperName,
-                    submission.DaysStale, SlaThresholdDays);
+                    submission.Id,
+                    submission.AppName,
+                    submission.DeveloperName,
+                    submission.DaysStale,
+                    SlaThresholdDays
+                );
             }
 
             logger.LogWarning(
                 "Total stale submissions exceeding {SLA}-day SLA: {Count}",
-                SlaThresholdDays, staleSubmissions.Count);
+                SlaThresholdDays,
+                staleSubmissions.Count
+            );
         }
         else
         {
             logger.LogInformation(
                 "No stale submissions found — all within {SLA}-day SLA",
-                SlaThresholdDays);
+                SlaThresholdDays
+            );
         }
     }
 }

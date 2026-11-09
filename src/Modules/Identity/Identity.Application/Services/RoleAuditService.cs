@@ -54,7 +54,10 @@ public class RoleAuditService : IRoleAuditService
         return Task.CompletedTask;
     }
 
-    public Task LogPermissionsChangeAsync(RolePermissionsAuditEvent evt, CancellationToken ct = default)
+    public Task LogPermissionsChangeAsync(
+        RolePermissionsAuditEvent evt,
+        CancellationToken ct = default
+    )
     {
         _logger.LogInformation(
             "[AUDIT] Role {RoleId} permissions modified by {ModifiedBy}. Added: {AddedCount}, Removed: {RemovedCount}",

@@ -7,10 +7,10 @@ using CRM.Application.DTOs.Pipelines;
 using FluentValidation;
 
 namespace CRM.Application.DTOs.Pipelines;
+
 /// <summary>
 /// Represents UpdatePipelineByIdRequestDto in the CRM module.
 /// </summary>
-
 public record UpdatePipelineByIdRequestDto(
     string NameEn,
     string? NameAr,

@@ -1,5 +1,5 @@
-using Core.Application.Features.Webhooks;
 using AwesomeAssertions;
+using Core.Application.Features.Webhooks;
 using Xunit;
 
 namespace Core.Application.Tests;

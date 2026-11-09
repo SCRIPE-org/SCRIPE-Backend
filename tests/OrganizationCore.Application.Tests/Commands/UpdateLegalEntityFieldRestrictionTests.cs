@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
@@ -39,14 +39,18 @@ public sealed class UpdateLegalEntityFieldRestrictionTests
 {
     private readonly ILegalEntityRepository _repository = Substitute.For<ILegalEntityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateLegalEntityCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateLegalEntityCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateLegalEntityCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _legalEntityId = Guid.NewGuid();
@@ -109,7 +113,13 @@ public sealed class UpdateLegalEntityFieldRestrictionTests
     {
         SetRestrictedFields("legalentities"); // nothing restricted for "legalentities"
 
-        var command = new UpdateLegalEntityCommand(EncryptedId, OriginalName, "REG-NEW", "US", null);
+        var command = new UpdateLegalEntityCommand(
+            EncryptedId,
+            OriginalName,
+            "REG-NEW",
+            "US",
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -124,7 +134,13 @@ public sealed class UpdateLegalEntityFieldRestrictionTests
     {
         SetRestrictedFields("legalentities", "RegistrationNumber");
 
-        var command = new UpdateLegalEntityCommand(EncryptedId, OriginalName, "REG-ATTACKER", "US", null);
+        var command = new UpdateLegalEntityCommand(
+            EncryptedId,
+            OriginalName,
+            "REG-ATTACKER",
+            "US",
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -148,7 +164,13 @@ public sealed class UpdateLegalEntityFieldRestrictionTests
             .GetRestrictedFieldsAsync("legalentities", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateLegalEntityCommand(EncryptedId, OriginalName, "REG-NEW", "US", null);
+        var command = new UpdateLegalEntityCommand(
+            EncryptedId,
+            OriginalName,
+            "REG-NEW",
+            "US",
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 

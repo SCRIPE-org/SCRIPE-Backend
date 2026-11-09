@@ -149,4 +149,3 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
             // leaf-first to avoid self-referencing FK (ParentTenantId)
         ];
 }
-

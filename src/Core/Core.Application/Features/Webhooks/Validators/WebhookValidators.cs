@@ -1,9 +1,10 @@
-using FluentValidation;
 using Core.Application.Features.Webhooks.Commands;
+using FluentValidation;
 
 namespace Core.Application.Features.Webhooks.Validators;
 
-public sealed class CreateWebhookSubscriptionCommandValidator : AbstractValidator<CreateWebhookSubscriptionCommand>
+public sealed class CreateWebhookSubscriptionCommandValidator
+    : AbstractValidator<CreateWebhookSubscriptionCommand>
 {
     public CreateWebhookSubscriptionCommandValidator()
     {
@@ -12,7 +13,8 @@ public sealed class CreateWebhookSubscriptionCommandValidator : AbstractValidato
     }
 }
 
-public sealed class UpdateWebhookSubscriptionCommandValidator : AbstractValidator<UpdateWebhookSubscriptionCommand>
+public sealed class UpdateWebhookSubscriptionCommandValidator
+    : AbstractValidator<UpdateWebhookSubscriptionCommand>
 {
     public UpdateWebhookSubscriptionCommandValidator()
     {

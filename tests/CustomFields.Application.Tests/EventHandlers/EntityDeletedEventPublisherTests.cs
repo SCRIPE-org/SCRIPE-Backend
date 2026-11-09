@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
 using Core.Domain.Events;
-using AwesomeAssertions;
 using Identity.Application;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -44,7 +44,9 @@ public class EntityDeletedEventPublisherTests
 
     private static EntityDeletedEvent SoleEventOf(Core.Domain.Primitives.IHasDomainEvents aggregate)
     {
-        aggregate.DomainEvents.Should().HaveCount(1, "RaiseDeletedEvent should raise exactly one event");
+        aggregate
+            .DomainEvents.Should()
+            .HaveCount(1, "RaiseDeletedEvent should raise exactly one event");
         return aggregate.DomainEvents.Single().Should().BeOfType<EntityDeletedEvent>().Subject;
     }
 
@@ -53,12 +55,36 @@ public class EntityDeletedEventPublisherTests
     {
         var registry = Registry();
 
-        var user = new Identity.Domain.Entities.User { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
-        var admin = new Identity.Domain.Entities.Admin { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
-        var staff = new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
-        var person = new PartyKernel.Domain.Entities.PartyPerson { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
-        var team = new OrganizationCore.Domain.Entities.Team { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
-        var branch = new OrganizationCore.Domain.Entities.Branch { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
+        var user = new Identity.Domain.Entities.User
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+        };
+        var admin = new Identity.Domain.Entities.Admin
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+        };
+        var staff = new Hrms.Domain.Entities.StaffMember
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+        };
+        var person = new PartyKernel.Domain.Entities.PartyPerson
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+        };
+        var team = new OrganizationCore.Domain.Entities.Team
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+        };
+        var branch = new OrganizationCore.Domain.Entities.Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+        };
 
         user.RaiseDeletedEvent();
         admin.RaiseDeletedEvent();
@@ -67,7 +93,15 @@ public class EntityDeletedEventPublisherTests
         team.RaiseDeletedEvent();
         branch.RaiseDeletedEvent();
 
-        var publishedKeys = new Core.Domain.Primitives.IHasDomainEvents[] { user, admin, staff, person, team, branch }
+        var publishedKeys = new Core.Domain.Primitives.IHasDomainEvents[]
+        {
+            user,
+            admin,
+            staff,
+            person,
+            team,
+            branch,
+        }
             .Select(a => SoleEventOf(a).EntityTypeKey)
             .ToList();
 
@@ -75,9 +109,13 @@ public class EntityDeletedEventPublisherTests
 
         foreach (var key in publishedKeys)
         {
-            registry.Get(key).Should().NotBeNull(
-                $"'{key}' is published in an EntityDeletedEvent but is not a registered entity-type key, "
-                + "so the reference values pointing at that type would never be cleared");
+            registry
+                .Get(key)
+                .Should()
+                .NotBeNull(
+                    $"'{key}' is published in an EntityDeletedEvent but is not a registered entity-type key, "
+                        + "so the reference values pointing at that type would never be cleared"
+                );
         }
     }
 
@@ -103,10 +141,18 @@ public class EntityDeletedEventPublisherTests
         {
             ["identity.user"] = Raise(new Identity.Domain.Entities.User { Id = Guid.NewGuid() }),
             ["identity.admin"] = Raise(new Identity.Domain.Entities.Admin { Id = Guid.NewGuid() }),
-            ["hrms.staff-member"] = Raise(new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }),
-            ["party.person"] = Raise(new PartyKernel.Domain.Entities.PartyPerson { Id = Guid.NewGuid() }),
-            ["organization.team"] = Raise(new OrganizationCore.Domain.Entities.Team { Id = Guid.NewGuid() }),
-            ["organization.branch"] = Raise(new OrganizationCore.Domain.Entities.Branch { Id = Guid.NewGuid() }),
+            ["hrms.staff-member"] = Raise(
+                new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }
+            ),
+            ["party.person"] = Raise(
+                new PartyKernel.Domain.Entities.PartyPerson { Id = Guid.NewGuid() }
+            ),
+            ["organization.team"] = Raise(
+                new OrganizationCore.Domain.Entities.Team { Id = Guid.NewGuid() }
+            ),
+            ["organization.branch"] = Raise(
+                new OrganizationCore.Domain.Entities.Branch { Id = Guid.NewGuid() }
+            ),
         };
 
         publishers.Should().ContainKey(key);
@@ -159,9 +205,13 @@ public class EntityDeletedEventPublisherTests
         staff.RaiseDeletedEvent();
         var @event = SoleEventOf(staff);
 
-        @event.EntityId.Should().Be(id, "the clearing side matches on this id; anything else clears nothing");
+        @event
+            .EntityId.Should()
+            .Be(id, "the clearing side matches on this id; anything else clears nothing");
         @event.TenantId.Should().Be(tenantId);
-        @event.WasSoftDeleted.Should().BeTrue("the ordinary delete command soft-deletes, so that is the default");
+        @event
+            .WasSoftDeleted.Should()
+            .BeTrue("the ordinary delete command soft-deletes, so that is the default");
     }
 
     [Fact]
@@ -204,9 +254,13 @@ public class EntityDeletedEventPublisherTests
 
         foreach (var type in raisers)
         {
-            typeof(Core.Domain.Primitives.IHasDomainEvents).IsAssignableFrom(type).Should().BeTrue(
-                $"{type.Name} raises EntityDeletedEvent, so it must be the IHasDomainEvents that "
-                + "BaseDbContext.CaptureOutboxMessages actually scans for");
+            typeof(Core.Domain.Primitives.IHasDomainEvents)
+                .IsAssignableFrom(type)
+                .Should()
+                .BeTrue(
+                    $"{type.Name} raises EntityDeletedEvent, so it must be the IHasDomainEvents that "
+                        + "BaseDbContext.CaptureOutboxMessages actually scans for"
+                );
         }
     }
 }

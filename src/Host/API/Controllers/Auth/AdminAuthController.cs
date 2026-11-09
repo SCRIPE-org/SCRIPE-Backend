@@ -1,6 +1,6 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -10,7 +10,6 @@ using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Admin;
 using global::Identity.Application.Queries.Auth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -54,9 +53,7 @@ public class AdminAuthController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -77,9 +74,7 @@ public class AdminAuthController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -100,7 +95,6 @@ public class AdminAuthController : ControllerBase
         // Always return 200 — never reveal whether the email exists
         return Ok(result.IsSuccess ? result.Value : new DiscoverWorkspacesResponse([], false));
     }
-
 
     /// <summary>
     /// Admin logout (invalidate refresh token)
@@ -126,7 +120,9 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<ActiveSessionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSessions(
         [FromHeader(Name = "X-Refresh-Token")] string? currentToken = null,
-        [FromServices] Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings> brandingOptions = null!
+        [FromServices]
+            Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings> brandingOptions =
+            null!
     )
     {
         var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -140,9 +136,7 @@ public class AdminAuthController : ControllerBase
         var query = new GetMySessionsQuery(id, currentToken);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -206,9 +200,7 @@ public class AdminAuthController : ControllerBase
         var command = new Enable2FACommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -245,13 +237,16 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
-        var command = new Verify2FACommand(request.Identifier, request.Password, request.Code, request.TenantId);
+        var command = new Verify2FACommand(
+            request.Identifier,
+            request.Password,
+            request.Code,
+            request.TenantId
+        );
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -322,9 +317,7 @@ public class AdminAuthController : ControllerBase
         var query = new GetMySecurityLogQuery(id, pageSize, page);
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     #endregion
@@ -348,9 +341,7 @@ public class AdminAuthController : ControllerBase
         var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -452,7 +443,10 @@ public class AdminAuthController : ControllerBase
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
-        var result = await _mediator.Send(new UnlinkAdminExternalAccountCommand(id, externalLoginId), ct);
+        var result = await _mediator.Send(
+            new UnlinkAdminExternalAccountCommand(id, externalLoginId),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -516,9 +510,7 @@ public class AdminAuthController : ControllerBase
         var command = new AdminVerifyResetOtpCommand(request.Email, request.Code);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -573,7 +565,11 @@ public record LinkExternalAccountRequest(
 /// <summary>
 /// Represents the AdminPasswordResetRequest type.
 /// </summary>
-public record AdminPasswordResetRequest(string Email, string? TenantId = null, string? Method = "otp");
+public record AdminPasswordResetRequest(
+    string Email,
+    string? TenantId = null,
+    string? Method = "otp"
+);
 
 /// <summary>Request to verify OTP code during admin password reset.</summary>
 /// <summary>
@@ -585,7 +581,13 @@ public record AdminVerifyResetOtpRequest(string Email, string Code);
 /// Request to reset admin password using OTP code.
 /// TenantIds (encrypted): null/empty resets all workspaces; populated resets selected workspaces only.
 /// </summary>
-public record AdminResetPasswordRequest(string Email, string? Code, string NewPassword, string[]? TenantIds = null, string? Otp = null);
+public record AdminResetPasswordRequest(
+    string Email,
+    string? Code,
+    string NewPassword,
+    string[]? TenantIds = null,
+    string? Otp = null
+);
 
 // â”€â”€â”€ Workspace Discovery DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 

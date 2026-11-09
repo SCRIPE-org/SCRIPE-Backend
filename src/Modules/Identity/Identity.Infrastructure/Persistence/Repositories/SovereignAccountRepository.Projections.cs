@@ -15,17 +15,19 @@ public sealed partial class SovereignAccountRepository
     )
     {
         var now = DateTime.UtcNow;
-        var memberships = await _db.TenantMemberships
-            .IgnoreQueryFilters()
+        var memberships = await _db
+            .TenantMemberships.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(m => m.AdminId == adminId && !m.IsDeleted && (m.ExpiresAt == null || m.ExpiresAt > now))
+            .Where(m =>
+                m.AdminId == adminId && !m.IsDeleted && (m.ExpiresAt == null || m.ExpiresAt > now)
+            )
             .OrderBy(m => m.GrantedAt)
             .Take(20)
             .ToListAsync(ct);
 
         var tenantIds = memberships.Select(m => m.MemberTenantId).Distinct().ToList();
-        var tenants = await _db.Tenants
-            .IgnoreQueryFilters()
+        var tenants = await _db
+            .Tenants.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(t => tenantIds.Contains(t.Id) && !t.IsDeleted)
             .ToDictionaryAsync(t => t.Id, ct);
@@ -42,7 +44,9 @@ public sealed partial class SovereignAccountRepository
                     t?.Name ?? "Enterprise Organization",
                     t?.Code,
                     t?.EditionName ?? "sports-enterprise",
-                    string.IsNullOrWhiteSpace(m.EffectiveRoleCode) ? "Enterprise Operations Admin" : m.EffectiveRoleCode,
+                    string.IsNullOrWhiteSpace(m.EffectiveRoleCode)
+                        ? "Enterprise Operations Admin"
+                        : m.EffectiveRoleCode,
                     i == 0,
                     m.GrantedAt != default ? m.GrantedAt : m.CreatedAt
                 )
@@ -51,8 +55,8 @@ public sealed partial class SovereignAccountRepository
 
         if (result.Count == 0)
         {
-            var admin = await _db.Admins
-                .IgnoreQueryFilters()
+            var admin = await _db
+                .Admins.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Include(a => a.Tenant)
                 .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
@@ -66,7 +70,9 @@ public sealed partial class SovereignAccountRepository
                         admin.Tenant?.Name ?? admin.ClubAffiliation ?? "Enterprise Organization",
                         admin.Tenant?.Code ?? "enterprise",
                         admin.Tenant?.EditionName ?? "sports-ultra",
-                        admin.IsSuperAdmin ? "Tenant Owner / Super Admin" : "Operations Administrator",
+                        admin.IsSuperAdmin
+                            ? "Tenant Owner / Super Admin"
+                            : "Operations Administrator",
                         true,
                         admin.CreatedAt
                     )
@@ -82,8 +88,8 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
-        var roles = await _db.Roles
-            .IgnoreQueryFilters()
+        var roles = await _db
+            .Roles.IgnoreQueryFilters()
             .AsNoTracking()
             .Include(r => r.RolePermissions)
                 .ThenInclude(rp => rp.Permission)
@@ -99,8 +105,7 @@ public sealed partial class SovereignAccountRepository
                 r.NameEn,
                 r.DescriptionEn,
                 r.IsSystem,
-                r.RolePermissions
-                    .Where(rp => !rp.IsDeleted && rp.Permission != null)
+                r.RolePermissions.Where(rp => !rp.IsDeleted && rp.Permission != null)
                     .Select(rp => rp.Permission.PermissionCode)
                     .Take(50)
                     .ToList()
@@ -108,22 +113,29 @@ public sealed partial class SovereignAccountRepository
             .ToList();
     }
 
-    public async Task<IReadOnlyList<AdminIdentityProviderLinkReadModel>> GetIdentityProvidersWithLinksAsync(
+    public async Task<
+        IReadOnlyList<AdminIdentityProviderLinkReadModel>
+    > GetIdentityProvidersWithLinksAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
-        var providers = await _db.IdentityProviders
-            .IgnoreQueryFilters()
+        var providers = await _db
+            .IdentityProviders.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => !p.IsDeleted && p.IsActive && p.EnabledForAdmins && (p.TenantId == tenantId || p.TenantId == null))
+            .Where(p =>
+                !p.IsDeleted
+                && p.IsActive
+                && p.EnabledForAdmins
+                && (p.TenantId == tenantId || p.TenantId == null)
+            )
             .OrderBy(p => p.DisplayOrder)
             .Take(20)
             .ToListAsync(ct);
 
-        var links = await _db.ExternalLogins
-            .IgnoreQueryFilters()
+        var links = await _db
+            .ExternalLogins.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(l => l.AdminId == adminId && !l.IsDeleted)
             .ToListAsync(ct);
@@ -155,28 +167,31 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
-        var activeAdmins = await _db.Admins
-            .IgnoreQueryFilters()
+        var activeAdmins = await _db
+            .Admins.IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(a => a.TenantId == tenantId && !a.IsDeleted && a.IsActive, ct);
 
-        var activeRoles = await _db.Roles
-            .IgnoreQueryFilters()
+        var activeRoles = await _db
+            .Roles.IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(r => (r.TenantId == tenantId || r.TenantId == null) && !r.IsDeleted, ct);
 
-        var activePasskeys = await _db.AdminPasskeys
-            .IgnoreQueryFilters()
+        var activePasskeys = await _db
+            .AdminPasskeys.IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
 
         var activeBranches =
             tenantId == null
                 ? 1
-                : await _db.Tenants
-                    .IgnoreQueryFilters()
+                : await _db
+                    .Tenants.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .CountAsync(t => (t.Id == tenantId || t.ParentTenantId == tenantId) && !t.IsDeleted, ct);
+                    .CountAsync(
+                        t => (t.Id == tenantId || t.ParentTenantId == tenantId) && !t.IsDeleted,
+                        ct
+                    );
 
         return new TenantResourceUsageCounts(
             Math.Max(1, activeAdmins),
@@ -186,10 +201,13 @@ public sealed partial class SovereignAccountRepository
         );
     }
 
-    public async Task<string?> ResolveAdminDisplayNameAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<string?> ResolveAdminDisplayNameAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
-        var admin = await _db.Admins
-            .IgnoreQueryFilters()
+        var admin = await _db
+            .Admins.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == adminId && !a.IsDeleted)
             .Select(a => new

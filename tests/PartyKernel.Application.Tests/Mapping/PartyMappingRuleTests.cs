@@ -22,7 +22,7 @@ public sealed class PartyMappingRuleTests
             Type = PartyType.Person,
             DisplayName = "Mina",
             LinkedAdminId = Guid.NewGuid(),
-            LinkedUserId = Guid.NewGuid()
+            LinkedUserId = Guid.NewGuid(),
         };
 
         var detail = mapper.Map<PartyResponse>(entity);
@@ -44,7 +44,7 @@ public sealed class PartyMappingRuleTests
         {
             Id = Guid.NewGuid(),
             Type = PartyType.Organization,
-            DisplayName = "Sports Org"
+            DisplayName = "Sports Org",
         };
 
         var detail = mapper.Map<PartyResponse>(entity);

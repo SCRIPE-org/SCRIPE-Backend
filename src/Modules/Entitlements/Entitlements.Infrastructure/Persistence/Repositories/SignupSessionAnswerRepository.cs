@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -9,14 +8,17 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Signup Session Answer Repository component within the identity, billing, or system layers.
 /// </summary>
-public class SignupSessionAnswerRepository : Repository<SignupSessionAnswer, Guid>, ISignupSessionAnswerRepository
+public class SignupSessionAnswerRepository
+    : Repository<SignupSessionAnswer, Guid>,
+        ISignupSessionAnswerRepository
 {
     public SignupSessionAnswerRepository(EntitlementsDbContext context)
         : base(context) { }
 
     public async Task<IReadOnlyList<SignupSessionAnswer>> GetBySessionRefAsync(
         string sessionRef,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(a => a.SignupSessionRef == sessionRef && !a.IsDeleted)
@@ -28,10 +30,17 @@ public class SignupSessionAnswerRepository : Repository<SignupSessionAnswer, Gui
         string questionKey,
         string valueJson,
         DateTime answeredAt,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var existing = await AsQueryable()
-            .FirstOrDefaultAsync(a => a.SignupSessionRef == sessionRef && a.QuestionKey == questionKey && !a.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                a =>
+                    a.SignupSessionRef == sessionRef
+                    && a.QuestionKey == questionKey
+                    && !a.IsDeleted,
+                ct
+            );
 
         if (existing is not null)
         {
@@ -45,7 +54,7 @@ public class SignupSessionAnswerRepository : Repository<SignupSessionAnswer, Gui
                 SignupSessionRef = sessionRef,
                 QuestionKey = questionKey,
                 ValueJson = valueJson,
-                AnsweredAt = answeredAt
+                AnsweredAt = answeredAt,
             };
             await AddAsync(answer, ct);
         }

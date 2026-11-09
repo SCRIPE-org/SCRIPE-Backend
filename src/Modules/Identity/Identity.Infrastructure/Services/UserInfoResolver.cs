@@ -21,7 +21,8 @@ public sealed class UserInfoResolver : IUserInfoResolver
     public async Task<UserBasicInfo?> GetByIdAsync(Guid userId, CancellationToken ct = default)
     {
         var user = await _userRepo.GetByIdAsync(userId, ct);
-        if (user == null) return null;
+        if (user == null)
+            return null;
 
         return new UserBasicInfo(
             Name: BuildDisplayName(user.FirstName, user.LastName, user.Username),
@@ -30,10 +31,13 @@ public sealed class UserInfoResolver : IUserInfoResolver
     }
 
     public async Task<Dictionary<Guid, UserBasicInfo>> GetByIdsAsync(
-        IEnumerable<Guid> userIds, CancellationToken ct = default)
+        IEnumerable<Guid> userIds,
+        CancellationToken ct = default
+    )
     {
         var ids = userIds.Distinct().ToList();
-        if (ids.Count == 0) return new Dictionary<Guid, UserBasicInfo>();
+        if (ids.Count == 0)
+            return new Dictionary<Guid, UserBasicInfo>();
 
         var users = await _userRepo.FindAsync(u => ids.Contains(u.Id), ct);
 

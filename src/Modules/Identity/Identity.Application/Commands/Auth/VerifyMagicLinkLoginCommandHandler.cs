@@ -1,15 +1,15 @@
+using System.Security.Cryptography;
+using System.Text;
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using AdminEntity = Identity.Domain.Entities.Admin;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mapper;
-using System.Security.Cryptography;
-using System.Text;
+using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -55,7 +55,8 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         IAdminPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IMapper mapper)
+        IMapper mapper
+    )
     {
         _adminRepository = adminRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -70,21 +71,25 @@ public sealed class VerifyMagicLinkLoginCommandHandler
 
     public async Task<Result<TokenResponse>> Handle(
         VerifyMagicLinkLoginCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(request.Token))
-            return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.magicLink.invalidOrExpired"]);
+            return Error.Unauthorized(
+                ErrorCodes.InvalidToken,
+                _l["auth.magicLink.invalidOrExpired"]
+            );
 
         // Compute SHA256 hash of the raw token for lookup
-        var tokenHash = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(request.Token)));
+        var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Token)));
 
         // Resolve tenantId if provided — frontend passes this when user picks a workspace
         Guid? tenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
-            if (tenantId == Guid.Empty) tenantId = null;
+            if (tenantId == Guid.Empty)
+                tenantId = null;
         }
 
         // ── Tenant-scoped login (from a tenant login page) ────────────────────────
@@ -101,7 +106,10 @@ public sealed class VerifyMagicLinkLoginCommandHandler
 
         if (allAdmins.Count == 0)
         {
-            return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.magicLink.invalidOrExpired"]);
+            return Error.Unauthorized(
+                ErrorCodes.InvalidToken,
+                _l["auth.magicLink.invalidOrExpired"]
+            );
         }
 
         // Filter to healthy accounts (active + activated + tenant not suspended)
@@ -124,33 +132,36 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         // ── Multiple valid workspaces → return workspace picker ───────────────────
         // Token stays valid — frontend will call verify again with a chosen tenantId.
         // We do NOT consume the token here; it's consumed on the second call.
-        var workspaces = validAdmins.Select(a =>
-        {
-            var isDisabled = false;
-            string? disabledReason = null;
-            if (!a.IsActive)
+        var workspaces = validAdmins
+            .Select(a =>
             {
-                isDisabled = true;
-                disabledReason = _l["auth.accountDeactivated"];
-            }
-            else if (a.Tenant?.IsSuspended == true)
-            {
-                isDisabled = true;
-                disabledReason = _l["auth.tenantSuspended"];
-            }
+                var isDisabled = false;
+                string? disabledReason = null;
+                if (!a.IsActive)
+                {
+                    isDisabled = true;
+                    disabledReason = _l["auth.accountDeactivated"];
+                }
+                else if (a.Tenant?.IsSuspended == true)
+                {
+                    isDisabled = true;
+                    disabledReason = _l["auth.tenantSuspended"];
+                }
 
-            return new WorkspaceChoiceDto(
-                TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
-                TenantCode: a.Tenant?.Code ?? "",
-                TenantName: a.Tenant?.Name ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
-                LogoUrl: a.Tenant?.Settings?.LogoUrl,
-                IsPlatformAdmin: a.TenantId == null,
-                IsActivated: a.IsAccountActivated,
-                IsDisabled: isDisabled,
-                DisabledReason: disabledReason,
-                IsPasswordVerified: true  // Magic link = credentials already verified
-            );
-        }).ToList();
+                return new WorkspaceChoiceDto(
+                    TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
+                    TenantCode: a.Tenant?.Code ?? "",
+                    TenantName: a.Tenant?.Name
+                        ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
+                    LogoUrl: a.Tenant?.Settings?.LogoUrl,
+                    IsPlatformAdmin: a.TenantId == null,
+                    IsActivated: a.IsAccountActivated,
+                    IsDisabled: isDisabled,
+                    DisabledReason: disabledReason,
+                    IsPasswordVerified: true // Magic link = credentials already verified
+                );
+            })
+            .ToList();
 
         return new TokenResponse(
             AccessToken: null!,
@@ -166,7 +177,8 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         string tokenHash,
         Guid tenantId,
         VerifyMagicLinkLoginCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Load ALL admins sharing this hash so we can:
         //   (a) correctly locate the admin for the requested tenant (prevents wrong-admin
@@ -176,15 +188,23 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         var allAdmins = await _adminRepository.GetAllByMagicLinkTokenHashAsync(tokenHash, ct);
 
         if (allAdmins.Count == 0)
-            return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.magicLink.invalidOrExpired"]);
+            return Error.Unauthorized(
+                ErrorCodes.InvalidToken,
+                _l["auth.magicLink.invalidOrExpired"]
+            );
 
         var admin = allAdmins.FirstOrDefault(a => a.TenantId == tenantId);
 
-        if (admin is null
+        if (
+            admin is null
             || admin.MagicLinkTokenExpiry is null
-            || admin.MagicLinkTokenExpiry < DateTime.UtcNow)
+            || admin.MagicLinkTokenExpiry < DateTime.UtcNow
+        )
         {
-            return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.magicLink.invalidOrExpired"]);
+            return Error.Unauthorized(
+                ErrorCodes.InvalidToken,
+                _l["auth.magicLink.invalidOrExpired"]
+            );
         }
 
         if (!admin.IsActive || !admin.IsAccountActivated)
@@ -202,7 +222,8 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         AdminEntity admin,
         IReadOnlyList<AdminEntity> allAdminsToConsume,
         VerifyMagicLinkLoginCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Consume the token immediately (single-use) on ALL records sharing this hash
         // to prevent replay attacks across workspaces.
@@ -246,14 +267,16 @@ public sealed class VerifyMagicLinkLoginCommandHandler
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin);
+            tokenData.IsSystemProtectedAdmin
+        );
 
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            admin.MustChangePassword);
+            admin.MustChangePassword
+        );
 
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -271,7 +294,9 @@ public sealed class VerifyMagicLinkLoginCommandHandler
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+            adminWithRoles
+        );
 
         return new TokenResponse(
             AccessToken: accessToken,
@@ -279,6 +304,7 @@ public sealed class VerifyMagicLinkLoginCommandHandler
             ExpiresAt: DateTime.UtcNow.AddHours(1),
             MustChangePassword: admin.MustChangePassword,
             UserProfile: userProfile,
-            DefaultRedirectPath: "/");
+            DefaultRedirectPath: "/"
+        );
     }
 }

@@ -13,9 +13,14 @@ public class PostgreSqlCRMDbContextFactory : BaseCRMDbContextFactory<PostgreSqlC
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
     /// <inheritdoc />
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-            o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
+        );
     }
 }

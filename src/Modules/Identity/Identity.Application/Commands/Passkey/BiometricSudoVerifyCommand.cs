@@ -14,7 +14,7 @@ public sealed record BiometricSudoVerifyCommand(
     string ClientDataJsonBase64,
     string SignatureBase64,
     object? ClientExtensionResults = null
-) : ICommand<SudoVerifyResult>, IIdempotentCommand
+) : ICommand<SudoVerifyResult>, IIdempotentCommand, IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

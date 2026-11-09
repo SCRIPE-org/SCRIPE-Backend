@@ -1,14 +1,13 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
-
 
 /// <summary>
 /// Handler for UpdateAdminAvatarCommand.
@@ -86,8 +85,10 @@ public sealed class UpdateAdminAvatarCommandHandler
                     Size: request.ImageStream.Length,
                     StoragePath: imageUrl,
                     PublicUrl: imageUrl,
-                    TenantId: admin.TenantId),
-                ct);
+                    TenantId: admin.TenantId
+                ),
+                ct
+            );
 
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.ProfileUpdated,

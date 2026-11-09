@@ -12,8 +12,7 @@ public sealed class SqlServerCRMDbContext : CRMDbContext
     public SqlServerCRMDbContext(
         DbContextOptions<SqlServerCRMDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

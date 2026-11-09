@@ -1,14 +1,13 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
-
 
 /// <summary>
 /// Handler for RevokeSessionCommand
@@ -65,9 +64,19 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
             // The database transition may have succeeded before the account cutoff cache write
             // failed. Reassert the cutoff on retry so an already-issued access token is not left
             // valid until its natural expiry after the cache recovers.
-            if (!await _revocationCache.IsTokenRevokedAsync(request.AdminId, token.RevokedAt.Value, ct))
+            if (
+                !await _revocationCache.IsTokenRevokedAsync(
+                    request.AdminId,
+                    token.RevokedAt.Value,
+                    ct
+                )
+            )
             {
-                await _revocationCache.MarkRevokedAtAsync(request.AdminId, token.RevokedAt.Value, ct);
+                await _revocationCache.MarkRevokedAtAsync(
+                    request.AdminId,
+                    token.RevokedAt.Value,
+                    ct
+                );
             }
             _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
             return Error.Validation(ErrorCodes.SessionAlreadyRevoked, _l["session.alreadyRevoked"]);
@@ -78,7 +87,11 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         // If the cache is unavailable, the database mutation does not commit; if the database
         // save fails afterward, existing tokens may be logged out unnecessarily, but a revoked
         // session cannot be left without its access-token cutoff.
-        await _revocationCache.MarkRevokedAtAsync(request.AdminId, token.RevokedAt ?? DateTime.UtcNow, ct);
+        await _revocationCache.MarkRevokedAtAsync(
+            request.AdminId,
+            token.RevokedAt ?? DateTime.UtcNow,
+            ct
+        );
         _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
         await _unitOfWork.SaveChangesAsync(ct);
 

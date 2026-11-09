@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
-using AstraFlow.Mapper;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using OrganizationCore.Application.Abstractions;
@@ -24,16 +24,11 @@ namespace OrganizationCore.Application.Tests;
 public sealed class OrganizationCoreMalformedIdTests
 {
     private readonly IIdEncryptionService _realIdEncryption = new IdEncryptionService(
-        Options.Create(new IdEncryptionOptions()));
+        Options.Create(new IdEncryptionOptions())
+    );
 
     public static TheoryData<string> BadIds() =>
-        new()
-        {
-            "not-a-valid-encrypted-payload!!",
-            "undefined",
-            "",
-            "AAAA",
-        };
+        new() { "not-a-valid-encrypted-payload!!", "undefined", "", "AAAA" };
 
     private static ILocalizer Localizer()
     {
@@ -49,9 +44,14 @@ public sealed class OrganizationCoreMalformedIdTests
     public async Task GetBranchById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetBranchByIdQueryHandler(
-            Substitute.For<IBranchRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IBranchRepository>(),
+            _realIdEncryption,
+            Substitute.For<IMapper>(),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetBranchByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetBranchByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(new GetBranchByIdQuery(badId), CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
@@ -64,8 +64,13 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new UpdateBranchCommandHandler(
-            Substitute.For<IBranchRepository>(), Substitute.For<IBusinessUnitRepository>(),
-            _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<IBranchRepository>(),
+            Substitute.For<IBusinessUnitRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
         var command = new UpdateBranchCommand(badId, "Name", "encrypted-business-unit-id", null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -82,9 +87,16 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var repository = Substitute.For<IBranchRepository>();
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
-        var handler = new DeleteBranchCommandHandler(repository, _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+        var handler = new DeleteBranchCommandHandler(
+            repository,
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
 
-        var act = async () => await handler.Handle(new DeleteBranchCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteBranchCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(new DeleteBranchCommand(badId), CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
@@ -99,11 +111,19 @@ public sealed class OrganizationCoreMalformedIdTests
     public async Task GetBusinessUnitById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetBusinessUnitByIdQueryHandler(
-            Substitute.For<IBusinessUnitRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IBusinessUnitRepository>(),
+            _realIdEncryption,
+            Substitute.For<IMapper>(),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetBusinessUnitByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetBusinessUnitByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetBusinessUnitByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetBusinessUnitByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -114,9 +134,19 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new UpdateBusinessUnitCommandHandler(
-            Substitute.For<IBusinessUnitRepository>(), Substitute.For<ILegalEntityRepository>(),
-            _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
-        var command = new UpdateBusinessUnitCommand(badId, "Name", "encrypted-legal-entity-id", null);
+            Substitute.For<IBusinessUnitRepository>(),
+            Substitute.For<ILegalEntityRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
+        var command = new UpdateBusinessUnitCommand(
+            badId,
+            "Name",
+            "encrypted-legal-entity-id",
+            null
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -132,11 +162,20 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new DeleteBusinessUnitCommandHandler(
-            Substitute.For<IBusinessUnitRepository>(), _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<IBusinessUnitRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
 
-        var act = async () => await handler.Handle(new DeleteBusinessUnitCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteBusinessUnitCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteBusinessUnitCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteBusinessUnitCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -149,11 +188,19 @@ public sealed class OrganizationCoreMalformedIdTests
     public async Task GetDepartmentById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetDepartmentByIdQueryHandler(
-            Substitute.For<IDepartmentRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IDepartmentRepository>(),
+            _realIdEncryption,
+            Substitute.For<IMapper>(),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetDepartmentByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetDepartmentByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetDepartmentByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetDepartmentByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -164,8 +211,13 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new UpdateDepartmentCommandHandler(
-            Substitute.For<IDepartmentRepository>(), Substitute.For<IBranchRepository>(),
-            _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<IDepartmentRepository>(),
+            Substitute.For<IBranchRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
         var command = new UpdateDepartmentCommand(badId, "Name", "encrypted-branch-id", null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -182,11 +234,20 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new DeleteDepartmentCommandHandler(
-            Substitute.For<IDepartmentRepository>(), _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<IDepartmentRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
 
-        var act = async () => await handler.Handle(new DeleteDepartmentCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteDepartmentCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteDepartmentCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteDepartmentCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -199,11 +260,19 @@ public sealed class OrganizationCoreMalformedIdTests
     public async Task GetLegalEntityById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetLegalEntityByIdQueryHandler(
-            Substitute.For<ILegalEntityRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<ILegalEntityRepository>(),
+            _realIdEncryption,
+            Substitute.For<IMapper>(),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetLegalEntityByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetLegalEntityByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetLegalEntityByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetLegalEntityByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -214,7 +283,12 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new UpdateLegalEntityCommandHandler(
-            Substitute.For<ILegalEntityRepository>(), _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<ILegalEntityRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
         var command = new UpdateLegalEntityCommand(badId, "Name", null, "US", null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -231,11 +305,20 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new DeleteLegalEntityCommandHandler(
-            Substitute.For<ILegalEntityRepository>(), _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<ILegalEntityRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
 
-        var act = async () => await handler.Handle(new DeleteLegalEntityCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteLegalEntityCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteLegalEntityCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteLegalEntityCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -248,9 +331,14 @@ public sealed class OrganizationCoreMalformedIdTests
     public async Task GetSiteById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetSiteByIdQueryHandler(
-            Substitute.For<ISiteRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<ISiteRepository>(),
+            _realIdEncryption,
+            Substitute.For<IMapper>(),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetSiteByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetSiteByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(new GetSiteByIdQuery(badId), CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
@@ -263,8 +351,13 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new UpdateSiteCommandHandler(
-            Substitute.For<ISiteRepository>(), Substitute.For<IBranchRepository>(),
-            _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<ISiteRepository>(),
+            Substitute.For<IBranchRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
         var command = new UpdateSiteCommand(badId, "Name", "encrypted-branch-id", null, null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -281,9 +374,15 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new DeleteSiteCommandHandler(
-            Substitute.For<ISiteRepository>(), _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<ISiteRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
 
-        var act = async () => await handler.Handle(new DeleteSiteCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteSiteCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(new DeleteSiteCommand(badId), CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
@@ -298,9 +397,14 @@ public sealed class OrganizationCoreMalformedIdTests
     public async Task GetTeamById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetTeamByIdQueryHandler(
-            Substitute.For<ITeamRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<ITeamRepository>(),
+            _realIdEncryption,
+            Substitute.For<IMapper>(),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetTeamByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetTeamByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(new GetTeamByIdQuery(badId), CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
@@ -313,8 +417,13 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new UpdateTeamCommandHandler(
-            Substitute.For<ITeamRepository>(), Substitute.For<IDepartmentRepository>(),
-            _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<ITeamRepository>(),
+            Substitute.For<IDepartmentRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
         var command = new UpdateTeamCommand(badId, "Name", "encrypted-department-id");
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -331,9 +440,15 @@ public sealed class OrganizationCoreMalformedIdTests
     {
         var unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
         var handler = new DeleteTeamCommandHandler(
-            Substitute.For<ITeamRepository>(), _realIdEncryption, unitOfWork, Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<ITeamRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
 
-        var act = async () => await handler.Handle(new DeleteTeamCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteTeamCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(new DeleteTeamCommand(badId), CancellationToken.None);
         result.IsSuccess.Should().BeFalse();

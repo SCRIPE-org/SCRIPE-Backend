@@ -14,7 +14,8 @@ public sealed class PriceQuoteOverrideConfiguration : IEntityTypeConfiguration<P
         builder.HasKey(e => e.Id);
         builder.HasIndex(e => e.TenantId);
         builder.Property(e => e.PriceQuoteId).IsRequired();
-        builder.HasOne<PriceQuote>()
+        builder
+            .HasOne<PriceQuote>()
             .WithMany()
             .HasForeignKey(e => e.PriceQuoteId)
             .OnDelete(DeleteBehavior.Restrict);

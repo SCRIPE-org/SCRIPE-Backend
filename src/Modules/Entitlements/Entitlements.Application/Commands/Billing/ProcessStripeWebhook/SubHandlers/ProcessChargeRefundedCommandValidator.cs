@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// <summary>
 /// Validator for ProcessChargeRefundedCommand.
 /// </summary>
-public sealed class ProcessChargeRefundedCommandValidator : AbstractValidator<ProcessChargeRefundedCommand>
+public sealed class ProcessChargeRefundedCommandValidator
+    : AbstractValidator<ProcessChargeRefundedCommand>
 {
     public ProcessChargeRefundedCommandValidator()
     {

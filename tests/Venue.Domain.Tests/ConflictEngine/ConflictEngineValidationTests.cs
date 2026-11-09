@@ -1,5 +1,5 @@
-﻿using Core.Domain.Primitives;
-using AwesomeAssertions;
+﻿using AwesomeAssertions;
+using Core.Domain.Primitives;
 using Venue.Domain.ConflictEngine;
 using Venue.Domain.Entities;
 using static Venue.Domain.Tests.ConflictEngine.ConflictEngineTestFixtures;
@@ -32,7 +32,8 @@ public sealed class ConflictEngineValidationTests
     {
         var interval = new TimeInterval(Utc(9, 0), Utc(10, 0));
 
-        var act = () => new AllocationRequest(_resourceId, 1, interval, bufferBefore: TimeSpan.FromMinutes(-1));
+        var act = () =>
+            new AllocationRequest(_resourceId, 1, interval, bufferBefore: TimeSpan.FromMinutes(-1));
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -42,7 +43,8 @@ public sealed class ConflictEngineValidationTests
     {
         var interval = new TimeInterval(Utc(9, 0), Utc(10, 0));
 
-        var act = () => new AllocationRequest(_resourceId, 1, interval, bufferAfter: TimeSpan.FromMinutes(-1));
+        var act = () =>
+            new AllocationRequest(_resourceId, 1, interval, bufferAfter: TimeSpan.FromMinutes(-1));
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -52,7 +54,12 @@ public sealed class ConflictEngineValidationTests
     {
         var interval = new TimeInterval(Utc(9, 0), Utc(10, 0));
         var request = new AllocationRequest(
-            _resourceId, 1, interval, bufferBefore: TimeSpan.FromMinutes(15), bufferAfter: TimeSpan.FromMinutes(30));
+            _resourceId,
+            1,
+            interval,
+            bufferBefore: TimeSpan.FromMinutes(15),
+            bufferAfter: TimeSpan.FromMinutes(30)
+        );
 
         request.EffectiveInterval.Should().Be(new TimeInterval(Utc(8, 45), Utc(10, 30)));
     }
@@ -79,11 +86,20 @@ public sealed class ConflictEngineValidationTests
     [Fact]
     public void Evaluate_MissingCapacityPolicy_ReturnsAStructuredRejection_NeverThrows()
     {
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(10, 0)));
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(10, 0))
+        );
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, Array.Empty<CapacityPolicy>(), OpenAllDay(_resourceId), Array.Empty<ActiveAllocation>(), request);
+            graph,
+            Array.Empty<CapacityPolicy>(),
+            OpenAllDay(_resourceId),
+            Array.Empty<ActiveAllocation>(),
+            request
+        );
 
         result.IsAllowed.Should().BeFalse();
         result.ReasonCode.Should().Be(ConflictReasonCode.CapacityPolicyMissing);
@@ -93,10 +109,20 @@ public sealed class ConflictEngineValidationTests
     public void Evaluate_ThrowsArgumentException_WhenGraphResourceIdDoesNotMatchRequest()
     {
         var mismatchedGraph = ResourceGraph.ForLeaf(Guid.NewGuid());
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(10, 0)));
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(10, 0))
+        );
 
-        var act = () => ConflictEvaluator.Evaluate(
-            mismatchedGraph, new[] { Exclusive() }, OpenAllDay(_resourceId), Array.Empty<ActiveAllocation>(), request);
+        var act = () =>
+            ConflictEvaluator.Evaluate(
+                mismatchedGraph,
+                new[] { Exclusive() },
+                OpenAllDay(_resourceId),
+                Array.Empty<ActiveAllocation>(),
+                request
+            );
 
         act.Should().Throw<ArgumentException>().WithParameterName("graph");
     }
@@ -106,10 +132,20 @@ public sealed class ConflictEngineValidationTests
     {
         var graph = ResourceGraph.ForLeaf(_resourceId);
         var mismatchedAvailability = OpenAllDay(Guid.NewGuid());
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(10, 0)));
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(10, 0))
+        );
 
-        var act = () => ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, mismatchedAvailability, Array.Empty<ActiveAllocation>(), request);
+        var act = () =>
+            ConflictEvaluator.Evaluate(
+                graph,
+                new[] { Exclusive() },
+                mismatchedAvailability,
+                Array.Empty<ActiveAllocation>(),
+                request
+            );
 
         act.Should().Throw<ArgumentException>().WithParameterName("availability");
     }

@@ -34,23 +34,50 @@ public sealed class EntitlementsEntityExistenceChecker(
         "entitlements.onboarding-rule",
     ];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
             "entitlements.tenant-plan" => await tenantPlans.GetByIdAsync(entityId, ct) is not null,
-            "entitlements.tenant-plan-promotion" => await tenantPlanPromotions.GetByIdAsync(entityId, ct) is not null,
-            "entitlements.tenant-feature-definition" => await tenantFeatureDefinitions.GetByIdAsync(entityId, ct) is not null,
-            "entitlements.user-subscription" => await userSubscriptions.GetByIdAsync(entityId, ct) is not null,
-            "entitlements.tenant-payment-gateway" => await tenantPaymentGateways.GetByIdAsync(entityId, ct) is not null,
-            "entitlements.onboarding-question" => await onboardingQuestions.GetByIdAsync(entityId, ct) is not null,
-            "entitlements.onboarding-rule" => await onboardingRules.GetByIdAsync(entityId, ct) is not null,
+            "entitlements.tenant-plan-promotion" => await tenantPlanPromotions.GetByIdAsync(
+                entityId,
+                ct
+            )
+                is not null,
+            "entitlements.tenant-feature-definition" => await tenantFeatureDefinitions.GetByIdAsync(
+                entityId,
+                ct
+            )
+                is not null,
+            "entitlements.user-subscription" => await userSubscriptions.GetByIdAsync(entityId, ct)
+                is not null,
+            "entitlements.tenant-payment-gateway" => await tenantPaymentGateways.GetByIdAsync(
+                entityId,
+                ct
+            )
+                is not null,
+            "entitlements.onboarding-question" => await onboardingQuestions.GetByIdAsync(
+                entityId,
+                ct
+            )
+                is not null,
+            "entitlements.onboarding-rule" => await onboardingRules.GetByIdAsync(entityId, ct)
+                is not null,
             _ => false,
         };
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -59,26 +86,47 @@ public sealed class EntitlementsEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "entitlements.tenant-plan" => (await tenantPlans.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "entitlements.tenant-plan-promotion" =>
-                (await tenantPlanPromotions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
-            "entitlements.tenant-feature-definition" =>
-                (await tenantFeatureDefinitions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
-            "entitlements.user-subscription" =>
-                (await userSubscriptions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "entitlements.tenant-plan" => (
+                await tenantPlans.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "entitlements.tenant-plan-promotion" => (
+                await tenantPlanPromotions.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "entitlements.tenant-feature-definition" => (
+                await tenantFeatureDefinitions.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "entitlements.user-subscription" => (
+                await userSubscriptions.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             // ITenantPaymentGatewayRepository does not derive from
             // IRepository<TEntity,TId> (hand-rolled interface), so it has no FindAsync to
             // translate into a single WHERE Id IN (...) query -- fall back to a SEQUENTIAL
             // per-id GetByIdAsync loop for this arm only. Still N round trips, but
             // never concurrent ones, so it does not reproduce the "second operation on this
             // context instance" bug this method exists to fix.
-            "entitlements.tenant-payment-gateway" =>
-                await FindExistingSequentiallyAsync(entityIds, tenantPaymentGateways.GetByIdAsync, ct),
-            "entitlements.onboarding-question" =>
-                (await onboardingQuestions.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
-            "entitlements.onboarding-rule" =>
-                (await onboardingRules.FindAsync(e => entityIds.Contains(e.Id), ct)).Select(e => e.Id).ToList(),
+            "entitlements.tenant-payment-gateway" => await FindExistingSequentiallyAsync(
+                entityIds,
+                tenantPaymentGateways.GetByIdAsync,
+                ct
+            ),
+            "entitlements.onboarding-question" => (
+                await onboardingQuestions.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "entitlements.onboarding-rule" => (
+                await onboardingRules.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 
@@ -88,7 +136,8 @@ public sealed class EntitlementsEntityExistenceChecker(
     private static async Task<List<Guid>> FindExistingSequentiallyAsync<T>(
         IReadOnlyCollection<Guid> entityIds,
         Func<Guid, CancellationToken, Task<T?>> getByIdAsync,
-        CancellationToken ct)
+        CancellationToken ct
+    )
         where T : class
     {
         var found = new List<Guid>(entityIds.Count);

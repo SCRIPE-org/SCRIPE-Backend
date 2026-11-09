@@ -13,7 +13,7 @@ public sealed class BranchMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, BranchResponse>(),
-        ObjectMappingPair.Create<Entity, BranchListResponse>()
+        ObjectMappingPair.Create<Entity, BranchListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class BranchMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -37,11 +39,7 @@ public sealed class BranchMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(BranchListResponse))
         {
-            return new BranchListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                entity.TimeZone
-            );
+            return new BranchListResponse(_ids.Encrypt(entity.Id), entity.Name, entity.TimeZone);
         }
 
         if (destinationType == typeof(BranchResponse))
@@ -52,10 +50,12 @@ public sealed class BranchMappingRule : IDeclaredObjectMappingRule
                 _ids.Encrypt(entity.BusinessUnitId),
                 entity.TimeZone,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No Branch mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No Branch mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

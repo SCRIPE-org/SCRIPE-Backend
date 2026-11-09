@@ -6,7 +6,8 @@ namespace Identity.Application.Commands.IdentityProvider;
 /// <summary>
 /// Validator for CreateIdentityProviderCommand.
 /// </summary>
-public sealed class CreateIdentityProviderCommandValidator : AbstractValidator<CreateIdentityProviderCommand>
+public sealed class CreateIdentityProviderCommandValidator
+    : AbstractValidator<CreateIdentityProviderCommand>
 {
     public CreateIdentityProviderCommandValidator()
     {
@@ -14,9 +15,13 @@ public sealed class CreateIdentityProviderCommandValidator : AbstractValidator<C
         RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Protocol).MaximumLength(200).When(v => v.Protocol != null);
         RuleFor(v => v.Authority).MaximumLength(200).When(v => v.Authority != null);
-        RuleFor(v => v.AuthorizationEndpoint).MaximumLength(200).When(v => v.AuthorizationEndpoint != null);
+        RuleFor(v => v.AuthorizationEndpoint)
+            .MaximumLength(200)
+            .When(v => v.AuthorizationEndpoint != null);
         RuleFor(v => v.TokenEndpoint).MaximumLength(200).When(v => v.TokenEndpoint != null);
-        RuleFor(v => v.UserInformationEndpoint).MaximumLength(200).When(v => v.UserInformationEndpoint != null);
+        RuleFor(v => v.UserInformationEndpoint)
+            .MaximumLength(200)
+            .When(v => v.UserInformationEndpoint != null);
         RuleFor(v => v.ClientSecret).MaximumLength(200).When(v => v.ClientSecret != null);
         RuleFor(v => v.Scopes).MaximumLength(200).When(v => v.Scopes != null);
         RuleFor(v => v.RedirectUri).MaximumLength(200).When(v => v.RedirectUri != null);

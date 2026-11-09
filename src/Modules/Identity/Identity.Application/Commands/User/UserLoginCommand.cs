@@ -1,7 +1,7 @@
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Auth;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.User;
 

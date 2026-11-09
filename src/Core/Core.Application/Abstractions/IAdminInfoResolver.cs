@@ -14,7 +14,8 @@ public interface IAdminInfoResolver
     Task<AdminBasicInfo?> GetAccessibleActiveAdminAsync(
         Guid adminId,
         string permissionCode,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>

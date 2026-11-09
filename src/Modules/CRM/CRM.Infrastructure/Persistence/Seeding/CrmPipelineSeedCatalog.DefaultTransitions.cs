@@ -109,7 +109,12 @@ public static partial class CrmPipelineSeedCatalog
                     requireVerifiedParty = true,
                     requireEstimatedAmountPositive = true,
                     requireTargetCloseDate = false,
-                    requiredFieldKeys = new[] { "solutionFitConfirmed", "partyId", "estimatedAmount" },
+                    requiredFieldKeys = new[]
+                    {
+                        "solutionFitConfirmed",
+                        "partyId",
+                        "estimatedAmount",
+                    },
                     triggerDealConversion = false,
                     autoCreateWorkTask = true,
                 },

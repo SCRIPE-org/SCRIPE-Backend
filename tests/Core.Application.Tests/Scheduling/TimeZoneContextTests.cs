@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
-using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests.Scheduling;
@@ -71,13 +71,17 @@ public sealed class TimeZoneContextTests
         var ambiguous = FindLocalTime(zoneInfo, 2026, zoneInfo.IsAmbiguousTime);
         var context = TimeZoneContext.Create(DstZoneId).Value;
 
-        var offsets = zoneInfo.GetAmbiguousTimeOffsets(DateTime.SpecifyKind(ambiguous, DateTimeKind.Unspecified));
+        var offsets = zoneInfo.GetAmbiguousTimeOffsets(
+            DateTime.SpecifyKind(ambiguous, DateTimeKind.Unspecified)
+        );
         var earlierUtc = DateTime.SpecifyKind(
             DateTime.SpecifyKind(ambiguous, DateTimeKind.Unspecified) - offsets.Max(),
-            DateTimeKind.Utc);
+            DateTimeKind.Utc
+        );
         var laterUtc = DateTime.SpecifyKind(
             DateTime.SpecifyKind(ambiguous, DateTimeKind.Unspecified) - offsets.Min(),
-            DateTimeKind.Utc);
+            DateTimeKind.Utc
+        );
 
         var result = context.ToUtc(ambiguous);
 
@@ -136,13 +140,25 @@ public sealed class TimeZoneContextTests
     /// local time matching <paramref name="predicate"/>, instead of hand-deriving the
     /// zone's DST transition dates (which can be wrong and would make the test as
     /// unreliable as the code it verifies).</summary>
-    private static DateTime FindLocalTime(TimeZoneInfo zone, int year, Func<DateTime, bool> predicate)
+    private static DateTime FindLocalTime(
+        TimeZoneInfo zone,
+        int year,
+        Func<DateTime, bool> predicate
+    )
     {
         for (var day = new DateTime(year, 1, 1); day.Year == year; day = day.AddDays(1))
         {
             for (var hour = 0; hour < 24; hour++)
             {
-                var candidate = new DateTime(day.Year, day.Month, day.Day, hour, 30, 0, DateTimeKind.Unspecified);
+                var candidate = new DateTime(
+                    day.Year,
+                    day.Month,
+                    day.Day,
+                    hour,
+                    30,
+                    0,
+                    DateTimeKind.Unspecified
+                );
                 if (predicate(candidate))
                 {
                     return candidate;
@@ -150,7 +166,9 @@ public sealed class TimeZoneContextTests
             }
         }
 
-        throw new InvalidOperationException($"No matching local time found for {zone.Id} in {year}.");
+        throw new InvalidOperationException(
+            $"No matching local time found for {zone.Id} in {year}."
+        );
     }
 
     private static DateOnly FindDateWithInvalidMidnight(TimeZoneInfo zone, int year)
@@ -183,6 +201,8 @@ public sealed class TimeZoneContextTests
             }
         }
 
-        throw new InvalidOperationException($"No valid local minute found for {zone.Id} on {date:yyyy-MM-dd}.");
+        throw new InvalidOperationException(
+            $"No valid local minute found for {zone.Id} on {date:yyyy-MM-dd}."
+        );
     }
 }

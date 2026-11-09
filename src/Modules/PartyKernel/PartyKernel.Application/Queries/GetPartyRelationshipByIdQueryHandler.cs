@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Interfaces;
 
@@ -23,7 +23,8 @@ public sealed class GetPartyRelationshipByIdQueryHandler
         IPartyRelationshipRepository repository,
         ICurrentUser currentUser,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _currentUser = currentUser;
@@ -33,7 +34,8 @@ public sealed class GetPartyRelationshipByIdQueryHandler
 
     public async Task<Result<PartyRelationshipResponse>> Handle(
         GetPartyRelationshipByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
@@ -45,7 +47,8 @@ public sealed class GetPartyRelationshipByIdQueryHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyRelationship") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyRelationship") }]
+            );
         }
         var id = request.Id;
 

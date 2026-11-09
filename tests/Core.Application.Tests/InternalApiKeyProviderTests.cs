@@ -15,7 +15,8 @@ public sealed class InternalApiKeyProviderTests
             .AddInMemoryCollection(
                 key is null
                     ? []
-                    : new Dictionary<string, string?> { ["Security:InternalApiKey"] = key })
+                    : new Dictionary<string, string?> { ["Security:InternalApiKey"] = key }
+            )
             .Build();
 
     private static T WithEnv<T>(string? env, Func<T> action)
@@ -38,26 +39,42 @@ public sealed class InternalApiKeyProviderTests
     [Fact]
     public void DevelopmentFallsBackToDefaultWhenUnset() =>
         WithEnv("Development", () => InternalApiKeyProvider.Resolve(Config(null)))
-            .Should().Be(InternalApiKeyProvider.DevelopmentDefault);
+            .Should()
+            .Be(InternalApiKeyProvider.DevelopmentDefault);
 
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
     [InlineData(null)]
     public void NonDevelopmentThrowsWhenUnset(string? env) =>
-        FluentActions.Invoking(() => WithEnv(env, () => InternalApiKeyProvider.Resolve(Config(null))))
-            .Should().Throw<InvalidOperationException>();
+        FluentActions
+            .Invoking(() => WithEnv(env, () => InternalApiKeyProvider.Resolve(Config(null))))
+            .Should()
+            .Throw<InvalidOperationException>();
 
     [Fact]
     public void NonDevelopmentRejectsPublicDefaultKey() =>
-        FluentActions.Invoking(() => WithEnv("Production", () =>
-                InternalApiKeyProvider.Resolve(Config(InternalApiKeyProvider.DevelopmentDefault))))
-            .Should().Throw<InvalidOperationException>();
+        FluentActions
+            .Invoking(() =>
+                WithEnv(
+                    "Production",
+                    () =>
+                        InternalApiKeyProvider.Resolve(
+                            Config(InternalApiKeyProvider.DevelopmentDefault)
+                        )
+                )
+            )
+            .Should()
+            .Throw<InvalidOperationException>();
 
     [Fact]
     public void ConfiguredUniqueKeyIsReturnedEverywhere()
     {
-        WithEnv("Production", () => InternalApiKeyProvider.Resolve(Config("unique-test-key"))).Should().Be("unique-test-key");
-        WithEnv("Development", () => InternalApiKeyProvider.Resolve(Config("unique-test-key"))).Should().Be("unique-test-key");
+        WithEnv("Production", () => InternalApiKeyProvider.Resolve(Config("unique-test-key")))
+            .Should()
+            .Be("unique-test-key");
+        WithEnv("Development", () => InternalApiKeyProvider.Resolve(Config("unique-test-key")))
+            .Should()
+            .Be("unique-test-key");
     }
 }

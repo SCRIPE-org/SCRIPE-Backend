@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -48,8 +48,10 @@ public sealed class GetTenantsQueryHandler
     {
         // Null tenant scope is unrestricted in DataScopeService. Only the protected
         // platform admin may use that scope to enumerate tenants.
-        if (!_currentUser.HasPermission("tenants.view")
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue))
+        if (
+            !_currentUser.HasPermission("tenants.view")
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+        )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }

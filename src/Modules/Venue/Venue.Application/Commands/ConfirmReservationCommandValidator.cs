@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for ConfirmReservationCommand.
 /// </summary>
-public sealed class ConfirmReservationCommandValidator : AbstractValidator<ConfirmReservationCommand>
+public sealed class ConfirmReservationCommandValidator
+    : AbstractValidator<ConfirmReservationCommand>
 {
     public ConfirmReservationCommandValidator()
     {

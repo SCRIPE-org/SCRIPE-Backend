@@ -17,7 +17,9 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AnalyticsDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("AnalyticsDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AnalyticsDbContext>();
 
@@ -38,7 +40,7 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 Unit = "EGP",
                 PayloadJson = "{\"facility\":\"Natural Turf Pitch 1\",\"tier\":\"Enterprise\"}",
                 OccurredAt = DateTime.UtcNow.AddHours(-12),
-                IdempotencyKey = "ahly-seed-booking-event-01"
+                IdempotencyKey = "ahly-seed-booking-event-01",
             },
             new
             {
@@ -52,7 +54,7 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 Unit = "AED",
                 PayloadJson = "{\"facility\":\"Panoramic Padel Court 1\",\"tier\":\"Ultra\"}",
                 OccurredAt = DateTime.UtcNow.AddHours(-10),
-                IdempotencyKey = "falcon-seed-booking-event-01"
+                IdempotencyKey = "falcon-seed-booking-event-01",
             },
             new
             {
@@ -66,13 +68,15 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 Unit = "athletes",
                 PayloadJson = "{\"coach\":\"Coach Tarek\",\"sessionType\":\"Tactical Drills\"}",
                 OccurredAt = DateTime.UtcNow.AddHours(-14),
-                IdempotencyKey = "city-seed-attendance-event-01"
-            }
+                IdempotencyKey = "city-seed-attendance-event-01",
+            },
         };
 
         foreach (var ev in events)
         {
-            var existing = await context.AnalyticsEvents.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.IdempotencyKey == ev.IdempotencyKey, ct);
+            var existing = await context
+                .AnalyticsEvents.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.IdempotencyKey == ev.IdempotencyKey, ct);
             if (existing == null)
             {
                 var analyticsEvent = new AnalyticsEvent
@@ -90,7 +94,7 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                     PayloadJson = ev.PayloadJson,
                     OccurredAt = ev.OccurredAt,
                     IdempotencyKey = ev.IdempotencyKey,
-                    CreatedAt = ev.OccurredAt
+                    CreatedAt = ev.OccurredAt,
                 };
                 await context.AnalyticsEvents.AddAsync(analyticsEvent, ct);
                 await context.SaveChangesAsync(ct);
@@ -109,7 +113,7 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 ValueSum = 7000m,
                 ValueMin = (decimal?)350m,
                 ValueMax = (decimal?)800m,
-                LastEventAt = yesterdayUtc.AddHours(22)
+                LastEventAt = yesterdayUtc.AddHours(22),
             },
             new
             {
@@ -120,7 +124,7 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 ValueSum = 42500m,
                 ValueMin = (decimal?)1200m,
                 ValueMax = (decimal?)18500m,
-                LastEventAt = yesterdayUtc.AddHours(18)
+                LastEventAt = yesterdayUtc.AddHours(18),
             },
             new
             {
@@ -131,7 +135,7 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 ValueSum = 5500m,
                 ValueMin = (decimal?)150m,
                 ValueMax = (decimal?)400m,
-                LastEventAt = yesterdayUtc.AddHours(21)
+                LastEventAt = yesterdayUtc.AddHours(21),
             },
             new
             {
@@ -142,13 +146,21 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 ValueSum = 48m,
                 ValueMin = (decimal?)1m,
                 ValueMax = (decimal?)1m,
-                LastEventAt = yesterdayUtc.AddHours(17)
-            }
+                LastEventAt = yesterdayUtc.AddHours(17),
+            },
         };
 
         foreach (var dm in metrics)
         {
-            var existing = await context.AnalyticsDailyMetrics.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == dm.TenantId && x.EventName == dm.EventName && x.BucketDateUtc == dm.BucketDateUtc, ct);
+            var existing = await context
+                .AnalyticsDailyMetrics.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    x =>
+                        x.TenantId == dm.TenantId
+                        && x.EventName == dm.EventName
+                        && x.BucketDateUtc == dm.BucketDateUtc,
+                    ct
+                );
             if (existing == null)
             {
                 var dailyMetric = new AnalyticsDailyMetric
@@ -162,7 +174,7 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                     ValueMin = dm.ValueMin,
                     ValueMax = dm.ValueMax,
                     LastEventAt = dm.LastEventAt,
-                    CreatedAt = dm.BucketDateUtc
+                    CreatedAt = dm.BucketDateUtc,
                 };
                 await context.AnalyticsDailyMetrics.AddAsync(dailyMetric, ct);
                 await context.SaveChangesAsync(ct);

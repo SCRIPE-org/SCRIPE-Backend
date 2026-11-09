@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Identity.Application.DTOs.Auth;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -52,7 +52,9 @@ public sealed record ResumeSignupSessionQuery(string SignupRef) : IQuery<ResumeS
 ///   3. Returns the old IDs so the Host can cancel them in Entitlements.
 /// The signupRef itself does NOT change — the finalize page continues polling the same ref.
 /// </summary>
-public sealed record PrepareChangePlanCommand(string SignupRef) : ICommand<PrepareChangePlanResult>, IIdempotentCommand
+public sealed record PrepareChangePlanCommand(string SignupRef)
+    : ICommand<PrepareChangePlanResult>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

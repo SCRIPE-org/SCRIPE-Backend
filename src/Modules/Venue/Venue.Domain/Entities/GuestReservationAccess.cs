@@ -47,8 +47,12 @@ public class GuestReservationAccess : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Checks whether a specific action is permitted by this guest access credential.</summary>
     public bool CanPerform(string action)
     {
-        if (string.IsNullOrWhiteSpace(AllowedActions)) return false;
-        var actions = AllowedActions.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (string.IsNullOrWhiteSpace(AllowedActions))
+            return false;
+        var actions = AllowedActions.Split(
+            ',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
         return actions.Contains(action, StringComparer.OrdinalIgnoreCase);
     }
 

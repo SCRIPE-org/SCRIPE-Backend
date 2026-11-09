@@ -6,9 +6,24 @@
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <CodePage>65001</CodePage>
-    <NoWarn>$(NoWarn);8631</NoWarn>
+    <NoWarn>$(NoWarn);8631;NU1008</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Bcl.Memory" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Bcl.Memory" />
   </ItemGroup>
+
+  <!-- Central Package Management: Smooth transition allowing project-level Version attributes to resolve via VersionOverride -->
+  <Target
+    Name="_ConvertVersionToVersionOverride"
+    BeforeTargets="CollectPackageReferences;_GenerateRestoreProjectSpec;_GetRestoreProjectStyle"
+  >
+    <ItemGroup>
+      <PackageReference Update="@(PackageReference)">
+        <VersionOverride
+          Condition="'%(PackageReference.VersionOverride)' == '' and '%(PackageReference.Version)' != ''"
+          >%(PackageReference.Version)</VersionOverride>
+        <Version Condition="'%(PackageReference.Version)' != ''"></Version>
+      </PackageReference>
+    </ItemGroup>
+  </Target>
 </Project>

@@ -38,6 +38,7 @@ public sealed record UpdateVenueProfileCommand(
 ) : ICommand, IRequireFeature, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -59,7 +60,11 @@ public sealed record UpdateVenueProfileCommand(
 /// Delete a venue profile (soft delete). Blocked while it still owns any non-deleted
 /// <c>Facility</c> — deleting the parent silently would strand child aggregates.
 /// </summary>
-public sealed record DeleteVenueProfileCommand(string Id) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record DeleteVenueProfileCommand(string Id)
+    : ICommand,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";

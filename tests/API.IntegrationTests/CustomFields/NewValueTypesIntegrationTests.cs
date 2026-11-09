@@ -1,5 +1,6 @@
 using API.Controllers;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -16,13 +17,12 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
 using TestCommon.Authorization;
+using Xunit;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -95,9 +95,8 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
 {
     private const string EntityTypeKey = "party.person";
 
-    public NewValueTypesIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public NewValueTypesIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     // ==================================================================
     // Proofs 1 & 2: the three new scalar columns round-trip against a real database, on
@@ -118,8 +117,19 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var longValue = string.Concat(Enumerable.Repeat("0123456789", 1000));
         longValue.Length.Should().Be(10_000);
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "biography", "Biography", CustomFieldValueType.LongText);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["biography"] = longValue });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "biography",
+            "Biography",
+            CustomFieldValueType.LongText
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["biography"] = longValue }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -145,10 +155,22 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var instant = new DateTime(2026, 8, 18, 10, 30, 0, DateTimeKind.Utc);
         const string zoneId = "Africa/Cairo";
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "kickoff_at", "Kickoff At", CustomFieldValueType.DateTime);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "kickoff_at",
+            "Kickoff At",
+            CustomFieldValueType.DateTime
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId,
-            new Dictionary<string, object?> { ["kickoff_at"] = new DateTimeZoneInput(instant, zoneId) });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?>
+            {
+                ["kickoff_at"] = new DateTimeZoneInput(instant, zoneId),
+            }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -177,8 +199,19 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var submitted = new DateTime(2028, 2, 29, 0, 0, 0, DateTimeKind.Utc);
         var expectedDateOnly = new DateOnly(2028, 2, 29);
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "founded_on", "Founded On", CustomFieldValueType.Date);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["founded_on"] = submitted });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "founded_on",
+            "Founded On",
+            CustomFieldValueType.Date
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["founded_on"] = submitted }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -195,8 +228,16 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         // (incorrectly) rendered this column as text/varchar, this would report something
         // other than "date" even though the EF round-trip above could still coincidentally
         // pass for a value with no special characters.
-        var oldColumnType = await GetPostgresColumnTypeAsync("custom_field_values", "value_date_only", oldRow.Id);
-        var newColumnType = await GetPostgresColumnTypeAsync("entity_field_values", "value_date_only", newRow.Id);
+        var oldColumnType = await GetPostgresColumnTypeAsync(
+            "custom_field_values",
+            "value_date_only",
+            oldRow.Id
+        );
+        var newColumnType = await GetPostgresColumnTypeAsync(
+            "entity_field_values",
+            "value_date_only",
+            newRow.Id
+        );
         oldColumnType.Should().Be("date");
         newColumnType.Should().Be("date");
     }
@@ -217,25 +258,36 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         // order) -- the selection below is deliberately NOT that order, so a bug that read
         // FieldOption.SortOrder instead of selection order would be caught.
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "favorite_colors", "Favorite Colors", CustomFieldValueType.MultiSelect,
-            options: "Red\nGreen\nBlue\nYellow");
+            tenantId,
+            currentUser,
+            "favorite_colors",
+            "Favorite Colors",
+            CustomFieldValueType.MultiSelect,
+            options: "Red\nGreen\nBlue\nYellow"
+        );
         var selection = new List<string> { "Blue", "Red", "Yellow" };
 
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["favorite_colors"] = selection });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["favorite_colors"] = selection }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         await using var verifyContext = CreateCustomFieldsContext(null);
 
         // R2: exactly ONE parent EntityFieldValue row for this (owner, definition) --
         // multiplicity lives entirely in the child table, never in extra parent rows.
-        var parentRows = await verifyContext.EntityFieldValues.IgnoreQueryFilters()
+        var parentRows = await verifyContext
+            .EntityFieldValues.IgnoreQueryFilters()
             .Where(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId)
             .ToListAsync();
         parentRows.Should().ContainSingle();
         var parent = parentRows.Single();
 
-        var childRows = await verifyContext.EntityFieldValueOptions.IgnoreQueryFilters()
+        var childRows = await verifyContext
+            .EntityFieldValueOptions.IgnoreQueryFilters()
             .Where(o => o.EntityFieldValueId == parent.Id)
             .OrderBy(o => o.SortOrder)
             .ToListAsync();
@@ -262,12 +314,21 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "skills", "Skills", CustomFieldValueType.MultiSelect,
-            options: "Passing\nShooting\nDribbling");
+            tenantId,
+            currentUser,
+            "skills",
+            "Skills",
+            CustomFieldValueType.MultiSelect,
+            options: "Passing\nShooting\nDribbling"
+        );
         var selection = new List<string> { "Shooting", "Passing" };
 
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["skills"] = selection });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["skills"] = selection }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -291,13 +352,26 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "bio_too_long", "Bio", CustomFieldValueType.LongText);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "bio_too_long",
+            "Bio",
+            CustomFieldValueType.LongText
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         var tooLong = new string('B', 10_001);
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["bio_too_long"] = tooLong });
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["bio_too_long"] = tooLong }
+        );
 
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -311,13 +385,25 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "signed_on", "Signed On", CustomFieldValueType.Date);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "signed_on",
+            "Signed On",
+            CustomFieldValueType.Date
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         var request = new SaveCustomFieldValuesRequest(
-            new Dictionary<string, object?> { ["signed_on"] = "not-a-real-date" });
+            new Dictionary<string, object?> { ["signed_on"] = "not-a-real-date" }
+        );
 
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -331,7 +417,13 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "match_start", "Match Start", CustomFieldValueType.DateTime);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "match_start",
+            "Match Start",
+            CustomFieldValueType.DateTime
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         // Instant present, zone missing -- R7's "the zone is required once any piece is
@@ -340,10 +432,19 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var request = new SaveCustomFieldValuesRequest(
             new Dictionary<string, object?>
             {
-                ["match_start"] = new DateTimeZoneInput(new DateTime(2026, 9, 1, 18, 0, 0, DateTimeKind.Utc), null),
-            });
+                ["match_start"] = new DateTimeZoneInput(
+                    new DateTime(2026, 9, 1, 18, 0, 0, DateTimeKind.Utc),
+                    null
+                ),
+            }
+        );
 
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -357,17 +458,31 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "match_start_2", "Match Start", CustomFieldValueType.DateTime);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "match_start_2",
+            "Match Start",
+            CustomFieldValueType.DateTime
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         var request = new SaveCustomFieldValuesRequest(
             new Dictionary<string, object?>
             {
                 ["match_start_2"] = new DateTimeZoneInput(
-                    new DateTime(2026, 9, 1, 18, 0, 0, DateTimeKind.Utc), "Not/ARealZone"),
-            });
+                    new DateTime(2026, 9, 1, 18, 0, 0, DateTimeKind.Utc),
+                    "Not/ARealZone"
+                ),
+            }
+        );
 
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -386,14 +501,25 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         // itself fires (ErrorCodes.MaxLength), not an "invalid option" rejection.
         var allOptions = Enumerable.Range(1, 20).Select(i => $"Option{i}").ToList();
         await CreateFieldAsync(
-            tenantId, currentUser, "too_many_skills", "Skills", CustomFieldValueType.MultiSelect,
-            options: string.Join('\n', allOptions));
+            tenantId,
+            currentUser,
+            "too_many_skills",
+            "Skills",
+            CustomFieldValueType.MultiSelect,
+            options: string.Join('\n', allOptions)
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         var request = new SaveCustomFieldValuesRequest(
-            new Dictionary<string, object?> { ["too_many_skills"] = allOptions });
+            new Dictionary<string, object?> { ["too_many_skills"] = allOptions }
+        );
 
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -412,14 +538,25 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "kickoff_at_drift", "Kickoff At", CustomFieldValueType.DateTime);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "kickoff_at_drift",
+            "Kickoff At",
+            CustomFieldValueType.DateTime
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId,
+            tenantId,
+            currentUser,
+            ownerId,
             new Dictionary<string, object?>
             {
                 ["kickoff_at_drift"] = new DateTimeZoneInput(
-                    new DateTime(2026, 9, 1, 18, 0, 0, DateTimeKind.Utc), "Africa/Cairo"),
-            });
+                    new DateTime(2026, 9, 1, 18, 0, 0, DateTimeKind.Utc),
+                    "Africa/Cairo"
+                ),
+            }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         // Deliberately seed the drift: raw context manipulation, not through any handler --
@@ -428,7 +565,8 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         // and that no pre-Wave-3.1 check could ever see.
         await using (var driftContext = CreateCustomFieldsContext(null))
         {
-            var target = await driftContext.EntityFieldValues.IgnoreQueryFilters()
+            var target = await driftContext
+                .EntityFieldValues.IgnoreQueryFilters()
                 .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
             target.ValueTimeZoneId = "Europe/London";
             await driftContext.SaveChangesAsync();
@@ -438,7 +576,9 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var reconcileHandler = BuildReconcileHandler(reconcileContext);
 
         var report = await reconcileHandler.Handle(
-            new ReconcileEntityFieldValuesQuery(EntityTypeKey, tenantId), CancellationToken.None);
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey, tenantId),
+            CancellationToken.None
+        );
 
         report.IsSuccess.Should().BeTrue();
         report.Value.ScalarMismatches.Should().Be(1);
@@ -454,11 +594,22 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "positions", "Positions", CustomFieldValueType.MultiSelect,
-            options: "Striker\nMidfielder\nDefender");
+            tenantId,
+            currentUser,
+            "positions",
+            "Positions",
+            CustomFieldValueType.MultiSelect,
+            options: "Striker\nMidfielder\nDefender"
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId,
-            new Dictionary<string, object?> { ["positions"] = new List<string> { "Striker", "Midfielder" } });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?>
+            {
+                ["positions"] = new List<string> { "Striker", "Midfielder" },
+            }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var optionIdsByLabel = await GetFieldOptionIdsByLabelAsync(fieldId);
@@ -470,10 +621,15 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         // child-row label check can catch this.
         await using (var driftContext = CreateCustomFieldsContext(null))
         {
-            var parent = await driftContext.EntityFieldValues.IgnoreQueryFilters()
+            var parent = await driftContext
+                .EntityFieldValues.IgnoreQueryFilters()
                 .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
-            var midfielderRow = await driftContext.EntityFieldValueOptions.IgnoreQueryFilters()
-                .SingleAsync(o => o.EntityFieldValueId == parent.Id && o.FieldOptionId == optionIdsByLabel["Midfielder"]);
+            var midfielderRow = await driftContext
+                .EntityFieldValueOptions.IgnoreQueryFilters()
+                .SingleAsync(o =>
+                    o.EntityFieldValueId == parent.Id
+                    && o.FieldOptionId == optionIdsByLabel["Midfielder"]
+                );
             driftContext.EntityFieldValueOptions.Remove(midfielderRow);
             await driftContext.SaveChangesAsync();
         }
@@ -482,12 +638,16 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var reconcileHandler = BuildReconcileHandler(reconcileContext);
 
         var report = await reconcileHandler.Handle(
-            new ReconcileEntityFieldValuesQuery(EntityTypeKey, tenantId), CancellationToken.None);
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey, tenantId),
+            CancellationToken.None
+        );
 
         report.IsSuccess.Should().BeTrue();
         report.Value.MultiSelectChildLabelMismatches.Should().Be(1);
         report.Value.Verdict.Should().Be(DropReadinessVerdict.Blocked);
-        report.Value.BlockingReasons.Should().Contain(r => r.Contains("MultiSelect child-row label mismatch"));
+        report
+            .Value.BlockingReasons.Should()
+            .Contain(r => r.Contains("MultiSelect child-row label mismatch"));
     }
 
     [Fact]
@@ -498,11 +658,19 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "roles", "Roles", CustomFieldValueType.MultiSelect,
-            options: "Captain\nVice Captain");
+            tenantId,
+            currentUser,
+            "roles",
+            "Roles",
+            CustomFieldValueType.MultiSelect,
+            options: "Captain\nVice Captain"
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId,
-            new Dictionary<string, object?> { ["roles"] = new List<string> { "Captain" } });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["roles"] = new List<string> { "Captain" } }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         // Deliberately seed the drift: a child row's TenantId no longer mirrors its parent's
@@ -511,9 +679,11 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         // cross-tenant visibility bug, not merely stale data).
         await using (var driftContext = CreateCustomFieldsContext(null))
         {
-            var parent = await driftContext.EntityFieldValues.IgnoreQueryFilters()
+            var parent = await driftContext
+                .EntityFieldValues.IgnoreQueryFilters()
                 .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
-            var childRow = await driftContext.EntityFieldValueOptions.IgnoreQueryFilters()
+            var childRow = await driftContext
+                .EntityFieldValueOptions.IgnoreQueryFilters()
                 .SingleAsync(o => o.EntityFieldValueId == parent.Id);
             childRow.TenantId = Guid.NewGuid();
             await driftContext.SaveChangesAsync();
@@ -523,12 +693,16 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         var reconcileHandler = BuildReconcileHandler(reconcileContext);
 
         var report = await reconcileHandler.Handle(
-            new ReconcileEntityFieldValuesQuery(EntityTypeKey, tenantId), CancellationToken.None);
+            new ReconcileEntityFieldValuesQuery(EntityTypeKey, tenantId),
+            CancellationToken.None
+        );
 
         report.IsSuccess.Should().BeTrue();
         report.Value.MultiSelectChildTenantMismatches.Should().Be(1);
         report.Value.Verdict.Should().Be(DropReadinessVerdict.Blocked);
-        report.Value.BlockingReasons.Should().Contain(r => r.Contains("MultiSelect child-row tenant mismatch"));
+        report
+            .Value.BlockingReasons.Should()
+            .Contain(r => r.Contains("MultiSelect child-row tenant mismatch"));
     }
 
     // ------------------------------------------------------------------
@@ -542,15 +716,34 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     /// this directory's own CreateFieldAsync.
     /// </summary>
     private async Task<Guid> CreateFieldAsync(
-        Guid tenantId, ICurrentUser currentUser, string key, string labelEn,
-        CustomFieldValueType valueType, string? options = null, bool isRequired = false)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        string key,
+        string labelEn,
+        CustomFieldValueType valueType,
+        string? options = null,
+        bool isRequired = false
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildCreateHandler(context, currentUser);
 
         var result = await handler.Handle(
-            new CreateCustomFieldCommand(EntityTypeKey, key, labelEn, null, null, null, valueType, isRequired, options, 0, false),
-            CancellationToken.None);
+            new CreateCustomFieldCommand(
+                EntityTypeKey,
+                key,
+                labelEn,
+                null,
+                null,
+                null,
+                valueType,
+                isRequired,
+                options,
+                0,
+                false
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         return Guid.Parse(result.Value);
@@ -564,14 +757,19 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     /// inspect it (positive-path callers assert IsSuccess themselves, same as those files).
     /// </summary>
     private async Task<Result> SaveValuesAsync(
-        Guid tenantId, ICurrentUser currentUser, Guid ownerId, Dictionary<string, object?> values)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        Guid ownerId,
+        Dictionary<string, object?> values
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildSaveHandler(context, currentUser);
 
         return await handler.Handle(
             new SaveEntityCustomFieldValuesCommand(EntityTypeKey, ownerId.ToString(), values),
-            CancellationToken.None);
+            CancellationToken.None
+        );
     }
 
     /// <summary>
@@ -580,22 +778,32 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     /// SaveValuesAsync call wrote through, same fresh-context-read discipline as every other
     /// file in this directory.
     /// </summary>
-    private async Task<(CustomFieldValue Old, EntityFieldValue New)> GetRawPairAsync(Guid fieldId, Guid ownerId)
+    private async Task<(CustomFieldValue Old, EntityFieldValue New)> GetRawPairAsync(
+        Guid fieldId,
+        Guid ownerId
+    )
     {
         await using var context = CreateCustomFieldsContext(null);
-        var oldRow = await context.CustomFieldValues.IgnoreQueryFilters()
+        var oldRow = await context
+            .CustomFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.CustomFieldId == fieldId && v.OwnerEntityId == ownerId);
-        var newRow = await context.EntityFieldValues.IgnoreQueryFilters()
+        var newRow = await context
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
         return (oldRow, newRow);
     }
 
     /// <summary>FieldOption.Id keyed by LabelEn for the (single) FieldVersion this field was created with.</summary>
-    private async Task<IReadOnlyDictionary<string, Guid>> GetFieldOptionIdsByLabelAsync(Guid fieldId)
+    private async Task<IReadOnlyDictionary<string, Guid>> GetFieldOptionIdsByLabelAsync(
+        Guid fieldId
+    )
     {
         await using var context = CreateCustomFieldsContext(null);
-        var version = await context.FieldVersions.IgnoreQueryFilters().SingleAsync(v => v.FieldDefinitionId == fieldId);
-        var options = await context.FieldOptions.IgnoreQueryFilters()
+        var version = await context
+            .FieldVersions.IgnoreQueryFilters()
+            .SingleAsync(v => v.FieldDefinitionId == fieldId);
+        var options = await context
+            .FieldOptions.IgnoreQueryFilters()
             .Where(o => o.FieldVersionId == version.Id)
             .ToListAsync();
         return options.ToDictionary(o => o.LabelEn, o => o.Id);
@@ -627,7 +835,10 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     // type Proof 5 needs.
     // ------------------------------------------------------------------
 
-    private CustomFieldValuesController BuildCustomFieldValuesController(Guid tenantId, ICurrentUser currentUser)
+    private CustomFieldValuesController BuildCustomFieldValuesController(
+        Guid tenantId,
+        ICurrentUser currentUser
+    )
     {
         var sender = new RealHandlerSender(() => CreateCustomFieldsContext(tenantId), currentUser);
         return new CustomFieldValuesController(sender);
@@ -638,37 +849,48 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         private readonly Func<PostgreSqlCustomFieldsDbContext> _contextFactory;
         private readonly ICurrentUser _currentUser;
 
-        public RealHandlerSender(Func<PostgreSqlCustomFieldsDbContext> contextFactory, ICurrentUser currentUser)
+        public RealHandlerSender(
+            Func<PostgreSqlCustomFieldsDbContext> contextFactory,
+            ICurrentUser currentUser
+        )
         {
             _contextFactory = contextFactory;
             _currentUser = currentUser;
         }
 
-        public async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+        public async Task<TResponse> Send<TResponse>(
+            IRequest<TResponse> request,
+            CancellationToken cancellationToken
+        )
         {
             switch (request)
             {
                 case SaveEntityCustomFieldValuesCommand saveCommand:
-                    {
-                        await using var context = _contextFactory();
-                        var handler = BuildSaveHandler(context, _currentUser);
-                        var result = await handler.Handle(saveCommand, cancellationToken);
-                        return (TResponse)(object)result;
-                    }
+                {
+                    await using var context = _contextFactory();
+                    var handler = BuildSaveHandler(context, _currentUser);
+                    var result = await handler.Handle(saveCommand, cancellationToken);
+                    return (TResponse)(object)result;
+                }
                 default:
                     // This fixture is deliberately scoped to exactly the one command type
                     // Proof 5 needs (SaveValues) -- anything else reaching here is a
                     // test-authoring bug, not a runtime scenario this file exercises.
                     throw new NotSupportedException(
-                        $"{nameof(RealHandlerSender)} (test fixture) does not wire up {request.GetType().Name}.");
+                        $"{nameof(RealHandlerSender)} (test fixture) does not wire up {request.GetType().Name}."
+                    );
             }
         }
 
         public Task Send(IRequest request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException($"{nameof(RealHandlerSender)} (test fixture) is not used for this overload.");
+            throw new NotSupportedException(
+                $"{nameof(RealHandlerSender)} (test fixture) is not used for this overload."
+            );
 
         public Task<object?> Send(object request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException($"{nameof(RealHandlerSender)} (test fixture) is not used for this overload.");
+            throw new NotSupportedException(
+                $"{nameof(RealHandlerSender)} (test fixture) is not used for this overload."
+            );
     }
 
     // ------------------------------------------------------------------
@@ -679,7 +901,9 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     // ------------------------------------------------------------------
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
@@ -696,11 +920,14 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
             registry,
             new FieldGroupRepository(context),
             new FakeFieldRestrictionQuery(),
-            new NonScopeIntegrationTestPolicy(currentUser));
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new SaveEntityCustomFieldValuesCommandHandler(
             new CustomFieldRepository(context),
@@ -717,13 +944,21 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new FieldVisibilityEvaluator());
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new FieldVisibilityEvaluator()
+        );
     }
 
-    private static ReconcileEntityFieldValuesQueryHandler BuildReconcileHandler(PostgreSqlCustomFieldsDbContext context)
+    private static ReconcileEntityFieldValuesQueryHandler BuildReconcileHandler(
+        PostgreSqlCustomFieldsDbContext context
+    )
     {
         return new ReconcileEntityFieldValuesQueryHandler(
             new CustomFieldValueRepository(context),
@@ -738,7 +973,8 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
             // reconciliation report rather than the gate. The gate itself is covered by
             // Authorization/CustomFieldsSuperAdminGateTests.
             PlatformMaintenanceUser(null),
-            new PassthroughLocalizer());
+            new PassthroughLocalizer()
+        );
     }
 
     /// <summary>
@@ -749,17 +985,19 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-            new LongTextValueTypeHandler(localizer),
-            new DateTimeValueTypeHandler(localizer),
-            new MultiSelectValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+                new LongTextValueTypeHandler(localizer),
+                new DateTimeValueTypeHandler(localizer),
+                new MultiSelectValueTypeHandler(localizer),
+            }
+        );
     }
 
     /// <summary>
@@ -768,7 +1006,8 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     /// CreateCustomFieldCommandHandler needs nothing (IsGlobal is false in every command here).
     /// </summary>
     private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("new-value-types-integration-test")
             .ForTenant(tenantId)
             .WithPermissions("party-people.update");
@@ -779,7 +1018,8 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     /// the only thing in this file that requires the role.
     /// </summary>
     private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
-        FakeCurrentUser.SuperAdmin()
+        FakeCurrentUser
+            .SuperAdmin()
             .WithUsername("new-value-types-integration-test")
             .ForTenant(tenantId);
 
@@ -791,8 +1031,13 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            ValuesEditor(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            ValuesEditor(tenantId)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -805,15 +1050,25 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 
@@ -822,12 +1077,18 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     private sealed class FakeIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString();
+
         public Guid Decrypt(string encryptedId) => Guid.Parse(encryptedId);
-        public Guid? TryDecrypt(string encryptedId) => Guid.TryParse(encryptedId, out var id) ? id : null;
+
+        public Guid? TryDecrypt(string encryptedId) =>
+            Guid.TryParse(encryptedId, out var id) ? id : null;
 
         public string EncryptInt(int id) => id.ToString();
+
         public int DecryptInt(string encryptedId) => int.Parse(encryptedId);
+
         public string EncryptString(string plainText) => plainText;
+
         public string DecryptString(string encryptedText) => encryptedText;
     }
 
@@ -835,12 +1096,22 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     /// directory's other files' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson =
-            new(EntityTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        private static readonly EntityTypeItem PartyPerson = new(
+            EntityTypeKey,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
 
         public void Register(
-            string key, string owningModule, string displayNameEn, string displayNameAr,
-            string permissionResource, bool hasFrontendScreen = true)
+            string key,
+            string owningModule,
+            string displayNameEn,
+            string displayNameAr,
+            string permissionResource,
+            bool hasFrontendScreen = true
+        )
         {
             // No-op: this fake's one entry is fixed at construction; nothing under test
             // calls Register.
@@ -861,19 +1132,26 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         // construct a command with IsRequired: true -- those must keep succeeding,
         // which "nothing is restricted anywhere" is the correct default for.
         public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
-            string permissionResource, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+            string permissionResource,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- matches this directory's own
     /// convention for this exact fake (GetLimitAsync returning -1).</summary>
     private sealed class FakeFeatureChecker : IFeatureChecker
     {
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);
@@ -887,11 +1165,18 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
         // is never the reason a value-type test fails.
         public bool CanAnswerFor(string entityTypeKey) => true;
 
-        public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult(true);
+        public Task<bool> ExistsAsync(
+            string entityTypeKey,
+            Guid entityId,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult(true);
 
         public Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-            string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
+            string entityTypeKey,
+            IReadOnlyCollection<Guid> entityIds,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
     }
 }

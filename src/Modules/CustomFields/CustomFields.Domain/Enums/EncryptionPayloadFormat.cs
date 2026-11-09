@@ -12,5 +12,5 @@ public enum EncryptionPayloadFormat
     LegacyV1Text = 1,
 
     /// <summary>Modern self-describing binary magic frame v2 (0x02 || KeyId || TenantVer || Nonce || Tag || Ciphertext).</summary>
-    EnvelopeV2Binary = 2
+    EnvelopeV2Binary = 2,
 }

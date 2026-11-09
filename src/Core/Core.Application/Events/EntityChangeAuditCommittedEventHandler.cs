@@ -18,10 +18,12 @@ public sealed class EntityChangeAuditCommittedEventHandler(IAuditService auditSe
     /// <returns>A task that completes when the central audit write succeeds or its duplicate is confirmed.</returns>
     public Task Handle(
         DomainEventNotification<EntityChangeAuditCommittedEvent> notification,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return auditService.WriteCommittedEntityChangeAsync(
             notification.Event.AuditLog,
-            cancellationToken);
+            cancellationToken
+        );
     }
 }

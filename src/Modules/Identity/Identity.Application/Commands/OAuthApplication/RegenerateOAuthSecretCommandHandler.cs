@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using OpenIddict.Abstractions;

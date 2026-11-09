@@ -1,17 +1,20 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
-using Core.Application.Idempotency;
 
 namespace Integrations.Application.Commands;
 
 /// <summary>
 /// Represents the RevokeApiKeyCommand type.
 /// </summary>
-public record RevokeApiKeyCommand(Guid TenantId, string KeyId) : ICommand, IRequireFeature, IIdempotentCommand
+public record RevokeApiKeyCommand(Guid TenantId, string KeyId)
+    : ICommand,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
@@ -26,7 +29,11 @@ public sealed class RevokeApiKeyCommandHandler : IRequestHandler<RevokeApiKeyCom
     private readonly IIntegrationsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
 
-    public RevokeApiKeyCommandHandler(IRepository<ApiKey, Guid> repository, IIntegrationsUnitOfWork unitOfWork, IIdEncryptionService idEncryption)
+    public RevokeApiKeyCommandHandler(
+        IRepository<ApiKey, Guid> repository,
+        IIntegrationsUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption
+    )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;

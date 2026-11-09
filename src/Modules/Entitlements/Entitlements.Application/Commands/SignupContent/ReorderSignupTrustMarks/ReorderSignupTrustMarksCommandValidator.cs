@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.SignupContent.ReorderSignupTrustMark
 /// <summary>
 /// Validator for ReorderSignupTrustMarksCommand.
 /// </summary>
-public sealed class ReorderSignupTrustMarksCommandValidator : AbstractValidator<ReorderSignupTrustMarksCommand>
+public sealed class ReorderSignupTrustMarksCommandValidator
+    : AbstractValidator<ReorderSignupTrustMarksCommand>
 {
     public ReorderSignupTrustMarksCommandValidator()
     {

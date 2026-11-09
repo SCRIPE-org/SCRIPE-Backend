@@ -7,6 +7,4 @@ namespace Core.Application.Idempotency;
 /// Commands implementing this interface MUST NOT have their response snapshots stored or replayed
 /// from a durable or cache receipt store (<see cref="IIdempotentCommand.IsResponseCacheable"/> MUST evaluate to false).
 /// </summary>
-public interface IContainsSecretsInResponse
-{
-}
+public interface IContainsSecretsInResponse { }

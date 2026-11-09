@@ -63,7 +63,10 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
         RegexOptions.Compiled
     );
 
-    private static readonly Regex CatalogEntry = new(@"new\(\s*(?:Key:\s*)?""([^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex CatalogEntry = new(
+        @"new\(\s*(?:Key:\s*)?""([^""]+)""",
+        RegexOptions.Compiled
+    );
 
     private static readonly Regex ProviderClassDeclaration = new(
         @"class\s+\w+\s*:\s*[^{]*\bIModuleFeatureProvider\b",
@@ -73,9 +76,11 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null
+        while (
+            dir is not null
             && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
-            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx")))
+            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
+        )
         {
             dir = dir.Parent;
         }
@@ -178,7 +183,10 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
         }
 
         var declaredKeys = AllDeclaredKeysRepoWide.Value;
-        var missing = enforcedKeys.Keys.Where(k => !declaredKeys.Contains(k)).OrderBy(k => k).ToList();
+        var missing = enforcedKeys
+            .Keys.Where(k => !declaredKeys.Contains(k))
+            .OrderBy(k => k)
+            .ToList();
 
         missing
             .Should()
@@ -187,11 +195,19 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
                     + "IsEnabledAsync/IRequireFeature) must be declared in SOME module's "
                     + "IModuleFeatureProvider catalog — otherwise FeatureChecker silently falls "
                     + "back to -1 (unlimited) for every tenant on every edition. Missing: "
-                    + string.Join(", ", missing.Select(k => $"{k} (first seen at {enforcedKeys[k]})"))
+                    + string.Join(
+                        ", ",
+                        missing.Select(k => $"{k} (first seen at {enforcedKeys[k]})")
+                    )
             );
     }
 
-    private static void CollectKeys(string text, Regex regex, string file, Dictionary<string, string> sink)
+    private static void CollectKeys(
+        string text,
+        Regex regex,
+        string file,
+        Dictionary<string, string> sink
+    )
     {
         foreach (Match m in regex.Matches(text))
         {

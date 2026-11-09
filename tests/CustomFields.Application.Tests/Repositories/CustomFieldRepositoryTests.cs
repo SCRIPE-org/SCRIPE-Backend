@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.Repositories;
 
@@ -65,7 +65,9 @@ public class CustomFieldRepositoryTests
         await repo.AddAsync(field);
         await context.SaveChangesAsync();
 
-        (await repo.KeyExistsAsync("party.person", "shirt_size", excludeId: field.Id)).Should().BeFalse();
+        (await repo.KeyExistsAsync("party.person", "shirt_size", excludeId: field.Id))
+            .Should()
+            .BeFalse();
         (await repo.KeyExistsAsync("party.person", "shirt_size")).Should().BeTrue();
     }
 }

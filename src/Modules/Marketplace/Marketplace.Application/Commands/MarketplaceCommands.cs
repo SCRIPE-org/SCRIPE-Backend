@@ -1,7 +1,7 @@
-﻿using Core.Application.Caching;
-using Core.Application.Abstractions;
-using Marketplace.Application.DTOs;
+﻿using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Marketplace.Application.DTOs;
 
 namespace Marketplace.Application.Commands;
 
@@ -149,7 +149,9 @@ public sealed record UnpublishAppListingCommand(Guid Id) : ICommand<bool>, IIdem
 /// <summary>
 /// Represents the FeatureAppListingCommand type.
 /// </summary>
-public sealed record FeatureAppListingCommand(Guid Id, bool IsFeatured) : ICommand<bool>, IIdempotentCommand
+public sealed record FeatureAppListingCommand(Guid Id, bool IsFeatured)
+    : ICommand<bool>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -272,7 +274,9 @@ public sealed record SubmitAppForReviewCommand(
 /// <summary>
 /// Represents the ApproveSubmissionCommand type.
 /// </summary>
-public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>, IIdempotentCommand
+public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback)
+    : ICommand<bool>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -281,7 +285,9 @@ public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback
 /// <summary>
 /// Represents the RejectSubmissionCommand type.
 /// </summary>
-public sealed record RejectSubmissionCommand(Guid SubmissionId, string Feedback) : ICommand<bool>, IIdempotentCommand
+public sealed record RejectSubmissionCommand(Guid SubmissionId, string Feedback)
+    : ICommand<bool>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -290,7 +296,9 @@ public sealed record RejectSubmissionCommand(Guid SubmissionId, string Feedback)
 /// <summary>
 /// Represents the RequestRevisionsCommand type.
 /// </summary>
-public sealed record RequestRevisionsCommand(Guid SubmissionId, string Feedback) : ICommand<bool>, IIdempotentCommand
+public sealed record RequestRevisionsCommand(Guid SubmissionId, string Feedback)
+    : ICommand<bool>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -353,10 +361,10 @@ public sealed record DeleteAppReviewCommand(Guid Id) : ICommand<bool>, IIdempote
 /// <summary>
 /// Represents the PurchaseAppCommand type.
 /// </summary>
-public sealed record PurchaseAppCommand(
-    Guid AppListingId,
-    Guid TenantId
-) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
+public sealed record PurchaseAppCommand(Guid AppListingId, Guid TenantId)
+    : ICommand<Guid>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Marketplace.Enabled";

@@ -54,8 +54,7 @@ public class IdentityProviderRepository
         CancellationToken ct = default
     )
     {
-        return await GetEnabledProvidersAsync(
-            ip => ip.EnabledForAdmins, tenantId, mode, ct);
+        return await GetEnabledProvidersAsync(ip => ip.EnabledForAdmins, tenantId, mode, ct);
     }
 
     public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForUsersAsync(
@@ -64,8 +63,7 @@ public class IdentityProviderRepository
         CancellationToken ct = default
     )
     {
-        return await GetEnabledProvidersAsync(
-            ip => ip.EnabledForUsers, tenantId, mode, ct);
+        return await GetEnabledProvidersAsync(ip => ip.EnabledForUsers, tenantId, mode, ct);
     }
 
     /// <summary>
@@ -77,23 +75,23 @@ public class IdentityProviderRepository
         System.Linq.Expressions.Expression<Func<IdentityProvider, bool>> enabledFilter,
         Guid? tenantId,
         string mode,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // If no tenant context, always return only global providers
         if (tenantId == null || mode.Equals("inherit", StringComparison.OrdinalIgnoreCase))
         {
             var all = await AsNoTracking()
                 .Where(enabledFilter)
-                .Where(ip => ip.IsActive
-                    && (ip.TenantId == null || ip.TenantId == tenantId))
+                .Where(ip => ip.IsActive && (ip.TenantId == null || ip.TenantId == tenantId))
                 .ToListAsync(ct);
 
             // Shadow: group by slug, prefer tenant-specific over global
-            var resolved = all
-                .GroupBy(ip => ip.Slug.ToLowerInvariant())
+            var resolved = all.GroupBy(ip => ip.Slug.ToLowerInvariant())
                 .Select(g =>
                     g.FirstOrDefault(ip => ip.TenantId == tenantId)
-                    ?? g.First(ip => ip.TenantId == null))
+                    ?? g.First(ip => ip.TenantId == null)
+                )
                 .OrderBy(ip => ip.DisplayOrder)
                 .ThenBy(ip => ip.Name)
                 .ToList();

@@ -1,12 +1,11 @@
-
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Tests.Behaviors;
 
@@ -41,7 +40,10 @@ public sealed class DomainExceptionHandlerTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAstraFlowMediator(typeof(DomainExceptionHandlerTests));
-        services.AddScoped(typeof(IRequestExceptionHandler<,,>), typeof(DomainExceptionHandler<,,>));
+        services.AddScoped(
+            typeof(IRequestExceptionHandler<,,>),
+            typeof(DomainExceptionHandler<,,>)
+        );
         return services.BuildServiceProvider();
     }
 
@@ -79,7 +81,9 @@ public sealed class DomainExceptionHandlerTests
         await using var provider = BuildProvider();
         var sender = provider.GetRequiredService<ISender>();
 
-        var result = await sender.Send(new ThrowingValueCommand(nameof(DbUpdateConcurrencyException)));
+        var result = await sender.Send(
+            new ThrowingValueCommand(nameof(DbUpdateConcurrencyException))
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Conflict);
@@ -92,7 +96,9 @@ public sealed class DomainExceptionHandlerTests
         await using var provider = BuildProvider();
         var sender = provider.GetRequiredService<ISender>();
 
-        var result = await sender.Send(new ThrowingValueCommand(nameof(UnauthorizedAccessException)));
+        var result = await sender.Send(
+            new ThrowingValueCommand(nameof(UnauthorizedAccessException))
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -174,7 +180,10 @@ public sealed class DomainExceptionHandlerTests
     public sealed class ThrowingValueCommandHandler
         : IRequestHandler<ThrowingValueCommand, Result<string>>
     {
-        public async Task<Result<string>> Handle(ThrowingValueCommand request, CancellationToken cancellationToken)
+        public async Task<Result<string>> Handle(
+            ThrowingValueCommand request,
+            CancellationToken cancellationToken
+        )
         {
             await Task.Yield();
             throw ExceptionFactory.Create(request.ExceptionName);
@@ -183,10 +192,12 @@ public sealed class DomainExceptionHandlerTests
 
     public sealed record ThrowingVoidCommand(string ExceptionName) : ICommand;
 
-    public sealed class ThrowingVoidCommandHandler
-        : IRequestHandler<ThrowingVoidCommand, Result>
+    public sealed class ThrowingVoidCommandHandler : IRequestHandler<ThrowingVoidCommand, Result>
     {
-        public async Task<Result> Handle(ThrowingVoidCommand request, CancellationToken cancellationToken)
+        public async Task<Result> Handle(
+            ThrowingVoidCommand request,
+            CancellationToken cancellationToken
+        )
         {
             await Task.Yield();
             throw ExceptionFactory.Create(request.ExceptionName);
@@ -198,7 +209,10 @@ public sealed class DomainExceptionHandlerTests
     public sealed class ThrowingResultQueryHandler
         : IRequestHandler<ThrowingResultQuery, Result<string>>
     {
-        public async Task<Result<string>> Handle(ThrowingResultQuery request, CancellationToken cancellationToken)
+        public async Task<Result<string>> Handle(
+            ThrowingResultQuery request,
+            CancellationToken cancellationToken
+        )
         {
             await Task.Yield();
             throw ExceptionFactory.Create(request.ExceptionName);
@@ -207,10 +221,12 @@ public sealed class DomainExceptionHandlerTests
 
     public sealed record ThrowingRawQuery : IQuery<string>;
 
-    public sealed class ThrowingRawQueryHandler
-        : IRequestHandler<ThrowingRawQuery, string>
+    public sealed class ThrowingRawQueryHandler : IRequestHandler<ThrowingRawQuery, string>
     {
-        public async Task<string> Handle(ThrowingRawQuery request, CancellationToken cancellationToken)
+        public async Task<string> Handle(
+            ThrowingRawQuery request,
+            CancellationToken cancellationToken
+        )
         {
             await Task.Yield();
             throw new KeyNotFoundException("raw query lookup miss");
@@ -219,15 +235,20 @@ public sealed class DomainExceptionHandlerTests
 
     private static class ExceptionFactory
     {
-        public static Exception Create(string name) => name switch
-        {
-            nameof(KeyNotFoundException) => new KeyNotFoundException("missing entity"),
-            nameof(UnauthorizedAccessException) => new UnauthorizedAccessException("not allowed"),
-            nameof(ArgumentException) => new ArgumentException("bad argument"),
-            nameof(InvalidOperationException) => new InvalidOperationException("bad state"),
-            nameof(DbUpdateConcurrencyException) => new DbUpdateConcurrencyException("concurrent update"),
-            nameof(NotSupportedException) => new NotSupportedException("unmapped"),
-            _ => throw new ArgumentOutOfRangeException(nameof(name)),
-        };
+        public static Exception Create(string name) =>
+            name switch
+            {
+                nameof(KeyNotFoundException) => new KeyNotFoundException("missing entity"),
+                nameof(UnauthorizedAccessException) => new UnauthorizedAccessException(
+                    "not allowed"
+                ),
+                nameof(ArgumentException) => new ArgumentException("bad argument"),
+                nameof(InvalidOperationException) => new InvalidOperationException("bad state"),
+                nameof(DbUpdateConcurrencyException) => new DbUpdateConcurrencyException(
+                    "concurrent update"
+                ),
+                nameof(NotSupportedException) => new NotSupportedException("unmapped"),
+                _ => throw new ArgumentOutOfRangeException(nameof(name)),
+            };
     }
 }

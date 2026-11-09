@@ -20,9 +20,15 @@ public sealed record ConfigureResourceRentalPriceCommand(
     int? MaxDurationMinutes,
     int? IncrementMinutes,
     string? TaxCategoryId,
-    string IdempotencyKey = "")
-    : ICommand<ResourceRentalPriceConfigurationResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand{
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    string IdempotencyKey = ""
+)
+    : ICommand<ResourceRentalPriceConfigurationResponse>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
+{
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CatalogPricing.Enabled";
     public string[] CachePrefixesToInvalidate => ["CatalogPricing:", "PriceQuotes:"];
 }

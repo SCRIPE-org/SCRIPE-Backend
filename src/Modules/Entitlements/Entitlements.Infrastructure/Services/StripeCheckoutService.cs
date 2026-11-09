@@ -19,7 +19,8 @@ public class StripeCheckoutService : IStripeCheckoutService
 
     public StripeCheckoutService(
         IOptions<StripeSettings> settings,
-        IOptions<BrandingSettings> branding)
+        IOptions<BrandingSettings> branding
+    )
     {
         _settings = settings.Value;
         _branding = branding.Value;
@@ -35,7 +36,8 @@ public class StripeCheckoutService : IStripeCheckoutService
         string successUrl,
         string cancelUrl,
         string pendingSessionId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!string.IsNullOrWhiteSpace(_settings.SecretKey))
         {
@@ -44,11 +46,15 @@ public class StripeCheckoutService : IStripeCheckoutService
 
         if (string.IsNullOrWhiteSpace(StripeConfiguration.ApiKey))
             throw new InvalidOperationException(
-                "Stripe:SecretKey is not configured. Add it to appsettings.json under Stripe:SecretKey.");
+                "Stripe:SecretKey is not configured. Add it to appsettings.json under Stripe:SecretKey."
+            );
 
         var normalizedCurrency = currency.Trim().ToLowerInvariant();
         var normalizedBillingCycle = billingCycle.Trim();
-        var isLifetime = normalizedBillingCycle.Equals("Lifetime", StringComparison.OrdinalIgnoreCase);
+        var isLifetime = normalizedBillingCycle.Equals(
+            "Lifetime",
+            StringComparison.OrdinalIgnoreCase
+        );
         var interval = normalizedBillingCycle.Equals("Yearly", StringComparison.OrdinalIgnoreCase)
             ? "year"
             : "month";
@@ -83,10 +89,7 @@ public class StripeCheckoutService : IStripeCheckoutService
                         UnitAmount = CurrencyHelper.ToSmallestUnit(amount, normalizedCurrency),
                         Recurring = isLifetime
                             ? null
-                            : new SessionLineItemPriceDataRecurringOptions
-                            {
-                                Interval = interval,
-                            },
+                            : new SessionLineItemPriceDataRecurringOptions { Interval = interval },
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
                             Name = $"SCRIPE {normalizedBillingCycle} Plan",
@@ -100,15 +103,9 @@ public class StripeCheckoutService : IStripeCheckoutService
             Metadata = metadata,
             SubscriptionData = isLifetime
                 ? null
-                : new SessionSubscriptionDataOptions
-                {
-                    Metadata = metadata,
-                },
+                : new SessionSubscriptionDataOptions { Metadata = metadata },
             InvoiceCreation = isLifetime
-                ? new SessionInvoiceCreationOptions
-                {
-                    Enabled = true,
-                }
+                ? new SessionInvoiceCreationOptions { Enabled = true }
                 : null,
         };
 

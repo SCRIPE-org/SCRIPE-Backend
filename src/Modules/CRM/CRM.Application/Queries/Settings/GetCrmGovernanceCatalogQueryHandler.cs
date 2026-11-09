@@ -1,7 +1,7 @@
-using CRM.Application.Common;
-using CRM.Application.DTOs.Catalogs;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using CRM.Application.Common;
+using CRM.Application.DTOs.Catalogs;
 
 namespace CRM.Application.Queries.Settings;
 

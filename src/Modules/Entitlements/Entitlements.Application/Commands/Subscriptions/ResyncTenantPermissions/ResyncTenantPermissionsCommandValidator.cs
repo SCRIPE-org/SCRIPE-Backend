@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Subscriptions.ResyncTenantPermission
 /// <summary>
 /// Validator for ResyncTenantPermissionsCommand.
 /// </summary>
-public sealed class ResyncTenantPermissionsCommandValidator : AbstractValidator<ResyncTenantPermissionsCommand>
+public sealed class ResyncTenantPermissionsCommandValidator
+    : AbstractValidator<ResyncTenantPermissionsCommand>
 {
     public ResyncTenantPermissionsCommandValidator()
     {

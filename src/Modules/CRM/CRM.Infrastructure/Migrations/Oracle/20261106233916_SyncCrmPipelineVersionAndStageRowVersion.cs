@@ -14,7 +14,8 @@ namespace CRM.Infrastructure.Migrations.Oracle
                 name: "transitions_json",
                 schema: "crm",
                 table: "crm_pipelines",
-                newName: "TRANSITIONS_JSON");
+                newName: "TRANSITIONS_JSON"
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "PROPERTIES_JSON",
@@ -25,7 +26,8 @@ namespace CRM.Infrastructure.Migrations.Oracle
                 oldClrType: typeof(string),
                 oldType: "VARCHAR2(4000)",
                 oldMaxLength: 4000,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AddColumn<int>(
                 name: "VERSION",
@@ -33,7 +35,8 @@ namespace CRM.Infrastructure.Migrations.Oracle
                 table: "crm_pipelines",
                 type: "NUMBER(10)",
                 nullable: false,
-                defaultValue: 1);
+                defaultValue: 1
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "ROW_VERSION",
@@ -41,27 +44,27 @@ namespace CRM.Infrastructure.Migrations.Oracle
                 table: "crm_pipeline_stages",
                 type: "RAW(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "VERSION",
-                schema: "crm",
-                table: "crm_pipelines");
+            migrationBuilder.DropColumn(name: "VERSION", schema: "crm", table: "crm_pipelines");
 
             migrationBuilder.DropColumn(
                 name: "ROW_VERSION",
                 schema: "crm",
-                table: "crm_pipeline_stages");
+                table: "crm_pipeline_stages"
+            );
 
             migrationBuilder.RenameColumn(
                 name: "TRANSITIONS_JSON",
                 schema: "crm",
                 table: "crm_pipelines",
-                newName: "transitions_json");
+                newName: "transitions_json"
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "PROPERTIES_JSON",
@@ -72,7 +75,8 @@ namespace CRM.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "CLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
         }
     }
 }

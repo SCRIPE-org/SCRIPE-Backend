@@ -16,23 +16,34 @@ public sealed class CrmIdempotencyReceiptPurger : IIdempotencyReceiptPurger
 
     public string ModuleName => "CRM";
 
-    public CrmIdempotencyReceiptPurger(CRMDbContext dbContext, ILogger<CrmIdempotencyReceiptPurger> logger)
+    public CrmIdempotencyReceiptPurger(
+        CRMDbContext dbContext,
+        ILogger<CrmIdempotencyReceiptPurger> logger
+    )
     {
         _dbContext = dbContext;
         _logger = logger;
     }
 
-    public async Task<int> PurgeExpiredReceiptsAsync(DateTime cutoffUtc, CancellationToken ct = default)
+    public async Task<int> PurgeExpiredReceiptsAsync(
+        DateTime cutoffUtc,
+        CancellationToken ct = default
+    )
     {
-        var expired = await _dbContext.IdempotencyReceipts
-            .Where(r => r.CreatedAt < cutoffUtc || r.ExpiresAtUtc < cutoffUtc)
+        var expired = await _dbContext
+            .IdempotencyReceipts.Where(r => r.CreatedAt < cutoffUtc || r.ExpiresAtUtc < cutoffUtc)
             .ToListAsync(ct);
 
-        if (expired.Count == 0) return 0;
+        if (expired.Count == 0)
+            return 0;
 
         _dbContext.IdempotencyReceipts.RemoveRange(expired);
         var rows = await _dbContext.SaveChangesAsync(ct);
-        _logger.LogInformation("[CRM] Purged {Count} expired idempotency receipts older than {CutoffUtc}.", rows, cutoffUtc);
+        _logger.LogInformation(
+            "[CRM] Purged {Count} expired idempotency receipts older than {CutoffUtc}.",
+            rows,
+            cutoffUtc
+        );
         return rows;
     }
 }

@@ -30,7 +30,11 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
             .FirstOrDefaultAsync(u => u.Username == identifier || u.Email == identifier, ct);
     }
 
-    public async Task<User?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default)
+    public async Task<User?> GetByEmailAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
         // IgnoreQueryFilters: called from unauthenticated flows (password reset, SSO callback)
         // where the ambient tenant filter would otherwise silently exclude every tenant-scoped
@@ -134,7 +138,8 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
         string? search,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct = default,
-        IReadOnlyList<string>? emailSearchAliases = null)
+        IReadOnlyList<string>? emailSearchAliases = null
+    )
     {
         // Users are tenant-owned and cannot appear in the platform-owned (null-tenant) scope.
         // For a tenant lookup, the registry's exact hierarchy set replaces the narrower ambient
@@ -174,7 +179,8 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
     public async Task<User?> GetLookupByIdAsync(
         Guid userId,
         IReadOnlyList<Guid>? accessibleTenantIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (accessibleTenantIds is null || accessibleTenantIds.Count == 0)
         {

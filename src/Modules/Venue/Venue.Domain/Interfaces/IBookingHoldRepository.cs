@@ -22,7 +22,9 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     /// the ambient filter.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetDistinctTenantIdsWithExpiredActiveHoldsAsync(
-        DateTime nowUtc, CancellationToken ct = default);
+        DateTime nowUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every <see cref="BookingHoldStatus.Active"/> hold for <paramref name="tenantId"/> whose
@@ -32,7 +34,10 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     /// the per-tenant loop the job drives this with.
     /// </summary>
     Task<IReadOnlyList<Entity>> GetExpiredActiveHoldsForTenantAsync(
-        Guid tenantId, DateTime nowUtc, CancellationToken ct = default);
+        Guid tenantId,
+        DateTime nowUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// The D-24 CAS transition for hold expiry:
@@ -59,7 +64,11 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
     /// the capacity of a live confirmed booking.
     /// </summary>
     Task<int> TryConvertAsync(
-        Guid tenantId, Guid holdId, DateTime nowUtc, CancellationToken ct = default);
+        Guid tenantId,
+        Guid holdId,
+        DateTime nowUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>T13's Active -> Released CAS. The hold is the interlock with the expiry job for a
     /// Held reservation cancellation; a losing caller must abandon its whole transaction.</summary>
@@ -96,7 +105,10 @@ public interface IBookingHoldRepository : IRepository<Entity, Guid>
 
     /// <summary>Paged bookingHolds, optionally scoped to one reservation (the natural filter — a BookingHold references its owning Reservation by id and has no ResourceId of its own).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? reservationId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
+        int page,
+        int pageSize,
+        Guid? reservationId = null,
+        IReadOnlyCollection<Guid>? allowedResourceIds = null,
+        CancellationToken ct = default
+    );
 }
-
-

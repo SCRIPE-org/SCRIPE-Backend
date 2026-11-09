@@ -1,5 +1,3 @@
-using CRM.Application.Common;
-using CRM.Application.Mapping;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -8,7 +6,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -18,7 +18,8 @@ namespace CRM.Application.Commands.Leads;
 /// <summary>
 /// Handles <see cref="QualifyLeadCommand"/> to qualify, disqualify, or revert a lead with idempotency support.
 /// </summary>
-public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadCommand, Result<CrmLeadDto>>
+public sealed class QualifyLeadCommandHandler
+    : IRequestHandler<QualifyLeadCommand, Result<CrmLeadDto>>
 {
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
@@ -39,7 +40,8 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
         ICrmOpportunityRepository? opportunityRepository = null,
-        ICrmPipelineRepository? pipelineRepository = null)
+        ICrmPipelineRepository? pipelineRepository = null
+    )
     {
         _leadRepository = leadRepository;
         _unitOfWork = unitOfWork;
@@ -57,13 +59,19 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
@@ -82,10 +90,15 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
         var idempotencyKey = request.IdempotencyKey.Trim();
         if (idempotencyKey.Length < 8 || idempotencyKey.Length > 128)
         {
-            return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
+            return Error.Validation(
+                "CRM_IDEMPOTENCY_KEY_INVALID",
+                "Idempotency key must be between 8 and 128 characters."
+            );
         }
 
-        var idempotencyKeyHash = CRM.Application.Common.CrmIdempotencyHelper.ComputeSha256(idempotencyKey);
+        var idempotencyKeyHash = CRM.Application.Common.CrmIdempotencyHelper.ComputeSha256(
+            idempotencyKey
+        );
         var payloadHash = ComputePayloadHash(request);
 
         // Check for existing idempotency receipt
@@ -93,16 +106,31 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             tenantId.Value,
             "crm.leads.qualify",
             idempotencyKeyHash,
-            ct);
+            ct
+        );
 
         if (existingReceipt != null)
         {
-            if (!CRM.Application.Common.CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
+            if (
+                !CRM.Application.Common.CrmIdempotencyHelper.HashesMatch(
+                    existingReceipt.PayloadHash,
+                    payloadHash
+                )
+            )
             {
-                return Error.Conflict("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH", "An idempotency key collision with mismatched payload was detected.");
+                return Error.Conflict(
+                    "CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                    "An idempotency key collision with mismatched payload was detected."
+                );
             }
 
-            return await BuildReplayResponseAsync(existingReceipt, leadId, tenantId.Value, callerUserId.Value, ct);
+            return await BuildReplayResponseAsync(
+                existingReceipt,
+                leadId,
+                tenantId.Value,
+                callerUserId.Value,
+                ct
+            );
         }
 
         var lead = await _leadRepository.GetByIdWithTrackingAsync(leadId, ct);
@@ -118,7 +146,8 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Lead,
-            ct);
+            ct
+        );
 
         if (!canView)
         {
@@ -133,12 +162,18 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
                 var expectedBytes = Convert.FromBase64String(request.ExpectedRowVersion);
                 if (!expectedBytes.AsSpan().SequenceEqual(lead.RowVersion))
                 {
-                    return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The record was modified by another user. Reload and review changes.");
+                    return Error.Conflict(
+                        "CRM_CONCURRENCY_CONFLICT",
+                        "The record was modified by another user. Reload and review changes."
+                    );
                 }
             }
             catch (FormatException)
             {
-                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "Invalid expected row version token.");
+                return Error.Conflict(
+                    "CRM_CONCURRENCY_CONFLICT",
+                    "Invalid expected row version token."
+                );
             }
         }
 
@@ -146,33 +181,60 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
         {
             if (_opportunityRepository == null && lead.ConvertedOpportunityId.HasValue)
             {
-                return Error.Conflict("CRM_LEAD_ALREADY_TERMINAL", $"Cannot change state of lead in terminal state {lead.Status}.");
+                return Error.Conflict(
+                    "CRM_LEAD_ALREADY_TERMINAL",
+                    $"Cannot change state of lead in terminal state {lead.Status}."
+                );
             }
 
-            if (request.Decision == QualificationDecision.Disqualified && string.IsNullOrWhiteSpace(request.DisqualificationReasonCode))
+            if (
+                request.Decision == QualificationDecision.Disqualified
+                && string.IsNullOrWhiteSpace(request.DisqualificationReasonCode)
+            )
             {
-                return Error.Validation("CRM_VALIDATION_FAILED", "Disqualification reason code is required when disqualifying a lead.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "Disqualification reason code is required when disqualifying a lead."
+                );
             }
 
             if (lead.ConvertedOpportunityId.HasValue && _opportunityRepository != null)
             {
-                var opportunity = await _opportunityRepository.GetByIdWithTrackingAsync(lead.ConvertedOpportunityId.Value, ct)
-                                  ?? await _opportunityRepository.GetByIdAsync(lead.ConvertedOpportunityId.Value, ct);
+                var opportunity =
+                    await _opportunityRepository.GetByIdWithTrackingAsync(
+                        lead.ConvertedOpportunityId.Value,
+                        ct
+                    )
+                    ?? await _opportunityRepository.GetByIdAsync(
+                        lead.ConvertedOpportunityId.Value,
+                        ct
+                    );
                 if (opportunity != null && !opportunity.IsDeleted)
                 {
-                    var pipeline = _pipelineRepository != null
-                        ? (await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
-                           ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct))
-                        : null;
+                    var pipeline =
+                        _pipelineRepository != null
+                            ? (
+                                await _pipelineRepository.GetByIdWithStagesAsync(
+                                    opportunity.PipelineId,
+                                    ct
+                                ) ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct)
+                            )
+                            : null;
                     var orderedStages = pipeline?.Stages.OrderBy(s => s.SortOrder).ToList();
-                    var initialStageKey = orderedStages?.FirstOrDefault()?.StageKey ?? "default.discovery";
-                    var isAtInitialStage = string.Equals(opportunity.StageKey, initialStageKey, StringComparison.OrdinalIgnoreCase);
+                    var initialStageKey =
+                        orderedStages?.FirstOrDefault()?.StageKey ?? "default.discovery";
+                    var isAtInitialStage = string.Equals(
+                        opportunity.StageKey,
+                        initialStageKey,
+                        StringComparison.OrdinalIgnoreCase
+                    );
 
                     if (opportunity.Status != OpportunityStatus.Open || !isAtInitialStage)
                     {
                         return Error.Conflict(
                             "CRM_LEAD_CONVERTED_DEAL_PROGRESSED",
-                            $"Cannot revert lead from Converted because the linked deal '{opportunity.Title}' has already progressed to stage '{opportunity.StageLabelEnSnapshot}' ({opportunity.Status}).");
+                            $"Cannot revert lead from Converted because the linked deal '{opportunity.Title}' has already progressed to stage '{opportunity.StageLabelEnSnapshot}' ({opportunity.Status})."
+                        );
                     }
 
                     opportunity.IsDeleted = true;
@@ -180,30 +242,42 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
                 }
             }
 
-            var targetStatus = request.Decision == QualificationDecision.Disqualified
-                ? LeadStatus.Disqualified
-                : LeadStatus.Qualified;
+            var targetStatus =
+                request.Decision == QualificationDecision.Disqualified
+                    ? LeadStatus.Disqualified
+                    : LeadStatus.Qualified;
             lead.RevertConversion(
                 targetStatus,
                 callerUserId.Value,
                 request.QualificationNotes?.Trim(),
                 request.DisqualificationReason ?? request.DisqualificationReasonCode,
-                request.DisqualificationReasonCode?.Trim());
+                request.DisqualificationReasonCode?.Trim()
+            );
         }
-        else if (lead.Status == LeadStatus.Disqualified && request.Decision == QualificationDecision.Disqualified)
+        else if (
+            lead.Status == LeadStatus.Disqualified
+            && request.Decision == QualificationDecision.Disqualified
+        )
         {
-            return Error.Conflict("CRM_LEAD_ALREADY_TERMINAL", $"Cannot change state of lead in terminal state {lead.Status}.");
+            return Error.Conflict(
+                "CRM_LEAD_ALREADY_TERMINAL",
+                $"Cannot change state of lead in terminal state {lead.Status}."
+            );
         }
         else if (request.Decision == QualificationDecision.Disqualified)
         {
             if (string.IsNullOrWhiteSpace(request.DisqualificationReasonCode))
             {
-                return Error.Validation("CRM_VALIDATION_FAILED", "Disqualification reason code is required when disqualifying a lead.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "Disqualification reason code is required when disqualifying a lead."
+                );
             }
 
             lead.Disqualify(
                 request.DisqualificationReason ?? request.DisqualificationReasonCode,
-                request.DisqualificationReasonCode.Trim());
+                request.DisqualificationReasonCode.Trim()
+            );
             lead.QualificationNotes = request.QualificationNotes?.Trim() ?? lead.QualificationNotes;
         }
         else
@@ -211,7 +285,10 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             lead.Qualify(callerUserId.Value, request.QualificationNotes?.Trim());
         }
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
         var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
 
         var receipt = new CrmIdempotencyReceipt
@@ -223,20 +300,24 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             PayloadHash = payloadHash,
             TargetEntityId = lead.Id,
             StatusCode = 200,
-            ResponsePayloadJson = CRM.Application.Common.CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+            ResponsePayloadJson = CRM.Application.Common.CrmIdempotencyHelper.SerializeSnapshot(
+                dto
+            ),
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
         };
 
         _idempotencyStore.AddReceipt(receipt);
 
-        var (savedPrimary, winningReceipt, raceError) = await CRM.Application.Common.CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            "crm.leads.qualify",
-            idempotencyKeyHash,
-            payloadHash,
-            ct);
+        var (savedPrimary, winningReceipt, raceError) =
+            await CRM.Application.Common.CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                _unitOfWork,
+                _idempotencyStore,
+                tenantId.Value,
+                "crm.leads.qualify",
+                idempotencyKeyHash,
+                payloadHash,
+                ct
+            );
 
         if (!savedPrimary)
         {
@@ -244,7 +325,13 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
                 return raceError;
 
             if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(winningReceipt, leadId, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    winningReceipt,
+                    leadId,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
         }
 
         return dto;
@@ -255,7 +342,8 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
         Guid leadId,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var cachedLead = await _leadRepository.GetByIdAsync(leadId, ct);
         if (cachedLead == null || cachedLead.IsDeleted || cachedLead.TenantId != tenantId)
@@ -270,7 +358,8 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Lead,
-            ct);
+            ct
+        );
 
         if (!canViewCached)
         {
@@ -278,8 +367,16 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
         }
 
         await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-        return CrmLeadDtoMapper.MapToDto(cachedLead, replayRestricted, _idEncryption, isReplay: true);
+        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
+        return CrmLeadDtoMapper.MapToDto(
+            cachedLead,
+            replayRestricted,
+            _idEncryption,
+            isReplay: true
+        );
     }
 
     private static string ComputePayloadHash(QualifyLeadCommand request)
@@ -290,7 +387,7 @@ public sealed class QualifyLeadCommandHandler : IRequestHandler<QualifyLeadComma
             Decision = request.Decision.ToString(),
             DisqualificationReasonCode = request.DisqualificationReasonCode?.Trim(),
             DisqualificationReason = request.DisqualificationReason?.Trim(),
-            QualificationNotes = request.QualificationNotes?.Trim()
+            QualificationNotes = request.QualificationNotes?.Trim(),
         };
         var json = JsonSerializer.Serialize(canonical);
         return CRM.Application.Common.CrmIdempotencyHelper.ComputeSha256(json);

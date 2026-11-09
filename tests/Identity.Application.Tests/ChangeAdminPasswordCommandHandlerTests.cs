@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Domain.Entities;
@@ -21,12 +21,16 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
-    private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
-    private readonly IAccountRevocationCache _revocationCache = Substitute.For<IAccountRevocationCache>();
-    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions = Substitute.For<IAuditHubSubscriptionRegistry>();
+    private readonly IRefreshTokenRepository _refreshTokenRepository =
+        Substitute.For<IRefreshTokenRepository>();
+    private readonly IAccountRevocationCache _revocationCache =
+        Substitute.For<IAccountRevocationCache>();
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions =
+        Substitute.For<IAuditHubSubscriptionRegistry>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
-    private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger =
-        Substitute.For<ILogger<ChangeAdminPasswordCommandHandler>>();
+    private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger = Substitute.For<
+        ILogger<ChangeAdminPasswordCommandHandler>
+    >();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
@@ -53,7 +57,8 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
             _emailSender,
             _logger,
             _localizer,
-            _currentUser);
+            _currentUser
+        );
     }
 
     /// <summary>
@@ -79,13 +84,15 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
 
         var result = await _handler.Handle(
             new ChangeAdminPasswordCommand(EncryptedId, "CurrentPassword@123", "NewPassword@123"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         admin.PasswordHash.Should().Be("new-hash");
 
-        await _refreshTokenRepository.Received(1).RevokeAllForAdminAsync(
-            _adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _refreshTokenRepository
+            .Received(1)
+            .RevokeAllForAdminAsync(_adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _revocationCache.Received(1).MarkRevokedAsync(_adminId);
         _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
@@ -104,12 +111,20 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("CurrentPassword@123", "old-hash").Returns(true);
         _passwordHasher.Hash("NewPassword@123").Returns("new-hash");
-        _revocationCache.MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>())
+        _revocationCache
+            .MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _handler.Handle(
-            new ChangeAdminPasswordCommand(EncryptedId, "CurrentPassword@123", "NewPassword@123"),
-            CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _handler.Handle(
+                new ChangeAdminPasswordCommand(
+                    EncryptedId,
+                    "CurrentPassword@123",
+                    "NewPassword@123"
+                ),
+                CancellationToken.None
+            )
+        );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
@@ -130,10 +145,13 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
 
         var result = await _handler.Handle(
             new ChangeAdminPasswordCommand(EncryptedId, "WrongPassword", "NewPassword@123"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await _refreshTokenRepository.DidNotReceiveWithAnyArgs().RevokeAllForAdminAsync(default, default, default);
+        await _refreshTokenRepository
+            .DidNotReceiveWithAnyArgs()
+            .RevokeAllForAdminAsync(default, default, default);
         _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
     }
 
@@ -145,8 +163,13 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
         _idEncryption.TryDecrypt(otherAdminEncryptedId).Returns(otherAdminId);
 
         var result = await _handler.Handle(
-            new ChangeAdminPasswordCommand(otherAdminEncryptedId, "CurrentPassword@123", "NewPassword@123"),
-            CancellationToken.None);
+            new ChangeAdminPasswordCommand(
+                otherAdminEncryptedId,
+                "CurrentPassword@123",
+                "NewPassword@123"
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);

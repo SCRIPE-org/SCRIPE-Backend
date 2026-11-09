@@ -21,7 +21,8 @@ public class BookingRequestConfiguration : IEntityTypeConfiguration<BookingReque
         builder.Property(e => e.ReservationId).IsRequired();
         // Same-module FK to Reservation, no navigation in either direction — Reservation is the
         // lifecycle owner; BookingRequest is a narrow satellite (Decision Register, 2026-08-07).
-        builder.HasOne<Reservation>()
+        builder
+            .HasOne<Reservation>()
             .WithMany()
             .HasForeignKey(e => e.ReservationId)
             .OnDelete(DeleteBehavior.Restrict);

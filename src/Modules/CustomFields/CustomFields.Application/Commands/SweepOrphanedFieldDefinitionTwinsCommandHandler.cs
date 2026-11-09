@@ -28,7 +28,8 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
         IFieldDefinitionRepository fieldDefinitions,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customFields = customFields;
         _fieldDefinitions = fieldDefinitions;
@@ -38,7 +39,9 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
     }
 
     public async Task<Result<OrphanSweepResult>> Handle(
-        SweepOrphanedFieldDefinitionTwinsCommand request, CancellationToken ct)
+        SweepOrphanedFieldDefinitionTwinsCommand request,
+        CancellationToken ct
+    )
     {
         // Defense in depth: the endpoint is [PermissionRequired] + [AdminOnly],
         // but a dangerous one-shot data operation re-checks server-side
@@ -46,10 +49,15 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
         // in this module uses.
         if (!_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+            );
         }
 
-        var deletedSourceIds = (await _customFields.GetAllDeletedIdsIgnoringTenantAsync(ct)).ToHashSet();
+        var deletedSourceIds = (
+            await _customFields.GetAllDeletedIdsIgnoringTenantAsync(ct)
+        ).ToHashSet();
         if (deletedSourceIds.Count == 0)
         {
             return new OrphanSweepResult(0, Array.Empty<Guid>());

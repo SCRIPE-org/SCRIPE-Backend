@@ -30,16 +30,13 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
         ObjectMappingPair.Create<AdminRole, AdminRoleResponse>(),
         ObjectMappingPair.Create<Admin, AdminResponse>(),
         ObjectMappingPair.Create<Admin, AdminListResponse>(),
-
         // ── Complex: nested RolePermissions (JSON deserialization) ─────────
         ObjectMappingPair.Create<RolePermission, RolePermissionResponse>(),
         ObjectMappingPair.Create<Role, RoleResponse>(),
-
         // ── Complex: Tenant tree (recursive ChildTenants), computed fields ─
         ObjectMappingPair.Create<Tenant, TenantResponse>(),
         ObjectMappingPair.Create<Tenant, TenantListResponse>(),
         ObjectMappingPair.Create<Tenant, TenantTreeNode>(),
-
         // NOTE: User→UserResponse, User→UserListResponse, Permission→PermissionResponse,
         // Permission→PermissionListResponse, Role→RoleListResponse, Role→RoleListItemResponse
         // have been MOVED to IdentityConventionProfile.
@@ -55,22 +52,38 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
         return source switch
         {
-            AdminRole adminRole when destinationType == typeof(AdminRoleResponse) => ToAdminRole(adminRole),
-            Admin admin when destinationType == typeof(AdminResponse) => ToAdminResponse(admin, mapper),
+            AdminRole adminRole when destinationType == typeof(AdminRoleResponse) => ToAdminRole(
+                adminRole
+            ),
+            Admin admin when destinationType == typeof(AdminResponse) => ToAdminResponse(
+                admin,
+                mapper
+            ),
             Admin admin when destinationType == typeof(AdminListResponse) => ToAdminList(admin),
-            RolePermission rolePermission when destinationType == typeof(RolePermissionResponse) => ToRolePermission(rolePermission),
+            RolePermission rolePermission when destinationType == typeof(RolePermissionResponse) =>
+                ToRolePermission(rolePermission),
             Role role when destinationType == typeof(RoleResponse) => ToRoleResponse(role, mapper),
-            Tenant tenant when destinationType == typeof(TenantResponse) => ToTenantResponse(tenant),
-            Tenant tenant when destinationType == typeof(TenantListResponse) => ToTenantList(tenant),
-            Tenant tenant when destinationType == typeof(TenantTreeNode) => ToTenantTreeNode(tenant, mapper),
+            Tenant tenant when destinationType == typeof(TenantResponse) => ToTenantResponse(
+                tenant
+            ),
+            Tenant tenant when destinationType == typeof(TenantListResponse) => ToTenantList(
+                tenant
+            ),
+            Tenant tenant when destinationType == typeof(TenantTreeNode) => ToTenantTreeNode(
+                tenant,
+                mapper
+            ),
             _ => throw new InvalidOperationException(
-                $"No Identity mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'.")
+                $"No Identity mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
+            ),
         };
     }
 
@@ -83,7 +96,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             _ids.Encrypt(src.TenantId),
             src.Tenant?.Name,
             src.InheritToChildren,
-            src.ExpiresAt);
+            src.ExpiresAt
+        );
 
     private AdminResponse ToAdminResponse(Admin src, IMapper mapper) =>
         new(
@@ -100,7 +114,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.ModifiedAt,
             src.Notes,
             mapper.Map<IReadOnlyList<AdminRoleResponse>>(
-                src.AdminRoles.Where(ar => !ar.IsDeleted).ToList()),
+                src.AdminRoles.Where(ar => !ar.IsDeleted).ToList()
+            ),
             src.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
                 .SelectMany(ar => ar.Role?.RolePermissions ?? [])
                 .Where(rp => rp.Permission != null)
@@ -117,9 +132,12 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.IsTwoFactorEnabled,
             string.IsNullOrEmpty(src.BackupCodesJson)
                 ? null
-                : (int?)JsonSerializer.Deserialize<List<string?>>(src.BackupCodesJson)?.Count(c => c != null),
-            src.PasswordLastChanged.HasValue &&
-                (DateTime.UtcNow - src.PasswordLastChanged.Value).TotalDays > 90,
+                : (int?)
+                    JsonSerializer
+                        .Deserialize<List<string?>>(src.BackupCodesJson)
+                        ?.Count(c => c != null),
+            src.PasswordLastChanged.HasValue
+                && (DateTime.UtcNow - src.PasswordLastChanged.Value).TotalDays > 90,
             src.PasswordLastChanged.HasValue
                 ? Math.Max(0, 90 - (int)(DateTime.UtcNow - src.PasswordLastChanged.Value).TotalDays)
                 : null,
@@ -132,7 +150,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             "Enterprise Ultra",
             src.IsAvailableForOperations,
             85,
-            src.AdminSettingsJson);
+            src.AdminSettingsJson
+        );
 
     private AdminListResponse ToAdminList(Admin src) =>
         new(
@@ -150,18 +169,23 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.Tenant?.Name,
             src.IsSuperAdmin,
             src.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
-                .Select(ar => ar.Role!.NameEn).ToList(),
+                .Select(ar => ar.Role!.NameEn)
+                .ToList(),
             src.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
-                .Select(ar => ar.Role!.NameAr).ToList(),
+                .Select(ar => ar.Role!.NameAr)
+                .ToList(),
             src.AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
-                .Select(aug => aug.UserGroup!.NameEn).ToList(),
+                .Select(aug => aug.UserGroup!.NameEn)
+                .ToList(),
             src.AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
-                .Select(aug => aug.UserGroup!.NameAr).ToList(),
+                .Select(aug => aug.UserGroup!.NameAr)
+                .ToList(),
             src.Notes,
             CanModify: true,
             IsAccountActivated: src.IsAccountActivated,
             MustChangePassword: src.MustChangePassword,
-            IsProtected: src.IsProtected);
+            IsProtected: src.IsProtected
+        );
 
     private UserResponse ToUserResponse(User src) =>
         new(
@@ -182,10 +206,18 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.City,
             src.IsActive,
             src.LastLoginAt,
-            src.CreatedAt);
+            src.CreatedAt
+        );
 
     private UserListResponse ToUserList(User src) =>
-        new(_ids.Encrypt(src.Id), src.Username, src.FirstName, src.LastName, src.Email, src.IsActive);
+        new(
+            _ids.Encrypt(src.Id),
+            src.Username,
+            src.FirstName,
+            src.LastName,
+            src.Email,
+            src.IsActive
+        );
 
     private RolePermissionResponse ToRolePermission(RolePermission src) =>
         new(
@@ -195,8 +227,10 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.Permission.DescriptionAr,
             src.ScopeOverride ?? src.Permission.DefaultScope,
             src.RestrictedFieldsJson != null
-                ? JsonSerializer.Deserialize<List<string>>(src.RestrictedFieldsJson) ?? new List<string>()
-                : new List<string>());
+                ? JsonSerializer.Deserialize<List<string>>(src.RestrictedFieldsJson)
+                    ?? new List<string>()
+                : new List<string>()
+        );
 
     private RoleResponse ToRoleResponse(Role src, IMapper mapper) =>
         new(
@@ -214,9 +248,12 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.CreatedAt,
             mapper.Map<IReadOnlyList<RolePermissionResponse>>(src.RolePermissions),
             src.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
-                .Select(ugr => ugr.UserGroup!.NameEn).ToList(),
+                .Select(ugr => ugr.UserGroup!.NameEn)
+                .ToList(),
             src.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
-                .Select(ugr => ugr.UserGroup!.NameAr).ToList());
+                .Select(ugr => ugr.UserGroup!.NameAr)
+                .ToList()
+        );
 
     private RoleListResponse ToRoleList(Role src) =>
         new(
@@ -225,7 +262,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.Code,
             src.Tenant?.Name,
             src.IsSystem,
-            src.RolePermissions.Count);
+            src.RolePermissions.Count
+        );
 
     private RoleListItemResponse ToRoleListItem(Role src) =>
         new(
@@ -242,9 +280,12 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.IsActive,
             src.CreatedAt,
             src.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
-                .Select(ugr => ugr.UserGroup!.NameEn).ToList(),
+                .Select(ugr => ugr.UserGroup!.NameEn)
+                .ToList(),
             src.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
-                .Select(ugr => ugr.UserGroup!.NameAr).ToList());
+                .Select(ugr => ugr.UserGroup!.NameAr)
+                .ToList()
+        );
 
     private PermissionResponse ToPermission(Permission src) =>
         new(
@@ -258,7 +299,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             src.NameEn,
             src.NameAr,
             src.Category,
-            src.DisplayOrder);
+            src.DisplayOrder
+        );
 
     private PermissionListResponse ToPermissionList(Permission src) =>
         new(
@@ -266,7 +308,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             $"{src.Resource}.{src.Action}",
             src.DescriptionEn,
             src.DescriptionAr,
-            src.Category);
+            src.Category
+        );
 
     private TenantResponse ToTenantResponse(Tenant src) =>
         new(
@@ -290,7 +333,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             PrimaryDomain: src.Domains?.FirstOrDefault(d => d.IsPrimary)?.Domain,
             DomainCount: src.Domains?.Count ?? 0,
             CountryCode: src.CountryCode,
-            TimeZone: src.TimeZone);
+            TimeZone: src.TimeZone
+        );
 
     private TenantListResponse ToTenantList(Tenant src) =>
         new(
@@ -306,7 +350,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             CountryCode: src.CountryCode,
             TimeZone: src.TimeZone,
             CreatedAt: src.CreatedAt,
-            IsSuspended: src.IsSuspended);
+            IsSuspended: src.IsSuspended
+        );
 
     private TenantTreeNode ToTenantTreeNode(Tenant src, IMapper mapper) =>
         new()
@@ -324,6 +369,7 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
             SuspensionType = src.SuspensionType,
             SuspensionReason = src.SuspensionReason,
             Children = mapper.Map<List<TenantTreeNode>>(
-                src.ChildTenants != null ? src.ChildTenants.ToList() : new List<Tenant>())
+                src.ChildTenants != null ? src.ChildTenants.ToList() : new List<Tenant>()
+            ),
         };
 }

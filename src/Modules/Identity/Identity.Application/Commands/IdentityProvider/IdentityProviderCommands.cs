@@ -1,9 +1,9 @@
-using Core.Application.Caching;
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-
+using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+
 namespace Identity.Application.Commands.IdentityProvider;
 
 /// <summary>
@@ -80,7 +80,10 @@ public sealed record UpdateIdentityProviderCommand(
 /// <summary>
 /// Delete an identity provider.
 /// </summary>
-public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebhookEmitter, IIdempotentCommand
+public sealed record DeleteIdentityProviderCommand(string Id)
+    : ICommand,
+        IWebhookEmitter,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "identity_provider.deleted";
@@ -90,7 +93,8 @@ public sealed record DeleteIdentityProviderCommand(string Id) : ICommand, IWebho
 /// Test the connection to an identity provider's authority.
 /// </summary>
 public sealed record TestIdentityProviderConnectionCommand(string Id)
-    : ICommand<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>, IIdempotentCommand
+    : ICommand<Identity.Application.DTOs.IdentityProvider.TestConnectionResult>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

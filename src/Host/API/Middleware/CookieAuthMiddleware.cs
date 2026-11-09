@@ -1,4 +1,3 @@
-
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 
@@ -36,11 +35,11 @@ public class CookieAuthOptions
             "/refresh",
             "/external-login",
             "/2fa/verify",
-            "/verify",              // magic-link/verify, phone-otp/verify (role segment stripped by GetRouteSuffix)
+            "/verify", // magic-link/verify, phone-otp/verify (role segment stripped by GetRouteSuffix)
             "/impersonate",
             "/stop-impersonation",
             "/authentication/verify", // passkeys/authentication/verify
-            "/register",             // self-service signup — issues access + refresh tokens
+            "/register", // self-service signup — issues access + refresh tokens
         };
 
     /// <summary>
@@ -168,7 +167,10 @@ public class CookieAuthMiddleware
                     if (!string.IsNullOrEmpty(refreshToken))
                     {
                         var staySignedIn = false;
-                        if (root.TryGetProperty("staySignedIn", out var staySignedInElement) || root.TryGetProperty("StaySignedIn", out staySignedInElement))
+                        if (
+                            root.TryGetProperty("staySignedIn", out var staySignedInElement)
+                            || root.TryGetProperty("StaySignedIn", out staySignedInElement)
+                        )
                         {
                             staySignedIn = staySignedInElement.GetBoolean();
                         }
@@ -275,7 +277,8 @@ public class CookieAuthMiddleware
     {
         // Guard: if the response has already started (e.g., CSRF middleware wrote a 403),
         // we cannot modify headers/cookies anymore.
-        if (context.Response.HasStarted) return;
+        if (context.Response.HasStarted)
+            return;
 
         context.Response.Cookies.Delete(
             _cookieName,

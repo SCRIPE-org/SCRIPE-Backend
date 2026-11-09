@@ -22,7 +22,8 @@ public sealed class GetPublicCategoriesQueryHandler
     public GetPublicCategoriesQueryHandler(
         IPublicEditionProvider editionProvider,
         IGeoLocationService geoLocation,
-        IOptions<GeoIpOptions> geoOptions)
+        IOptions<GeoIpOptions> geoOptions
+    )
     {
         _editionProvider = editionProvider;
         _geoLocation = geoLocation;
@@ -31,7 +32,8 @@ public sealed class GetPublicCategoriesQueryHandler
 
     public async Task<IReadOnlyList<PublicCategoryDto>> Handle(
         GetPublicCategoriesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var currency = request.Currency;
         if (string.IsNullOrEmpty(currency))

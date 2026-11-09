@@ -41,7 +41,8 @@ public sealed class CompletePasskeyRegistrationHandler
         IIdEncryptionService idEncryptionService,
         ILogger<CompletePasskeyRegistrationHandler> logger,
         IMemoryCache? cache = null,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null
+    )
     {
         _currentUser = currentUser;
         _passkeyRepository = passkeyRepository;
@@ -57,29 +58,49 @@ public sealed class CompletePasskeyRegistrationHandler
 
     public async Task<Result<PasskeyRegistrationResult>> Handle(
         CompletePasskeyRegistrationCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
-        var rawChallenge = WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger)
-            ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger);
+        var rawChallenge =
+            WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(
+                request.ClientDataJsonBase64,
+                _logger
+            )
+            ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(
+                request.ClientDataJsonBase64,
+                _logger
+            );
         if (string.IsNullOrEmpty(rawChallenge))
         {
-            return Result.Failure<PasskeyRegistrationResult>(Error.Validation(ErrorCodes.ValidationFailed, "Invalid ClientDataJson format."));
+            return Result.Failure<PasskeyRegistrationResult>(
+                Error.Validation(ErrorCodes.ValidationFailed, "Invalid ClientDataJson format.")
+            );
         }
 
-        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(rawChallenge);
+        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(
+            rawChallenge
+        );
 
         CachedWebAuthnChallenge? cachedChallenge = null;
         if (_cache != null)
         {
-            if (!_cache.TryGetValue($"passkey_challenge:{b64Url}", out cachedChallenge)
+            if (
+                !_cache.TryGetValue($"passkey_challenge:{b64Url}", out cachedChallenge)
                 && !_cache.TryGetValue($"passkey_challenge:{padded}", out cachedChallenge)
                 && !_cache.TryGetValue($"passkey_challenge:{raw}", out cachedChallenge)
-                && !_cache.TryGetValue($"passkey_registration_challenge:{b64Url}", out cachedChallenge)
-                && !_cache.TryGetValue($"passkey_registration_challenge:{padded}", out cachedChallenge))
+                && !_cache.TryGetValue(
+                    $"passkey_registration_challenge:{b64Url}",
+                    out cachedChallenge
+                )
+                && !_cache.TryGetValue(
+                    $"passkey_registration_challenge:{padded}",
+                    out cachedChallenge
+                )
+            )
             {
                 cachedChallenge = null;
             }
@@ -94,7 +115,8 @@ public sealed class CompletePasskeyRegistrationHandler
         }
         else
         {
-            challenge = await _challengeRepository.GetByChallengeAsync(padded, "registration", ct)
+            challenge =
+                await _challengeRepository.GetByChallengeAsync(padded, "registration", ct)
                 ?? await _challengeRepository.GetByChallengeAsync(b64Url, "registration", ct)
                 ?? await _challengeRepository.GetByChallengeAsync(raw, "registration", ct);
 
@@ -105,7 +127,12 @@ public sealed class CompletePasskeyRegistrationHandler
         }
 
         if (challengeBytes is null)
-            return Result.Failure<PasskeyRegistrationResult>(Error.Validation(ErrorCodes.ValidationFailed, "No valid registration challenge found. Please restart registration."));
+            return Result.Failure<PasskeyRegistrationResult>(
+                Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "No valid registration challenge found. Please restart registration."
+                )
+            );
 
         try
         {
@@ -113,12 +140,15 @@ public sealed class CompletePasskeyRegistrationHandler
                 await _webAuthnService.CompleteRegistrationAsync(
                     challengeBytes,
                     request.AttestationObjectBase64,
-                    request.ClientDataJsonBase64);
+                    request.ClientDataJsonBase64
+                );
 
             var credentialIdBase64 = Convert.ToBase64String(credentialId);
 
             if (await _passkeyRepository.CredentialExistsAsync(credentialIdBase64, ct))
-                return Result.Failure<PasskeyRegistrationResult>(Error.Conflict(ErrorCodes.AlreadyExists, "This passkey is already registered."));
+                return Result.Failure<PasskeyRegistrationResult>(
+                    Error.Conflict(ErrorCodes.AlreadyExists, "This passkey is already registered.")
+                );
 
             var passkey = new AdminPasskey
             {
@@ -153,13 +183,16 @@ public sealed class CompletePasskeyRegistrationHandler
 
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasskeyRegistered,
-                System.Text.Json.JsonSerializer.Serialize(new
-                {
-                    AdminId = adminId.Value,
-                    DeviceName = request.DeviceName,
-                    IsDiscoverable = isDiscoverable,
-                }),
-                ct);
+                System.Text.Json.JsonSerializer.Serialize(
+                    new
+                    {
+                        AdminId = adminId.Value,
+                        DeviceName = request.DeviceName,
+                        IsDiscoverable = isDiscoverable,
+                    }
+                ),
+                ct
+            );
 
             if (_notificationService is not null)
             {
@@ -178,22 +211,29 @@ public sealed class CompletePasskeyRegistrationHandler
 
             _logger.LogInformation(
                 "Passkey registered for admin {AdminId}, device: {DeviceName}",
-                adminId.Value, request.DeviceName);
+                adminId.Value,
+                request.DeviceName
+            );
 
             return new PasskeyRegistrationResult(
                 PasskeyId: _idEncryptionService.Encrypt(passkey.Id),
                 DeviceName: passkey.DeviceName,
                 CredentialIdMasked: MaskCredentialId(credentialIdBase64),
-                CreatedAt: DateTime.UtcNow);
+                CreatedAt: DateTime.UtcNow
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Passkey registration failed for admin {AdminId}", adminId.Value);
-            return Result.Failure<PasskeyRegistrationResult>(Error.Validation(ErrorCodes.ValidationFailed,
-                "Passkey registration failed. The attestation response was invalid."));
+            return Result.Failure<PasskeyRegistrationResult>(
+                Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Passkey registration failed. The attestation response was invalid."
+                )
+            );
         }
     }
 
-    private static string MaskCredentialId(string credentialId)
-        => credentialId.Length > 8 ? credentialId[..8] + "..." : credentialId;
+    private static string MaskCredentialId(string credentialId) =>
+        credentialId.Length > 8 ? credentialId[..8] + "..." : credentialId;
 }

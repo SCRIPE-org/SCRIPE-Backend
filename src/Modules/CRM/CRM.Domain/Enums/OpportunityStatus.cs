@@ -19,5 +19,5 @@ public enum OpportunityStatus
     /// <summary>
     /// Closed without winning; loss reason captured (terminal state).
     /// </summary>
-    Lost = 2
+    Lost = 2,
 }

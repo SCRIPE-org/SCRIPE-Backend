@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using WorkManagement.Application.Abstractions;
 using WorkManagement.Domain.Enums;
 using WorkManagement.Domain.Interfaces;
@@ -31,7 +31,8 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         IAdminReader adminReader,
         IUserReader userReader,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -49,7 +50,8 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -89,10 +91,18 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         // validates against that task's real tenant instead of skipping the check.
         if (request.AssignedToId.HasValue && entity.TenantId.HasValue)
         {
-            var adminResult = await _adminReader.GetByIdAsync(entity.TenantId.Value, request.AssignedToId.Value, ct);
+            var adminResult = await _adminReader.GetByIdAsync(
+                entity.TenantId.Value,
+                request.AssignedToId.Value,
+                ct
+            );
             if (adminResult.IsFailure)
             {
-                var userResult = await _userReader.GetByIdAsync(entity.TenantId.Value, request.AssignedToId.Value, ct);
+                var userResult = await _userReader.GetByIdAsync(
+                    entity.TenantId.Value,
+                    request.AssignedToId.Value,
+                    ct
+                );
                 if (userResult.IsFailure)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("assignee"));

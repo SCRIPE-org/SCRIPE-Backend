@@ -1,11 +1,11 @@
-using CRM.Application.Abstractions;
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
-using CRM.Application.DTOs.Accounts;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.DTOs.Accounts;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -15,7 +15,8 @@ namespace CRM.Application.Queries.Accounts;
 /// <summary>
 /// Handles <see cref="GetAccountsQuery"/> with D4 visibility filtering and PartyKernel summary hydration.
 /// </summary>
-public sealed class GetAccountsQueryHandler : IRequestHandler<GetAccountsQuery, Result<PagedResult<CrmAccountDto>>>
+public sealed class GetAccountsQueryHandler
+    : IRequestHandler<GetAccountsQuery, Result<PagedResult<CrmAccountDto>>>
 {
     private readonly ICrmAccountPartyRefRepository _accountRepository;
     private readonly ICrmContactPartyRefRepository _contactRepository;
@@ -32,7 +33,8 @@ public sealed class GetAccountsQueryHandler : IRequestHandler<GetAccountsQuery, 
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService)
+        ICrmPartyReadService partyReadService
+    )
     {
         _accountRepository = accountRepository;
         _contactRepository = contactRepository;
@@ -43,18 +45,27 @@ public sealed class GetAccountsQueryHandler : IRequestHandler<GetAccountsQuery, 
         _partyReadService = partyReadService;
     }
 
-    public async Task<Result<PagedResult<CrmAccountDto>>> Handle(GetAccountsQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<CrmAccountDto>>> Handle(
+        GetAccountsQuery request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
@@ -64,13 +75,15 @@ public sealed class GetAccountsQueryHandler : IRequestHandler<GetAccountsQuery, 
             callerUserId.Value,
             DateTime.UtcNow,
             null,
-            ct);
+            ct
+        );
 
         var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,
-            activeGrants);
+            activeGrants
+        );
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
@@ -81,7 +94,8 @@ public sealed class GetAccountsQueryHandler : IRequestHandler<GetAccountsQuery, 
             visibilityPredicate,
             request.Search,
             request.TierCode,
-            ct);
+            ct
+        );
 
         var dtos = new List<CrmAccountDto>(items.Count);
         foreach (var account in items)
@@ -97,15 +111,28 @@ public sealed class GetAccountsQueryHandler : IRequestHandler<GetAccountsQuery, 
             }
 
             // Optional counts (safely handled)
-            var (contacts, contactCount) = await _contactRepository.GetPagedAsync(1, 1, c => c.PrimaryAccountId == account.Id, ct: ct);
-            var (opps, oppCount) = await _opportunityRepository.GetPagedAsync(1, 1, o => o.AccountId == account.Id, ct: ct);
+            var (contacts, contactCount) = await _contactRepository.GetPagedAsync(
+                1,
+                1,
+                c => c.PrimaryAccountId == account.Id,
+                ct: ct
+            );
+            var (opps, oppCount) = await _opportunityRepository.GetPagedAsync(
+                1,
+                1,
+                o => o.AccountId == account.Id,
+                ct: ct
+            );
 
-            dtos.Add(CrmAccountDtoMapper.MapToDto(
-                account,
-                _idEncryption,
-                partySummary,
-                contactCount,
-                oppCount));
+            dtos.Add(
+                CrmAccountDtoMapper.MapToDto(
+                    account,
+                    _idEncryption,
+                    partySummary,
+                    contactCount,
+                    oppCount
+                )
+            );
         }
 
         return new PagedResult<CrmAccountDto>(dtos, totalCount, page, pageSize);

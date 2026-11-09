@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for AdminVerifyResetOtpCommand.
 /// </summary>
-public sealed class AdminVerifyResetOtpCommandValidator : AbstractValidator<AdminVerifyResetOtpCommand>
+public sealed class AdminVerifyResetOtpCommandValidator
+    : AbstractValidator<AdminVerifyResetOtpCommand>
 {
     public AdminVerifyResetOtpCommandValidator()
     {

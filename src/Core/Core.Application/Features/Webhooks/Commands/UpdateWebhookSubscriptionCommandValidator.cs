@@ -5,7 +5,8 @@ namespace Core.Application.Features.Webhooks.Commands;
 /// <summary>
 /// Validator for UpdateWebhookSubscriptionCommand.
 /// </summary>
-public sealed class UpdateWebhookSubscriptionCommandValidator : AbstractValidator<UpdateWebhookSubscriptionCommand>
+public sealed class UpdateWebhookSubscriptionCommandValidator
+    : AbstractValidator<UpdateWebhookSubscriptionCommand>
 {
     public UpdateWebhookSubscriptionCommandValidator()
     {

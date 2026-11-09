@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Validator for RemoveMemberFromGroupCommand.
 /// </summary>
-public sealed class RemoveMemberFromGroupCommandValidator : AbstractValidator<RemoveMemberFromGroupCommand>
+public sealed class RemoveMemberFromGroupCommandValidator
+    : AbstractValidator<RemoveMemberFromGroupCommand>
 {
     public RemoveMemberFromGroupCommandValidator()
     {

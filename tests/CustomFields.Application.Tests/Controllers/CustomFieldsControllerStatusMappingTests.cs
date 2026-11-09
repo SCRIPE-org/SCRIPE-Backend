@@ -43,7 +43,10 @@ public sealed class CustomFieldsControllerStatusMappingTests
     }
 
     private static Error ForbiddenError() =>
-        Error.Forbidden("feature.notAvailable", "This feature is not available on your current plan.");
+        Error.Forbidden(
+            "feature.notAvailable",
+            "This feature is not available on your current plan."
+        );
 
     private static Error ValidationError() =>
         Error.Validation("customFields.optionsRequired", "Options are required for Select fields.");
@@ -51,11 +54,22 @@ public sealed class CustomFieldsControllerStatusMappingTests
     [Fact]
     public async Task CreateCustomField_ShouldReturn403_WhenCommandResultIsForbidden()
     {
-        _mediator.Send(Arg.Any<CreateCustomFieldCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<CreateCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<string>(ForbiddenError()));
 
         var request = new CreateCustomFieldRequest(
-            "party.person", "shirt_size", "Shirt Size", null, null, null, CustomFieldValueType.Text, false, null, 0);
+            "party.person",
+            "shirt_size",
+            "Shirt Size",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            0
+        );
 
         var actionResult = await _controller.CreateCustomField(request, CancellationToken.None);
 
@@ -66,12 +80,26 @@ public sealed class CustomFieldsControllerStatusMappingTests
     [Fact]
     public async Task UpdateCustomField_ShouldReturn403_WhenCommandResultIsForbidden()
     {
-        _mediator.Send(Arg.Any<UpdateCustomFieldCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<UpdateCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(ForbiddenError()));
 
-        var request = new UpdateCustomFieldRequest("Shirt Size", null, null, null, false, null, 0, true);
+        var request = new UpdateCustomFieldRequest(
+            "Shirt Size",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true
+        );
 
-        var actionResult = await _controller.UpdateCustomField("encrypted-id", request, CancellationToken.None);
+        var actionResult = await _controller.UpdateCustomField(
+            "encrypted-id",
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
@@ -80,10 +108,15 @@ public sealed class CustomFieldsControllerStatusMappingTests
     [Fact]
     public async Task DeleteCustomField_ShouldReturn403_WhenCommandResultIsForbidden()
     {
-        _mediator.Send(Arg.Any<DeleteCustomFieldCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<DeleteCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(ForbiddenError()));
 
-        var actionResult = await _controller.DeleteCustomField("encrypted-id", force: false, CancellationToken.None);
+        var actionResult = await _controller.DeleteCustomField(
+            "encrypted-id",
+            force: false,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
@@ -92,8 +125,13 @@ public sealed class CustomFieldsControllerStatusMappingTests
     [Fact]
     public async Task GetCustomField_ShouldReturn404_WhenQueryResultIsNotFound()
     {
-        _mediator.Send(Arg.Any<GetCustomFieldByIdQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<CustomFieldResponse>(Error.NotFound(ErrorCodes.NotFound, "Custom field not found.")));
+        _mediator
+            .Send(Arg.Any<GetCustomFieldByIdQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Failure<CustomFieldResponse>(
+                    Error.NotFound(ErrorCodes.NotFound, "Custom field not found.")
+                )
+            );
 
         var actionResult = await _controller.GetCustomField("encrypted-id", CancellationToken.None);
 
@@ -106,7 +144,8 @@ public sealed class CustomFieldsControllerStatusMappingTests
     {
         // Regression: GetCustomField used to do `result.IsSuccess ? Ok(...) : NotFound(...)`,
         // mapping EVERY error type to 404. A Validation-type failure must surface as 422, not 404.
-        _mediator.Send(Arg.Any<GetCustomFieldByIdQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<GetCustomFieldByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<CustomFieldResponse>(ValidationError()));
 
         var actionResult = await _controller.GetCustomField("encrypted-id", CancellationToken.None);
@@ -118,7 +157,8 @@ public sealed class CustomFieldsControllerStatusMappingTests
     [Fact]
     public async Task GetCustomField_ShouldReturn403_NotSwallowedAs404_WhenQueryResultIsForbidden()
     {
-        _mediator.Send(Arg.Any<GetCustomFieldByIdQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<GetCustomFieldByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<CustomFieldResponse>(ForbiddenError()));
 
         var actionResult = await _controller.GetCustomField("encrypted-id", CancellationToken.None);
@@ -133,11 +173,22 @@ public sealed class CustomFieldsControllerStatusMappingTests
         // Regression: the old hand-rolled switch's default arm mapped Validation (and anything
         // else unrecognized) to 400 Bad Request, inconsistent with ErrorResponse.FromError's
         // sitewide 422 convention for Validation.
-        _mediator.Send(Arg.Any<CreateCustomFieldCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<CreateCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<string>(ValidationError()));
 
         var request = new CreateCustomFieldRequest(
-            "party.person", "shirt_size", "Shirt Size", null, null, null, CustomFieldValueType.Text, false, null, 0);
+            "party.person",
+            "shirt_size",
+            "Shirt Size",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            0
+        );
 
         var actionResult = await _controller.CreateCustomField(request, CancellationToken.None);
 
@@ -148,12 +199,26 @@ public sealed class CustomFieldsControllerStatusMappingTests
     [Fact]
     public async Task UpdateCustomField_ShouldReturn422_NotBadRequest_WhenCommandResultIsValidation()
     {
-        _mediator.Send(Arg.Any<UpdateCustomFieldCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<UpdateCustomFieldCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(ValidationError()));
 
-        var request = new UpdateCustomFieldRequest("Shirt Size", null, null, null, false, null, 0, true);
+        var request = new UpdateCustomFieldRequest(
+            "Shirt Size",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true
+        );
 
-        var actionResult = await _controller.UpdateCustomField("encrypted-id", request, CancellationToken.None);
+        var actionResult = await _controller.UpdateCustomField(
+            "encrypted-id",
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);

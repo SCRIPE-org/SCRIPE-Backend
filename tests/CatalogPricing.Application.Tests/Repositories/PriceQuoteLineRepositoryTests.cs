@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -42,10 +42,54 @@ public class PriceQuoteLineRepositoryTests
         var repo = new PriceQuoteLineRepository(context);
         var quoteId = Guid.NewGuid();
 
-        await repo.AddAsync(new PriceQuoteLine { Id = Guid.NewGuid(), TenantId = TenantId, PriceQuoteId = quoteId, Description = "Tax", LineType = PriceQuoteLineType.Tax, Amount = 9m, SortOrder = 3 });
-        await repo.AddAsync(new PriceQuoteLine { Id = Guid.NewGuid(), TenantId = TenantId, PriceQuoteId = quoteId, Description = "Base rate", LineType = PriceQuoteLineType.BaseCharge, Amount = 100m, SortOrder = 1 });
-        await repo.AddAsync(new PriceQuoteLine { Id = Guid.NewGuid(), TenantId = TenantId, PriceQuoteId = quoteId, Description = "Discount", LineType = PriceQuoteLineType.Discount, Amount = -10m, SortOrder = 2 });
-        await repo.AddAsync(new PriceQuoteLine { Id = Guid.NewGuid(), TenantId = TenantId, PriceQuoteId = Guid.NewGuid(), Description = "Other quote", LineType = PriceQuoteLineType.BaseCharge, Amount = 5m, SortOrder = 1 });
+        await repo.AddAsync(
+            new PriceQuoteLine
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceQuoteId = quoteId,
+                Description = "Tax",
+                LineType = PriceQuoteLineType.Tax,
+                Amount = 9m,
+                SortOrder = 3,
+            }
+        );
+        await repo.AddAsync(
+            new PriceQuoteLine
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceQuoteId = quoteId,
+                Description = "Base rate",
+                LineType = PriceQuoteLineType.BaseCharge,
+                Amount = 100m,
+                SortOrder = 1,
+            }
+        );
+        await repo.AddAsync(
+            new PriceQuoteLine
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceQuoteId = quoteId,
+                Description = "Discount",
+                LineType = PriceQuoteLineType.Discount,
+                Amount = -10m,
+                SortOrder = 2,
+            }
+        );
+        await repo.AddAsync(
+            new PriceQuoteLine
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceQuoteId = Guid.NewGuid(),
+                Description = "Other quote",
+                LineType = PriceQuoteLineType.BaseCharge,
+                Amount = 5m,
+                SortOrder = 1,
+            }
+        );
         await context.SaveChangesAsync();
 
         var results = await repo.GetByQuoteIdAsync(quoteId);

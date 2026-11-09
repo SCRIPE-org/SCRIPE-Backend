@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -17,9 +16,7 @@ public partial class EmailProcessingJob : IAutoRegisteredJob
     public string JobId => "core-email-processing";
     public string CronExpression => "* * * * *";
 
-    public EmailProcessingJob(
-        IServiceScopeFactory scopeFactory,
-        ILogger<EmailProcessingJob> logger)
+    public EmailProcessingJob(IServiceScopeFactory scopeFactory, ILogger<EmailProcessingJob> logger)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
@@ -36,7 +33,10 @@ public partial class EmailProcessingJob : IAutoRegisteredJob
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "[{JobId}] Processing pending deferred emails")]
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[{JobId}] Processing pending deferred emails"
+    )]
     private static partial void LogProcessingEmails(ILogger logger, string jobId);
 
     #endregion

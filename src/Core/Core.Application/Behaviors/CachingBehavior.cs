@@ -1,10 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-using Core.Application.Common;
 namespace Core.Application.Behaviors;
 
 /// <summary>
@@ -51,7 +51,9 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
 
         // Execute the request (delegating through IdempotencyBehavior for mutating commands when registered)
         TResponse result;
-        var idempotencyBehavior = _serviceProvider?.GetService<IdempotencyBehavior<TRequest, TResponse>>();
+        var idempotencyBehavior = _serviceProvider?.GetService<
+            IdempotencyBehavior<TRequest, TResponse>
+        >();
         if (idempotencyBehavior is not null)
         {
             result = await idempotencyBehavior.Handle(request, next, cancellationToken);
@@ -165,18 +167,17 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
         if (string.IsNullOrWhiteSpace(cacheKey))
         {
             throw new InvalidOperationException(
-                $"Cache key for '{typeof(TRequest).FullName}' cannot be empty.");
+                $"Cache key for '{typeof(TRequest).FullName}' cannot be empty."
+            );
         }
 
         var tenantScope = _currentUser.EffectiveTenantId?.ToString("N") ?? "platform";
         var userScope = _currentUser.Id?.ToString("N") ?? "anonymous";
-        var actorScope = _currentUser.IsSystemProtectedAdmin
-            ? "system-protected"
-            : _currentUser.IsSuperAdmin
-                ? "super-admin"
-                : _currentUser.IsAdmin
-                    ? "admin"
-                    : "user";
+        var actorScope =
+            _currentUser.IsSystemProtectedAdmin ? "system-protected"
+            : _currentUser.IsSuperAdmin ? "super-admin"
+            : _currentUser.IsAdmin ? "admin"
+            : "user";
         var hierarchyScope = _currentUser.IncludeChildTenants ? "hierarchy" : "own";
 
         return $"{cacheKey}::scope:t={tenantScope};u={userScope};a={actorScope};h={hierarchyScope}";

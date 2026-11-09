@@ -211,8 +211,7 @@ public class UsersController : ControllerBase
 
     private List<Guid> DecryptIds(IEnumerable<string> ids)
     {
-        return ids
-            .Select(id => _idEncryption.TryDecrypt(id) ?? Guid.Empty)
+        return ids.Select(id => _idEncryption.TryDecrypt(id) ?? Guid.Empty)
             .Where(g => g != Guid.Empty)
             .Distinct()
             .ToList();

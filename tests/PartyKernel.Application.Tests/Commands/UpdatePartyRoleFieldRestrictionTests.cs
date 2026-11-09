@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;

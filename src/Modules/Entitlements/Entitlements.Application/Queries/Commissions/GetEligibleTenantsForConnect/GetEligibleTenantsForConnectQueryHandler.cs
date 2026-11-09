@@ -1,8 +1,8 @@
-using Entitlements.Application.Queries.Commissions.GetEligibleTenantsForConnect;
-using Entitlements.Application.Queries.Connect;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Commissions.GetEligibleTenantsForConnect;
+using Entitlements.Application.Queries.Connect;
 
 namespace Entitlements.Application.Queries.Commissions.GetEligibleTenantsForConnect;
 

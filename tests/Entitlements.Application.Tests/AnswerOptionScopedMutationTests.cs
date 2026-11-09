@@ -1,10 +1,10 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Onboarding.DeleteAnswerOption;
 using Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;
@@ -15,8 +15,7 @@ public sealed class AnswerOptionScopedMutationTests
         Substitute.For<IOnboardingAnswerOptionRepository>();
     private readonly IEntitlementsUnitOfWork _unitOfWork =
         Substitute.For<IEntitlementsUnitOfWork>();
-    private readonly IIdEncryptionService _idEncryption =
-        Substitute.For<IIdEncryptionService>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
 
     [Fact]
     public async Task UpdateOption_WhenOptionBelongsToAnotherQuestion_ReturnsConflictAndDoesNotSave()
@@ -27,8 +26,7 @@ public sealed class AnswerOptionScopedMutationTests
 
         _idEncryption.TryDecrypt("route-question").Returns(routeQuestionId);
         _idEncryption.TryDecrypt("option").Returns(option.Id);
-        _optionRepo.GetByIdAsync(option.Id, Arg.Any<CancellationToken>())
-            .Returns(option);
+        _optionRepo.GetByIdAsync(option.Id, Arg.Any<CancellationToken>()).Returns(option);
 
         var sut = new UpdateAnswerOptionCommandHandler(_optionRepo, _unitOfWork, _idEncryption);
 
@@ -43,8 +41,10 @@ public sealed class AnswerOptionScopedMutationTests
                 SublabelAr: null,
                 IconKey: null,
                 SignalWeight: 10,
-                RelevanceBoost: 0),
-            CancellationToken.None);
+                RelevanceBoost: 0
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("option_question_mismatch");
@@ -60,14 +60,14 @@ public sealed class AnswerOptionScopedMutationTests
 
         _idEncryption.TryDecrypt("route-question").Returns(routeQuestionId);
         _idEncryption.TryDecrypt("option").Returns(option.Id);
-        _optionRepo.GetByIdAsync(option.Id, Arg.Any<CancellationToken>())
-            .Returns(option);
+        _optionRepo.GetByIdAsync(option.Id, Arg.Any<CancellationToken>()).Returns(option);
 
         var sut = new DeleteAnswerOptionCommandHandler(_optionRepo, _unitOfWork, _idEncryption);
 
         var result = await sut.Handle(
             new DeleteAnswerOptionCommand("route-question", "option"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("option_question_mismatch");

@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Admin;
 using Identity.Domain.Entities;
@@ -11,7 +11,8 @@ namespace Identity.Application.Tests;
 
 public sealed class GetMySessionsQueryHandlerTests
 {
-    private readonly IRefreshTokenRepository _tokenRepository = Substitute.For<IRefreshTokenRepository>();
+    private readonly IRefreshTokenRepository _tokenRepository =
+        Substitute.For<IRefreshTokenRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly GetMySessionsQueryHandler _handler;
     private readonly Guid _adminId = Guid.NewGuid();
@@ -26,7 +27,9 @@ public sealed class GetMySessionsQueryHandlerTests
     public async Task Handle_ShouldReturnMappedSessions_AndIdentifyCurrentSessionByRawToken()
     {
         var rawCurrentToken = "my-secret-current-refresh-token";
-        var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(rawCurrentToken));
+        var bytes = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(rawCurrentToken)
+        );
         var currentHash = Convert.ToHexString(bytes).ToLowerInvariant();
 
         var session1Id = Guid.NewGuid();
@@ -43,7 +46,7 @@ public sealed class GetMySessionsQueryHandlerTests
                 IpAddress = "192.168.1.10",
                 CreatedAt = DateTime.UtcNow.AddHours(-1),
                 ExpiresAt = DateTime.UtcNow.AddDays(7),
-                ImpersonatorAdminId = null
+                ImpersonatorAdminId = null,
             },
             new()
             {
@@ -54,14 +57,18 @@ public sealed class GetMySessionsQueryHandlerTests
                 IpAddress = "10.0.0.1",
                 CreatedAt = DateTime.UtcNow.AddHours(-24),
                 ExpiresAt = DateTime.UtcNow.AddDays(6),
-                ImpersonatorAdminId = null
-            }
+                ImpersonatorAdminId = null,
+            },
         };
 
-        _tokenRepository.GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+        _tokenRepository
+            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns(tokens);
 
-        var result = await _handler.Handle(new GetMySessionsQuery(_adminId, rawCurrentToken), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetMySessionsQuery(_adminId, rawCurrentToken),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(2);
@@ -91,14 +98,18 @@ public sealed class GetMySessionsQueryHandlerTests
                 DeviceInfo = "Firefox on Linux",
                 IpAddress = "127.0.0.1",
                 CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(7)
-            }
+                ExpiresAt = DateTime.UtcNow.AddDays(7),
+            },
         };
 
-        _tokenRepository.GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+        _tokenRepository
+            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns(tokens);
 
-        var result = await _handler.Handle(new GetMySessionsQuery(_adminId, hashedToken), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetMySessionsQuery(_adminId, hashedToken),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value[0].IsCurrent.Should().BeTrue();
@@ -119,14 +130,18 @@ public sealed class GetMySessionsQueryHandlerTests
                 Token = "hash",
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
-                ImpersonatorAdminId = impersonatorId
-            }
+                ImpersonatorAdminId = impersonatorId,
+            },
         };
 
-        _tokenRepository.GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+        _tokenRepository
+            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns(tokens);
 
-        var result = await _handler.Handle(new GetMySessionsQuery(_adminId, null), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetMySessionsQuery(_adminId, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value[0].IsImpersonated.Should().BeTrue();

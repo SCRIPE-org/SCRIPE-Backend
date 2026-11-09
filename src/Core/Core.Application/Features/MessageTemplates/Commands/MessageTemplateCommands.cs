@@ -1,6 +1,6 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Idempotency;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
@@ -66,7 +66,10 @@ public record UpdateMessageTemplateCommand(
 /// <summary>
 /// Represents the DeleteMessageTemplateCommand type.
 /// </summary>
-public record DeleteMessageTemplateCommand(string Id) : ICommand, IRequireFeature, IIdempotentCommand
+public record DeleteMessageTemplateCommand(string Id)
+    : ICommand,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
@@ -75,7 +78,10 @@ public record DeleteMessageTemplateCommand(string Id) : ICommand, IRequireFeatur
 /// <summary>
 /// Represents the CloneMessageTemplateCommand type.
 /// </summary>
-public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix) : ICommand<string>, IRequireFeature, IIdempotentCommand
+public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix)
+    : ICommand<string>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
@@ -84,7 +90,10 @@ public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix) : ICo
 /// <summary>
 /// Represents the PublishMessageTemplateCommand type.
 /// </summary>
-public record PublishMessageTemplateCommand(string Id) : ICommand, IRequireFeature, IIdempotentCommand
+public record PublishMessageTemplateCommand(string Id)
+    : ICommand,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
@@ -93,7 +102,10 @@ public record PublishMessageTemplateCommand(string Id) : ICommand, IRequireFeatu
 /// <summary>
 /// Represents the ArchiveMessageTemplateCommand type.
 /// </summary>
-public record ArchiveMessageTemplateCommand(string Id) : ICommand, IRequireFeature, IIdempotentCommand
+public record ArchiveMessageTemplateCommand(string Id)
+    : ICommand,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
@@ -106,7 +118,10 @@ public record ArchiveMessageTemplateCommand(string Id) : ICommand, IRequireFeatu
 /// the templates that don't: tenant-scoped clones, whose DesignVariables were copied at
 /// clone-time and never revisited by anything since.
 /// </summary>
-public record ResetMessageTemplateDesignCommand(string Id) : ICommand, IRequireFeature, IIdempotentCommand
+public record ResetMessageTemplateDesignCommand(string Id)
+    : ICommand,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

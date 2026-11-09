@@ -27,7 +27,12 @@ public class DashboardPresetConfiguration : IEntityTypeConfiguration<DashboardPr
         builder.HasIndex(p => p.IsSystem);
         builder.HasIndex(p => p.Category);
         builder.HasIndex(p => p.IsDeleted);
-        builder.HasIndex(p => new { p.TenantId, p.IsDeleted, p.IsActive });
+        builder.HasIndex(p => new
+        {
+            p.TenantId,
+            p.IsDeleted,
+            p.IsActive,
+        });
 
         builder
             .HasOne(p => p.Tenant)

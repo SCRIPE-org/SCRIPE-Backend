@@ -1,13 +1,13 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
-using NSubstitute;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Queries;
 
@@ -35,14 +35,21 @@ public sealed class GetFieldGroupsQueryHandlerTests
         var query = new GetFieldGroupsQuery("party.person");
         var groups = new List<FieldGroup>
         {
-            new() { Id = Guid.NewGuid(), EntityTypeKey = "party.person", LabelEn = "Group A" },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                EntityTypeKey = "party.person",
+                LabelEn = "Group A",
+            },
         };
         var mapped = new List<FieldGroupResponse>
         {
             new("encrypted-id", "party.person", "group_a", "Group A", null, 0, false),
         };
 
-        _repository.GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>()).Returns(groups);
+        _repository
+            .GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(groups);
         _mapper.Map<List<FieldGroupResponse>>(groups).Returns(mapped);
 
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -61,18 +68,32 @@ public sealed class GetFieldGroupsQueryHandlerTests
         // repository entirely (e.g. always returning a hardcoded empty list without ever
         // calling GetByEntityTypeAsync) fails the Received assertion below.
         var query = new GetFieldGroupsQuery("party.person");
-        _repository.GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+        _repository
+            .GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<FieldGroup>());
-        _mapper.Map<List<FieldGroupResponse>>(Arg.Any<List<FieldGroup>>())
-            .Returns(ci => ci.Arg<List<FieldGroup>>().Select(g => new FieldGroupResponse(
-                g.Id.ToString(), g.EntityTypeKey, g.StableKey, g.LabelEn, g.LabelAr, g.SortOrder,
-                g.TenantId is null)).ToList());
+        _mapper
+            .Map<List<FieldGroupResponse>>(Arg.Any<List<FieldGroup>>())
+            .Returns(ci =>
+                ci.Arg<List<FieldGroup>>()
+                    .Select(g => new FieldGroupResponse(
+                        g.Id.ToString(),
+                        g.EntityTypeKey,
+                        g.StableKey,
+                        g.LabelEn,
+                        g.LabelAr,
+                        g.SortOrder,
+                        g.TenantId is null
+                    ))
+                    .ToList()
+            );
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty();
-        await _repository.Received(1).GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>());
+        await _repository
+            .Received(1)
+            .GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -87,7 +108,9 @@ public sealed class GetFieldGroupsQueryHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        await _repository.DidNotReceive().GetByEntityTypeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetByEntityTypeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -101,6 +124,8 @@ public sealed class GetFieldGroupsQueryHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        await _repository.DidNotReceive().GetByEntityTypeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetByEntityTypeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 }

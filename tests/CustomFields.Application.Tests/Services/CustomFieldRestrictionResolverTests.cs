@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using CustomFields.Application.Services;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -41,8 +41,9 @@ public sealed class CustomFieldRestrictionResolverTests
     )
     {
         _currentUser.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
-        _currentUser
-            .RestrictedFields.Returns(restrictedFields ?? new Dictionary<string, List<string>>());
+        _currentUser.RestrictedFields.Returns(
+            restrictedFields ?? new Dictionary<string, List<string>>()
+        );
         return new CustomFieldRestrictionResolver(
             _currentUser,
             NullLogger<CustomFieldRestrictionResolver>.Instance

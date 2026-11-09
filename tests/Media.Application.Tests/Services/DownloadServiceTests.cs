@@ -42,7 +42,10 @@ public sealed class DownloadServiceTests : IDisposable
 
     public DownloadServiceTests()
     {
-        _contentRoot = Path.Combine(Path.GetTempPath(), "scripe-download-tests-" + Guid.NewGuid().ToString("N"));
+        _contentRoot = Path.Combine(
+            Path.GetTempPath(),
+            "scripe-download-tests-" + Guid.NewGuid().ToString("N")
+        );
         Directory.CreateDirectory(_contentRoot);
     }
 
@@ -63,7 +66,10 @@ public sealed class DownloadServiceTests : IDisposable
 
     private void WriteRealFile(string contentRootRelativePath, string contents)
     {
-        var fullPath = Path.Combine(_contentRoot, contentRootRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        var fullPath = Path.Combine(
+            _contentRoot,
+            contentRootRelativePath.Replace('/', Path.DirectorySeparatorChar)
+        );
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         File.WriteAllText(fullPath, contents);
     }
@@ -82,11 +88,13 @@ public sealed class DownloadServiceTests : IDisposable
         environment.WebRootPath.Returns(Path.Combine(_contentRoot, "wwwroot"));
 
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["TenantLogoSettings:StoragePath"] = "FileHost/tenant-logos",
-                ["TenantLogoSettings:RequestPath"] = "/api/files/tenant-logos",
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["TenantLogoSettings:StoragePath"] = "FileHost/tenant-logos",
+                    ["TenantLogoSettings:RequestPath"] = "/api/files/tenant-logos",
+                }
+            )
             .Build();
 
         var fileService = new FileService(
@@ -95,13 +103,15 @@ public sealed class DownloadServiceTests : IDisposable
             Substitute.For<ILogger<FileService>>(),
             configuration,
             Substitute.For<IBlobStorage>(),
-            Options.Create(new BlobStorageSettings()));
+            Options.Create(new BlobStorageSettings())
+        );
 
         return new DownloadService(
             fileService,
             environment,
             Substitute.For<ICacheService>(),
-            Substitute.For<ILogger<DownloadService>>());
+            Substitute.For<ILogger<DownloadService>>()
+        );
     }
 
     [Fact]
@@ -117,8 +127,10 @@ public sealed class DownloadServiceTests : IDisposable
         var info = await service.GetDownloadInfoAsync("/api/files/tenant-logos/acme_logo.png");
 
         // Assert
-        info.Should().NotBeNull(
-            "the tenant-logo scheme's real on-disk file exists under FileHost/tenant-logos and must be found");
+        info.Should()
+            .NotBeNull(
+                "the tenant-logo scheme's real on-disk file exists under FileHost/tenant-logos and must be found"
+            );
         info!.FileName.Should().Be("acme_logo.png");
     }
 
@@ -156,8 +168,10 @@ public sealed class DownloadServiceTests : IDisposable
         var info = await service.GetDownloadInfoAsync($"/uploads/{tenantId}/report.pdf");
 
         // Assert
-        info.Should().NotBeNull(
-            "UploadChunkCommand's own web-root-relative convention must still resolve after the fix");
+        info.Should()
+            .NotBeNull(
+                "UploadChunkCommand's own web-root-relative convention must still resolve after the fix"
+            );
         info!.FileName.Should().Be("report.pdf");
     }
 
@@ -212,14 +226,18 @@ public sealed class DownloadServiceTests : IDisposable
     [Theory]
     [InlineData("../../../../etc/passwd")]
     [InlineData("FileHost/tenant-logos/../../../../../windows/win.ini")]
-    public async Task GetDownloadInfoAsync_RejectsTraversalAttemptsThatEscapeTheContentRoot(string maliciousPath)
+    public async Task GetDownloadInfoAsync_RejectsTraversalAttemptsThatEscapeTheContentRoot(
+        string maliciousPath
+    )
     {
         var service = BuildDownloadService();
 
         var act = async () => await service.GetDownloadInfoAsync(maliciousPath);
 
-        await act.Should().ThrowAsync<SecurityException>(
-            "a traversal sequence that resolves outside the content root must never be served");
+        await act.Should()
+            .ThrowAsync<SecurityException>(
+                "a traversal sequence that resolves outside the content root must never be served"
+            );
     }
 
     [Theory]
@@ -232,7 +250,9 @@ public sealed class DownloadServiceTests : IDisposable
 
         var act = async () => await service.GetDownloadInfoAsync(maliciousPath);
 
-        await act.Should().ThrowAsync<SecurityException>(
-            "a drive-qualified or UNC path must be rejected outright, exactly as before this fix");
+        await act.Should()
+            .ThrowAsync<SecurityException>(
+                "a drive-qualified or UNC path must be rejected outright, exactly as before this fix"
+            );
     }
 }

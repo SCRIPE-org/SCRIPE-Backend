@@ -1,8 +1,8 @@
-using Entitlements.Application.Queries.Billing.GetBillingDashboard;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Billing.GetBillingDashboard;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -36,7 +36,8 @@ public sealed class GetBillingDashboardQueryHandler
         ISubscriptionRepository subscriptionRepo,
         IInvoiceRepository invoiceRepo,
         IEditionRepository editionRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _invoiceRepo = invoiceRepo;
@@ -45,7 +46,9 @@ public sealed class GetBillingDashboardQueryHandler
     }
 
     public async Task<Result<BillingDashboardResponse>> Handle(
-        GetBillingDashboardQuery request, CancellationToken ct)
+        GetBillingDashboardQuery request,
+        CancellationToken ct
+    )
     {
         var now = DateTime.UtcNow;
         var thirtyDaysAgo = now.AddDays(-30);
@@ -55,7 +58,10 @@ public sealed class GetBillingDashboardQueryHandler
         // explicitly via the ct: named arg below. ──
         var activeCount = await _subscriptionRepo.CountActiveAsync(ct: ct);
         var trialCount = await _subscriptionRepo.CountTrialingAsync(ct: ct);
-        var cancelledLast30Days = await _subscriptionRepo.CountCancelledSinceAsync(thirtyDaysAgo, ct: ct);
+        var cancelledLast30Days = await _subscriptionRepo.CountCancelledSinceAsync(
+            thirtyDaysAgo,
+            ct: ct
+        );
 
         // ── 2. SQL-level MRR computation ──
         var mrr = await _subscriptionRepo.ComputeMrrAsync(ct: ct);
@@ -63,25 +69,34 @@ public sealed class GetBillingDashboardQueryHandler
 
         // ── 3. Churn Rate ──
         var totalAtStartOfPeriod = activeCount + cancelledLast30Days;
-        var churnRate = totalAtStartOfPeriod > 0
-            ? Math.Round((decimal)cancelledLast30Days / totalAtStartOfPeriod * 100m, 2)
-            : 0m;
+        var churnRate =
+            totalAtStartOfPeriod > 0
+                ? Math.Round((decimal)cancelledLast30Days / totalAtStartOfPeriod * 100m, 2)
+                : 0m;
 
         // ── 4. Total Revenue (from paid invoices) ──
         var (invoices, _) = await _invoiceRepo.GetPagedByTenantAsync(
-            tenantId: null, status: "Paid", page: 1, pageSize: int.MaxValue, ct: ct);
+            tenantId: null,
+            status: "Paid",
+            page: 1,
+            pageSize: int.MaxValue,
+            ct: ct
+        );
 
         var totalRevenue = invoices.Sum(i => i.Total);
 
         // ── 5. Revenue Trend (last 12 months) ──
-        var trendStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-11);
+        var trendStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(
+            -11
+        );
         var revenueTrend = new List<MonthlyRevenuePoint>();
 
         // Get monthly new sub counts from DB aggregate (SEC-02)
         var monthlySubCounts = await _subscriptionRepo.GetMonthlyNewSubscriptionCountsAsync(12, ct);
         var subCountMap = monthlySubCounts.ToDictionary(
             m => m.Month.ToString("yyyy-MM"),
-            m => m.Count);
+            m => m.Count
+        );
 
         for (var monthStart = trendStart; monthStart <= now; monthStart = monthStart.AddMonths(1))
         {
@@ -89,9 +104,9 @@ public sealed class GetBillingDashboardQueryHandler
             var monthLabel = monthStart.ToString("yyyy-MM");
 
             var monthRevenue = invoices
-                .Where(i => i.PaidAt.HasValue
-                            && i.PaidAt.Value >= monthStart
-                            && i.PaidAt.Value < monthEnd)
+                .Where(i =>
+                    i.PaidAt.HasValue && i.PaidAt.Value >= monthStart && i.PaidAt.Value < monthEnd
+                )
                 .Sum(i => i.Total);
 
             var newSubs = subCountMap.GetValueOrDefault(monthLabel, 0);

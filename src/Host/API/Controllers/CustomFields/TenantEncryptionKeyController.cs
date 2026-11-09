@@ -38,7 +38,10 @@ public class TenantEncryptionKeyController : ControllerBase
     [HttpGet("status")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(TenantEncryptionStatusDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetStatus([FromQuery] string? tenantCode = null, CancellationToken ct = default)
+    public async Task<IActionResult> GetStatus(
+        [FromQuery] string? tenantCode = null,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetTenantEncryptionStatusQuery(tenantCode), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -50,7 +53,10 @@ public class TenantEncryptionKeyController : ControllerBase
     [HttpPost("initialize")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(TenantEncryptionStatusDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Initialize([FromBody] InitializeTenantEncryptionKeyCommand command, CancellationToken ct = default)
+    public async Task<IActionResult> Initialize(
+        [FromBody] InitializeTenantEncryptionKeyCommand command,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -62,7 +68,10 @@ public class TenantEncryptionKeyController : ControllerBase
     [HttpPost("rotate")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(MigrationSessionDto), StatusCodes.Status202Accepted)]
-    public async Task<IActionResult> Rotate([FromBody] RotateTenantEncryptionKeyCommand command, CancellationToken ct = default)
+    public async Task<IActionResult> Rotate(
+        [FromBody] RotateTenantEncryptionKeyCommand command,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Accepted(result.Value) : this.ErrorResult(result.Error);
@@ -74,7 +83,10 @@ public class TenantEncryptionKeyController : ControllerBase
     [HttpPost("revoke")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Revoke([FromBody] RevokeTenantEncryptionKeyCommand command, CancellationToken ct = default)
+    public async Task<IActionResult> Revoke(
+        [FromBody] RevokeTenantEncryptionKeyCommand command,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -87,7 +99,10 @@ public class TenantEncryptionKeyController : ControllerBase
     [HttpPost("rewrap/start")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(MigrationSessionDto), StatusCodes.Status202Accepted)]
-    public async Task<IActionResult> StartRewrap([FromBody] StartTenantRewrapMigrationCommand command, CancellationToken ct = default)
+    public async Task<IActionResult> StartRewrap(
+        [FromBody] StartTenantRewrapMigrationCommand command,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Accepted(result.Value) : this.ErrorResult(result.Error);
@@ -100,7 +115,10 @@ public class TenantEncryptionKeyController : ControllerBase
     [HttpGet("rewrap/{sessionId}/progress")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(MigrationSessionDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetRewrapProgress([FromRoute] string sessionId, CancellationToken ct = default)
+    public async Task<IActionResult> GetRewrapProgress(
+        [FromRoute] string sessionId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetMigrationSessionProgressQuery(sessionId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -112,7 +130,10 @@ public class TenantEncryptionKeyController : ControllerBase
     [HttpPost("rewrap/{sessionId}/cancel")]
     [PermissionRequired("custom-fields.manage-keys")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CancelRewrap([FromRoute] string sessionId, CancellationToken ct = default)
+    public async Task<IActionResult> CancelRewrap(
+        [FromRoute] string sessionId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CancelTenantRewrapMigrationCommand(sessionId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -128,10 +149,14 @@ public class TenantEncryptionKeyController : ControllerBase
         [FromQuery] string? tenantCode = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
-        var result = await _mediator.Send(new GetEncryptionAuditLogsQuery(tenantCode, page, pageSize), ct);
+        var result = await _mediator.Send(
+            new GetEncryptionAuditLogsQuery(tenantCode, page, pageSize),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

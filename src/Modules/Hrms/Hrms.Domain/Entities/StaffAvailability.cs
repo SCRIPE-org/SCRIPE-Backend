@@ -12,6 +12,7 @@ public class StaffAvailability : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid? TenantId { get; set; }
 
     public string StaffMemberId { get; set; } = null!;
+
     /// <summary>0 = Sunday ... 6 = Saturday.</summary>
     public int DayOfWeek { get; set; }
     public string StartTime { get; set; } = null!;

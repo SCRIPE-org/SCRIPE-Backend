@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using CustomFields.Application.Commands;
-using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.Commands;
 

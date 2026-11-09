@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Identity.Application.DTOs.Account;
@@ -11,11 +11,9 @@ namespace Identity.Application.Commands.Account;
 /// </summary>
 public sealed record SendTestAccountNotificationCommand(string? Category = "Security")
     : ICommand<AccountNotificationsDto>,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IRequireFeature
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string RequiredFeatureName => "Identity.Notifications.Enabled";
 }
-
-
-
-

@@ -9,5 +9,5 @@ public enum QualificationDecision
     Qualified = 1,
 
     /// <summary>Lead rejected or disqualified with documented reason.</summary>
-    Disqualified = 2
+    Disqualified = 2,
 }

@@ -1,6 +1,6 @@
-﻿using Core.Application.Caching;
+﻿using AstraFlow.Mediator;
+using Core.Application.Caching;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 
@@ -62,5 +62,3 @@ public sealed record GetMyTenantAvailablePermissionsGroupedQuery(string? Search 
 /// Represents the GetRoleAdminCountQuery type.
 /// </summary>
 public sealed record GetRoleAdminCountQuery(string Id) : IQuery<Result<int>>;
-
-

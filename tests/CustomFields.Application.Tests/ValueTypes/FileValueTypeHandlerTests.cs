@@ -50,8 +50,8 @@ public sealed class FileValueTypeHandlerTests
 {
     private readonly MediaReferenceHarness _h = new();
 
-    private FileValueTypeHandler Handler() => new(
-        _h.Localizer, _h.EntityTypes, _h.IdEncryption, _h.ReadAuthorizer, _h.MediaFiles);
+    private FileValueTypeHandler Handler() =>
+        new(_h.Localizer, _h.EntityTypes, _h.IdEncryption, _h.ReadAuthorizer, _h.MediaFiles);
 
     // ── The code-owned decisions ──────────────────────────────────────────────────────────────
 
@@ -78,15 +78,19 @@ public sealed class FileValueTypeHandlerTests
     [Theory]
     [InlineData(MediaReferenceHarness.StaffKey)]
     [InlineData(MediaReferenceHarness.UserKey)]
-    public void Validate_ShouldRefuseARegisteredTargetThatIsNotAMediaFile(string registeredNonMediaKey)
+    public void Validate_ShouldRefuseARegisteredTargetThatIsNotAMediaFile(
+        string registeredNonMediaKey
+    )
     {
         // The allowlist WIRED, not merely declared. Both keys here are registered, permitted, and
         // perfectly legal EntityReference targets -- one of them is UserReference's entire allowlist --
         // so a handler that had inherited the base class's permissive "any registered type" hook would
         // accept them and every assertion in this file except this one would still pass.
-        var result = Handler().Validate(
-            new EntityReferenceInput(registeredNonMediaKey, "enc:" + Guid.NewGuid()),
-            _h.Definition(MediaReferenceHandlerKind.File));
+        var result = Handler()
+            .Validate(
+                new EntityReferenceInput(registeredNonMediaKey, "enc:" + Guid.NewGuid()),
+                _h.Definition(MediaReferenceHandlerKind.File)
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -102,9 +106,11 @@ public sealed class FileValueTypeHandlerTests
         // differently-cased keys land on the same row and the same index entry.
         var fileId = Guid.NewGuid();
 
-        var result = Handler().Validate(
-            new EntityReferenceInput("MEDIA.FILE", "enc:" + fileId),
-            _h.Definition(MediaReferenceHandlerKind.File));
+        var result = Handler()
+            .Validate(
+                new EntityReferenceInput("MEDIA.FILE", "enc:" + fileId),
+                _h.Definition(MediaReferenceHandlerKind.File)
+            );
 
         result.IsSuccess.Should().BeTrue();
         var value = result.Value.Should().BeOfType<EntityReferenceValue>().Subject;
@@ -184,7 +190,8 @@ public sealed class FileValueTypeHandlerTests
     [InlineData("application/octet-stream")]
     [InlineData("text/plain")]
     public async Task ValidateReferenceAsync_ShouldAcceptAnyContentType_WhenTheFileIsOwnedByTheRecord(
-        string contentType)
+        string contentType
+    )
     {
         // A File field accepts whatever the upload path accepted -- a signed waiver is a PDF, a scan is
         // whatever the scanner emitted. This is the ONLY behavioural difference between this handler
@@ -195,12 +202,25 @@ public sealed class FileValueTypeHandlerTests
         // ImageValueTypeHandlerTests.ValidateReferenceAsync_ShouldRefuseANonImage_WhileFileAcceptsTheIdenticalFile,
         // where the contrast can be made in one test against one stored row.
         var fileId = Guid.NewGuid();
-        _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, MediaReferenceHarness.RecordId, contentType);
+        _h.StoreFile(
+            fileId,
+            MediaReferenceHarness.StaffKey,
+            MediaReferenceHarness.RecordId,
+            contentType
+        );
         var handler = Handler();
         var definition = _h.Definition(MediaReferenceHandlerKind.File);
 
-        var validated = handler.Validate(new EntityReferenceInput("media.file", "enc:" + fileId), definition);
-        var result = await handler.ValidateReferenceAsync(validated.Value, definition, _h.Owner, default);
+        var validated = handler.Validate(
+            new EntityReferenceInput("media.file", "enc:" + fileId),
+            definition
+        );
+        var result = await handler.ValidateReferenceAsync(
+            validated.Value,
+            definition,
+            _h.Owner,
+            default
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeSameAs(validated.Value);

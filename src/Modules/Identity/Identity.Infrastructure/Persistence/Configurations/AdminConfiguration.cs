@@ -55,7 +55,12 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.HasIndex(a => a.IsDeleted);
         builder.HasIndex(a => a.TenantId);
         builder.HasIndex(a => a.IsActive);
-        builder.HasIndex(a => new { a.TenantId, a.IsActive, a.IsDeleted });
+        builder.HasIndex(a => new
+        {
+            a.TenantId,
+            a.IsActive,
+            a.IsDeleted,
+        });
         // Index for token lookup during account activation
         builder.HasIndex(a => a.AccountSetupTokenHash);
         // Index for magic-link token lookup

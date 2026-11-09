@@ -1,11 +1,11 @@
-﻿using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
-using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
+using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -59,9 +59,12 @@ public sealed class SetFeatureOverrideCommandHandler
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         var decryptedFeatureId = _idEncryption.TryDecrypt(request.FeatureId);
 
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-
-            decryptedFeatureId is null || decryptedFeatureId == Guid.Empty)
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedFeatureId is null
+            || decryptedFeatureId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or feature ID.");
 
         var tenantId = decryptedTenantId.Value;
@@ -80,14 +83,19 @@ public sealed class SetFeatureOverrideCommandHandler
 
         // â”€â”€ Check for existing override (including soft-deleted for upsert/undelete) â”€â”€
         var existing = await _overrideRepo.GetByTenantAndFeatureAsync(
-            tenantId, featureId, includeDeleted: true, ct
+            tenantId,
+            featureId,
+            includeDeleted: true,
+            ct
         );
 
         if (existing != null)
         {
             // Get a TRACKED entity — must include deleted since the record may be soft-deleted
             var tracked = await _overrideRepo.GetTrackedByIdAsync(
-                existing.Id, includeDeleted: true, ct
+                existing.Id,
+                includeDeleted: true,
+                ct
             );
 
             if (tracked != null)

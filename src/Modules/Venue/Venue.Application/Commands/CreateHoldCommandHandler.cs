@@ -197,16 +197,28 @@ public sealed partial class CreateHoldCommandHandler
 
         // A durable receipt cannot preserve authority after the reservation leaves this actor's
         // current operational scope. Resolve the owning target before returning any cached result.
-        var existingRecord = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
+        var existingRecord = await _idempotencyRepository.GetAsync(
+            OperationName,
+            request.IdempotencyKey,
+            ct
+        );
         if (existingRecord is not null)
         {
-            var replay = BookingIdempotencyRecordMapper.Deserialize<CreateHoldResult>(existingRecord);
+            var replay = BookingIdempotencyRecordMapper.Deserialize<CreateHoldResult>(
+                existingRecord
+            );
             if (replay.IsSuccess)
             {
                 var replayReservationId = _idEncryption.TryDecrypt(replay.Value.ReservationId);
-                if (!replayReservationId.HasValue || replayReservationId.Value != reservationId.Value)
+                if (
+                    !replayReservationId.HasValue
+                    || replayReservationId.Value != reservationId.Value
+                )
                 {
-                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        _l["booking.idempotencyKeyPayloadConflict"]
+                    );
                 }
             }
 

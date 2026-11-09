@@ -46,9 +46,10 @@ public sealed class SendTestAccountNotificationCommandHandler
             ? parsed
             : NotificationCategory.Security;
 
-        var type = category == NotificationCategory.Security
-            ? NotificationType.Info
-            : NotificationType.Success;
+        var type =
+            category == NotificationCategory.Security
+                ? NotificationType.Info
+                : NotificationType.Success;
 
         await _notificationService.SendAsync(
             "SCRIPE Live Enterprise Alert Verification",

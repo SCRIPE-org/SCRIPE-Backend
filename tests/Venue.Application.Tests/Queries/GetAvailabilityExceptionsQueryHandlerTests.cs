@@ -1,11 +1,11 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mapper;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using Venue.Application.Queries;
 using Venue.Application.DTOs;
+using Venue.Application.Queries;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
@@ -15,12 +15,15 @@ using Entity = Venue.Domain.Entities.AvailabilityException;
 
 public sealed class GetAvailabilityExceptionsQueryHandlerTests
 {
-    private readonly IAvailabilityExceptionRepository _repository = Substitute.For<IAvailabilityExceptionRepository>();
+    private readonly IAvailabilityExceptionRepository _repository =
+        Substitute.For<IAvailabilityExceptionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
-    private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly ISchedulableResourceRepository _resources =
+        Substitute.For<ISchedulableResourceRepository>();
+    private readonly IOperationalScopeAccessResolver _scope =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetAvailabilityExceptionsQueryHandler _handler;
 
@@ -28,8 +31,18 @@ public sealed class GetAvailabilityExceptionsQueryHandlerTests
     {
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
-        _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new SchedulableResource());
-        _handler = new GetAvailabilityExceptionsQueryHandler(_repository, _idEncryption, _mapper, _l, _resources, _scope, _currentUser);
+        _resources
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SchedulableResource());
+        _handler = new GetAvailabilityExceptionsQueryHandler(
+            _repository,
+            _idEncryption,
+            _mapper,
+            _l,
+            _resources,
+            _scope,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -38,16 +51,51 @@ public sealed class GetAvailabilityExceptionsQueryHandlerTests
         var query = new GetAvailabilityExceptionsQuery(Page: 1, PageSize: 20);
         var items = new List<Entity>
         {
-            new() { Id = Guid.NewGuid(), ResourceId = Guid.NewGuid(), Reason = "Storm", TimeZoneId = "UTC" },
-            new() { Id = Guid.NewGuid(), ResourceId = Guid.NewGuid(), Reason = "Private event", TimeZoneId = "UTC" },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                ResourceId = Guid.NewGuid(),
+                Reason = "Storm",
+                TimeZoneId = "UTC",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                ResourceId = Guid.NewGuid(),
+                Reason = "Private event",
+                TimeZoneId = "UTC",
+            },
         };
         var dtos = new List<AvailabilityExceptionListResponse>
         {
-            new("enc-1", "enc-resource-1", DateTime.UtcNow, DateTime.UtcNow.AddHours(1), AvailabilityExceptionMode.Closed, 0, DateTime.UtcNow),
-            new("enc-2", "enc-resource-2", DateTime.UtcNow, DateTime.UtcNow.AddHours(2), AvailabilityExceptionMode.Open, 5, DateTime.UtcNow),
+            new(
+                "enc-1",
+                "enc-resource-1",
+                DateTime.UtcNow,
+                DateTime.UtcNow.AddHours(1),
+                AvailabilityExceptionMode.Closed,
+                0,
+                DateTime.UtcNow
+            ),
+            new(
+                "enc-2",
+                "enc-resource-2",
+                DateTime.UtcNow,
+                DateTime.UtcNow.AddHours(2),
+                AvailabilityExceptionMode.Open,
+                5,
+                DateTime.UtcNow
+            ),
         };
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, items.Count));
         _mapper.Map<List<AvailabilityExceptionListResponse>>(items).Returns(dtos);
 
@@ -66,7 +114,14 @@ public sealed class GetAvailabilityExceptionsQueryHandlerTests
         var query = new GetAvailabilityExceptionsQuery(Page: 1, PageSize: 20);
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<AvailabilityExceptionListResponse>>(items).Returns([]);
 
@@ -82,18 +137,37 @@ public sealed class GetAvailabilityExceptionsQueryHandlerTests
     public async Task Handle_ShouldDecryptAndForwardResourceIdFilter_ToRepository()
     {
         var resourceGuid = Guid.NewGuid();
-        var query = new GetAvailabilityExceptionsQuery(Page: 2, PageSize: 10, ResourceId: "encrypted-resource-id");
+        var query = new GetAvailabilityExceptionsQuery(
+            Page: 2,
+            PageSize: 10,
+            ResourceId: "encrypted-resource-id"
+        );
         var items = new List<Entity>();
 
         _idEncryption.TryDecrypt("encrypted-resource-id").Returns(resourceGuid);
-        _repository.GetPagedAsync(2, 10, resourceGuid, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(
+                2,
+                10,
+                resourceGuid,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<AvailabilityExceptionListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _repository.Received(1).GetPagedAsync(2, 10, resourceGuid, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+        await _repository
+            .Received(1)
+            .GetPagedAsync(
+                2,
+                10,
+                resourceGuid,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -106,8 +180,15 @@ public sealed class GetAvailabilityExceptionsQueryHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        await _repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -116,7 +197,14 @@ public sealed class GetAvailabilityExceptionsQueryHandlerTests
         var query = new GetAvailabilityExceptionsQuery();
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<AvailabilityExceptionListResponse>>(items).Returns([]);
 

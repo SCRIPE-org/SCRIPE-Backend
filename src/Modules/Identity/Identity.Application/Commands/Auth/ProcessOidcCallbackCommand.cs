@@ -1,9 +1,9 @@
 // FILE-EXCEPTION: file length
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -129,7 +129,11 @@ public sealed class ProcessOidcCallbackCommandHandler
             if (providerIdGuid is null)
             {
                 return Result.Failure<OidcAuthResult>(
-                    Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("identityProvider") }]));
+                    Error.Validation(
+                        ErrorCodes.InvalidId,
+                        _l["entity.invalidId", new { entity = _l.Entity("identityProvider") }]
+                    )
+                );
             }
 
             // Exchange auth code for user info from external IdP
@@ -158,15 +162,24 @@ public sealed class ProcessOidcCallbackCommandHandler
             List<Identity.Domain.Entities.Admin> activeAdmins;
             if (userInfo.TenantId.HasValue)
             {
-                var scopedAdmin = await _adminRepository.GetByEmailAsync(userInfo.Email, userInfo.TenantId, ct);
+                var scopedAdmin = await _adminRepository.GetByEmailAsync(
+                    userInfo.Email,
+                    userInfo.TenantId,
+                    ct
+                );
                 activeAdmins = scopedAdmin is { IsActive: true, IsAccountActivated: true }
                     ? [scopedAdmin]
                     : [];
             }
             else
             {
-                var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(userInfo.Email, ct);
-                activeAdmins = allMatchingAdmins.Where(a => a.IsActive && a.IsAccountActivated).ToList();
+                var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(
+                    userInfo.Email,
+                    ct
+                );
+                activeAdmins = allMatchingAdmins
+                    .Where(a => a.IsActive && a.IsAccountActivated)
+                    .ToList();
             }
 
             ExternalLogin? externalLogin = null;
@@ -177,18 +190,24 @@ public sealed class ProcessOidcCallbackCommandHandler
                 foreach (var matchedAdmin in activeAdmins)
                 {
                     var existsAlready = await _externalLoginRepository.GetByAdminAndProviderAsync(
-                        matchedAdmin.Id, userInfo.ProviderName, ct);
+                        matchedAdmin.Id,
+                        userInfo.ProviderName,
+                        ct
+                    );
                     if (existsAlready is null)
                     {
-                        await _externalLoginRepository.AddAsync(new ExternalLogin
-                        {
-                            AdminId = matchedAdmin.Id,
-                            ProviderName = userInfo.ProviderName,
-                            ProviderKey = userInfo.Subject,
-                            Email = userInfo.Email,
-                            DisplayName = userInfo.Name,
-                            LinkedAt = DateTime.UtcNow
-                        }, ct);
+                        await _externalLoginRepository.AddAsync(
+                            new ExternalLogin
+                            {
+                                AdminId = matchedAdmin.Id,
+                                ProviderName = userInfo.ProviderName,
+                                ProviderKey = userInfo.Subject,
+                                Email = userInfo.Email,
+                                DisplayName = userInfo.Name,
+                                LinkedAt = DateTime.UtcNow,
+                            },
+                            ct
+                        );
                     }
                 }
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -200,24 +219,38 @@ public sealed class ProcessOidcCallbackCommandHandler
                     var cacheKey = $"sso-login-selection:{tempToken}";
 
                     // SsoTempLoginData is defined in OidcClientController.cs, but let's define it inside DTOs or project namespace
-                    await _cache.SetAsync(cacheKey, new SsoTempLoginData
-                    {
-                        Email = userInfo.Email,
-                        ProviderName = userInfo.ProviderName,
-                        ProviderKey = userInfo.Subject,
-                        ProviderId = request.ProviderId
-                    }, TimeSpan.FromMinutes(15), ct);
+                    await _cache.SetAsync(
+                        cacheKey,
+                        new SsoTempLoginData
+                        {
+                            Email = userInfo.Email,
+                            ProviderName = userInfo.ProviderName,
+                            ProviderKey = userInfo.Subject,
+                            ProviderId = request.ProviderId,
+                        },
+                        TimeSpan.FromMinutes(15),
+                        ct
+                    );
 
-                    var workspaces = activeAdmins.Select(a => new OidcWorkspaceDto(
-                        TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
-                        TenantCode: a.Tenant?.Code ?? "",
-                        TenantName: a.Tenant?.Name ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
-                        LogoUrl: a.Tenant?.Settings?.LogoUrl,
-                        IsPlatformAdmin: a.TenantId == null,
-                        IsActivated: a.IsAccountActivated,
-                        IsDisabled: false,
-                        IsPasswordVerified: true
-                    )).ToList();
+                    var workspaces = activeAdmins
+                        .Select(a => new OidcWorkspaceDto(
+                            TenantId: a.TenantId.HasValue
+                                ? _idEncryption.Encrypt(a.TenantId.Value)
+                                : "",
+                            TenantCode: a.Tenant?.Code ?? "",
+                            TenantName: a.Tenant?.Name
+                                ?? (
+                                    a.TenantId == null
+                                        ? _l["auth.platformAdministration"]
+                                        : "Unknown"
+                                ),
+                            LogoUrl: a.Tenant?.Settings?.LogoUrl,
+                            IsPlatformAdmin: a.TenantId == null,
+                            IsActivated: a.IsAccountActivated,
+                            IsDisabled: false,
+                            IsPasswordVerified: true
+                        ))
+                        .ToList();
 
                     return new OidcAuthResult(
                         RequiresWorkspaceSelection: true,
@@ -232,17 +265,27 @@ public sealed class ProcessOidcCallbackCommandHandler
 
                 // Single matching workspace — set externalLogin to proceed to JWT issuance
                 externalLogin = await _externalLoginRepository.GetByAdminAndProviderAsync(
-                    activeAdmins[0].Id, userInfo.ProviderName, ct);
+                    activeAdmins[0].Id,
+                    userInfo.ProviderName,
+                    ct
+                );
             }
             else
             {
                 // Auto-link: check if a User exists with this email, scoped to the provider's
                 // own tenant for tenant-registered custom providers (see comment above).
-                var existingUser = await _userRepository.GetByEmailAsync(userInfo.Email, userInfo.TenantId, ct);
+                var existingUser = await _userRepository.GetByEmailAsync(
+                    userInfo.Email,
+                    userInfo.TenantId,
+                    ct
+                );
                 if (existingUser != null)
                 {
                     externalLogin = await _externalLoginRepository.GetByUserAndProviderAsync(
-                        existingUser.Id, userInfo.ProviderName, ct);
+                        existingUser.Id,
+                        userInfo.ProviderName,
+                        ct
+                    );
                     if (externalLogin == null)
                     {
                         externalLogin = new ExternalLogin
@@ -252,7 +295,7 @@ public sealed class ProcessOidcCallbackCommandHandler
                             ProviderKey = userInfo.Subject,
                             Email = userInfo.Email,
                             DisplayName = userInfo.Name,
-                            LinkedAt = DateTime.UtcNow
+                            LinkedAt = DateTime.UtcNow,
                         };
                         await _externalLoginRepository.AddAsync(externalLogin, ct);
                         await _unitOfWork.SaveChangesAsync(ct);
@@ -344,7 +387,9 @@ public sealed class ProcessOidcCallbackCommandHandler
                 if (admin.TenantId.HasValue)
                 {
                     var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                        admin.TenantId.Value, ct);
+                        admin.TenantId.Value,
+                        ct
+                    );
                     if (subInfo != null)
                     {
                         subscriptionStatus = subInfo.Status;
@@ -368,10 +413,7 @@ public sealed class ProcessOidcCallbackCommandHandler
             }
             else if (externalLogin.UserId.HasValue)
             {
-                var user = await _userRepository.GetByIdAsync(
-                    externalLogin.UserId.Value,
-                    ct
-                );
+                var user = await _userRepository.GetByIdAsync(externalLogin.UserId.Value, ct);
                 if (user == null || !user.IsActive)
                 {
                     return Result.Failure<OidcAuthResult>(

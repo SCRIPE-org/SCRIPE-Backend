@@ -68,17 +68,33 @@ public sealed class GetAccountNotificationsQueryHandler
                 "Security & Zero-Trust Alerts",
                 "Password rotations, WebAuthn Passkey enrollments, 2FA changes, PAT issuance, and suspicious sign-in attempts.",
                 InAppEnabled: true,
-                EmailEnabled: IsEnabled(NotificationCategory.Security, NotificationChannel.Email, true),
+                EmailEnabled: IsEnabled(
+                    NotificationCategory.Security,
+                    NotificationChannel.Email,
+                    true
+                ),
                 SmsEnabled: IsEnabled(NotificationCategory.Security, NotificationChannel.SMS, true),
-                PushEnabled: IsEnabled(NotificationCategory.Security, NotificationChannel.Push, true),
+                PushEnabled: IsEnabled(
+                    NotificationCategory.Security,
+                    NotificationChannel.Push,
+                    true
+                ),
                 IsCriticalLocked: true
             ),
             new(
                 NotificationCategory.System.ToString(),
                 "Platform & Tenant System Notices",
                 "Subscription renewals, quota threshold warnings, schema migrations, and scheduled maintenance windows.",
-                InAppEnabled: IsEnabled(NotificationCategory.System, NotificationChannel.InApp, true),
-                EmailEnabled: IsEnabled(NotificationCategory.System, NotificationChannel.Email, true),
+                InAppEnabled: IsEnabled(
+                    NotificationCategory.System,
+                    NotificationChannel.InApp,
+                    true
+                ),
+                EmailEnabled: IsEnabled(
+                    NotificationCategory.System,
+                    NotificationChannel.Email,
+                    true
+                ),
                 SmsEnabled: IsEnabled(NotificationCategory.System, NotificationChannel.SMS, false),
                 PushEnabled: IsEnabled(NotificationCategory.System, NotificationChannel.Push, true),
                 IsCriticalLocked: false
@@ -87,20 +103,48 @@ public sealed class GetAccountNotificationsQueryHandler
                 NotificationCategory.Activity.ToString(),
                 "B2B Operational & Workflow Activity",
                 "Role assignments, governance approvals, branch escalations, and cross-module operational updates.",
-                InAppEnabled: IsEnabled(NotificationCategory.Activity, NotificationChannel.InApp, true),
-                EmailEnabled: IsEnabled(NotificationCategory.Activity, NotificationChannel.Email, false),
-                SmsEnabled: IsEnabled(NotificationCategory.Activity, NotificationChannel.SMS, false),
-                PushEnabled: IsEnabled(NotificationCategory.Activity, NotificationChannel.Push, true),
+                InAppEnabled: IsEnabled(
+                    NotificationCategory.Activity,
+                    NotificationChannel.InApp,
+                    true
+                ),
+                EmailEnabled: IsEnabled(
+                    NotificationCategory.Activity,
+                    NotificationChannel.Email,
+                    false
+                ),
+                SmsEnabled: IsEnabled(
+                    NotificationCategory.Activity,
+                    NotificationChannel.SMS,
+                    false
+                ),
+                PushEnabled: IsEnabled(
+                    NotificationCategory.Activity,
+                    NotificationChannel.Push,
+                    true
+                ),
                 IsCriticalLocked: false
             ),
             new(
                 NotificationCategory.General.ToString(),
                 "General Announcements & Digests",
                 "Release notes, executive digests, and non-urgent organizational broadcasts.",
-                InAppEnabled: IsEnabled(NotificationCategory.General, NotificationChannel.InApp, true),
-                EmailEnabled: IsEnabled(NotificationCategory.General, NotificationChannel.Email, false),
+                InAppEnabled: IsEnabled(
+                    NotificationCategory.General,
+                    NotificationChannel.InApp,
+                    true
+                ),
+                EmailEnabled: IsEnabled(
+                    NotificationCategory.General,
+                    NotificationChannel.Email,
+                    false
+                ),
                 SmsEnabled: IsEnabled(NotificationCategory.General, NotificationChannel.SMS, false),
-                PushEnabled: IsEnabled(NotificationCategory.General, NotificationChannel.Push, false),
+                PushEnabled: IsEnabled(
+                    NotificationCategory.General,
+                    NotificationChannel.Push,
+                    false
+                ),
                 IsCriticalLocked: false
             ),
         };

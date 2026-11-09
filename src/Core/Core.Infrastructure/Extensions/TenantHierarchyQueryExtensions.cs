@@ -14,18 +14,22 @@ public static class TenantHierarchyQueryExtensions
     /// Applies hierarchical tenant filtering to a query.
     /// If IncludeChildTenants is true and user has hierarchy path, includes child tenant data.
     /// Otherwise, only includes current tenant + global data.
-    /// 
+    ///
     /// IMPORTANT: Call this on queries where you need hierarchy access.
     /// Pass the list of accessible tenant IDs from IDataScopeService.GetAccessibleTenantIdsAsync().
     /// </summary>
     public static IQueryable<TEntity> WithTenantHierarchy<TEntity>(
         this IQueryable<TEntity> query,
         ICurrentUser currentUser,
-        IReadOnlyList<Guid>? accessibleTenantIds)
+        IReadOnlyList<Guid>? accessibleTenantIds
+    )
         where TEntity : class, ITenantAwareEntity
     {
         // If not requesting hierarchy mode or no accessible tenants, return as-is (global filter handles it)
-        if (!currentUser.IncludeChildTenants || string.IsNullOrEmpty(currentUser.TenantHierarchyPath))
+        if (
+            !currentUser.IncludeChildTenants
+            || string.IsNullOrEmpty(currentUser.TenantHierarchyPath)
+        )
         {
             return query;
         }
@@ -37,7 +41,8 @@ public static class TenantHierarchyQueryExtensions
         }
 
         // Filter by accessible tenant IDs (exclude null platform rows)
-        return query.IgnoreQueryFilters()
+        return query
+            .IgnoreQueryFilters()
             .Where(e => e.TenantId.HasValue && accessibleTenantIds.Contains(e.TenantId.Value));
     }
 
@@ -46,11 +51,15 @@ public static class TenantHierarchyQueryExtensions
     /// </summary>
     public static IQueryable<TEntity> WithTenantHierarchyForTenants<TEntity>(
         this IQueryable<TEntity> query,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
         where TEntity : class
     {
         // This version works for the Tenant entity itself
-        if (!currentUser.IncludeChildTenants || string.IsNullOrEmpty(currentUser.TenantHierarchyPath))
+        if (
+            !currentUser.IncludeChildTenants
+            || string.IsNullOrEmpty(currentUser.TenantHierarchyPath)
+        )
         {
             // Default: show only current tenant
             if (currentUser.TenantId.HasValue)

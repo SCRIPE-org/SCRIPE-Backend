@@ -20,7 +20,8 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
     {
         // Load with settings to populate branding fields for emails/PDFs
         var tenant = await _tenantRepo.GetByIdWithSettingsAsync(tenantId, ct);
-        if (tenant == null) return null;
+        if (tenant == null)
+            return null;
 
         return new TenantBasicInfo(
             tenant.Id,
@@ -34,10 +35,13 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
     }
 
     public async Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(
-        IEnumerable<Guid> tenantIds, CancellationToken ct = default)
+        IEnumerable<Guid> tenantIds,
+        CancellationToken ct = default
+    )
     {
         var ids = tenantIds.Distinct().ToList();
-        if (ids.Count == 0) return new Dictionary<Guid, TenantBasicInfo>();
+        if (ids.Count == 0)
+            return new Dictionary<Guid, TenantBasicInfo>();
 
         var tenants = await _tenantRepo.FindAsync(t => ids.Contains(t.Id), ct);
 
@@ -50,7 +54,8 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
     public async Task<IReadOnlyList<TenantBasicInfo>> SearchAsync(
         string? search,
         int maxResults = 50,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // GetPagedAsync returns all non-deleted tenants.
         // There is no seeded "System" tenant entity to exclude — the system super admin
@@ -65,17 +70,15 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
             ct: ct
         );
 
-        return items
-            .Select(t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? ""))
-            .ToList();
+        return items.Select(t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? "")).ToList();
     }
 
     public async Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default)
     {
         var tenant = await _tenantRepo.GetByCodeAsync(code, ct);
-        if (tenant == null) return null;
+        if (tenant == null)
+            return null;
 
         return new TenantBasicInfo(tenant.Id, tenant.Name, tenant.Code ?? "");
     }
-
 }

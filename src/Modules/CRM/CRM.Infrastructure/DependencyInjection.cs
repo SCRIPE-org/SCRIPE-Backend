@@ -1,5 +1,5 @@
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
@@ -10,10 +10,10 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.BackgroundJobs;
-using CRM.Infrastructure.Providers;
 using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Repositories;
 using CRM.Infrastructure.Persistence.Seeding;
+using CRM.Infrastructure.Providers;
 using CRM.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +32,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddCRMModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (entity type catalog & existence checker)
         services.AddCRMApplication();
@@ -54,7 +55,10 @@ public static class DependencyInjection
         services.AddScoped<ICrmAccountPartyRefRepository, CrmAccountPartyRefRepository>();
         services.AddScoped<ICrmContactPartyRefRepository, CrmContactPartyRefRepository>();
         services.AddScoped<ICrmPipelineRepository, CrmPipelineRepository>();
-        services.AddScoped<ICrmPartyOperationCorrelationRepository, CrmPartyOperationCorrelationRepository>();
+        services.AddScoped<
+            ICrmPartyOperationCorrelationRepository,
+            CrmPartyOperationCorrelationRepository
+        >();
         services.AddScoped<ICrmSalesActivityRepository, CrmSalesActivityRepository>();
         services.AddScoped<ICrmSettingsRepository, CrmSettingsRepository>();
         services.AddScoped<ICRMUnitOfWork, CRMUnitOfWork>();
@@ -62,17 +66,30 @@ public static class DependencyInjection
         // Register D4/B Record Visibility Policy and Idempotency Store
         services.AddScoped<ICrmRecordVisibilityPolicy, CrmRecordVisibilityPolicy>();
         services.AddScoped<ICrmIdempotencyStore, CrmIdempotencyStore>();
-        services.AddScoped<Core.Application.Idempotency.IIdempotencyReceiptPurger, CrmIdempotencyReceiptPurger>();
+        services.AddScoped<
+            Core.Application.Idempotency.IIdempotencyReceiptPurger,
+            CrmIdempotencyReceiptPurger
+        >();
 
         // Safe fallback for CRM Party and Follow-up seam in isolated unit testing
-        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmPartyReadService, FallbackCrmPartyService>(services);
-        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmPartyWriteFacade, FallbackCrmPartyService>(services);
-        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<Core.Application.Abstractions.Crm.ICrmFollowUpTaskService, FallbackCrmFollowUpTaskService>(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
+            Core.Application.Abstractions.Crm.ICrmPartyReadService,
+            FallbackCrmPartyService
+        >(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
+            Core.Application.Abstractions.Crm.ICrmPartyWriteFacade,
+            FallbackCrmPartyService
+        >(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
+            Core.Application.Abstractions.Crm.ICrmFollowUpTaskService,
+            FallbackCrmFollowUpTaskService
+        >(services);
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CRMSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<CRMSoftDeleteCleanupJob>());
+            sp.GetRequiredService<CRMSoftDeleteCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new CRMModuleRegistration());
@@ -92,4 +109,3 @@ public static class DependencyInjection
         return services;
     }
 }
-

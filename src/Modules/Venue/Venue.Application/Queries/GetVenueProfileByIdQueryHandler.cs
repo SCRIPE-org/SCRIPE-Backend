@@ -1,10 +1,10 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
-using Venue.Application.DTOs;
 using Venue.Application.Authorization;
+using Venue.Application.DTOs;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
@@ -30,7 +30,8 @@ public sealed class GetVenueProfileByIdQueryHandler
         ILocalizer localizer,
         FacilityOperationalScopeGuard scopeGuard,
         ISiteReader siteReader,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -43,14 +44,16 @@ public sealed class GetVenueProfileByIdQueryHandler
 
     public async Task<Result<VenueProfileResponse>> Handle(
         GetVenueProfileByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]
+            );
         }
         var id = decryptedId.Value;
 

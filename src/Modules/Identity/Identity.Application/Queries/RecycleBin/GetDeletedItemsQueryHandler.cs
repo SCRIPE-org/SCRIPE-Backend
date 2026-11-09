@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.RecycleBin;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -59,7 +59,10 @@ public sealed class GetDeletedItemsQueryHandler
         var deletedAdmins = await _recycleBinRepository.GetDeletedAdminsAsync(callerTenantId, ct);
         var deletedUsers = await _recycleBinRepository.GetDeletedUsersAsync(callerTenantId, ct);
         var deletedRoles = await _recycleBinRepository.GetDeletedRolesAsync(callerTenantId, ct);
-        var deletedUserGroups = await _recycleBinRepository.GetDeletedUserGroupsAsync(callerTenantId, ct);
+        var deletedUserGroups = await _recycleBinRepository.GetDeletedUserGroupsAsync(
+            callerTenantId,
+            ct
+        );
 
         var now = DateTime.UtcNow;
 

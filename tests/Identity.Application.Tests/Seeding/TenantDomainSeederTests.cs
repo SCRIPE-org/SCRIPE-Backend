@@ -28,7 +28,7 @@ public sealed class TenantDomainSeederTests
             Domain = $"{tenantCode}.localhost",
             Type = "auto",
             IsPrimary = false,
-            IsVerified = true
+            IsVerified = true,
         };
         var extraneous2 = new TenantDomain
         {
@@ -37,7 +37,7 @@ public sealed class TenantDomainSeederTests
             Domain = $"{tenantCode}.scripe.org",
             Type = "auto",
             IsPrimary = false,
-            IsVerified = true
+            IsVerified = true,
         };
         var customDomain = new TenantDomain
         {
@@ -46,14 +46,14 @@ public sealed class TenantDomainSeederTests
             Domain = "academy.alahlyclub.com",
             Type = "custom",
             IsPrimary = false,
-            IsVerified = true
+            IsVerified = true,
         };
         await context.TenantDomains.AddRangeAsync(extraneous1, extraneous2, customDomain);
         await context.SaveChangesAsync();
 
         // Act - Simulate the exact domain enforcement logic executed by the seeders
-        var extraneousDomains = await context.TenantDomains
-            .IgnoreQueryFilters()
+        var extraneousDomains = await context
+            .TenantDomains.IgnoreQueryFilters()
             .Where(td => td.TenantId == tenantId && td.Domain != realSubdomain)
             .ToListAsync();
 
@@ -62,8 +62,8 @@ public sealed class TenantDomainSeederTests
             context.TenantDomains.RemoveRange(extraneousDomains);
         }
 
-        var existingDomain = await context.TenantDomains
-            .IgnoreQueryFilters()
+        var existingDomain = await context
+            .TenantDomains.IgnoreQueryFilters()
             .FirstOrDefaultAsync(td => td.TenantId == tenantId && td.Domain == realSubdomain);
 
         if (existingDomain == null)
@@ -78,15 +78,15 @@ public sealed class TenantDomainSeederTests
                 IsVerified = true,
                 VerificationToken = $"nxr_{Guid.NewGuid():N}",
                 VerifiedAt = DateTime.UtcNow,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
             };
             await context.TenantDomains.AddAsync(tenantDomain);
         }
         await context.SaveChangesAsync();
 
         // Assert - Only the single real primary subdomain must be active
-        var activeDomains = await context.TenantDomains
-            .Where(td => td.TenantId == tenantId && !td.IsDeleted)
+        var activeDomains = await context
+            .TenantDomains.Where(td => td.TenantId == tenantId && !td.IsDeleted)
             .ToListAsync();
 
         activeDomains.Should().HaveCount(1);
@@ -97,8 +97,8 @@ public sealed class TenantDomainSeederTests
         domain.IsVerified.Should().BeTrue();
 
         // Verify extraneous domains were purged (soft deleted)
-        var purgedDomains = await context.TenantDomains
-            .IgnoreQueryFilters()
+        var purgedDomains = await context
+            .TenantDomains.IgnoreQueryFilters()
             .Where(td => td.TenantId == tenantId && td.IsDeleted)
             .ToListAsync();
         purgedDomains.Should().HaveCount(3);

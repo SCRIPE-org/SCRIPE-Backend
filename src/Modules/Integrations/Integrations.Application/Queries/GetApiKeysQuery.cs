@@ -1,6 +1,6 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
 using Integrations.Domain.Entities;
@@ -11,25 +11,34 @@ namespace Integrations.Application.Queries;
 /// <summary>
 /// Represents the GetApiKeysQuery type.
 /// </summary>
-public record GetApiKeysQuery(Guid TenantId, int Page, int PageSize) : IQuery<Result<PagedResult<ApiKeyResponse>>>;
+public record GetApiKeysQuery(Guid TenantId, int Page, int PageSize)
+    : IQuery<Result<PagedResult<ApiKeyResponse>>>;
 
 /// <summary>
 /// Represents the GetApiKeysQueryHandler type.
 /// </summary>
-public sealed class GetApiKeysQueryHandler : IRequestHandler<GetApiKeysQuery, Result<PagedResult<ApiKeyResponse>>>
+public sealed class GetApiKeysQueryHandler
+    : IRequestHandler<GetApiKeysQuery, Result<PagedResult<ApiKeyResponse>>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly IIdEncryptionService _idEncryption;
 
-    public GetApiKeysQueryHandler(IRepository<ApiKey, Guid> repository, IIdEncryptionService idEncryption)
+    public GetApiKeysQueryHandler(
+        IRepository<ApiKey, Guid> repository,
+        IIdEncryptionService idEncryption
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<PagedResult<ApiKeyResponse>>> Handle(GetApiKeysQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<ApiKeyResponse>>> Handle(
+        GetApiKeysQuery request,
+        CancellationToken ct
+    )
     {
-        var query = _repository.AsQueryable()
+        var query = _repository
+            .AsQueryable()
             .AsNoTracking()
             .Where(x => x.TenantId == request.TenantId)
             .OrderByDescending(x => x.CreatedAt);
@@ -40,16 +49,18 @@ public sealed class GetApiKeysQueryHandler : IRequestHandler<GetApiKeysQuery, Re
             .Take(request.PageSize)
             .ToListAsync(ct);
 
-        var items = dbItems.Select(x => new ApiKeyResponse(
-            _idEncryption.Encrypt(x.Id),
-            x.Name,
-            x.Prefix,
-            x.Scopes,
-            x.ExpiresAt,
-            x.RevokedAt,
-            x.IsCurrentlyActive,
-            x.CreatedAt
-        )).ToList();
+        var items = dbItems
+            .Select(x => new ApiKeyResponse(
+                _idEncryption.Encrypt(x.Id),
+                x.Name,
+                x.Prefix,
+                x.Scopes,
+                x.ExpiresAt,
+                x.RevokedAt,
+                x.IsCurrentlyActive,
+                x.CreatedAt
+            ))
+            .ToList();
 
         var result = new PagedResult<ApiKeyResponse>(items, total, request.Page, request.PageSize);
         return Result<PagedResult<ApiKeyResponse>>.Success(result);

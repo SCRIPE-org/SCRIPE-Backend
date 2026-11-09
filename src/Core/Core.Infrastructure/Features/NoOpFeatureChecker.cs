@@ -24,8 +24,6 @@ public class NoOpFeatureChecker : IFeatureChecker
     ) => Task.FromResult(-1); // -1 = unlimited (no limit enforced)
 
     /// <inheritdoc />
-    public Task<int> GetTenantTierLevelAsync(
-        Guid tenantId,
-        CancellationToken ct = default
-    ) => Task.FromResult(0); // 0 = free tier (no Entitlements module)
+    public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
+        Task.FromResult(0); // 0 = free tier (no Entitlements module)
 }

@@ -27,7 +27,8 @@ public sealed class OptionSetMutationGuardTests
     private static readonly Guid VersionId = Guid.NewGuid();
 
     private readonly IOptionSetRepository _sets = Substitute.For<IOptionSetRepository>();
-    private readonly IOptionSetVersionRepository _versions = Substitute.For<IOptionSetVersionRepository>();
+    private readonly IOptionSetVersionRepository _versions =
+        Substitute.For<IOptionSetVersionRepository>();
     private readonly IOptionSetItemRepository _items = Substitute.For<IOptionSetItemRepository>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly ICustomFieldsUnitOfWork _uow = Substitute.For<ICustomFieldsUnitOfWork>();
@@ -72,7 +73,9 @@ public sealed class OptionSetMutationGuardTests
     }
 
     private OptionSetVersion GivenVersion(
-        FieldVersionStatus status = FieldVersionStatus.Draft, Guid? tenantId = null)
+        FieldVersionStatus status = FieldVersionStatus.Draft,
+        Guid? tenantId = null
+    )
     {
         var version = new OptionSetVersion
         {
@@ -89,8 +92,7 @@ public sealed class OptionSetMutationGuardTests
     private static IReadOnlyList<OptionSetItemInput> OneItem() =>
         [new OptionSetItemInput("eg", "Egypt")];
 
-    private UpdateOptionSetCommandHandler UpdateSet() =>
-        new(_sets, _enc, _uow, _currentUser, _l);
+    private UpdateOptionSetCommandHandler UpdateSet() => new(_sets, _enc, _uow, _currentUser, _l);
 
     private DeleteOptionSetCommandHandler DeleteSet() =>
         new(_sets, _versions, _enc, _uow, _currentUser, _l);
@@ -111,8 +113,11 @@ public sealed class OptionSetMutationGuardTests
     {
         GivenSet(systemManaged: true);
 
-        var result = await UpdateSet().Handle(
-            new UpdateOptionSetCommand("set", "Renamed", null, null), CancellationToken.None);
+        var result = await UpdateSet()
+            .Handle(
+                new UpdateOptionSetCommand("set", "Renamed", null, null),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -124,8 +129,8 @@ public sealed class OptionSetMutationGuardTests
     {
         GivenSet(systemManaged: true);
 
-        var result = await DeleteSet().Handle(
-            new DeleteOptionSetCommand("set"), CancellationToken.None);
+        var result = await DeleteSet()
+            .Handle(new DeleteOptionSetCommand("set"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -138,8 +143,8 @@ public sealed class OptionSetMutationGuardTests
         // Adding a version IS editing the set: it is how a set's contents change.
         GivenSet(systemManaged: true);
 
-        var result = await AddVersion().Handle(
-            new CreateOptionSetVersionCommand("set", OneItem()), CancellationToken.None);
+        var result = await AddVersion()
+            .Handle(new CreateOptionSetVersionCommand("set", OneItem()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -152,8 +157,11 @@ public sealed class OptionSetMutationGuardTests
         GivenSet(systemManaged: true);
         GivenVersion();
 
-        var result = await EditDraft().Handle(
-            new UpdateOptionSetVersionCommand("version", OneItem()), CancellationToken.None);
+        var result = await EditDraft()
+            .Handle(
+                new UpdateOptionSetVersionCommand("version", OneItem()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -168,8 +176,8 @@ public sealed class OptionSetMutationGuardTests
         GivenSet(systemManaged: true);
         GivenVersion();
 
-        var result = await Publish().Handle(
-            new PublishOptionSetVersionCommand("version"), CancellationToken.None);
+        var result = await Publish()
+            .Handle(new PublishOptionSetVersionCommand("version"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -183,8 +191,11 @@ public sealed class OptionSetMutationGuardTests
         // every test above.
         GivenSet(systemManaged: false);
 
-        var result = await UpdateSet().Handle(
-            new UpdateOptionSetCommand("set", "Renamed", null, null), CancellationToken.None);
+        var result = await UpdateSet()
+            .Handle(
+                new UpdateOptionSetCommand("set", "Renamed", null, null),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -200,8 +211,11 @@ public sealed class OptionSetMutationGuardTests
         // confirm the set is there.
         GivenPlatformSet();
 
-        var result = await UpdateSet().Handle(
-            new UpdateOptionSetCommand("set", "Renamed", null, null), CancellationToken.None);
+        var result = await UpdateSet()
+            .Handle(
+                new UpdateOptionSetCommand("set", "Renamed", null, null),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -212,8 +226,11 @@ public sealed class OptionSetMutationGuardTests
     {
         GivenSet(tenantId: OtherTenantId);
 
-        var result = await UpdateSet().Handle(
-            new UpdateOptionSetCommand("set", "Renamed", null, null), CancellationToken.None);
+        var result = await UpdateSet()
+            .Handle(
+                new UpdateOptionSetCommand("set", "Renamed", null, null),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -225,8 +242,11 @@ public sealed class OptionSetMutationGuardTests
         GivenSet();
         GivenVersion(tenantId: OtherTenantId);
 
-        var result = await EditDraft().Handle(
-            new UpdateOptionSetVersionCommand("version", OneItem()), CancellationToken.None);
+        var result = await EditDraft()
+            .Handle(
+                new UpdateOptionSetVersionCommand("version", OneItem()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -241,11 +261,12 @@ public sealed class OptionSetMutationGuardTests
     public async Task DeleteIsRefused_WhileAnyFieldIsStillBound()
     {
         GivenSet();
-        _versions.CountBoundFieldVersionsIgnoringTenantAsync(SetId, Arg.Any<CancellationToken>())
+        _versions
+            .CountBoundFieldVersionsIgnoringTenantAsync(SetId, Arg.Any<CancellationToken>())
             .Returns(3);
 
-        var result = await DeleteSet().Handle(
-            new DeleteOptionSetCommand("set"), CancellationToken.None);
+        var result = await DeleteSet()
+            .Handle(new DeleteOptionSetCommand("set"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.HasDependentChildren);
@@ -256,11 +277,12 @@ public sealed class OptionSetMutationGuardTests
     public async Task DeleteSucceeds_WhenNothingIsBound()
     {
         var set = GivenSet();
-        _versions.CountBoundFieldVersionsIgnoringTenantAsync(SetId, Arg.Any<CancellationToken>())
+        _versions
+            .CountBoundFieldVersionsIgnoringTenantAsync(SetId, Arg.Any<CancellationToken>())
             .Returns(0);
 
-        var result = await DeleteSet().Handle(
-            new DeleteOptionSetCommand("set"), CancellationToken.None);
+        var result = await DeleteSet()
+            .Handle(new DeleteOptionSetCommand("set"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _sets.Received(1).Delete(set);

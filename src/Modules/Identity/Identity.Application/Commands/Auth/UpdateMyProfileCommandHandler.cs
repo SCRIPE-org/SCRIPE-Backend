@@ -52,7 +52,10 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         var changes = new List<string>();
         var identityChanged = false;
 
-        if (!string.IsNullOrWhiteSpace(request.Email) && !string.Equals(request.Email, admin.Email, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Email)
+            && !string.Equals(request.Email, admin.Email, StringComparison.OrdinalIgnoreCase)
+        )
         {
             changes.Add($"Email: '{admin.Email}' → '{request.Email.Trim()}'");
             admin.Email = request.Email.Trim();
@@ -60,7 +63,10 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
             identityChanged = true;
         }
 
-        if (!string.IsNullOrWhiteSpace(request.Username) && !string.Equals(request.Username, admin.Username, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Username)
+            && !string.Equals(request.Username, admin.Username, StringComparison.OrdinalIgnoreCase)
+        )
         {
             changes.Add($"Username: '{admin.Username}' → '{request.Username.Trim()}'");
             admin.Username = request.Username.Trim();
@@ -99,13 +105,17 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
 
         if (request.ClubAffiliation != null && request.ClubAffiliation != admin.ClubAffiliation)
         {
-            changes.Add($"ClubAffiliation: '{admin.ClubAffiliation}' → '{request.ClubAffiliation}'");
+            changes.Add(
+                $"ClubAffiliation: '{admin.ClubAffiliation}' → '{request.ClubAffiliation}'"
+            );
             admin.ClubAffiliation = request.ClubAffiliation;
         }
 
         if (request.ActiveBranchName != null && request.ActiveBranchName != admin.ActiveBranchName)
         {
-            changes.Add($"ActiveBranchName: '{admin.ActiveBranchName}' → '{request.ActiveBranchName}'");
+            changes.Add(
+                $"ActiveBranchName: '{admin.ActiveBranchName}' → '{request.ActiveBranchName}'"
+            );
             admin.ActiveBranchName = request.ActiveBranchName;
         }
 
@@ -120,7 +130,10 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
             admin.IsAvailableForOperations = request.IsAvailableForOperations.Value;
         }
 
-        if (request.AdminSettingsJson != null && request.AdminSettingsJson != admin.AdminSettingsJson)
+        if (
+            request.AdminSettingsJson != null
+            && request.AdminSettingsJson != admin.AdminSettingsJson
+        )
         {
             changes.Add("AdminSettings updated");
             admin.AdminSettingsJson = request.AdminSettingsJson;

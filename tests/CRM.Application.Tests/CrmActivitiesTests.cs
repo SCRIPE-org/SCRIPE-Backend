@@ -4,10 +4,10 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
+using CRM.Application.Authorization;
 using CRM.Application.Commands.Activities;
 using CRM.Application.DTOs.Activities;
 using CRM.Application.Queries.Activities;
-using CRM.Application.Authorization;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -45,18 +45,21 @@ public class CrmActivitiesTests
         _currentUser.IsAuthenticated.Returns(true);
 
         _idEncryption = Substitute.For<IIdEncryptionService>();
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(callInfo =>
-        {
-            var str = callInfo.Arg<string>();
-            return Guid.TryParse(str, out var g) ? g : null;
-        });
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(callInfo =>
+            {
+                var str = callInfo.Arg<string>();
+                return Guid.TryParse(str, out var g) ? g : null;
+            });
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(callInfo => callInfo.Arg<Guid>().ToString());
 
         _unitOfWork = Substitute.For<ICRMUnitOfWork>();
         _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
         _followUpTaskService = Substitute.For<ICrmFollowUpTaskService>();
         _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        _restrictedFieldsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _restrictedFieldsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>());
 
         _activityRepository = Substitute.For<ICrmSalesActivityRepository>();
@@ -76,12 +79,18 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             PartyId = Guid.NewGuid(),
             OwnerUserId = _userId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
-        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
-            .Returns(account);
-        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
+        _visibilityPolicy
+            .IsVisible(
+                account,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(true);
 
         var handler = new CreateSalesActivityCommandHandler(
@@ -92,7 +101,8 @@ public class CrmActivitiesTests
             _visibilityPolicy,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         var command = new CreateSalesActivityCommand(
             ActivityKind: "MeetingLog",
@@ -108,10 +118,16 @@ public class CrmActivitiesTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Summary.Should().Be("Q4 Sponsorship Alignment Meeting");
         result.Value.ActivityKind.Should().Be(SalesActivityKind.MeetingLog);
-        await _activityRepository.Received(1).AddAsync(Arg.Is<CrmSalesActivity>(a =>
-            a.AccountId == accountId &&
-            a.ActivityKind == SalesActivityKind.MeetingLog &&
-            a.TenantId == _tenantId), Arg.Any<CancellationToken>());
+        await _activityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.AccountId == accountId
+                    && a.ActivityKind == SalesActivityKind.MeetingLog
+                    && a.TenantId == _tenantId
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -127,7 +143,8 @@ public class CrmActivitiesTests
             _visibilityPolicy,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         var command = new CreateSalesActivityCommand(
             ActivityKind: "Note",
@@ -155,7 +172,8 @@ public class CrmActivitiesTests
             _followUpTaskService,
             _currentUser,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var query = new GetSalesActivitiesQuery();
 
@@ -178,12 +196,18 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             PartyId = Guid.NewGuid(),
             OwnerUserId = _userId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
-        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
-            .Returns(account);
-        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
+        _visibilityPolicy
+            .IsVisible(
+                account,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(true);
 
         var activities = new List<CrmSalesActivity>
@@ -198,11 +222,20 @@ public class CrmActivitiesTests
                 BodyText = "Initial scope shared with legal team",
                 ActorUserId = _userId,
                 ActorDisplaySnapshot = "Test Manager",
-                OccurredAtUtc = DateTime.UtcNow.AddDays(-2)
-            }
+                OccurredAtUtc = DateTime.UtcNow.AddDays(-2),
+            },
         };
 
-        _activityRepository.GetPagedActivitiesAsync(1, 20, null, accountId, null, null, Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetPagedActivitiesAsync(
+                1,
+                20,
+                null,
+                accountId,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns((activities, 1));
 
         var handler = new GetSalesActivitiesQueryHandler(
@@ -214,7 +247,8 @@ public class CrmActivitiesTests
             _followUpTaskService,
             _currentUser,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var query = new GetSalesActivitiesQuery(AccountId: accountId.ToString());
 
@@ -242,7 +276,7 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             Title = "Cairo Beverage Co. Official Hydration Partner",
             OwnerUserId = _userId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         var activity = new CrmSalesActivity
@@ -255,26 +289,35 @@ public class CrmActivitiesTests
             ActorUserId = _userId,
             ActorDisplaySnapshot = "Test Manager",
             OccurredAtUtc = DateTime.UtcNow.AddDays(-1),
-            IsActive = true
+            IsActive = true,
         };
 
-        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetByIdAsync(activityId, Arg.Any<CancellationToken>())
             .Returns(activity);
-        _opportunityRepository.GetByIdAsync(oppId, Arg.Any<CancellationToken>())
-            .Returns(opp);
-        _visibilityPolicy.IsVisible(opp, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _opportunityRepository.GetByIdAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
+        _visibilityPolicy
+            .IsVisible(
+                opp,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(true);
 
-        _followUpTaskService.CreateFollowUpWorkItemAsync(
-            "crm.opportunity",
-            oppId,
-            "Send updated proposal document",
-            Arg.Any<string?>(),
-            _userId,
-            Arg.Any<DateTime?>(),
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<CancellationToken>())
+        _followUpTaskService
+            .CreateFollowUpWorkItemAsync(
+                "crm.opportunity",
+                oppId,
+                "Send updated proposal document",
+                Arg.Any<string?>(),
+                _userId,
+                Arg.Any<DateTime?>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result<Guid>.Success(workItemId));
 
         var handler = new CreateActivityFollowUpCommandHandler(
@@ -286,7 +329,8 @@ public class CrmActivitiesTests
             _followUpTaskService,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         var command = new CreateActivityFollowUpCommand(
             ActivityId: activityId.ToString(),
@@ -303,10 +347,16 @@ public class CrmActivitiesTests
         result.Value.WorkItemRefId.Should().Be(workItemId.ToString());
         result.Value.WorkItemStatus.Should().Be("Todo");
         result.Value.FollowUpActivity.ActivityKind.Should().Be(SalesActivityKind.FollowUpLinked);
-        await _activityRepository.Received(1).AddAsync(Arg.Is<CrmSalesActivity>(a =>
-            a.OpportunityId == oppId &&
-            a.ActivityKind == SalesActivityKind.FollowUpLinked &&
-            a.WorkItemRefId == workItemId), Arg.Any<CancellationToken>());
+        await _activityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.OpportunityId == oppId
+                    && a.ActivityKind == SalesActivityKind.FollowUpLinked
+                    && a.WorkItemRefId == workItemId
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -325,7 +375,7 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             PartyId = Guid.NewGuid(),
             OwnerUserId = _userId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         var sourceActivity = new CrmSalesActivity
@@ -338,7 +388,7 @@ public class CrmActivitiesTests
             ActorUserId = _userId,
             ActorDisplaySnapshot = "Test Manager",
             OccurredAtUtc = DateTime.UtcNow.AddHours(-2),
-            IsActive = true
+            IsActive = true,
         };
 
         var existingFollowUpActivity = new CrmSalesActivity
@@ -353,22 +403,35 @@ public class CrmActivitiesTests
             ActorUserId = _userId,
             ActorDisplaySnapshot = "Test Manager",
             OccurredAtUtc = DateTime.UtcNow.AddHours(-1),
-            IsActive = true
+            IsActive = true,
         };
 
-        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetByIdAsync(activityId, Arg.Any<CancellationToken>())
             .Returns(sourceActivity);
-        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
-            .Returns(account);
-        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
+        _visibilityPolicy
+            .IsVisible(
+                account,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(true);
-        _activityRepository.GetActivitiesByParentAsync(null, accountId, null, Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetActivitiesByParentAsync(null, accountId, null, Arg.Any<CancellationToken>())
             .Returns(new List<CrmSalesActivity> { existingFollowUpActivity, sourceActivity });
-        _followUpTaskService.GetWorkItemStatusesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>
-            {
-                [existingWorkItemId] = "Todo"
-            }));
+        _followUpTaskService
+            .GetWorkItemStatusesAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyDictionary<Guid, string>>(
+                    new Dictionary<Guid, string> { [existingWorkItemId] = "Todo" }
+                )
+            );
 
         var handler = new CreateActivityFollowUpCommandHandler(
             _activityRepository,
@@ -379,7 +442,8 @@ public class CrmActivitiesTests
             _followUpTaskService,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         var command = new CreateActivityFollowUpCommand(
             ActivityId: activityId.ToString(),
@@ -396,8 +460,19 @@ public class CrmActivitiesTests
         result.Value.WorkItemRefId.Should().Be(existingWorkItemId.ToString());
         result.Value.WorkItemStatus.Should().Be("Todo");
         result.Value.FollowUpActivity.ActivityId.Should().Be(existingFollowUpActivityId.ToString());
-        await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
-            default!, default, default!, default, default, default, default!, default!, default);
+        await _followUpTaskService
+            .DidNotReceiveWithAnyArgs()
+            .CreateFollowUpWorkItemAsync(
+                default!,
+                default,
+                default!,
+                default,
+                default,
+                default,
+                default!,
+                default!,
+                default
+            );
         await _activityRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
@@ -415,7 +490,7 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             PartyId = Guid.NewGuid(),
             OwnerUserId = Guid.NewGuid(),
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         var sourceActivity = new CrmSalesActivity
@@ -428,14 +503,21 @@ public class CrmActivitiesTests
             ActorUserId = Guid.NewGuid(),
             ActorDisplaySnapshot = "Other Rep",
             OccurredAtUtc = DateTime.UtcNow.AddHours(-3),
-            IsActive = true
+            IsActive = true,
         };
 
-        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetByIdAsync(activityId, Arg.Any<CancellationToken>())
             .Returns(sourceActivity);
-        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
-            .Returns(account);
-        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
+        _visibilityPolicy
+            .IsVisible(
+                account,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(false);
 
         var handler = new CreateActivityFollowUpCommandHandler(
@@ -447,7 +529,8 @@ public class CrmActivitiesTests
             _followUpTaskService,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         var command = new CreateActivityFollowUpCommand(
             ActivityId: activityId.ToString(),
@@ -462,8 +545,19 @@ public class CrmActivitiesTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_ACCESS_DENIED");
-        await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
-            default!, default, default!, default, default, default, default!, default!, default);
+        await _followUpTaskService
+            .DidNotReceiveWithAnyArgs()
+            .CreateFollowUpWorkItemAsync(
+                default!,
+                default,
+                default!,
+                default,
+                default,
+                default,
+                default!,
+                default!,
+                default
+            );
     }
 
     [Fact]
@@ -481,10 +575,11 @@ public class CrmActivitiesTests
             ActorUserId = Guid.NewGuid(),
             ActorDisplaySnapshot = "Other Tenant User",
             OccurredAtUtc = DateTime.UtcNow,
-            IsActive = true
+            IsActive = true,
         };
 
-        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetByIdAsync(activityId, Arg.Any<CancellationToken>())
             .Returns(otherTenantActivity);
 
         var handler = new CreateActivityFollowUpCommandHandler(
@@ -496,7 +591,8 @@ public class CrmActivitiesTests
             _followUpTaskService,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         var command = new CreateActivityFollowUpCommand(
             ActivityId: activityId.ToString(),
@@ -511,8 +607,19 @@ public class CrmActivitiesTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_RECORD_NOT_FOUND");
-        await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
-            default!, default, default!, default, default, default, default!, default!, default);
+        await _followUpTaskService
+            .DidNotReceiveWithAnyArgs()
+            .CreateFollowUpWorkItemAsync(
+                default!,
+                default,
+                default!,
+                default,
+                default,
+                default,
+                default!,
+                default!,
+                default
+            );
     }
 
     [Fact]
@@ -529,7 +636,7 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             PartyId = Guid.NewGuid(),
             OwnerUserId = _userId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         var restrictedOpp = new CrmOpportunity
@@ -538,7 +645,7 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             Title = "Restricted Strategic Opportunity",
             OwnerUserId = Guid.NewGuid(),
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         var sourceActivity = new CrmSalesActivity
@@ -552,19 +659,34 @@ public class CrmActivitiesTests
             ActorUserId = _userId,
             ActorDisplaySnapshot = "Test Manager",
             OccurredAtUtc = DateTime.UtcNow.AddHours(-1),
-            IsActive = true
+            IsActive = true,
         };
 
-        _activityRepository.GetByIdAsync(activityId, Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetByIdAsync(activityId, Arg.Any<CancellationToken>())
             .Returns(sourceActivity);
-        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>())
-            .Returns(account);
-        _opportunityRepository.GetByIdAsync(oppId, Arg.Any<CancellationToken>())
+        _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
+        _opportunityRepository
+            .GetByIdAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(restrictedOpp);
 
-        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _visibilityPolicy
+            .IsVisible(
+                account,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(true);
-        _visibilityPolicy.IsVisible(restrictedOpp, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _visibilityPolicy
+            .IsVisible(
+                restrictedOpp,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(false);
 
         var handler = new CreateActivityFollowUpCommandHandler(
@@ -576,7 +698,8 @@ public class CrmActivitiesTests
             _followUpTaskService,
             _unitOfWork,
             _currentUser,
-            _idEncryption);
+            _idEncryption
+        );
 
         var command = new CreateActivityFollowUpCommand(
             ActivityId: activityId.ToString(),
@@ -591,8 +714,19 @@ public class CrmActivitiesTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_ACCESS_DENIED");
-        await _followUpTaskService.DidNotReceiveWithAnyArgs().CreateFollowUpWorkItemAsync(
-            default!, default, default!, default, default, default, default!, default!, default);
+        await _followUpTaskService
+            .DidNotReceiveWithAnyArgs()
+            .CreateFollowUpWorkItemAsync(
+                default!,
+                default,
+                default!,
+                default,
+                default,
+                default,
+                default!,
+                default!,
+                default
+            );
     }
 
     [Fact]
@@ -605,25 +739,41 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             PartyId = Guid.NewGuid(),
             OwnerUserId = _userId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
-        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _visibilityPolicy
+            .IsVisible(
+                account,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(true);
 
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         CrmIdempotencyReceipt? storedReceipt = null;
         CrmSalesActivity? storedActivity = null;
 
-        _activityRepository.When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
+        _activityRepository
+            .When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
             .Do(ci => storedActivity = ci.Arg<CrmSalesActivity>());
-        _activityRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => storedActivity);
 
-        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+        idempotencyStore
+            .When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
             .Do(ci => storedReceipt = ci.Arg<CrmIdempotencyReceipt>());
-        idempotencyStore.GetReceiptAsync(_tenantId, "crm.activities.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        idempotencyStore
+            .GetReceiptAsync(
+                _tenantId,
+                "crm.activities.create",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => storedReceipt);
 
         var handler = new CreateSalesActivityCommandHandler(
@@ -635,7 +785,8 @@ public class CrmActivitiesTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            idempotencyStore);
+            idempotencyStore
+        );
 
         var command = new CreateSalesActivityCommand(
             ActivityKind: "MeetingLog",
@@ -670,26 +821,42 @@ public class CrmActivitiesTests
             TenantId = _tenantId,
             PartyId = Guid.NewGuid(),
             OwnerUserId = _userId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
         var visible = true;
-        _visibilityPolicy.IsVisible(account, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _visibilityPolicy
+            .IsVisible(
+                account,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(_ => visible);
 
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         CrmIdempotencyReceipt? storedReceipt = null;
         CrmSalesActivity? storedActivity = null;
 
-        _activityRepository.When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
+        _activityRepository
+            .When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
             .Do(ci => storedActivity = ci.Arg<CrmSalesActivity>());
-        _activityRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => storedActivity);
 
-        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+        idempotencyStore
+            .When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
             .Do(ci => storedReceipt = ci.Arg<CrmIdempotencyReceipt>());
-        idempotencyStore.GetReceiptAsync(_tenantId, "crm.activities.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        idempotencyStore
+            .GetReceiptAsync(
+                _tenantId,
+                "crm.activities.create",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => storedReceipt);
 
         var handler = new CreateSalesActivityCommandHandler(
@@ -701,7 +868,8 @@ public class CrmActivitiesTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            idempotencyStore);
+            idempotencyStore
+        );
 
         var command = new CreateSalesActivityCommand(
             ActivityKind: "MeetingLog",
@@ -719,7 +887,9 @@ public class CrmActivitiesTests
         var replay = await handler.Handle(command, CancellationToken.None);
         replay.IsSuccess.Should().BeFalse();
         replay.Error.Code.Should().Be("CRM_ACCESS_DENIED");
-        await idempotencyStore.DidNotReceive().UpdateReplayAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await idempotencyStore
+            .DidNotReceive()
+            .UpdateReplayAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -740,7 +910,7 @@ public class CrmActivitiesTests
             StageLabelEnSnapshot = "Proposal",
             Status = OpportunityStatus.Open,
             OwnerUserId = _userId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         var sourceActivity = new CrmSalesActivity
@@ -753,26 +923,38 @@ public class CrmActivitiesTests
             ActorUserId = _userId,
             ActorDisplaySnapshot = "Test Manager",
             OccurredAtUtc = DateTime.UtcNow.AddDays(-1),
-            IsActive = true
+            IsActive = true,
         };
 
         CrmSalesActivity? createdFollowUp = null;
-        _activityRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _activityRepository
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
                 var id = ci.Arg<Guid>();
-                if (id == activityId) return sourceActivity;
-                if (createdFollowUp is not null && id == createdFollowUp.Id) return createdFollowUp;
+                if (id == activityId)
+                    return sourceActivity;
+                if (createdFollowUp is not null && id == createdFollowUp.Id)
+                    return createdFollowUp;
                 return null;
             });
-        _activityRepository.When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
+        _activityRepository
+            .When(r => r.AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>()))
             .Do(ci => createdFollowUp = ci.Arg<CrmSalesActivity>());
 
         _opportunityRepository.GetByIdAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
-        _visibilityPolicy.IsVisible(opp, _tenantId, _userId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+        _visibilityPolicy
+            .IsVisible(
+                opp,
+                _tenantId,
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(true);
 
-        _followUpTaskService.CreateFollowUpWorkItemAsync(
+        _followUpTaskService
+            .CreateFollowUpWorkItemAsync(
                 "crm.opportunity",
                 oppId,
                 "Send updated proposal document",
@@ -781,14 +963,22 @@ public class CrmActivitiesTests
                 Arg.Any<DateTime?>(),
                 Arg.Any<string>(),
                 Arg.Any<string>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result<Guid>.Success(workItemId));
 
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         CrmIdempotencyReceipt? storedReceipt = null;
-        idempotencyStore.When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
+        idempotencyStore
+            .When(s => s.AddReceipt(Arg.Any<CrmIdempotencyReceipt>()))
             .Do(ci => storedReceipt = ci.Arg<CrmIdempotencyReceipt>());
-        idempotencyStore.GetReceiptAsync(_tenantId, "crm.activities.create_follow_up", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        idempotencyStore
+            .GetReceiptAsync(
+                _tenantId,
+                "crm.activities.create_follow_up",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => storedReceipt);
 
         var handler = new CreateActivityFollowUpCommandHandler(
@@ -801,7 +991,8 @@ public class CrmActivitiesTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            idempotencyStore);
+            idempotencyStore
+        );
 
         var command = new CreateActivityFollowUpCommand(
             ActivityId: activityId.ToString(),
@@ -819,7 +1010,13 @@ public class CrmActivitiesTests
         second.IsSuccess.Should().BeTrue();
         second.Value.IsReplay.Should().BeTrue();
         second.Value.WorkItemRefId.Should().Be(first.Value.WorkItemRefId);
-        await idempotencyStore.Received(1).UpdateReplayAsync(storedReceipt!.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await idempotencyStore
+            .Received(1)
+            .UpdateReplayAsync(
+                storedReceipt!.Id,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
 
         var mismatched = command with { Title = "Different follow-up title" };
         var mismatchResult = await handler.Handle(mismatched, CancellationToken.None);
@@ -827,4 +1024,3 @@ public class CrmActivitiesTests
         mismatchResult.Error.Code.Should().Be("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH");
     }
 }
-

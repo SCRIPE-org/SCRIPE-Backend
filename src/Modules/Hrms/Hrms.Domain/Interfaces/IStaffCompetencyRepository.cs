@@ -12,10 +12,11 @@ public interface IStaffCompetencyRepository : IRepository<StaffCompetency, Guid>
     /// Get paginated list of staffCompetencies with optional search
     /// </summary>
     Task<(IReadOnlyList<StaffCompetency> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          string? sortBy = null,
-          string? sortDirection = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    );
 }

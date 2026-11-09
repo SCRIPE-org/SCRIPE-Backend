@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for VerifyMagicLinkLoginCommand.
 /// </summary>
-public sealed class VerifyMagicLinkLoginCommandValidator : AbstractValidator<VerifyMagicLinkLoginCommand>
+public sealed class VerifyMagicLinkLoginCommandValidator
+    : AbstractValidator<VerifyMagicLinkLoginCommand>
 {
     public VerifyMagicLinkLoginCommandValidator()
     {

@@ -1,6 +1,6 @@
 using AstraFlow.Mapper;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +17,7 @@ public sealed class GetPermissionsQueryHandler
     private readonly IPermissionRepository _permissionRepository;
     private readonly IMapper _mapper;
 
-    public GetPermissionsQueryHandler(
-        IPermissionRepository permissionRepository,
-        IMapper mapper
-    )
+    public GetPermissionsQueryHandler(IPermissionRepository permissionRepository, IMapper mapper)
     {
         _permissionRepository = permissionRepository;
         _mapper = mapper;

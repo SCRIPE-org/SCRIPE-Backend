@@ -85,8 +85,10 @@ public static class SelectOptionsOwnership
     /// all -- same "degrade gracefully, don't 500" posture Task 7/8 already
     /// established for TryGet call sites in this module.
     /// </summary>
-    public static bool OwnsOptions(this IValueTypeHandlerRegistry registry, CustomFieldValueType type) =>
-        registry.TryGet(type, out var handler) && handler?.Descriptor.HasOptions == true;
+    public static bool OwnsOptions(
+        this IValueTypeHandlerRegistry registry,
+        CustomFieldValueType type
+    ) => registry.TryGet(type, out var handler) && handler?.Descriptor.HasOptions == true;
 
     /// <summary>
     /// The ONE shared "Select must carry Options, every other type must not"
@@ -100,7 +102,8 @@ public static class SelectOptionsOwnership
         this IValueTypeHandlerRegistry registry,
         CustomFieldValueType valueType,
         string? options,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         var requiresOptions = registry.OwnsOptions(valueType);
         var hasOptions = !string.IsNullOrWhiteSpace(options);

@@ -23,7 +23,8 @@ public sealed class CommissionChargeProcessor(
     IEnumerable<ICommissionChargeGateway> gateways,
     IEntitlementsUnitOfWork unitOfWork,
     IDateTimeProvider clock,
-    ILogger<CommissionChargeProcessor> logger) : ICommissionChargeProcessor
+    ILogger<CommissionChargeProcessor> logger
+) : ICommissionChargeProcessor
 {
     private const int MaximumChargeAttempts = 3;
     private static readonly int[] RetryIntervalsDays = [1, 3, 7];
@@ -34,7 +35,8 @@ public sealed class CommissionChargeProcessor(
     /// <inheritdoc />
     public async Task<CommissionChargeProcessingResult> ProcessAsync(
         Guid invoiceId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var invoice = await invoices.GetForSystemChargeAsync(invoiceId, cancellationToken);
         if (invoice is null)
@@ -47,34 +49,45 @@ public sealed class CommissionChargeProcessor(
             return CommissionChargeProcessingResult.Skipped("Commission invoice is terminal.");
 
         if (invoice.Status != CommissionInvoiceStatus.Pending)
-            return CommissionChargeProcessingResult.Skipped("Commission invoice is not chargeable.");
+            return CommissionChargeProcessingResult.Skipped(
+                "Commission invoice is not chargeable."
+            );
 
         if (!IsAmountValid(invoice, out var validationReason))
             return await RecordInvoiceFailureAsync(invoice, validationReason!, cancellationToken);
 
-        var subscription = await subscriptions.GetActiveBaseAsync(invoice.TenantId, cancellationToken);
+        var subscription = await subscriptions.GetActiveBaseAsync(
+            invoice.TenantId,
+            cancellationToken
+        );
         if (subscription is null || string.IsNullOrWhiteSpace(subscription.GatewayCustomerId))
         {
             return await RecordInvoiceFailureAsync(
                 invoice,
                 "Active subscription payment reference is unavailable.",
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         var attempt = await attempts.GetLatestAsync(invoice.Id, cancellationToken);
         if (attempt?.Status == CommissionChargeAttemptStatus.Succeeded)
             return await FinalizePaidAsync(invoice, attempt, cancellationToken);
 
-        if (attempt is not null && IsInFlight(attempt.Status) &&
-            attempt.Gateway != subscription.PaymentGateway)
+        if (
+            attempt is not null
+            && IsInFlight(attempt.Status)
+            && attempt.Gateway != subscription.PaymentGateway
+        )
         {
             return await MarkUnknownAsync(
                 invoice,
                 attempt,
                 new(
                     CommissionGatewayChargeOutcome.Unknown,
-                    FailureReason: "Subscription gateway changed during an unresolved charge; manual reconciliation required."),
-                cancellationToken);
+                    FailureReason: "Subscription gateway changed during an unresolved charge; manual reconciliation required."
+                ),
+                cancellationToken
+            );
         }
 
         if (attempt?.Status == CommissionChargeAttemptStatus.Declined)
@@ -90,9 +103,15 @@ public sealed class CommissionChargeProcessor(
 
         if (attempt is null)
         {
-            attempt = await ReserveAttemptAsync(invoice, subscription.PaymentGateway, cancellationToken);
+            attempt = await ReserveAttemptAsync(
+                invoice,
+                subscription.PaymentGateway,
+                cancellationToken
+            );
             if (attempt is null)
-                return CommissionChargeProcessingResult.Skipped("Another worker reserved this commission charge.");
+                return CommissionChargeProcessingResult.Skipped(
+                    "Another worker reserved this commission charge."
+                );
         }
 
         if (!_gateways.TryGetValue(attempt.Gateway, out var gateway))
@@ -102,24 +121,39 @@ public sealed class CommissionChargeProcessor(
                 attempt,
                 new(
                     CommissionGatewayChargeOutcome.Unknown,
-                    FailureReason: $"Commission gateway {attempt.Gateway} is not supported."),
-                cancellationToken);
+                    FailureReason: $"Commission gateway {attempt.Gateway} is not supported."
+                ),
+                cancellationToken
+            );
         }
 
         var gatewayResult = await gateway.ExecuteAsync(
             invoice,
             attempt,
             subscription.GatewayCustomerId,
-            cancellationToken);
+            cancellationToken
+        );
 
         return gatewayResult.Outcome switch
         {
-            CommissionGatewayChargeOutcome.Succeeded =>
-                await MarkSucceededAsync(invoice, attempt, gatewayResult, cancellationToken),
-            CommissionGatewayChargeOutcome.Declined =>
-                await MarkDeclinedAsync(invoice, attempt, gatewayResult, cancellationToken),
-            CommissionGatewayChargeOutcome.Retryable =>
-                await MarkSafeRetryAsync(invoice, attempt, gatewayResult, cancellationToken),
+            CommissionGatewayChargeOutcome.Succeeded => await MarkSucceededAsync(
+                invoice,
+                attempt,
+                gatewayResult,
+                cancellationToken
+            ),
+            CommissionGatewayChargeOutcome.Declined => await MarkDeclinedAsync(
+                invoice,
+                attempt,
+                gatewayResult,
+                cancellationToken
+            ),
+            CommissionGatewayChargeOutcome.Retryable => await MarkSafeRetryAsync(
+                invoice,
+                attempt,
+                gatewayResult,
+                cancellationToken
+            ),
             _ => await MarkUnknownAsync(invoice, attempt, gatewayResult, cancellationToken),
         };
     }
@@ -127,7 +161,8 @@ public sealed class CommissionChargeProcessor(
     private async Task<CommissionChargeAttempt?> ReserveAttemptAsync(
         CommissionInvoice invoice,
         PaymentGatewayType gateway,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var latest = await attempts.GetLatestAsync(invoice.Id, cancellationToken);
         var sequence = (latest?.Sequence ?? 0) + 1;
@@ -155,7 +190,8 @@ public sealed class CommissionChargeProcessor(
                 exception,
                 "Concurrent commission charge reservation rejected. InvoiceId={InvoiceId}, Sequence={Sequence}",
                 invoice.Id,
-                sequence);
+                sequence
+            );
             return null;
         }
     }
@@ -164,7 +200,8 @@ public sealed class CommissionChargeProcessor(
         CommissionInvoice invoice,
         CommissionChargeAttempt attempt,
         CommissionGatewayChargeResult gatewayResult,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         attempt.GatewayTransactionId = gatewayResult.TransactionId ?? attempt.GatewayTransactionId;
         attempt.GatewayOrderId = gatewayResult.OrderId ?? attempt.GatewayOrderId;
@@ -179,38 +216,51 @@ public sealed class CommissionChargeProcessor(
     private async Task<CommissionChargeProcessingResult> FinalizePaidAsync(
         CommissionInvoice invoice,
         CommissionChargeAttempt attempt,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
-            await unitOfWork.ExecuteInTransactionAsync(async transactionCancellationToken =>
-            {
-                invoice.Status = CommissionInvoiceStatus.Paid;
-                invoice.PaidAt ??= clock.UtcNow;
-                invoice.ChargeGateway = attempt.Gateway;
-                invoice.ChargeGatewayTxId = attempt.GatewayTransactionId;
-                invoice.AutoChargeAttempts = Math.Max(invoice.AutoChargeAttempts, attempt.Sequence);
-                invoice.LastChargeFailureReason = null;
-                invoice.NextRetryAt = null;
+            await unitOfWork.ExecuteInTransactionAsync(
+                async transactionCancellationToken =>
+                {
+                    invoice.Status = CommissionInvoiceStatus.Paid;
+                    invoice.PaidAt ??= clock.UtcNow;
+                    invoice.ChargeGateway = attempt.Gateway;
+                    invoice.ChargeGatewayTxId = attempt.GatewayTransactionId;
+                    invoice.AutoChargeAttempts = Math.Max(
+                        invoice.AutoChargeAttempts,
+                        attempt.Sequence
+                    );
+                    invoice.LastChargeFailureReason = null;
+                    invoice.NextRetryAt = null;
 
-                var entries = await ledger.GetByInvoiceAsync(invoice.Id, transactionCancellationToken);
-                await ledger.MarkAsPaidAsync(
-                    entries.Select(entry => entry.Id),
-                    transactionCancellationToken);
-                await unitOfWork.SaveChangesAsync(transactionCancellationToken);
-            }, cancellationToken);
+                    var entries = await ledger.GetByInvoiceAsync(
+                        invoice.Id,
+                        transactionCancellationToken
+                    );
+                    await ledger.MarkAsPaidAsync(
+                        entries.Select(entry => entry.Id),
+                        transactionCancellationToken
+                    );
+                    await unitOfWork.SaveChangesAsync(transactionCancellationToken);
+                },
+                cancellationToken
+            );
 
             logger.LogInformation(
                 "Commission payment completed. InvoiceId={InvoiceId}, AttemptId={AttemptId}, Gateway={Gateway}",
                 invoice.Id,
                 attempt.Id,
-                attempt.Gateway);
+                attempt.Gateway
+            );
             return CommissionChargeProcessingResult.Paid(stateChanged: true);
         }
         catch (DbUpdateConcurrencyException)
         {
             return CommissionChargeProcessingResult.AwaitingReconciliation(
-                "Concurrent commission completion detected; state will be reloaded.");
+                "Concurrent commission completion detected; state will be reloaded."
+            );
         }
     }
 
@@ -218,7 +268,8 @@ public sealed class CommissionChargeProcessor(
         CommissionInvoice invoice,
         CommissionChargeAttempt attempt,
         CommissionGatewayChargeResult gatewayResult,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var now = clock.UtcNow;
         attempt.GatewayTransactionId = gatewayResult.TransactionId ?? attempt.GatewayTransactionId;
@@ -232,9 +283,10 @@ public sealed class CommissionChargeProcessor(
         invoice.AutoChargeAttempts = Math.Max(invoice.AutoChargeAttempts, attempt.Sequence);
         invoice.LastChargeAttemptAt = now;
         invoice.LastChargeFailureReason = attempt.FailureReason;
-        invoice.NextRetryAt = attempt.Sequence < MaximumChargeAttempts
-            ? now.AddDays(RetryIntervalsDays[attempt.Sequence - 1])
-            : null;
+        invoice.NextRetryAt =
+            attempt.Sequence < MaximumChargeAttempts
+                ? now.AddDays(RetryIntervalsDays[attempt.Sequence - 1])
+                : null;
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return CommissionChargeProcessingResult.Declined(attempt.FailureReason);
     }
@@ -243,10 +295,14 @@ public sealed class CommissionChargeProcessor(
         CommissionInvoice invoice,
         CommissionChargeAttempt attempt,
         CommissionGatewayChargeResult gatewayResult,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         attempt.GatewayOrderId = gatewayResult.OrderId ?? attempt.GatewayOrderId;
-        attempt.FailureReason = Sanitize(gatewayResult.FailureReason, "Provider preparation failed safely.");
+        attempt.FailureReason = Sanitize(
+            gatewayResult.FailureReason,
+            "Provider preparation failed safely."
+        );
         attempt.ConcurrencyStamp = Guid.NewGuid();
         invoice.LastChargeFailureReason = attempt.FailureReason;
         invoice.NextRetryAt = clock.UtcNow.Add(ReconciliationDelay);
@@ -258,14 +314,16 @@ public sealed class CommissionChargeProcessor(
         CommissionInvoice invoice,
         CommissionChargeAttempt attempt,
         CommissionGatewayChargeResult gatewayResult,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         attempt.GatewayTransactionId = gatewayResult.TransactionId ?? attempt.GatewayTransactionId;
         attempt.GatewayOrderId = gatewayResult.OrderId ?? attempt.GatewayOrderId;
         attempt.Status = CommissionChargeAttemptStatus.RequiresReview;
         attempt.FailureReason = Sanitize(
             gatewayResult.FailureReason,
-            "Payment outcome unknown; reconciliation required.");
+            "Payment outcome unknown; reconciliation required."
+        );
         attempt.LastReconciledAt = clock.UtcNow;
         attempt.ConcurrencyStamp = Guid.NewGuid();
         invoice.LastChargeFailureReason = attempt.FailureReason;
@@ -277,7 +335,8 @@ public sealed class CommissionChargeProcessor(
     private async Task<CommissionChargeProcessingResult> RecordInvoiceFailureAsync(
         CommissionInvoice invoice,
         string reason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         invoice.LastChargeFailureReason = Sanitize(reason, "Commission invoice is not chargeable.");
         invoice.NextRetryAt = clock.UtcNow.Add(ReconciliationDelay);
@@ -294,8 +353,10 @@ public sealed class CommissionChargeProcessor(
         }
 
         var digits = CurrencyHelper.GetMinorUnitDigits(invoice.Currency.ToString());
-        if (decimal.Round(invoice.TotalCommission, digits, MidpointRounding.AwayFromZero) !=
-            invoice.TotalCommission)
+        if (
+            decimal.Round(invoice.TotalCommission, digits, MidpointRounding.AwayFromZero)
+            != invoice.TotalCommission
+        )
         {
             reason = "Commission amount exceeds currency minor-unit precision.";
             return false;
@@ -306,10 +367,11 @@ public sealed class CommissionChargeProcessor(
     }
 
     private static bool IsInFlight(CommissionChargeAttemptStatus status) =>
-        status is CommissionChargeAttemptStatus.Reserved or
-            CommissionChargeAttemptStatus.OrderCreated or
-            CommissionChargeAttemptStatus.Charging or
-            CommissionChargeAttemptStatus.RequiresReview;
+        status
+            is CommissionChargeAttemptStatus.Reserved
+                or CommissionChargeAttemptStatus.OrderCreated
+                or CommissionChargeAttemptStatus.Charging
+                or CommissionChargeAttemptStatus.RequiresReview;
 
     private static string Sanitize(string? reason, string fallback)
     {

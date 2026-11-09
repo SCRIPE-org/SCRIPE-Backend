@@ -1,7 +1,7 @@
-﻿using Core.Application.Caching;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
@@ -31,9 +31,13 @@ namespace CustomFields.Application.Commands;
 /// which is what makes an exported bundle portable between them.
 /// </summary>
 public sealed record BackfillFieldGroupStableKeysCommand
-    : ICommand<FieldGroupStableKeyBackfillResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<FieldGroupStableKeyBackfillResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     // Feature-gated and cache-invalidating exactly like BackfillFieldDefinitionsCommand and
     // SweepOrphanedFieldDefinitionTwinsCommand, its two nearest neighbours. Core's
     // FeatureGatePolicyTests requires every command to either declare a gate or be explicitly

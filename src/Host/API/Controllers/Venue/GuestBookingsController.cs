@@ -37,7 +37,8 @@ public class GuestBookingsController : ControllerBase
     public GuestBookingsController(
         ISender mediator,
         IWebHostEnvironment env,
-        GuestSessionTokenService sessionService)
+        GuestSessionTokenService sessionService
+    )
     {
         _mediator = mediator;
         _env = env;
@@ -55,11 +56,14 @@ public class GuestBookingsController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ExchangeSession(
         [FromBody] ExchangeGuestSessionApiRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (string.IsNullOrWhiteSpace(request?.Token))
         {
-            return this.ErrorResult(Error.Validation("GuestToken.Required", "Guest access token is required."));
+            return this.ErrorResult(
+                Error.Validation("GuestToken.Required", "Guest access token is required.")
+            );
         }
 
         var command = new ExchangeGuestSessionCommand(request.Token.Trim());
@@ -80,10 +84,14 @@ public class GuestBookingsController : ControllerBase
                 SameSite = SameSiteMode.Lax,
                 Path = "/",
                 Expires = result.Value.ExpiresAtUtc,
-            });
+            }
+        );
 
         // Web session secrecy: credential is held exclusively in HttpOnly cookie, never in browser JS
-        var safeResponse = result.Value with { GuestSessionToken = string.Empty };
+        var safeResponse = result.Value with
+        {
+            GuestSessionToken = string.Empty,
+        };
         return Ok(safeResponse);
     }
 
@@ -105,9 +113,7 @@ public class GuestBookingsController : ControllerBase
         var query = new GetGuestReservationViewQuery(session);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -122,7 +128,8 @@ public class GuestBookingsController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CancelBooking(
         [FromBody] GuestCancelBookingApiRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var session = ResolveSession();
         if (session is null)
@@ -130,13 +137,19 @@ public class GuestBookingsController : ControllerBase
             return this.UnauthorizedError("A valid guest session is required.");
         }
 
-        var idempotencyKey = IdempotencyContext.ResolveAmbientKey()
-            ?? (Request.Headers.TryGetValue(IdempotencyConstants.HeaderName, out var hk) ? hk.ToString().Trim() : null);
+        var idempotencyKey =
+            IdempotencyContext.ResolveAmbientKey()
+            ?? (
+                Request.Headers.TryGetValue(IdempotencyConstants.HeaderName, out var hk)
+                    ? hk.ToString().Trim()
+                    : null
+            );
 
         var command = new CancelGuestReservationCommand(
             session,
             request?.Reason ?? "Cancelled by guest via guest portal",
-            idempotencyKey);
+            idempotencyKey
+        );
 
         var result = await _mediator.Send(command, ct);
 
@@ -175,7 +188,8 @@ public class GuestBookingsController : ControllerBase
                     Secure = !_env.IsDevelopment(),
                     SameSite = SameSiteMode.Lax,
                     Path = "/",
-                });
+                }
+            );
         }
 
         return Ok(new { success = true });
@@ -183,20 +197,27 @@ public class GuestBookingsController : ControllerBase
 
     private string? ResolveSessionToken()
     {
-        if (Request.Cookies.TryGetValue(SessionCookieName, out var cookieToken) &&
-            !string.IsNullOrWhiteSpace(cookieToken))
+        if (
+            Request.Cookies.TryGetValue(SessionCookieName, out var cookieToken)
+            && !string.IsNullOrWhiteSpace(cookieToken)
+        )
         {
             return cookieToken;
         }
 
-        if (Request.Headers.TryGetValue("X-Guest-Session", out var headerToken) &&
-            !string.IsNullOrWhiteSpace(headerToken))
+        if (
+            Request.Headers.TryGetValue("X-Guest-Session", out var headerToken)
+            && !string.IsNullOrWhiteSpace(headerToken)
+        )
         {
             return headerToken.ToString();
         }
 
         var authHeader = Request.Headers.Authorization.ToString();
-        if (!string.IsNullOrWhiteSpace(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(authHeader)
+            && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return authHeader["Bearer ".Length..].Trim();
         }
@@ -206,6 +227,5 @@ public class GuestBookingsController : ControllerBase
 }
 
 public record ExchangeGuestSessionApiRequest(string Token);
-public record GuestCancelBookingApiRequest(
-    string? Reason,
-    string? CancellationCode = null);
+
+public record GuestCancelBookingApiRequest(string? Reason, string? CancellationCode = null);

@@ -21,20 +21,20 @@ public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "CatalogPricing";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "venue",
-        NameEn: "Venue",
-        NameAr: "المنشآت",
-        Icon: "LayoutGrid",
-        SortOrder: 30,
-        ColorHue: 342,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "CatalogPricing.Enabled",
-        HomeRoute: "/venue"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "venue",
+            NameEn: "Venue",
+            NameAr: "المنشآت",
+            Icon: "LayoutGrid",
+            SortOrder: 30,
+            ColorHue: 342,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "CatalogPricing.Enabled",
+            HomeRoute: "/venue"
+        );
 
-    public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
-        Array.Empty<MenuItemDefinition>();
+    public IReadOnlyList<MenuItemDefinition> GetMenuItems() => Array.Empty<MenuItemDefinition>();
 }

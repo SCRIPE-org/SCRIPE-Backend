@@ -6,6 +6,4 @@ namespace Venue.Application.DTOs;
 /// <summary>
 /// Represents the MarkReservationNoShowRequest type.
 /// </summary>
-public sealed record MarkReservationNoShowRequest(
-    [Required, MaxLength(1000)] string Reason
-);
+public sealed record MarkReservationNoShowRequest([Required, MaxLength(1000)] string Reason);

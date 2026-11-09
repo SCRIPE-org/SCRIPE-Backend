@@ -1,4 +1,3 @@
-
 using Entitlements.Infrastructure.Payment;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -28,7 +27,9 @@ public sealed class StripePlatformService : AppAbstractions.IStripePlatformServi
         _logger = logger;
     }
 
-    public async Task<AppAbstractions.PlatformAccountInfo> GetAccountInfoAsync(CancellationToken ct = default)
+    public async Task<AppAbstractions.PlatformAccountInfo> GetAccountInfoAsync(
+        CancellationToken ct = default
+    )
     {
         var service = new AccountService();
         var account = await service.GetSelfAsync(cancellationToken: ct);
@@ -50,24 +51,36 @@ public sealed class StripePlatformService : AppAbstractions.IStripePlatformServi
         );
     }
 
-    public async Task<AppAbstractions.PlatformBalanceInfo> GetBalanceAsync(CancellationToken ct = default)
+    public async Task<AppAbstractions.PlatformBalanceInfo> GetBalanceAsync(
+        CancellationToken ct = default
+    )
     {
         var service = new BalanceService();
         var balance = await service.GetAsync(cancellationToken: ct);
 
         return new AppAbstractions.PlatformBalanceInfo(
-            Available: balance.Available?.Select(b => new AppAbstractions.BalanceAmount(b.Currency, b.Amount)).ToList()
+            Available: balance
+                .Available?.Select(b => new AppAbstractions.BalanceAmount(b.Currency, b.Amount))
+                .ToList()
                 ?? new List<AppAbstractions.BalanceAmount>(),
-            Pending: balance.Pending?.Select(b => new AppAbstractions.BalanceAmount(b.Currency, b.Amount)).ToList()
+            Pending: balance
+                .Pending?.Select(b => new AppAbstractions.BalanceAmount(b.Currency, b.Amount))
+                .ToList()
                 ?? new List<AppAbstractions.BalanceAmount>(),
-            ConnectReserved: balance.ConnectReserved?.Select(b => new AppAbstractions.BalanceAmount(b.Currency, b.Amount)).ToList()
+            ConnectReserved: balance
+                .ConnectReserved?.Select(b => new AppAbstractions.BalanceAmount(
+                    b.Currency,
+                    b.Amount
+                ))
+                .ToList()
                 ?? new List<AppAbstractions.BalanceAmount>()
         );
     }
 
     public async Task<List<AppAbstractions.PlatformBalanceTransaction>> GetRecentTransactionsAsync(
         int limit = 10,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var service = new BalanceTransactionService();
         var transactions = await service.ListAsync(
@@ -75,23 +88,26 @@ public sealed class StripePlatformService : AppAbstractions.IStripePlatformServi
             cancellationToken: ct
         );
 
-        return transactions.Data.Select(t => new AppAbstractions.PlatformBalanceTransaction(
-            Id: t.Id,
-            Type: t.Type,
-            Amount: t.Amount,
-            Fee: t.Fee,
-            Net: t.Net,
-            Currency: t.Currency,
-            Description: t.Description,
-            Source: t.SourceId,
-            Created: t.Created,
-            Status: t.Status
-        )).ToList();
+        return transactions
+            .Data.Select(t => new AppAbstractions.PlatformBalanceTransaction(
+                Id: t.Id,
+                Type: t.Type,
+                Amount: t.Amount,
+                Fee: t.Fee,
+                Net: t.Net,
+                Currency: t.Currency,
+                Description: t.Description,
+                Source: t.SourceId,
+                Created: t.Created,
+                Status: t.Status
+            ))
+            .ToList();
     }
 
     public async Task<List<AppAbstractions.PlatformPayout>> GetRecentPayoutsAsync(
         int limit = 5,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var service = new PayoutService();
         var payouts = await service.ListAsync(
@@ -99,22 +115,25 @@ public sealed class StripePlatformService : AppAbstractions.IStripePlatformServi
             cancellationToken: ct
         );
 
-        return payouts.Data.Select(p => new AppAbstractions.PlatformPayout(
-            Id: p.Id,
-            Amount: p.Amount,
-            Currency: p.Currency,
-            Status: p.Status,
-            ArrivalDate: p.ArrivalDate,
-            Method: p.Method,
-            Description: p.Description,
-            Type: p.Type,
-            Created: p.Created
-        )).ToList();
+        return payouts
+            .Data.Select(p => new AppAbstractions.PlatformPayout(
+                Id: p.Id,
+                Amount: p.Amount,
+                Currency: p.Currency,
+                Status: p.Status,
+                ArrivalDate: p.ArrivalDate,
+                Method: p.Method,
+                Description: p.Description,
+                Type: p.Type,
+                Created: p.Created
+            ))
+            .ToList();
     }
 
     public AppAbstractions.PlatformStripeLinks GetDashboardLinks()
     {
-        var isLive = !string.IsNullOrEmpty(_settings.SecretKey)
+        var isLive =
+            !string.IsNullOrEmpty(_settings.SecretKey)
             && _settings.SecretKey.StartsWith("sk_live_", StringComparison.OrdinalIgnoreCase);
         var prefix = isLive ? "" : "/test";
 

@@ -15,5 +15,5 @@ public sealed class StaffCompetencySearchSpec : Specification<StaffCompetency>
     public StaffCompetencySearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<StaffCompetency, bool>> ToExpression() =>
-          e => e.CompetencyName.ToLower().Contains(_search);
+        e => e.CompetencyName.ToLower().Contains(_search);
 }

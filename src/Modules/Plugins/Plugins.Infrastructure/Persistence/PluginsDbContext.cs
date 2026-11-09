@@ -16,10 +16,9 @@ public abstract class PluginsDbContext : BaseDbContext
     protected PluginsDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -37,7 +36,8 @@ public abstract class PluginsDbContext : BaseDbContext
     public DbSet<PluginPermissionGrant> PluginPermissionGrants => Set<PluginPermissionGrant>();
     public DbSet<PluginDataStore> PluginDataStores => Set<PluginDataStore>();
     public DbSet<PluginApiKey> PluginApiKeys => Set<PluginApiKey>();
-    public DbSet<PluginWebhookSubscription> PluginWebhookSubscriptions => Set<PluginWebhookSubscription>();
+    public DbSet<PluginWebhookSubscription> PluginWebhookSubscriptions =>
+        Set<PluginWebhookSubscription>();
     public DbSet<PluginExecutionLog> PluginExecutionLogs => Set<PluginExecutionLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

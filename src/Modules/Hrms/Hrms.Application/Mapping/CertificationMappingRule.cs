@@ -13,7 +13,7 @@ public sealed class CertificationMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, CertificationResponse>(),
-        ObjectMappingPair.Create<Entity, CertificationListResponse>()
+        ObjectMappingPair.Create<Entity, CertificationListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class CertificationMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -57,10 +59,12 @@ public sealed class CertificationMappingRule : IDeclaredObjectMappingRule
                 entity.IssuedOn,
                 entity.ExpiresOn,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No Certification mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No Certification mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

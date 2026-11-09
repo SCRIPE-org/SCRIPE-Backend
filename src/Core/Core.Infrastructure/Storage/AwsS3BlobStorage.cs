@@ -63,15 +63,19 @@ public sealed class AwsS3BlobStorage : IBlobStorage
             Key = key,
             InputStream = data,
             ContentType = contentType ?? "application/octet-stream",
-            DisablePayloadSigning = true
+            DisablePayloadSigning = true,
         };
 
         await _s3.PutObjectAsync(request, ct);
         _logger.LogDebug("Uploaded blob to S3: {Bucket}/{Key}", bucket, key);
 
-        if (!string.IsNullOrEmpty(_settings.RequestPath) &&
-            (_settings.RequestPath.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-             _settings.RequestPath.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+        if (
+            !string.IsNullOrEmpty(_settings.RequestPath)
+            && (
+                _settings.RequestPath.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || _settings.RequestPath.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
             if (!string.IsNullOrEmpty(_settings.BucketName))
             {
@@ -82,7 +86,10 @@ public sealed class AwsS3BlobStorage : IBlobStorage
 
         if (!string.IsNullOrEmpty(_settings.ConnectionString))
         {
-            var baseEndpoint = _settings.ConnectionString.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            var baseEndpoint = _settings.ConnectionString.StartsWith(
+                "http",
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? _settings.ConnectionString
                 : $"https://{_settings.ConnectionString}";
             if (!string.IsNullOrEmpty(_settings.BucketName))
@@ -156,9 +163,13 @@ public sealed class AwsS3BlobStorage : IBlobStorage
             return Task.FromResult(_s3.GetPreSignedURL(request));
         }
 
-        if (!string.IsNullOrEmpty(_settings.RequestPath) &&
-            (_settings.RequestPath.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-             _settings.RequestPath.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+        if (
+            !string.IsNullOrEmpty(_settings.RequestPath)
+            && (
+                _settings.RequestPath.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || _settings.RequestPath.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
             if (!string.IsNullOrEmpty(_settings.BucketName))
             {
@@ -169,7 +180,10 @@ public sealed class AwsS3BlobStorage : IBlobStorage
 
         if (!string.IsNullOrEmpty(_settings.ConnectionString))
         {
-            var baseEndpoint = _settings.ConnectionString.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            var baseEndpoint = _settings.ConnectionString.StartsWith(
+                "http",
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? _settings.ConnectionString
                 : $"https://{_settings.ConnectionString}";
             if (!string.IsNullOrEmpty(_settings.BucketName))
@@ -216,7 +230,11 @@ public sealed class AwsS3BlobStorage : IBlobStorage
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not verify or create bucket {Bucket}. Operation will proceed assuming it exists.", bucket);
+            _logger.LogWarning(
+                ex,
+                "Could not verify or create bucket {Bucket}. Operation will proceed assuming it exists.",
+                bucket
+            );
         }
     }
 

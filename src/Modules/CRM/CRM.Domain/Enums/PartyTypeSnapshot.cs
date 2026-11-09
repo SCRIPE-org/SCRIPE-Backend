@@ -10,5 +10,5 @@ public enum PartyTypeSnapshot
     Organization = 0,
 
     /// <summary>Individual person entity in PartyKernel.</summary>
-    Person = 1
+    Person = 1,
 }

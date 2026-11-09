@@ -33,7 +33,8 @@ internal static class OptionSetItemValidation
             // as an empty edit.
             return Error.Validation(
                 ErrorCodes.Required,
-                l["customFields.optionSets.itemsRequired"]);
+                l["customFields.optionSets.itemsRequired"]
+            );
         }
 
         // Case-INSENSITIVE, matching OptionSetMaterialiser.FindLocalKeyCollisions. A version holding
@@ -54,7 +55,8 @@ internal static class OptionSetItemValidation
             {
                 return Error.Validation(
                     ErrorCodes.MaxLength,
-                    l["customFields.optionSets.itemKeyTooLong", new { key, max = MaxKeyLength }]);
+                    l["customFields.optionSets.itemKeyTooLong", new { key, max = MaxKeyLength }]
+                );
             }
 
             if (string.IsNullOrWhiteSpace(item.LabelEn))
@@ -62,12 +64,15 @@ internal static class OptionSetItemValidation
                 return Error.Validation(ErrorCodes.Required, l.Required("optionLabel"));
             }
 
-            if (item.LabelEn.Length > MaxLabelLength
-                || (item.LabelAr is not null && item.LabelAr.Length > MaxLabelLength))
+            if (
+                item.LabelEn.Length > MaxLabelLength
+                || (item.LabelAr is not null && item.LabelAr.Length > MaxLabelLength)
+            )
             {
                 return Error.Validation(
                     ErrorCodes.MaxLength,
-                    l["customFields.optionSets.itemLabelTooLong", new { key, max = MaxLabelLength }]);
+                    l["customFields.optionSets.itemLabelTooLong", new { key, max = MaxLabelLength }]
+                );
             }
 
             if (!seen.Add(key))
@@ -76,7 +81,8 @@ internal static class OptionSetItemValidation
                 // a DbUpdateException into an answer that names the offending key.
                 return Error.Validation(
                     ErrorCodes.Unique,
-                    l["customFields.optionSets.duplicateItemKey", new { key }]);
+                    l["customFields.optionSets.duplicateItemKey", new { key }]
+                );
             }
         }
 

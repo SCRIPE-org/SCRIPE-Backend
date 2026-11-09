@@ -28,5 +28,5 @@ public enum HqOutcomeKind
     /// <summary>
     /// Other commercial revenue outcome.
     /// </summary>
-    OtherCommercialOutcome = 4
+    OtherCommercialOutcome = 4,
 }

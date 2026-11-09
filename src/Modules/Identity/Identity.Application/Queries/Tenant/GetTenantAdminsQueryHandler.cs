@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -60,8 +60,10 @@ public sealed class GetTenantAdminsQueryHandler
 
         // Match the endpoint permission and tenant boundary. A null data scope can mean
         // unrestricted for tenantless principals, so it is not proof of tenant access.
-        if (!_currentUser.HasPermission("tenants.view_admins")
-            || !_currentUser.CanAccessTenant(tenantId))
+        if (
+            !_currentUser.HasPermission("tenants.view_admins")
+            || !_currentUser.CanAccessTenant(tenantId)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }

@@ -15,23 +15,71 @@ internal sealed class MarketplaceWebhookEventCatalog : IWebhookEventCatalog
     public void Register(IWebhookEventRegistry registry)
     {
         // ── App Lifecycle ─────────────────────────────────────────────
-        registry.Register("marketplace.app_published", "Marketplace Apps", "App listing published to storefront");
-        registry.Register("marketplace.app_unpublished", "Marketplace Apps", "App listing removed from storefront");
-        registry.Register("marketplace.app_purchased", "Marketplace Apps", "Tenant purchased an app listing");
-        registry.Register("marketplace.app_uninstalled", "Marketplace Apps", "Tenant uninstalled an app");
+        registry.Register(
+            "marketplace.app_published",
+            "Marketplace Apps",
+            "App listing published to storefront"
+        );
+        registry.Register(
+            "marketplace.app_unpublished",
+            "Marketplace Apps",
+            "App listing removed from storefront"
+        );
+        registry.Register(
+            "marketplace.app_purchased",
+            "Marketplace Apps",
+            "Tenant purchased an app listing"
+        );
+        registry.Register(
+            "marketplace.app_uninstalled",
+            "Marketplace Apps",
+            "Tenant uninstalled an app"
+        );
 
         // ── Submission Workflow ───────────────────────────────────────
-        registry.Register("marketplace.submission_created", "Marketplace Submissions", "New app submission created for review");
-        registry.Register("marketplace.submission_approved", "Marketplace Submissions", "App submission approved by reviewer");
-        registry.Register("marketplace.submission_rejected", "Marketplace Submissions", "App submission rejected by reviewer");
-        registry.Register("marketplace.submission_revision_requested", "Marketplace Submissions", "Revisions requested for app submission");
+        registry.Register(
+            "marketplace.submission_created",
+            "Marketplace Submissions",
+            "New app submission created for review"
+        );
+        registry.Register(
+            "marketplace.submission_approved",
+            "Marketplace Submissions",
+            "App submission approved by reviewer"
+        );
+        registry.Register(
+            "marketplace.submission_rejected",
+            "Marketplace Submissions",
+            "App submission rejected by reviewer"
+        );
+        registry.Register(
+            "marketplace.submission_revision_requested",
+            "Marketplace Submissions",
+            "Revisions requested for app submission"
+        );
 
         // ── Developer Events ─────────────────────────────────────────
-        registry.Register("marketplace.payout_processed", "Marketplace Financials", "Developer payout batch processed");
-        registry.Register("marketplace.developer_verified", "Marketplace Developers", "Developer profile verified by platform admin");
+        registry.Register(
+            "marketplace.payout_processed",
+            "Marketplace Financials",
+            "Developer payout batch processed"
+        );
+        registry.Register(
+            "marketplace.developer_verified",
+            "Marketplace Developers",
+            "Developer profile verified by platform admin"
+        );
 
         // ── Reviews ──────────────────────────────────────────────────
-        registry.Register("marketplace.review_created", "Marketplace Reviews", "New app review submitted by tenant");
-        registry.Register("marketplace.review_deleted", "Marketplace Reviews", "App review removed (moderated or by user)");
+        registry.Register(
+            "marketplace.review_created",
+            "Marketplace Reviews",
+            "New app review submitted by tenant"
+        );
+        registry.Register(
+            "marketplace.review_deleted",
+            "Marketplace Reviews",
+            "App review removed (moderated or by user)"
+        );
     }
 }

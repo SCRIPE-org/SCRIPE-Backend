@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -9,6 +8,7 @@ using global::Identity.Application.Commands.IdentityProvider;
 using global::Identity.Application.DTOs.IdentityProvider;
 using global::Identity.Application.Queries.IdentityProvider;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 

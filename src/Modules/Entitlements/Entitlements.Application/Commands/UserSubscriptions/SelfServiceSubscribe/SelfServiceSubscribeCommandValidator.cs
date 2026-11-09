@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscri
 /// <summary>
 /// Validator for SelfServiceSubscribeCommand.
 /// </summary>
-public sealed class SelfServiceSubscribeCommandValidator : AbstractValidator<SelfServiceSubscribeCommand>
+public sealed class SelfServiceSubscribeCommandValidator
+    : AbstractValidator<SelfServiceSubscribeCommand>
 {
     public SelfServiceSubscribeCommandValidator()
     {

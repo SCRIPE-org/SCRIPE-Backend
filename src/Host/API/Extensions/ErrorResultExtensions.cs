@@ -34,18 +34,24 @@ public static class ErrorResultExtensions
     public static string? GetIdempotencyKey(
         this HttpContext? httpContext,
         string? fallbackKey = null,
-        string? fallbackBodyKey = null)
+        string? fallbackBodyKey = null
+    )
     {
         if (httpContext is not null)
         {
-            var ambientContext = httpContext.RequestServices?.GetService<IIdempotencyContext>() ?? IdempotencyContext.Current;
+            var ambientContext =
+                httpContext.RequestServices?.GetService<IIdempotencyContext>()
+                ?? IdempotencyContext.Current;
             if (!string.IsNullOrWhiteSpace(ambientContext?.IdempotencyKey))
             {
                 return ambientContext.IdempotencyKey;
             }
 
             if (
-                httpContext.Items?.TryGetValue(IdempotencyConstants.HttpContextKeyItem, out var cachedItem) == true
+                httpContext.Items?.TryGetValue(
+                    IdempotencyConstants.HttpContextKeyItem,
+                    out var cachedItem
+                ) == true
                 && cachedItem is string cachedKey
                 && !string.IsNullOrWhiteSpace(cachedKey)
             )
@@ -55,14 +61,18 @@ public static class ErrorResultExtensions
 
             if (httpContext.Request?.Headers is { } headers)
             {
-                if (headers.TryGetValue(CanonicalIdempotencyHeader, out var canonical) &&
-                    !string.IsNullOrWhiteSpace(canonical.ToString()))
+                if (
+                    headers.TryGetValue(CanonicalIdempotencyHeader, out var canonical)
+                    && !string.IsNullOrWhiteSpace(canonical.ToString())
+                )
                 {
                     return canonical.ToString().Trim();
                 }
 
-                if (headers.TryGetValue(LegacyIdempotencyHeader, out var legacy) &&
-                    !string.IsNullOrWhiteSpace(legacy.ToString()))
+                if (
+                    headers.TryGetValue(LegacyIdempotencyHeader, out var legacy)
+                    && !string.IsNullOrWhiteSpace(legacy.ToString())
+                )
                 {
                     return legacy.ToString().Trim();
                 }
@@ -86,8 +96,8 @@ public static class ErrorResultExtensions
     public static string? GetIdempotencyKey(
         this ControllerBase controller,
         string? fallbackKey = null,
-        string? fallbackBodyKey = null) =>
-        controller.HttpContext.GetIdempotencyKey(fallbackKey, fallbackBodyKey);
+        string? fallbackBodyKey = null
+    ) => controller.HttpContext.GetIdempotencyKey(fallbackKey, fallbackBodyKey);
 
     /// <summary>
     /// Extracts the client idempotency key from headers or fallback parameters, returning <see cref="string.Empty"/> when absent.
@@ -95,8 +105,8 @@ public static class ErrorResultExtensions
     public static string GetIdempotencyKeyOrEmpty(
         this ControllerBase controller,
         string? fallbackKey = null,
-        string? fallbackBodyKey = null) =>
-        controller.HttpContext.GetIdempotencyKey(fallbackKey, fallbackBodyKey) ?? string.Empty;
+        string? fallbackBodyKey = null
+    ) => controller.HttpContext.GetIdempotencyKey(fallbackKey, fallbackBodyKey) ?? string.Empty;
 
     /// <summary>
     /// Marks the current HTTP response and ambient <see cref="IIdempotencyContext"/> with <c>Idempotency-Replayed: true</c>.
@@ -109,7 +119,10 @@ public static class ErrorResultExtensions
         controller.HttpContext.Items[IdempotencyConstants.HttpContextReplayedItem] = true;
         controller.HttpContext.RequestServices?.GetService<IIdempotencyContext>()?.MarkReplay(true);
 
-        if (controller.HttpContext.Response is not null && !controller.HttpContext.Response.HasStarted)
+        if (
+            controller.HttpContext.Response is not null
+            && !controller.HttpContext.Response.HasStarted
+        )
             controller.HttpContext.Response.Headers[IdempotencyReplayedHeader] = "true";
     }
 
@@ -122,13 +135,18 @@ public static class ErrorResultExtensions
         bool isReplay,
         string actionName,
         object? routeValues,
-        object? responseBody = null)
+        object? responseBody = null
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
 
         var payload = responseBody ?? result.Value;
-        if (isReplay || result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }))
+        if (
+            isReplay
+            || result.IsReplay()
+            || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true })
+        )
         {
             controller.MarkIdempotentReplay();
             return controller.Ok(payload);
@@ -147,13 +165,16 @@ public static class ErrorResultExtensions
         Result<T> result,
         string actionName,
         object? routeValues,
-        object? responseBody = null) =>
+        object? responseBody = null
+    ) =>
         controller.ToIdempotentCreatedAtActionResult(
             result,
-            result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
+            result.IsReplay()
+                || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
             actionName,
             routeValues,
-            responseBody);
+            responseBody
+        );
 
     /// <summary>
     /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/> (or <see cref="IIdempotentReplayResult.IsReplay"/>) is true,
@@ -165,7 +186,8 @@ public static class ErrorResultExtensions
         Result<T> result,
         string actionName,
         Func<T, object?> routeValuesSelector,
-        Func<T, object?>? responseBodySelector = null)
+        Func<T, object?>? responseBodySelector = null
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
@@ -191,13 +213,18 @@ public static class ErrorResultExtensions
         Result<T> result,
         Func<T, bool> isReplaySelector,
         string actionName,
-        Func<T, object?> routeValuesSelector)
+        Func<T, object?> routeValuesSelector
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
 
         var value = result.Value;
-        if (result.IsReplay() || isReplaySelector(value) || value is IIdempotentReplayResult { IsReplay: true })
+        if (
+            result.IsReplay()
+            || isReplaySelector(value)
+            || value is IIdempotentReplayResult { IsReplay: true }
+        )
         {
             controller.MarkIdempotentReplay();
             return controller.Ok(value);
@@ -214,13 +241,18 @@ public static class ErrorResultExtensions
         Result<T> result,
         bool isReplay,
         string locationUri,
-        object? responseBody = null)
+        object? responseBody = null
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
 
         var payload = responseBody ?? result.Value;
-        if (isReplay || result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }))
+        if (
+            isReplay
+            || result.IsReplay()
+            || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true })
+        )
         {
             controller.MarkIdempotentReplay();
             return controller.Ok(payload);
@@ -238,12 +270,15 @@ public static class ErrorResultExtensions
         this ControllerBase controller,
         Result<T> result,
         string locationUri,
-        object? responseBody = null) =>
+        object? responseBody = null
+    ) =>
         controller.ToIdempotentCreatedResult(
             result,
-            result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
+            result.IsReplay()
+                || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
             locationUri,
-            responseBody);
+            responseBody
+        );
 
     /// <summary>
     /// Returns <c>200 OK</c> with <c>Idempotency-Replayed: true</c> on replay, or <c>201 Created</c> on initial creation using a replay selector delegate.
@@ -252,13 +287,18 @@ public static class ErrorResultExtensions
         this ControllerBase controller,
         Result<T> result,
         Func<T, bool> isReplaySelector,
-        string? locationUri = null)
+        string? locationUri = null
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
 
         var value = result.Value;
-        if (result.IsReplay() || isReplaySelector(value) || value is IIdempotentReplayResult { IsReplay: true })
+        if (
+            result.IsReplay()
+            || isReplaySelector(value)
+            || value is IIdempotentReplayResult { IsReplay: true }
+        )
         {
             controller.MarkIdempotentReplay();
             return controller.Ok(value);
@@ -276,7 +316,8 @@ public static class ErrorResultExtensions
         this ControllerBase controller,
         string locationUri,
         T value,
-        bool isReplay)
+        bool isReplay
+    )
     {
         if (isReplay)
         {
@@ -295,12 +336,17 @@ public static class ErrorResultExtensions
         this ControllerBase controller,
         Result<T> result,
         bool isReplay,
-        object? responseBody = null)
+        object? responseBody = null
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
 
-        if (isReplay || result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }))
+        if (
+            isReplay
+            || result.IsReplay()
+            || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true })
+        )
             controller.MarkIdempotentReplay();
 
         return controller.Ok(responseBody ?? result.Value);
@@ -314,11 +360,14 @@ public static class ErrorResultExtensions
     public static IActionResult ToIdempotentOkResult<T>(
         this ControllerBase controller,
         Result<T> result,
-        object? responseBody = null) =>
+        object? responseBody = null
+    ) =>
         controller.ToIdempotentOkResult(
             result,
-            result.IsReplay() || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
-            responseBody);
+            result.IsReplay()
+                || (result.IsSuccess && result.Value is IIdempotentReplayResult { IsReplay: true }),
+            responseBody
+        );
 
     /// <summary>
     /// Returns <c>200 OK</c> and appends <c>Idempotency-Replayed: true</c> when <see cref="Result.IsReplay"/>
@@ -328,7 +377,8 @@ public static class ErrorResultExtensions
     public static IActionResult ToIdempotentOkResult<T>(
         this ControllerBase controller,
         Result<T> result,
-        Func<T, object?> responseBodySelector)
+        Func<T, object?> responseBodySelector
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
@@ -346,7 +396,8 @@ public static class ErrorResultExtensions
     public static IActionResult ToIdempotentOkResult(
         this ControllerBase controller,
         Result result,
-        object? responseBody = null)
+        object? responseBody = null
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
@@ -364,13 +415,18 @@ public static class ErrorResultExtensions
     public static IActionResult ToIdempotentOkResult<T>(
         this ControllerBase controller,
         Result<T> result,
-        Func<T, bool> isReplaySelector)
+        Func<T, bool> isReplaySelector
+    )
     {
         if (!result.IsSuccess)
             return controller.ErrorResult(result.Error);
 
         var value = result.Value;
-        if (result.IsReplay() || isReplaySelector(value) || value is IIdempotentReplayResult { IsReplay: true })
+        if (
+            result.IsReplay()
+            || isReplaySelector(value)
+            || value is IIdempotentReplayResult { IsReplay: true }
+        )
             controller.MarkIdempotentReplay();
 
         return controller.Ok(value);
@@ -382,7 +438,8 @@ public static class ErrorResultExtensions
     public static IActionResult ToIdempotentOkResult<T>(
         this ControllerBase controller,
         T value,
-        bool isReplay)
+        bool isReplay
+    )
     {
         if (isReplay)
             controller.MarkIdempotentReplay();
@@ -396,8 +453,8 @@ public static class ErrorResultExtensions
     public static IActionResult BadRequestError(
         this ControllerBase controller,
         string message,
-        string code = ErrorCodes.ValidationFailed) =>
-        controller.BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, code, message));
+        string code = ErrorCodes.ValidationFailed
+    ) => controller.BadRequest(new ErrorResponse(StatusCodes.Status400BadRequest, code, message));
 
     /// <summary>
     /// Returns a standardized 404 Not Found <see cref="ErrorResponse"/>.
@@ -405,8 +462,8 @@ public static class ErrorResultExtensions
     public static IActionResult NotFoundError(
         this ControllerBase controller,
         string message,
-        string code = ErrorCodes.NotFound) =>
-        controller.NotFound(new ErrorResponse(StatusCodes.Status404NotFound, code, message));
+        string code = ErrorCodes.NotFound
+    ) => controller.NotFound(new ErrorResponse(StatusCodes.Status404NotFound, code, message));
 
     /// <summary>
     /// Returns a standardized 422 Unprocessable Entity <see cref="ErrorResponse"/>.
@@ -414,8 +471,11 @@ public static class ErrorResultExtensions
     public static IActionResult UnprocessableError(
         this ControllerBase controller,
         string message,
-        string code = ErrorCodes.ValidationFailed) =>
-        controller.UnprocessableEntity(new ErrorResponse(StatusCodes.Status422UnprocessableEntity, code, message));
+        string code = ErrorCodes.ValidationFailed
+    ) =>
+        controller.UnprocessableEntity(
+            new ErrorResponse(StatusCodes.Status422UnprocessableEntity, code, message)
+        );
 
     /// <summary>
     /// Returns a standardized 409 Conflict <see cref="ErrorResponse"/>.
@@ -423,8 +483,8 @@ public static class ErrorResultExtensions
     public static IActionResult ConflictError(
         this ControllerBase controller,
         string message,
-        string code = ErrorCodes.OperationConflict) =>
-        controller.Conflict(new ErrorResponse(StatusCodes.Status409Conflict, code, message));
+        string code = ErrorCodes.OperationConflict
+    ) => controller.Conflict(new ErrorResponse(StatusCodes.Status409Conflict, code, message));
 
     /// <summary>
     /// Returns a standardized 401 Unauthorized <see cref="ErrorResponse"/>.
@@ -432,8 +492,11 @@ public static class ErrorResultExtensions
     public static IActionResult UnauthorizedError(
         this ControllerBase controller,
         string message,
-        string code = ErrorCodes.Unauthorized) =>
-        controller.Unauthorized(new ErrorResponse(StatusCodes.Status401Unauthorized, code, message));
+        string code = ErrorCodes.Unauthorized
+    ) =>
+        controller.Unauthorized(
+            new ErrorResponse(StatusCodes.Status401Unauthorized, code, message)
+        );
 
     /// <summary>
     /// Returns a standardized 403 Forbidden <see cref="ErrorResponse"/>.
@@ -441,6 +504,10 @@ public static class ErrorResultExtensions
     public static IActionResult ForbiddenError(
         this ControllerBase controller,
         string message,
-        string code = ErrorCodes.Forbidden) =>
-        controller.StatusCode(StatusCodes.Status403Forbidden, new ErrorResponse(StatusCodes.Status403Forbidden, code, message));
+        string code = ErrorCodes.Forbidden
+    ) =>
+        controller.StatusCode(
+            StatusCodes.Status403Forbidden,
+            new ErrorResponse(StatusCodes.Status403Forbidden, code, message)
+        );
 }

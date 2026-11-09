@@ -1,11 +1,11 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using WorkManagement.Application.Queries;
 using WorkManagement.Application.DTOs;
+using WorkManagement.Application.Queries;
 using WorkManagement.Domain.Entities;
 using WorkManagement.Domain.Interfaces;
 
@@ -34,13 +34,25 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Title = "Task" };
         var expectedResponse = new WorkItemResponse(
-            query.Id, "Task", null,
+            query.Id,
+            "Task",
+            null,
             WorkManagement.Domain.Enums.WorkItemStatus.Todo,
             WorkManagement.Domain.Enums.WorkItemPriority.Normal,
-            null, null, null, null, null, true, DateTime.UtcNow, null);
+            null,
+            null,
+            null,
+            null,
+            null,
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<WorkItemResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
@@ -74,7 +86,9 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

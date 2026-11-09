@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AwesomeAssertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Dsr;
 using Compliance.Domain.Entities;
@@ -8,7 +9,6 @@ using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 
@@ -16,16 +16,22 @@ namespace Compliance.Application.Tests;
 
 public sealed class SubmitDsrCommandHandlerTests
 {
-    private readonly IDataSubjectRequestRepository _dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
-    private readonly IRegulationProfileRepository _regulationRepo = Substitute.For<IRegulationProfileRepository>();
+    private readonly IDataSubjectRequestRepository _dsrRepo =
+        Substitute.For<IDataSubjectRequestRepository>();
+    private readonly IRegulationProfileRepository _regulationRepo =
+        Substitute.For<IRegulationProfileRepository>();
     private readonly IComplianceUnitOfWork _uow = Substitute.For<IComplianceUnitOfWork>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
 
     private SubmitDsrCommandHandler CreateHandler()
     {
-        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         return new SubmitDsrCommandHandler(_dsrRepo, _regulationRepo, _uow, _enc, _featureChecker);
     }
@@ -43,10 +49,11 @@ public sealed class SubmitDsrCommandHandlerTests
         {
             Id = regulationId,
             Code = regulationCode,
-            DsrDeadlineDays = 30
+            DsrDeadlineDays = 30,
         };
 
-        _regulationRepo.GetByCodeAsync(regulationCode, Arg.Any<CancellationToken>())
+        _regulationRepo
+            .GetByCodeAsync(regulationCode, Arg.Any<CancellationToken>())
             .Returns(regulation);
 
         _enc.Encrypt(Arg.Any<Guid>()).Returns("encrypted-dsr-id");
@@ -69,7 +76,9 @@ public sealed class SubmitDsrCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be("encrypted-dsr-id");
 
-        await _dsrRepo.Received(1).AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
+        await _dsrRepo
+            .Received(1)
+            .AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -81,7 +90,8 @@ public sealed class SubmitDsrCommandHandlerTests
         var subjectId = Guid.NewGuid();
         var regulationCode = "UNKNOWN";
 
-        _regulationRepo.GetByCodeAsync(regulationCode, Arg.Any<CancellationToken>())
+        _regulationRepo
+            .GetByCodeAsync(regulationCode, Arg.Any<CancellationToken>())
             .Returns((RegulationProfile?)null);
 
         var handler = CreateHandler();
@@ -102,7 +112,9 @@ public sealed class SubmitDsrCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Contain("NotFound");
 
-        await _dsrRepo.DidNotReceive().AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
+        await _dsrRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

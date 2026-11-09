@@ -11,7 +11,8 @@ public sealed record CreateResourceBlockRequest(
     DateTime StartLocal,
     DateTime EndLocal,
     bool HardBlock,
-    [Required] string Reason);
+    [Required] string Reason
+);
 
 /// <summary>
 /// Represents the UpdateResourceBlockRequest type.
@@ -23,7 +24,8 @@ public sealed record UpdateResourceBlockRequest(
     bool HardBlock,
     [Required] string Reason,
     [Range(1, long.MaxValue)] long ExpectedVersion,
-    byte[] RowVersion = default!);
+    byte[] RowVersion = default!
+);
 
 /// <summary>
 /// Represents the ResourceBlockListResponse type.
@@ -37,7 +39,8 @@ public sealed record ResourceBlockListResponse(
     bool HardBlock,
     string Reason,
     DateTime CreatedAt,
-    long Version);
+    long Version
+);
 
 /// <summary>
 /// Represents the ResourceBlockResponse type.
@@ -52,4 +55,5 @@ public sealed record ResourceBlockResponse(
     string Reason,
     long Version,
     DateTime CreatedAt,
-    DateTime? ModifiedAt);
+    DateTime? ModifiedAt
+);

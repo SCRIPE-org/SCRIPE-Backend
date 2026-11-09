@@ -40,9 +40,15 @@ public readonly record struct TimeInterval
     public TimeInterval Expand(TimeSpan before, TimeSpan after)
     {
         if (before < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(before), "Setup buffer must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(before),
+                "Setup buffer must not be negative."
+            );
         if (after < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(after), "Cleanup buffer must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(after),
+                "Cleanup buffer must not be negative."
+            );
 
         return new TimeInterval(StartUtc - before, EndUtc + after);
     }

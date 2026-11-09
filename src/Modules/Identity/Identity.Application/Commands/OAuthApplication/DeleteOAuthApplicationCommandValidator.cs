@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// <summary>
 /// Validator for DeleteOAuthApplicationCommand.
 /// </summary>
-public sealed class DeleteOAuthApplicationCommandValidator : AbstractValidator<DeleteOAuthApplicationCommand>
+public sealed class DeleteOAuthApplicationCommandValidator
+    : AbstractValidator<DeleteOAuthApplicationCommand>
 {
     public DeleteOAuthApplicationCommandValidator()
     {

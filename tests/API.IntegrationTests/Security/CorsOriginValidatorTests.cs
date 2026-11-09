@@ -29,13 +29,13 @@ public class CorsOriginValidatorTests
     }
 
     [Theory]
-    [InlineData("https://admin.scripe.org.evil.com")]   // different registrable domain
-    [InlineData("https://evil-admin.scripe.org")]        // no label boundary
-    [InlineData("https://scripe.org.evil.com")]          // suffix lookalike
-    [InlineData("http://admin.scripe.org")]              // not https
-    [InlineData("https://user:pass@admin.scripe.org")]   // embedded credentials
-    [InlineData("https://evil.com")]                     // unrelated
-    [InlineData("https://admin.scripe.org:8443")]        // non-default port on wildcard base apex (not exact)
+    [InlineData("https://admin.scripe.org.evil.com")] // different registrable domain
+    [InlineData("https://evil-admin.scripe.org")] // no label boundary
+    [InlineData("https://scripe.org.evil.com")] // suffix lookalike
+    [InlineData("http://admin.scripe.org")] // not https
+    [InlineData("https://user:pass@admin.scripe.org")] // embedded credentials
+    [InlineData("https://evil.com")] // unrelated
+    [InlineData("https://admin.scripe.org:8443")] // non-default port on wildcard base apex (not exact)
     [InlineData("")]
     [InlineData(null)]
     public void IsAllowed_InvalidOrLookalikeOrigins_False(string? origin)

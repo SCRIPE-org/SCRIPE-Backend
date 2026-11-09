@@ -1,19 +1,21 @@
-using CRM.Application.Common;
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Pipelines;
 using CRM.Application.Queries.Pipelines;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Commands.Pipelines;
+
 /// <summary>
 /// Represents ActivatePipelineCommandHandler in the CRM module.
 /// </summary>
-public sealed class ActivatePipelineCommandHandler : IRequestHandler<ActivatePipelineCommand, Result<PipelineDefinitionDto>>
+public sealed class ActivatePipelineCommandHandler
+    : IRequestHandler<ActivatePipelineCommand, Result<PipelineDefinitionDto>>
 {
     private readonly ICrmPipelineRepository _pipelineRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
@@ -24,7 +26,8 @@ public sealed class ActivatePipelineCommandHandler : IRequestHandler<ActivatePip
         ICrmPipelineRepository pipelineRepository,
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _pipelineRepository = pipelineRepository;
         _unitOfWork = unitOfWork;
@@ -32,19 +35,34 @@ public sealed class ActivatePipelineCommandHandler : IRequestHandler<ActivatePip
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<PipelineDefinitionDto>> Handle(ActivatePipelineCommand request, CancellationToken ct)
+    public async Task<Result<PipelineDefinitionDto>> Handle(
+        ActivatePipelineCommand request,
+        CancellationToken ct
+    )
     {
         var tenantCheck = PipelineCommandResolutionHelper.EnsureManageAccess(_currentUser);
-        if (tenantCheck.IsFailure) return tenantCheck.Error;
+        if (tenantCheck.IsFailure)
+            return tenantCheck.Error;
 
         var allPipelines = await _pipelineRepository.GetAllPipelinesAsync(ct);
-        var target = await PipelineCommandResolutionHelper.ResolvePipelineFromListAsync(_idEncryption, allPipelines, request.PipelineIdOrCode);
+        var target = await PipelineCommandResolutionHelper.ResolvePipelineFromListAsync(
+            _idEncryption,
+            allPipelines,
+            request.PipelineIdOrCode
+        );
         if (target is null)
         {
-            return Error.NotFound("CRM_PIPELINE_NOT_FOUND", $"Pipeline '{request.PipelineIdOrCode}' was not found.");
+            return Error.NotFound(
+                "CRM_PIPELINE_NOT_FOUND",
+                $"Pipeline '{request.PipelineIdOrCode}' was not found."
+            );
         }
 
-        foreach (var p in allPipelines.Where(p => string.Equals(p.EntityType, target.EntityType, StringComparison.OrdinalIgnoreCase)))
+        foreach (
+            var p in allPipelines.Where(p =>
+                string.Equals(p.EntityType, target.EntityType, StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
             p.IsDefault = p.Id == target.Id;
             p.AdvanceRowVersion();
@@ -52,6 +70,8 @@ public sealed class ActivatePipelineCommandHandler : IRequestHandler<ActivatePip
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
-        return Result<PipelineDefinitionDto>.Success(GetAllPipelinesQueryHandler.MapPipeline(target, _idEncryption));
+        return Result<PipelineDefinitionDto>.Success(
+            GetAllPipelinesQueryHandler.MapPipeline(target, _idEncryption)
+        );
     }
 }

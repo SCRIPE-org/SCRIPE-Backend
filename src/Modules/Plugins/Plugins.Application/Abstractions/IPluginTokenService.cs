@@ -2,13 +2,13 @@ namespace Plugins.Application.Abstractions;
 
 /// <summary>
 /// Generates short-lived, signed JWTs scoped to a plugin installation context.
-/// 
+///
 /// <para>
 /// This service exists in the Plugins module (not Identity) to avoid a cross-module dependency.
 /// It reads the same <c>Jwt</c> configuration section from <c>appsettings.json</c> so that tokens
 /// are signed with the same key and can be validated by the global JWT middleware.
 /// </para>
-/// 
+///
 /// <para>
 /// <b>Usage:</b> Tier 2 plugins exchange a long-lived API key for a short-lived JWT via the
 /// <c>PluginAuthController.Exchange</c> endpoint. The returned token is scoped to:

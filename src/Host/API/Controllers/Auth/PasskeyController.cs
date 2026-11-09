@@ -1,12 +1,11 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Passkey;
-using Identity.Application.Queries.Passkey;
 using Identity.Application.DTOs.Auth;
-using AstraFlow.Mediator;
+using Identity.Application.Queries.Passkey;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -51,11 +50,13 @@ public class PasskeyController : ControllerBase
     [ProducesResponseType(typeof(PasskeyRegistrationOptions), StatusCodes.Status200OK)]
     public async Task<IActionResult> BeginRegistration(
         [FromBody] BeginPasskeyRegistrationRequest? body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(
             new BeginPasskeyRegistrationCommand(body?.DeviceName),
-            ct);
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -72,7 +73,8 @@ public class PasskeyController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CompleteRegistration(
         [FromBody] CompletePasskeyRegistrationRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(
             new CompletePasskeyRegistrationCommand(
@@ -80,8 +82,10 @@ public class PasskeyController : ControllerBase
                 body.ClientDataJsonBase64,
                 body.DeviceName,
                 body.Transports,
-                body.ClientExtensionResults),
-            ct);
+                body.ClientExtensionResults
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -102,11 +106,13 @@ public class PasskeyController : ControllerBase
     [ProducesResponseType(typeof(PasskeyAuthenticationOptions), StatusCodes.Status200OK)]
     public async Task<IActionResult> BeginAuthentication(
         [FromBody] BeginPasskeyAuthenticationRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(
             new BeginPasskeyAuthenticationCommand(body.Identifier, body.TenantId),
-            ct);
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -126,7 +132,8 @@ public class PasskeyController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> VerifyAuthentication(
         [FromBody] VerifyPasskeyAuthenticationRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
 
@@ -140,8 +147,10 @@ public class PasskeyController : ControllerBase
                 body.TenantId,
                 body.DeviceInfo,
                 ip,
-                body.ClientExtensionResults),
-            ct);
+                body.ClientExtensionResults
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -165,7 +174,8 @@ public class PasskeyController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> SudoVerify(
         [FromBody] BiometricSudoVerifyRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(
             new BiometricSudoVerifyCommand(
@@ -173,8 +183,10 @@ public class PasskeyController : ControllerBase
                 body.AuthenticatorDataBase64,
                 body.ClientDataJsonBase64,
                 body.SignatureBase64,
-                body.ClientExtensionResults),
-            ct);
+                body.ClientExtensionResults
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -229,11 +241,10 @@ public class PasskeyController : ControllerBase
     public async Task<IActionResult> RenamePasskey(
         Guid id,
         [FromBody] RenamePasskeyRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(
-            new RenamePasskeyCommand(id, body.NewName),
-            ct);
+        var result = await _mediator.Send(new RenamePasskeyCommand(id, body.NewName), ct);
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);

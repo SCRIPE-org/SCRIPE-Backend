@@ -1,11 +1,11 @@
+using System.Security.Cryptography;
+using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -46,7 +46,8 @@ public sealed class RequestMagicLinkLoginCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ITenantUrlResolver tenantUrlResolver,
-        ILogger<RequestMagicLinkLoginCommandHandler> logger)
+        ILogger<RequestMagicLinkLoginCommandHandler> logger
+    )
     {
         _adminRepository = adminRepository;
         _emailSender = emailSender;
@@ -58,7 +59,8 @@ public sealed class RequestMagicLinkLoginCommandHandler
 
     public async Task<Result<MagicLinkRequestResult>> Handle(
         RequestMagicLinkLoginCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
 
@@ -67,7 +69,8 @@ public sealed class RequestMagicLinkLoginCommandHandler
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
-            if (tenantId == Guid.Empty) tenantId = null;
+            if (tenantId == Guid.Empty)
+                tenantId = null;
         }
 
         // ── Discover admin(s) for this email ─────────────────────────────────────
@@ -82,7 +85,11 @@ public sealed class RequestMagicLinkLoginCommandHandler
             // Must use IgnoreQueryFilters path because the global tenant filter collapses to
             // "WHERE TenantId IS NULL" on anonymous requests (CurrentTenantId = null), which
             // silently excludes all tenant admins (TenantId != null).
-            var single = await _adminRepository.GetByEmailForPasswordResetAsync(normalizedEmail, tenantId, ct);
+            var single = await _adminRepository.GetByEmailForPasswordResetAsync(
+                normalizedEmail,
+                tenantId,
+                ct
+            );
             admins = single is null ? [] : [single];
         }
         else
@@ -92,9 +99,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
         }
 
         // Filter to only active, activated accounts — others are silently skipped
-        var activeAdmins = admins
-            .Where(a => a.IsActive && a.IsAccountActivated)
-            .ToList();
+        var activeAdmins = admins.Where(a => a.IsActive && a.IsAccountActivated).ToList();
 
         if (activeAdmins.Count == 0)
         {
@@ -109,7 +114,8 @@ public sealed class RequestMagicLinkLoginCommandHandler
         //   - If multi-workspace: return workspace picker.
         //   - If single workspace: issue JWT directly.
         var rawBytes = RandomNumberGenerator.GetBytes(32);
-        var rawToken = Convert.ToBase64String(rawBytes)
+        var rawToken = Convert
+            .ToBase64String(rawBytes)
             .TrimEnd('=')
             .Replace('+', '-')
             .Replace('/', '_');
@@ -132,19 +138,22 @@ public sealed class RequestMagicLinkLoginCommandHandler
 
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                normalizedEmail,
-                "MagicLinkLogin",
-                new Dictionary<string, string>
-                {
-                    { "Token", rawToken },
-                    { "MagicLinkUrl", magicLinkUrl },
-                    { "UserName", displayAdmin.FirstName ?? displayAdmin.Username },
-                    { "ExpiryMinutes", TokenTtl.TotalMinutes.ToString("0") },
-                    // Passed so email template can say "Sign in to your N workspace(s)" if multi
-                    { "WorkspaceCount", workspaceCount.ToString() },
-                },
-                ct);
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    normalizedEmail,
+                    "MagicLinkLogin",
+                    new Dictionary<string, string>
+                    {
+                        { "Token", rawToken },
+                        { "MagicLinkUrl", magicLinkUrl },
+                        { "UserName", displayAdmin.FirstName ?? displayAdmin.Username },
+                        { "ExpiryMinutes", TokenTtl.TotalMinutes.ToString("0") },
+                        // Passed so email template can say "Sign in to your N workspace(s)" if multi
+                        { "WorkspaceCount", workspaceCount.ToString() },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {
@@ -153,7 +162,8 @@ public sealed class RequestMagicLinkLoginCommandHandler
 
         _logger.LogInformation(
             "Magic-link token issued across {WorkspaceCount} workspace(s)",
-            workspaceCount);
+            workspaceCount
+        );
 
         return new MagicLinkRequestResult(Sent: true);
     }

@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -9,6 +8,7 @@ using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -110,7 +110,8 @@ public class UploadsController : ControllerBase
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry existence,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _uploadService = uploadService;
         _fileService = fileService;
@@ -146,7 +147,8 @@ public class UploadsController : ControllerBase
     public async Task<IActionResult> UploadImage(
         IFormFile file,
         [FromForm] MediaUploadOwnerForm? owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (file == null || file.Length == 0)
             return this.BadRequestError("No file provided.");
@@ -157,7 +159,8 @@ public class UploadsController : ControllerBase
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedImageExtensions.Contains(ext))
             return this.BadRequestError(
-                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}");
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}"
+            );
 
         // Resolved BEFORE a single byte is written. An owner pair naming a record
         // this caller may not write to must not leave a file on disk it can then
@@ -193,8 +196,10 @@ public class UploadsController : ControllerBase
                 StoragePath: url,
                 PublicUrl: url,
                 TenantId: _currentUser.EffectiveTenantId,
-                Owner: resolvedOwner.Owner),
-            ct);
+                Owner: resolvedOwner.Owner
+            ),
+            ct
+        );
 
         return Ok(new MediaUploadResult(url));
     }
@@ -225,7 +230,8 @@ public class UploadsController : ControllerBase
     public async Task<IActionResult> UploadVideo(
         IFormFile file,
         [FromForm] MediaUploadOwnerForm? owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (file == null || file.Length == 0)
             return this.BadRequestError("No file provided.");
@@ -236,7 +242,8 @@ public class UploadsController : ControllerBase
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedVideoExtensions.Contains(ext))
             return this.BadRequestError(
-                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedVideoExtensions)}");
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedVideoExtensions)}"
+            );
 
         // Before the storage write — see UploadImage.
         var resolvedOwner = await ResolveUploadOwnerAsync(owner, ct);
@@ -257,8 +264,10 @@ public class UploadsController : ControllerBase
                 StoragePath: url,
                 PublicUrl: url,
                 TenantId: _currentUser.EffectiveTenantId,
-                Owner: resolvedOwner.Owner),
-            ct);
+                Owner: resolvedOwner.Owner
+            ),
+            ct
+        );
 
         return Ok(new MediaUploadResult(url));
     }
@@ -268,7 +277,10 @@ public class UploadsController : ControllerBase
     /// a deliberate absence) or the response that refuses the request. Exactly one
     /// of the two is ever non-null, and a caller checks <see cref="Failure"/> first.
     /// </summary>
-    private readonly record struct ResolvedUploadOwner(MediaFileOwner? Owner, IActionResult? Failure);
+    private readonly record struct ResolvedUploadOwner(
+        MediaFileOwner? Owner,
+        IActionResult? Failure
+    );
 
     /// <summary>
     /// Turns the two wire fields into ONE validated <see cref="MediaFileOwner"/>,
@@ -316,7 +328,8 @@ public class UploadsController : ControllerBase
     /// </summary>
     private async Task<ResolvedUploadOwner> ResolveUploadOwnerAsync(
         MediaUploadOwnerForm? form,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // No owner pair at all: a library-style asset. Every caller that existed
         // before the pair did lands here, and lands here with no extra query, no
@@ -340,15 +353,19 @@ public class UploadsController : ControllerBase
                 : "ownerEntityId";
             return new ResolvedUploadOwner(
                 null,
-                this.BadRequestError(_l["validation.required", new { field = missingField }]));
+                this.BadRequestError(_l["validation.required", new { field = missingField }])
+            );
         }
 
         var entityType = _entityTypes.Get(form.OwnerEntityTypeKey!);
         if (entityType is null)
         {
-            return Refuse(Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = form.OwnerEntityTypeKey! }]));
+            return Refuse(
+                Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["customFields.unknownEntityType", new { key = form.OwnerEntityTypeKey! }]
+                )
+            );
         }
 
         if (!_currentUser.HasPermission($"{entityType.PermissionResource}.update"))
@@ -359,18 +376,31 @@ public class UploadsController : ControllerBase
         var decrypted = _idEncryption.TryDecrypt(form.OwnerEntityId!);
         if (decrypted is null || decrypted == Guid.Empty)
         {
-            return Refuse(Error.NotFound(ErrorCodes.InvalidId, _l["customFields.values.invalidOwnerId"]));
+            return Refuse(
+                Error.NotFound(ErrorCodes.InvalidId, _l["customFields.values.invalidOwnerId"])
+            );
         }
 
         var ownerId = decrypted.Value;
-        if (!await _existence.ExistsAsync(entityType.Key, ownerId, _currentUser.EffectiveTenantId, ct))
+        if (
+            !await _existence.ExistsAsync(
+                entityType.Key,
+                ownerId,
+                _currentUser.EffectiveTenantId,
+                ct
+            )
+        )
         {
-            var entityDisplayName = _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
-                ? entityType.DisplayNameAr
-                : entityType.DisplayNameEn;
-            return Refuse(Error.NotFound(
-                ErrorCodes.NotFound,
-                _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]));
+            var entityDisplayName =
+                _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
+                    ? entityType.DisplayNameAr
+                    : entityType.DisplayNameEn;
+            return Refuse(
+                Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]
+                )
+            );
         }
 
         return new ResolvedUploadOwner(new MediaFileOwner(entityType.Key, ownerId), null);

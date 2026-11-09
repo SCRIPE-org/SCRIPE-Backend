@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
@@ -23,7 +23,8 @@ public sealed class GetPartiesQueryHandler
         IPartyRepository repository,
         IMapper mapper,
         ICurrentUser? currentUser = null,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -33,19 +34,24 @@ public sealed class GetPartiesQueryHandler
 
     public async Task<Result<PagedResult<PartyListResponse>>> Handle(
         GetPartiesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         PartyType? typeFilter = null;
-        if (!string.IsNullOrWhiteSpace(request.Type) &&
-            !string.Equals(request.Type.Trim(), "All", StringComparison.OrdinalIgnoreCase) &&
-            Enum.TryParse<PartyType>(request.Type.Trim(), ignoreCase: true, out var parsedType))
+        if (
+            !string.IsNullOrWhiteSpace(request.Type)
+            && !string.Equals(request.Type.Trim(), "All", StringComparison.OrdinalIgnoreCase)
+            && Enum.TryParse<PartyType>(request.Type.Trim(), ignoreCase: true, out var parsedType)
+        )
         {
             typeFilter = parsedType;
         }
 
         var canViewPeople = _currentUser is null || _currentUser.HasPermission("party-people.view");
-        var canViewOrgs = _currentUser is null || _currentUser.HasPermission("party-organizations.view");
-        var canViewContacts = _currentUser is null || _currentUser.HasPermission("contact-points.view");
+        var canViewOrgs =
+            _currentUser is null || _currentUser.HasPermission("party-organizations.view");
+        var canViewContacts =
+            _currentUser is null || _currentUser.HasPermission("contact-points.view");
         var canViewRoles = _currentUser is null || _currentUser.HasPermission("party-roles.view");
 
         var contactRestrictions = _restrictedFieldsResolver is not null
@@ -63,17 +69,8 @@ public sealed class GetPartiesQueryHandler
         var legalNameRestricted = !canViewOrgs || orgRestrictions.Contains("LegalName");
         var taxIdRestricted = !canViewOrgs || orgRestrictions.Contains("TaxId");
 
-        var (items, totalCount) = taxIdRestricted
-            ? await _repository.GetPagedAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                typeFilter,
-                request.SortBy,
-                !contactValueRestricted,
-                !taxIdRestricted,
-                ct)
-            : (typeFilter.HasValue || !string.IsNullOrWhiteSpace(request.SortBy) || contactValueRestricted)
+        var (items, totalCount) =
+            taxIdRestricted
                 ? await _repository.GetPagedAsync(
                     request.Page,
                     request.PageSize,
@@ -81,19 +78,32 @@ public sealed class GetPartiesQueryHandler
                     typeFilter,
                     request.SortBy,
                     !contactValueRestricted,
-                    ct)
-                : await _repository.GetPagedAsync(
+                    !taxIdRestricted,
+                    ct
+                )
+            : (
+                typeFilter.HasValue
+                || !string.IsNullOrWhiteSpace(request.SortBy)
+                || contactValueRestricted
+            )
+                ? await _repository.GetPagedAsync(
                     request.Page,
                     request.PageSize,
                     request.Search,
-                    ct);
+                    typeFilter,
+                    request.SortBy,
+                    !contactValueRestricted,
+                    ct
+                )
+            : await _repository.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
 
         var dtos = _mapper.Map<List<PartyListResponse>>(items);
         if (items.Count > 0 && dtos.Count == items.Count)
         {
             var summaries = await _repository.GetDirectorySummariesAsync(
                 items.Select(i => i.Id).ToList(),
-                ct);
+                ct
+            );
 
             if (summaries.Count > 0)
             {
@@ -107,17 +117,13 @@ public sealed class GetPartiesQueryHandler
                             LegalName = legalNameRestricted ? null : summary.LegalName,
                             PrimaryPhone = contactValueRestricted ? null : summary.PrimaryPhone,
                             PrimaryEmail = contactValueRestricted ? null : summary.PrimaryEmail,
-                            Roles = canViewRoles ? summary.Roles : null
+                            Roles = canViewRoles ? summary.Roles : null,
                         };
                     }
                 }
             }
         }
 
-        return new PagedResult<PartyListResponse>(
-            dtos,
-            totalCount,
-            request.Page,
-            request.PageSize);
+        return new PagedResult<PartyListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }

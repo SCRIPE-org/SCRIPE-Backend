@@ -1,12 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using AwesomeAssertions;
+using Communication.Infrastructure.Services;
+using Communication.Infrastructure.Settings;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Settings;
 using Core.Domain.Enums;
-using Communication.Infrastructure.Services;
-using Communication.Infrastructure.Settings;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -15,8 +15,9 @@ namespace API.UnitTests.Email;
 
 public sealed class ResendEmailSenderTests
 {
-    private sealed class MockHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handler)
-        : HttpMessageHandler
+    private sealed class MockHttpMessageHandler(
+        Func<HttpRequestMessage, HttpResponseMessage> handler
+    ) : HttpMessageHandler
     {
         public List<(HttpRequestMessage Request, string? Body)> Captured { get; } = new();
 
@@ -42,39 +43,44 @@ public sealed class ResendEmailSenderTests
     {
         var handler = new MockHttpMessageHandler(req =>
         {
-            return responseToReturn ?? new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("{\"id\":\"msg_123\"}")
-            };
+            return responseToReturn
+                ?? new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"id\":\"msg_123\"}"),
+                };
         });
 
-        var client = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("https://api.resend.com")
-        };
+        var client = new HttpClient(handler) { BaseAddress = new Uri("https://api.resend.com") };
 
-        var emailSettings = settings ?? new EmailSettings
-        {
-            Provider = "Resend",
-            Mode = "Prod",
-            FromEmail = "support@mail.scripe.org",
-            FromName = "SCRIPE",
-            Resend = new ResendSettings
+        var emailSettings =
+            settings
+            ?? new EmailSettings
             {
-                ApiKey = "re_test_key_12345",
-                ApiUrl = "https://api.resend.com"
-            },
-            Senders = new Dictionary<string, EmailSenderProfile>
-            {
-                ["Auth"] = new() { FromEmail = "noreply@mail.scripe.org", FromName = "SCRIPE Security" },
-                ["Billing"] = new() { FromEmail = "billing@mail.scripe.org", FromName = "SCRIPE Billing" }
-            }
-        };
+                Provider = "Resend",
+                Mode = "Prod",
+                FromEmail = "support@mail.scripe.org",
+                FromName = "SCRIPE",
+                Resend = new ResendSettings
+                {
+                    ApiKey = "re_test_key_12345",
+                    ApiUrl = "https://api.resend.com",
+                },
+                Senders = new Dictionary<string, EmailSenderProfile>
+                {
+                    ["Auth"] = new()
+                    {
+                        FromEmail = "noreply@mail.scripe.org",
+                        FromName = "SCRIPE Security",
+                    },
+                    ["Billing"] = new()
+                    {
+                        FromEmail = "billing@mail.scripe.org",
+                        FromName = "SCRIPE Billing",
+                    },
+                },
+            };
 
-        var tenancySettings = new TenancySettings
-        {
-            FrontendBaseUrl = "https://admin.scripe.org"
-        };
+        var tenancySettings = new TenancySettings { FrontendBaseUrl = "https://admin.scripe.org" };
 
         var templateService = new ScripeEmailTemplateService();
 
@@ -96,11 +102,7 @@ public sealed class ResendEmailSenderTests
         var (sender, handler) = CreateSender();
 
         // Act
-        await sender.SendEmailAsync(
-            "user@example.com",
-            "Welcome",
-            "<p>Hello World</p>"
-        );
+        await sender.SendEmailAsync("user@example.com", "Welcome", "<p>Hello World</p>");
 
         // Assert
         handler.Captured.Should().HaveCount(1);
@@ -129,11 +131,7 @@ public sealed class ResendEmailSenderTests
         var authSender = baseSender.ForRole(EmailSenderRole.Auth);
 
         // Act
-        await authSender.SendEmailAsync(
-            "user@example.com",
-            "Your OTP",
-            "<p>Code: 123456</p>"
-        );
+        await authSender.SendEmailAsync("user@example.com", "Your OTP", "<p>Code: 123456</p>");
 
         // Assert
         handler.Captured.Should().HaveCount(1);
@@ -142,7 +140,10 @@ public sealed class ResendEmailSenderTests
         using var doc = JsonDocument.Parse(body!);
         var root = doc.RootElement;
 
-        root.GetProperty("from").GetString().Should().Be("SCRIPE Security <noreply@mail.scripe.org>");
+        root.GetProperty("from")
+            .GetString()
+            .Should()
+            .Be("SCRIPE Security <noreply@mail.scripe.org>");
 
         // Auth emails must never include List-Unsubscribe headers
         var headers = root.GetProperty("headers");
@@ -156,7 +157,7 @@ public sealed class ResendEmailSenderTests
         var (sender, handler) = CreateSender();
         var attachments = new[]
         {
-            new EmailAttachment("test.txt", "Sample Data"u8.ToArray(), "text/plain")
+            new EmailAttachment("test.txt", "Sample Data"u8.ToArray(), "text/plain"),
         };
 
         // Act
@@ -179,7 +180,11 @@ public sealed class ResendEmailSenderTests
         var atts = root.GetProperty("attachments");
         atts.GetArrayLength().Should().Be(1);
         atts[0].GetProperty("filename").GetString().Should().Be("test.txt");
-        atts[0].GetProperty("content").GetString().Should().Be(Convert.ToBase64String("Sample Data"u8.ToArray()));
+        atts[0]
+            .GetProperty("content")
+            .GetString()
+            .Should()
+            .Be(Convert.ToBase64String("Sample Data"u8.ToArray()));
     }
 
     [Fact]
@@ -193,11 +198,7 @@ public sealed class ResendEmailSenderTests
             FromEmail = "support@mail.scripe.org",
             FromName = "SCRIPE",
             Pass = "re_pass_fallback_test",
-            Resend = new ResendSettings
-            {
-                ApiKey = null,
-                ApiUrl = "https://api.resend.com"
-            }
+            Resend = new ResendSettings { ApiKey = null, ApiUrl = "https://api.resend.com" },
         };
 
         var (sender, handler) = CreateSender(settings);

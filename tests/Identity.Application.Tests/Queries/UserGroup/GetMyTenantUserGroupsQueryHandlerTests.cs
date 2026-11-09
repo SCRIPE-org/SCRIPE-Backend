@@ -23,22 +23,35 @@ public sealed class GetMyTenantUserGroupsQueryHandlerTests
         localizer["auth.forbidden"].Returns("Forbidden");
 
         var handler = new GetMyTenantUserGroupsQueryHandler(
-            repository, currentUser, Substitute.For<IIdEncryptionService>(), localizer);
+            repository,
+            currentUser,
+            Substitute.For<IIdEncryptionService>(),
+            localizer
+        );
 
         var result = await handler.Handle(new GetMyTenantUserGroupsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<string?>(),
-            Arg.Any<bool?>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(),
-            Arg.Any<CancellationToken>());
+        await repository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task Handle_AllowsProtectedPlatformAdminToListSystemGroups()
     {
         var repository = Substitute.For<IUserGroupRepository>();
-        repository.GetPagedAsync(1, 20, null, null, null, null, true, Arg.Any<CancellationToken>())
+        repository
+            .GetPagedAsync(1, 20, null, null, null, null, true, Arg.Any<CancellationToken>())
             .Returns((Array.Empty<UserGroup>(), 0));
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
@@ -46,12 +59,17 @@ public sealed class GetMyTenantUserGroupsQueryHandlerTests
         currentUser.HasPermissionForTenant("user_groups.view", (Guid?)null).Returns(true);
 
         var handler = new GetMyTenantUserGroupsQueryHandler(
-            repository, currentUser, Substitute.For<IIdEncryptionService>(), Substitute.For<ILocalizer>());
+            repository,
+            currentUser,
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(new GetMyTenantUserGroupsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await repository.Received(1).GetPagedAsync(
-            1, 20, null, null, null, null, true, Arg.Any<CancellationToken>());
+        await repository
+            .Received(1)
+            .GetPagedAsync(1, 20, null, null, null, null, true, Arg.Any<CancellationToken>());
     }
 }

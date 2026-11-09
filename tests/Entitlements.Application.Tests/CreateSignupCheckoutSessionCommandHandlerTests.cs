@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Settings;
@@ -6,7 +7,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -24,42 +24,56 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
 
         var pendingSessions = Substitute.For<IPendingSignupSessionRepository>();
         pendingSessions
-            .AddAsync(Arg.Do<PendingSignupSession>(s => capturedSession = s), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<PendingSignupSession>(s => capturedSession = s),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(call => call.Arg<PendingSignupSession>());
 
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(editionId, Arg.Any<CancellationToken>())
-            .Returns(new Edition
-            {
-                Id = editionId,
-                Name = "pro",
-                IsActive = true,
-                IsSelfServiceEnabled = true,
-                AllowMonthly = true,
-                AllowYearly = true,
-                AllowLifetime = false,
-            });
+        editionRepo
+            .GetByIdAsync(editionId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Edition
+                {
+                    Id = editionId,
+                    Name = "pro",
+                    IsActive = true,
+                    IsSelfServiceEnabled = true,
+                    AllowMonthly = true,
+                    AllowYearly = true,
+                    AllowLifetime = false,
+                }
+            );
 
         var priceRepo = Substitute.For<IEditionPriceRepository>();
-        priceRepo.GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
-            .Returns(new EditionPrice
-            {
-                Id = Guid.NewGuid(),
-                EditionId = editionId,
-                Currency = Currency.USD,
-                BillingCycle = BillingCycle.Monthly,
-                Amount = 99m,
-            });
+        priceRepo
+            .GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(
+                new EditionPrice
+                {
+                    Id = Guid.NewGuid(),
+                    EditionId = editionId,
+                    Currency = Currency.USD,
+                    BillingCycle = BillingCycle.Monthly,
+                    Amount = 99m,
+                }
+            );
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt(encryptedEditionId).Returns(editionId);
 
         var stripeCheckout = Substitute.For<IPaymentGateway>();
         stripeCheckout.GatewayName.Returns("Stripe");
-        stripeCheckout.CreateCheckoutSessionAsync(
-                Arg.Any<CheckoutRequest>(),
-                Arg.Any<CancellationToken>())
-            .Returns(new CheckoutSessionResult { SessionId = "cs_test_123456789012", Url = "https://checkout.stripe.test/pay/cs_test_123456789012" });
+        stripeCheckout
+            .CreateCheckoutSessionAsync(Arg.Any<CheckoutRequest>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new CheckoutSessionResult
+                {
+                    SessionId = "cs_test_123456789012",
+                    Url = "https://checkout.stripe.test/pay/cs_test_123456789012",
+                }
+            );
 
         var gatewayResolver = Substitute.For<IPaymentGatewayResolver>();
         gatewayResolver.DefaultGatewayType.Returns(PaymentGatewayType.Stripe);
@@ -79,7 +93,8 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
             unitOfWork,
             Options.Create(new SignupSettings { FrontendBaseUrl = "https://app.scripe.test" }),
             brandingSettings,
-            Substitute.For<ILogger<CreateSignupCheckoutSessionCommandHandler>>());
+            Substitute.For<ILogger<CreateSignupCheckoutSessionCommandHandler>>()
+        );
 
         var result = await handler.Handle(
             new CreateSignupCheckoutSessionCommand(
@@ -87,11 +102,15 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
                 "Monthly",
                 "usd",
                 " Customer@Example.COM ",
-                " Acme "),
-            CancellationToken.None);
+                " Acme "
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value!.CheckoutUrl.Should().Be("https://checkout.stripe.test/pay/cs_test_123456789012");
+        result
+            .Value!.CheckoutUrl.Should()
+            .Be("https://checkout.stripe.test/pay/cs_test_123456789012");
         result.Value.CheckoutSessionId.Should().Be("cs_test_123456789012");
         capturedSession.Should().NotBeNull();
         capturedSession!.SessionId.Should().Be("cs_test_123456789012");
@@ -111,41 +130,58 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
 
         var pendingSessions = Substitute.For<IPendingSignupSessionRepository>();
         pendingSessions
-            .AddAsync(Arg.Do<PendingSignupSession>(s => capturedSession = s), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<PendingSignupSession>(s => capturedSession = s),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(call => call.Arg<PendingSignupSession>());
 
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(editionId, Arg.Any<CancellationToken>())
-            .Returns(new Edition
-            {
-                Id = editionId,
-                Name = "growth",
-                DisplayNameEn = "Growth",
-                IsActive = true,
-                IsSelfServiceEnabled = true,
-                AllowMonthly = true,
-            });
+        editionRepo
+            .GetByIdAsync(editionId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Edition
+                {
+                    Id = editionId,
+                    Name = "growth",
+                    DisplayNameEn = "Growth",
+                    IsActive = true,
+                    IsSelfServiceEnabled = true,
+                    AllowMonthly = true,
+                }
+            );
 
         var priceRepo = Substitute.For<IEditionPriceRepository>();
-        priceRepo.GetAsync(editionId, Currency.EGP, BillingCycle.Monthly, Arg.Any<CancellationToken>())
-            .Returns(new EditionPrice
-            {
-                Id = Guid.NewGuid(),
-                EditionId = editionId,
-                Currency = Currency.EGP,
-                BillingCycle = BillingCycle.Monthly,
-                Amount = 1500m,
-            });
+        priceRepo
+            .GetAsync(editionId, Currency.EGP, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(
+                new EditionPrice
+                {
+                    Id = Guid.NewGuid(),
+                    EditionId = editionId,
+                    Currency = Currency.EGP,
+                    BillingCycle = BillingCycle.Monthly,
+                    Amount = 1500m,
+                }
+            );
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt(encryptedEditionId).Returns(editionId);
 
         var paymobGateway = Substitute.For<IPaymentGateway>();
         paymobGateway.GatewayName.Returns("Paymob");
-        paymobGateway.CreateCheckoutSessionAsync(
+        paymobGateway
+            .CreateCheckoutSessionAsync(
                 Arg.Do<CheckoutRequest>(r => capturedCheckoutRequest = r),
-                Arg.Any<CancellationToken>())
-            .Returns(new CheckoutSessionResult { SessionId = "987654321", Url = "https://accept.paymob.test/iframe" });
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new CheckoutSessionResult
+                {
+                    SessionId = "987654321",
+                    Url = "https://accept.paymob.test/iframe",
+                }
+            );
 
         var gatewayResolver = Substitute.For<IPaymentGatewayResolver>();
         gatewayResolver.DefaultGatewayType.Returns(PaymentGatewayType.Paymob);
@@ -163,7 +199,8 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
             unitOfWork,
             Options.Create(new SignupSettings { FrontendBaseUrl = "https://app.scripe.test" }),
             Options.Create(new BrandingSettings { MetricsPrefix = "scripe" }),
-            Substitute.For<ILogger<CreateSignupCheckoutSessionCommandHandler>>());
+            Substitute.For<ILogger<CreateSignupCheckoutSessionCommandHandler>>()
+        );
 
         var result = await handler.Handle(
             new CreateSignupCheckoutSessionCommand(
@@ -171,8 +208,10 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
                 "Monthly",
                 "egp",
                 "mena@example.com",
-                "MENA Co"),
-            CancellationToken.None);
+                "MENA Co"
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.CheckoutSessionId.Should().Be("987654321");
@@ -194,7 +233,8 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
         var encryptedEditionId = "enc_edition";
 
         var pendingSessions = Substitute.For<IPendingSignupSessionRepository>();
-        pendingSessions.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        pendingSessions
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => new PendingSignupSession
             {
                 Id = call.Arg<Guid>(),
@@ -202,30 +242,36 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
                 BillingCycle = "Monthly",
                 Currency = "USD",
                 ContactEmail = "customer@example.com",
-                Status = "CheckoutCreated"
+                Status = "CheckoutCreated",
             });
 
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(editionId, Arg.Any<CancellationToken>())
-            .Returns(new Edition
-            {
-                Id = editionId,
-                Name = "pro",
-                IsActive = true,
-                IsSelfServiceEnabled = true,
-                AllowMonthly = true
-            });
+        editionRepo
+            .GetByIdAsync(editionId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Edition
+                {
+                    Id = editionId,
+                    Name = "pro",
+                    IsActive = true,
+                    IsSelfServiceEnabled = true,
+                    AllowMonthly = true,
+                }
+            );
 
         var priceRepo = Substitute.For<IEditionPriceRepository>();
-        priceRepo.GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
-            .Returns(new EditionPrice
-            {
-                Id = Guid.NewGuid(),
-                EditionId = editionId,
-                Currency = Currency.USD,
-                BillingCycle = BillingCycle.Monthly,
-                Amount = 99m
-            });
+        priceRepo
+            .GetAsync(editionId, Currency.USD, BillingCycle.Monthly, Arg.Any<CancellationToken>())
+            .Returns(
+                new EditionPrice
+                {
+                    Id = Guid.NewGuid(),
+                    EditionId = editionId,
+                    Currency = Currency.USD,
+                    BillingCycle = BillingCycle.Monthly,
+                    Amount = 99m,
+                }
+            );
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt(encryptedEditionId).Returns(editionId);
@@ -245,7 +291,8 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
             Substitute.For<IEntitlementsUnitOfWork>(),
             Options.Create(new SignupSettings { FrontendBaseUrl = "https://app.scripe.test" }),
             Options.Create(new BrandingSettings { MetricsPrefix = "scripe" }),
-            Substitute.For<ILogger<CreateSignupCheckoutSessionCommandHandler>>());
+            Substitute.For<ILogger<CreateSignupCheckoutSessionCommandHandler>>()
+        );
 
         var result = await handler.Handle(
             new CreateSignupCheckoutSessionCommand(
@@ -254,12 +301,12 @@ public sealed class CreateSignupCheckoutSessionCommandHandlerTests
                 "usd",
                 "customer@example.com",
                 "Acme",
-                "signup-idem-key-1"),
-            CancellationToken.None);
+                "signup-idem-key-1"
+            ),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(Core.Application.Localization.ErrorCodes.OperationConflict);
     }
 }
-
-

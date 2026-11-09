@@ -42,12 +42,19 @@ public sealed class AccountController : ControllerBase
 
     private bool TryGetAdminId(out Guid adminId)
     {
-        if (_currentUser.Id is Guid cid && cid != Guid.Empty) { adminId = cid; return true; }
+        if (_currentUser.Id is Guid cid && cid != Guid.Empty)
+        {
+            adminId = cid;
+            return true;
+        }
         var raw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         return Guid.TryParse(raw, out adminId);
     }
 
-    private async Task<IActionResult> SendResult<T>(IRequest<Result<T>> request, CancellationToken ct)
+    private async Task<IActionResult> SendResult<T>(
+        IRequest<Result<T>> request,
+        CancellationToken ct
+    )
     {
         var result = await _sender.Send(request, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -68,18 +75,35 @@ public sealed class AccountController : ControllerBase
     [HttpPut("dossier")]
     [HttpPost("dossier/change-identity")]
     [ProducesResponseType(typeof(AccountDossierDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateDossier([FromBody] UpdateMyProfileRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateDossier(
+        [FromBody] UpdateMyProfileRequest request,
+        CancellationToken ct
+    )
     {
-        if (!TryGetAdminId(out var userId)) return Unauthorized();
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
         var command = new UpdateMyProfileCommand(
-            userId, request.FirstName, request.LastName, request.PhoneNumber, request.Bio,
-            request.IsAvailableForOperations, request.StaffCode, request.ClubAffiliation,
-            request.ActiveBranchName, request.AdminSettingsJson, request.CustomFields,
-            request.Email, request.Username
-        ) { RowVersion = request.RowVersion };
+            userId,
+            request.FirstName,
+            request.LastName,
+            request.PhoneNumber,
+            request.Bio,
+            request.IsAvailableForOperations,
+            request.StaffCode,
+            request.ClubAffiliation,
+            request.ActiveBranchName,
+            request.AdminSettingsJson,
+            request.CustomFields,
+            request.Email,
+            request.Username
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var updateResult = await _sender.Send(command, ct);
-        if (updateResult.IsFailure) return this.ErrorResult(updateResult.Error);
+        if (updateResult.IsFailure)
+            return this.ErrorResult(updateResult.Error);
         return await SendResult(new GetAccountDossierQuery(), ct);
     }
 
@@ -89,18 +113,26 @@ public sealed class AccountController : ControllerBase
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     public async Task<IActionResult> UploadAvatar(IFormFile image, CancellationToken ct)
     {
-        if (!TryGetAdminId(out var id)) return Unauthorized();
-        if (image == null || image.Length == 0) return this.BadRequestError("No image file provided");
+        if (!TryGetAdminId(out var id))
+            return Unauthorized();
+        if (image == null || image.Length == 0)
+            return this.BadRequestError("No image file provided");
         await using var stream = image.OpenReadStream();
-        var result = await _sender.Send(new UpdateAdminAvatarCommand(id, stream, image.FileName), ct);
-        return result.IsSuccess ? Ok(new { imageUrl = result.Value }) : this.ErrorResult(result.Error);
+        var result = await _sender.Send(
+            new UpdateAdminAvatarCommand(id, stream, image.FileName),
+            ct
+        );
+        return result.IsSuccess
+            ? Ok(new { imageUrl = result.Value })
+            : this.ErrorResult(result.Error);
     }
 
     [HttpDelete("dossier/avatar")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RemoveAvatar(CancellationToken ct)
     {
-        if (!TryGetAdminId(out var id)) return Unauthorized();
+        if (!TryGetAdminId(out var id))
+            return Unauthorized();
         var result = await _sender.Send(new RemoveAdminAvatarCommand(id), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -108,7 +140,12 @@ public sealed class AccountController : ControllerBase
     [HttpPost("dossier/send-verification")]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status200OK)]
     public Task<IActionResult> SendEmailVerification(CancellationToken ct) =>
-        SendResult(new SendEmailVerificationCommand(User.FindFirst(ClaimTypes.Email)?.Value ?? "admin@scripe.org"), ct);
+        SendResult(
+            new SendEmailVerificationCommand(
+                User.FindFirst(ClaimTypes.Email)?.Value ?? "admin@scripe.org"
+            ),
+            ct
+        );
 
     [HttpGet("dossier/export")]
     [HttpPost("dossier/export")]
@@ -120,23 +157,26 @@ public sealed class AccountController : ControllerBase
         var sessions = await _sender.Send(new GetAccountSessionsQuery(), ct);
         var activity = await _sender.Send(new GetAccountActivityQuery(null, null, 25), ct);
         var preferences = await _sender.Send(new GetAccountPreferencesQuery(), ct);
-        return Ok(new
-        {
-            exportedAtUtc = DateTime.UtcNow,
-            schemaVersion = "5.0",
-            dossier = dossier.IsSuccess ? dossier.Value : null,
-            governance = governance.IsSuccess ? governance.Value : null,
-            sessions = sessions.IsSuccess ? sessions.Value : null,
-            activity = activity.IsSuccess ? activity.Value : null,
-            preferences = preferences.IsSuccess ? preferences.Value : null,
-        });
+        return Ok(
+            new
+            {
+                exportedAtUtc = DateTime.UtcNow,
+                schemaVersion = "5.0",
+                dossier = dossier.IsSuccess ? dossier.Value : null,
+                governance = governance.IsSuccess ? governance.Value : null,
+                sessions = sessions.IsSuccess ? sessions.Value : null,
+                activity = activity.IsSuccess ? activity.Value : null,
+                preferences = preferences.IsSuccess ? preferences.Value : null,
+            }
+        );
     }
 
     [HttpPost("dossier/deactivate")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     public async Task<IActionResult> DeactivateAccount(CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId)) return Unauthorized();
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
         var dossier = await _sender.Send(new GetAccountDossierQuery(), ct);
         if (dossier.IsSuccess && dossier.Value.ClubMemberships.Any(m => m.IsPrimary))
         {
@@ -145,9 +185,18 @@ public sealed class AccountController : ControllerBase
             );
         }
 
-        await _sender.Send(new UpdateMyProfileCommand(userId, null, null, null, IsAvailableForOperations: false), ct);
+        await _sender.Send(
+            new UpdateMyProfileCommand(userId, null, null, null, IsAvailableForOperations: false),
+            ct
+        );
         await _sender.Send(new RevokeAllSessionsCommand(userId, null), ct);
-        return Ok(new { deactivated = true, message = "Account deactivated and all active sessions revoked." });
+        return Ok(
+            new
+            {
+                deactivated = true,
+                message = "Account deactivated and all active sessions revoked.",
+            }
+        );
     }
 
     [HttpGet("security")]
@@ -157,8 +206,10 @@ public sealed class AccountController : ControllerBase
 
     [HttpPut("security")]
     [ProducesResponseType(typeof(AccountSecurityDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> UpdateSecurity([FromBody] UpdateAccountSecurityRequest request, CancellationToken ct) =>
-        SendResult(new UpdateAccountSecurityCommand(request), ct);
+    public Task<IActionResult> UpdateSecurity(
+        [FromBody] UpdateAccountSecurityRequest request,
+        CancellationToken ct
+    ) => SendResult(new UpdateAccountSecurityCommand(request), ct);
 
     [HttpGet("sessions")]
     [ProducesResponseType(typeof(AccountSessionsDto), StatusCodes.Status200OK)]
@@ -169,24 +220,34 @@ public sealed class AccountController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RevokeSession(string sessionId, CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId)) return Unauthorized();
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
         var result = await _sender.Send(new RevokeSessionCommand(userId, sessionId), ct);
-        return result.IsSuccess ? Ok(new { message = "Session revoked." }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { message = "Session revoked." })
+            : this.ErrorResult(result.Error);
     }
 
     [HttpPost("sessions/revoke-all")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RevokeAllSessions(CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId)) return Unauthorized();
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
         var result = await _sender.Send(new RevokeAllSessionsCommand(userId, null), ct);
-        return result.IsSuccess ? Ok(new { message = "All sessions revoked." }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { message = "All sessions revoked." })
+            : this.ErrorResult(result.Error);
     }
 
     [HttpGet("activity")]
     [ProducesResponseType(typeof(AccountActivityDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> GetActivity([FromQuery] string? search = null, [FromQuery] string? category = null, [FromQuery] int pageSize = 50, CancellationToken ct = default) =>
-        SendResult(new GetAccountActivityQuery(search, category, pageSize), ct);
+    public Task<IActionResult> GetActivity(
+        [FromQuery] string? search = null,
+        [FromQuery] string? category = null,
+        [FromQuery] int pageSize = 50,
+        CancellationToken ct = default
+    ) => SendResult(new GetAccountActivityQuery(search, category, pageSize), ct);
 
     [HttpGet("governance")]
     [ProducesResponseType(typeof(AccountGovernanceDto), StatusCodes.Status200OK)]
@@ -196,8 +257,10 @@ public sealed class AccountController : ControllerBase
     [HttpPost("governance")]
     [HttpPost("governance/actions")]
     [ProducesResponseType(typeof(AccountDelegationItemDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> CreateGovernanceAction([FromBody] CreateAccountGovernanceActionRequest request, CancellationToken ct) =>
-        SendResult(new CreateAccountGovernanceActionCommand(request), ct);
+    public Task<IActionResult> CreateGovernanceAction(
+        [FromBody] CreateAccountGovernanceActionRequest request,
+        CancellationToken ct
+    ) => SendResult(new CreateAccountGovernanceActionCommand(request), ct);
 
     [HttpDelete("governance/{delegationId}")]
     [HttpDelete("governance/delegations/{delegationId}")]
@@ -205,7 +268,9 @@ public sealed class AccountController : ControllerBase
     public async Task<IActionResult> RevokeDelegation(string delegationId, CancellationToken ct)
     {
         var result = await _sender.Send(new RevokeAccountDelegationCommand(delegationId), ct);
-        return result.IsSuccess ? Ok(new { message = "Authority delegation revoked." }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { message = "Authority delegation revoked." })
+            : this.ErrorResult(result.Error);
     }
 
     [HttpGet("plan")]
@@ -216,8 +281,10 @@ public sealed class AccountController : ControllerBase
     [HttpPost("plan")]
     [HttpPost("plan/actions")]
     [ProducesResponseType(typeof(AccountPlanDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> SubmitPlanAction([FromBody] CreateAccountPlanActionRequest request, CancellationToken ct) =>
-        SendResult(new CreateAccountPlanActionCommand(request), ct);
+    public Task<IActionResult> SubmitPlanAction(
+        [FromBody] CreateAccountPlanActionRequest request,
+        CancellationToken ct
+    ) => SendResult(new CreateAccountPlanActionCommand(request), ct);
 
     [HttpGet("preferences")]
     [ProducesResponseType(typeof(AccountPreferencesDto), StatusCodes.Status200OK)]
@@ -226,8 +293,10 @@ public sealed class AccountController : ControllerBase
 
     [HttpPut("preferences")]
     [ProducesResponseType(typeof(AccountPreferencesDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> UpdatePreferences([FromBody] UpdateAccountPreferencesRequest request, CancellationToken ct) =>
-        SendResult(new UpdateAccountPreferencesCommand(request), ct);
+    public Task<IActionResult> UpdatePreferences(
+        [FromBody] UpdateAccountPreferencesRequest request,
+        CancellationToken ct
+    ) => SendResult(new UpdateAccountPreferencesCommand(request), ct);
 
     [HttpGet("notifications")]
     [ProducesResponseType(typeof(AccountNotificationsDto), StatusCodes.Status200OK)]
@@ -236,20 +305,28 @@ public sealed class AccountController : ControllerBase
 
     [HttpPut("notifications")]
     [ProducesResponseType(typeof(AccountNotificationsDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> UpdateNotifications([FromBody] UpdateAccountNotificationsRequest request, CancellationToken ct) =>
-        SendResult(new UpdateAccountNotificationsCommand(request), ct);
+    public Task<IActionResult> UpdateNotifications(
+        [FromBody] UpdateAccountNotificationsRequest request,
+        CancellationToken ct
+    ) => SendResult(new UpdateAccountNotificationsCommand(request), ct);
 
     [HttpPost("notifications/test")]
     [ProducesResponseType(typeof(AccountNotificationsDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> SendTestNotification([FromBody] SendTestAccountNotificationRequest? request, CancellationToken ct) =>
-        SendResult(new SendTestAccountNotificationCommand(request?.Category ?? "Security"), ct);
+    public Task<IActionResult> SendTestNotification(
+        [FromBody] SendTestAccountNotificationRequest? request,
+        CancellationToken ct
+    ) => SendResult(new SendTestAccountNotificationCommand(request?.Category ?? "Security"), ct);
 
     [HttpPatch("notifications/{id}/read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkNotificationAsRead(string id, CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId)) return Unauthorized();
-        var result = await _sender.Send(new Core.Application.Features.Notification.Commands.MarkAsReadCommand(id, userId), ct);
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
+        var result = await _sender.Send(
+            new Core.Application.Features.Notification.Commands.MarkAsReadCommand(id, userId),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -257,8 +334,12 @@ public sealed class AccountController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkAllNotificationsAsRead(CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId)) return Unauthorized();
-        var result = await _sender.Send(new Core.Application.Features.Notification.Commands.MarkAllAsReadCommand(userId), ct);
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
+        var result = await _sender.Send(
+            new Core.Application.Features.Notification.Commands.MarkAllAsReadCommand(userId),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -266,8 +347,15 @@ public sealed class AccountController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteNotificationItem(string id, CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId)) return Unauthorized();
-        var result = await _sender.Send(new Core.Application.Features.Notification.Commands.DeleteNotificationCommand(id, userId), ct);
+        if (!TryGetAdminId(out var userId))
+            return Unauthorized();
+        var result = await _sender.Send(
+            new Core.Application.Features.Notification.Commands.DeleteNotificationCommand(
+                id,
+                userId
+            ),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -278,14 +366,25 @@ public sealed class AccountController : ControllerBase
 
     [HttpPost("integrations")]
     [ProducesResponseType(typeof(CreatedAccountIntegrationItemResultDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> CreateIntegrationItem([FromBody] CreateAccountIntegrationItemRequest request, CancellationToken ct) =>
-        SendResult(new CreateAccountIntegrationItemCommand(request), ct);
+    public Task<IActionResult> CreateIntegrationItem(
+        [FromBody] CreateAccountIntegrationItemRequest request,
+        CancellationToken ct
+    ) => SendResult(new CreateAccountIntegrationItemCommand(request), ct);
 
     [HttpDelete("integrations/{itemType}/{itemId}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> DeleteIntegrationItem(string itemType, string itemId, CancellationToken ct)
+    public async Task<IActionResult> DeleteIntegrationItem(
+        string itemType,
+        string itemId,
+        CancellationToken ct
+    )
     {
-        var result = await _sender.Send(new DeleteAccountIntegrationItemCommand(itemType, itemId), ct);
-        return result.IsSuccess ? Ok(new { message = $"{itemType} item revoked." }) : this.ErrorResult(result.Error);
+        var result = await _sender.Send(
+            new DeleteAccountIntegrationItemCommand(itemType, itemId),
+            ct
+        );
+        return result.IsSuccess
+            ? Ok(new { message = $"{itemType} item revoked." })
+            : this.ErrorResult(result.Error);
     }
 }

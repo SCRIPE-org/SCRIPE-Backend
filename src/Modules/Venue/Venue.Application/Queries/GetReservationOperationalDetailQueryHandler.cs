@@ -2,8 +2,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Venue.Application.DTOs;
 using Venue.Application.Authorization;
+using Venue.Application.DTOs;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
@@ -12,7 +12,10 @@ namespace Venue.Application.Queries;
 /// Represents the GetReservationOperationalDetailQueryHandler type.
 /// </summary>
 public sealed class GetReservationOperationalDetailQueryHandler
-    : IRequestHandler<GetReservationOperationalDetailQuery, Result<ReservationOperationalDetailResponse>>
+    : IRequestHandler<
+        GetReservationOperationalDetailQuery,
+        Result<ReservationOperationalDetailResponse>
+    >
 {
     private readonly IReservationRepository _reservations;
     private readonly IBookingHoldRepository _holds;
@@ -31,7 +34,8 @@ public sealed class GetReservationOperationalDetailQueryHandler
         IDateTimeProvider clock,
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _reservations = reservations;
         _holds = holds;
@@ -45,14 +49,16 @@ public sealed class GetReservationOperationalDetailQueryHandler
 
     public async Task<Result<ReservationOperationalDetailResponse>> Handle(
         GetReservationOperationalDetailQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var reservationId = _ids.TryDecrypt(request.Id);
         if (!reservationId.HasValue || reservationId.Value == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _localizer["entity.invalidId", new { entity = _localizer.Entity("reservation") }]);
+                _localizer["entity.invalidId", new { entity = _localizer.Entity("reservation") }]
+            );
         }
 
         // All three repositories use the request's ambient tenant query filter. Looking up the
@@ -63,8 +69,11 @@ public sealed class GetReservationOperationalDetailQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("reservation"));
 
         var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
-        if (resource is null || resource.IsDeleted
-            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+        if (
+            resource is null
+            || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess
+        )
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("reservation"));
 
         var asOfUtc = _clock.UtcNow;
@@ -73,9 +82,10 @@ public sealed class GetReservationOperationalDetailQueryHandler
         // enrichment is where independent requests are safely parallelized.
         var hold = await _holds.GetActiveByReservationIdAsync(reservation.Id, ct);
         var historyRows = await _history.GetByReservationIdAsync(reservation.Id, ct);
-        var liveHold = hold is not null && hold.ExpiresAtUtc > asOfUtc
-            ? new ReservationOperationalHoldResponse(_ids.Encrypt(hold.Id), hold.ExpiresAtUtc)
-            : null;
+        var liveHold =
+            hold is not null && hold.ExpiresAtUtc > asOfUtc
+                ? new ReservationOperationalHoldResponse(_ids.Encrypt(hold.Id), hold.ExpiresAtUtc)
+                : null;
         var history = historyRows
             .OrderBy(item => item.CreatedAt)
             .ThenBy(item => item.Id)
@@ -84,24 +94,30 @@ public sealed class GetReservationOperationalDetailQueryHandler
                 item.ToStatus,
                 item.TransitionCode,
                 item.CreatedAt,
-                item.Reason))
+                item.Reason
+            ))
             .ToArray();
 
-        return Result.Success(new ReservationOperationalDetailResponse(
-            _ids.Encrypt(reservation.Id),
-            reservation.ReservationNumber,
-            reservation.Status,
-            _ids.Encrypt(reservation.ResourceId),
-            reservation.RequestedStartUtc,
-            reservation.RequestedEndUtc,
-            reservation.Quantity,
-            _ids.Encrypt(reservation.CustomerPartyId),
-            _ids.Encrypt(reservation.PayerPartyId),
-            reservation.PriceSnapshotId.HasValue ? _ids.Encrypt(reservation.PriceSnapshotId.Value) : null,
-            reservation.CreatedAt,
-            reservation.ModifiedAt,
-            asOfUtc,
-            liveHold,
-            history));
+        return Result.Success(
+            new ReservationOperationalDetailResponse(
+                _ids.Encrypt(reservation.Id),
+                reservation.ReservationNumber,
+                reservation.Status,
+                _ids.Encrypt(reservation.ResourceId),
+                reservation.RequestedStartUtc,
+                reservation.RequestedEndUtc,
+                reservation.Quantity,
+                _ids.Encrypt(reservation.CustomerPartyId),
+                _ids.Encrypt(reservation.PayerPartyId),
+                reservation.PriceSnapshotId.HasValue
+                    ? _ids.Encrypt(reservation.PriceSnapshotId.Value)
+                    : null,
+                reservation.CreatedAt,
+                reservation.ModifiedAt,
+                asOfUtc,
+                liveHold,
+                history
+            )
+        );
     }
 }

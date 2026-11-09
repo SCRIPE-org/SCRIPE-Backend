@@ -25,7 +25,8 @@ public class DiscountRule : AuditableEntity<Guid>, ITenantAwareEntity
 
     public StackingPolicy StackingPolicy { get; set; } = StackingPolicy.Exclusive;
 
-    public DiscountCalculationType CalculationType { get; set; } = DiscountCalculationType.PercentageOff;
+    public DiscountCalculationType CalculationType { get; set; } =
+        DiscountCalculationType.PercentageOff;
 
     /// <summary>For <see cref="DiscountCalculationType.PercentageOff"/>: a fraction in [0, 1]. For
     /// <see cref="DiscountCalculationType.AmountOff"/>: a non-negative absolute amount in

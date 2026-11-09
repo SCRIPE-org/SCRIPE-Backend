@@ -90,7 +90,8 @@ public sealed class FileValueTypeHandler : EntityReferenceValueTypeHandler
         IEntityTypeRegistry entityTypes,
         IIdEncryptionService idEncryption,
         IEntityReadAuthorizer readAuthorizer,
-        IMediaFileOwnershipReader mediaFiles)
+        IMediaFileOwnershipReader mediaFiles
+    )
         : base(localizer, entityTypes, idEncryption, readAuthorizer)
     {
         _l = localizer;
@@ -128,12 +129,14 @@ public sealed class FileValueTypeHandler : EntityReferenceValueTypeHandler
     /// family; badge variants are not required to be unique.
     /// </para>
     /// </summary>
-    public override ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.file",
-        BadgeVariant: "default",
-        HasPlaceholder: false,
-        HasOptions: false,
-        FieldConfigType: "media-file");
+    public override ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.file",
+            BadgeVariant: "default",
+            HasPlaceholder: false,
+            HasOptions: false,
+            FieldConfigType: "media-file"
+        );
 
     /// <inheritdoc />
     protected override bool IsAllowedTargetType(EntityTypeItem entityType) =>
@@ -167,7 +170,8 @@ public sealed class FileValueTypeHandler : EntityReferenceValueTypeHandler
         object? validatedScalar,
         CustomField definition,
         ReferenceOwnerContext owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var authorized = await base.ValidateReferenceAsync(validatedScalar, definition, owner, ct);
         if (authorized.IsFailure)
@@ -183,11 +187,18 @@ public sealed class FileValueTypeHandler : EntityReferenceValueTypeHandler
             // class exists to prevent.
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.referenceIncomplete", new { key = definition.Key }]);
+                _l["customFields.values.referenceIncomplete", new { key = definition.Key }]
+            );
         }
 
         var owned = await MediaReferenceOwnership.ResolveOwnedFileAsync(
-            _mediaFiles, _l, reference, definition, owner, ct);
+            _mediaFiles,
+            _l,
+            reference,
+            definition,
+            owner,
+            ct
+        );
 
         return owned.IsFailure ? owned.Error : authorized;
     }
@@ -254,14 +265,16 @@ internal static class MediaReferenceOwnership
         EntityReferenceValue reference,
         CustomField definition,
         ReferenceOwnerContext owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var descriptor = await mediaFiles.GetAsync(reference.EntityId, ct);
         if (descriptor is null)
         {
             return Error.Validation(
                 ErrorCodes.NotFound,
-                l["customFields.values.mediaReferenceNotFound", new { key = definition.Key }]);
+                l["customFields.values.mediaReferenceNotFound", new { key = definition.Key }]
+            );
         }
 
         var ownedByThisRecord =
@@ -271,13 +284,15 @@ internal static class MediaReferenceOwnership
             && string.Equals(
                 descriptor.OwnerEntityTypeKey,
                 owner.EntityTypeKey,
-                StringComparison.OrdinalIgnoreCase);
+                StringComparison.OrdinalIgnoreCase
+            );
 
         if (!ownedByThisRecord)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                l["customFields.values.mediaReferenceOwnerMismatch", new { key = definition.Key }]);
+                l["customFields.values.mediaReferenceOwnerMismatch", new { key = definition.Key }]
+            );
         }
 
         return descriptor;

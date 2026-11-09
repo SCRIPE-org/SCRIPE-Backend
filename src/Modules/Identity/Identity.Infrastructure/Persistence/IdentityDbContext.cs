@@ -139,7 +139,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
                 .HasOne(a => a.Tenant)
                 .WithMany()
                 .HasForeignKey(a => a.TenantId)
-                .IsRequired(false)  // Nullable: system-level changes have no tenant
+                .IsRequired(false) // Nullable: system-level changes have no tenant
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity
@@ -385,9 +385,7 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             entity.HasIndex(t => new { t.IsActive, t.UsageCount });
             entity.HasIndex(t => new { t.IsActive, t.LikeCount });
 
-            entity.Property(t => t.PricingType)
-                .HasConversion<string>()
-                .HasMaxLength(20);
+            entity.Property(t => t.PricingType).HasConversion<string>().HasMaxLength(20);
 
             entity.Property(t => t.Price).HasPrecision(18, 2);
         });
@@ -401,7 +399,8 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
             entity.Property(p => p.PaidAmount).HasPrecision(18, 2);
 
-            entity.HasOne(p => p.LoginTheme)
+            entity
+                .HasOne(p => p.LoginTheme)
                 .WithMany()
                 .HasForeignKey(p => p.LoginThemeId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -414,17 +413,20 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             entity.HasIndex(f => f.TenantId);
             entity.HasIndex(f => f.AdminId);
 
-            entity.HasOne(f => f.Tenant)
+            entity
+                .HasOne(f => f.Tenant)
                 .WithMany()
                 .HasForeignKey(f => f.TenantId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasOne(f => f.Admin)
+            entity
+                .HasOne(f => f.Admin)
                 .WithMany()
                 .HasForeignKey(f => f.AdminId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            entity.HasOne(f => f.LoginTheme)
+            entity
+                .HasOne(f => f.LoginTheme)
                 .WithMany()
                 .HasForeignKey(f => f.LoginThemeId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -438,17 +440,20 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             entity.HasIndex(l => new { l.TenantId, l.AppliedAt });
             entity.HasIndex(l => l.ThemeSlug);
 
-            entity.HasOne(l => l.Tenant)
+            entity
+                .HasOne(l => l.Tenant)
                 .WithMany()
                 .HasForeignKey(l => l.TenantId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasOne(l => l.Admin)
+            entity
+                .HasOne(l => l.Admin)
                 .WithMany()
                 .HasForeignKey(l => l.AdminId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            entity.HasOne(l => l.LoginTheme)
+            entity
+                .HasOne(l => l.LoginTheme)
                 .WithMany()
                 .HasForeignKey(l => l.LoginThemeId)
                 .OnDelete(DeleteBehavior.NoAction);
@@ -468,25 +473,31 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
         {
             // One admin cannot pin the same workspace twice in the same tenant context.
             // TenantId = null means platform-level pin, GUID means tenant-scoped pin.
-            entity.HasIndex(p => new { p.AdminId, p.TenantId, p.WorkspaceId }).IsUnique();
+            entity
+                .HasIndex(p => new
+                {
+                    p.AdminId,
+                    p.TenantId,
+                    p.WorkspaceId,
+                })
+                .IsUnique();
 
             // Fast lookup: all pins for a given admin in a given tenant context
             entity.HasIndex(p => new { p.AdminId, p.TenantId });
 
-            entity.HasOne(p => p.Admin)
+            entity
+                .HasOne(p => p.Admin)
                 .WithMany()
                 .HasForeignKey(p => p.AdminId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasOne(p => p.Workspace)
+            entity
+                .HasOne(p => p.Workspace)
                 .WithMany()
                 .HasForeignKey(p => p.WorkspaceId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
-
     }
-
-
 
     // ─── INotificationDbContext Query Methods ───────────────────
 
@@ -503,7 +514,8 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
                 on assignment.AdminId equals admin.Id
             join role in Roles.IgnoreQueryFilters().AsNoTracking()
                 on assignment.RoleId equals role.Id
-            where assignment.RoleId == roleId
+            where
+                assignment.RoleId == roleId
                 && !assignment.IsDeleted
                 && !admin.IsDeleted
                 && admin.TenantId == tenantId
@@ -521,13 +533,14 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
         Guid recipientId,
         Guid? tenantId,
         CancellationToken ct = default
-    ) => Admins
-        .IgnoreQueryFilters()
-        .AsNoTracking()
-        .AnyAsync(
-            admin => admin.Id == recipientId && !admin.IsDeleted && admin.TenantId == tenantId,
-            ct
-        );
+    ) =>
+        Admins
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                admin => admin.Id == recipientId && !admin.IsDeleted && admin.TenantId == tenantId,
+                ct
+            );
 
     /// <inheritdoc />
     public async Task<List<Guid>> GetUserIdsByTenantAsync(
@@ -555,7 +568,10 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     }
 
     /// <inheritdoc />
-    public async Task<string?> GetRecipientEmailAsync(Guid recipientId, CancellationToken ct = default)
+    public async Task<string?> GetRecipientEmailAsync(
+        Guid recipientId,
+        CancellationToken ct = default
+    )
     {
         var adminEmail = await Admins
             .IgnoreQueryFilters()
@@ -579,14 +595,16 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
     {
         if (Provider == DatabaseProvider.SqlServer)
         {
-            modelBuilder.Entity<RolePermission>()
+            modelBuilder
+                .Entity<RolePermission>()
                 .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
                 .HasFilter("\"IsDeleted\" = 0")
                 .IsUnique();
         }
         else if (Provider == DatabaseProvider.PostgreSql)
         {
-            modelBuilder.Entity<RolePermission>()
+            modelBuilder
+                .Entity<RolePermission>()
                 .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
                 .HasFilter("\"is_deleted\" = false")
                 .IsUnique();
@@ -607,7 +625,8 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
     private void HashRefreshTokensInTracker()
     {
-        var entries = ChangeTracker.Entries<RefreshToken>()
+        var entries = ChangeTracker
+            .Entries<RefreshToken>()
             .Where(e => e.State is EntityState.Added or EntityState.Modified)
             .ToList();
 
@@ -618,7 +637,13 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
             {
                 entity.Token = HashToken(entity.Token);
             }
-            if (entity.ReplacedByToken != null && (entry.State == EntityState.Added || entry.Property(x => x.ReplacedByToken).IsModified))
+            if (
+                entity.ReplacedByToken != null
+                && (
+                    entry.State == EntityState.Added
+                    || entry.Property(x => x.ReplacedByToken).IsModified
+                )
+            )
             {
                 entity.ReplacedByToken = HashToken(entity.ReplacedByToken);
             }
@@ -627,9 +652,15 @@ public abstract class IdentityDbContext : BaseDbContext, IAuditDbContext, INotif
 
     private static string HashToken(string token)
     {
-        if (string.IsNullOrWhiteSpace(token)) return token;
+        if (string.IsNullOrWhiteSpace(token))
+            return token;
         // Avoid double-hashing if it's already a 64-character hex string
-        if (token.Length == 64 && token.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+        if (
+            token.Length == 64
+            && token.All(c =>
+                (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+            )
+        )
         {
             return token.ToLowerInvariant();
         }

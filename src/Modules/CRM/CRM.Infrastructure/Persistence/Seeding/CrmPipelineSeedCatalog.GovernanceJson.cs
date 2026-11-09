@@ -1,4 +1,5 @@
 namespace CRM.Infrastructure.Persistence.Seeding;
+
 /// <summary>
 /// Canonical governance JSON configuration builder for <see cref="CrmPipelineSeedCatalog"/>.
 /// </summary>

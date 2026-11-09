@@ -1,4 +1,3 @@
-using CRM.Application.Mapping;
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -7,6 +6,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -16,7 +16,8 @@ namespace CRM.Application.Commands.Opportunities;
 /// <summary>
 /// Handles <see cref="AssignOpportunityOwnerCommand"/> with permission, concurrency, and idempotency checks.
 /// </summary>
-public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<AssignOpportunityOwnerCommand, Result<CrmOpportunityDto>>
+public sealed class AssignOpportunityOwnerCommandHandler
+    : IRequestHandler<AssignOpportunityOwnerCommand, Result<CrmOpportunityDto>>
 {
     private const string OperationKey = "crm.opportunities.assign";
 
@@ -35,7 +36,8 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _opportunityRepository = opportunityRepository;
         _unitOfWork = unitOfWork;
@@ -46,25 +48,39 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<CrmOpportunityDto>> Handle(AssignOpportunityOwnerCommand request, CancellationToken ct)
+    public async Task<Result<CrmOpportunityDto>> Handle(
+        AssignOpportunityOwnerCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin &&
-            !_currentUser.HasPermission("crm.records.assign") &&
-            !_currentUser.HasPermission("crm.opportunities.update"))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.records.assign")
+            && !_currentUser.HasPermission("crm.opportunities.update")
+        )
         {
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.records.assign or crm.opportunities.update.");
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.records.assign or crm.opportunities.update."
+            );
         }
 
         var decryptedId = _idEncryption.TryDecrypt(request.OpportunityId);
@@ -83,7 +99,10 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
         var idempotencyKey = request.IdempotencyKey.Trim();
         if (idempotencyKey.Length is < 8 or > 128)
         {
-            return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
+            return Error.Validation(
+                "CRM_IDEMPOTENCY_KEY_INVALID",
+                "Idempotency key must be between 8 and 128 characters."
+            );
         }
 
         var idempotencyKeyHash = CrmIdempotencyHelper.ComputeSha256(idempotencyKey);
@@ -93,11 +112,19 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
             tenantId.Value,
             OperationKey,
             idempotencyKeyHash,
-            ct);
+            ct
+        );
 
         if (existingReceipt != null)
         {
-            return await ReplayFromReceiptAsync(existingReceipt, payloadHash, opportunityId, tenantId.Value, callerUserId.Value, ct);
+            return await ReplayFromReceiptAsync(
+                existingReceipt,
+                payloadHash,
+                opportunityId,
+                tenantId.Value,
+                callerUserId.Value,
+                ct
+            );
         }
 
         var opportunity = await _opportunityRepository.GetByIdWithTrackingAsync(opportunityId, ct);
@@ -113,7 +140,8 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Opportunity,
-            ct);
+            ct
+        );
 
         if (!canView)
         {
@@ -123,17 +151,26 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
         {
             var expectedVersion = request.ExpectedRowVersion.Trim();
-            var currentVersion = opportunity.RowVersion != null ? Convert.ToBase64String(opportunity.RowVersion) : string.Empty;
+            var currentVersion =
+                opportunity.RowVersion != null
+                    ? Convert.ToBase64String(opportunity.RowVersion)
+                    : string.Empty;
             if (!string.Equals(expectedVersion, currentVersion, StringComparison.Ordinal))
             {
-                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The opportunity was modified by another operation.");
+                return Error.Conflict(
+                    "CRM_CONCURRENCY_CONFLICT",
+                    "The opportunity was modified by another operation."
+                );
             }
         }
 
         var decryptedOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
         if (!decryptedOwner.HasValue || decryptedOwner.Value == Guid.Empty)
         {
-            return Error.Validation("CRM_INVALID_USER_ID", "The specified owner user ID is invalid.");
+            return Error.Validation(
+                "CRM_INVALID_USER_ID",
+                "The specified owner user ID is invalid."
+            );
         }
 
         Guid? ownerTeamId = null;
@@ -150,8 +187,16 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
         opportunity.OwnerTeamId = ownerTeamId;
         opportunity.AdvanceRowVersion();
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        var dto = CrmOpportunityDtoMapper.MapToDto(opportunity, restrictedFields, _idEncryption, isReplay: false);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        var dto = CrmOpportunityDtoMapper.MapToDto(
+            opportunity,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false
+        );
 
         var receipt = new CrmIdempotencyReceipt
         {
@@ -163,7 +208,7 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
             TargetEntityId = opportunity.Id,
             StatusCode = 200,
             ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
         };
 
         _idempotencyStore.AddReceipt(receipt);
@@ -175,8 +220,17 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
             OperationKey,
             idempotencyKeyHash,
             payloadHash,
-            winningReceipt => ReplayFromReceiptAsync(winningReceipt, payloadHash, opportunityId, tenantId.Value, callerUserId.Value, ct),
-            ct);
+            winningReceipt =>
+                ReplayFromReceiptAsync(
+                    winningReceipt,
+                    payloadHash,
+                    opportunityId,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                ),
+            ct
+        );
 
         if (raceResult.HasValue)
         {
@@ -192,7 +246,8 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
         Guid opportunityId,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
         {
@@ -212,7 +267,8 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Opportunity,
-            ct);
+            ct
+        );
 
         if (!canViewCached)
         {
@@ -220,8 +276,16 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
         }
 
         await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        return CrmOpportunityDtoMapper.MapToDto(cached, replayRestricted, _idEncryption, isReplay: true);
+        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        return CrmOpportunityDtoMapper.MapToDto(
+            cached,
+            replayRestricted,
+            _idEncryption,
+            isReplay: true
+        );
     }
 
     private static string ComputePayloadHash(AssignOpportunityOwnerCommand request)
@@ -231,7 +295,7 @@ public sealed class AssignOpportunityOwnerCommandHandler : IRequestHandler<Assig
             request.OpportunityId,
             request.OwnerUserId,
             request.OwnerTeamId,
-            AssignmentReason = request.AssignmentReason?.Trim()
+            AssignmentReason = request.AssignmentReason?.Trim(),
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);

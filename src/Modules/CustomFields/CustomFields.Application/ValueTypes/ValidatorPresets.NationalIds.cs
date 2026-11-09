@@ -21,7 +21,8 @@ public static partial class ValidatorPresets
     public static readonly Regex EgyptianNationalIdPattern = new(
         @"^[23]\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{7}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
-        MatchTimeout);
+        MatchTimeout
+    );
 
     /// <summary>Egyptian National ID maximum character length ceiling (14 digits).</summary>
     public const int EgyptianNationalIdMaxLength = 14;
@@ -32,7 +33,8 @@ public static partial class ValidatorPresets
     public static readonly Regex SaudiNationalIdPattern = new(
         @"^[12]\d{9}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
-        MatchTimeout);
+        MatchTimeout
+    );
 
     /// <summary>Saudi National ID / Iqama fixed length ceiling (10 digits).</summary>
     public const int SaudiNationalIdMaxLength = 10;
@@ -69,7 +71,8 @@ public static partial class ValidatorPresets
     public static readonly Regex EmiratiNationalIdPattern = new(
         @"^784-?\d{4}-?\d{7}-?\d$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
-        MatchTimeout);
+        MatchTimeout
+    );
 
     /// <summary>Emirati National ID maximum character length ceiling (18 characters including hyphens).</summary>
     public const int EmiratiNationalIdMaxLength = 18;
@@ -78,7 +81,8 @@ public static partial class ValidatorPresets
     /// Number styles used for numeric range bound and value parsing.
     /// Excludes thousands separators to prevent ambiguity with comma-separated range parameters.
     /// </summary>
-    private const NumberStyles NumericRangeStyles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+    private const NumberStyles NumericRangeStyles =
+        NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
 
     /// <summary>
     /// Parses a NumericRange parameter of the format "{min},{max}", where either side may be empty for open bounds.
@@ -98,7 +102,10 @@ public static partial class ValidatorPresets
             return false;
         }
 
-        if (!TryParseOptionalDecimal(parts[0], out min) || !TryParseOptionalDecimal(parts[1], out max))
+        if (
+            !TryParseOptionalDecimal(parts[0], out min)
+            || !TryParseOptionalDecimal(parts[1], out max)
+        )
         {
             min = null;
             max = null;
@@ -130,7 +137,14 @@ public static partial class ValidatorPresets
             return true;
         }
 
-        if (decimal.TryParse(trimmed, NumericRangeStyles, CultureInfo.InvariantCulture, out var parsed))
+        if (
+            decimal.TryParse(
+                trimmed,
+                NumericRangeStyles,
+                CultureInfo.InvariantCulture,
+                out var parsed
+            )
+        )
         {
             value = parsed;
             return true;
@@ -167,7 +181,10 @@ public static partial class ValidatorPresets
             return false;
         }
 
-        if (!TryParseOptionalNonNegativeInt(parts[0], out min) || !TryParseOptionalNonNegativeInt(parts[1], out max))
+        if (
+            !TryParseOptionalNonNegativeInt(parts[0], out min)
+            || !TryParseOptionalNonNegativeInt(parts[1], out max)
+        )
         {
             min = null;
             max = null;
@@ -199,7 +216,15 @@ public static partial class ValidatorPresets
             return true;
         }
 
-        if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed >= 0)
+        if (
+            int.TryParse(
+                trimmed,
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var parsed
+            )
+            && parsed >= 0
+        )
         {
             value = parsed;
             return true;

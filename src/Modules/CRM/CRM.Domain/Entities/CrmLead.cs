@@ -1,7 +1,7 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using CRM.Domain.Interfaces;
 using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
 
 namespace CRM.Domain.Entities;
 
@@ -9,7 +9,11 @@ namespace CRM.Domain.Entities;
 /// CRM Lead aggregate root representing an independent commercial buying intent.
 /// Governed by D4/B row-level security (Owner, Team, and Manager grants).
 /// </summary>
-public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedRecord, IConcurrencyAwareEntity
+public partial class CrmLead
+    : AuditableEntity<Guid>,
+        ITenantAwareEntity,
+        ICrmScopedRecord,
+        IConcurrencyAwareEntity
 {
     public Guid? TenantId { get; set; }
 
@@ -43,9 +47,10 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
     /// </summary>
     public string? ContactName
     {
-        get => !string.IsNullOrWhiteSpace(FirstName) || !string.IsNullOrWhiteSpace(LastName)
-            ? $"{FirstName} {LastName}".Trim()
-            : _contactName;
+        get =>
+            !string.IsNullOrWhiteSpace(FirstName) || !string.IsNullOrWhiteSpace(LastName)
+                ? $"{FirstName} {LastName}".Trim()
+                : _contactName;
         set => _contactName = value;
     }
     private string? _contactName;

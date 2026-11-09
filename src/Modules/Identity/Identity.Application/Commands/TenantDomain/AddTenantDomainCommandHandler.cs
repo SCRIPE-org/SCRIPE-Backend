@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
@@ -10,7 +10,6 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.TenantDomain;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  ADD TENANT DOMAIN
@@ -40,7 +39,8 @@ public sealed class AddTenantDomainCommandHandler
         IFeatureChecker featureChecker,
         ICurrentUser currentUser,
         ILocalizer l,
-        IOptions<TenancySettings> tenancySettings)
+        IOptions<TenancySettings> tenancySettings
+    )
     {
         _tenantRepo = tenantRepo;
         _domainRepo = domainRepo;
@@ -53,7 +53,9 @@ public sealed class AddTenantDomainCommandHandler
     }
 
     public async Task<Result<TenantDomainResponse>> Handle(
-        AddTenantDomainCommand request, CancellationToken ct)
+        AddTenantDomainCommand request,
+        CancellationToken ct
+    )
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
@@ -80,7 +82,11 @@ public sealed class AddTenantDomainCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
 
         // Feature gate
-        var isEnabled = await _featureChecker.IsEnabledAsync(tenantId, "Tenancy.CustomDomain.Enabled", ct);
+        var isEnabled = await _featureChecker.IsEnabledAsync(
+            tenantId,
+            "Tenancy.CustomDomain.Enabled",
+            ct
+        );
         if (!isEnabled)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["domain.customDomainsNotEnabled"]);
 
@@ -105,20 +111,31 @@ public sealed class AddTenantDomainCommandHandler
         var platformDomain = _tenancySettings.PlatformDomain?.Trim().ToLowerInvariant();
         if (!string.IsNullOrWhiteSpace(platformDomain))
         {
-            if (domain.Equals(platformDomain, StringComparison.OrdinalIgnoreCase) ||
-                domain.EndsWith($".{platformDomain}", StringComparison.OrdinalIgnoreCase))
+            if (
+                domain.Equals(platformDomain, StringComparison.OrdinalIgnoreCase)
+                || domain.EndsWith($".{platformDomain}", StringComparison.OrdinalIgnoreCase)
+            )
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.platformDomainNotAllowed"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.platformDomainNotAllowed"]
+                );
             }
         }
 
         // Uniqueness and soft-delete existence check
         if (await _domainRepo.DomainExistsAsync(domain, ct: ct))
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l["domain.alreadyInUse", new { domain }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["domain.alreadyInUse", new { domain }]
+            );
 
         var existingDomain = await _domainRepo.GetAnyByDomainAsync(domain, ct: ct);
         if (existingDomain != null && !existingDomain.IsDeleted)
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l["domain.alreadyInUse", new { domain }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["domain.alreadyInUse", new { domain }]
+            );
 
         // Redirect validation and normalization
         string? normalizedRedirectTo = null;
@@ -139,38 +156,61 @@ public sealed class AddTenantDomainCommandHandler
             redirectTo = redirectTo.Trim().TrimEnd('.');
 
             if (redirectTo.Equals(domain, StringComparison.OrdinalIgnoreCase))
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.cannotRedirectToSelf"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.cannotRedirectToSelf"]
+                );
 
             if (!Identity.Domain.Entities.TenantDomain.IsValidDomain(redirectTo))
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.invalidRedirectDomain"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.invalidRedirectDomain"]
+                );
 
             // Circular redirect guard: check if the target domain exists and already redirects back to this domain
             var existingTarget = await _domainRepo.GetByDomainAsync(redirectTo, ct: ct);
-            if (existingTarget != null && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo) &&
-                existingTarget.RedirectTo.Equals(domain, StringComparison.OrdinalIgnoreCase))
+            if (
+                existingTarget != null
+                && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
+                && existingTarget.RedirectTo.Equals(domain, StringComparison.OrdinalIgnoreCase)
+            )
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.circularRedirectDetected"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.circularRedirectDetected"]
+                );
             }
 
             normalizedRedirectTo = redirectTo;
-            redirectStatusCode = request.RedirectStatusCode.HasValue &&
-                Identity.Domain.Entities.TenantDomain.IsValidRedirectStatusCode(request.RedirectStatusCode)
+            redirectStatusCode =
+                request.RedirectStatusCode.HasValue
+                && Identity.Domain.Entities.TenantDomain.IsValidRedirectStatusCode(
+                    request.RedirectStatusCode
+                )
                     ? request.RedirectStatusCode.Value
                     : 308; // Default to 308 Permanent Redirect
         }
 
         // Quota check
-        var maxDomains = await _featureChecker.GetLimitAsync(tenantId, "Tenancy.MaxCustomDomains", ct);
+        var maxDomains = await _featureChecker.GetLimitAsync(
+            tenantId,
+            "Tenancy.MaxCustomDomains",
+            ct
+        );
         if (maxDomains >= 0) // -1 = unlimited
         {
             var currentCount = await _domainRepo.CountCustomDomainsAsync(tenantId, ct);
             if (currentCount >= maxDomains)
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.quotaExceeded", new { max = maxDomains }]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.quotaExceeded", new { max = maxDomains }]
+                );
         }
 
         // Generate 128-bit verification token
         var tokenBytes = RandomNumberGenerator.GetBytes(16);
-        var verificationToken = $"{_tenancySettings.TokenPrefix}{Convert.ToBase64String(tokenBytes).TrimEnd('=')}";
+        var verificationToken =
+            $"{_tenancySettings.TokenPrefix}{Convert.ToBase64String(tokenBytes).TrimEnd('=')}";
 
         Identity.Domain.Entities.TenantDomain targetDomain;
 
@@ -210,7 +250,7 @@ public sealed class AddTenantDomainCommandHandler
                 VerificationToken = verificationToken,
                 CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null,
                 RedirectTo = normalizedRedirectTo,
-                RedirectStatusCode = redirectStatusCode
+                RedirectStatusCode = redirectStatusCode,
             };
 
             await _domainRepo.AddAsync(targetDomain, ct);
@@ -222,7 +262,10 @@ public sealed class AddTenantDomainCommandHandler
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l["domain.alreadyInUse", new { domain }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["domain.alreadyInUse", new { domain }]
+            );
         }
 
         return new TenantDomainResponse(

@@ -1,10 +1,10 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using Communication.Infrastructure.Settings;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Settings;
-using Communication.Infrastructure.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -43,7 +43,11 @@ public sealed class ResendEmailSender : IEmailSender
 
         _apiKey = !string.IsNullOrWhiteSpace(_settings.Resend.ApiKey)
             ? _settings.Resend.ApiKey
-            : (_settings.Pass?.StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true ? _settings.Pass : null);
+            : (
+                _settings.Pass?.StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true
+                    ? _settings.Pass
+                    : null
+            );
 
         // Fail closed at startup if Resend provider is active without an API key
         if (
@@ -132,14 +136,18 @@ public sealed class ResendEmailSender : IEmailSender
 
         if (cc != null)
         {
-            var validCc = cc.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToList();
+            var validCc = cc.Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c.Trim())
+                .ToList();
             if (validCc.Count > 0)
                 payload.Cc = validCc;
         }
 
         if (bcc != null)
         {
-            var validBcc = bcc.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim()).ToList();
+            var validBcc = bcc.Where(b => !string.IsNullOrWhiteSpace(b))
+                .Select(b => b.Trim())
+                .ToList();
             if (validBcc.Count > 0)
                 payload.Bcc = validBcc;
         }
@@ -151,7 +159,7 @@ public sealed class ResendEmailSender : IEmailSender
                 {
                     Filename = a.FileName,
                     Content = Convert.ToBase64String(a.Content),
-                    ContentType = a.ContentType
+                    ContentType = a.ContentType,
                 })
                 .ToList();
 
@@ -170,13 +178,10 @@ public sealed class ResendEmailSender : IEmailSender
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/emails")
         {
-            Content = JsonContent.Create(payload)
+            Content = JsonContent.Create(payload),
         };
 
-        request.Headers.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            _apiKey
-        );
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
 
         try
         {
@@ -202,7 +207,11 @@ public sealed class ResendEmailSender : IEmailSender
         }
         catch (Exception ex)
         {
-            _logger.LogError("Failed to send email via Resend to {Recipient}: {Reason}", recipient, ex.Message);
+            _logger.LogError(
+                "Failed to send email via Resend to {Recipient}: {Reason}",
+                recipient,
+                ex.Message
+            );
             throw;
         }
     }

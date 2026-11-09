@@ -1,12 +1,12 @@
-using CRM.Application.Common;
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -16,7 +16,8 @@ namespace CRM.Application.Commands.Leads;
 /// <summary>
 /// Handler for <see cref="LinkPartyToLeadCommand"/> that links canonical PartyKernel organization and person records to a CRM lead.
 /// </summary>
-public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<LinkPartyToLeadCommand, Result<CrmLeadDto>>
+public sealed partial class LinkPartyToLeadCommandHandler
+    : IRequestHandler<LinkPartyToLeadCommand, Result<CrmLeadDto>>
 {
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
@@ -46,7 +47,8 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
         ICrmPartyReadService partyReadService,
-        ICrmPartyWriteFacade partyWriteFacade)
+        ICrmPartyWriteFacade partyWriteFacade
+    )
     {
         _leadRepository = leadRepository;
         _accountPartyRefRepository = accountPartyRefRepository;
@@ -65,18 +67,27 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
     /// <summary>
     /// Executes the party linkage workflow with optimistic concurrency and idempotency protection.
     /// </summary>
-    public async Task<Result<CrmLeadDto>> Handle(LinkPartyToLeadCommand request, CancellationToken ct)
+    public async Task<Result<CrmLeadDto>> Handle(
+        LinkPartyToLeadCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
@@ -95,7 +106,10 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
         var idempotencyKey = request.IdempotencyKey.Trim();
         if (idempotencyKey.Length is < 8 or > 128)
         {
-            return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
+            return Error.Validation(
+                "CRM_IDEMPOTENCY_KEY_INVALID",
+                "Idempotency key must be between 8 and 128 characters."
+            );
         }
 
         var idempotencyKeyHash = ComputeSha256(idempotencyKey);
@@ -105,16 +119,31 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
             tenantId.Value,
             "crm.leads.link-party",
             idempotencyKeyHash,
-            ct);
+            ct
+        );
 
         if (existingReceipt != null)
         {
-            if (!CRM.Application.Common.CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
+            if (
+                !CRM.Application.Common.CrmIdempotencyHelper.HashesMatch(
+                    existingReceipt.PayloadHash,
+                    payloadHash
+                )
+            )
             {
-                return Error.Conflict("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH", "An idempotency key collision with mismatched payload was detected.");
+                return Error.Conflict(
+                    "CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                    "An idempotency key collision with mismatched payload was detected."
+                );
             }
 
-            return await BuildReplayResponseAsync(existingReceipt, leadId, tenantId.Value, callerUserId.Value, ct);
+            return await BuildReplayResponseAsync(
+                existingReceipt,
+                leadId,
+                tenantId.Value,
+                callerUserId.Value,
+                ct
+            );
         }
 
         var lead = await _leadRepository.GetByIdWithTrackingAsync(leadId, ct);
@@ -130,7 +159,8 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Lead,
-            ct);
+            ct
+        );
 
         if (!canView)
         {
@@ -139,7 +169,10 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
 
         if (lead.IsTerminal)
         {
-            return Error.Conflict("CRM_LEAD_ALREADY_TERMINAL", $"Cannot link Customer Account or Contact to a lead in terminal state {lead.Status}.");
+            return Error.Conflict(
+                "CRM_LEAD_ALREADY_TERMINAL",
+                $"Cannot link Customer Account or Contact to a lead in terminal state {lead.Status}."
+            );
         }
 
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && lead.RowVersion != null)
@@ -149,16 +182,23 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
                 var expectedBytes = Convert.FromBase64String(request.ExpectedRowVersion);
                 if (!expectedBytes.AsSpan().SequenceEqual(lead.RowVersion))
                 {
-                    return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The record was modified by another user. Reload and review changes.");
+                    return Error.Conflict(
+                        "CRM_CONCURRENCY_CONFLICT",
+                        "The record was modified by another user. Reload and review changes."
+                    );
                 }
             }
             catch (FormatException)
             {
-                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "Invalid expected row version token.");
+                return Error.Conflict(
+                    "CRM_CONCURRENCY_CONFLICT",
+                    "Invalid expected row version token."
+                );
             }
         }
 
-        var (partyResolveError, organizationPartyId, personPartyId) = await ResolveAndCreatePartiesIfRequestedAsync(lead, request, ct);
+        var (partyResolveError, organizationPartyId, personPartyId) =
+            await ResolveAndCreatePartiesIfRequestedAsync(lead, request, ct);
         if (partyResolveError is not null)
         {
             return partyResolveError;
@@ -181,11 +221,15 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
             accountId,
             tenantId.Value,
             callerUserId.Value,
-            ct);
+            ct
+        );
 
         lead.LinkParty(organizationPartyId, personPartyId, accountId ?? lead.AccountId);
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
         var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
 
         var receipt = new CrmIdempotencyReceipt
@@ -197,20 +241,24 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
             PayloadHash = payloadHash,
             TargetEntityId = lead.Id,
             StatusCode = 200,
-            ResponsePayloadJson = CRM.Application.Common.CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+            ResponsePayloadJson = CRM.Application.Common.CrmIdempotencyHelper.SerializeSnapshot(
+                dto
+            ),
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
         };
 
         _idempotencyStore.AddReceipt(receipt);
 
-        var (savedPrimary, winningReceipt, raceError) = await CRM.Application.Common.CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            "crm.leads.link-party",
-            idempotencyKeyHash,
-            payloadHash,
-            ct);
+        var (savedPrimary, winningReceipt, raceError) =
+            await CRM.Application.Common.CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                _unitOfWork,
+                _idempotencyStore,
+                tenantId.Value,
+                "crm.leads.link-party",
+                idempotencyKeyHash,
+                payloadHash,
+                ct
+            );
 
         if (!savedPrimary)
         {
@@ -218,7 +266,13 @@ public sealed partial class LinkPartyToLeadCommandHandler : IRequestHandler<Link
                 return raceError;
 
             if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(winningReceipt, leadId, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    winningReceipt,
+                    leadId,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
         }
 
         return dto;

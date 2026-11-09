@@ -1,9 +1,9 @@
 using System.Security.Claims;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Constants;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -96,9 +96,15 @@ public class CurrentUserService : ICurrentUser
             }
 
             // Guest Experience: Scoped to the verified reservation's tenant ONLY for unauthenticated anonymous callers
-            if (!IsAuthenticated &&
-                _httpContextAccessor.HttpContext?.Items.TryGetValue("GuestTenantId", out var guestTenantObj) == true &&
-                guestTenantObj is Guid guestTenantId && guestTenantId != Guid.Empty)
+            if (
+                !IsAuthenticated
+                && _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    "GuestTenantId",
+                    out var guestTenantObj
+                ) == true
+                && guestTenantObj is Guid guestTenantId
+                && guestTenantId != Guid.Empty
+            )
             {
                 return guestTenantId;
             }
@@ -140,8 +146,10 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (!Id.HasValue) return false;
-            if (_cachedIsSystemProtected.HasValue) return _cachedIsSystemProtected.Value;
+            if (!Id.HasValue)
+                return false;
+            if (_cachedIsSystemProtected.HasValue)
+                return _cachedIsSystemProtected.Value;
 
             if (_permissionCache.TryGetCachedIsSystemProtectedAdmin(Id.Value, out var isProtected))
             {
@@ -165,10 +173,15 @@ public class CurrentUserService : ICurrentUser
 
             // Only TenantContextMiddleware may set this item after validating the
             // encrypted header and tenant hierarchy or a live explicit grant.
-            return context.Items.TryGetValue(TenantContextRequestItemKeys.ValidatedTenantId, out var value) &&
-                value is Guid tenantId && tenantId != Guid.Empty
-                    ? tenantId
-                    : null;
+            return
+                context.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedTenantId,
+                    out var value
+                )
+                && value is Guid tenantId
+                && tenantId != Guid.Empty
+                ? tenantId
+                : null;
         }
     }
 
@@ -202,7 +215,10 @@ public class CurrentUserService : ICurrentUser
             if (_cachedPermissions != null)
                 return _cachedPermissions;
 
-            if (_permissionCache.TryGetCachedPermissions(Id.Value, out var permissions) && permissions != null)
+            if (
+                _permissionCache.TryGetCachedPermissions(Id.Value, out var permissions)
+                && permissions != null
+            )
             {
                 _cachedPermissions = permissions;
                 return _cachedPermissions;
@@ -222,7 +238,10 @@ public class CurrentUserService : ICurrentUser
         if (_cachedPermissions != null)
             return _cachedPermissions.Contains(permission);
 
-        if (_permissionCache.TryGetCachedPermissions(Id.Value, out var permissions) && permissions != null)
+        if (
+            _permissionCache.TryGetCachedPermissions(Id.Value, out var permissions)
+            && permissions != null
+        )
         {
             _cachedPermissions = permissions;
             return _cachedPermissions.Contains(permission);
@@ -273,7 +292,12 @@ public class CurrentUserService : ICurrentUser
             return true;
 
         // Hierarchy-based access: check if target is a child tenant
-        if (IncludeChildTenants && !string.IsNullOrEmpty(TenantHierarchyPath) && effectiveTenant.HasValue && IsDescendantTarget(effectiveTenant.Value, targetTenantId.Value))
+        if (
+            IncludeChildTenants
+            && !string.IsNullOrEmpty(TenantHierarchyPath)
+            && effectiveTenant.HasValue
+            && IsDescendantTarget(effectiveTenant.Value, targetTenantId.Value)
+        )
         {
             return true;
         }
@@ -283,14 +307,21 @@ public class CurrentUserService : ICurrentUser
 
     private bool IsDescendantTarget(Guid effectiveTenantId, Guid targetTenantId)
     {
-        var hierarchyService = _tenantHierarchyService ??
-            _serviceProvider?.GetService(typeof(ITenantHierarchyService)) as ITenantHierarchyService ??
-            _httpContextAccessor.HttpContext?.RequestServices?.GetService(typeof(ITenantHierarchyService)) as ITenantHierarchyService;
+        var hierarchyService =
+            _tenantHierarchyService
+            ?? _serviceProvider?.GetService(typeof(ITenantHierarchyService))
+                as ITenantHierarchyService
+            ?? _httpContextAccessor.HttpContext?.RequestServices?.GetService(
+                typeof(ITenantHierarchyService)
+            ) as ITenantHierarchyService;
 
         if (hierarchyService == null)
             return false;
 
-        var targetPath = hierarchyService.GetHierarchyPathAsync(targetTenantId).GetAwaiter().GetResult();
+        var targetPath = hierarchyService
+            .GetHierarchyPathAsync(targetTenantId)
+            .GetAwaiter()
+            .GetResult();
         return !string.IsNullOrEmpty(targetPath) && targetPath.Contains($"/{effectiveTenantId}/");
     }
 

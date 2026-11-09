@@ -58,7 +58,9 @@ public sealed class OAuthApplicationAuthorizationScopeTests
 
         var repository = new OAuthApplicationRepository(context);
 
-        Assert.Null(await repository.GetByClientIdForAuthorizationAsync(tenantApp.ClientId, tenantB));
+        Assert.Null(
+            await repository.GetByClientIdForAuthorizationAsync(tenantApp.ClientId, tenantB)
+        );
         Assert.Null(await repository.GetByClientIdForAuthorizationAsync(tenantApp.ClientId, null));
     }
 
@@ -76,7 +78,9 @@ public sealed class OAuthApplicationAuthorizationScopeTests
 
         var repository = new OAuthApplicationRepository(context);
 
-        Assert.Null(await repository.GetByClientIdForAuthorizationAsync(deletedApp.ClientId, tenantId));
+        Assert.Null(
+            await repository.GetByClientIdForAuthorizationAsync(deletedApp.ClientId, tenantId)
+        );
     }
 
     [Fact]
@@ -106,19 +110,21 @@ public sealed class OAuthApplicationAuthorizationScopeTests
         Assert.True(result.IsFailure);
     }
 
-    private static OAuthApplication CreateApplication(string clientId, Guid? tenantId) => new()
-    {
-        Id = Guid.NewGuid(),
-        ClientId = clientId,
-        DisplayName = clientId,
-        TenantId = tenantId,
-        RequireConsent = true,
-    };
+    private static OAuthApplication CreateApplication(string clientId, Guid? tenantId) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ClientId = clientId,
+            DisplayName = clientId,
+            TenantId = tenantId,
+            RequireConsent = true,
+        };
 
-    private static Tenant CreateTenant(Guid id) => new()
-    {
-        Id = id,
-        Name = $"Tenant {id:N}",
-        Code = id.ToString("N")[..12],
-    };
+    private static Tenant CreateTenant(Guid id) =>
+        new()
+        {
+            Id = id,
+            Name = $"Tenant {id:N}",
+            Code = id.ToString("N")[..12],
+        };
 }

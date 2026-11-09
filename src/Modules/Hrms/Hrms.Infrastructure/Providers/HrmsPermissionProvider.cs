@@ -80,7 +80,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
-
             // ── Employment Records ──
             new(
                 Resource: "employment-records",
@@ -122,7 +121,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
-
             // ── Staff Assignments ──
             new(
                 Resource: "staff-assignments",

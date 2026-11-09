@@ -1,3 +1,10 @@
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 using Entitlements.Application.Commands.Connect.SyncMyAccount;
@@ -5,14 +12,6 @@ using Entitlements.Application.Queries.Commissions.GetMyTransactions;
 using Entitlements.Application.Queries.Connect;
 using Entitlements.Application.Queries.Connect.GetConnectAccount;
 using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
-using API.Extensions;
-using Asp.Versioning;
-using Core.Application.Abstractions;
-using Core.Application.Authorization;
-using Core.Application.Common;
-using Core.Infrastructure.Architecture;
-
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -56,7 +55,8 @@ public class TenantStripeConnectController : ControllerBase
     /// <summary>Resolve the tenant ID from JWT context, encrypt it for handler consumption.</summary>
     private string GetEncryptedTenantId()
     {
-        var tenantId = _currentUser.EffectiveTenantId
+        var tenantId =
+            _currentUser.EffectiveTenantId
             ?? throw new UnauthorizedAccessException("No tenant context available.");
         return _enc.Encrypt(tenantId);
     }
@@ -97,7 +97,9 @@ public class TenantStripeConnectController : ControllerBase
     {
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(new RefreshOnboardingLinkCommand(tenantId), ct);
-        return result.IsSuccess ? Ok(new { onboardingUrl = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { onboardingUrl = result.Value })
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get a login link to the Stripe Express Dashboard.</summary>
@@ -112,12 +114,14 @@ public class TenantStripeConnectController : ControllerBase
     {
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(new GetConnectDashboardLinkQuery(tenantId), ct);
-        return result.IsSuccess ? Ok(new { dashboardUrl = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { dashboardUrl = result.Value })
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
     /// Get the current tenant's transaction history with financial summary.
-    /// Returns paginated commission records (payments received, refunds) 
+    /// Returns paginated commission records (payments received, refunds)
     /// plus aggregate KPIs (gross revenue, platform fees, net revenue, total refunded).
     /// </summary>
     [HttpGet("transactions")]
@@ -132,7 +136,8 @@ public class TenantStripeConnectController : ControllerBase
         [FromQuery] string? type = null,
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // ASVS V13.1.3: Pagination guards
         page = Math.Max(page, 1);
@@ -144,7 +149,9 @@ public class TenantStripeConnectController : ControllerBase
 
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(
-            new GetMyTransactionsQuery(tenantId, page, pageSize, status, type, fromDate, toDate), ct);
+            new GetMyTransactionsQuery(tenantId, page, pageSize, status, type, fromDate, toDate),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

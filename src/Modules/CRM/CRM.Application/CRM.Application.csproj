@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -23,8 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AstraFlow.Mediator" Version="1.13.0" />
-    <PackageReference Include="AstraFlow.Mapper" Version="1.13.0" />
+    <PackageReference Include="AstraFlow.Mediator" />
+    <PackageReference Include="AstraFlow.Mapper" />
   </ItemGroup>
-
 </Project>

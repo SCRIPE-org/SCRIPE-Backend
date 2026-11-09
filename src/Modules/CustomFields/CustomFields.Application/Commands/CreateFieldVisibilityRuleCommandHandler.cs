@@ -40,7 +40,8 @@ public sealed class CreateFieldVisibilityRuleCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _definitions = definitions;
         _fieldVersions = fieldVersions;
@@ -52,14 +53,18 @@ public sealed class CreateFieldVisibilityRuleCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(CreateFieldVisibilityRuleCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateFieldVisibilityRuleCommand request,
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.CustomFieldId);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("fieldVisibilityRule") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("fieldVisibilityRule") }]
+            );
         }
 
         var target = await _definitions.GetByIdAsync(decrypted.Value, ct);
@@ -69,7 +74,12 @@ public sealed class CreateFieldVisibilityRuleCommandHandler
         }
 
         var error = await _validator.ValidateAsync(
-            request.RuleType, target, request.ExpressionJson, excludeRuleId: null, ct);
+            request.RuleType,
+            target,
+            request.ExpressionJson,
+            excludeRuleId: null,
+            ct
+        );
         if (error is not null)
         {
             return error;
@@ -95,7 +105,8 @@ public sealed class CreateFieldVisibilityRuleCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
-                _l["customFields.visibilityRules.noPublishedVersion", new { key = target.Key }]);
+                _l["customFields.visibilityRules.noPublishedVersion", new { key = target.Key }]
+            );
         }
 
         // Draft lock, same guard and same reason as UpdateCustomFieldCommandHandler's: a rule created
@@ -105,7 +116,9 @@ public sealed class CreateFieldVisibilityRuleCommandHandler
         if (versions.Any(v => v.Status == FieldVersionStatus.Draft))
         {
             return Error.Conflict(
-                ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+                ErrorCodes.OperationConflict,
+                _l["customFields.versions.editBlockedByOpenDraft"]
+            );
         }
 
         var rule = new Entity

@@ -24,10 +24,7 @@ public class OutboxContextRegistry
 
     public OutboxContextRegistry(IEnumerable<OutboxContextRegistration> registrations)
     {
-        _contextTypes = registrations
-            .Select(r => r.ContextType)
-            .Distinct()
-            .ToList();
+        _contextTypes = registrations.Select(r => r.ContextType).Distinct().ToList();
     }
 
     /// <summary>

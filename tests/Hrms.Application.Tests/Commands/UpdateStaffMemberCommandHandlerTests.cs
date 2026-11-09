@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Commands;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -25,7 +25,13 @@ public sealed class UpdateStaffMemberCommandHandlerTests
     public UpdateStaffMemberCommandHandlerTests()
     {
         _handler = new UpdateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader, _l);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _l
+        );
     }
 
     [Fact]
@@ -47,7 +53,15 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdateStaffMemberCommand("enc-id", null, "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            null,
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -67,7 +81,15 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         // Arrange
         _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
 
-        var command = new UpdateStaffMemberCommand("bad", null, "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new UpdateStaffMemberCommand(
+            "bad",
+            null,
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -88,7 +110,15 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 
-        var command = new UpdateStaffMemberCommand("enc-id", null, "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            null,
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -107,14 +137,30 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, FirstName = "Layla", LastName = "Haddad", IsActive = true };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            IsActive = true,
+        };
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _idEncryption.TryDecrypt("encrypted-admin-id").Returns(adminId);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _adminReader.GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
-        var command = new UpdateStaffMemberCommand("enc-id", "encrypted-admin-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            "encrypted-admin-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -134,16 +180,33 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var userId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, FirstName = "Layla", LastName = "Haddad", IsActive = true };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            IsActive = true,
+        };
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _idEncryption.TryDecrypt("encrypted-user-id").Returns(userId);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _adminReader.GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader.GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(new UserSummary(userId, tenantId, "user1", "user1@example.com"));
 
-        var command = new UpdateStaffMemberCommand("enc-id", "encrypted-user-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            "encrypted-user-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -162,17 +225,34 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var foreignId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, FirstName = "Layla", LastName = "Haddad", IsActive = true };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            IsActive = true,
+        };
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _idEncryption.TryDecrypt("encrypted-foreign-id").Returns(foreignId);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _adminReader.GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader.GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdateStaffMemberCommand("enc-id", "encrypted-foreign-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            "encrypted-foreign-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -191,12 +271,27 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         // fail closed before ever reaching the tenant-scoped reader checks.
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, FirstName = "Layla", LastName = "Haddad", IsActive = true };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            IsActive = true,
+        };
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdateStaffMemberCommand("enc-id", "not-a-real-token", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            "not-a-real-token",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -219,12 +314,27 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         // edge case.
         var id = Guid.NewGuid();
         var identityUserId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = null, FirstName = "Layla", LastName = "Haddad", IsActive = true };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = null,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            IsActive = true,
+        };
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _idEncryption.TryDecrypt("encrypted-identity-id").Returns(identityUserId);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdateStaffMemberCommand("enc-id", "encrypted-identity-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new UpdateStaffMemberCommand(
+            "enc-id",
+            "encrypted-identity-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

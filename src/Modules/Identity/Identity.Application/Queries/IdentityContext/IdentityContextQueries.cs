@@ -21,7 +21,8 @@ public sealed record GetEffectiveScopesQuery(IReadOnlyList<string> PermissionCod
 /// <summary>
 /// Represents the GetTenantMembershipsQuery type.
 /// </summary>
-public sealed record GetTenantMembershipsQuery() : IQuery<Result<IReadOnlyList<TenantMembershipResponse>>>;
+public sealed record GetTenantMembershipsQuery()
+    : IQuery<Result<IReadOnlyList<TenantMembershipResponse>>>;
 
 /// <summary>Get all active scope grants for the calling admin.</summary>
 /// <summary>
@@ -33,4 +34,5 @@ public sealed record GetScopeGrantsQuery() : IQuery<Result<IReadOnlyList<ScopeGr
 /// <summary>
 /// Represents the GetRegisteredDevicesQuery type.
 /// </summary>
-public sealed record GetRegisteredDevicesQuery() : IQuery<Result<IReadOnlyList<DeviceRegistrationResponse>>>;
+public sealed record GetRegisteredDevicesQuery()
+    : IQuery<Result<IReadOnlyList<DeviceRegistrationResponse>>>;

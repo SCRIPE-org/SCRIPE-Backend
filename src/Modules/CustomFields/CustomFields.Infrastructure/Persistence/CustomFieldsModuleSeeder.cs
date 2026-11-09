@@ -23,7 +23,9 @@ public class CustomFieldsModuleSeeder : IModuleSeeder
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CustomFieldsSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("CustomFieldsSeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CustomFieldsDbContext>();
@@ -36,7 +38,11 @@ public class CustomFieldsModuleSeeder : IModuleSeeder
         // deployment instead of only on fresh ones — see PlatformOptionSetSeeder for the rules.
         var clock = scope.ServiceProvider.GetService<IDateTimeProvider>();
         await PlatformOptionSetSeeder.SeedAsync(
-            context, clock?.UtcNow ?? DateTime.UtcNow, logger, ct);
+            context,
+            clock?.UtcNow ?? DateTime.UtcNow,
+            logger,
+            ct
+        );
 
         // Backfill cryptographic keys for existing tenants that do not have one yet
         var provisioner = scope.ServiceProvider.GetService<ITenantCryptographicProvisioner>();
@@ -46,8 +52,8 @@ public class CustomFieldsModuleSeeder : IModuleSeeder
             var tenants = await tenantResolver.SearchAsync(null, 1000, ct);
             foreach (var tenant in tenants)
             {
-                var hasKey = await context.CustomFieldTenantEncryptionKeys
-                    .IgnoreQueryFilters()
+                var hasKey = await context
+                    .CustomFieldTenantEncryptionKeys.IgnoreQueryFilters()
                     .AnyAsync(k => k.TenantId == tenant.Id, ct);
 
                 if (!hasKey)
@@ -68,8 +74,11 @@ public class CustomFieldsModuleSeeder : IModuleSeeder
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+        var devSeeder = serviceProvider
+            .GetServices<IModuleDevDataSeeder>()
+            .FirstOrDefault(s =>
+                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
+            );
         if (devSeeder != null)
         {
             await devSeeder.SeedDevAsync(serviceProvider, ct);

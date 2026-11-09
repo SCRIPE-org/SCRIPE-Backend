@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.TenantDomain;
@@ -80,12 +80,20 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     // Error.Forbidden, so the scanner counts the whole type on RefusalSurface().
 
     [Fact]
-    [AuthorizationRefusal(typeof(SyncAdminRolesCommandHandler),
-        "a null-tenant caller may load and nuke-and-pave another admin's roles unless the caller is the system protected admin")]
+    [AuthorizationRefusal(
+        typeof(SyncAdminRolesCommandHandler),
+        "a null-tenant caller may load and nuke-and-pave another admin's roles unless the caller is the system protected admin"
+    )]
     public async Task SyncAdminRoles_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
         var adminId = Guid.NewGuid();
-        var target = new Admin { Id = adminId, Username = "target", Email = "target@example.test", TenantId = TenantA };
+        var target = new Admin
+        {
+            Id = adminId,
+            Username = "target",
+            Email = "target@example.test",
+            TenantId = TenantA,
+        };
         var caller = FakeCurrentUser.Authenticated();
 
         var result = await BuildSyncAdminRolesHandler(caller, target)
@@ -104,7 +112,13 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     public async Task SyncAdminRoles_ShouldReachPastTheGate_WhenCallerIsSystemProtected()
     {
         var adminId = Guid.NewGuid();
-        var target = new Admin { Id = adminId, Username = "target", Email = "target@example.test", TenantId = TenantA };
+        var target = new Admin
+        {
+            Id = adminId,
+            Username = "target",
+            Email = "target@example.test",
+            TenantId = TenantA,
+        };
         var caller = FakeCurrentUser.SystemProtectedAdmin();
 
         var result = await BuildSyncAdminRolesHandler(caller, target)
@@ -116,7 +130,10 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         result.IsSuccess.Should().BeTrue();
     }
 
-    private SyncAdminRolesCommandHandler BuildSyncAdminRolesHandler(ICurrentUser caller, Admin target)
+    private SyncAdminRolesCommandHandler BuildSyncAdminRolesHandler(
+        ICurrentUser caller,
+        Admin target
+    )
     {
         var adminRepository = Substitute.For<IAdminRepository>();
         adminRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
@@ -125,24 +142,32 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             .Returns(0);
 
         var roleRepository = Substitute.For<IRoleRepository>();
-        roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Role>());
 
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         unitOfWork
             .ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<bool>>>>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(call =>
-                call.Arg<Func<CancellationToken, Task<Result<bool>>>>().Invoke(CancellationToken.None));
+                call.Arg<Func<CancellationToken, Task<Result<bool>>>>()
+                    .Invoke(CancellationToken.None)
+            );
 
         var guardianService = Substitute.For<ITenantGuardianService>();
-        guardianService.RecalculateLastSuperAdminFlags(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        guardianService
+            .RecalculateLastSuperAdminFlags(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
 
         var auditService = Substitute.For<IRoleAuditService>();
         auditService
-            .LogAdminRolesSyncAsync(Arg.Any<Identity.Domain.Events.AdminRolesSyncAuditEvent>(), Arg.Any<CancellationToken>())
+            .LogAdminRolesSyncAsync(
+                Arg.Any<Identity.Domain.Events.AdminRolesSyncAuditEvent>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Task.CompletedTask);
 
         return new SyncAdminRolesCommandHandler(
@@ -155,7 +180,8 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             auditService,
             guardianService,
             Substitute.For<IAdminPermissionCache>(),
-            _l);
+            _l
+        );
     }
 
     // ── AddTenantDomainCommandHandler ────────────────────────────────────────────
@@ -165,15 +191,20 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     // RefusalSurface().
 
     [Fact]
-    [AuthorizationRefusal(typeof(AddTenantDomainCommandHandler),
-        "a null-tenant caller may add a custom domain to another tenant unless the caller is the system protected admin")]
+    [AuthorizationRefusal(
+        typeof(AddTenantDomainCommandHandler),
+        "a null-tenant caller may add a custom domain to another tenant unless the caller is the system protected admin"
+    )]
     public async Task AddTenantDomain_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
         var tenantId = Guid.NewGuid();
         var caller = FakeCurrentUser.Authenticated();
 
         var result = await BuildAddTenantDomainHandler(caller, new Tenant { Id = tenantId })
-            .Handle(new AddTenantDomainCommand(tenantId.ToString(), "example.com"), CancellationToken.None);
+            .Handle(
+                new AddTenantDomainCommand(tenantId.ToString(), "example.com"),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Message.Should().Be("tenant not found");
@@ -187,7 +218,10 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var caller = FakeCurrentUser.SystemProtectedAdmin();
 
         var result = await BuildAddTenantDomainHandler(caller, new Tenant { Id = tenantId })
-            .Handle(new AddTenantDomainCommand(tenantId.ToString(), "example.com"), CancellationToken.None);
+            .Handle(
+                new AddTenantDomainCommand(tenantId.ToString(), "example.com"),
+                CancellationToken.None
+            );
 
         // Past the ownership gate the tenant is found (not deleted), and the feature checker
         // substitute is left unconfigured (defaults to false), so the handler refuses at the
@@ -197,7 +231,10 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         result.Error!.Code.Should().Be(ErrorCodes.Forbidden);
     }
 
-    private AddTenantDomainCommandHandler BuildAddTenantDomainHandler(ICurrentUser caller, Tenant tenant)
+    private AddTenantDomainCommandHandler BuildAddTenantDomainHandler(
+        ICurrentUser caller,
+        Tenant tenant
+    )
     {
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.GetByIdAsync(tenant.Id, Arg.Any<CancellationToken>()).Returns(tenant);
@@ -210,7 +247,8 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             Substitute.For<IFeatureChecker>(),
             caller,
             _l,
-            Options.Create(new TenancySettings()));
+            Options.Create(new TenancySettings())
+        );
     }
 
     // ── RemoveRoleFromAdminCommandHandler ────────────────────────────────────────
@@ -224,7 +262,13 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     {
         var adminId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
-        var target = new Admin { Id = adminId, Username = "target", Email = "target@example.test", TenantId = TenantA };
+        var target = new Admin
+        {
+            Id = adminId,
+            Username = "target",
+            Email = "target@example.test",
+            TenantId = TenantA,
+        };
         var caller = FakeCurrentUser.Authenticated();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
@@ -232,7 +276,8 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
 
         var result = await handler.Handle(
             new RemoveRoleFromAdminCommand(adminId.ToString(), roleId.ToString(), null),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
@@ -246,14 +291,25 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     {
         var adminId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
-        var target = new Admin { Id = adminId, Username = "target", Email = "target@example.test", TenantId = TenantA };
+        var target = new Admin
+        {
+            Id = adminId,
+            Username = "target",
+            Email = "target@example.test",
+            TenantId = TenantA,
+        };
         var caller = FakeCurrentUser.SystemProtectedAdmin();
 
-        var handler = BuildRemoveRoleFromAdminHandler(caller, target, Substitute.For<IIdentityUnitOfWork>());
+        var handler = BuildRemoveRoleFromAdminHandler(
+            caller,
+            target,
+            Substitute.For<IIdentityUnitOfWork>()
+        );
 
         var result = await handler.Handle(
             new RemoveRoleFromAdminCommand(adminId.ToString(), roleId.ToString(), null),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Past the ownership gate the target admin genuinely has no matching role assignment
         // (AdminRoles defaults empty), so the handler refuses at the NEXT gate instead -- a
@@ -278,13 +334,19 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var caller = FakeCurrentUser.Authenticated().WithId(Guid.NewGuid()).ForTenant(TenantA);
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
 
         var handler = BuildRemoveRoleFromAdminHandler(caller, target, unitOfWork, dataScope);
         var result = await handler.Handle(
-            new RemoveRoleFromAdminCommand(adminId.ToString(), roleId.ToString(), tenantB.ToString()),
-            CancellationToken.None);
+            new RemoveRoleFromAdminCommand(
+                adminId.ToString(),
+                roleId.ToString(),
+                tenantB.ToString()
+            ),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Message.Should().Be("roleAssignment not found");
@@ -295,7 +357,8 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         ICurrentUser caller,
         Admin target,
         IIdentityUnitOfWork unitOfWork,
-        IDataScopeService? dataScopeService = null)
+        IDataScopeService? dataScopeService = null
+    )
     {
         var adminRepository = Substitute.For<IAdminRepository>();
         adminRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
@@ -309,7 +372,8 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             unitOfWork,
             Substitute.For<IRoleAuditService>(),
             Substitute.For<IAdminPermissionCache>(),
-            _l);
+            _l
+        );
     }
 
     // ── TransferProtectionCommandHandler ─────────────────────────────────────────
@@ -320,33 +384,57 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     public async Task TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
         var toAdminId = Guid.NewGuid();
-        var toAdmin = new Admin { Id = toAdminId, Username = "target", Email = "target@example.test", TenantId = TenantA };
+        var toAdmin = new Admin
+        {
+            Id = toAdminId,
+            Username = "target",
+            Email = "target@example.test",
+            TenantId = TenantA,
+        };
         var caller = FakeCurrentUser.Authenticated();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
         var handler = BuildTransferProtectionHandler(caller, toAdmin, unitOfWork);
 
         var result = await handler.Handle(
-            new TransferProtectionCommand(toAdminId.ToString()), CancellationToken.None);
+            new TransferProtectionCommand(toAdminId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
         result.Error!.Message.Should().Be("admin not found");
-        await unitOfWork.DidNotReceive().ExecuteInTransactionAsync(
-            Arg.Any<Func<CancellationToken, Task<Result>>>(), Arg.Any<CancellationToken>());
+        await unitOfWork
+            .DidNotReceive()
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task TransferProtection_ShouldReachPastTheGate_WhenCallerIsSystemProtected()
     {
         var toAdminId = Guid.NewGuid();
-        var toAdmin = new Admin { Id = toAdminId, Username = "target", Email = "target@example.test", TenantId = TenantA };
+        var toAdmin = new Admin
+        {
+            Id = toAdminId,
+            Username = "target",
+            Email = "target@example.test",
+            TenantId = TenantA,
+        };
         var caller = FakeCurrentUser.SystemProtectedAdmin();
 
-        var handler = BuildTransferProtectionHandler(caller, toAdmin, Substitute.For<IIdentityUnitOfWork>());
+        var handler = BuildTransferProtectionHandler(
+            caller,
+            toAdmin,
+            Substitute.For<IIdentityUnitOfWork>()
+        );
 
         var result = await handler.Handle(
-            new TransferProtectionCommand(toAdminId.ToString()), CancellationToken.None);
+            new TransferProtectionCommand(toAdminId.ToString()),
+            CancellationToken.None
+        );
 
         // Past the ownership gate the handler looks for the tenant's currently-protected admin.
         // The repository substitute is left unconfigured for GetProtectedAdminAsync (returns
@@ -358,10 +446,15 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     }
 
     private TransferProtectionCommandHandler BuildTransferProtectionHandler(
-        ICurrentUser caller, Admin toAdmin, IIdentityUnitOfWork unitOfWork)
+        ICurrentUser caller,
+        Admin toAdmin,
+        IIdentityUnitOfWork unitOfWork
+    )
     {
         var adminRepository = Substitute.For<IAdminRepository>();
-        adminRepository.GetByIdIgnoreFiltersAsync(toAdmin.Id, Arg.Any<CancellationToken>()).Returns(toAdmin);
+        adminRepository
+            .GetByIdIgnoreFiltersAsync(toAdmin.Id, Arg.Any<CancellationToken>())
+            .Returns(toAdmin);
 
         return new TransferProtectionCommandHandler(
             adminRepository,
@@ -371,7 +464,8 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             unitOfWork,
             caller,
             Substitute.For<IAdminPermissionCache>(),
-            _l);
+            _l
+        );
     }
 
     // ── GetTenantDomainsQueryHandler ─────────────────────────────────────────────
@@ -391,14 +485,24 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var caller = FakeCurrentUser.Authenticated();
 
         var handler = new GetTenantDomainsQueryHandler(
-            domainRepo, _enc, _l, caller, Options.Create(new TenancySettings()));
+            domainRepo,
+            _enc,
+            _l,
+            caller,
+            Options.Create(new TenancySettings())
+        );
 
-        var result = await handler.Handle(new GetTenantDomainsQuery(tenantId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetTenantDomainsQuery(tenantId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
         result.Error!.Code.Should().Be(ErrorCodes.NotFound);
-        await domainRepo.DidNotReceive().GetByTenantIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await domainRepo
+            .DidNotReceive()
+            .GetByTenantIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -406,14 +510,23 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     {
         var tenantId = Guid.NewGuid();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo.GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
+        domainRepo
+            .GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<TenantDomain>());
         var caller = FakeCurrentUser.SystemProtectedAdmin();
 
         var handler = new GetTenantDomainsQueryHandler(
-            domainRepo, _enc, _l, caller, Options.Create(new TenancySettings()));
+            domainRepo,
+            _enc,
+            _l,
+            caller,
+            Options.Create(new TenancySettings())
+        );
 
-        var result = await handler.Handle(new GetTenantDomainsQuery(tenantId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetTenantDomainsQuery(tenantId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         await domainRepo.Received(1).GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>());

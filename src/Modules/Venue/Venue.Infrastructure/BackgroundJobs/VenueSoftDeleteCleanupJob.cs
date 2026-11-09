@@ -1,7 +1,7 @@
 using Core.Infrastructure.BackgroundJobs;
-using Venue.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Venue.Infrastructure.Persistence;
 
 namespace Venue.Infrastructure.BackgroundJobs;
 
@@ -15,10 +15,9 @@ public class VenueSoftDeleteCleanupJob : SoftDeleteCleanupJob<VenueDbContext>
     public VenueSoftDeleteCleanupJob(
         VenueDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<VenueSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<VenueSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "venue-soft-delete-cleanup";
 }

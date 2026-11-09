@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Compliance.Application.DTOs;
 using Compliance.Domain.Enums;
-using AstraFlow.Mediator;
 using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Consent;

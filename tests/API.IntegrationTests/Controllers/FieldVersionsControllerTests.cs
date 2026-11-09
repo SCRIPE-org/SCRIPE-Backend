@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Security.Claims;
 using API.Controllers;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -9,7 +10,6 @@ using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.FieldVersions;
 using CustomFields.Infrastructure.Providers;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -40,7 +40,8 @@ namespace API.IntegrationTests.Controllers;
 /// </summary>
 public sealed class FieldVersionsControllerTests
 {
-    private const string EncryptedFieldId = PrefixIdCodec.Prefix + "6f9619ff-8b86-d011-b42d-00cf4fc964ff";
+    private const string EncryptedFieldId =
+        PrefixIdCodec.Prefix + "6f9619ff-8b86-d011-b42d-00cf4fc964ff";
 
     private readonly ISender _mediator = Substitute.For<ISender>();
     private readonly PrefixIdCodec _codec = new();
@@ -65,16 +66,23 @@ public sealed class FieldVersionsControllerTests
 
         // Verbatim, still encrypted: the handler decrypts for itself, and pre-decrypting here would
         // mean two places deciding what a valid id is.
-        await _mediator.Received(1).Send(
-            Arg.Is<CreateFieldVersionDraftCommand>(c => c.FieldId == EncryptedFieldId),
-            Arg.Any<CancellationToken>());
+        await _mediator
+            .Received(1)
+            .Send(
+                Arg.Is<CreateFieldVersionDraftCommand>(c => c.FieldId == EncryptedFieldId),
+                Arg.Any<CancellationToken>()
+            );
 
-        var body = response.Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<FieldVersionDraftResponse>().Subject;
+        var body = response
+            .Should()
+            .BeOfType<OkObjectResult>()
+            .Which.Value.Should()
+            .BeOfType<FieldVersionDraftResponse>()
+            .Subject;
 
         body.DraftVersionId.Should().Be(PrefixIdCodec.Prefix + draftId);
-        body.DraftVersionId.Should().NotBe(draftId.ToString("D"),
-            "a raw primary key must never reach the wire");
+        body.DraftVersionId.Should()
+            .NotBe(draftId.ToString("D"), "a raw primary key must never reach the wire");
         body.VersionNumber.Should().Be(7);
         body.OptionsCopied.Should().Be(3);
 
@@ -91,17 +99,25 @@ public sealed class FieldVersionsControllerTests
         var deprecatedId = Guid.NewGuid();
         _mediator
             .Send(Arg.Any<PublishFieldVersionCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(
-                new PublishFieldVersionResult(publishedId, 8, deprecatedId, 4)));
+            .Returns(
+                Result.Success(new PublishFieldVersionResult(publishedId, 8, deprecatedId, 4))
+            );
 
         var response = await _controller.PublishFieldVersion(EncryptedFieldId);
 
-        await _mediator.Received(1).Send(
-            Arg.Is<PublishFieldVersionCommand>(c => c.FieldId == EncryptedFieldId),
-            Arg.Any<CancellationToken>());
+        await _mediator
+            .Received(1)
+            .Send(
+                Arg.Is<PublishFieldVersionCommand>(c => c.FieldId == EncryptedFieldId),
+                Arg.Any<CancellationToken>()
+            );
 
-        var body = response.Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<PublishFieldVersionResponse>().Subject;
+        var body = response
+            .Should()
+            .BeOfType<OkObjectResult>()
+            .Which.Value.Should()
+            .BeOfType<PublishFieldVersionResponse>()
+            .Subject;
 
         body.PublishedVersionId.Should().Be(PrefixIdCodec.Prefix + publishedId);
         body.DeprecatedVersionId.Should().Be(PrefixIdCodec.Prefix + deprecatedId);
@@ -114,13 +130,16 @@ public sealed class FieldVersionsControllerTests
     {
         _mediator
             .Send(Arg.Any<PublishFieldVersionCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(
-                new PublishFieldVersionResult(Guid.NewGuid(), 1, null, 0)));
+            .Returns(Result.Success(new PublishFieldVersionResult(Guid.NewGuid(), 1, null, 0)));
 
         var response = await _controller.PublishFieldVersion(EncryptedFieldId);
 
-        var body = response.Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<PublishFieldVersionResponse>().Subject;
+        var body = response
+            .Should()
+            .BeOfType<OkObjectResult>()
+            .Which.Value.Should()
+            .BeOfType<PublishFieldVersionResponse>()
+            .Subject;
 
         // Not an encrypted Guid.Empty: that would look like a resolvable id for a version that never
         // existed, and a client would render a "deprecated v?" that is not there.
@@ -144,8 +163,12 @@ public sealed class FieldVersionsControllerTests
     {
         var response = await Invoke(route, id);
 
-        var body = response.Should().BeOfType<BadRequestObjectResult>()
-            .Which.Value.Should().BeOfType<ErrorResponse>().Subject;
+        var body = response
+            .Should()
+            .BeOfType<BadRequestObjectResult>()
+            .Which.Value.Should()
+            .BeOfType<ErrorResponse>()
+            .Subject;
 
         body.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
         body.ErrorCode.Should().Be(ErrorCodes.InvalidId);
@@ -162,8 +185,11 @@ public sealed class FieldVersionsControllerTests
     {
         _mediator
             .Send(Arg.Any<CreateFieldVersionDraftCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<FieldVersionDraftResult>(
-                Error.Forbidden(ErrorCodes.Forbidden, "Requires a Super Admin.")));
+            .Returns(
+                Result.Failure<FieldVersionDraftResult>(
+                    Error.Forbidden(ErrorCodes.Forbidden, "Requires a Super Admin.")
+                )
+            );
 
         var response = await _controller.CreateFieldVersionDraft(EncryptedFieldId);
 
@@ -175,8 +201,11 @@ public sealed class FieldVersionsControllerTests
     {
         _mediator
             .Send(Arg.Any<PublishFieldVersionCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<PublishFieldVersionResult>(
-                Error.Forbidden(ErrorCodes.Forbidden, "Requires a Super Admin.")));
+            .Returns(
+                Result.Failure<PublishFieldVersionResult>(
+                    Error.Forbidden(ErrorCodes.Forbidden, "Requires a Super Admin.")
+                )
+            );
 
         var response = await _controller.PublishFieldVersion(EncryptedFieldId);
 
@@ -190,8 +219,11 @@ public sealed class FieldVersionsControllerTests
         // race for the same version number and an admin editing "the draft" needs there to be one.
         _mediator
             .Send(Arg.Any<CreateFieldVersionDraftCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<FieldVersionDraftResult>(
-                Error.Conflict(ErrorCodes.HasDependentChildren, "A draft already exists.")));
+            .Returns(
+                Result.Failure<FieldVersionDraftResult>(
+                    Error.Conflict(ErrorCodes.HasDependentChildren, "A draft already exists.")
+                )
+            );
 
         var response = await _controller.CreateFieldVersionDraft(EncryptedFieldId);
 
@@ -203,8 +235,11 @@ public sealed class FieldVersionsControllerTests
     {
         _mediator
             .Send(Arg.Any<PublishFieldVersionCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<PublishFieldVersionResult>(
-                Error.NotFound(ErrorCodes.NotFound, "There is no draft version to publish.")));
+            .Returns(
+                Result.Failure<PublishFieldVersionResult>(
+                    Error.NotFound(ErrorCodes.NotFound, "There is no draft version to publish.")
+                )
+            );
 
         var response = await _controller.PublishFieldVersion(EncryptedFieldId);
 
@@ -223,10 +258,14 @@ public sealed class FieldVersionsControllerTests
     {
         _mediator
             .Send(Arg.Any<PublishFieldVersionCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<PublishFieldVersionResult>(
-                Error.Conflict(
-                    ErrorCodes.ValidationFailed,
-                    "The current version has 3 visibility rule(s) and the draft has none.")));
+            .Returns(
+                Result.Failure<PublishFieldVersionResult>(
+                    Error.Conflict(
+                        ErrorCodes.ValidationFailed,
+                        "The current version has 3 visibility rule(s) and the draft has none."
+                    )
+                )
+            );
 
         var response = await _controller.PublishFieldVersion(EncryptedFieldId);
 
@@ -238,15 +277,25 @@ public sealed class FieldVersionsControllerTests
     [Fact]
     public void BothActions_AreGatedOnExactlyOnePermission_AndItIsTheSameOne()
     {
-        var draft = ActionOf(Route.Draft).GetCustomAttributes<PermissionRequiredAttribute>().ToList();
-        var publish = ActionOf(Route.Publish).GetCustomAttributes<PermissionRequiredAttribute>().ToList();
+        var draft = ActionOf(Route.Draft)
+            .GetCustomAttributes<PermissionRequiredAttribute>()
+            .ToList();
+        var publish = ActionOf(Route.Publish)
+            .GetCustomAttributes<PermissionRequiredAttribute>()
+            .ToList();
 
-        draft.Should().ContainSingle("an ungated route on these commands is the defect being fixed");
+        draft
+            .Should()
+            .ContainSingle("an ungated route on these commands is the defect being fixed");
         publish.Should().ContainSingle();
 
         draft[0].Permission.Should().Be("custom-fields.publish");
-        publish[0].Permission.Should().Be(draft[0].Permission,
-            "drafting and publishing are two halves of one operation -- no role should hold one half");
+        publish[0]
+            .Permission.Should()
+            .Be(
+                draft[0].Permission,
+                "drafting and publishing are two halves of one operation -- no role should hold one half"
+            );
     }
 
     /// <summary>
@@ -259,11 +308,13 @@ public sealed class FieldVersionsControllerTests
     [Fact]
     public void TheGatedPermission_IsDeclaredPlatformOnly_InTheModuleCatalog()
     {
-        var declared = new CustomFieldsPermissionProvider().GetPermissions()
+        var declared = new CustomFieldsPermissionProvider()
+            .GetPermissions()
             .SingleOrDefault(p => $"{p.Resource}.{p.Action}" == GatedPermission);
 
-        declared.Should().NotBeNull(
-            $"{GatedPermission} must be declared, or no role can ever be granted it");
+        declared
+            .Should()
+            .NotBeNull($"{GatedPermission} must be declared, or no role can ever be granted it");
         declared!.PlatformOnly.Should().BeTrue();
         declared.RequiredModule.Should().Be("CustomFields");
     }
@@ -316,18 +367,23 @@ public sealed class FieldVersionsControllerTests
 
         type.GetCustomAttribute<ApiControllerAttribute>().Should().NotBeNull();
         type.GetCustomAttribute<BelongsToModuleAttribute>()!.ModuleName.Should().Be("CustomFields");
-        type.GetCustomAttribute<RouteAttribute>()!.Template
-            .Should().Be("api/v{version:apiVersion}/custom-fields/versions");
+        type.GetCustomAttribute<RouteAttribute>()!
+            .Template.Should()
+            .Be("api/v{version:apiVersion}/custom-fields/versions");
         type.GetCustomAttribute<EnableRateLimitingAttribute>()!.PolicyName.Should().Be("per-user");
 
         var authorization = type.GetCustomAttributes<AuthorizeAttribute>(inherit: false).ToList();
         authorization.Should().Contain(a => a.GetType() == typeof(AuthorizeAttribute));
         authorization.OfType<AdminOnlyAttribute>().Should().ContainSingle();
 
-        ActionOf(Route.Draft).GetCustomAttribute<HttpPostAttribute>()!.Template
-            .Should().Be("{customFieldId}/draft");
-        ActionOf(Route.Publish).GetCustomAttribute<HttpPostAttribute>()!.Template
-            .Should().Be("{customFieldId}/publish");
+        ActionOf(Route.Draft)
+            .GetCustomAttribute<HttpPostAttribute>()!
+            .Template.Should()
+            .Be("{customFieldId}/draft");
+        ActionOf(Route.Publish)
+            .GetCustomAttribute<HttpPostAttribute>()!
+            .Template.Should()
+            .Be("{customFieldId}/publish");
     }
 
     [Theory]
@@ -340,18 +396,22 @@ public sealed class FieldVersionsControllerTests
             .Select(a => a.StatusCode)
             .ToList();
 
-        declared.Should().Contain(new[]
-        {
-            StatusCodes.Status200OK,
-            // The controller's own refusal.
-            StatusCodes.Status400BadRequest,
-            // The handler's Super Admin gate.
-            StatusCodes.Status403Forbidden,
-            // Unknown field, or (for publish) no draft.
-            StatusCodes.Status404NotFound,
-            // Every one of the handlers' state refusals, including the rule-loss backstop.
-            StatusCodes.Status409Conflict,
-        });
+        declared
+            .Should()
+            .Contain(
+                new[]
+                {
+                    StatusCodes.Status200OK,
+                    // The controller's own refusal.
+                    StatusCodes.Status400BadRequest,
+                    // The handler's Super Admin gate.
+                    StatusCodes.Status403Forbidden,
+                    // Unknown field, or (for publish) no draft.
+                    StatusCodes.Status404NotFound,
+                    // Every one of the handlers' state refusals, including the rule-loss backstop.
+                    StatusCodes.Status409Conflict,
+                }
+            );
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -368,50 +428,73 @@ public sealed class FieldVersionsControllerTests
     /// gone, which is what makes the gate section fail on its removal instead of passing vacuously.
     /// </summary>
     private static string GatedPermission =>
-        ActionOf(Route.Draft).GetCustomAttributes<PermissionRequiredAttribute>().Single().Permission;
+        ActionOf(Route.Draft)
+            .GetCustomAttributes<PermissionRequiredAttribute>()
+            .Single()
+            .Permission;
 
     private static MethodInfo ActionOf(Route route) =>
-        typeof(FieldVersionsController).GetMethod(route switch
-        {
-            Route.Draft => nameof(FieldVersionsController.CreateFieldVersionDraft),
-            Route.Publish => nameof(FieldVersionsController.PublishFieldVersion),
-            _ => throw new ArgumentOutOfRangeException(nameof(route)),
-        })!;
+        typeof(FieldVersionsController).GetMethod(
+            route switch
+            {
+                Route.Draft => nameof(FieldVersionsController.CreateFieldVersionDraft),
+                Route.Publish => nameof(FieldVersionsController.PublishFieldVersion),
+                _ => throw new ArgumentOutOfRangeException(nameof(route)),
+            }
+        )!;
 
-    private Task<IActionResult> Invoke(Route route, string id) => route switch
-    {
-        Route.Draft => _controller.CreateFieldVersionDraft(id),
-        Route.Publish => _controller.PublishFieldVersion(id),
-        _ => throw new ArgumentOutOfRangeException(nameof(route)),
-    };
+    private Task<IActionResult> Invoke(Route route, string id) =>
+        route switch
+        {
+            Route.Draft => _controller.CreateFieldVersionDraft(id),
+            Route.Publish => _controller.PublishFieldVersion(id),
+            _ => throw new ArgumentOutOfRangeException(nameof(route)),
+        };
 
     private static void AssertError(IActionResult response, int expectedStatus, string expectedCode)
     {
         var result = response.Should().BeAssignableTo<ObjectResult>().Subject;
 
-        result.StatusCode.Should().Be(expectedStatus,
-            "a handler refusal must surface as itself, never as a 500");
+        result
+            .StatusCode.Should()
+            .Be(expectedStatus, "a handler refusal must surface as itself, never as a 500");
 
-        result.Value.Should().BeOfType<ErrorResponse>()
-            .Which.ErrorCode.Should().Be(expectedCode);
+        result.Value.Should().BeOfType<ErrorResponse>().Which.ErrorCode.Should().Be(expectedCode);
     }
 
-    private static IAdminPermissionCache BuildPermissionCache(Guid adminId, bool holdsGatedPermission)
+    private static IAdminPermissionCache BuildPermissionCache(
+        Guid adminId,
+        bool holdsGatedPermission
+    )
     {
         var cache = Substitute.For<IAdminPermissionCache>();
 
-        cache.GetPermissionsAsync(adminId).Returns(holdsGatedPermission
-            // Over-endowed short of the one thing that matters, so a refusal can only be the gate.
-            ? new HashSet<string> { GatedPermission, "custom-fields.view", "custom-fields.update" }
-            : new HashSet<string> { "custom-fields.view", "custom-fields.update" });
+        cache
+            .GetPermissionsAsync(adminId)
+            .Returns(
+                holdsGatedPermission
+                    // Over-endowed short of the one thing that matters, so a refusal can only be the gate.
+                    ? new HashSet<string>
+                    {
+                        GatedPermission,
+                        "custom-fields.view",
+                        "custom-fields.update",
+                    }
+                    : new HashSet<string> { "custom-fields.view", "custom-fields.update" }
+            );
 
-        cache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string> { GatedPermission });
+        cache
+            .GetPlatformOnlyPermissionCodesAsync()
+            .Returns(new HashSet<string> { GatedPermission });
 
         return cache;
     }
 
     private static AuthorizationHandlerContext BuildAuthorizationContext(
-        string permission, Guid adminId, Guid? tenantId)
+        string permission,
+        Guid adminId,
+        Guid? tenantId
+    )
     {
         var claims = new List<Claim>
         {

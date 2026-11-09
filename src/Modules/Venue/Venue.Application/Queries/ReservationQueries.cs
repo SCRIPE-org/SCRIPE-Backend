@@ -20,7 +20,9 @@ public sealed record GetReservationsQuery(
 /// <summary>
 /// Represents the GetReservationByIdQuery type.
 /// </summary>
-public sealed record GetReservationByIdQuery(string Id) : IQuery<Result<ReservationResponse>>, ICacheable
+public sealed record GetReservationByIdQuery(string Id)
+    : IQuery<Result<ReservationResponse>>,
+        ICacheable
 {
     public string CacheKey => $"Reservations:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
@@ -31,7 +33,8 @@ public sealed record GetReservationByIdQuery(string Id) : IQuery<Result<Reservat
 /// just-confirmed reservation and an expiring hold are always read from authoritative state.
 /// </summary>
 public sealed record GetReservationOperationalDetailQuery(string Id)
-    : IQuery<Result<ReservationOperationalDetailResponse>>, IRequireFeature
+    : IQuery<Result<ReservationOperationalDetailResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Venue.Enabled";
 }

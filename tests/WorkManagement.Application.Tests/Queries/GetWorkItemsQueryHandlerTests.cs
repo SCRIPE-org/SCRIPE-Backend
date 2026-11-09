@@ -28,16 +28,49 @@ public sealed class GetWorkItemsQueryHandlerTests
         var query = new GetWorkItemsQuery(Page: 1, PageSize: 20);
         var items = new List<Entity>
         {
-            new() { Id = Guid.NewGuid(), Title = "Prepare training plan", Status = WorkItemStatus.Todo, Priority = WorkItemPriority.Normal },
-            new() { Id = Guid.NewGuid(), Title = "Review U12 roster", Status = WorkItemStatus.Done, Priority = WorkItemPriority.High },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Title = "Prepare training plan",
+                Status = WorkItemStatus.Todo,
+                Priority = WorkItemPriority.Normal,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Title = "Review U12 roster",
+                Status = WorkItemStatus.Done,
+                Priority = WorkItemPriority.High,
+            },
         };
         var dtos = new List<WorkItemListResponse>
         {
-            new("enc-1", "Prepare training plan", WorkItemStatus.Todo, WorkItemPriority.Normal, null, null, null, true, DateTime.UtcNow),
-            new("enc-2", "Review U12 roster", WorkItemStatus.Done, WorkItemPriority.High, null, null, null, true, DateTime.UtcNow),
+            new(
+                "enc-1",
+                "Prepare training plan",
+                WorkItemStatus.Todo,
+                WorkItemPriority.Normal,
+                null,
+                null,
+                null,
+                true,
+                DateTime.UtcNow
+            ),
+            new(
+                "enc-2",
+                "Review U12 roster",
+                WorkItemStatus.Done,
+                WorkItemPriority.High,
+                null,
+                null,
+                null,
+                true,
+                DateTime.UtcNow
+            ),
         };
 
-        _repository.GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, items.Count));
         _mapper.Map<List<WorkItemListResponse>>(items).Returns(dtos);
 
@@ -59,7 +92,8 @@ public sealed class GetWorkItemsQueryHandlerTests
         var query = new GetWorkItemsQuery(Page: 1, PageSize: 20);
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<WorkItemListResponse>>(items).Returns(new List<WorkItemListResponse>());
 
@@ -82,17 +116,25 @@ public sealed class GetWorkItemsQueryHandlerTests
         // mocked IWorkItemRepository cannot exercise. What this handler IS responsible
         // for, and what this test asserts instead, is forwarding every query parameter
         // to the repository unmodified rather than dropping or mutating one.
-        var query = new GetWorkItemsQuery(Page: 2, PageSize: 10, Search: "training", OwnerEntityTypeKey: "party.person");
+        var query = new GetWorkItemsQuery(
+            Page: 2,
+            PageSize: 10,
+            Search: "training",
+            OwnerEntityTypeKey: "party.person"
+        );
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<WorkItemListResponse>>(items).Returns(new List<WorkItemListResponse>());
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _repository.Received(1).GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>());
+        await _repository
+            .Received(1)
+            .GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -101,7 +143,8 @@ public sealed class GetWorkItemsQueryHandlerTests
         var query = new GetWorkItemsQuery();
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
         _mapper.Map<List<WorkItemListResponse>>(items).Returns(new List<WorkItemListResponse>());
 

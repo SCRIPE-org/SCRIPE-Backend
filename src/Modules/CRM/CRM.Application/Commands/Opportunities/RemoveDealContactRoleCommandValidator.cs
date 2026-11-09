@@ -13,7 +13,8 @@ namespace CRM.Application.Commands.Opportunities;
 /// <summary>
 /// FluentValidation validator for <see cref="RemoveDealContactRoleCommand"/>.
 /// </summary>
-public sealed class RemoveDealContactRoleCommandValidator : AbstractValidator<RemoveDealContactRoleCommand>
+public sealed class RemoveDealContactRoleCommandValidator
+    : AbstractValidator<RemoveDealContactRoleCommand>
 {
     public RemoveDealContactRoleCommandValidator()
     {

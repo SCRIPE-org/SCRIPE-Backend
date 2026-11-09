@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -145,38 +145,44 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         }
 
         // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
-        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
-        {
-            // Check role quota inside transaction
-            if (tenantId.HasValue)
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
+            async (cancellationToken) =>
             {
-                var quotaResult = await _quotaService.CanCreateRoleAsync(tenantId.Value, cancellationToken);
-                if (quotaResult.IsFailure)
+                // Check role quota inside transaction
+                if (tenantId.HasValue)
                 {
-                    return Error.Validation(quotaResult.Error.Message);
+                    var quotaResult = await _quotaService.CanCreateRoleAsync(
+                        tenantId.Value,
+                        cancellationToken
+                    );
+                    if (quotaResult.IsFailure)
+                    {
+                        return Error.Validation(quotaResult.Error.Message);
+                    }
                 }
-            }
 
-            var role = new Identity.Domain.Entities.Role
-            {
-                Id = Guid.NewGuid(),
-                NameEn = request.NameEn,
-                NameAr = request.NameAr,
-                Code = code,
-                DescriptionEn = request.DescriptionEn,
-                DescriptionAr = request.DescriptionAr,
-                TenantId = tenantId,
-                Priority = request.Priority,
-                IsActive = true,
-                IsSystem = false,
-                CreatedAt = DateTime.UtcNow,
-            };
+                var role = new Identity.Domain.Entities.Role
+                {
+                    Id = Guid.NewGuid(),
+                    NameEn = request.NameEn,
+                    NameAr = request.NameAr,
+                    Code = code,
+                    DescriptionEn = request.DescriptionEn,
+                    DescriptionAr = request.DescriptionAr,
+                    TenantId = tenantId,
+                    Priority = request.Priority,
+                    IsActive = true,
+                    IsSystem = false,
+                    CreatedAt = DateTime.UtcNow,
+                };
 
-            await _roleRepository.AddAsync(role, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _roleRepository.AddAsync(role, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return _idEncryption.Encrypt(role.Id);
-        }, ct);
+                return _idEncryption.Encrypt(role.Id);
+            },
+            ct
+        );
 
         if (txResult.IsFailure)
             return txResult;

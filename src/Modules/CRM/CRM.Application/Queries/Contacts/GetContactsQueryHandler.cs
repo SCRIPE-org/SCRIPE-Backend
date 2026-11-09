@@ -1,11 +1,11 @@
-using CRM.Application.Abstractions;
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.DTOs.Contacts;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
 
@@ -14,7 +14,8 @@ namespace CRM.Application.Queries.Contacts;
 /// <summary>
 /// Handles <see cref="GetContactsQuery"/> with tenant isolation and record visibility filtering.
 /// </summary>
-public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, Result<PagedResult<CrmContactDto>>>
+public sealed class GetContactsQueryHandler
+    : IRequestHandler<GetContactsQuery, Result<PagedResult<CrmContactDto>>>
 {
     private readonly ICrmContactPartyRefRepository _contactRepository;
     private readonly ICrmAccountPartyRefRepository _accountRepository;
@@ -29,7 +30,8 @@ public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, 
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService)
+        ICrmPartyReadService partyReadService
+    )
     {
         _contactRepository = contactRepository;
         _accountRepository = accountRepository;
@@ -39,18 +41,27 @@ public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, 
         _partyReadService = partyReadService;
     }
 
-    public async Task<Result<PagedResult<CrmContactDto>>> Handle(GetContactsQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<CrmContactDto>>> Handle(
+        GetContactsQuery request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         Guid? primaryAccountId = null;
@@ -66,13 +77,15 @@ public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, 
             callerUserId.Value,
             DateTime.UtcNow,
             null,
-            ct);
+            ct
+        );
 
         var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,
-            activeGrants);
+            activeGrants
+        );
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
@@ -83,7 +96,8 @@ public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, 
             visibilityPredicate,
             request.Search,
             primaryAccountId,
-            ct);
+            ct
+        );
 
         var dtos = new List<CrmContactDto>(items.Count);
         foreach (var contact in items)
@@ -95,17 +109,37 @@ public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, 
 
             try
             {
-                personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
-                var contactPoints = await _partyReadService.GetPartyContactPointsAsync(contact.PersonPartyId, ct);
-                email = contactPoints.FirstOrDefault(cp => cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase))?.Value;
-                phone = contactPoints.FirstOrDefault(cp => cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase))?.Value;
+                personSummary = await _partyReadService.GetPartySummaryAsync(
+                    contact.PersonPartyId,
+                    ct
+                );
+                var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
+                    contact.PersonPartyId,
+                    ct
+                );
+                email = contactPoints
+                    .FirstOrDefault(cp =>
+                        cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase)
+                    )
+                    ?.Value;
+                phone = contactPoints
+                    .FirstOrDefault(cp =>
+                        cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase)
+                    )
+                    ?.Value;
 
                 if (contact.PrimaryAccountId.HasValue)
                 {
-                    var acc = await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
+                    var acc = await _accountRepository.GetByIdAsync(
+                        contact.PrimaryAccountId.Value,
+                        ct
+                    );
                     if (acc != null)
                     {
-                        accountSummary = await _partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
+                        accountSummary = await _partyReadService.GetPartySummaryAsync(
+                            acc.PartyId,
+                            ct
+                        );
                     }
                 }
             }
@@ -114,13 +148,16 @@ public sealed class GetContactsQueryHandler : IRequestHandler<GetContactsQuery, 
                 // Graceful fallback
             }
 
-            dtos.Add(CrmContactDtoMapper.MapToDto(
-                contact,
-                _idEncryption,
-                personSummary,
-                accountSummary,
-                email,
-                phone));
+            dtos.Add(
+                CrmContactDtoMapper.MapToDto(
+                    contact,
+                    _idEncryption,
+                    personSummary,
+                    accountSummary,
+                    email,
+                    phone
+                )
+            );
         }
 
         return new PagedResult<CrmContactDto>(dtos, totalCount, page, pageSize);

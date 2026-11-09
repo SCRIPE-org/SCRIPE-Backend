@@ -11,15 +11,23 @@ public interface ITenantEncryptionKeyRepository : IRepository<CustomFieldTenantE
     /// <summary>
     /// Retrieves the active encryption key configuration for a specific tenant.
     /// </summary>
-    Task<CustomFieldTenantEncryptionKey?> GetByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
+    Task<CustomFieldTenantEncryptionKey?> GetByTenantIdAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves the active encryption key configuration by tenant code.
     /// </summary>
-    Task<CustomFieldTenantEncryptionKey?> GetByTenantCodeAsync(string tenantCode, CancellationToken ct = default);
+    Task<CustomFieldTenantEncryptionKey?> GetByTenantCodeAsync(
+        string tenantCode,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves all tenant keys requiring background rewrap or monitoring.
     /// </summary>
-    Task<IReadOnlyList<CustomFieldTenantEncryptionKey>> GetAllKeysAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CustomFieldTenantEncryptionKey>> GetAllKeysAsync(
+        CancellationToken ct = default
+    );
 }

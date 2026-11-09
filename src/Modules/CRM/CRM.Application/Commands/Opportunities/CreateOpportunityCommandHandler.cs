@@ -1,4 +1,3 @@
-using CRM.Application.Mapping;
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -7,6 +6,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -16,7 +16,8 @@ namespace CRM.Application.Commands.Opportunities;
 /// <summary>
 /// Handles <see cref="CreateOpportunityCommand"/> with idempotency, PD-1 party gate enforcement, and stage history recording.
 /// </summary>
-public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<CreateOpportunityCommand, Result<CrmOpportunityDto>>
+public sealed partial class CreateOpportunityCommandHandler
+    : IRequestHandler<CreateOpportunityCommand, Result<CrmOpportunityDto>>
 {
     private const string OperationKey = "crm.opportunities.create";
 
@@ -41,7 +42,8 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
@@ -55,23 +57,38 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<CrmOpportunityDto>> Handle(CreateOpportunityCommand request, CancellationToken ct)
+    public async Task<Result<CrmOpportunityDto>> Handle(
+        CreateOpportunityCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.opportunities.create"))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.opportunities.create")
+        )
         {
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.opportunities.create.");
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.opportunities.create."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
@@ -82,7 +99,10 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
         var idempotencyKey = request.IdempotencyKey.Trim();
         if (idempotencyKey.Length is < 8 or > 128)
         {
-            return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
+            return Error.Validation(
+                "CRM_IDEMPOTENCY_KEY_INVALID",
+                "Idempotency key must be between 8 and 128 characters."
+            );
         }
 
         var idempotencyKeyHash = CrmIdempotencyHelper.ComputeSha256(idempotencyKey);
@@ -92,16 +112,26 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
             tenantId.Value,
             OperationKey,
             idempotencyKeyHash,
-            ct);
+            ct
+        );
 
         if (existingReceipt != null)
         {
-            return await ReplayFromReceiptAsync(existingReceipt, payloadHash, tenantId.Value, callerUserId.Value, ct);
+            return await ReplayFromReceiptAsync(
+                existingReceipt,
+                payloadHash,
+                tenantId.Value,
+                callerUserId.Value,
+                ct
+            );
         }
 
         if (request.EstimatedAmount < 0m)
         {
-            return Error.Validation("CRM_VALIDATION_FAILED", "Estimated amount cannot be negative.");
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "Estimated amount cannot be negative."
+            );
         }
 
         var pipeline = await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
@@ -112,17 +142,25 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
 
         if (targetStageKey is "default.closed_won" or "default.closed_lost")
         {
-            return Error.Validation("CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT", "Closed Won and Closed Lost are terminal outcomes, not active stages.");
+            return Error.Validation(
+                "CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT",
+                "Closed Won and Closed Lost are terminal outcomes, not active stages."
+            );
         }
 
         var stage = hasExplicitTargetStage
             ? pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
-            : (pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
-               ?? pipeline.Stages.OrderBy(s => s.SortOrder).FirstOrDefault());
+            : (
+                pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
+                ?? pipeline.Stages.OrderBy(s => s.SortOrder).FirstOrDefault()
+            );
 
         if (stage == null)
         {
-            return Error.Validation("CRM_VALIDATION_FAILED", $"Stage '{targetStageKey}' not found in default pipeline.");
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                $"Stage '{targetStageKey}' not found in default pipeline."
+            );
         }
 
         Guid? partyId = null;
@@ -143,7 +181,11 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
             {
                 accountId = decryptedAcc.Value;
                 var accountRef = await _accountPartyRefRepository.GetByIdAsync(accountId.Value, ct);
-                if (accountRef != null && accountRef.TenantId == tenantId.Value && !partyId.HasValue)
+                if (
+                    accountRef != null
+                    && accountRef.TenantId == tenantId.Value
+                    && !partyId.HasValue
+                )
                 {
                     partyId = accountRef.PartyId;
                 }
@@ -152,12 +194,24 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
 
         // PD-1 Non-Bypassable Party Gate:
         var proposalStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == "default.proposal");
-        if (proposalStage != null && stage.SortOrder >= proposalStage.SortOrder && !partyId.HasValue)
+        if (
+            proposalStage != null
+            && stage.SortOrder >= proposalStage.SortOrder
+            && !partyId.HasValue
+        )
         {
-            return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment.");
+            return Error.Validation(
+                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
+            );
         }
 
-        var exitValidation = ValidateTraversedExitFields(request, pipeline, stage.SortOrder, partyId);
+        var exitValidation = ValidateTraversedExitFields(
+            request,
+            pipeline,
+            stage.SortOrder,
+            partyId
+        );
         if (exitValidation.IsFailure)
         {
             return exitValidation.Error;
@@ -217,7 +271,7 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
             Status = OpportunityStatus.Open,
             DirectCreateSource = request.DirectCreateSource?.Trim() ?? "ManualDirect",
             DirectCreateRationale = request.DirectCreateRationale?.Trim(),
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
         var history = new CrmOpportunityStageHistory
@@ -238,7 +292,7 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
             TransitionKind = OpportunityStageTransitionKind.Created,
             UsedStageOverride = false,
             ActorUserId = callerUserId.Value,
-            OccurredAtUtc = DateTime.UtcNow
+            OccurredAtUtc = DateTime.UtcNow,
         };
 
         await EnsureOpportunityPartyCorrelationAsync(tenantId.Value, opportunity.Id, partyId, ct);
@@ -246,8 +300,16 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
         await _opportunityRepository.AddAsync(opportunity, ct);
         _opportunityRepository.AddStageHistory(history);
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        var dto = CrmOpportunityDtoMapper.MapToDto(opportunity, restrictedFields, _idEncryption, isReplay: false);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        var dto = CrmOpportunityDtoMapper.MapToDto(
+            opportunity,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false
+        );
 
         var receipt = new CrmIdempotencyReceipt
         {
@@ -259,7 +321,7 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
             TargetEntityId = opportunity.Id,
             StatusCode = 201,
             ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
         };
 
         _idempotencyStore.AddReceipt(receipt);
@@ -271,8 +333,16 @@ public sealed partial class CreateOpportunityCommandHandler : IRequestHandler<Cr
             OperationKey,
             idempotencyKeyHash,
             payloadHash,
-            winningReceipt => ReplayFromReceiptAsync(winningReceipt, payloadHash, tenantId.Value, callerUserId.Value, ct),
-            ct);
+            winningReceipt =>
+                ReplayFromReceiptAsync(
+                    winningReceipt,
+                    payloadHash,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                ),
+            ct
+        );
 
         if (raceResult.HasValue)
         {

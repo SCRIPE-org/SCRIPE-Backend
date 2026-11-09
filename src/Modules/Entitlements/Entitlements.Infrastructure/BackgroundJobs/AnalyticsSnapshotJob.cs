@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
@@ -34,7 +33,8 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
 
     public AnalyticsSnapshotJob(
         IServiceProvider serviceProvider,
-        ILogger<AnalyticsSnapshotJob> logger)
+        ILogger<AnalyticsSnapshotJob> logger
+    )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -62,19 +62,27 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
         try
         {
             // ── 1. Get all distinct tenant IDs with active/recent subscriptions ──
-            var tenantIds = await db.TenantSubscriptions
-                .IgnoreQueryFilters()
+            var tenantIds = await db
+                .TenantSubscriptions.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(s => !s.IsDeleted)
                 .Select(s => s.TenantId)
                 .Distinct()
                 .ToListAsync(ct);
 
-            _logger.LogInformation("[{JobId}] Found {Count} tenants to process.", JobId, tenantIds.Count);
+            _logger.LogInformation(
+                "[{JobId}] Found {Count} tenants to process.",
+                JobId,
+                tenantIds.Count
+            );
 
             // ── 2. Batch fetch activity signals ──
             var activities = await activityResolver.GetActivityBatchAsync(
-                tenantIds, currentMonthStart, now, ct);
+                tenantIds,
+                currentMonthStart,
+                now,
+                ct
+            );
 
             // ── 3. Process each tenant ──
             var allSnapshots = new List<AnalyticsSnapshot>();
@@ -84,7 +92,15 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
                 try
                 {
                     var snapshot = await ComputeTenantSnapshotAsync(
-                        db, snapshotRepo, tenantId, currentMonthStart, previousMonthStart, now, activities, ct);
+                        db,
+                        snapshotRepo,
+                        tenantId,
+                        currentMonthStart,
+                        previousMonthStart,
+                        now,
+                        activities,
+                        ct
+                    );
 
                     allSnapshots.Add(snapshot);
                     tenantCount++;
@@ -92,14 +108,23 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
                 catch (Exception ex)
                 {
                     errorCount++;
-                    _logger.LogError(ex, "[{JobId}] Failed to compute snapshot for tenant {TenantId}.", JobId, tenantId);
+                    _logger.LogError(
+                        ex,
+                        "[{JobId}] Failed to compute snapshot for tenant {TenantId}.",
+                        JobId,
+                        tenantId
+                    );
                 }
             }
 
             // ── 4. Compute platform aggregate ──
             try
             {
-                var aggregate = ComputePlatformAggregate(allSnapshots, currentMonthStart, snapshotRepo);
+                var aggregate = ComputePlatformAggregate(
+                    allSnapshots,
+                    currentMonthStart,
+                    snapshotRepo
+                );
                 allSnapshots.Add(aggregate);
             }
             catch (Exception ex)
@@ -113,11 +138,18 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
 
             _logger.LogInformation(
                 "[{JobId}] Analytics snapshot job completed. Tenants={Count}, Errors={Errors}.",
-                JobId, tenantCount, errorCount);
+                JobId,
+                tenantCount,
+                errorCount
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[{JobId}] Analytics snapshot job failed with unhandled exception.", JobId);
+            _logger.LogError(
+                ex,
+                "[{JobId}] Analytics snapshot job failed with unhandled exception.",
+                JobId
+            );
         }
     }
 
@@ -129,73 +161,92 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
         DateTime previousMonthStart,
         DateTime now,
         Dictionary<Guid, TenantActivityInfo> activities,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Get previous month's snapshot for MRR start
         var prevSnapshot = await snapshotRepo.GetLatestForTenantAsync(tenantId, ct);
         var mrrStart = prevSnapshot?.MrrEnd ?? 0m;
 
         // Current tenant subscriptions
-        var subs = await db.TenantSubscriptions
-            .IgnoreQueryFilters()
+        var subs = await db
+            .TenantSubscriptions.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => !s.IsDeleted && s.TenantId == tenantId)
             .ToListAsync(ct);
 
         // Active subscriptions
         var activeSubs = subs.Where(s =>
-            s.Status == SubscriptionStatus.Active && s.StartDate <= now &&
-            (s.EndDate == null || s.EndDate > now)).ToList();
+                s.Status == SubscriptionStatus.Active
+                && s.StartDate <= now
+                && (s.EndDate == null || s.EndDate > now)
+            )
+            .ToList();
 
         // New subscriptions this month
-        var newSubs = subs.Where(s => s.CreatedAt >= currentMonthStart && s.CreatedAt < now).ToList();
+        var newSubs = subs.Where(s => s.CreatedAt >= currentMonthStart && s.CreatedAt < now)
+            .ToList();
 
         // Churned this month
         var churnedSubs = subs.Where(s =>
-            s.Status == SubscriptionStatus.Canceled &&
-            s.ModifiedAt >= currentMonthStart && s.ModifiedAt < now).ToList();
+                s.Status == SubscriptionStatus.Canceled
+                && s.ModifiedAt >= currentMonthStart
+                && s.ModifiedAt < now
+            )
+            .ToList();
 
         // Trial subs
         var trialSubs = activeSubs.Where(s => s.Status == SubscriptionStatus.Trialing).ToList();
 
         // Trial conversions (was trial, now active, converted this month)
         var trialConversions = subs.Count(s =>
-            s.Status == SubscriptionStatus.Active &&
-            s.TrialEndsAt.HasValue &&
-            s.TrialEndsAt.Value >= currentMonthStart &&
-            s.TrialEndsAt.Value < now);
+            s.Status == SubscriptionStatus.Active
+            && s.TrialEndsAt.HasValue
+            && s.TrialEndsAt.Value >= currentMonthStart
+            && s.TrialEndsAt.Value < now
+        );
 
-        decimal MonthlyMrr(Entitlements.Domain.Entities.TenantSubscription s) => s.Type switch
-        {
-            SubscriptionType.Yearly => Math.Round(s.TotalAmountUsd / 12m, 2),
-            SubscriptionType.Lifetime => 0m, // Lifetime subs don't contribute to MRR
-            SubscriptionType.Free => 0m,     // Free subs don't contribute to MRR
-            _ => s.TotalAmountUsd, // Monthly, Trial, AddOn
-        };
+        decimal MonthlyMrr(Entitlements.Domain.Entities.TenantSubscription s) =>
+            s.Type switch
+            {
+                SubscriptionType.Yearly => Math.Round(s.TotalAmountUsd / 12m, 2),
+                SubscriptionType.Lifetime => 0m, // Lifetime subs don't contribute to MRR
+                SubscriptionType.Free => 0m, // Free subs don't contribute to MRR
+                _ => s.TotalAmountUsd, // Monthly, Trial, AddOn
+            };
         var mrrEnd = activeSubs.Sum(MonthlyMrr);
 
         // MRR movements (simplified — would need change tracking for full precision)
-        var mrrNew = newSubs.Where(s => !subs.Any(old =>
-            old.Id != s.Id && old.TenantId == s.TenantId && old.EditionId != s.EditionId &&
-            old.Status == SubscriptionStatus.Canceled)).Sum(MonthlyMrr);
+        var mrrNew = newSubs
+            .Where(s =>
+                !subs.Any(old =>
+                    old.Id != s.Id
+                    && old.TenantId == s.TenantId
+                    && old.EditionId != s.EditionId
+                    && old.Status == SubscriptionStatus.Canceled
+                )
+            )
+            .Sum(MonthlyMrr);
 
         var mrrChurn = churnedSubs.Sum(MonthlyMrr);
 
         // Revenue from invoices
-        var totalRevenue = await db.Invoices
-            .IgnoreQueryFilters()
+        var totalRevenue = await db
+            .Invoices.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(i => !i.IsDeleted && i.TenantId == tenantId &&
-                i.PaidAt >= currentMonthStart && i.PaidAt < now &&
-                i.Status == InvoiceStatus.Paid)
+            .Where(i =>
+                !i.IsDeleted
+                && i.TenantId == tenantId
+                && i.PaidAt >= currentMonthStart
+                && i.PaidAt < now
+                && i.Status == InvoiceStatus.Paid
+            )
             .SumAsync(i => i.Total, ct);
 
         // Activity signals
         var activity = activities.GetValueOrDefault(tenantId, TenantActivityInfo.Empty);
 
-        var arpu = activeSubs.Count > 0
-            ? Math.Round(mrrEnd / activeSubs.Count, 2)
-            : 0m;
+        var arpu = activeSubs.Count > 0 ? Math.Round(mrrEnd / activeSubs.Count, 2) : 0m;
 
         return new AnalyticsSnapshot
         {
@@ -230,7 +281,8 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
     private AnalyticsSnapshot ComputePlatformAggregate(
         List<AnalyticsSnapshot> tenantSnapshots,
         DateTime currentMonthStart,
-        IAnalyticsSnapshotRepository snapshotRepo)
+        IAnalyticsSnapshotRepository snapshotRepo
+    )
     {
         return new AnalyticsSnapshot
         {
@@ -249,18 +301,24 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
             TrialSubscriptions = tenantSnapshots.Sum(s => s.TrialSubscriptions),
             TrialConversions = tenantSnapshots.Sum(s => s.TrialConversions),
             TotalRevenue = tenantSnapshots.Sum(s => s.TotalRevenue),
-            Arpu = tenantSnapshots.Count > 0
-                ? Math.Round(tenantSnapshots.Sum(s => s.MrrEnd) / Math.Max(1, tenantSnapshots.Sum(s => s.ActiveSubscriptions)), 2)
-                : 0m,
+            Arpu =
+                tenantSnapshots.Count > 0
+                    ? Math.Round(
+                        tenantSnapshots.Sum(s => s.MrrEnd)
+                            / Math.Max(1, tenantSnapshots.Sum(s => s.ActiveSubscriptions)),
+                        2
+                    )
+                    : 0m,
             Currency = "USD",
             AdminLoginCount = tenantSnapshots.Sum(s => s.AdminLoginCount),
             UserLoginCount = tenantSnapshots.Sum(s => s.UserLoginCount),
             ActiveUserCount = tenantSnapshots.Sum(s => s.ActiveUserCount),
             TotalUserCount = tenantSnapshots.Sum(s => s.TotalUserCount),
             ApiCallCount = tenantSnapshots.Sum(s => s.ApiCallCount),
-            HealthScore = tenantSnapshots.Count > 0
-                ? Math.Round(tenantSnapshots.Average(s => s.HealthScore), 2)
-                : 0m,
+            HealthScore =
+                tenantSnapshots.Count > 0
+                    ? Math.Round(tenantSnapshots.Average(s => s.HealthScore), 2)
+                    : 0m,
             PreviousHealthScore = 0m,
             AtRiskNotified = false,
         };

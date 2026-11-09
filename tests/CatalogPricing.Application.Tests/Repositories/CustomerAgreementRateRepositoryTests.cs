@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -47,8 +47,30 @@ public class CustomerAgreementRateRepositoryTests
         var partyB = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
 
-        await repo.AddAsync(new CustomerAgreementRate { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, PartyId = partyA, UnitPrice = 10m, CurrencyCode = "USD", EffectiveFromUtc = DateTime.UtcNow });
-        await repo.AddAsync(new CustomerAgreementRate { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, PartyId = partyB, UnitPrice = 20m, CurrencyCode = "USD", EffectiveFromUtc = DateTime.UtcNow });
+        await repo.AddAsync(
+            new CustomerAgreementRate
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                OfferingId = offeringId,
+                PartyId = partyA,
+                UnitPrice = 10m,
+                CurrencyCode = "USD",
+                EffectiveFromUtc = DateTime.UtcNow,
+            }
+        );
+        await repo.AddAsync(
+            new CustomerAgreementRate
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                OfferingId = offeringId,
+                PartyId = partyB,
+                UnitPrice = 20m,
+                CurrencyCode = "USD",
+                EffectiveFromUtc = DateTime.UtcNow,
+            }
+        );
         await context.SaveChangesAsync();
 
         var results = await repo.GetByPartyAndOfferingAsync(partyA, offeringId);

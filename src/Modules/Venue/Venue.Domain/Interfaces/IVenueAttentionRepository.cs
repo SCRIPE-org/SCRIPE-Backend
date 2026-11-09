@@ -36,14 +36,16 @@ public sealed record VenueAttentionSignalProjection(
     Guid? BlockId,
     DateTime? StartUtc,
     DateTime? EndUtc,
-    DateTime OccurredAtUtc);
+    DateTime OccurredAtUtc
+);
 
 /// <summary>
 /// Represents the VenueAttentionSignalPage type.
 /// </summary>
 public sealed record VenueAttentionSignalPage(
     IReadOnlyList<VenueAttentionSignalProjection> Items,
-    int TotalCount);
+    int TotalCount
+);
 
 /// <summary>
 /// RSB-only attention read projection. Its caller supplies resource-profile ids already allowed
@@ -57,5 +59,6 @@ public interface IVenueAttentionRepository
         DateTime asOfUtc,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

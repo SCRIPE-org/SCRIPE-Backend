@@ -1,23 +1,23 @@
 // FILE-EXCEPTION: file length
+using System.Diagnostics;
+using System.Linq;
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using Microsoft.Extensions.Options;
-using AstraFlow.Mapper;
 using Microsoft.Extensions.Logging;
-using System.Diagnostics;
+using Microsoft.Extensions.Options;
 using AdminEntity = Identity.Domain.Entities.Admin;
-using System.Linq;
-using Identity.Application.Services;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -41,7 +41,8 @@ namespace Identity.Application.Commands.Auth;
 ///     a workspace selection list for the user to choose from.
 ///     If only one exists, authenticates directly.
 /// </summary>
-public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand, Result<TokenResponse>>
+public sealed class AdminLoginCommandHandler
+    : IRequestHandler<AdminLoginCommand, Result<TokenResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -118,7 +119,8 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
             requestedTenantId = _idEncryption.TryDecrypt(request.TenantId);
-            if (requestedTenantId == Guid.Empty) requestedTenantId = null;
+            if (requestedTenantId == Guid.Empty)
+                requestedTenantId = null;
         }
 
         // ─── CASE A': Platform admin explicit selection ─────────────────────────────
@@ -129,17 +131,35 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         if (request.IsPlatformAdmin && !requestedTenantId.HasValue)
         {
             sw.Start();
-            var platformAdmin = await _adminRepository.GetByIdentifierForLoginAsync(request.Identifier, null, ct);
+            var platformAdmin = await _adminRepository.GetByIdentifierForLoginAsync(
+                request.Identifier,
+                null,
+                ct
+            );
             sw.Stop();
 
             if (platformAdmin == null)
             {
-                await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                    "Platform admin not found when explicitly selected", ct);
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+                await _auditService.LogLoginAttemptAsync(
+                    request.Identifier,
+                    false,
+                    true,
+                    "Platform admin not found when explicitly selected",
+                    ct
+                );
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    _l["auth.invalidCredentials"]
+                );
             }
 
-            return await AuthenticateSingleAdminAsync(platformAdmin, request, sw.ElapsedMilliseconds, totalSw, ct);
+            return await AuthenticateSingleAdminAsync(
+                platformAdmin,
+                request,
+                sw.ElapsedMilliseconds,
+                totalSw,
+                ct
+            );
         }
 
         // ─── CASE A: Tenant-scoped login (/login?_tenant=X or tenant subdomain) ───
@@ -147,17 +167,35 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         if (requestedTenantId.HasValue)
         {
             sw.Start();
-            var admin = await _adminRepository.GetByIdentifierForLoginAsync(request.Identifier, requestedTenantId, ct);
+            var admin = await _adminRepository.GetByIdentifierForLoginAsync(
+                request.Identifier,
+                requestedTenantId,
+                ct
+            );
             sw.Stop();
 
             if (admin == null)
             {
-                await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                    "User not found or does not belong to this domain", ct);
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+                await _auditService.LogLoginAttemptAsync(
+                    request.Identifier,
+                    false,
+                    true,
+                    "User not found or does not belong to this domain",
+                    ct
+                );
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    _l["auth.invalidCredentials"]
+                );
             }
 
-            return await AuthenticateSingleAdminAsync(admin, request, sw.ElapsedMilliseconds, totalSw, ct);
+            return await AuthenticateSingleAdminAsync(
+                admin,
+                request,
+                sw.ElapsedMilliseconds,
+                totalSw,
+                ct
+            );
         }
 
         // ─── CASE B: Platform login (no tenantId) ─────────────────────────────────
@@ -180,17 +218,35 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             // tenant domain (?_tenant=CODE) to log in with a username, or they
             // must use their email on the platform login page.
             sw.Start();
-            var platformAdmin = await _adminRepository.GetByIdentifierForLoginAsync(request.Identifier, null, ct);
+            var platformAdmin = await _adminRepository.GetByIdentifierForLoginAsync(
+                request.Identifier,
+                null,
+                ct
+            );
             sw.Stop();
 
             if (platformAdmin == null)
             {
-                await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                    "Platform admin not found by username — use email or log in via tenant domain", ct);
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+                await _auditService.LogLoginAttemptAsync(
+                    request.Identifier,
+                    false,
+                    true,
+                    "Platform admin not found by username — use email or log in via tenant domain",
+                    ct
+                );
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    _l["auth.invalidCredentials"]
+                );
             }
 
-            return await AuthenticateSingleAdminAsync(platformAdmin, request, sw.ElapsedMilliseconds, totalSw, ct);
+            return await AuthenticateSingleAdminAsync(
+                platformAdmin,
+                request,
+                sw.ElapsedMilliseconds,
+                totalSw,
+                ct
+            );
         }
 
         // ── CASE B-EMAIL: Cross-tenant discovery ─────────────────────────────────
@@ -201,13 +257,21 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         // CRITICAL: Use the tracked version (no AsNoTracking) so that mutations below
         // (FailedLoginAttempts++, LockoutEnd) are persisted by SaveChangesAsync.
         // FindByEmailAcrossTenantsAsync uses AsNoTracking (read-only use only).
-        var allAdmins = await _adminRepository.GetAllByEmailForLoginDiscoveryAsync(request.Identifier, ct);
+        var allAdmins = await _adminRepository.GetAllByEmailForLoginDiscoveryAsync(
+            request.Identifier,
+            ct
+        );
         sw.Stop();
 
         if (allAdmins.Count == 0)
         {
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                "No admin found for this email", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "No admin found for this email",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
@@ -220,7 +284,8 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         // Failed attempts incremented only on wrong-password workspaces.
         // We always save lockout/attempt updates to prevent probing.
 
-        var workspaceResults = new List<(AdminEntity Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
+        var workspaceResults =
+            new List<(AdminEntity Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
         var anyChanges = false;
         var freshlyLockedOut = new List<AdminEntity>();
 
@@ -229,7 +294,9 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             // ── Lockout check ────────────────────────────────────────────────────
             if (candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow)
             {
-                workspaceResults.Add((candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd));
+                workspaceResults.Add(
+                    (candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd)
+                );
                 continue;
             }
 
@@ -249,16 +316,24 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
                 // a future value here is always a FRESH lockout — never a repeat of one already
                 // in effect. Compared explicitly anyway so the alert trigger stays correct if
                 // that guard is ever restructured.
-                var wasLockedBefore = candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
-                candidate.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
-                var isLockedAfter = candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
+                var wasLockedBefore =
+                    candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
+                candidate.RecordFailedAttempt(
+                    _securityOptions.MaxFailedAttempts,
+                    _securityOptions.LockoutMinutes
+                );
+                var isLockedAfter =
+                    candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
                 if (isLockedAfter)
                 {
                     await _auditService.LogSecurityEventAsync(
                         AuditEventTypes.AccountLocked,
                         $"Admin '{request.Identifier}' locked after {candidate.FailedLoginAttempts} failed attempts (tenant: {candidate.TenantId?.ToString() ?? "platform"})",
-                        ct);
-                    workspaceResults.Add((candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd));
+                        ct
+                    );
+                    workspaceResults.Add(
+                        (candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd)
+                    );
 
                     if (!wasLockedBefore)
                     {
@@ -294,8 +369,13 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         var allLocked2 = workspaceResults.All(r => r.IsLocked);
         if (allLocked2 && passwordVerifiedAdmins.Count == 0)
         {
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                "All matching accounts are locked", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "All matching accounts are locked",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
         }
 
@@ -307,68 +387,96 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             // a single unactivated account, trigger the auto-resend activation flow.
             if (allAdmins.Count == 1 && !allAdmins[0].IsAccountActivated)
             {
-                return await AuthenticateSingleAdminAsync(allAdmins[0], request, sw.ElapsedMilliseconds, totalSw, ct);
+                return await AuthenticateSingleAdminAsync(
+                    allAdmins[0],
+                    request,
+                    sw.ElapsedMilliseconds,
+                    totalSw,
+                    ct
+                );
             }
 
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, false,
-                "Invalid credentials - no password verified for any workspace", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                false,
+                "Invalid credentials - no password verified for any workspace",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // ── Single password-verified workspace → authenticate directly ───────────
-        if (passwordVerifiedAdmins.Count == 1 && workspaceResults.All(r => r.PwdVerified || r.IsLocked))
+        if (
+            passwordVerifiedAdmins.Count == 1
+            && workspaceResults.All(r => r.PwdVerified || r.IsLocked)
+        )
         {
             // All workspaces either match or are locked — if only 1 matches, go straight in
             var onlyMatch = workspaceResults.Where(r => r.PwdVerified).Select(r => r.Admin).First();
             // But only auto-login if there's only 1 workspace total, otherwise show picker
             if (workspaceResults.Count == 1)
             {
-                return await AuthenticateSingleAdminAsync(onlyMatch, request, sw.ElapsedMilliseconds, totalSw, ct);
+                return await AuthenticateSingleAdminAsync(
+                    onlyMatch,
+                    request,
+                    sw.ElapsedMilliseconds,
+                    totalSw,
+                    ct
+                );
             }
         }
 
         // ── Build workspace list for picker (all workspaces, mixed states) ───────
-        var workspaces = workspaceResults.Select(r =>
-        {
-            var a = r.Admin;
-            var isDisabled = false;
-            string? disabledReason = null;
-
-            // Suspended/cancelled tenant takes priority over other states
-            if (a.Tenant?.IsSuspended == true)
+        var workspaces = workspaceResults
+            .Select(r =>
             {
-                isDisabled = true;
-                disabledReason = _l["auth.tenantSuspended"];
-            }
-            // GAP-M5: Also disable workspaces for administratively deactivated tenants
-            else if (a.TenantId.HasValue && a.Tenant?.IsActive == false)
-            {
-                isDisabled = true;
-                disabledReason = _l["auth.tenantDeactivated"];
-            }
-            else if (!a.IsActive)
-            {
-                isDisabled = true;
-                disabledReason = _l["auth.accountDeactivated"];
-            }
+                var a = r.Admin;
+                var isDisabled = false;
+                string? disabledReason = null;
 
-            return new WorkspaceChoiceDto(
-                TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
-                TenantCode: a.Tenant?.Code ?? "",
-                TenantName: a.Tenant?.Name ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
-                LogoUrl: a.Tenant?.Settings?.LogoUrl,
-                IsPlatformAdmin: a.TenantId == null,
-                IsActivated: a.IsAccountActivated,
-                IsDisabled: isDisabled,
-                DisabledReason: disabledReason,
-                IsPasswordVerified: r.PwdVerified,
-                IsLocked: r.IsLocked,
-                LockedUntil: r.LockedUntil
-            );
-        }).ToList();
+                // Suspended/cancelled tenant takes priority over other states
+                if (a.Tenant?.IsSuspended == true)
+                {
+                    isDisabled = true;
+                    disabledReason = _l["auth.tenantSuspended"];
+                }
+                // GAP-M5: Also disable workspaces for administratively deactivated tenants
+                else if (a.TenantId.HasValue && a.Tenant?.IsActive == false)
+                {
+                    isDisabled = true;
+                    disabledReason = _l["auth.tenantDeactivated"];
+                }
+                else if (!a.IsActive)
+                {
+                    isDisabled = true;
+                    disabledReason = _l["auth.accountDeactivated"];
+                }
 
-        _ = _auditService.LogLoginAttemptAsync(request.Identifier, false, false,
-            $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified", ct);
+                return new WorkspaceChoiceDto(
+                    TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
+                    TenantCode: a.Tenant?.Code ?? "",
+                    TenantName: a.Tenant?.Name
+                        ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
+                    LogoUrl: a.Tenant?.Settings?.LogoUrl,
+                    IsPlatformAdmin: a.TenantId == null,
+                    IsActivated: a.IsAccountActivated,
+                    IsDisabled: isDisabled,
+                    DisabledReason: disabledReason,
+                    IsPasswordVerified: r.PwdVerified,
+                    IsLocked: r.IsLocked,
+                    LockedUntil: r.LockedUntil
+                );
+            })
+            .ToList();
+
+        _ = _auditService.LogLoginAttemptAsync(
+            request.Identifier,
+            false,
+            false,
+            $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified",
+            ct
+        );
 
         return new TokenResponse(
             AccessToken: null!,
@@ -379,7 +487,6 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         );
     }
 
-
     // ─────────────────────────────────────────────────────────────────────────
     // Shared authentication core — used by all 3 login paths.
     // Performs all security checks and issues JWT tokens.
@@ -389,7 +496,8 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         AdminLoginCommand request,
         long dbQueryMs,
         Stopwatch totalSw,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var sw = new Stopwatch();
 
@@ -403,8 +511,13 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
             var message = string.IsNullOrEmpty(reason) ? _l[locKey] : $"{_l[locKey]} — {reason}";
 
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                $"Tenant is {admin.Tenant.SuspensionType}: {reason}", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                $"Tenant is {admin.Tenant.SuspensionType}: {reason}",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
         }
 
@@ -412,28 +525,50 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         // This is distinct from IsSuspended (payment-driven) — IsActive is a manual admin toggle.
         if (admin.TenantId.HasValue && admin.Tenant != null && !admin.Tenant.IsActive)
         {
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                "Tenant is deactivated (IsActive = false)", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "Tenant is deactivated (IsActive = false)",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
         }
 
         if (!admin.IsActive)
         {
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true, "Account deactivated", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "Account deactivated",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         if (!admin.IsAccountActivated)
         {
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true, "Account not yet activated - triggering setup resend check", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "Account not yet activated - triggering setup resend check",
+                ct
+            );
             var resendResult = await _accountSetupService.ResendSetupEmailAsync(admin, ct);
             return Error.Unauthorized(ErrorCodes.AccountNotActivated, resendResult.Message);
         }
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                $"Account locked until {admin.LockoutEnd:g}", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                $"Account locked until {admin.LockoutEnd:g}",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
         }
 
@@ -450,18 +585,27 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             // (the check above returns early otherwise), so wasLockedBefore is always false
             // in practice — kept explicit rather than assumed.
             var wasLockedBefore = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
-            admin.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
+            admin.RecordFailedAttempt(
+                _securityOptions.MaxFailedAttempts,
+                _securityOptions.LockoutMinutes
+            );
             var wasLocked = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
             if (wasLocked)
             {
                 await _auditService.LogSecurityEventAsync(
                     AuditEventTypes.AccountLocked,
                     $"Admin '{request.Identifier}' locked after {admin.FailedLoginAttempts} failed attempts",
-                    ct);
+                    ct
+                );
             }
             await _unitOfWork.SaveChangesAsync(ct);
-            await _auditService.LogLoginAttemptAsync(request.Identifier, false, true,
-                wasLocked ? "Account locked" : "Invalid password", ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                wasLocked ? "Account locked" : "Invalid password",
+                ct
+            );
 
             if (wasLocked && !wasLockedBefore)
             {
@@ -477,7 +621,10 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         if (admin.TenantId.HasValue)
         {
             var isExpired = await _tenantPasswordValidator.IsPasswordExpiredAsync(
-                admin.PasswordLastChanged, admin.TenantId, ct);
+                admin.PasswordLastChanged,
+                admin.TenantId,
+                ct
+            );
             if (isExpired && !admin.MustChangePassword)
             {
                 // Mark expired so downstream consumers see it — no need for a separate code path;
@@ -487,7 +634,8 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
                 await _auditService.LogSecurityEventAsync(
                     AuditEventTypes.PasswordChanged,
                     $"Password expired for admin '{request.Identifier}' — forcing change",
-                    ct);
+                    ct
+                );
             }
         }
 
@@ -537,7 +685,9 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             AdminId = admin.Id,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = request.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24),
+            ExpiresAt = request.StaySignedIn
+                ? DateTime.UtcNow.AddDays(7)
+                : DateTime.UtcNow.AddHours(24),
             StaySignedIn = request.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
@@ -552,10 +702,17 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
 
         // Fire-and-forget: don't block login response for audit write.
         // Use a continuation to capture any exceptions rather than silently discarding them.
-        _ = _auditService.LogLoginAttemptAsync(request.Identifier, true, true, null, CancellationToken.None)
-            .ContinueWith(t => _logger.LogWarning(t.Exception,
-                "Audit log failed for login: {Identifier}", request.Identifier),
-                TaskContinuationOptions.OnlyOnFaulted);
+        _ = _auditService
+            .LogLoginAttemptAsync(request.Identifier, true, true, null, CancellationToken.None)
+            .ContinueWith(
+                t =>
+                    _logger.LogWarning(
+                        t.Exception,
+                        "Audit log failed for login: {Identifier}",
+                        request.Identifier
+                    ),
+                TaskContinuationOptions.OnlyOnFaulted
+            );
 
         // Enrich login response with subscription status for tenant admins
         string? subscriptionStatus = null;
@@ -564,7 +721,10 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
 
         if (admin.TenantId.HasValue)
         {
-            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(admin.TenantId.Value, ct);
+            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                admin.TenantId.Value,
+                ct
+            );
             if (subInfo != null)
             {
                 subscriptionStatus = subInfo.Status;
@@ -573,7 +733,9 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+            adminWithRoles
+        );
 
         // ── Compute default post-login redirect path ───────────────────────────
         // Super admins and platform admins (no TenantId) always go to the main dashboard.
@@ -589,24 +751,41 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
 
             if (adminTypeWorkspaces.Count > 0)
             {
-                var adminPermissions = tokenData.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var adminPermissions = tokenData.Permissions.ToHashSet(
+                    StringComparer.OrdinalIgnoreCase
+                );
                 var roleIds = adminWithRoles.AdminRoles.Select(r => r.RoleId).ToList();
-                var roleMenuItems = roleIds.Count > 0
-                    ? await _roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct)
-                    : [];
-                var explicitlyVisible = roleMenuItems.Where(rm => rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
-                var explicitlyHidden = roleMenuItems.Where(rm => !rm.IsVisible).Select(rm => rm.MenuItemId).ToHashSet();
+                var roleMenuItems =
+                    roleIds.Count > 0
+                        ? await _roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct)
+                        : [];
+                var explicitlyVisible = roleMenuItems
+                    .Where(rm => rm.IsVisible)
+                    .Select(rm => rm.MenuItemId)
+                    .ToHashSet();
+                var explicitlyHidden = roleMenuItems
+                    .Where(rm => !rm.IsVisible)
+                    .Select(rm => rm.MenuItemId)
+                    .ToHashSet();
                 explicitlyHidden.ExceptWith(explicitlyVisible);
 
                 var allMenuItems = await _menuItemRepository.GetAllActiveAsync(ct);
                 var hasAdminWorkspaceAccess = adminTypeWorkspaces.Any(ws =>
                 {
-                    var wsItems = allMenuItems.Where(m => m.WorkspaceId == ws.Id || m.WorkspaceId is null);
+                    var wsItems = allMenuItems.Where(m =>
+                        m.WorkspaceId == ws.Id || m.WorkspaceId is null
+                    );
                     return wsItems.Any(m =>
                     {
-                        if (explicitlyHidden.Contains(m.Id)) return false;
-                        if (explicitlyVisible.Contains(m.Id)) return true;
-                        if (!string.IsNullOrEmpty(m.Resource) && !adminPermissions.Contains($"{m.Resource}.view")) return false;
+                        if (explicitlyHidden.Contains(m.Id))
+                            return false;
+                        if (explicitlyVisible.Contains(m.Id))
+                            return true;
+                        if (
+                            !string.IsNullOrEmpty(m.Resource)
+                            && !adminPermissions.Contains($"{m.Resource}.view")
+                        )
+                            return false;
                         return true;
                     });
                 });
@@ -621,7 +800,12 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
         {
             _logger.LogWarning(
                 "Admin login took abnormally long: {TotalMs}ms (DB: {DbMs}ms, Pwd: {PwdMs}ms, Token: {TokenMs}ms) for identifier {Identifier}",
-                totalSw.ElapsedMilliseconds, dbQueryMs, pwdHashMs, tokenGenMs, request.Identifier);
+                totalSw.ElapsedMilliseconds,
+                dbQueryMs,
+                pwdHashMs,
+                tokenGenMs,
+                request.Identifier
+            );
         }
 
         return new TokenResponse(
@@ -647,24 +831,30 @@ public sealed class AdminLoginCommandHandler : IRequestHandler<AdminLoginCommand
     {
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                admin.Email,
-                "SecurityAlert",
-                new Dictionary<string, string>
-                {
-                    { "UserName", admin.FirstName ?? admin.Username },
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    admin.Email,
+                    "SecurityAlert",
+                    new Dictionary<string, string>
                     {
-                        "AlertReason",
-                        $"Your account was temporarily locked after several failed sign-in attempts. " +
-                        $"It will unlock automatically in {_securityOptions.LockoutMinutes} minutes, at {admin.LockoutEnd:f} UTC."
-                    }
-                },
-                ct
-            );
+                        { "UserName", admin.FirstName ?? admin.Username },
+                        {
+                            "AlertReason",
+                            $"Your account was temporarily locked after several failed sign-in attempts. "
+                                + $"It will unlock automatically in {_securityOptions.LockoutMinutes} minutes, at {admin.LockoutEnd:f} UTC."
+                        },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send lockout security alert email for admin {AdminId}", admin.Id);
+            _logger.LogError(
+                ex,
+                "Failed to send lockout security alert email for admin {AdminId}",
+                admin.Id
+            );
         }
     }
 }

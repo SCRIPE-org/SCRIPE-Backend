@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
@@ -15,7 +15,8 @@ namespace CustomFields.Application.Commands;
 /// entity-type key against the cross-module registry, enforces per-(tenant,
 /// entity-type,key) uniqueness, and stamps the current tenant.
 /// </summary>
-public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCustomFieldCommand, Result<string>>
+public sealed class CreateCustomFieldCommandHandler
+    : IRequestHandler<CreateCustomFieldCommand, Result<string>>
 {
     private readonly ICustomFieldRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -56,7 +57,8 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
         IOptionSetVersionRepository? setVersions = null,
         IOptionSetItemRepository? items = null,
         ITenantEncryptionKeyRepository? tenantKeys = null,
-        IKeyManagementProvider? platformKeyProvider = null)
+        IKeyManagementProvider? platformKeyProvider = null
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -90,7 +92,8 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             fieldRestrictions,
             localizer,
             tenantKeys,
-            platformKeyProvider);
+            platformKeyProvider
+        );
 
         _twinBuilder = new CreateCustomFieldTwinBuilder(
             repository,
@@ -98,7 +101,8 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             fieldVersions,
             fieldOptions,
             bundleBuilder,
-            registry);
+            registry
+        );
     }
 
     public async Task<Result<string>> Handle(CreateCustomFieldCommand request, CancellationToken ct)
@@ -116,9 +120,19 @@ public sealed class CreateCustomFieldCommandHandler : IRequestHandler<CreateCust
             await _unitOfWork.SaveChangesAsync(ct);
         }
         catch (DbUpdateException dbEx)
-            when (dbEx.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
-               || dbEx.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
-               || dbEx.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true)
+            when (dbEx.InnerException?.Message.Contains(
+                    "UNIQUE",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+                || dbEx.InnerException?.Message.Contains(
+                    "duplicate",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+                || dbEx.InnerException?.Message.Contains(
+                    "unique constraint",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+            )
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
         }

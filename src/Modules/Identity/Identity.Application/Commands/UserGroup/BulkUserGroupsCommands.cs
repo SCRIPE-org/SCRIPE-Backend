@@ -8,7 +8,8 @@ namespace Identity.Application.Commands.UserGroup;
 /// Bulk delete user groups by IDs
 /// </summary>
 public sealed record BulkDeleteUserGroupsCommand(List<string> Ids, bool CascadeAdmins = false)
-    : ICommand<int>, IIdempotentCommand
+    : ICommand<int>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

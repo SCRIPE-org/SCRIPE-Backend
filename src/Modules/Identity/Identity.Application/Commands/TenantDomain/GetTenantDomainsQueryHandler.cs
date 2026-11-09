@@ -1,15 +1,14 @@
 using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.TenantDomain;
-
 
 // ═══════════════════════════════════════════════════════════════
 //  GET TENANT DOMAINS (Query)
@@ -33,7 +32,8 @@ public sealed class GetTenantDomainsQueryHandler
         IIdEncryptionService idEncryption,
         ILocalizer l,
         ICurrentUser currentUser,
-        Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings> tenancySettings)
+        Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings> tenancySettings
+    )
     {
         _domainRepo = domainRepo;
         _idEncryption = idEncryption;
@@ -43,7 +43,9 @@ public sealed class GetTenantDomainsQueryHandler
     }
 
     public async Task<Result<TenantDomainsListResponse>> Handle(
-        GetTenantDomainsQuery request, CancellationToken ct)
+        GetTenantDomainsQuery request,
+        CancellationToken ct
+    )
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
@@ -70,19 +72,26 @@ public sealed class GetTenantDomainsQueryHandler
 
         var domains = await _domainRepo.GetByTenantIdAsync(tenantId, ct);
 
-        var domainResponses = domains.Select(d => new TenantDomainResponse(
-            _idEncryption.Encrypt(d.Id),
-            d.Domain,
-            d.Type,
-            d.IsPrimary,
-            d.IsVerified,
-            d.VerificationToken,
-            d.VerifiedAt,
-            d.CreatedAt,
-            d.RedirectTo,
-            d.RedirectStatusCode
-        )).ToList().AsReadOnly();
+        var domainResponses = domains
+            .Select(d => new TenantDomainResponse(
+                _idEncryption.Encrypt(d.Id),
+                d.Domain,
+                d.Type,
+                d.IsPrimary,
+                d.IsVerified,
+                d.VerificationToken,
+                d.VerifiedAt,
+                d.CreatedAt,
+                d.RedirectTo,
+                d.RedirectStatusCode
+            ))
+            .ToList()
+            .AsReadOnly();
 
-        return new TenantDomainsListResponse(domainResponses, _tenancySettings.CnameTarget, _tenancySettings.VerificationPrefix);
+        return new TenantDomainsListResponse(
+            domainResponses,
+            _tenancySettings.CnameTarget,
+            _tenancySettings.VerificationPrefix
+        );
     }
 }

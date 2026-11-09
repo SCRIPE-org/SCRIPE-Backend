@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -13,7 +12,9 @@ using Entity = UserSubscription;
 /// UserSubscription repository implementation.
 /// All queries are tenant-scoped and exclude soft-deleted rows.
 /// </summary>
-public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUserSubscriptionRepository
+public sealed class UserSubscriptionRepository
+    : Repository<Entity, Guid>,
+        IUserSubscriptionRepository
 {
     public UserSubscriptionRepository(EntitlementsDbContext context)
         : base(context) { }
@@ -44,7 +45,9 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
         {
             // L-10: Use EF.Functions.Like for index-friendly, cross-DB case-insensitive search
             var pattern = $"%{search}%";
-            query = query.Where(s => s.TenantPlan != null && EF.Functions.Like(s.TenantPlan.Name, pattern));
+            query = query.Where(s =>
+                s.TenantPlan != null && EF.Functions.Like(s.TenantPlan.Name, pattern)
+            );
         }
 
         var total = await query.CountAsync(ct);
@@ -66,13 +69,16 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
     {
         return await AsNoTracking()
             .Include(s => s.TenantPlan)
-            .FirstOrDefaultAsync(s =>
-                s.UserId == userId &&
-                s.TenantId == tenantId &&
-                !s.IsDeleted &&
-                (s.Status == UserSubscriptionStatus.Active ||
-                 s.Status == UserSubscriptionStatus.Trial ||
-                 s.Status == UserSubscriptionStatus.Free),
+            .FirstOrDefaultAsync(
+                s =>
+                    s.UserId == userId
+                    && s.TenantId == tenantId
+                    && !s.IsDeleted
+                    && (
+                        s.Status == UserSubscriptionStatus.Active
+                        || s.Status == UserSubscriptionStatus.Trial
+                        || s.Status == UserSubscriptionStatus.Free
+                    ),
                 ct
             );
     }
@@ -97,10 +103,13 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
     {
         return await AsNoTracking()
             .Where(s =>
-                !s.IsDeleted &&
-                s.ExpiresAt.HasValue &&
-                s.ExpiresAt.Value < asOfUtc &&
-                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial)
+                !s.IsDeleted
+                && s.ExpiresAt.HasValue
+                && s.ExpiresAt.Value < asOfUtc
+                && (
+                    s.Status == UserSubscriptionStatus.Active
+                    || s.Status == UserSubscriptionStatus.Trial
+                )
             )
             .ToListAsync(ct);
     }
@@ -112,10 +121,10 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
     {
         return await AsNoTracking()
             .Where(s =>
-                !s.IsDeleted &&
-                s.Status == UserSubscriptionStatus.Trial &&
-                s.TrialEndsAt.HasValue &&
-                s.TrialEndsAt.Value < asOfUtc
+                !s.IsDeleted
+                && s.Status == UserSubscriptionStatus.Trial
+                && s.TrialEndsAt.HasValue
+                && s.TrialEndsAt.Value < asOfUtc
             )
             .ToListAsync(ct);
     }
@@ -123,12 +132,15 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
     public async Task<int> CountActiveByPlanAsync(Guid planId, CancellationToken ct = default)
     {
         return await AsNoTracking()
-            .CountAsync(s =>
-                s.TenantPlanId == planId &&
-                !s.IsDeleted &&
-                (s.Status == UserSubscriptionStatus.Active ||
-                 s.Status == UserSubscriptionStatus.Trial ||
-                 s.Status == UserSubscriptionStatus.Free),
+            .CountAsync(
+                s =>
+                    s.TenantPlanId == planId
+                    && !s.IsDeleted
+                    && (
+                        s.Status == UserSubscriptionStatus.Active
+                        || s.Status == UserSubscriptionStatus.Trial
+                        || s.Status == UserSubscriptionStatus.Free
+                    ),
                 ct
             );
     }
@@ -142,11 +154,12 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
     {
         return await AsNoTracking()
             .Include(s => s.TenantPlan)
-            .FirstOrDefaultAsync(s =>
-                s.UserId == userId &&
-                s.TenantId == tenantId &&
-                !s.IsDeleted &&
-                s.Status == UserSubscriptionStatus.PendingPayment,
+            .FirstOrDefaultAsync(
+                s =>
+                    s.UserId == userId
+                    && s.TenantId == tenantId
+                    && !s.IsDeleted
+                    && s.Status == UserSubscriptionStatus.PendingPayment,
                 ct
             );
     }
@@ -161,13 +174,14 @@ public sealed class UserSubscriptionRepository : Repository<Entity, Guid>, IUser
         return await DbSet
             .Include(s => s.TenantPlan)
             .Where(s =>
-                !s.IsDeleted &&
-                s.Status == UserSubscriptionStatus.Active &&
-                s.IsAutoRenew &&
-                s.PaymentMethod == "paymob" &&
-                s.ExternalRef != null &&            // Has saved card token
-                s.ExpiresAt.HasValue &&
-                s.ExpiresAt.Value <= renewalWindowEnd
+                !s.IsDeleted
+                && s.Status == UserSubscriptionStatus.Active
+                && s.IsAutoRenew
+                && s.PaymentMethod == "paymob"
+                && s.ExternalRef != null
+                && // Has saved card token
+                s.ExpiresAt.HasValue
+                && s.ExpiresAt.Value <= renewalWindowEnd
             )
             .ToListAsync(ct);
     }

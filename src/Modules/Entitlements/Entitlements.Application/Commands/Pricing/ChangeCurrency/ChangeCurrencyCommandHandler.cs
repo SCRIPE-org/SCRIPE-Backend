@@ -1,10 +1,10 @@
-using Entitlements.Application.Commands.Pricing.ChangeCurrency;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Pricing.ChangeCurrency;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -83,8 +83,14 @@ public sealed class ChangeCurrencyCommandHandler : IRequestHandler<ChangeCurrenc
         if (tracked.PromotionDiscount > 0)
         {
             tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);
-            tracked.TotalAmountUsd = Math.Max(0, Math.Round(
-                pricing.TotalAmountUsd - (tracked.PromotionDiscount * tracked.ExchangeRateToUsd), 2));
+            tracked.TotalAmountUsd = Math.Max(
+                0,
+                Math.Round(
+                    pricing.TotalAmountUsd
+                        - (tracked.PromotionDiscount * tracked.ExchangeRateToUsd),
+                    2
+                )
+            );
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

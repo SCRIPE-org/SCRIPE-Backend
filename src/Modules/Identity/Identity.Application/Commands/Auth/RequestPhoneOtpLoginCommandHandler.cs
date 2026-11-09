@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -26,7 +26,8 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         IAdminRepository adminRepository,
         IOtpService otpService,
         ISmsSender smsSender,
-        ILogger<RequestPhoneOtpLoginCommandHandler> logger)
+        ILogger<RequestPhoneOtpLoginCommandHandler> logger
+    )
     {
         _adminRepository = adminRepository;
         _otpService = otpService;
@@ -36,7 +37,8 @@ public sealed class RequestPhoneOtpLoginCommandHandler
 
     public async Task<Result<PhoneOtpRequestResponse>> Handle(
         RequestPhoneOtpLoginCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var identifier = request.Identifier.Trim();
 
@@ -48,21 +50,20 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         {
             _logger.LogWarning(
                 "Phone OTP requested for unknown identifier or admin without phone: {IdentifierHash}",
-                identifier.GetHashCode());
+                identifier.GetHashCode()
+            );
 
             // Return success with generic masked phone
             return new PhoneOtpRequestResponse(
                 Sent: true,
                 MaskedPhone: null,
                 RetryAfterSeconds: 60,
-                Error: null);
+                Error: null
+            );
         }
 
         // Rate-limit check
-        var canSend = await _otpService.CanSendOtpAsync(
-            admin.Email,
-            OtpPurpose.PhoneOtpLogin,
-            ct);
+        var canSend = await _otpService.CanSendOtpAsync(admin.Email, OtpPurpose.PhoneOtpLogin, ct);
 
         if (!canSend.CanSend)
         {
@@ -70,7 +71,8 @@ public sealed class RequestPhoneOtpLoginCommandHandler
                 Sent: false,
                 MaskedPhone: MaskPhoneNumber(admin.PhoneNumber),
                 RetryAfterSeconds: canSend.RetryAfterSeconds,
-                Error: canSend.Message);
+                Error: canSend.Message
+            );
         }
 
         // Generate 6-digit OTP
@@ -80,7 +82,8 @@ public sealed class RequestPhoneOtpLoginCommandHandler
             email: admin.Email,
             phoneNumber: admin.PhoneNumber,
             purpose: OtpPurpose.PhoneOtpLogin,
-            cancellationToken: ct);
+            cancellationToken: ct
+        );
 
         // Send SMS
         try
@@ -88,7 +91,8 @@ public sealed class RequestPhoneOtpLoginCommandHandler
             await _smsSender.SendSmsAsync(
                 admin.PhoneNumber,
                 $"Your Scripe login code is: {code}. It expires in 5 minutes.",
-                ct);
+                ct
+            );
         }
         catch (Exception ex)
         {
@@ -96,15 +100,14 @@ public sealed class RequestPhoneOtpLoginCommandHandler
             // Don't leak delivery failure — return success anyway
         }
 
-        _logger.LogInformation(
-            "Phone OTP login code sent for admin {AdminId}",
-            admin.Id);
+        _logger.LogInformation("Phone OTP login code sent for admin {AdminId}", admin.Id);
 
         return new PhoneOtpRequestResponse(
             Sent: true,
             MaskedPhone: MaskPhoneNumber(admin.PhoneNumber),
             RetryAfterSeconds: 60,
-            Error: null);
+            Error: null
+        );
     }
 
     /// <summary>
@@ -114,7 +117,8 @@ public sealed class RequestPhoneOtpLoginCommandHandler
     private async Task<Identity.Domain.Entities.Admin?> ResolveAdminAsync(
         string identifier,
         string? tenantId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? tid = null;
         if (!string.IsNullOrEmpty(tenantId) && Guid.TryParse(tenantId, out var parsed))
@@ -131,7 +135,8 @@ public sealed class RequestPhoneOtpLoginCommandHandler
     /// </summary>
     private static string MaskPhoneNumber(string phone)
     {
-        if (phone.Length <= 4) return "••••";
+        if (phone.Length <= 4)
+            return "••••";
         return "••••" + phone[^4..];
     }
 }

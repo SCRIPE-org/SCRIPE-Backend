@@ -13,21 +13,28 @@ public partial class TenantKeyRewrapJob
     /// Processes a single batch of records for a cluster-wide platform rewrap migration session.
     /// Re-encrypts tenant secrets under the new platform key, followed by cluster-wide entity values.
     /// </summary>
-    private async Task ProcessClusterRewrapBatchAsync(CustomFieldMigrationSession session, CancellationToken ct)
+    private async Task ProcessClusterRewrapBatchAsync(
+        CustomFieldMigrationSession session,
+        CancellationToken ct
+    )
     {
         // 1. Ensure all tenant secrets are rewrapped under the target platform key
-        var allTenantKeys = await context.CustomFieldTenantEncryptionKeys
-            .IgnoreQueryFilters()
+        var allTenantKeys = await context
+            .CustomFieldTenantEncryptionKeys.IgnoreQueryFilters()
             .ToListAsync(ct);
 
         var tenantSecrets = new Dictionary<Guid, (string rawSecret, string tenantCode)>();
 
         foreach (var tk in allTenantKeys)
         {
-            if (string.IsNullOrEmpty(tk.EncryptedTenantSecret)) continue;
+            if (string.IsNullOrEmpty(tk.EncryptedTenantSecret))
+                continue;
 
             // Decrypt with previous/source platform key (or active key fallback)
-            var raw = encryptionService.DecryptTenantSecret(tk.EncryptedTenantSecret, session.FromPlatformKeyId);
+            var raw = encryptionService.DecryptTenantSecret(
+                tk.EncryptedTenantSecret,
+                session.FromPlatformKeyId
+            );
             if (string.IsNullOrEmpty(raw) || raw == tk.EncryptedTenantSecret)
             {
                 // Try with active key if fromPlatformKeyId didn't decrypt
@@ -42,7 +49,10 @@ public partial class TenantKeyRewrapJob
                 }
 
                 // Re-encrypt under the new target platform key
-                var rewrappedSecret = encryptionService.EncryptTenantSecret(raw, session.ToPlatformKeyId);
+                var rewrappedSecret = encryptionService.EncryptTenantSecret(
+                    raw,
+                    session.ToPlatformKeyId
+                );
                 if (rewrappedSecret != tk.EncryptedTenantSecret)
                 {
                     tk.EncryptedTenantSecret = rewrappedSecret;
@@ -53,8 +63,8 @@ public partial class TenantKeyRewrapJob
         await context.SaveChangesAsync(ct);
 
         // 2. Query all encrypted entity field values across the cluster
-        var query = context.EntityFieldValues
-            .IgnoreQueryFilters()
+        var query = context
+            .EntityFieldValues.IgnoreQueryFilters()
             .Where(v => v.ValueText != null && v.ValueText != "");
 
         if (session.TotalRecords == 0)
@@ -85,7 +95,8 @@ public partial class TenantKeyRewrapJob
 
         foreach (var valueRow in candidateValues)
         {
-            if (ct.IsCancellationRequested) return;
+            if (ct.IsCancellationRequested)
+                return;
 
             if (!encryptionService.IsEncrypted(valueRow.ValueText))
             {
@@ -103,7 +114,9 @@ public partial class TenantKeyRewrapJob
             var rowTenantId = valueRow.TenantId ?? Guid.Empty;
             tenantSecrets.TryGetValue(rowTenantId, out var secretInfo);
             var rawSecret = secretInfo.rawSecret;
-            var tenantCode = !string.IsNullOrEmpty(secretInfo.tenantCode) ? secretInfo.tenantCode : "default";
+            var tenantCode = !string.IsNullOrEmpty(secretInfo.tenantCode)
+                ? secretInfo.tenantCode
+                : "default";
 
             var decrypted = encryptionService.Decrypt(
                 valueRow.ValueText!,
@@ -111,7 +124,8 @@ public partial class TenantKeyRewrapJob
                 tenantCode,
                 valueRow.OwnerEntityId,
                 valueRow.FieldDefinitionId,
-                rawSecret);
+                rawSecret
+            );
 
             if (decrypted == "[ENCRYPTED_VALUE_UNREADABLE]" || decrypted == "[KEY_DECOMMISSIONED]")
             {
@@ -130,7 +144,8 @@ public partial class TenantKeyRewrapJob
                 valueRow.FieldDefinitionId,
                 tenantVersion,
                 rawSecret,
-                session.ToPlatformKeyId);
+                session.ToPlatformKeyId
+            );
 
             valueRow.ValueText = rewrapped;
             session.ProcessedRecords++;
@@ -145,7 +160,8 @@ public partial class TenantKeyRewrapJob
             session.CompletedAt = DateTime.UtcNow;
             if (session.FailedRecords > 0)
             {
-                session.ErrorMessage = $"{session.FailedRecords} records failed verification during cluster rewrap.";
+                session.ErrorMessage =
+                    $"{session.FailedRecords} records failed verification during cluster rewrap.";
             }
             await context.SaveChangesAsync(ct);
         }

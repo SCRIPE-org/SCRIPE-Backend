@@ -1,6 +1,6 @@
+using System.Diagnostics;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
-using System.Diagnostics;
 
 namespace Core.Application.Behaviors;
 
@@ -32,7 +32,8 @@ public sealed class RequestTimingPreProcessor<TRequest> : IRequestPreProcessor<T
         _logger.LogDebug(
             "[Pre] Initiating {RequestType} — at {Timestamp:O}",
             typeof(TRequest).Name,
-            DateTime.UtcNow);
+            DateTime.UtcNow
+        );
 
         return Task.CompletedTask;
     }

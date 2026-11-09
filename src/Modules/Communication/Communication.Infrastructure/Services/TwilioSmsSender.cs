@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
-using Core.Application.Abstractions;
 using Communication.Infrastructure.Settings;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -68,7 +68,11 @@ public sealed class TwilioSmsSender : ISmsSender
         }
         catch (Exception ex)
         {
-            _logger.LogError("Failed to send SMS to {PhoneNumber}: {Reason}", phoneNumber, ex.Message);
+            _logger.LogError(
+                "Failed to send SMS to {PhoneNumber}: {Reason}",
+                phoneNumber,
+                ex.Message
+            );
             throw;
         }
     }

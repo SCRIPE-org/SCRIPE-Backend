@@ -23,7 +23,8 @@ public sealed class UpdateRecommendationRuleCommandHandler
         IRecommendationRuleRepository rulesRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _rulesRepo = rulesRepo;
         _idEncryption = idEncryption;
@@ -37,8 +38,10 @@ public sealed class UpdateRecommendationRuleCommandHandler
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("recommendation rule") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("recommendation rule") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -50,7 +53,10 @@ public sealed class UpdateRecommendationRuleCommandHandler
         }
 
         // 3. System-name protection
-        if (entity.IsSystem && !string.Equals(request.Name, entity.Name, StringComparison.OrdinalIgnoreCase))
+        if (
+            entity.IsSystem
+            && !string.Equals(request.Name, entity.Name, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return Error.Validation("SystemName", "Cannot change the name of a system rule.");
         }
@@ -58,11 +64,17 @@ public sealed class UpdateRecommendationRuleCommandHandler
         // 4. Uniqueness check on Name
         if (await _rulesRepo.NameExistsAsync(request.Name, id, ct))
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("recommendation rule"));
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l.AlreadyExists("recommendation rule")
+            );
         }
 
         // 5. Validate ConditionJson
-        try { JsonDocument.Parse(request.ConditionJson); }
+        try
+        {
+            JsonDocument.Parse(request.ConditionJson);
+        }
         catch
         {
             return Error.Validation("InvalidConditionJson", "ConditionJson must be valid JSON.");

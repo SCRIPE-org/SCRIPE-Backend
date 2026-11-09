@@ -1,4 +1,3 @@
-
 using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
@@ -55,7 +54,11 @@ public class PluginGatewayController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(StatusCodes.Status502BadGateway)]
-    public async Task<IActionResult> Forward(string installationId, string path, CancellationToken ct)
+    public async Task<IActionResult> Forward(
+        string installationId,
+        string path,
+        CancellationToken ct
+    )
     {
         var tenantId = currentUser.EffectiveTenantId;
         if (tenantId is null)
@@ -69,12 +72,17 @@ public class PluginGatewayController(
         // runs here. Without this explicit check, a tenant whose edition doesn't include
         // Plugins.Enabled (e.g. downgraded off a plan that used to include it) could still
         // reach a Tier 2 plugin's remote server via any PluginInstallation row it retained.
-        var pluginsEnabled = await featureChecker.IsEnabledAsync(tenantId.Value, "Plugins.Enabled", ct);
+        var pluginsEnabled = await featureChecker.IsEnabledAsync(
+            tenantId.Value,
+            "Plugins.Enabled",
+            ct
+        );
         if (!pluginsEnabled)
         {
             logger.LogWarning(
                 "PluginGateway: Request rejected — Plugins.Enabled is false for tenant {TenantId}.",
-                tenantId.Value);
+                tenantId.Value
+            );
             return this.ForbiddenError("Plugins feature is not available for your edition.");
         }
 
@@ -109,16 +117,28 @@ public class PluginGatewayController(
             Path: path ?? string.Empty,
             HttpMethod: Request.Method,
             BodyJson: bodyJson,
-            Headers: forwardHeaders);
+            Headers: forwardHeaders
+        );
 
         logger.LogDebug(
             "Forwarding {Method} /{Path} to plugin installation {InstallationId} for tenant {TenantId}",
-            Request.Method, path, decryptedInstallationId, tenantId.Value);
+            Request.Method,
+            path,
+            decryptedInstallationId,
+            tenantId.Value
+        );
 
         var response = await gateway.ForwardAsync(pluginRequest, ct);
 
         if (response.StatusCode == 429)
-            return StatusCode(429, new ErrorResponse(429, "RateLimitExceeded", response.ErrorMessage ?? "Rate limit exceeded."));
+            return StatusCode(
+                429,
+                new ErrorResponse(
+                    429,
+                    "RateLimitExceeded",
+                    response.ErrorMessage ?? "Rate limit exceeded."
+                )
+            );
 
         if (response.StatusCode == 404)
             return this.NotFoundError(response.ErrorMessage ?? "Not found.");
@@ -128,24 +148,33 @@ public class PluginGatewayController(
             return response.StatusCode switch
             {
                 400 => this.BadRequestError(response.ErrorMessage ?? "Bad request."),
-                502 => StatusCode(502, new ErrorResponse(502, "BadGateway", response.ErrorMessage ?? "Bad gateway.")),
-                _ => StatusCode(response.StatusCode, new ErrorResponse(response.StatusCode, "PluginError", response.ErrorMessage ?? "Plugin error."))
+                502 => StatusCode(
+                    502,
+                    new ErrorResponse(502, "BadGateway", response.ErrorMessage ?? "Bad gateway.")
+                ),
+                _ => StatusCode(
+                    response.StatusCode,
+                    new ErrorResponse(
+                        response.StatusCode,
+                        "PluginError",
+                        response.ErrorMessage ?? "Plugin error."
+                    )
+                ),
             };
         }
 
         return Content(response.BodyJson ?? string.Empty, "application/json");
-
     }
 
     /// <summary>Returns true for hop-by-hop headers that must not be forwarded.</summary>
     private static bool IsHopByHopHeader(string headerName) =>
-        headerName.Equals("Connection", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Upgrade", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Host", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("X-CSRF-Token", StringComparison.OrdinalIgnoreCase);
+        headerName.Equals("Connection", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Upgrade", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Host", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Authorization", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Cookie", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("X-CSRF-Token", StringComparison.OrdinalIgnoreCase);
 }

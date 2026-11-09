@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Promotions.ValidateTenantPromotionCo
 /// <summary>
 /// Validator for ValidateTenantPromotionCodeCommand.
 /// </summary>
-public sealed class ValidateTenantPromotionCodeCommandValidator : AbstractValidator<ValidateTenantPromotionCodeCommand>
+public sealed class ValidateTenantPromotionCodeCommandValidator
+    : AbstractValidator<ValidateTenantPromotionCodeCommand>
 {
     public ValidateTenantPromotionCodeCommandValidator()
     {

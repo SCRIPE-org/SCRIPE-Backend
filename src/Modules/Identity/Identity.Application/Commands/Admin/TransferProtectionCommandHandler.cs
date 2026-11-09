@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -14,7 +14,8 @@ namespace Identity.Application.Commands.Admin;
 /// Transfers the IsProtected flag from the current protected admin to the target admin.
 /// Automatically assigns the Tenant Super Admin role to the target admin to prevent Guardian Rule A-003 violations.
 /// </summary>
-public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferProtectionCommand, Result>
+public sealed class TransferProtectionCommandHandler
+    : IRequestHandler<TransferProtectionCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
@@ -108,30 +109,36 @@ public sealed class TransferProtectionCommandHandler : IRequestHandler<TransferP
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         // Execute in retriable transaction
-        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(async (cancellationToken) =>
-        {
-            // 1. Perform the transfer
-            fromAdmin.IsProtected = false;
-            toAdmin.IsProtected = true;
-
-            _adminRepository.Update(fromAdmin);
-            _adminRepository.Update(toAdmin);
-
-            // 2. Assign Tenant Super Admin role to the new admin (if they don't already have it)
-            // We use AddRoleDirectAsync to bypass entity tracking complexities during transfer
-            var currentRoleIds = await _adminRepository.GetRoleIdsForAdminAsync(toAdmin.Id, cancellationToken);
-            if (!currentRoleIds.Contains(superAdminRole.Id))
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
+            async (cancellationToken) =>
             {
-                await _adminRepository.AddRoleDirectAsync(
+                // 1. Perform the transfer
+                fromAdmin.IsProtected = false;
+                toAdmin.IsProtected = true;
+
+                _adminRepository.Update(fromAdmin);
+                _adminRepository.Update(toAdmin);
+
+                // 2. Assign Tenant Super Admin role to the new admin (if they don't already have it)
+                // We use AddRoleDirectAsync to bypass entity tracking complexities during transfer
+                var currentRoleIds = await _adminRepository.GetRoleIdsForAdminAsync(
                     toAdmin.Id,
-                    superAdminRole.Id,
-                    toAdmin.TenantId,
                     cancellationToken
                 );
-            }
+                if (!currentRoleIds.Contains(superAdminRole.Id))
+                {
+                    await _adminRepository.AddRoleDirectAsync(
+                        toAdmin.Id,
+                        superAdminRole.Id,
+                        toAdmin.TenantId,
+                        cancellationToken
+                    );
+                }
 
-            return Result.Success();
-        }, ct);
+                return Result.Success();
+            },
+            ct
+        );
 
         if (txResult.IsFailure)
             return txResult;

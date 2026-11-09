@@ -32,5 +32,4 @@ public class VenueProfile : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVe
     public bool ExposeCancellationToGuests { get; set; } = false;
 
     public virtual ICollection<Facility> Facilities { get; set; } = new List<Facility>();
-
 }

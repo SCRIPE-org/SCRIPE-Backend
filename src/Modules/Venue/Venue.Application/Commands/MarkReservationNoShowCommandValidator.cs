@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for MarkReservationNoShowCommand.
 /// </summary>
-public sealed class MarkReservationNoShowCommandValidator : AbstractValidator<MarkReservationNoShowCommand>
+public sealed class MarkReservationNoShowCommandValidator
+    : AbstractValidator<MarkReservationNoShowCommand>
 {
     public MarkReservationNoShowCommandValidator()
     {

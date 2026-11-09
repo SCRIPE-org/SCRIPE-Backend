@@ -104,7 +104,10 @@ public record RegisterPluginDefinitionRequest(
 /// <summary>
 /// Represents the UpdatePluginSettingsRequest type.
 /// </summary>
-public record UpdatePluginSettingsRequest(string SettingsJson) { public byte[]? RowVersion { get; set; } }
+public record UpdatePluginSettingsRequest(string SettingsJson)
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>
 /// Request body for updating all mutable fields of a plugin definition.
@@ -128,7 +131,9 @@ public record UpdatePluginDefinitionRequest(
     string? FrontendUrl,
     string? WebhookUrl
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>Response for a single data store entry within a plugin's namespace.</summary>
 /// <summary>

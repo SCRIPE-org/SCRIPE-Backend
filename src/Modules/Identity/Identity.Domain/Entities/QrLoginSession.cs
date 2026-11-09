@@ -5,7 +5,7 @@ namespace Identity.Domain.Entities;
 
 /// <summary>
 /// Represents a QR-based cross-device login session.
-/// 
+///
 /// Flow:
 ///   1. Desktop browser creates a session (Pending) → QR code displayed
 ///   2. User scans QR with authenticated mobile device → status = Scanned
@@ -45,9 +45,10 @@ public class QrLoginSession : AuditableEntity<Guid>
     {
         get => _initiatorUserAgent;
         // User-Agent is plain text used to help the approver recognize the requesting device.
-        set => _initiatorUserAgent = value is { Length: > MaxInitiatorUserAgentLength }
-            ? value[..MaxInitiatorUserAgentLength]
-            : value;
+        set =>
+            _initiatorUserAgent = value is { Length: > MaxInitiatorUserAgentLength }
+                ? value[..MaxInitiatorUserAgentLength]
+                : value;
     }
 
     /// <summary>Admin who approved the session from their authenticated device</summary>

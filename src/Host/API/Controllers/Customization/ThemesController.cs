@@ -1,14 +1,14 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Theme;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -52,7 +52,8 @@ public class ThemesController : ControllerBase
         [FromQuery] bool? hasAccessibility = null,
         [FromQuery] bool? isFeatured = null,
         [FromQuery] string? compatibleLayout = null,
-        [FromQuery] string sortBy = "popular")
+        [FromQuery] string sortBy = "popular"
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var tagArray = string.IsNullOrWhiteSpace(tags)
@@ -60,9 +61,19 @@ public class ThemesController : ControllerBase
             : tags.Split(',', StringSplitOptions.RemoveEmptyEntries);
 
         var query = new GetThemeMarketplaceQuery(
-            page, pageSize, search, category, targetIndustry, tagArray,
-            isFree, hasDarkMode, hasAccessibility, isFeatured,
-            compatibleLayout, sortBy);
+            page,
+            pageSize,
+            search,
+            category,
+            targetIndustry,
+            tagArray,
+            isFree,
+            hasDarkMode,
+            hasAccessibility,
+            isFeatured,
+            compatibleLayout,
+            sortBy
+        );
 
         var result = await _mediator.Send(query);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -100,7 +111,8 @@ public class ThemesController : ControllerBase
     [ProducesResponseType(typeof(PagedResult<ThemeCardDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyFavoriteThemes(
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 12)
+        [FromQuery] int pageSize = 12
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetMyFavoriteThemesQuery(page, pageSize));
@@ -124,7 +136,8 @@ public class ThemesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ApplyTheme(
         string slug,
-        [FromBody] ApplyThemeRequest? request = null)
+        [FromBody] ApplyThemeRequest? request = null
+    )
     {
         var command = new ApplyThemeCommand(slug, request?.MergeWithCurrent ?? false);
         var result = await _mediator.Send(command);
@@ -161,22 +174,47 @@ public class ThemesController : ControllerBase
     public async Task<IActionResult> CreateTheme([FromBody] UpsertThemeRequest request)
     {
         var command = new CreateThemeCommand(
-            request.Name, request.Slug, request.Description, request.LongDescription,
-            request.AuthorName, request.Version, request.Category, request.TargetIndustry,
-            request.Tags, request.PreviewImageUrl, request.PreviewDarkImageUrl,
-            request.ThumbnailImageUrl, request.Screenshots, request.AccentColor,
-            request.ThemeDataJson, request.ThemeSchemaVersion, request.IsFree,
-            request.PricingType, request.MinTierLevel, request.IsAlsoBuyable,
-            request.Price, request.PriceCurrency,
-            request.DisplayOrder, request.IsFeatured,
-            request.FeaturedUntil, request.IsNew, request.CompatibleLayouts,
-            request.HasDarkMode, request.HasAccessibilityPreset, request.HasContentBlocks,
-            request.IsSystem);
+            request.Name,
+            request.Slug,
+            request.Description,
+            request.LongDescription,
+            request.AuthorName,
+            request.Version,
+            request.Category,
+            request.TargetIndustry,
+            request.Tags,
+            request.PreviewImageUrl,
+            request.PreviewDarkImageUrl,
+            request.ThumbnailImageUrl,
+            request.Screenshots,
+            request.AccentColor,
+            request.ThemeDataJson,
+            request.ThemeSchemaVersion,
+            request.IsFree,
+            request.PricingType,
+            request.MinTierLevel,
+            request.IsAlsoBuyable,
+            request.Price,
+            request.PriceCurrency,
+            request.DisplayOrder,
+            request.IsFeatured,
+            request.FeaturedUntil,
+            request.IsNew,
+            request.CompatibleLayouts,
+            request.HasDarkMode,
+            request.HasAccessibilityPreset,
+            request.HasContentBlocks,
+            request.IsSystem
+        );
 
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetThemeBySlug), new { slug = result.Value.Slug }, result.Value)
+            ? CreatedAtAction(
+                nameof(GetThemeBySlug),
+                new { slug = result.Value.Slug },
+                result.Value
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -192,17 +230,38 @@ public class ThemesController : ControllerBase
     public async Task<IActionResult> UpdateTheme(string slug, [FromBody] UpsertThemeRequest request)
     {
         var command = new UpdateThemeCommand(
-            slug, request.Name, request.Description, request.LongDescription,
-            request.AuthorName, request.Version, request.Category, request.TargetIndustry,
-            request.Tags, request.PreviewImageUrl, request.PreviewDarkImageUrl,
-            request.ThumbnailImageUrl, request.Screenshots, request.AccentColor,
-            request.ThemeDataJson, request.ThemeSchemaVersion, request.IsFree,
-            request.PricingType, request.MinTierLevel, request.IsAlsoBuyable,
-            request.Price, request.PriceCurrency,
-            request.DisplayOrder, request.IsFeatured,
-            request.FeaturedUntil, request.IsNew, request.CompatibleLayouts,
-            request.HasDarkMode, request.HasAccessibilityPreset, request.HasContentBlocks,
-            request.IsSystem);
+            slug,
+            request.Name,
+            request.Description,
+            request.LongDescription,
+            request.AuthorName,
+            request.Version,
+            request.Category,
+            request.TargetIndustry,
+            request.Tags,
+            request.PreviewImageUrl,
+            request.PreviewDarkImageUrl,
+            request.ThumbnailImageUrl,
+            request.Screenshots,
+            request.AccentColor,
+            request.ThemeDataJson,
+            request.ThemeSchemaVersion,
+            request.IsFree,
+            request.PricingType,
+            request.MinTierLevel,
+            request.IsAlsoBuyable,
+            request.Price,
+            request.PriceCurrency,
+            request.DisplayOrder,
+            request.IsFeatured,
+            request.FeaturedUntil,
+            request.IsNew,
+            request.CompatibleLayouts,
+            request.HasDarkMode,
+            request.HasAccessibilityPreset,
+            request.HasContentBlocks,
+            request.IsSystem
+        );
 
         var result = await _mediator.Send(command);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -237,9 +296,14 @@ public class ThemesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeprecateTheme(
         string slug,
-        [FromBody] DeprecateThemeRequest request)
+        [FromBody] DeprecateThemeRequest request
+    )
     {
-        var command = new DeprecateThemeCommand(slug, request.DeprecationNotice, request.ReplacedBySlug);
+        var command = new DeprecateThemeCommand(
+            slug,
+            request.DeprecationNotice,
+            request.ReplacedBySlug
+        );
         var result = await _mediator.Send(command);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -255,13 +319,18 @@ public class ThemesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DuplicateTheme(
         string slug,
-        [FromBody] DuplicateThemeRequest request)
+        [FromBody] DuplicateThemeRequest request
+    )
     {
         var command = new DuplicateThemeCommand(slug, request.NewSlug, request.NewName);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetThemeBySlug), new { slug = result.Value.Slug }, result.Value)
+            ? CreatedAtAction(
+                nameof(GetThemeBySlug),
+                new { slug = result.Value.Slug },
+                result.Value
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -272,8 +341,7 @@ public class ThemesController : ControllerBase
     [HttpPut("reorder")]
     [PermissionRequired("themes.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> ReorderThemes(
-        [FromBody] ReorderThemesRequest request)
+    public async Task<IActionResult> ReorderThemes([FromBody] ReorderThemesRequest request)
     {
         var command = new ReorderThemesCommand(request.SlugToDisplayOrder);
         var result = await _mediator.Send(command);

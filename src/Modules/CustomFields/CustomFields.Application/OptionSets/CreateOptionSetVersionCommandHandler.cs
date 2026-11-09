@@ -37,7 +37,8 @@ public sealed class CreateOptionSetVersionCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sets = sets;
         _versions = versions;
@@ -49,14 +50,17 @@ public sealed class CreateOptionSetVersionCommandHandler
     }
 
     public async Task<Result<string>> Handle(
-        CreateOptionSetVersionCommand request, CancellationToken ct)
+        CreateOptionSetVersionCommand request,
+        CancellationToken ct
+    )
     {
         var decrypted = _enc.TryDecrypt(request.OptionSetId);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.SetEntity) }]);
+                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.SetEntity) }]
+            );
         }
 
         var set = await _sets.GetByIdAsync(decrypted.Value, ct);
@@ -70,7 +74,10 @@ public sealed class CreateOptionSetVersionCommandHandler
         {
             if (set.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.SetEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -110,20 +117,22 @@ public sealed class CreateOptionSetVersionCommandHandler
 
         await _versions.AddAsync(version, ct);
 
-        var rows = request.Items.Select(i => new OptionSetItem
-        {
-            Id = Guid.NewGuid(),
-            TenantId = set.TenantId,
-            OptionSetVersionId = version.Id,
-            Key = i.Key.Trim(),
-            LabelEn = i.LabelEn,
-            LabelAr = i.LabelAr,
-            Color = i.Color,
-            IconKey = i.IconKey,
-            SortOrder = i.SortOrder,
-            Status = i.Status,
-            ConcurrencyStamp = Guid.NewGuid(),
-        }).ToList();
+        var rows = request
+            .Items.Select(i => new OptionSetItem
+            {
+                Id = Guid.NewGuid(),
+                TenantId = set.TenantId,
+                OptionSetVersionId = version.Id,
+                Key = i.Key.Trim(),
+                LabelEn = i.LabelEn,
+                LabelAr = i.LabelAr,
+                Color = i.Color,
+                IconKey = i.IconKey,
+                SortOrder = i.SortOrder,
+                Status = i.Status,
+                ConcurrencyStamp = Guid.NewGuid(),
+            })
+            .ToList();
 
         await _items.AddRangeAsync(rows, ct);
         await _uow.SaveChangesAsync(ct);

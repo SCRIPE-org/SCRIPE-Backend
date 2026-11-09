@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -12,7 +12,8 @@ namespace Identity.Application.Queries.Admin;
 /// <summary>
 /// Handler for get admin by ID query
 /// </summary>
-public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery, Result<AdminResponse>>
+public sealed class GetAdminByIdQueryHandler
+    : IRequestHandler<GetAdminByIdQuery, Result<AdminResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -68,7 +69,8 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
             // Case: Target Admin has a Tenant
             if (
                 admin.AdminRoles.Any(ar =>
-                    ar.TenantId.HasValue && !accessibleTenantIds.Contains(ar.TenantId.GetValueOrDefault())
+                    ar.TenantId.HasValue
+                    && !accessibleTenantIds.Contains(ar.TenantId.GetValueOrDefault())
                 )
             )
             {
@@ -124,7 +126,9 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
         {
             var visibleRoles = admin
                 .AdminRoles.Where(ar =>
-                    !ar.IsDeleted && ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value)
+                    !ar.IsDeleted
+                    && ar.TenantId.HasValue
+                    && accessibleTenantIds.Contains(ar.TenantId.Value)
                 )
                 .ToList();
 

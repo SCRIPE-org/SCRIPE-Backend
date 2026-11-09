@@ -49,7 +49,8 @@ public class ActivitiesController : ControllerBase
         [FromQuery] SalesActivityKind? activityKind = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
 
@@ -73,7 +74,8 @@ public class ActivitiesController : ControllerBase
     [PermissionRequired("crm.activities.create")]
     public async Task<IActionResult> CreateActivity(
         [FromBody] CreateSalesActivityRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateSalesActivityCommand(
             ActivityKind: request.ActivityKind,
@@ -98,7 +100,8 @@ public class ActivitiesController : ControllerBase
     public async Task<IActionResult> CreateFollowUp(
         string id,
         [FromBody] CreateActivityFollowUpRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateActivityFollowUpCommand(
             ActivityId: id,

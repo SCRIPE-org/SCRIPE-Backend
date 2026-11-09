@@ -59,7 +59,10 @@ public interface IWebhookRepository
     /// Update ONLY non-stats fields (ConsecutiveFailures, LastDeliveryAt, LastDeliveryStatus, IsActive).
     /// Use this after atomic stat increments to avoid overwriting TotalDeliveries/SuccessfulDeliveries/FailedDeliveries.
     /// </summary>
-    Task UpdateSubscriptionStatusAsync(WebhookSubscription subscription, CancellationToken ct = default);
+    Task UpdateSubscriptionStatusAsync(
+        WebhookSubscription subscription,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Hard-delete a subscription (cascades to delivery logs).

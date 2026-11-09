@@ -31,19 +31,34 @@ public sealed class NotificationRecipientTenantScopeTests
         var adminB = CreateAdmin(tenantB, "tenant-b");
 
         await using var context = IdentityTestDbContextFactory.Create(tenantA);
-        context.Tenants.AddRange(CreateTenant(tenantA, "tenant-a"), CreateTenant(tenantB, "tenant-b"));
+        context.Tenants.AddRange(
+            CreateTenant(tenantA, "tenant-a"),
+            CreateTenant(tenantB, "tenant-b")
+        );
         context.Admins.AddRange(adminA, adminB);
-        context.Roles.Add(new Role
-        {
-            Id = roleId,
-            NameEn = "Global Operator",
-            NameAr = "مشغل عام",
-            Code = "global-operator",
-            TenantId = null,
-        });
+        context.Roles.Add(
+            new Role
+            {
+                Id = roleId,
+                NameEn = "Global Operator",
+                NameAr = "مشغل عام",
+                Code = "global-operator",
+                TenantId = null,
+            }
+        );
         context.AdminRoles.AddRange(
-            new AdminRole { Id = Guid.NewGuid(), AdminId = adminA.Id, RoleId = roleId },
-            new AdminRole { Id = Guid.NewGuid(), AdminId = adminB.Id, RoleId = roleId }
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminA.Id,
+                RoleId = roleId,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminB.Id,
+                RoleId = roleId,
+            }
         );
         await context.SaveChangesAsync();
 
@@ -63,17 +78,29 @@ public sealed class NotificationRecipientTenantScopeTests
         await using var context = IdentityTestDbContextFactory.Create(tenantId: null);
         context.Tenants.Add(CreateTenant(tenantId, "tenant"));
         context.Admins.AddRange(platformAdmin, tenantAdmin);
-        context.Roles.Add(new Role
-        {
-            Id = roleId,
-            NameEn = "Tenant Operator",
-            NameAr = "مشغل مستأجر",
-            Code = "tenant-operator",
-            TenantId = tenantId,
-        });
+        context.Roles.Add(
+            new Role
+            {
+                Id = roleId,
+                NameEn = "Tenant Operator",
+                NameAr = "مشغل مستأجر",
+                Code = "tenant-operator",
+                TenantId = tenantId,
+            }
+        );
         context.AdminRoles.AddRange(
-            new AdminRole { Id = Guid.NewGuid(), AdminId = platformAdmin.Id, RoleId = roleId },
-            new AdminRole { Id = Guid.NewGuid(), AdminId = tenantAdmin.Id, RoleId = roleId }
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = platformAdmin.Id,
+                RoleId = roleId,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = tenantAdmin.Id,
+                RoleId = roleId,
+            }
         );
         await context.SaveChangesAsync();
 
@@ -91,7 +118,10 @@ public sealed class NotificationRecipientTenantScopeTests
         var adminB = CreateAdmin(tenantB, "tenant-b");
 
         await using var context = IdentityTestDbContextFactory.Create(tenantA);
-        context.Tenants.AddRange(CreateTenant(tenantA, "tenant-a"), CreateTenant(tenantB, "tenant-b"));
+        context.Tenants.AddRange(
+            CreateTenant(tenantA, "tenant-a"),
+            CreateTenant(tenantB, "tenant-b")
+        );
         context.Admins.AddRange(adminA, adminB);
         await context.SaveChangesAsync();
 
@@ -108,14 +138,19 @@ public sealed class NotificationRecipientTenantScopeTests
         var adminB = CreateAdmin(tenantB, "tenant-b");
 
         await using var context = IdentityTestDbContextFactory.Create(tenantA);
-        context.Tenants.AddRange(CreateTenant(tenantA, "tenant-a"), CreateTenant(tenantB, "tenant-b"));
+        context.Tenants.AddRange(
+            CreateTenant(tenantA, "tenant-a"),
+            CreateTenant(tenantB, "tenant-b")
+        );
         context.Admins.Add(adminB);
         await context.SaveChangesAsync();
 
         using var serviceProvider = new ServiceCollection()
             .AddSingleton<INotificationDbContext>(context)
             .BuildServiceProvider();
-        var service = CreateNotificationService(serviceProvider.GetRequiredService<IServiceScopeFactory>());
+        var service = CreateNotificationService(
+            serviceProvider.GetRequiredService<IServiceScopeFactory>()
+        );
 
         await service.SendAsync(
             "Tenant scoped",
@@ -138,14 +173,19 @@ public sealed class NotificationRecipientTenantScopeTests
         var adminB = CreateAdmin(tenantB, "tenant-b");
 
         await using var context = IdentityTestDbContextFactory.Create(tenantA);
-        context.Tenants.AddRange(CreateTenant(tenantA, "tenant-a"), CreateTenant(tenantB, "tenant-b"));
+        context.Tenants.AddRange(
+            CreateTenant(tenantA, "tenant-a"),
+            CreateTenant(tenantB, "tenant-b")
+        );
         context.Admins.AddRange(adminA, adminB);
         await context.SaveChangesAsync();
 
         using var serviceProvider = new ServiceCollection()
             .AddSingleton<INotificationDbContext>(context)
             .BuildServiceProvider();
-        var service = CreateNotificationService(serviceProvider.GetRequiredService<IServiceScopeFactory>());
+        var service = CreateNotificationService(
+            serviceProvider.GetRequiredService<IServiceScopeFactory>()
+        );
 
         await service.SendAsync(
             "Tenant broadcast",
@@ -155,8 +195,8 @@ public sealed class NotificationRecipientTenantScopeTests
             tenantId: tenantA
         );
 
-        var recipientIds = await context.UserNotifications
-            .Select(notification => notification.UserId)
+        var recipientIds = await context
+            .UserNotifications.Select(notification => notification.UserId)
             .ToListAsync();
         Assert.Equal(new[] { adminA.Id }, recipientIds);
     }
@@ -176,20 +216,22 @@ public sealed class NotificationRecipientTenantScopeTests
         );
     }
 
-    private static Admin CreateAdmin(Guid? tenantId, string suffix) => new()
-    {
-        Id = Guid.NewGuid(),
-        TenantId = tenantId,
-        Username = $"admin-{suffix}",
-        Email = $"{suffix}@example.test",
-        PasswordHash = "test-hash",
-        IsActive = true,
-    };
+    private static Admin CreateAdmin(Guid? tenantId, string suffix) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Username = $"admin-{suffix}",
+            Email = $"{suffix}@example.test",
+            PasswordHash = "test-hash",
+            IsActive = true,
+        };
 
-    private static Tenant CreateTenant(Guid id, string suffix) => new()
-    {
-        Id = id,
-        Name = $"Tenant {suffix}",
-        Code = suffix,
-    };
+    private static Tenant CreateTenant(Guid id, string suffix) =>
+        new()
+        {
+            Id = id,
+            Name = $"Tenant {suffix}",
+            Code = suffix,
+        };
 }

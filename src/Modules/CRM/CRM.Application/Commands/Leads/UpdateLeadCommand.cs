@@ -1,6 +1,6 @@
-using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Idempotency;
 using CRM.Application.DTOs.Leads;
 using CRM.Domain.Enums;
@@ -34,8 +34,15 @@ public sealed record UpdateLeadCommand(
     string ExpectedRowVersion = "",
     LeadStatus? TargetStatus = null,
     string? IdempotencyKey = null
-) : ICommand<CrmLeadDto>, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand{
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+)
+    : ICommand<CrmLeadDto>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IHasRestrictableFields,
+        IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string[] CachePrefixesToInvalidate => ["Crm:"];
     public string RestrictableResource => "crm.leads";

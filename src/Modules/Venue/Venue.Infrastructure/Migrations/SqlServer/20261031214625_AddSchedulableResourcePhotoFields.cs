@@ -16,14 +16,16 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                 table: "SchedulableResources",
                 type: "nvarchar(1000)",
                 maxLength: 1000,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "PhotoMetadata",
                 schema: "venue",
                 table: "SchedulableResources",
                 type: "nvarchar(max)",
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -32,12 +34,14 @@ namespace Venue.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "ImageUrl",
                 schema: "venue",
-                table: "SchedulableResources");
+                table: "SchedulableResources"
+            );
 
             migrationBuilder.DropColumn(
                 name: "PhotoMetadata",
                 schema: "venue",
-                table: "SchedulableResources");
+                table: "SchedulableResources"
+            );
         }
     }
 }

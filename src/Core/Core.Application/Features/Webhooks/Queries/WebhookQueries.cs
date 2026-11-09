@@ -1,7 +1,7 @@
-using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Domain.Enums;
 using Core.Application.Common;
+using Core.Application.DTOs;
+using Core.Domain.Enums;
 
 namespace Core.Application.Features.Webhooks.Queries;
 
@@ -36,15 +36,14 @@ public sealed record GetWebhookDeliveryLogsQuery(
 /// <summary>
 /// Get the catalog of all available webhook event types.
 /// </summary>
-public sealed record GetAvailableWebhookEventsQuery() : IQuery<Result<IReadOnlyList<WebhookEventTypeItem>>>;
+public sealed record GetAvailableWebhookEventsQuery()
+    : IQuery<Result<IReadOnlyList<WebhookEventTypeItem>>>;
 
 /// <summary>
 /// Get delivery analytics for a specific webhook subscription.
 /// </summary>
-public sealed record GetWebhookAnalyticsQuery(
-    string SubscriptionId,
-    int Days = 30
-) : IQuery<Result<WebhookAnalyticsResponse>>;
+public sealed record GetWebhookAnalyticsQuery(string SubscriptionId, int Days = 30)
+    : IQuery<Result<WebhookAnalyticsResponse>>;
 
 /// <summary>
 /// Get paginated dead-lettered delivery logs for a subscription.

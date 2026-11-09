@@ -1,13 +1,13 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
 using Marketplace.Domain.Interfaces;
-using Core.Application.Common;
-using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 
@@ -15,7 +15,8 @@ namespace Marketplace.Application.Tests;
 
 public sealed class RegisterDeveloperProfileCommandHandlerTests
 {
-    private readonly IDeveloperProfileRepository _repo = Substitute.For<IDeveloperProfileRepository>();
+    private readonly IDeveloperProfileRepository _repo =
+        Substitute.For<IDeveloperProfileRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IMarketplaceUnitOfWork _uow = Substitute.For<IMarketplaceUnitOfWork>();
 
@@ -30,7 +31,8 @@ public sealed class RegisterDeveloperProfileCommandHandlerTests
         // Arrange
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _repo.GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
+        _repo
+            .GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns((DeveloperProfile?)null);
 
         var handler = CreateHandler();
@@ -52,9 +54,12 @@ public sealed class RegisterDeveloperProfileCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeEmpty();
 
-        await _repo.Received(1).AddAsync(
-            Arg.Is<DeveloperProfile>(p => p.TenantId == tenantId),
-            Arg.Any<CancellationToken>());
+        await _repo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<DeveloperProfile>(p => p.TenantId == tenantId),
+                Arg.Any<CancellationToken>()
+            );
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -66,8 +71,7 @@ public sealed class RegisterDeveloperProfileCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         var existingProfile = new DeveloperProfile { Id = Guid.NewGuid(), TenantId = tenantId };
 
-        _repo.GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(existingProfile);
+        _repo.GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(existingProfile);
 
         var handler = CreateHandler();
         var command = new RegisterDeveloperProfileCommand(
@@ -85,7 +89,9 @@ public sealed class RegisterDeveloperProfileCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Contain("Conflict");
 
-        await _repo.DidNotReceive().AddAsync(Arg.Any<DeveloperProfile>(), Arg.Any<CancellationToken>());
+        await _repo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<DeveloperProfile>(), Arg.Any<CancellationToken>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -101,7 +107,8 @@ public sealed class RegisterDeveloperProfileCommandHandlerTests
         var callerTenantId = Guid.NewGuid();
         var spoofedTenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(callerTenantId);
-        _repo.GetByTenantIdAsync(callerTenantId, Arg.Any<CancellationToken>())
+        _repo
+            .GetByTenantIdAsync(callerTenantId, Arg.Any<CancellationToken>())
             .Returns((DeveloperProfile?)null);
 
         var handler = CreateHandler();
@@ -117,10 +124,17 @@ public sealed class RegisterDeveloperProfileCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         // Never even asked the repository about the spoofed tenant.
-        await _repo.DidNotReceive().GetByTenantIdAsync(spoofedTenantId, Arg.Any<CancellationToken>());
-        await _repo.Received(1).AddAsync(
-            Arg.Is<DeveloperProfile>(p => p.TenantId == callerTenantId && p.TenantId != spoofedTenantId),
-            Arg.Any<CancellationToken>());
+        await _repo
+            .DidNotReceive()
+            .GetByTenantIdAsync(spoofedTenantId, Arg.Any<CancellationToken>());
+        await _repo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<DeveloperProfile>(p =>
+                    p.TenantId == callerTenantId && p.TenantId != spoofedTenantId
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -145,7 +159,9 @@ public sealed class RegisterDeveloperProfileCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await _repo.DidNotReceive().AddAsync(Arg.Any<DeveloperProfile>(), Arg.Any<CancellationToken>());
+        await _repo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<DeveloperProfile>(), Arg.Any<CancellationToken>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

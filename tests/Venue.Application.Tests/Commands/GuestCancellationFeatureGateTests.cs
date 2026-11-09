@@ -30,25 +30,32 @@ public sealed class GuestCancellationFeatureGateTests
 
         var behavior = new FeatureCheckBehavior<
             CancelGuestReservationCommand,
-            Result<CancelGuestReservationResponse>>(featureChecker, currentUser, localizer);
+            Result<CancelGuestReservationResponse>
+        >(featureChecker, currentUser, localizer);
 
         var handlerInvoked = false;
         RequestHandlerDelegate<Result<CancelGuestReservationResponse>> next = () =>
         {
             handlerInvoked = true;
-            return Task.FromResult(Result.Success(new CancelGuestReservationResponse("RES-1", "Cancelled")));
+            return Task.FromResult(
+                Result.Success(new CancelGuestReservationResponse("RES-1", "Cancelled"))
+            );
         };
 
         var result = await behavior.Handle(
             new CancelGuestReservationCommand(null!, null, null),
             next,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         handlerInvoked.Should().BeFalse();
-        await featureChecker.Received(1).IsEnabledAsync(
-            tenantId,
-            "Venue.GuestExperience.Enabled",
-            Arg.Any<CancellationToken>());
+        await featureChecker
+            .Received(1)
+            .IsEnabledAsync(
+                tenantId,
+                "Venue.GuestExperience.Enabled",
+                Arg.Any<CancellationToken>()
+            );
     }
 }

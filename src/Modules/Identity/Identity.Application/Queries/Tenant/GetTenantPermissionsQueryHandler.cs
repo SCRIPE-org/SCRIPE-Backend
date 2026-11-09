@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -66,8 +66,7 @@ public sealed class GetTenantPermissionsQueryHandler
             return Error.Validation(ErrorCodes.InvalidId, _l.NotFound("tenant"));
         }
 
-        if (!_currentUser.HasPermission("tenants.view")
-            || !_currentUser.CanAccessTenant(tenantId))
+        if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }

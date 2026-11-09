@@ -14,7 +14,7 @@ public sealed class FacilityResourceProfileMappingRule : IDeclaredObjectMappingR
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, FacilityResourceProfileResponse>(),
-        ObjectMappingPair.Create<Entity, FacilityResourceProfileListResponse>()
+        ObjectMappingPair.Create<Entity, FacilityResourceProfileListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -27,7 +27,9 @@ public sealed class FacilityResourceProfileMappingRule : IDeclaredObjectMappingR
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -66,11 +68,13 @@ public sealed class FacilityResourceProfileMappingRule : IDeclaredObjectMappingR
                 entity.UsageTypes.Select(u => new UsageTypeInput(u.Code, u.Label)).ToList(),
                 entity.CreatedAt,
                 entity.ModifiedAt,
-                entity.RowVersion);
+                entity.RowVersion
+            );
         }
 
         throw new InvalidOperationException(
-            $"No FacilityResourceProfile mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No FacilityResourceProfile mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 
     private static OperatingPolicyResponse? MapOperatingPolicy(Entity entity) =>
@@ -82,5 +86,6 @@ public sealed class FacilityResourceProfileMappingRule : IDeclaredObjectMappingR
                 entity.OperatingPolicy.OpensAt,
                 entity.OperatingPolicy.ClosesAt,
                 entity.OperatingPolicy.SetupBufferMinutes,
-                entity.OperatingPolicy.CleanupBufferMinutes);
+                entity.OperatingPolicy.CleanupBufferMinutes
+            );
 }

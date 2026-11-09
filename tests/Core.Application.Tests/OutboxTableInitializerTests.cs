@@ -15,7 +15,8 @@ public sealed class OutboxTableInitializerTests
         await RunInitializerAsync(
             new DatabaseOptions { Mode = "Single" },
             ownsOutboxMigrations: true,
-            log);
+            log
+        );
 
         Assert.DoesNotContain(log.Levels, level => level >= LogLevel.Warning);
     }
@@ -27,7 +28,8 @@ public sealed class OutboxTableInitializerTests
         await RunInitializerAsync(
             new DatabaseOptions { Mode = "Multi" },
             ownsOutboxMigrations: true,
-            log);
+            log
+        );
 
         Assert.DoesNotContain(log.Levels, level => level >= LogLevel.Warning);
     }
@@ -35,23 +37,29 @@ public sealed class OutboxTableInitializerTests
     private static async Task RunInitializerAsync(
         DatabaseOptions databaseOptions,
         bool ownsOutboxMigrations,
-        RecordingLogger<OutboxTableInitializer> log)
+        RecordingLogger<OutboxTableInitializer> log
+    )
     {
         var services = new ServiceCollection();
         services.AddScoped(_ => new OutboxProbeDbContext(
             new DbContextOptionsBuilder<OutboxProbeDbContext>()
-                .UseNpgsql("Host=127.0.0.1;Port=1;Database=outbox-guard-test;Timeout=1;Command Timeout=1")
+                .UseNpgsql(
+                    "Host=127.0.0.1;Port=1;Database=outbox-guard-test;Timeout=1;Command Timeout=1"
+                )
                 .Options,
             databaseOptions,
-            ownsOutboxMigrations));
+            ownsOutboxMigrations
+        ));
 
         await using var provider = services.BuildServiceProvider();
-        var registry = new OutboxContextRegistry(
-            [new OutboxContextRegistration(typeof(OutboxProbeDbContext))]);
+        var registry = new OutboxContextRegistry([
+            new OutboxContextRegistration(typeof(OutboxProbeDbContext)),
+        ]);
         var initializer = new OutboxTableInitializer(
             provider.GetRequiredService<IServiceScopeFactory>(),
             registry,
-            log);
+            log
+        );
 
         await initializer.StartAsync(CancellationToken.None);
     }
@@ -59,8 +67,8 @@ public sealed class OutboxTableInitializerTests
     private sealed class OutboxProbeDbContext(
         DbContextOptions<OutboxProbeDbContext> options,
         DatabaseOptions databaseOptions,
-        bool ownsOutboxMigrations)
-        : BaseDbContext(options, databaseOptions)
+        bool ownsOutboxMigrations
+    ) : BaseDbContext(options, databaseOptions)
     {
         protected override bool IncludeOutboxInMigrations => ownsOutboxMigrations;
     }
@@ -79,6 +87,7 @@ public sealed class OutboxTableInitializerTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter) => Levels.Add(logLevel);
+            Func<TState, Exception?, string> formatter
+        ) => Levels.Add(logLevel);
     }
 }

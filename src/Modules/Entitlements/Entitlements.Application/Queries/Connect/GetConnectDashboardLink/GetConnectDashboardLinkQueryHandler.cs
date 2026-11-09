@@ -1,11 +1,10 @@
-using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Exceptions;
-
+using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
@@ -54,7 +53,10 @@ public sealed class GetConnectDashboardLinkQueryHandler
 
         try
         {
-            var url = await _connectService.CreateDashboardLoginLinkAsync(account.StripeAccountId, ct);
+            var url = await _connectService.CreateDashboardLoginLinkAsync(
+                account.StripeAccountId,
+                ct
+            );
             return url;
         }
         catch (StripeConnectException)

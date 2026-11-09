@@ -24,33 +24,42 @@ public sealed class MaterializeReservationReceivableHandler(
     ICustomerInvoiceLineRepository lines,
     IFinanceUnitOfWork unitOfWork,
     IPriceSnapshotFinanceReader priceSnapshots,
-    ILogger<MaterializeReservationReceivableHandler> logger)
-    : IDomainEventHandler<ReservationCommercialSnapshotBoundEvent>
+    ILogger<MaterializeReservationReceivableHandler> logger
+) : IDomainEventHandler<ReservationCommercialSnapshotBoundEvent>
 {
     private const string ConsumerName = "finance.reservation-receivable.v1";
 
     public async Task Handle(
         DomainEventNotification<ReservationCommercialSnapshotBoundEvent> notification,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var @event = notification.Event;
         if (await unitOfWork.HasConsumedEventAsync(@event.EventId, ConsumerName, ct))
         {
-            logger.LogDebug("Reservation receivable event receipt already exists; skipping delivery.");
+            logger.LogDebug(
+                "Reservation receivable event receipt already exists; skipping delivery."
+            );
             return;
         }
 
         var existing = await invoices.GetByReservationIdForTenantAsync(
-            @event.TenantId, @event.ReservationId, ct);
+            @event.TenantId,
+            @event.ReservationId,
+            ct
+        );
         if (existing is not null)
         {
-            if (existing.PriceSnapshotId != @event.PriceSnapshotId ||
-                existing.PayerPartyId != @event.PayerPartyId ||
-                existing.SchedulableResourceId != @event.SchedulableResourceId ||
-                existing.FacilityResourceProfileId != @event.FacilityResourceProfileId)
+            if (
+                existing.PriceSnapshotId != @event.PriceSnapshotId
+                || existing.PayerPartyId != @event.PayerPartyId
+                || existing.SchedulableResourceId != @event.SchedulableResourceId
+                || existing.FacilityResourceProfileId != @event.FacilityResourceProfileId
+            )
             {
                 throw new InvalidOperationException(
-                    $"Existing Finance invoice {existing.Id} conflicts with the commercial snapshot event for reservation {@event.ReservationId}.");
+                    $"Existing Finance invoice {existing.Id} conflicts with the commercial snapshot event for reservation {@event.ReservationId}."
+                );
             }
 
             // Preserve event-level dedup for deliveries whose business effect predates the inbox
@@ -60,28 +69,38 @@ public sealed class MaterializeReservationReceivableHandler(
 
             logger.LogInformation(
                 "Finance receivable materialization replay ignored. TenantId={TenantId} ReservationId={ReservationId} InvoiceId={InvoiceId}",
-                @event.TenantId, @event.ReservationId, existing.Id);
+                @event.TenantId,
+                @event.ReservationId,
+                existing.Id
+            );
             return;
         }
 
         var snapshotResult = await priceSnapshots.GetConfirmedDetailAsync(
-            @event.TenantId, @event.PriceSnapshotId, ct);
+            @event.TenantId,
+            @event.PriceSnapshotId,
+            ct
+        );
         if (!snapshotResult.IsSuccess)
         {
             throw new InvalidOperationException(
-                $"Bound commercial snapshot {@event.PriceSnapshotId} was unavailable while materializing reservation {@event.ReservationId}. Code={snapshotResult.Error.Code}");
+                $"Bound commercial snapshot {@event.PriceSnapshotId} was unavailable while materializing reservation {@event.ReservationId}. Code={snapshotResult.Error.Code}"
+            );
         }
 
         var snapshot = snapshotResult.Value;
-        if (snapshot.Summary.ReservationId != @event.ReservationId ||
-            snapshot.Summary.ResourceId != @event.SchedulableResourceId ||
-            snapshot.Summary.PayerPartyId != @event.PayerPartyId ||
-            !snapshot.Summary.IsBound ||
-            snapshot.Lines.Count == 0 ||
-            snapshot.Lines.Sum(line => line.Amount) != snapshot.Summary.GrandTotal)
+        if (
+            snapshot.Summary.ReservationId != @event.ReservationId
+            || snapshot.Summary.ResourceId != @event.SchedulableResourceId
+            || snapshot.Summary.PayerPartyId != @event.PayerPartyId
+            || !snapshot.Summary.IsBound
+            || snapshot.Lines.Count == 0
+            || snapshot.Lines.Sum(line => line.Amount) != snapshot.Summary.GrandTotal
+        )
         {
             throw new InvalidOperationException(
-                $"Commercial snapshot {@event.PriceSnapshotId} does not match its confirmed reservation event or is internally inconsistent.");
+                $"Commercial snapshot {@event.PriceSnapshotId} does not match its confirmed reservation event or is internally inconsistent."
+            );
         }
 
         var invoice = new CustomerInvoice
@@ -123,14 +142,20 @@ public sealed class MaterializeReservationReceivableHandler(
 
         logger.LogInformation(
             "Finance receivable materialized from confirmed booking snapshot. TenantId={TenantId} ReservationId={ReservationId} SnapshotId={SnapshotId} InvoiceId={InvoiceId} Currency={Currency} TotalAmount={TotalAmount}",
-            @event.TenantId, @event.ReservationId, @event.PriceSnapshotId, invoice.Id,
-            invoice.CurrencyCode, invoice.TotalAmount);
+            @event.TenantId,
+            @event.ReservationId,
+            @event.PriceSnapshotId,
+            invoice.Id,
+            invoice.CurrencyCode,
+            invoice.TotalAmount
+        );
     }
 
     private static CustomerInvoiceLine ToInvoiceLine(
         ConfirmedPriceSnapshotLine source,
         Guid invoiceId,
-        Guid tenantId)
+        Guid tenantId
+    )
     {
         var lineType = source.Kind switch
         {

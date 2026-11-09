@@ -28,10 +28,9 @@ public class MarketplaceSoftDeleteCleanupJob : SoftDeleteCleanupJob<MarketplaceD
     public MarketplaceSoftDeleteCleanupJob(
         MarketplaceDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<MarketplaceSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<MarketplaceSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     /// <summary>Gets the unique job identifier for scheduler registration and appsettings override.</summary>
     public override string JobId => "marketplace-soft-delete-cleanup";

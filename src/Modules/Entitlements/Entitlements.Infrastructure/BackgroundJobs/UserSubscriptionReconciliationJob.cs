@@ -1,11 +1,10 @@
-
+using AstraFlow.Mediator;
 using Core.Application.Events;
 using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Infrastructure.Persistence;
-using AstraFlow.Mediator;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -41,7 +40,8 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
 
     public UserSubscriptionReconciliationJob(
         IServiceProvider serviceProvider,
-        ILogger<UserSubscriptionReconciliationJob> logger)
+        ILogger<UserSubscriptionReconciliationJob> logger
+    )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -77,10 +77,11 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             var trialExpired = await db.Set<UserSubscription>()
                 .IgnoreQueryFilters()
                 .Where(s =>
-                    !s.IsDeleted &&
-                    s.Status == UserSubscriptionStatus.Trial &&
-                    s.TrialEndsAt.HasValue &&
-                    s.TrialEndsAt <= now)
+                    !s.IsDeleted
+                    && s.Status == UserSubscriptionStatus.Trial
+                    && s.TrialEndsAt.HasValue
+                    && s.TrialEndsAt <= now
+                )
                 .Include(s => s.TenantPlan)
                 .ToListAsync(ct);
 
@@ -100,18 +101,27 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                                 PlanName: sub.TenantPlan?.Name ?? "Unknown Plan",
                                 ConvertedAt: now
                             )
-                        ), ct);
+                        ),
+                        ct
+                    );
 
                     trialConverted++;
                     _logger.LogInformation(
                         "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): Trial → Active",
-                        JobId, sub.Id, sub.UserId, sub.TenantId);
+                        JobId,
+                        sub.Id,
+                        sub.UserId,
+                        sub.TenantId
+                    );
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex,
+                    _logger.LogError(
+                        ex,
                         "[{JobId}] Failed to convert trial for UserSubscription {SubId}. Skipping.",
-                        JobId, sub.Id);
+                        JobId,
+                        sub.Id
+                    );
                 }
             }
 
@@ -119,11 +129,12 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             var expiredSubs = await db.Set<UserSubscription>()
                 .IgnoreQueryFilters()
                 .Where(s =>
-                    !s.IsDeleted &&
-                    s.Status == UserSubscriptionStatus.Active &&
-                    s.ExpiresAt.HasValue &&
-                    s.ExpiresAt <= now &&
-                    !s.IsAutoRenew)
+                    !s.IsDeleted
+                    && s.Status == UserSubscriptionStatus.Active
+                    && s.ExpiresAt.HasValue
+                    && s.ExpiresAt <= now
+                    && !s.IsAutoRenew
+                )
                 .Include(s => s.TenantPlan)
                 .ToListAsync(ct);
 
@@ -143,18 +154,27 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                                 PlanName: sub.TenantPlan?.Name ?? "Unknown Plan",
                                 ExpiredAt: now
                             )
-                        ), ct);
+                        ),
+                        ct
+                    );
 
                     expired++;
                     _logger.LogInformation(
                         "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): Active → Expired (no auto-renew)",
-                        JobId, sub.Id, sub.UserId, sub.TenantId);
+                        JobId,
+                        sub.Id,
+                        sub.UserId,
+                        sub.TenantId
+                    );
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex,
+                    _logger.LogError(
+                        ex,
                         "[{JobId}] Failed to expire UserSubscription {SubId}. Skipping.",
-                        JobId, sub.Id);
+                        JobId,
+                        sub.Id
+                    );
                 }
             }
 
@@ -164,13 +184,14 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             var autoRenewSubs = await db.Set<UserSubscription>()
                 .IgnoreQueryFilters()
                 .Where(s =>
-                    !s.IsDeleted &&
-                    s.Status == UserSubscriptionStatus.Active &&
-                    s.ExpiresAt.HasValue &&
-                    s.ExpiresAt <= now &&
-                    s.IsAutoRenew &&
-                    !s.IsSelfService &&
-                    (s.PaymentMethod == null || s.PaymentMethod == "manual"))
+                    !s.IsDeleted
+                    && s.Status == UserSubscriptionStatus.Active
+                    && s.ExpiresAt.HasValue
+                    && s.ExpiresAt <= now
+                    && s.IsAutoRenew
+                    && !s.IsSelfService
+                    && (s.PaymentMethod == null || s.PaymentMethod == "manual")
+                )
                 .Include(s => s.TenantPlan)
                 .ToListAsync(ct);
 
@@ -182,17 +203,20 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                     var baseFrom = sub.ExpiresAt!.Value;
                     // Determine renewal cycle from the plan's pricing flags (BillingCycle removed from TenantPlan)
                     var renewPlan = sub.TenantPlan;
-                    var cycle = renewPlan != null
-                        ? (renewPlan.AllowMonthly ? PlanBillingCycle.Monthly
-                            : renewPlan.AllowYearly ? PlanBillingCycle.Yearly
-                            : PlanBillingCycle.Monthly)
-                        : PlanBillingCycle.Monthly;
+                    var cycle =
+                        renewPlan != null
+                            ? (
+                                renewPlan.AllowMonthly ? PlanBillingCycle.Monthly
+                                : renewPlan.AllowYearly ? PlanBillingCycle.Yearly
+                                : PlanBillingCycle.Monthly
+                            )
+                            : PlanBillingCycle.Monthly;
 
                     sub.ExpiresAt = cycle switch
                     {
                         PlanBillingCycle.Yearly => baseFrom.AddYears(1),
-                        PlanBillingCycle.Lifetime => null,   // Lifetime shouldn't reach here (no ExpiresAt)
-                        PlanBillingCycle.Free => null,   // Free shouldn't expire either
+                        PlanBillingCycle.Lifetime => null, // Lifetime shouldn't reach here (no ExpiresAt)
+                        PlanBillingCycle.Free => null, // Free shouldn't expire either
                         _ => baseFrom.AddMonths(1),
                     };
                     sub.ModifiedAt = now;
@@ -209,19 +233,29 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                                     NewExpiresAt: sub.ExpiresAt.Value,
                                     IsAutoRenew: true
                                 )
-                            ), ct);
+                            ),
+                            ct
+                        );
                     }
 
                     autoRenewed++;
                     _logger.LogInformation(
                         "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): auto-renewed until {NewExpiry}",
-                        JobId, sub.Id, sub.UserId, sub.TenantId, sub.ExpiresAt);
+                        JobId,
+                        sub.Id,
+                        sub.UserId,
+                        sub.TenantId,
+                        sub.ExpiresAt
+                    );
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex,
+                    _logger.LogError(
+                        ex,
                         "[{JobId}] Failed to auto-renew UserSubscription {SubId}. Skipping.",
-                        JobId, sub.Id);
+                        JobId,
+                        sub.Id
+                    );
                 }
             }
 
@@ -234,7 +268,11 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
 
             _logger.LogInformation(
                 "[{JobId}] Completed. Trial→Active: {TrialConverted}, Active→Expired: {Expired}, Auto-Renewed: {AutoRenewed}",
-                JobId, trialConverted, expired, autoRenewed);
+                JobId,
+                trialConverted,
+                expired,
+                autoRenewed
+            );
         }
         catch (Exception ex)
         {

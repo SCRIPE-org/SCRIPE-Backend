@@ -1,17 +1,16 @@
-
 using API.Extensions;
 using Asp.Versioning;
-using Compliance.Application.Queries.Dashboard;
+using AstraFlow.Mediator;
 using Compliance.Application.DTOs;
+using Compliance.Application.Queries.Dashboard;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -24,7 +23,8 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ComplianceDashboardController(ISender mediator, ICurrentUser currentUser) : ControllerBase
+public class ComplianceDashboardController(ISender mediator, ICurrentUser currentUser)
+    : ControllerBase
 {
     /// <summary>Get compliance dashboard KPIs.</summary>
     [HttpGet]
@@ -44,11 +44,15 @@ public class ComplianceDashboardController(ISender mediator, ICurrentUser curren
     public Task<IActionResult> ExportDashboard(CancellationToken ct)
     {
         // Dashboard export is a future feature — background PDF generation
-        return Task.FromResult<IActionResult>(StatusCode(
-            StatusCodes.Status501NotImplemented,
-            new ErrorResponse(
+        return Task.FromResult<IActionResult>(
+            StatusCode(
                 StatusCodes.Status501NotImplemented,
-                "NOT_IMPLEMENTED",
-                "Dashboard export is not yet available. This feature is planned for a future release.")));
+                new ErrorResponse(
+                    StatusCodes.Status501NotImplemented,
+                    "NOT_IMPLEMENTED",
+                    "Dashboard export is not yet available. This feature is planned for a future release."
+                )
+            )
+        );
     }
 }

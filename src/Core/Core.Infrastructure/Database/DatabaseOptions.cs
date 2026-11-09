@@ -31,8 +31,7 @@ public class DatabaseOptions
     /// Whether single-database mode is active.
     /// When true, all modules share the physical ConnectionString while strictly enforcing per-module isolated schemas.
     /// </summary>
-    public bool IsSingleDatabase =>
-        Mode.Equals("Single", StringComparison.OrdinalIgnoreCase);
+    public bool IsSingleDatabase => Mode.Equals("Single", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Database provider (SqlServer, Oracle, PostgreSql)

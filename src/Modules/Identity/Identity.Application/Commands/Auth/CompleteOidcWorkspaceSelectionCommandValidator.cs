@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for CompleteOidcWorkspaceSelectionCommand.
 /// </summary>
-public sealed class CompleteOidcWorkspaceSelectionCommandValidator : AbstractValidator<CompleteOidcWorkspaceSelectionCommand>
+public sealed class CompleteOidcWorkspaceSelectionCommandValidator
+    : AbstractValidator<CompleteOidcWorkspaceSelectionCommand>
 {
     public CompleteOidcWorkspaceSelectionCommandValidator()
     {

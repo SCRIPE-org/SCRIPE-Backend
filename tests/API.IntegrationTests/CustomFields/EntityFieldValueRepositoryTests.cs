@@ -1,10 +1,10 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using TestCommon.Authorization;
 
@@ -28,9 +28,8 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
     private const string EntityTypeKey = "party.person";
     private const string OtherEntityTypeKey = "party.organization";
 
-    public EntityFieldValueRepositoryTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public EntityFieldValueRepositoryTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task GetByOwnersAsync_ShouldReturnOnlyMatchingRows_ForRequestedOwnersAndEntityType()
@@ -42,27 +41,82 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
         var ownerB = Guid.NewGuid(); // requested, 1 field
         var unrequestedOwner = Guid.NewGuid(); // same tenant/entity type, NOT in the requested owner set
 
-        Guid fieldOneId, fieldOneVersionId, fieldTwoId, fieldTwoVersionId;
-        Guid otherEntityTypeFieldId, otherEntityTypeVersionId;
-        Guid otherTenantFieldId, otherTenantVersionId;
+        Guid fieldOneId,
+            fieldOneVersionId,
+            fieldTwoId,
+            fieldTwoVersionId;
+        Guid otherEntityTypeFieldId,
+            otherEntityTypeVersionId;
+        Guid otherTenantFieldId,
+            otherTenantVersionId;
 
         await using (var seedContext = CreateCustomFieldsContext(tenantId))
         {
-            (fieldOneId, fieldOneVersionId) = await SeedFieldAsync(seedContext, tenantId, EntityTypeKey, "field_one");
-            (fieldTwoId, fieldTwoVersionId) = await SeedFieldAsync(seedContext, tenantId, EntityTypeKey, "field_two");
-            (otherEntityTypeFieldId, otherEntityTypeVersionId) =
-                await SeedFieldAsync(seedContext, tenantId, OtherEntityTypeKey, "org_field");
+            (fieldOneId, fieldOneVersionId) = await SeedFieldAsync(
+                seedContext,
+                tenantId,
+                EntityTypeKey,
+                "field_one"
+            );
+            (fieldTwoId, fieldTwoVersionId) = await SeedFieldAsync(
+                seedContext,
+                tenantId,
+                EntityTypeKey,
+                "field_two"
+            );
+            (otherEntityTypeFieldId, otherEntityTypeVersionId) = await SeedFieldAsync(
+                seedContext,
+                tenantId,
+                OtherEntityTypeKey,
+                "org_field"
+            );
 
             seedContext.EntityFieldValues.AddRange(
                 // Owner A: 2 fields -- both should come back.
-                NewValue(tenantId, EntityTypeKey, ownerA, fieldOneId, fieldOneVersionId, "owner-a field-one"),
-                NewValue(tenantId, EntityTypeKey, ownerA, fieldTwoId, fieldTwoVersionId, "owner-a field-two"),
+                NewValue(
+                    tenantId,
+                    EntityTypeKey,
+                    ownerA,
+                    fieldOneId,
+                    fieldOneVersionId,
+                    "owner-a field-one"
+                ),
+                NewValue(
+                    tenantId,
+                    EntityTypeKey,
+                    ownerA,
+                    fieldTwoId,
+                    fieldTwoVersionId,
+                    "owner-a field-two"
+                ),
                 // Owner B: 1 field -- should come back.
-                NewValue(tenantId, EntityTypeKey, ownerB, fieldOneId, fieldOneVersionId, "owner-b field-one"),
+                NewValue(
+                    tenantId,
+                    EntityTypeKey,
+                    ownerB,
+                    fieldOneId,
+                    fieldOneVersionId,
+                    "owner-b field-one"
+                ),
                 // Same tenant, same entity type, but an owner NOT in the requested set -- must be excluded.
-                NewValue(tenantId, EntityTypeKey, unrequestedOwner, fieldOneId, fieldOneVersionId, "unrequested-owner"),
+                NewValue(
+                    tenantId,
+                    EntityTypeKey,
+                    unrequestedOwner,
+                    fieldOneId,
+                    fieldOneVersionId,
+                    "unrequested-owner"
+                ),
                 // Same tenant, requested owner, but a DIFFERENT entity type -- must be excluded.
-                NewValue(tenantId, OtherEntityTypeKey, ownerA, otherEntityTypeFieldId, otherEntityTypeVersionId, "unrelated-entity-type"));
+                NewValue(
+                    tenantId,
+                    OtherEntityTypeKey,
+                    ownerA,
+                    otherEntityTypeFieldId,
+                    otherEntityTypeVersionId,
+                    "unrelated-entity-type"
+                )
+            );
 
             await seedContext.SaveChangesAsync();
         }
@@ -71,11 +125,23 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
         // global tenant query filter even though owner id and entity type key match.
         await using (var otherTenantContext = CreateCustomFieldsContext(otherTenantId))
         {
-            (otherTenantFieldId, otherTenantVersionId) =
-                await SeedFieldAsync(otherTenantContext, otherTenantId, EntityTypeKey, "field_one");
+            (otherTenantFieldId, otherTenantVersionId) = await SeedFieldAsync(
+                otherTenantContext,
+                otherTenantId,
+                EntityTypeKey,
+                "field_one"
+            );
 
             otherTenantContext.EntityFieldValues.Add(
-                NewValue(otherTenantId, EntityTypeKey, ownerA, otherTenantFieldId, otherTenantVersionId, "unrelated-tenant"));
+                NewValue(
+                    otherTenantId,
+                    EntityTypeKey,
+                    ownerA,
+                    otherTenantFieldId,
+                    otherTenantVersionId,
+                    "unrelated-tenant"
+                )
+            );
 
             await otherTenantContext.SaveChangesAsync();
         }
@@ -90,10 +156,16 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
         result.Should().OnlyContain(v => v.EntityTypeKey == EntityTypeKey);
         result.Should().OnlyContain(v => v.OwnerEntityId == ownerA || v.OwnerEntityId == ownerB);
 
-        result.Where(v => v.OwnerEntityId == ownerA).Select(v => v.ValueText)
-            .Should().BeEquivalentTo(new[] { "owner-a field-one", "owner-a field-two" });
-        result.Where(v => v.OwnerEntityId == ownerB).Select(v => v.ValueText)
-            .Should().BeEquivalentTo(new[] { "owner-b field-one" });
+        result
+            .Where(v => v.OwnerEntityId == ownerA)
+            .Select(v => v.ValueText)
+            .Should()
+            .BeEquivalentTo(new[] { "owner-a field-one", "owner-a field-two" });
+        result
+            .Where(v => v.OwnerEntityId == ownerB)
+            .Select(v => v.ValueText)
+            .Should()
+            .BeEquivalentTo(new[] { "owner-b field-one" });
 
         result.Should().NotContain(v => v.OwnerEntityId == unrequestedOwner);
         result.Should().NotContain(v => v.ValueText == "unrelated-entity-type");
@@ -105,7 +177,13 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
     // ------------------------------------------------------------------
 
     private static EntityFieldValue NewValue(
-        Guid tenantId, string entityTypeKey, Guid ownerId, Guid fieldDefinitionId, Guid fieldVersionId, string valueText)
+        Guid tenantId,
+        string entityTypeKey,
+        Guid ownerId,
+        Guid fieldDefinitionId,
+        Guid fieldVersionId,
+        string valueText
+    )
     {
         return new EntityFieldValue
         {
@@ -128,32 +206,40 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
     /// read query, not field lifecycle rules.
     /// </summary>
     private static async Task<(Guid FieldDefinitionId, Guid FieldVersionId)> SeedFieldAsync(
-        PostgreSqlCustomFieldsDbContext context, Guid tenantId, string entityTypeKey, string stableKey)
+        PostgreSqlCustomFieldsDbContext context,
+        Guid tenantId,
+        string entityTypeKey,
+        string stableKey
+    )
     {
         var fieldDefinitionId = Guid.NewGuid();
         var fieldVersionId = Guid.NewGuid();
 
-        context.FieldDefinitions.Add(new FieldDefinition
-        {
-            Id = fieldDefinitionId,
-            TenantId = tenantId,
-            EntityTypeKey = entityTypeKey,
-            StableKey = stableKey,
-            LabelEn = stableKey,
-            Status = FieldDefinitionStatus.Published,
-            CurrentVersionNumber = 1,
-        });
+        context.FieldDefinitions.Add(
+            new FieldDefinition
+            {
+                Id = fieldDefinitionId,
+                TenantId = tenantId,
+                EntityTypeKey = entityTypeKey,
+                StableKey = stableKey,
+                LabelEn = stableKey,
+                Status = FieldDefinitionStatus.Published,
+                CurrentVersionNumber = 1,
+            }
+        );
 
-        context.FieldVersions.Add(new FieldVersion
-        {
-            Id = fieldVersionId,
-            TenantId = tenantId,
-            FieldDefinitionId = fieldDefinitionId,
-            VersionNumber = 1,
-            ValueType = CustomFieldValueType.Text,
-            Status = FieldVersionStatus.Published,
-            PublishedAtUtc = DateTime.UtcNow,
-        });
+        context.FieldVersions.Add(
+            new FieldVersion
+            {
+                Id = fieldVersionId,
+                TenantId = tenantId,
+                FieldDefinitionId = fieldDefinitionId,
+                VersionNumber = 1,
+                ValueType = CustomFieldValueType.Text,
+                Status = FieldVersionStatus.Published,
+                PublishedAtUtc = DateTime.UtcNow,
+            }
+        );
 
         await context.SaveChangesAsync();
 
@@ -166,7 +252,8 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
     /// current user is <c>TenantId</c> for its tenant query filter.
     /// </summary>
     private static FakeCurrentUser RepositoryUser(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("entity-field-value-repository-integration-test")
             .ForTenant(tenantId);
 
@@ -178,7 +265,12 @@ public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            RepositoryUser(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            RepositoryUser(tenantId)
+        );
     }
 }

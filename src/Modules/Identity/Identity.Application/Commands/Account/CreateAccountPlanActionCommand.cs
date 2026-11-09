@@ -15,7 +15,3 @@ public sealed record CreateAccountPlanActionCommand(CreateAccountPlanActionReque
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-
-
-

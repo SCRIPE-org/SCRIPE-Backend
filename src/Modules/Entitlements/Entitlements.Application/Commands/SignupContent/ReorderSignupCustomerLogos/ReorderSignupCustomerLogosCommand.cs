@@ -7,9 +7,9 @@ namespace Entitlements.Application.Commands.SignupContent.ReorderSignupCustomerL
 /// <summary>
 /// Reorders customer logos by assigning SortOrder = index based on the provided ID list.
 /// </summary>
-public sealed record ReorderSignupCustomerLogosCommand(
-    IReadOnlyList<string> OrderedIds
-) : ICommand, IIdempotentCommand
+public sealed record ReorderSignupCustomerLogosCommand(IReadOnlyList<string> OrderedIds)
+    : ICommand,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

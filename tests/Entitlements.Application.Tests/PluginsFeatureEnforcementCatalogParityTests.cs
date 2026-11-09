@@ -37,7 +37,10 @@ public sealed class PluginsFeatureEnforcementCatalogParityTests
         RegexOptions.Compiled
     );
 
-    private static readonly Regex CatalogEntry = new(@"new\(\s*""([^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex CatalogEntry = new(
+        @"new\(\s*""([^""]+)""",
+        RegexOptions.Compiled
+    );
 
     [Fact]
     public void AllEnforcedPluginsFeatureKeys_MustBeDeclaredInPluginsFeatureProviderCatalog()
@@ -49,7 +52,9 @@ public sealed class PluginsFeatureEnforcementCatalogParityTests
 
         var enforcedKeys = new Dictionary<string, string>(); // key -> "file:line" of first occurrence
 
-        foreach (var file in Directory.GetFiles(pluginsModuleDir, "*.cs", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.GetFiles(pluginsModuleDir, "*.cs", SearchOption.AllDirectories)
+        )
         {
             if (
                 file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
@@ -65,7 +70,9 @@ public sealed class PluginsFeatureEnforcementCatalogParityTests
 
         enforcedKeys
             .Should()
-            .NotBeEmpty("the scan should find at least the known GetLimitAsync/IRequireFeature call sites");
+            .NotBeEmpty(
+                "the scan should find at least the known GetLimitAsync/IRequireFeature call sites"
+            );
 
         var providerPath = Path.Combine(
             pluginsModuleDir,
@@ -74,11 +81,19 @@ public sealed class PluginsFeatureEnforcementCatalogParityTests
             "PluginsFeatureProvider.cs"
         );
         var providerText = File.ReadAllText(providerPath);
-        var declaredKeys = CatalogEntry.Matches(providerText).Select(m => m.Groups[1].Value).ToHashSet();
+        var declaredKeys = CatalogEntry
+            .Matches(providerText)
+            .Select(m => m.Groups[1].Value)
+            .ToHashSet();
 
-        declaredKeys.Should().NotBeEmpty("PluginsFeatureProvider should declare at least one feature");
+        declaredKeys
+            .Should()
+            .NotBeEmpty("PluginsFeatureProvider should declare at least one feature");
 
-        var missing = enforcedKeys.Keys.Where(k => !declaredKeys.Contains(k)).OrderBy(k => k).ToList();
+        var missing = enforcedKeys
+            .Keys.Where(k => !declaredKeys.Contains(k))
+            .OrderBy(k => k)
+            .ToList();
 
         missing
             .Should()
@@ -87,11 +102,19 @@ public sealed class PluginsFeatureEnforcementCatalogParityTests
                     + "IsEnabledAsync/IRequireFeature) must be declared in PluginsFeatureProvider's "
                     + "catalog — otherwise FeatureChecker silently falls back to -1 (unlimited) for "
                     + $"every tenant on every edition. Missing: "
-                    + string.Join(", ", missing.Select(k => $"{k} (first seen at {enforcedKeys[k]})"))
+                    + string.Join(
+                        ", ",
+                        missing.Select(k => $"{k} (first seen at {enforcedKeys[k]})")
+                    )
             );
     }
 
-    private static void CollectKeys(string text, Regex regex, string file, Dictionary<string, string> sink)
+    private static void CollectKeys(
+        string text,
+        Regex regex,
+        string file,
+        Dictionary<string, string> sink
+    )
     {
         foreach (Match m in regex.Matches(text))
         {

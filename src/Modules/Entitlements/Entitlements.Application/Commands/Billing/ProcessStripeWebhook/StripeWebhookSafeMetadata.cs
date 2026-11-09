@@ -57,10 +57,7 @@ public static class StripeWebhookSafeMetadata
             if (!IsSafeKey(key) || string.IsNullOrWhiteSpace(value))
                 continue;
 
-            var cleanValue = value
-                .Replace("\r", " ")
-                .Replace("\n", " ")
-                .Trim();
+            var cleanValue = value.Replace("\r", " ").Replace("\n", " ").Trim();
 
             if (cleanValue.Length > 500)
                 cleanValue = cleanValue[..500];

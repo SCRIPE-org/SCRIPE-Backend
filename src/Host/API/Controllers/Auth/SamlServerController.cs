@@ -1,15 +1,15 @@
-using Asp.Versioning;
-using Microsoft.AspNetCore.RateLimiting;
-using API.Extensions;
 using System.Security.Claims;
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using global::Identity.Application.Abstractions;
 using global::Identity.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Core.Application.Common;
-using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -59,7 +59,11 @@ public class SamlServerController : ControllerBase
             return this.BadRequestError("Invalid SAML Request: Missing Issuer");
         }
 
-        var appResult = await _mediator.Send(new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationBySamlIssuerQuery(issuer));
+        var appResult = await _mediator.Send(
+            new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationBySamlIssuerQuery(
+                issuer
+            )
+        );
         var application = appResult.IsSuccess ? appResult.Value : null;
         if (application == null)
         {

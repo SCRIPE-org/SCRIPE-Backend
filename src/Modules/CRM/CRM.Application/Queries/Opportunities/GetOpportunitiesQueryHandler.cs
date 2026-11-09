@@ -1,10 +1,10 @@
-using CRM.Application.Abstractions;
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -14,7 +14,8 @@ namespace CRM.Application.Queries.Opportunities;
 /// <summary>
 /// Handles <see cref="GetOpportunitiesQuery"/> with tenant isolation, visibility policy, and field masking.
 /// </summary>
-public sealed class GetOpportunitiesQueryHandler : IRequestHandler<GetOpportunitiesQuery, Result<PagedResult<CrmOpportunityDto>>>
+public sealed class GetOpportunitiesQueryHandler
+    : IRequestHandler<GetOpportunitiesQuery, Result<PagedResult<CrmOpportunityDto>>>
 {
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
@@ -27,7 +28,8 @@ public sealed class GetOpportunitiesQueryHandler : IRequestHandler<GetOpportunit
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _opportunityRepository = opportunityRepository;
         _visibilityPolicy = visibilityPolicy;
@@ -36,18 +38,27 @@ public sealed class GetOpportunitiesQueryHandler : IRequestHandler<GetOpportunit
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PagedResult<CrmOpportunityDto>>> Handle(GetOpportunitiesQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<CrmOpportunityDto>>> Handle(
+        GetOpportunitiesQuery request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
@@ -57,13 +68,15 @@ public sealed class GetOpportunitiesQueryHandler : IRequestHandler<GetOpportunit
             callerUserId.Value,
             DateTime.UtcNow,
             CrmGrantEntityType.Opportunity,
-            ct);
+            ct
+        );
 
         var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,
-            activeGrants);
+            activeGrants
+        );
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
@@ -76,10 +89,23 @@ public sealed class GetOpportunitiesQueryHandler : IRequestHandler<GetOpportunit
             request.Status,
             request.StageKey,
             request.CurrencyCode,
-            ct);
+            ct
+        );
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        var dtos = items.Select(opp => CrmOpportunityDtoMapper.MapToDto(opp, restrictedFields, _idEncryption, isReplay: false)).ToList();
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        var dtos = items
+            .Select(opp =>
+                CrmOpportunityDtoMapper.MapToDto(
+                    opp,
+                    restrictedFields,
+                    _idEncryption,
+                    isReplay: false
+                )
+            )
+            .ToList();
 
         return new PagedResult<CrmOpportunityDto>(dtos, totalCount, page, pageSize);
     }

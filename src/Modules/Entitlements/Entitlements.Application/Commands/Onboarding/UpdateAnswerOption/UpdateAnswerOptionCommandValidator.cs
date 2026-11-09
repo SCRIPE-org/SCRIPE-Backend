@@ -6,7 +6,8 @@ namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 /// <summary>
 /// Validator for UpdateAnswerOptionCommand.
 /// </summary>
-public sealed class UpdateAnswerOptionCommandValidator : AbstractValidator<UpdateAnswerOptionCommand>
+public sealed class UpdateAnswerOptionCommandValidator
+    : AbstractValidator<UpdateAnswerOptionCommand>
 {
     public UpdateAnswerOptionCommandValidator()
     {

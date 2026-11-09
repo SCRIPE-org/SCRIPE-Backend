@@ -31,7 +31,9 @@ public sealed class CreateAccountCommandValidator : AbstractValidator<CreateAcco
             .WithMessage("Commercial notes cannot exceed 2000 characters.");
 
         RuleFor(x => x.IdempotencyKey)
-            .NotEmpty().WithMessage("Idempotency-Key header is required.")
-            .Length(8, 128).WithMessage("Idempotency-Key must be between 8 and 128 characters.");
+            .NotEmpty()
+            .WithMessage("Idempotency-Key header is required.")
+            .Length(8, 128)
+            .WithMessage("Idempotency-Key must be between 8 and 128 characters.");
     }
 }

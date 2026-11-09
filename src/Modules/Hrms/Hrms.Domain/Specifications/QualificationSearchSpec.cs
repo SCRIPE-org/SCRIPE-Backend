@@ -15,5 +15,5 @@ public sealed class QualificationSearchSpec : Specification<Qualification>
     public QualificationSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<Qualification, bool>> ToExpression() =>
-          e => e.Title.ToLower().Contains(_search);
+        e => e.Title.ToLower().Contains(_search);
 }

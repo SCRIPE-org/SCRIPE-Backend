@@ -1,6 +1,6 @@
+using CatalogPricing.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using CatalogPricing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
@@ -48,6 +48,8 @@ public static class CatalogPricingTestDbContextFactory
     /// call (pass its <paramref name="databaseName"/> back in) but scoped to a different tenant —
     /// the shape a tenant-isolation test needs: write under tenant A, read under tenant B.
     /// </summary>
-    public static CatalogPricingDbContext CreateForExistingDatabase(string databaseName, Guid? tenantId) =>
-        Create(tenantId, databaseName);
+    public static CatalogPricingDbContext CreateForExistingDatabase(
+        string databaseName,
+        Guid? tenantId
+    ) => Create(tenantId, databaseName);
 }

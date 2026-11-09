@@ -21,31 +21,40 @@ public sealed class SessionDeviceInfoValidationTests
 
         new AdminLoginCommandValidator()
             .Validate(new AdminLoginCommand("admin", "Password!123", null, deviceInfo, null))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
         new UserLoginCommandValidator()
             .Validate(new UserLoginCommand("user", "Password!123", deviceInfo, null))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
         new RefreshTokenCommandValidator()
             .Validate(new RefreshTokenCommand("valid-token", deviceInfo, null))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
         new ExternalLoginCommandValidator()
             .Validate(new ExternalLoginCommand("google", "valid-token", deviceInfo, null))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
         new VerifyPhoneOtpLoginCommandValidator()
             .Validate(new VerifyPhoneOtpLoginCommand("admin", "123456", null, deviceInfo, null))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
         new ApproveQrSessionCommandValidator()
             .Validate(new ApproveQrSessionCommand("valid-token", deviceInfo, null))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
         new CreateQrSessionCommandValidator()
             .Validate(new CreateQrSessionCommand(null, null, deviceInfo))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
         new VerifyMagicLinkLoginCommandValidator()
             .Validate(new VerifyMagicLinkLoginCommand("valid-token", null, deviceInfo, null))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
         new ConsumeSignupSessionCommandValidator()
             .Validate(new ConsumeSignupSessionCommand("valid-signup", deviceInfo, null))
-            .IsValid.Should().BeTrue();
+            .IsValid.Should()
+            .BeTrue();
     }
 
     [Theory]
@@ -79,13 +88,21 @@ public sealed class SessionDeviceInfoValidationTests
         var fullUserAgent = "Mozilla/5.0 " + new string('x', length);
         var session = new QrLoginSession { InitiatorUserAgent = fullUserAgent };
 
-        session.InitiatorUserAgent.Should().Be(fullUserAgent[..Math.Min(fullUserAgent.Length, QrLoginSession.MaxInitiatorUserAgentLength)]);
+        session
+            .InitiatorUserAgent.Should()
+            .Be(
+                fullUserAgent[
+                    ..Math.Min(fullUserAgent.Length, QrLoginSession.MaxInitiatorUserAgentLength)
+                ]
+            );
     }
 
     [Fact]
     public void RefreshToken_DoesNotPersistIncompleteJsonMetadata()
     {
-        var oversizedJson = System.Text.Json.JsonSerializer.Serialize(new { userAgent = new string('X', 500) });
+        var oversizedJson = System.Text.Json.JsonSerializer.Serialize(
+            new { userAgent = new string('X', 500) }
+        );
         var token = new RefreshToken { DeviceInfo = oversizedJson };
 
         token.DeviceInfo.Should().BeNull();

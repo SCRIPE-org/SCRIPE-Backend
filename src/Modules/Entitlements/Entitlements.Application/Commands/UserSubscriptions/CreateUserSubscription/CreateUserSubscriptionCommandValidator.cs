@@ -7,7 +7,8 @@ namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscrip
 /// <summary>
 /// Validator for CreateUserSubscriptionCommand.
 /// </summary>
-public sealed class CreateUserSubscriptionCommandValidator : AbstractValidator<CreateUserSubscriptionCommand>
+public sealed class CreateUserSubscriptionCommandValidator
+    : AbstractValidator<CreateUserSubscriptionCommand>
 {
     public CreateUserSubscriptionCommandValidator()
     {

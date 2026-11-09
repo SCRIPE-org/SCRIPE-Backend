@@ -22,7 +22,11 @@ public sealed class StaffReader : IStaffReader
         _repository = repository;
     }
 
-    public async Task<Result<StaffSummary>> GetByIdAsync(Guid tenantId, Guid staffId, CancellationToken ct = default)
+    public async Task<Result<StaffSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid staffId,
+        CancellationToken ct = default
+    )
     {
         var staff = await _repository.GetByIdAsync(staffId, ct);
 
@@ -30,7 +34,10 @@ public sealed class StaffReader : IStaffReader
         // never let a foreign reference be distinguishable from an absent one.
         if (staff is null || staff.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "The referenced staff member was not found."
+            );
         }
 
         var fullName = $"{staff.FirstName} {staff.LastName}".Trim();

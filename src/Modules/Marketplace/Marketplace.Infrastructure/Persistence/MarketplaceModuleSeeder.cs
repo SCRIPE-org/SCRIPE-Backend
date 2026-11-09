@@ -33,7 +33,9 @@ public class MarketplaceModuleSeeder : IModuleSeeder
     /// <param name="ct">Cancellation token for async operations.</param>
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("MarketplaceSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("MarketplaceSeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<MarketplaceDbContext>();
@@ -59,8 +61,11 @@ public class MarketplaceModuleSeeder : IModuleSeeder
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+        var devSeeder = serviceProvider
+            .GetServices<IModuleDevDataSeeder>()
+            .FirstOrDefault(s =>
+                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
+            );
         if (devSeeder != null)
         {
             await devSeeder.SeedDevAsync(serviceProvider, ct);

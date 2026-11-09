@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -11,7 +11,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Handler for revoking/invalidating a refresh token (logout)
 /// </summary>
-public sealed class RevokeRefreshTokenCommandHandler : IRequestHandler<RevokeRefreshTokenCommand, Result>
+public sealed class RevokeRefreshTokenCommandHandler
+    : IRequestHandler<RevokeRefreshTokenCommand, Result>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -48,15 +49,20 @@ public sealed class RevokeRefreshTokenCommandHandler : IRequestHandler<RevokeRef
         // commits; a cache failure therefore rolls the token changes back and the caller can retry.
         if (token.RevokedAt.HasValue)
         {
-            if (accountId.HasValue && !await _accountRevocationCache.IsTokenRevokedAsync(
+            if (
+                accountId.HasValue
+                && !await _accountRevocationCache.IsTokenRevokedAsync(
                     accountId.Value,
                     token.RevokedAt.Value,
-                    ct))
+                    ct
+                )
+            )
             {
                 await _accountRevocationCache.MarkRevokedAtAsync(
                     accountId.Value,
                     token.RevokedAt.Value,
-                    ct);
+                    ct
+                );
             }
 
             return Result.Success();
@@ -65,20 +71,26 @@ public sealed class RevokeRefreshTokenCommandHandler : IRequestHandler<RevokeRef
         // Only a successful transition of the presented, currently active token authorizes
         // this logout request to revoke the rest of the account's sessions. In particular, an
         // expired retained row or a concurrent loser must not let an old token cancel a fresh login.
-        var logoutApplied = await _unitOfWork.ExecuteInTransactionAsync(async transactionCt =>
-        {
-            if (!await _refreshTokenRepository.TryRevokeAsync(
-                    token.Id,
-                    "User logged out",
-                    ct: transactionCt))
+        var logoutApplied = await _unitOfWork.ExecuteInTransactionAsync(
+            async transactionCt =>
             {
-                return false;
-            }
+                if (
+                    !await _refreshTokenRepository.TryRevokeAsync(
+                        token.Id,
+                        "User logged out",
+                        ct: transactionCt
+                    )
+                )
+                {
+                    return false;
+                }
 
-            await RevokeAccountTokensAsync(token, accountId, transactionCt);
+                await RevokeAccountTokensAsync(token, accountId, transactionCt);
 
-            return true;
-        }, ct);
+                return true;
+            },
+            ct
+        );
 
         if (!logoutApplied)
         {
@@ -86,7 +98,10 @@ public sealed class RevokeRefreshTokenCommandHandler : IRequestHandler<RevokeRef
             // the initial read and logout. Re-read the authoritative row and revoke the account
             // only when ReplacedByToken confirms that rotation won; an expired token or a
             // concurrent duplicate logout must not invalidate a later login.
-            var latestToken = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
+            var latestToken = await _refreshTokenRepository.GetByTokenAsync(
+                request.RefreshToken,
+                ct
+            );
             if (latestToken?.ReplacedByToken is not null)
             {
                 await RevokeAccountSessionsAsync(latestToken, ct);
@@ -104,11 +119,14 @@ public sealed class RevokeRefreshTokenCommandHandler : IRequestHandler<RevokeRef
     private async Task RevokeAccountSessionsAsync(RefreshToken token, CancellationToken ct)
     {
         var accountId = token.AdminId ?? token.UserId;
-        await _unitOfWork.ExecuteInTransactionAsync(async transactionCt =>
-        {
-            await RevokeAccountTokensAsync(token, accountId, transactionCt);
-            return true;
-        }, ct);
+        await _unitOfWork.ExecuteInTransactionAsync(
+            async transactionCt =>
+            {
+                await RevokeAccountTokensAsync(token, accountId, transactionCt);
+                return true;
+            },
+            ct
+        );
 
         if (token.AdminId.HasValue)
             _permissionCache.InvalidateAdmin(token.AdminId.Value);
@@ -117,21 +135,24 @@ public sealed class RevokeRefreshTokenCommandHandler : IRequestHandler<RevokeRef
     private async Task RevokeAccountTokensAsync(
         RefreshToken token,
         Guid? accountId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (token.AdminId.HasValue)
         {
             await _refreshTokenRepository.RevokeAllForAdminAsync(
                 token.AdminId.Value,
                 "User logged out",
-                ct);
+                ct
+            );
         }
         else if (token.UserId.HasValue)
         {
             await _refreshTokenRepository.RevokeAllForUserAsync(
                 token.UserId.Value,
                 "User logged out",
-                ct);
+                ct
+            );
         }
 
         // Persist the access-token cutoff before UnitOfWork saves and commits the refresh-token

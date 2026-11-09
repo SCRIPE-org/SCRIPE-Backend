@@ -19,14 +19,20 @@ public static class CorsOriginValidator
 {
     public static bool IsAllowed(string? origin, IReadOnlyCollection<string>? allowedOrigins)
     {
-        if (string.IsNullOrWhiteSpace(origin) || allowedOrigins is null || allowedOrigins.Count == 0)
+        if (
+            string.IsNullOrWhiteSpace(origin)
+            || allowedOrigins is null
+            || allowedOrigins.Count == 0
+        )
             return false;
 
         if (!Uri.TryCreate(origin, UriKind.Absolute, out var originUri))
             return false;
 
         // Production CORS is https-only and must never carry credentials in the origin.
-        if (!string.Equals(originUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.Equals(originUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+        )
             return false;
         if (!string.IsNullOrEmpty(originUri.UserInfo))
             return false;
@@ -46,8 +52,14 @@ public static class CorsOriginValidator
             else
             {
                 var trimmed = allowed.TrimEnd('/');
-                if (string.Equals(normalizedOrigin, trimmed, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(origin.TrimEnd('/'), trimmed, StringComparison.OrdinalIgnoreCase))
+                if (
+                    string.Equals(normalizedOrigin, trimmed, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(
+                        origin.TrimEnd('/'),
+                        trimmed,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     return true;
                 }

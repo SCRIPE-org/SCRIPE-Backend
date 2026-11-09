@@ -1,7 +1,7 @@
 using Compliance.Domain.Interfaces;
 using Core.Infrastructure.BackgroundJobs;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace Compliance.Infrastructure.BackgroundJobs;
 
@@ -32,6 +32,10 @@ public class DsrExportCleanupJob(
         }
 
         await uow.SaveChangesAsync(ct);
-        logger.LogInformation("[{JobId}] Cleaned {Count} expired export files", JobId, expired.Count);
+        logger.LogInformation(
+            "[{JobId}] Cleaned {Count} expired export files",
+            JobId,
+            expired.Count
+        );
     }
 }

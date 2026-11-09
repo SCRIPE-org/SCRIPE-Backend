@@ -1,9 +1,9 @@
-using Core.Application.Abstractions;
+using System.Runtime.CompilerServices;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using System.Runtime.CompilerServices;
 
 namespace Identity.Application.Queries.Admin;
 
@@ -27,7 +27,8 @@ public sealed class StreamAdminsQueryHandler
     public StreamAdminsQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _adminRepository = adminRepository;
         _currentUser = currentUser;
@@ -36,14 +37,17 @@ public sealed class StreamAdminsQueryHandler
 
     public async IAsyncEnumerable<AdminListResponse> Handle(
         StreamAdminsQuery request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
     {
         // Scope to the requesting tenant if not a system-protected admin
-        var effectiveTenantId = request.TenantId
+        var effectiveTenantId =
+            request.TenantId
             ?? (!_currentUser.IsSystemProtectedAdmin ? _currentUser.TenantId : null);
 
         // Build query — push filters to DB via IQueryable
-        var query = _adminRepository.AsNoTracking()
+        var query = _adminRepository
+            .AsNoTracking()
             .Where(a => !a.IsDeleted)
             .Where(a => effectiveTenantId == null || a.TenantId == effectiveTenantId)
             .Where(a => request.IsActive == null || a.IsActive == request.IsActive)
@@ -61,10 +65,12 @@ public sealed class StreamAdminsQueryHandler
         }
 
         // AsAsyncEnumerable() streams from EF Core without buffering
-        await foreach (var admin in query
-            .OrderBy(a => a.Username)
-            .AsAsyncEnumerable()
-            .WithCancellation(cancellationToken))
+        await foreach (
+            var admin in query
+                .OrderBy(a => a.Username)
+                .AsAsyncEnumerable()
+                .WithCancellation(cancellationToken)
+        )
         {
             yield return new AdminListResponse(
                 Id: _idEncryption.Encrypt(admin.Id),
@@ -77,11 +83,17 @@ public sealed class StreamAdminsQueryHandler
                 IsActive: admin.IsActive,
                 LastLoginAt: admin.LastLoginAt,
                 CreatedAt: admin.CreatedAt,
-                TenantId: admin.TenantId.HasValue ? _idEncryption.Encrypt(admin.TenantId.Value) : null,
+                TenantId: admin.TenantId.HasValue
+                    ? _idEncryption.Encrypt(admin.TenantId.Value)
+                    : null,
                 TenantName: admin.Tenant?.Name,
                 IsSuperAdmin: admin.IsSuperAdmin,
-                RoleNamesEn: admin.AdminRoles.Select(ar => ar.Role?.NameEn ?? string.Empty).ToList(),
-                RoleNamesAr: admin.AdminRoles.Select(ar => ar.Role?.NameAr ?? string.Empty).ToList(),
+                RoleNamesEn: admin
+                    .AdminRoles.Select(ar => ar.Role?.NameEn ?? string.Empty)
+                    .ToList(),
+                RoleNamesAr: admin
+                    .AdminRoles.Select(ar => ar.Role?.NameAr ?? string.Empty)
+                    .ToList(),
                 GroupNamesEn: [],
                 GroupNamesAr: []
             );

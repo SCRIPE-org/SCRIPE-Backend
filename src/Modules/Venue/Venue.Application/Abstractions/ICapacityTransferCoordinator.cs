@@ -13,7 +13,8 @@ namespace Venue.Application.Abstractions;
 public sealed record CapacityTransferOutcome(
     ConflictEvaluation Evaluation,
     IReadOnlyList<ResourceBucketKey> SourceBuckets,
-    IReadOnlyList<ResourceBucketKey> TargetBuckets);
+    IReadOnlyList<ResourceBucketKey> TargetBuckets
+);
 
 /// <summary>Coordinates the D-24 bucket protocol for T14/T15. It deliberately does not mutate the
 /// reservation: the caller's guarded expected-allocation SQL update is the booking-operation
@@ -29,5 +30,6 @@ public interface ICapacityTransferCoordinator
         SchedulableResource targetResource,
         TimeInterval targetInterval,
         AvailabilityProjection targetAvailability,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

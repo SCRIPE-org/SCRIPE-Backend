@@ -1,8 +1,8 @@
-using CRM.Application.DTOs.Leads;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using CRM.Application.DTOs.Leads;
 
 namespace CRM.Application.Commands.Leads;
 

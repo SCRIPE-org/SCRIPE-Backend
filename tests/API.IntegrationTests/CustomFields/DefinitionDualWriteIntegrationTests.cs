@@ -1,18 +1,18 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
-using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -41,9 +41,8 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
 {
     private const string EntityTypeKey = "party.person";
 
-    public DefinitionDualWriteIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public DefinitionDualWriteIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task Update_ShouldPropagateLabelPlaceholderSortOrderIsRequiredIsActive_ToARealFieldDefinitionAndFieldVersion()
@@ -52,8 +51,15 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         var currentUser = DefinitionEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "jersey_notes", "Jersey Notes", CustomFieldValueType.Text,
-            labelAr: "ملاحظات القميص", placeholderEn: "Enter notes", placeholderAr: "أدخل الملاحظات");
+            tenantId,
+            currentUser,
+            "jersey_notes",
+            "Jersey Notes",
+            CustomFieldValueType.Text,
+            labelAr: "ملاحظات القميص",
+            placeholderEn: "Enter notes",
+            placeholderAr: "أدخل الملاحظات"
+        );
 
         await using (var updateContext = CreateCustomFieldsContext(tenantId))
         {
@@ -71,7 +77,8 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
                 true,
                 null, // Text field: Options must stay null
                 5,
-                false);
+                false
+            );
 
             var result = await handler.Handle(command, CancellationToken.None);
             result.IsSuccess.Should().BeTrue();
@@ -81,14 +88,17 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         // committed to the database, not just the first context's own change tracker.
         await using var verifyContext = CreateCustomFieldsContext(null);
 
-        var twin = await verifyContext.FieldDefinitions.IgnoreQueryFilters().SingleAsync(d => d.Id == fieldId);
+        var twin = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
+            .SingleAsync(d => d.Id == fieldId);
         twin.LabelEn.Should().Be("Jersey Notes Updated");
         twin.LabelAr.Should().Be("ملاحظات محدثة");
         twin.IsRequired.Should().BeTrue();
         twin.SortOrder.Should().Be(5);
         twin.IsActive.Should().BeFalse();
 
-        var version = await verifyContext.FieldVersions.IgnoreQueryFilters()
+        var version = await verifyContext
+            .FieldVersions.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId);
         version.PlaceholderEn.Should().Be("Updated placeholder EN");
         version.PlaceholderAr.Should().Be("محدث AR");
@@ -101,7 +111,13 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         var currentUser = DefinitionEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "size", "Size", CustomFieldValueType.Select, options: "Small\nMedium\nLarge");
+            tenantId,
+            currentUser,
+            "size",
+            "Size",
+            CustomFieldValueType.Select,
+            options: "Small\nMedium\nLarge"
+        );
 
         await using (var updateContext = CreateCustomFieldsContext(tenantId))
         {
@@ -111,7 +127,16 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             // opt-2 are matched-and-updated in place, opt-3 ("Large") becomes
             // surplus.
             var command = new UpdateCustomFieldCommand(
-                fieldId.ToString(), "Size", null, null, null, false, "Tiny\nHuge", 0, true);
+                fieldId.ToString(),
+                "Size",
+                null,
+                null,
+                null,
+                false,
+                "Tiny\nHuge",
+                0,
+                true
+            );
 
             var result = await handler.Handle(command, CancellationToken.None);
             result.IsSuccess.Should().BeTrue();
@@ -120,9 +145,11 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         // Fresh context, re-queried after dispose -- same technique Step 1.4's
         // Delete scenario used to prove the write actually committed.
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var version = await verifyContext.FieldVersions.IgnoreQueryFilters()
+        var version = await verifyContext
+            .FieldVersions.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId);
-        var options = await verifyContext.FieldOptions.IgnoreQueryFilters()
+        var options = await verifyContext
+            .FieldOptions.IgnoreQueryFilters()
             .Where(o => o.FieldVersionId == version.Id)
             .OrderBy(o => o.SortOrder)
             .ToListAsync();
@@ -141,9 +168,12 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         surplus.Status.Should().Be(FieldOptionStatus.Deactivated); // old option gone from the active set
         surplus.LabelEn.Should().Be("Large"); // preserved historical row, not hard-deleted
 
-        options.Should().NotContain(o =>
-            o.Status == FieldOptionStatus.Active &&
-            (o.LabelEn == "Small" || o.LabelEn == "Medium" || o.LabelEn == "Large"));
+        options
+            .Should()
+            .NotContain(o =>
+                o.Status == FieldOptionStatus.Active
+                && (o.LabelEn == "Small" || o.LabelEn == "Medium" || o.LabelEn == "Large")
+            );
     }
 
     /// <summary>
@@ -165,8 +195,13 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         var currentUser = DefinitionEditor(tenantId);
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "position", "Position", CustomFieldValueType.Select,
-            options: "Old1\nOld2\nOld3"); // mints opt-1/opt-2/opt-3
+            tenantId,
+            currentUser,
+            "position",
+            "Position",
+            CustomFieldValueType.Select,
+            options: "Old1\nOld2\nOld3"
+        ); // mints opt-1/opt-2/opt-3
 
         // Handle call #1 (its own context/connection/transaction): shrink 3
         // options down to 1. opt-2/opt-3 become surplus and are DEACTIVATED,
@@ -175,7 +210,16 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         {
             var handler = BuildUpdateHandler(shrinkContext, currentUser);
             var command = new UpdateCustomFieldCommand(
-                fieldId.ToString(), "Position", null, null, null, false, "New1", 0, true);
+                fieldId.ToString(),
+                "Position",
+                null,
+                null,
+                null,
+                false,
+                "New1",
+                0,
+                true
+            );
 
             var result = await handler.Handle(command, CancellationToken.None);
             result.IsSuccess.Should().BeTrue();
@@ -185,9 +229,11 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         Guid opt3IdAfterShrink;
         await using (var midContext = CreateCustomFieldsContext(null))
         {
-            var version = await midContext.FieldVersions.IgnoreQueryFilters()
+            var version = await midContext
+                .FieldVersions.IgnoreQueryFilters()
                 .SingleAsync(v => v.FieldDefinitionId == fieldId);
-            var options = await midContext.FieldOptions.IgnoreQueryFilters()
+            var options = await midContext
+                .FieldOptions.IgnoreQueryFilters()
                 .Where(o => o.FieldVersionId == version.Id)
                 .ToListAsync();
 
@@ -209,7 +255,16 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         {
             var handler = BuildUpdateHandler(growContext, currentUser);
             var command = new UpdateCustomFieldCommand(
-                fieldId.ToString(), "Position", null, null, null, false, "New1\nNew2\nNew3", 0, true);
+                fieldId.ToString(),
+                "Position",
+                null,
+                null,
+                null,
+                false,
+                "New1\nNew2\nNew3",
+                0,
+                true
+            );
 
             var result = await handler.Handle(command, CancellationToken.None);
 
@@ -219,9 +274,11 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         }
 
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var finalVersion = await verifyContext.FieldVersions.IgnoreQueryFilters()
+        var finalVersion = await verifyContext
+            .FieldVersions.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId);
-        var finalOptions = await verifyContext.FieldOptions.IgnoreQueryFilters()
+        var finalOptions = await verifyContext
+            .FieldOptions.IgnoreQueryFilters()
             .Where(o => o.FieldVersionId == finalVersion.Id)
             .OrderBy(o => o.SortOrder)
             .ToListAsync();
@@ -245,7 +302,12 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         var currentUser = PlatformMaintenanceUser(tenantId);
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "legacy_orphan", "Legacy Orphan", CustomFieldValueType.Text);
+            tenantId,
+            currentUser,
+            "legacy_orphan",
+            "Legacy Orphan",
+            CustomFieldValueType.Text
+        );
 
         // Simulate the narrow pre-Step-1.4 window this command exists to close:
         // the CustomField is soft-deleted directly (bypassing
@@ -260,24 +322,33 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
 
         await using (var midContext = CreateCustomFieldsContext(null))
         {
-            var customField = await midContext.CustomFields.IgnoreQueryFilters().SingleAsync(c => c.Id == fieldId);
+            var customField = await midContext
+                .CustomFields.IgnoreQueryFilters()
+                .SingleAsync(c => c.Id == fieldId);
             customField.IsDeleted.Should().BeTrue(); // orphan precondition: source is gone
 
-            var twinBeforeSweep = await midContext.FieldDefinitions.IgnoreQueryFilters().SingleAsync(d => d.Id == fieldId);
+            var twinBeforeSweep = await midContext
+                .FieldDefinitions.IgnoreQueryFilters()
+                .SingleAsync(d => d.Id == fieldId);
             twinBeforeSweep.IsDeleted.Should().BeFalse(); // orphan precondition: twin is still live
         }
 
         await using var sweepContext = CreateCustomFieldsContext(null);
         var handler = BuildSweepHandler(sweepContext, currentUser);
 
-        var result = await handler.Handle(new SweepOrphanedFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await handler.Handle(
+            new SweepOrphanedFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsSweptCount.Should().Be(1);
         result.Value.TwinsSweptIds.Should().Equal(fieldId);
 
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var twin = await verifyContext.FieldDefinitions.IgnoreQueryFilters().SingleAsync(d => d.Id == fieldId);
+        var twin = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
+            .SingleAsync(d => d.Id == fieldId);
         twin.IsDeleted.Should().BeTrue();
     }
 
@@ -288,7 +359,13 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         var currentUser = PlatformMaintenanceUser(tenantId);
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "role", "Role", CustomFieldValueType.Select, options: "Old1\nOld2");
+            tenantId,
+            currentUser,
+            "role",
+            "Role",
+            CustomFieldValueType.Select,
+            options: "Old1\nOld2"
+        );
 
         // Simulate a twin that predates Task 3's Update dual-write: the live
         // CustomField source is edited directly (bypassing
@@ -311,7 +388,8 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
 
         await using (var preContext = CreateCustomFieldsContext(null))
         {
-            var twinBeforeRepair = await preContext.FieldDefinitions.IgnoreQueryFilters()
+            var twinBeforeRepair = await preContext
+                .FieldDefinitions.IgnoreQueryFilters()
                 .SingleAsync(d => d.Id == fieldId);
             twinBeforeRepair.LabelEn.Should().Be("Role"); // still Create-time value -- proves the drift above never touched the twin
         }
@@ -319,7 +397,10 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         await using var repairContext = CreateCustomFieldsContext(null);
         var handler = BuildRepairHandler(repairContext, currentUser);
 
-        var result = await handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsRepaired.Should().Be(1);
@@ -328,19 +409,23 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
 
         await using var verifyContext = CreateCustomFieldsContext(null);
 
-        var twin = await verifyContext.FieldDefinitions.IgnoreQueryFilters().SingleAsync(d => d.Id == fieldId);
+        var twin = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
+            .SingleAsync(d => d.Id == fieldId);
         twin.LabelEn.Should().Be("Role (drifted)");
         twin.LabelAr.Should().Be("دور (منحرف)");
         twin.IsRequired.Should().BeTrue();
         twin.SortOrder.Should().Be(9);
         twin.IsActive.Should().BeFalse();
 
-        var version = await verifyContext.FieldVersions.IgnoreQueryFilters()
+        var version = await verifyContext
+            .FieldVersions.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId);
         version.PlaceholderEn.Should().Be("Choose a role");
         version.PlaceholderAr.Should().Be("اختر دورا");
 
-        var options = await verifyContext.FieldOptions.IgnoreQueryFilters()
+        var options = await verifyContext
+            .FieldOptions.IgnoreQueryFilters()
             .Where(o => o.FieldVersionId == version.Id)
             .OrderBy(o => o.SortOrder)
             .ToListAsync();
@@ -363,18 +448,36 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     /// PlaceholderAr this file's Update-propagation scenario needs.
     /// </summary>
     private async Task<Guid> CreateFieldAsync(
-        Guid tenantId, ICurrentUser currentUser, string key, string labelEn,
-        CustomFieldValueType valueType, string? options = null,
-        string? labelAr = null, string? placeholderEn = null, string? placeholderAr = null)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        string key,
+        string labelEn,
+        CustomFieldValueType valueType,
+        string? options = null,
+        string? labelAr = null,
+        string? placeholderEn = null,
+        string? placeholderAr = null
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildCreateHandler(context, currentUser);
 
         var result = await handler.Handle(
             new CreateCustomFieldCommand(
-                EntityTypeKey, key, labelEn, labelAr, placeholderEn, placeholderAr,
-                valueType, false, options, 0, false),
-            CancellationToken.None);
+                EntityTypeKey,
+                key,
+                labelEn,
+                labelAr,
+                placeholderEn,
+                placeholderAr,
+                valueType,
+                false,
+                options,
+                0,
+                false
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         return Guid.Parse(result.Value);
@@ -387,7 +490,9 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     // ------------------------------------------------------------------
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
@@ -404,11 +509,14 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             registry,
             new FieldGroupRepository(context),
             new FakeFieldRestrictionQuery(),
-            new NonScopeIntegrationTestPolicy(currentUser));
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     private static UpdateCustomFieldCommandHandler BuildUpdateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new UpdateCustomFieldCommandHandler(
             new CustomFieldRepository(context),
@@ -424,8 +532,11 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             new FakeEntityTypeRegistry(),
             new FakeFieldRestrictionQuery(),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new NonScopeIntegrationTestPolicy(currentUser));
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     /// <summary>
@@ -437,29 +548,36 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+            }
+        );
     }
 
     private static SweepOrphanedFieldDefinitionTwinsCommandHandler BuildSweepHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new SweepOrphanedFieldDefinitionTwinsCommandHandler(
             new CustomFieldRepository(context),
             new FieldDefinitionRepository(context),
             new CustomFieldsUnitOfWork(context),
             currentUser,
-            new PassthroughLocalizer());
+            new PassthroughLocalizer()
+        );
     }
 
     private static RepairFieldDefinitionTwinsCommandHandler BuildRepairHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new RepairFieldDefinitionTwinsCommandHandler(
             new CustomFieldRepository(context),
@@ -470,7 +588,8 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             currentUser,
             BuildSingleContextScopeFactory(context),
             NullLogger<RepairFieldDefinitionTwinsCommandHandler>.Instance,
-            new PassthroughLocalizer());
+            new PassthroughLocalizer()
+        );
     }
 
     /// <summary>
@@ -484,7 +603,9 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     /// handler's own structural property, already covered by its unit
     /// tests), just that the DATA lands correctly against real Postgres.
     /// </summary>
-    private static IServiceScopeFactory BuildSingleContextScopeFactory(PostgreSqlCustomFieldsDbContext context)
+    private static IServiceScopeFactory BuildSingleContextScopeFactory(
+        PostgreSqlCustomFieldsDbContext context
+    )
     {
         var services = new ServiceCollection();
         services.AddSingleton<IFieldDefinitionRepository>(new FieldDefinitionRepository(context));
@@ -501,7 +622,8 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     /// <c>custom-fields.update</c> itself, matching the endpoint policy.
     /// </summary>
     private static FakeCurrentUser DefinitionEditor(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("definition-dual-write-integration-test")
             .ForTenant(tenantId)
             .WithPermissions("custom-fields.update");
@@ -513,7 +635,8 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     /// Super Admin role is granted here and nowhere else in this file.
     /// </summary>
     private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
-        FakeCurrentUser.SuperAdmin()
+        FakeCurrentUser
+            .SuperAdmin()
             .WithUsername("definition-dual-write-integration-test")
             .ForTenant(tenantId);
 
@@ -525,8 +648,13 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            DefinitionEditor(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            DefinitionEditor(tenantId)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -539,15 +667,25 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 
@@ -556,12 +694,18 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     private sealed class FakeIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString();
+
         public Guid Decrypt(string encryptedId) => Guid.Parse(encryptedId);
-        public Guid? TryDecrypt(string encryptedId) => Guid.TryParse(encryptedId, out var id) ? id : null;
+
+        public Guid? TryDecrypt(string encryptedId) =>
+            Guid.TryParse(encryptedId, out var id) ? id : null;
 
         public string EncryptInt(int id) => id.ToString();
+
         public int DecryptInt(string encryptedId) => int.Parse(encryptedId);
+
         public string EncryptString(string plainText) => plainText;
+
         public string DecryptString(string encryptedText) => encryptedText;
     }
 
@@ -569,12 +713,22 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     /// shape as DualWriteIntegrationTests' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson =
-            new(EntityTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        private static readonly EntityTypeItem PartyPerson = new(
+            EntityTypeKey,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
 
         public void Register(
-            string key, string owningModule, string displayNameEn, string displayNameAr,
-            string permissionResource, bool hasFrontendScreen = true)
+            string key,
+            string owningModule,
+            string displayNameEn,
+            string displayNameAr,
+            string permissionResource,
+            bool hasFrontendScreen = true
+        )
         {
             // No-op: this fake's one entry is fixed at construction; nothing under
             // test calls Register.
@@ -595,8 +749,9 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         // construct a command with IsRequired: true -- those must keep succeeding,
         // which "nothing is restricted anywhere" is the correct default for.
         public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
-            string permissionResource, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+            string permissionResource,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- matches the unit tests' own
@@ -604,11 +759,17 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     /// CreateCustomFieldCommandHandler's own field-count-limit check only.</summary>
     private sealed class FakeFeatureChecker : IFeatureChecker
     {
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);

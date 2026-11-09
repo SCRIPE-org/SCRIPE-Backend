@@ -28,7 +28,8 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
         builder.Property(e => e.ResourceId).IsRequired();
         // Same-module FK to SchedulableResource, no navigation in either direction (matches
         // AvailabilityCalendarConfiguration's own precedent for this exact resource reference).
-        builder.HasOne<SchedulableResource>()
+        builder
+            .HasOne<SchedulableResource>()
             .WithMany()
             .HasForeignKey(e => e.ResourceId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -36,7 +37,13 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
         builder.Property(e => e.RequestedStartUtc).IsRequired();
         builder.Property(e => e.RequestedEndUtc).IsRequired();
         // The ConflictEvaluator "active allocations" query filters by ResourceId + overlap.
-        builder.HasIndex(e => new { e.ResourceId, e.Status, e.RequestedStartUtc, e.RequestedEndUtc });
+        builder.HasIndex(e => new
+        {
+            e.ResourceId,
+            e.Status,
+            e.RequestedStartUtc,
+            e.RequestedEndUtc,
+        });
 
         builder.Property(e => e.Quantity).IsRequired();
 

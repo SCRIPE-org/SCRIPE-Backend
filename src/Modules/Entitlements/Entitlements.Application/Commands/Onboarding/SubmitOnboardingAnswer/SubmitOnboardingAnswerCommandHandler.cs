@@ -18,7 +18,8 @@ public sealed class SubmitOnboardingAnswerCommandHandler
 
     public SubmitOnboardingAnswerCommandHandler(
         ISignupSessionAnswerRepository answerRepository,
-        IEntitlementsUnitOfWork unitOfWork)
+        IEntitlementsUnitOfWork unitOfWork
+    )
     {
         _answerRepository = answerRepository;
         _unitOfWork = unitOfWork;
@@ -27,15 +28,22 @@ public sealed class SubmitOnboardingAnswerCommandHandler
     public async Task<Result> Handle(SubmitOnboardingAnswerCommand request, CancellationToken ct)
     {
         // Basic JSON validity check before persisting
-        try { JsonDocument.Parse(request.ValueJson); }
-        catch { return Error.Validation("invalid_value_json", "ValueJson must be valid JSON."); }
+        try
+        {
+            JsonDocument.Parse(request.ValueJson);
+        }
+        catch
+        {
+            return Error.Validation("invalid_value_json", "ValueJson must be valid JSON.");
+        }
 
         await _answerRepository.UpsertAnswerAsync(
             request.SessionRef,
             request.QuestionKey,
             request.ValueJson,
             DateTime.UtcNow,
-            ct);
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

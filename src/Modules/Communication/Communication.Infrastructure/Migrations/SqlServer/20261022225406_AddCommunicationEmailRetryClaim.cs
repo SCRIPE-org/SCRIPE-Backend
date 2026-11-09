@@ -16,13 +16,15 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                 schema: "communication",
                 table: "SentEmailLogs",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_CommEmail_RetryLease",
                 schema: "communication",
                 table: "SentEmailLogs",
-                columns: new[] { "Status", "RetryClaimedAt", "CreatedAt", "Id" });
+                columns: new[] { "Status", "RetryClaimedAt", "CreatedAt", "Id" }
+            );
         }
 
         /// <inheritdoc />
@@ -31,12 +33,14 @@ namespace Communication.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_CommEmail_RetryLease",
                 schema: "communication",
-                table: "SentEmailLogs");
+                table: "SentEmailLogs"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RetryClaimedAt",
                 schema: "communication",
-                table: "SentEmailLogs");
+                table: "SentEmailLogs"
+            );
         }
     }
 }

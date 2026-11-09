@@ -1,7 +1,7 @@
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
 using OrganizationCore.Application.DTOs;
 
 namespace OrganizationCore.Application.Queries;
@@ -9,11 +9,8 @@ namespace OrganizationCore.Application.Queries;
 /// <summary>
 /// Get teams with pagination
 /// </summary>
-public sealed record GetTeamsQuery(
-int Page = 1,
-int PageSize = 20,
-string? Search = null
-) : IQuery<Result<PagedResult<TeamListResponse>>>;
+public sealed record GetTeamsQuery(int Page = 1, int PageSize = 20, string? Search = null)
+    : IQuery<Result<PagedResult<TeamListResponse>>>;
 
 /// <summary>
 /// Get team by ID — cached for 10 minutes

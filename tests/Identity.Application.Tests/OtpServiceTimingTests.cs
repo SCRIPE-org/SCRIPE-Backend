@@ -29,7 +29,9 @@ public class OtpTimingTests
         var wrongMs = Measure(wrong);
 
         // Assert — constant-time: divergence under 10ms over 500 iterations
-        Assert.True(Math.Abs(correctMs - wrongMs) < 10,
-            $"Timing divergence too large: correct={correctMs}ms wrong={wrongMs}ms");
+        Assert.True(
+            Math.Abs(correctMs - wrongMs) < 10,
+            $"Timing divergence too large: correct={correctMs}ms wrong={wrongMs}ms"
+        );
     }
 }

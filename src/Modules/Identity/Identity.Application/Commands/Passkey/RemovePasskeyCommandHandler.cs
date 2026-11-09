@@ -13,8 +13,7 @@ namespace Identity.Application.Commands.Passkey;
 /// <summary>
 /// Remove a passkey by ID.
 /// </summary>
-public sealed class RemovePasskeyHandler
-    : IRequestHandler<RemovePasskeyCommand, Result>
+public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IAdminPasskeyRepository _passkeyRepository;
@@ -31,7 +30,8 @@ public sealed class RemovePasskeyHandler
         IAuditService auditService,
         ILocalizer localizer,
         ILogger<RemovePasskeyHandler> logger,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null
+    )
     {
         _currentUser = currentUser;
         _passkeyRepository = passkeyRepository;
@@ -60,13 +60,16 @@ public sealed class RemovePasskeyHandler
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasskeyRemoved,
-            System.Text.Json.JsonSerializer.Serialize(new
-            {
-                AdminId = adminId.Value,
-                PasskeyId = request.PasskeyId,
-                DeviceName = passkey.DeviceName,
-            }),
-            ct);
+            System.Text.Json.JsonSerializer.Serialize(
+                new
+                {
+                    AdminId = adminId.Value,
+                    PasskeyId = request.PasskeyId,
+                    DeviceName = passkey.DeviceName,
+                }
+            ),
+            ct
+        );
 
         if (_notificationService is not null)
         {
@@ -85,7 +88,10 @@ public sealed class RemovePasskeyHandler
 
         _logger.LogInformation(
             "Passkey {PasskeyId} removed for admin {AdminId}, device: {DeviceName}",
-            request.PasskeyId, adminId.Value, passkey.DeviceName);
+            request.PasskeyId,
+            adminId.Value,
+            passkey.DeviceName
+        );
 
         return Result.Success();
     }

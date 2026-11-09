@@ -13,7 +13,8 @@ namespace CRM.Application.Commands.Opportunities;
 /// <summary>
 /// Handler for <see cref="RemoveDealContactRoleCommand"/> enforcing tenant and D4/B record visibility on the parent opportunity.
 /// </summary>
-public sealed class RemoveDealContactRoleCommandHandler : IRequestHandler<RemoveDealContactRoleCommand, Result<bool>>
+public sealed class RemoveDealContactRoleCommandHandler
+    : IRequestHandler<RemoveDealContactRoleCommand, Result<bool>>
 {
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
@@ -26,7 +27,8 @@ public sealed class RemoveDealContactRoleCommandHandler : IRequestHandler<Remove
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _opportunityRepository = opportunityRepository;
         _visibilityPolicy = visibilityPolicy;
@@ -35,15 +37,24 @@ public sealed class RemoveDealContactRoleCommandHandler : IRequestHandler<Remove
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<bool>> Handle(RemoveDealContactRoleCommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(
+        RemoveDealContactRoleCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
-        if (!TryResolveGuid(request.OpportunityId, out var oppId) || !TryResolveGuid(request.RoleId, out var roleGuid))
+        if (
+            !TryResolveGuid(request.OpportunityId, out var oppId)
+            || !TryResolveGuid(request.RoleId, out var roleGuid)
+        )
         {
             return Error.NotFound("NotFound", "Contact role was not found.");
         }
@@ -54,7 +65,11 @@ public sealed class RemoveDealContactRoleCommandHandler : IRequestHandler<Remove
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        if (_currentUser.Id.HasValue && _currentUser.Id.Value != Guid.Empty && !_currentUser.IsSystemProtectedAdmin)
+        if (
+            _currentUser.Id.HasValue
+            && _currentUser.Id.Value != Guid.Empty
+            && !_currentUser.IsSystemProtectedAdmin
+        )
         {
             var canView = await _visibilityPolicy.CanViewRecordAsync(
                 opportunity,
@@ -63,7 +78,8 @@ public sealed class RemoveDealContactRoleCommandHandler : IRequestHandler<Remove
                 request.CallerTeamIds ?? Array.Empty<Guid>(),
                 DateTime.UtcNow,
                 CrmGrantEntityType.Opportunity,
-                ct);
+                ct
+            );
             if (!canView)
             {
                 return Error.NotFound("NotFound", "Opportunity was not found.");

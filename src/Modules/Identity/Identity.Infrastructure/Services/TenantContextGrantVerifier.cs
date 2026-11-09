@@ -13,7 +13,8 @@ public sealed class TenantContextGrantVerifier : ITenantContextGrantVerifier
 
     public TenantContextGrantVerifier(
         IAdminRepository admins,
-        IOperationalScopeGrantRepository grants)
+        IOperationalScopeGrantRepository grants
+    )
     {
         _admins = admins;
         _grants = grants;
@@ -22,14 +23,21 @@ public sealed class TenantContextGrantVerifier : ITenantContextGrantVerifier
     public async Task<bool> HasActiveGrantAsync(
         Guid adminId,
         Guid targetTenantId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (adminId == Guid.Empty || targetTenantId == Guid.Empty)
             return false;
 
         var admin = await _admins.GetByIdIgnoreFiltersAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive || !admin.IsProtected
-            || !admin.IsSuperAdmin || admin.TenantId.HasValue)
+        if (
+            admin is null
+            || admin.IsDeleted
+            || !admin.IsActive
+            || !admin.IsProtected
+            || !admin.IsSuperAdmin
+            || admin.TenantId.HasValue
+        )
         {
             return false;
         }

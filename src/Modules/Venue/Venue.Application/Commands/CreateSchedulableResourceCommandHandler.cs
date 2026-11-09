@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Domain.Entities;
@@ -15,7 +15,8 @@ using Entity = Venue.Domain.Entities.SchedulableResource;
 /// <summary>
 /// Represents the CreateSchedulableResourceCommandHandler type.
 /// </summary>
-public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<CreateSchedulableResourceCommand, Result<string>>
+public sealed class CreateSchedulableResourceCommandHandler
+    : IRequestHandler<CreateSchedulableResourceCommand, Result<string>>
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -36,7 +37,8 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDistributedLock distributedLock,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -49,7 +51,10 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         _scope = scope;
     }
 
-    public async Task<Result<string>> Handle(CreateSchedulableResourceCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateSchedulableResourceCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -60,7 +65,10 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         var profileId = _idEncryption.TryDecrypt(request.FacilityResourceProfileId);
         if (!profileId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("facilityResourceProfile") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("facilityResourceProfile") }]
+            );
         }
 
         // Fail closed (D-25): a foreign or non-existent profile returns the identical NotFound.
@@ -71,7 +79,10 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
         }
 
         var scopeResult = await _scope.EnsureCanAccessFacilityProfileAsync(
-            tenantId.Value, profileId.Value, ct);
+            tenantId.Value,
+            profileId.Value,
+            ct
+        );
         if (!scopeResult.IsSuccess)
             return Result.Failure<string>(scopeResult.Error);
 
@@ -87,28 +98,42 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
                 $"resource-quota:{tenantId.Value}",
                 expiry: TimeSpan.FromSeconds(10),
                 waitTimeout: TimeSpan.FromSeconds(5),
-                ct);
+                ct
+            );
         }
         catch (TimeoutException)
         {
-            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["schedulableResource.quotaCheckBusy"]);
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                _l["schedulableResource.quotaCheckBusy"]
+            );
         }
 
         await using (quotaLock)
         {
-            var maxResources = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxBookableResources", ct);
+            var maxResources = await _featureChecker.GetLimitAsync(
+                tenantId.Value,
+                "Venue.MaxBookableResources",
+                ct
+            );
             if (maxResources >= 0)
             {
                 var currentCount = await _repository.CountForTenantAsync(ct);
                 if (currentCount >= maxResources)
                 {
-                    return Error.Validation(ErrorCodes.QuotaExceeded, _l["schedulableResource.quotaExceeded"]);
+                    return Error.Validation(
+                        ErrorCodes.QuotaExceeded,
+                        _l["schedulableResource.quotaExceeded"]
+                    );
                 }
             }
 
             if (await _repository.NameExistsAsync(request.Name, null, ct))
             {
-                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("schedulableResource"));
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    _l.AlreadyExists("schedulableResource")
+                );
             }
 
             // A brand-new resource can never be its own ancestor — nothing can reference an id that
@@ -120,7 +145,10 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
                 parentId = _idEncryption.TryDecrypt(request.ParentSchedulableResourceId);
                 if (!parentId.HasValue)
                 {
-                    return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                    return Error.Validation(
+                        ErrorCodes.InvalidFormat,
+                        _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+                    );
                 }
 
                 var parent = await _repository.GetByIdAsync(parentId.Value, ct);
@@ -138,7 +166,10 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
             {
                 if (request.MaxConcurrentUsage < 1 || request.UnitCount < 1)
                 {
-                    return Error.Validation(ErrorCodes.Range, _l["publicationChecklist.capacityPolicyInvalid"]);
+                    return Error.Validation(
+                        ErrorCodes.Range,
+                        _l["publicationChecklist.capacityPolicyInvalid"]
+                    );
                 }
 
                 capacity = new CapacityPolicy
@@ -152,14 +183,20 @@ public sealed class CreateSchedulableResourceCommandHandler : IRequestHandler<Cr
             BookingSlotPolicy? slotPolicy = null;
             if (request.SlotPolicy is not null)
             {
-                if (request.SlotPolicy.SlotDurationMinutes <= 0 || request.SlotPolicy.StartIncrementMinutes <= 0)
+                if (
+                    request.SlotPolicy.SlotDurationMinutes <= 0
+                    || request.SlotPolicy.StartIncrementMinutes <= 0
+                )
                 {
                     return Error.Validation(ErrorCodes.Range, _l["booking.slotPolicyInvalid"]);
                 }
                 if (!string.IsNullOrWhiteSpace(request.SlotPolicy.TimeZoneId))
                 {
-                    var tz = Core.Application.Scheduling.TimeZoneContext.Create(request.SlotPolicy.TimeZoneId);
-                    if (!tz.IsSuccess) return tz.Error;
+                    var tz = Core.Application.Scheduling.TimeZoneContext.Create(
+                        request.SlotPolicy.TimeZoneId
+                    );
+                    if (!tz.IsSuccess)
+                        return tz.Error;
                 }
                 slotPolicy = new BookingSlotPolicy
                 {

@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +12,8 @@ namespace Identity.Application.Commands.Menu;
 /// Executes the business operations for processing the <see cref="CreateMenuItem"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class CreateMenuItemCommandHandler : IRequestHandler<CreateMenuItemCommand, Result<Guid>>
+public sealed class CreateMenuItemCommandHandler
+    : IRequestHandler<CreateMenuItemCommand, Result<Guid>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;

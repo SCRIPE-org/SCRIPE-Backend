@@ -1,9 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Localization;
-using AstraFlow.Mediator;
-using Identity.Application.DTOs.Auth;
 using Core.Application.Idempotency;
+using Core.Application.Localization;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -12,10 +12,10 @@ namespace Identity.Application.Commands.Auth;
 /// The code (and its bound state) are the only values that ever travel through the browser-navigated
 /// SAML callback URL — the actual access/refresh tokens are returned here, in the response body.
 /// </summary>
-public sealed record CompleteSamlLoginCommand(
-    string Code,
-    string State
-) : ICommand<SamlAuthResult>, IIdempotentCommand, IContainsSecretsInResponse
+public sealed record CompleteSamlLoginCommand(string Code, string State)
+    : ICommand<SamlAuthResult>,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -57,7 +57,10 @@ public sealed class CompleteSamlLoginCommandHandler
         // Single-use: evict immediately so the code cannot be replayed, regardless of outcome.
         await _cache.RemoveAsync(cacheKey, ct);
 
-        if (pending == null || !string.Equals(pending.State, request.State, StringComparison.Ordinal))
+        if (
+            pending == null
+            || !string.Equals(pending.State, request.State, StringComparison.Ordinal)
+        )
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Validation(ErrorCodes.ValidationFailed, _l["auth.sessionExpired"])

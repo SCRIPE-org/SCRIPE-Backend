@@ -1,10 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions; // Added missing import
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -12,7 +12,8 @@ namespace Identity.Application.Commands.Auth;
 /// Executes the business operations for processing the <see cref="DisableUser2FA"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class DisableUser2FACommandHandler : IRequestHandler<DisableUser2FACommand, Result<bool>>
+public sealed class DisableUser2FACommandHandler
+    : IRequestHandler<DisableUser2FACommand, Result<bool>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;

@@ -1,13 +1,13 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -30,7 +30,8 @@ public sealed class UpdateAnswerOptionFieldRestrictionTests
 {
     private readonly IOnboardingAnswerOptionRepository _optionRepo =
         Substitute.For<IOnboardingAnswerOptionRepository>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -82,7 +83,9 @@ public sealed class UpdateAnswerOptionFieldRestrictionTests
     )
     {
         var set = new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
-        resolver.GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>()).Returns(Task.FromResult(set));
+        resolver
+            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(set));
     }
 
     private FieldRestrictionEnforcementBehavior<UpdateAnswerOptionCommand, Result> BuildBehavior(

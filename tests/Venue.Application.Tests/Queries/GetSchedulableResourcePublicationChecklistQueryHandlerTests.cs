@@ -1,7 +1,7 @@
-﻿using Core.Application.Abstractions;
+﻿using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using Venue.Application.Queries;
 using Venue.Domain.Entities;
@@ -13,22 +13,37 @@ using Entity = Venue.Domain.Entities.SchedulableResource;
 
 public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
 {
-    private readonly ISchedulableResourceRepository _repository = Substitute.For<ISchedulableResourceRepository>();
+    private readonly ISchedulableResourceRepository _repository =
+        Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IFacilityResourceProfileReader _profileReader = Substitute.For<IFacilityResourceProfileReader>();
+    private readonly IFacilityResourceProfileReader _profileReader =
+        Substitute.For<IFacilityResourceProfileReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IAvailabilityCalendarRepository _calendars = Substitute.For<IAvailabilityCalendarRepository>();
+    private readonly IAvailabilityCalendarRepository _calendars =
+        Substitute.For<IAvailabilityCalendarRepository>();
     private readonly GetSchedulableResourcePublicationChecklistQueryHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
     public GetSchedulableResourcePublicationChecklistQueryHandlerTests()
     {
         _currentUser.EffectiveTenantId.Returns(_tenantId);
-        _calendars.HasAnyUsableActiveCalendarAsync(
-            Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(true);
+        _calendars
+            .HasAnyUsableActiveCalendarAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         _handler = new GetSchedulableResourcePublicationChecklistQueryHandler(
-            _repository, _idEncryption, _profileReader, _currentUser, _l, _calendars, VenueOperationalScopeGuardTestDouble.Allow());
+            _repository,
+            _idEncryption,
+            _profileReader,
+            _currentUser,
+            _l,
+            _calendars,
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     [Fact]
@@ -51,16 +66,34 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
 
         _idEncryption.TryDecrypt(query.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
-        _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Pitch 1", true, false, 0)));
+        _profileReader
+            .GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new FacilityResourceProfileSummary(
+                        profileId,
+                        _tenantId,
+                        "Pitch 1",
+                        true,
+                        false,
+                        0
+                    )
+                )
+            );
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.CanPublish.Should().BeFalse();
-        result.Value.Blockers.Should().Contain(b => b.Code == PublicationBlockerCodes.ProfileMissingOperatingPolicy);
-        result.Value.Blockers.Should().Contain(b => b.Code == PublicationBlockerCodes.ProfileMissingUsageTypes);
-        result.Value.Blockers.Should().Contain(b => b.Code == PublicationBlockerCodes.CapacityPolicyInvalid);
+        result
+            .Value.Blockers.Should()
+            .Contain(b => b.Code == PublicationBlockerCodes.ProfileMissingOperatingPolicy);
+        result
+            .Value.Blockers.Should()
+            .Contain(b => b.Code == PublicationBlockerCodes.ProfileMissingUsageTypes);
+        result
+            .Value.Blockers.Should()
+            .Contain(b => b.Code == PublicationBlockerCodes.CapacityPolicyInvalid);
         result.Value.Blockers.Should().HaveCount(3);
     }
 
@@ -82,12 +115,26 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
 
         _idEncryption.TryDecrypt(query.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
-        _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Pitch 1", true, true, 1)));
+        _profileReader
+            .GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new FacilityResourceProfileSummary(
+                        profileId,
+                        _tenantId,
+                        "Pitch 1",
+                        true,
+                        true,
+                        1
+                    )
+                )
+            );
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
-        result.Value.Blockers.Should().Contain(b => b.Code == PublicationBlockerCodes.ResourceArchived);
+        result
+            .Value.Blockers.Should()
+            .Contain(b => b.Code == PublicationBlockerCodes.ResourceArchived);
     }
 
     [Fact]
@@ -107,8 +154,20 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
 
         _idEncryption.TryDecrypt(query.Id).Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
-        _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Pitch 1", true, true, 1)));
+        _profileReader
+            .GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new FacilityResourceProfileSummary(
+                        profileId,
+                        _tenantId,
+                        "Pitch 1",
+                        true,
+                        true,
+                        1
+                    )
+                )
+            );
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -143,15 +202,31 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandlerTests
         };
         _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
-        _profileReader.GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new FacilityResourceProfileSummary(profileId, _tenantId, "Court 1", true, true, 1)));
-        _calendars.HasAnyUsableActiveCalendarAsync(
-            id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(false);
+        _profileReader
+            .GetByIdAsync(_tenantId, profileId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new FacilityResourceProfileSummary(
+                        profileId,
+                        _tenantId,
+                        "Court 1",
+                        true,
+                        true,
+                        1
+                    )
+                )
+            );
+        _calendars
+            .HasAnyUsableActiveCalendarAsync(id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var result = await _handler.Handle(
-            new GetSchedulableResourcePublicationChecklistQuery("encrypted-id"), CancellationToken.None);
+            new GetSchedulableResourcePublicationChecklistQuery("encrypted-id"),
+            CancellationToken.None
+        );
 
-        result.Value.Blockers.Should().ContainSingle(b =>
-            b.Code == PublicationBlockerCodes.AvailabilityCalendarMissing);
+        result
+            .Value.Blockers.Should()
+            .ContainSingle(b => b.Code == PublicationBlockerCodes.AvailabilityCalendarMissing);
     }
 }

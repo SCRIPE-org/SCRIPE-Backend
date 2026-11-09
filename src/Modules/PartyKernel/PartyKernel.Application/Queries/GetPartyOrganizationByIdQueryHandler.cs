@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Interfaces;
 
@@ -23,7 +23,8 @@ public sealed class GetPartyOrganizationByIdQueryHandler
         IPartyOrganizationRepository repository,
         IMapper mapper,
         ILocalizer localizer,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -33,13 +34,15 @@ public sealed class GetPartyOrganizationByIdQueryHandler
 
     public async Task<Result<PartyOrganizationResponse>> Handle(
         GetPartyOrganizationByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]
+            );
         }
         var id = request.Id;
 
@@ -52,7 +55,10 @@ public sealed class GetPartyOrganizationByIdQueryHandler
         var dto = _mapper.Map<PartyOrganizationResponse>(entity);
         if (_restrictedFieldsResolver is not null)
         {
-            var restricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("party-organizations", ct);
+            var restricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                "party-organizations",
+                ct
+            );
             if (restricted.Count > 0)
             {
                 dto = dto with

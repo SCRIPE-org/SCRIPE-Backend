@@ -103,16 +103,18 @@ public sealed class CustomFieldValueExportService : ICustomFieldValueExportServi
         {
             throw new InvalidOperationException(
                 $"Export cell {cell.Address} carries a formula. Every user-derived cell in this "
-                + "workbook must be inert text; see CustomFieldValueExportService's own doc comment "
-                + "before changing how cells are written.");
+                    + "workbook must be inert text; see CustomFieldValueExportService's own doc comment "
+                    + "before changing how cells are written."
+            );
         }
 
         if (cell.DataType != XLDataType.Text)
         {
             throw new InvalidOperationException(
                 $"Export cell {cell.Address} is typed {cell.DataType}, not Text. A non-text cell can "
-                + "be re-interpreted by a spreadsheet application, which is the whole hazard this "
-                + "export defends against.");
+                    + "be re-interpreted by a spreadsheet application, which is the whole hazard this "
+                    + "export defends against."
+            );
         }
     }
 }

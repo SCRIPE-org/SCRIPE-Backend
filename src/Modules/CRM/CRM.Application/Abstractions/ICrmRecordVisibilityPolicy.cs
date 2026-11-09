@@ -1,7 +1,7 @@
+using System.Linq.Expressions;
 using CRM.Application.Authorization;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
-using System.Linq.Expressions;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Abstractions;
@@ -25,7 +25,8 @@ public interface ICrmRecordVisibilityPolicy
         Guid tenantId,
         Guid callerUserId,
         IReadOnlyCollection<Guid> callerAssignedTeamIds,
-        CrmActiveGrants activeGrants)
+        CrmActiveGrants activeGrants
+    )
         where TEntity : class, ICrmScopedRecord;
 
     /// <summary>
@@ -36,7 +37,8 @@ public interface ICrmRecordVisibilityPolicy
         Guid tenantId,
         Guid callerUserId,
         IReadOnlyCollection<Guid> callerAssignedTeamIds,
-        CrmActiveGrants activeGrants)
+        CrmActiveGrants activeGrants
+    )
         where TEntity : class, ICrmScopedRecord;
 
     /// <summary>
@@ -48,7 +50,8 @@ public interface ICrmRecordVisibilityPolicy
         Guid callerUserId,
         DateTime utcNow,
         CRM.Domain.Enums.CrmGrantEntityType? targetEntityType = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// High-level single record check combining grant resolution and visibility evaluation.
@@ -60,6 +63,7 @@ public interface ICrmRecordVisibilityPolicy
         IReadOnlyCollection<Guid> callerAssignedTeamIds,
         DateTime utcNow,
         CRM.Domain.Enums.CrmGrantEntityType? targetEntityType = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
         where TEntity : class, ICrmScopedRecord;
 }

@@ -1,4 +1,3 @@
-
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using API.Filters;
@@ -54,14 +53,14 @@ public class FieldProjectionMiddleware
     /// </summary>
     private static readonly string[] FileResponseEndpointsWithoutFieldSecurity =
     [
-        "/compliance/dsr",        // DSR export bundle — subject-scoped by construction
-        "/compliance/reports",    // regulator report PDFs
-        "/analytics",             // analytics export + report PDF
-        "/invoices",              // invoice PDFs
-        "/subscriptions",         // subscription + commission exports
-        "/downloads",             // media file streaming
-        "/audit",                 // audit log export
-        "/dashboard",             // dashboard exports
+        "/compliance/dsr", // DSR export bundle — subject-scoped by construction
+        "/compliance/reports", // regulator report PDFs
+        "/analytics", // analytics export + report PDF
+        "/invoices", // invoice PDFs
+        "/subscriptions", // subscription + commission exports
+        "/downloads", // media file streaming
+        "/audit", // audit log export
+        "/dashboard", // dashboard exports
     ];
 
     public async Task InvokeAsync(HttpContext context, ICurrentUser currentUser)
@@ -242,7 +241,10 @@ public class FieldProjectionMiddleware
     /// </summary>
     private static string? GetResourceFromRoute(HttpContext context)
     {
-        var endpointResource = context.GetEndpoint()?.Metadata.GetMetadata<ResourceAttribute>()?.ResourceName;
+        var endpointResource = context
+            .GetEndpoint()
+            ?.Metadata.GetMetadata<ResourceAttribute>()
+            ?.ResourceName;
         if (!string.IsNullOrWhiteSpace(endpointResource))
             return endpointResource.ToLowerInvariant();
 
@@ -269,6 +271,7 @@ public class FieldProjectionMiddleware
         // Fallback: return first segment
         return segments.Length > 0 ? segments[0].ToLowerInvariant() : null;
     }
+
     /// <summary>
     /// Turns a silent field-level-security bypass on a file response into a loud one.
     ///
@@ -284,11 +287,17 @@ public class FieldProjectionMiddleware
     /// A caller with no restrictions has nothing to enforce, and a 4xx/5xx body is not data.
     /// </para>
     /// </summary>
-    private void GuardUnenforcedFileResponse(HttpContext context, string? resource, int restrictedFieldCount)
+    private void GuardUnenforcedFileResponse(
+        HttpContext context,
+        string? resource,
+        int restrictedFieldCount
+    )
     {
-        if (restrictedFieldCount == 0
+        if (
+            restrictedFieldCount == 0
             || context.Response.StatusCode < 200
-            || context.Response.StatusCode >= 300)
+            || context.Response.StatusCode >= 300
+        )
         {
             return;
         }
@@ -304,15 +313,20 @@ public class FieldProjectionMiddleware
 
         var path = context.Request.Path.Value ?? string.Empty;
         var inventoried = FileResponseEndpointsWithoutFieldSecurity.Any(prefix =>
-            path.Contains(prefix, StringComparison.OrdinalIgnoreCase));
+            path.Contains(prefix, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (inventoried)
         {
             _logger.LogWarning(
                 "FLS: '{Path}' returned {ContentType} to a caller with {Count} restricted field(s) on "
-                + "resource '{Resource}'. This endpoint is in the known-unenforced inventory (finding "
-                + "F-4) -- field-level security must be applied in its handler.",
-                path, contentType, restrictedFieldCount, resource);
+                    + "resource '{Resource}'. This endpoint is in the known-unenforced inventory (finding "
+                    + "F-4) -- field-level security must be applied in its handler.",
+                path,
+                contentType,
+                restrictedFieldCount,
+                resource
+            );
             return;
         }
 
@@ -346,5 +360,4 @@ public static class FieldProjectionMiddlewareExtensions
     {
         return app.UseMiddleware<FieldProjectionMiddleware>();
     }
-
 }

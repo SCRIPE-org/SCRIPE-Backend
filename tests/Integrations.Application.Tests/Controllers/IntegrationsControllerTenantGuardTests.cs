@@ -46,7 +46,9 @@ public sealed class IntegrationsControllerTenantGuardTests
 
         // The real bug: previously this would silently proceed with Guid.Empty as the "tenant"
         // and persist a data-integrity-junk ApiKey row. Now the mediator must never be invoked.
-        await _mediator.DidNotReceive().Send(Arg.Any<CreateApiKeyCommand>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CreateApiKeyCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -61,7 +63,9 @@ public sealed class IntegrationsControllerTenantGuardTests
 
         // Previously this would silently query against Guid.Empty and return an empty page,
         // with no signal to the caller about why -- instead of a query that never runs at all.
-        await _mediator.DidNotReceive().Send(Arg.Any<GetApiKeysQuery>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<GetApiKeysQuery>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -71,17 +75,26 @@ public sealed class IntegrationsControllerTenantGuardTests
         // flows through to the command exactly as before.
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _mediator.Send(Arg.Any<CreateApiKeyCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result<CreateApiKeyResult>.Success(new CreateApiKeyResult("sc_live_x", "enc-id")));
+        _mediator
+            .Send(Arg.Any<CreateApiKeyCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result<CreateApiKeyResult>.Success(new CreateApiKeyResult("sc_live_x", "enc-id"))
+            );
 
         var request = new CreateApiKeyRequest("Test Key", "apikeys.view", 30);
 
         var actionResult = await _controller.CreateApiKey(request, CancellationToken.None);
 
-        actionResult.Should().BeAssignableTo<ObjectResult>()
-            .Which.StatusCode.Should().Be(StatusCodes.Status201Created);
-        await _mediator.Received(1).Send(
-            Arg.Is<CreateApiKeyCommand>(c => c.TenantId == tenantId),
-            Arg.Any<CancellationToken>());
+        actionResult
+            .Should()
+            .BeAssignableTo<ObjectResult>()
+            .Which.StatusCode.Should()
+            .Be(StatusCodes.Status201Created);
+        await _mediator
+            .Received(1)
+            .Send(
+                Arg.Is<CreateApiKeyCommand>(c => c.TenantId == tenantId),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

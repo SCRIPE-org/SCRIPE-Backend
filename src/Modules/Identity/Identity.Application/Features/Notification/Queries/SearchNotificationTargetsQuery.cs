@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Features.Notification.Queries;
@@ -38,7 +38,10 @@ public sealed record SearchNotificationTargetsQuery(string Search)
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class SearchNotificationTargetsQueryHandler
-    : IRequestHandler<SearchNotificationTargetsQuery, Result<IReadOnlyList<NotificationTargetResult>>>
+    : IRequestHandler<
+        SearchNotificationTargetsQuery,
+        Result<IReadOnlyList<NotificationTargetResult>>
+    >
 {
     private readonly IAdminRepository _adminRepo;
     private readonly IRoleRepository _roleRepo;

@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.TenantDomain;
 /// <summary>
 /// Validator for VerifyTenantDomainCommand.
 /// </summary>
-public sealed class VerifyTenantDomainCommandValidator : AbstractValidator<VerifyTenantDomainCommand>
+public sealed class VerifyTenantDomainCommandValidator
+    : AbstractValidator<VerifyTenantDomainCommand>
 {
     public VerifyTenantDomainCommandValidator()
     {

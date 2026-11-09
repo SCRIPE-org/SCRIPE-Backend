@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Constants;
@@ -48,12 +47,24 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         var revision = _subscriptions.CaptureAuthorizationRevision(adminId);
         var activeGrant = _scopeGrantResolver is null
             ? null
-            : await _scopeGrantResolver.GetActiveGrantAsync(adminId, "audit.view", Context.ConnectionAborted);
+            : await _scopeGrantResolver.GetActiveGrantAsync(
+                adminId,
+                "audit.view",
+                Context.ConnectionAborted
+            );
         await EnsureTenantAuditAccessAsync(parsedTenantId);
 
         var groupName = HubGroupNames.ForTenant(parsedTenantId);
-        if (!await _subscriptions.TryAddAuthorizedSubscriptionAsync(
-            adminId, Context.ConnectionId, groupName, revision, activeGrant?.ExpiresAt, Context.ConnectionAborted))
+        if (
+            !await _subscriptions.TryAddAuthorizedSubscriptionAsync(
+                adminId,
+                Context.ConnectionId,
+                groupName,
+                revision,
+                activeGrant?.ExpiresAt,
+                Context.ConnectionAborted
+            )
+        )
         {
             throw new HubException("Your audit access changed. Reconnect and try again.");
         }
@@ -72,7 +83,11 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         await EnsureTenantAuditAccessAsync(parsedTenantId);
 
         var groupName = HubGroupNames.ForTenant(parsedTenantId);
-        await _subscriptions.RemoveSubscriptionAsync(Context.ConnectionId, groupName, Context.ConnectionAborted);
+        await _subscriptions.RemoveSubscriptionAsync(
+            Context.ConnectionId,
+            groupName,
+            Context.ConnectionAborted
+        );
         LogClientLeftTenant(_logger, Context.ConnectionId, parsedTenantId.ToString());
     }
 
@@ -85,8 +100,15 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         var adminId = RequireAdminId();
         var revision = _subscriptions.CaptureAuthorizationRevision(adminId);
         EnsureGlobalAuditAccess();
-        if (!await _subscriptions.TryAddAuthorizedSubscriptionAsync(
-            adminId, Context.ConnectionId, HubGroupNames.Global, revision, ct: Context.ConnectionAborted))
+        if (
+            !await _subscriptions.TryAddAuthorizedSubscriptionAsync(
+                adminId,
+                Context.ConnectionId,
+                HubGroupNames.Global,
+                revision,
+                ct: Context.ConnectionAborted
+            )
+        )
         {
             throw new HubException("Your audit access changed. Reconnect and try again.");
         }
@@ -103,13 +125,20 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         RequireAdminId();
         EnsureGlobalAuditAccess();
         await _subscriptions.RemoveSubscriptionAsync(
-            Context.ConnectionId, HubGroupNames.Global, Context.ConnectionAborted);
+            Context.ConnectionId,
+            HubGroupNames.Global,
+            Context.ConnectionAborted
+        );
         LogClientLeftGlobal(_logger, Context.ConnectionId);
     }
 
     public override async Task OnConnectedAsync()
     {
-        LogClientConnected(_logger, Context.ConnectionId, Context.User?.Identity?.Name ?? "unknown");
+        LogClientConnected(
+            _logger,
+            Context.ConnectionId,
+            Context.User?.Identity?.Name ?? "unknown"
+        );
         await base.OnConnectedAsync();
     }
 
@@ -134,7 +163,9 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     {
         if (!_currentUser.HasPermission("audit.view"))
         {
-            throw new HubException("You are not authorized to access audit events for this tenant.");
+            throw new HubException(
+                "You are not authorized to access audit events for this tenant."
+            );
         }
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
@@ -144,7 +175,8 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         // Permission scope and the established tenant-access policy are separate
         // gates. A null list represents an unrestricted permission scope, but it
         // does not grant tenant access by itself.
-        var hasPermissionScope = accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId);
+        var hasPermissionScope =
+            accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId);
         var hasTenantAccess = _currentUser.CanAccessTenant(tenantId);
         if (hasPermissionScope && hasTenantAccess)
         {
@@ -156,7 +188,10 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
 
     private void EnsureGlobalAuditAccess()
     {
-        if (!_currentUser.IsSystemProtectedAdmin || !_currentUser.HasPermissionForTenant("audit.view", null))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            || !_currentUser.HasPermissionForTenant("audit.view", null)
+        )
         {
             throw new HubException("You are not authorized to access global audit events.");
         }
@@ -174,11 +209,25 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Client {ConnectionId} joined tenant group {TenantId}")]
-    private static partial void LogClientJoinedTenant(ILogger logger, string connectionId, string tenantId);
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Client {ConnectionId} joined tenant group {TenantId}"
+    )]
+    private static partial void LogClientJoinedTenant(
+        ILogger logger,
+        string connectionId,
+        string tenantId
+    );
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Client {ConnectionId} left tenant group {TenantId}")]
-    private static partial void LogClientLeftTenant(ILogger logger, string connectionId, string tenantId);
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Client {ConnectionId} left tenant group {TenantId}"
+    )]
+    private static partial void LogClientLeftTenant(
+        ILogger logger,
+        string connectionId,
+        string tenantId
+    );
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Client {ConnectionId} joined global group")]
     private static partial void LogClientJoinedGlobal(ILogger logger, string connectionId);
@@ -186,11 +235,25 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     [LoggerMessage(Level = LogLevel.Debug, Message = "Client {ConnectionId} left global group")]
     private static partial void LogClientLeftGlobal(ILogger logger, string connectionId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "SignalR client connected: {ConnectionId}, User: {User}")]
-    private static partial void LogClientConnected(ILogger logger, string connectionId, string user);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "SignalR client connected: {ConnectionId}, User: {User}"
+    )]
+    private static partial void LogClientConnected(
+        ILogger logger,
+        string connectionId,
+        string user
+    );
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "SignalR client disconnected: {ConnectionId}, Reason: {Reason}")]
-    private static partial void LogClientDisconnected(ILogger logger, string connectionId, string reason);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "SignalR client disconnected: {ConnectionId}, Reason: {Reason}"
+    )]
+    private static partial void LogClientDisconnected(
+        ILogger logger,
+        string connectionId,
+        string reason
+    );
 
     #endregion
 }

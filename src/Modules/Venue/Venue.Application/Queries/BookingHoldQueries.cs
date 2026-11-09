@@ -19,7 +19,9 @@ public sealed record GetBookingHoldsQuery(
 /// <summary>
 /// Represents the GetBookingHoldByIdQuery type.
 /// </summary>
-public sealed record GetBookingHoldByIdQuery(string Id) : IQuery<Result<BookingHoldResponse>>, ICacheable
+public sealed record GetBookingHoldByIdQuery(string Id)
+    : IQuery<Result<BookingHoldResponse>>,
+        ICacheable
 {
     public string CacheKey => $"BookingHolds:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

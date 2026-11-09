@@ -1,11 +1,11 @@
-using Entitlements.Application.Queries.Billing.GetInvoiceById;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Billing.GetInvoiceById;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Billing.GetInvoiceById;
@@ -27,7 +27,8 @@ public sealed class GetInvoiceByIdQueryHandler
         ITenantInfoResolver tenantInfoResolver,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        IPermissionChecker permissionChecker)
+        IPermissionChecker permissionChecker
+    )
     {
         _invoiceRepo = invoiceRepo;
         _tenantInfoResolver = tenantInfoResolver;
@@ -37,7 +38,9 @@ public sealed class GetInvoiceByIdQueryHandler
     }
 
     public async Task<Result<InvoiceResponse>> Handle(
-        GetInvoiceByIdQuery request, CancellationToken ct)
+        GetInvoiceByIdQuery request,
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)

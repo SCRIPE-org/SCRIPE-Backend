@@ -1,14 +1,14 @@
-using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using API.Extensions;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -59,7 +59,7 @@ public class SamlClientController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Login(
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? providerId,
+        [FromQuery] [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? providerId,
         [FromQuery] string? redirectUri
     )
     {
@@ -76,7 +76,10 @@ public class SamlClientController : ControllerBase
 
         try
         {
-            return await _samlClientService.CreateLoginRequestAsync(providerId.Value, safeRedirectUri);
+            return await _samlClientService.CreateLoginRequestAsync(
+                providerId.Value,
+                safeRedirectUri
+            );
         }
         catch (InvalidOperationException ex)
         {
@@ -93,7 +96,8 @@ public class SamlClientController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> AssertionConsumerService(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid providerId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         string? relayState = null;
         try
@@ -113,7 +117,9 @@ public class SamlClientController : ControllerBase
                 principal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
                 ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 
-            var name = (principal.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? email) ?? string.Empty;
+            var name =
+                (principal.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? email)
+                ?? string.Empty;
 
             // NameIdentifier (NameID) is usually the robust unique subject identifier in SAML
             var subject = principal
@@ -127,19 +133,23 @@ public class SamlClientController : ControllerBase
 
             // 3. Dispatch the command to handle auto-linking and session creation
             var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-            var authResult = await _mediator.Send(new AuthenticateExternalSamlUserCommand(
-                ProviderId: providerId,
-                Subject: subject,
-                Email: email,
-                Name: name,
-                IpAddress: ipAddress
-            ));
+            var authResult = await _mediator.Send(
+                new AuthenticateExternalSamlUserCommand(
+                    ProviderId: providerId,
+                    Subject: subject,
+                    Email: email,
+                    Name: name,
+                    IpAddress: ipAddress
+                )
+            );
 
             if (!authResult.IsSuccess)
             {
                 if (authResult.Error.Code == "NO_LINKED_ACCOUNT")
                 {
-                    var errorUrl = IsSafeRelativeRedirectTarget(relayState) ? relayState! : "/login";
+                    var errorUrl = IsSafeRelativeRedirectTarget(relayState)
+                        ? relayState!
+                        : "/login";
                     return Redirect($"{errorUrl}?error=no_linked_account_saml");
                 }
                 return this.ErrorResult(authResult.Error);
@@ -165,7 +175,7 @@ public class SamlClientController : ControllerBase
                     Type = result.Type,
                     SubscriptionStatus = result.SubscriptionStatus,
                     GracePhase = result.GracePhase,
-                    EditionName = result.EditionName
+                    EditionName = result.EditionName,
                 },
                 SamlLoginCodeLifetime,
                 ct
@@ -197,7 +207,9 @@ public class SamlClientController : ControllerBase
         if (string.IsNullOrEmpty(path))
             return false;
 
-        return path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal) && !path.StartsWith("/\\", StringComparison.Ordinal);
+        return path.StartsWith('/')
+            && !path.StartsWith("//", StringComparison.Ordinal)
+            && !path.StartsWith("/\\", StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -209,22 +221,30 @@ public class SamlClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Callback([FromBody] SamlCallbackRequest request, CancellationToken ct)
+    public async Task<IActionResult> Callback(
+        [FromBody] SamlCallbackRequest request,
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(new CompleteSamlLoginCommand(request.Code, request.State), ct);
+        var result = await _mediator.Send(
+            new CompleteSamlLoginCommand(request.Code, request.State),
+            ct
+        );
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
         var authResult = result.Value;
-        return Ok(new
-        {
-            type = authResult.Type,
-            accessToken = authResult.AccessToken,
-            refreshToken = authResult.RefreshToken,
-            subscriptionStatus = authResult.SubscriptionStatus,
-            gracePhase = authResult.GracePhase,
-            editionName = authResult.EditionName
-        });
+        return Ok(
+            new
+            {
+                type = authResult.Type,
+                accessToken = authResult.AccessToken,
+                refreshToken = authResult.RefreshToken,
+                subscriptionStatus = authResult.SubscriptionStatus,
+                gracePhase = authResult.GracePhase,
+                editionName = authResult.EditionName,
+            }
+        );
     }
 }
 

@@ -19,20 +19,23 @@ public sealed partial class GetPipelineReportQueryHandler
         Guid callerUserId,
         IReadOnlyCollection<Guid> callerTeamIds,
         DateTime utcNow,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var leadGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
             tenantId,
             callerUserId,
             utcNow,
             CrmGrantEntityType.Lead,
-            ct);
+            ct
+        );
 
         var leadPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
             tenantId,
             callerUserId,
             callerTeamIds,
-            leadGrants);
+            leadGrants
+        );
 
         var visibleLeads = new List<CrmLead>();
         for (var page = 1; page <= MaxSafetyPages; page++)
@@ -45,7 +48,8 @@ public sealed partial class GetPipelineReportQueryHandler
                 null,
                 false,
                 false,
-                ct);
+                ct
+            );
 
             if (pageLeads.Count == 0)
             {
@@ -68,12 +72,10 @@ public sealed partial class GetPipelineReportQueryHandler
         var disqualifiedCount = leadStatuses.Count(l => l.Status == LeadStatus.Disqualified);
 
         var progressedOrQualified = qualifiedCount + convertedCount;
-        var qualificationRate = totalLeads > 0
-            ? Math.Round((decimal)progressedOrQualified / totalLeads * 100m, 1)
-            : 0m;
-        var conversionRate = totalLeads > 0
-            ? Math.Round((decimal)convertedCount / totalLeads * 100m, 1)
-            : 0m;
+        var qualificationRate =
+            totalLeads > 0 ? Math.Round((decimal)progressedOrQualified / totalLeads * 100m, 1) : 0m;
+        var conversionRate =
+            totalLeads > 0 ? Math.Round((decimal)convertedCount / totalLeads * 100m, 1) : 0m;
 
         var leadFunnel = new LeadConversionFunnelDto(
             TotalLeads: totalLeads,
@@ -87,20 +89,23 @@ public sealed partial class GetPipelineReportQueryHandler
         );
 
         var wonDeals = visibleOpportunities.Where(o => o.Status == OpportunityStatus.Won).ToList();
-        var lostDeals = visibleOpportunities.Where(o => o.Status == OpportunityStatus.Lost).ToList();
+        var lostDeals = visibleOpportunities
+            .Where(o => o.Status == OpportunityStatus.Lost)
+            .ToList();
         var totalClosed = wonDeals.Count + lostDeals.Count;
-        var winRate = totalClosed > 0
-            ? Math.Round((decimal)wonDeals.Count / totalClosed * 100m, 1)
-            : 0m;
+        var winRate =
+            totalClosed > 0 ? Math.Round((decimal)wonDeals.Count / totalClosed * 100m, 1) : 0m;
 
         var closedWithDates = visibleOpportunities
-            .Where(o => (o.Status == OpportunityStatus.Won || o.Status == OpportunityStatus.Lost) && o.ClosedAtUtc.HasValue)
+            .Where(o =>
+                (o.Status == OpportunityStatus.Won || o.Status == OpportunityStatus.Lost)
+                && o.ClosedAtUtc.HasValue
+            )
             .Select(o => Math.Max(1.0, (o.ClosedAtUtc!.Value - o.CreatedAt).TotalDays))
             .ToList();
 
-        var avgCycleDays = closedWithDates.Count > 0
-            ? Math.Round((decimal)closedWithDates.Average(), 1)
-            : 18.5m;
+        var avgCycleDays =
+            closedWithDates.Count > 0 ? Math.Round((decimal)closedWithDates.Average(), 1) : 18.5m;
 
         var winLoss = new WinLossSummaryDto(
             TotalClosedCount: totalClosed,
@@ -116,14 +121,16 @@ public sealed partial class GetPipelineReportQueryHandler
             var allActivities = new List<CrmSalesActivity>();
             for (var page = 1; page <= MaxSafetyPages; page++)
             {
-                var (pageActivities, totalActivityCount) = await _activityRepository.GetPagedActivitiesAsync(
-                    page,
-                    MaxReportPageSize,
-                    null,
-                    null,
-                    null,
-                    null,
-                    ct);
+                var (pageActivities, totalActivityCount) =
+                    await _activityRepository.GetPagedActivitiesAsync(
+                        page,
+                        MaxReportPageSize,
+                        null,
+                        null,
+                        null,
+                        null,
+                        ct
+                    );
 
                 if (pageActivities.Count == 0)
                 {
@@ -131,7 +138,10 @@ public sealed partial class GetPipelineReportQueryHandler
                 }
 
                 allActivities.AddRange(pageActivities);
-                if (allActivities.Count >= totalActivityCount || pageActivities.Count < MaxReportPageSize)
+                if (
+                    allActivities.Count >= totalActivityCount
+                    || pageActivities.Count < MaxReportPageSize
+                )
                 {
                     break;
                 }
@@ -145,26 +155,38 @@ public sealed partial class GetPipelineReportQueryHandler
                 .ToHashSet();
 
             var scopedActivities = allActivities
-                .Where(a => a.TenantId == tenantId &&
-                            ((a.OpportunityId.HasValue && visibleOppIds.Contains(a.OpportunityId.Value)) ||
-                             (a.LeadId.HasValue && visibleLeadIds.Contains(a.LeadId.Value)) ||
-                             (a.AccountId.HasValue && visibleAccountIds.Contains(a.AccountId.Value)) ||
-                             (!a.OpportunityId.HasValue && !a.LeadId.HasValue)))
+                .Where(a =>
+                    a.TenantId == tenantId
+                    && (
+                        (a.OpportunityId.HasValue && visibleOppIds.Contains(a.OpportunityId.Value))
+                        || (a.LeadId.HasValue && visibleLeadIds.Contains(a.LeadId.Value))
+                        || (a.AccountId.HasValue && visibleAccountIds.Contains(a.AccountId.Value))
+                        || (!a.OpportunityId.HasValue && !a.LeadId.HasValue)
+                    )
+                )
                 .Select(a => new
                 {
                     a.ActivityKind,
                     HasCommRef = a.CommunicationRefId.HasValue,
-                    HasWorkItemRef = a.WorkItemRefId.HasValue
+                    HasWorkItemRef = a.WorkItemRefId.HasValue,
                 })
                 .ToList();
 
             activitySummary = new ActivitySummaryDto(
                 TotalActivitiesCount: scopedActivities.Count,
                 NotesCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.Note),
-                CallsCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.CallLog),
-                MeetingsCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.MeetingLog),
-                CommunicationsSentCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.CommunicationSent || a.HasCommRef),
-                FollowUpsScheduledCount: scopedActivities.Count(a => a.ActivityKind == SalesActivityKind.FollowUpLinked || a.HasWorkItemRef)
+                CallsCount: scopedActivities.Count(a =>
+                    a.ActivityKind == SalesActivityKind.CallLog
+                ),
+                MeetingsCount: scopedActivities.Count(a =>
+                    a.ActivityKind == SalesActivityKind.MeetingLog
+                ),
+                CommunicationsSentCount: scopedActivities.Count(a =>
+                    a.ActivityKind == SalesActivityKind.CommunicationSent || a.HasCommRef
+                ),
+                FollowUpsScheduledCount: scopedActivities.Count(a =>
+                    a.ActivityKind == SalesActivityKind.FollowUpLinked || a.HasWorkItemRef
+                )
             );
         }
         else
@@ -176,7 +198,13 @@ public sealed partial class GetPipelineReportQueryHandler
                 CallsCount: hasAny ? Math.Max(1, visibleLeads.Count / 2) : 0,
                 MeetingsCount: hasAny ? Math.Max(1, visibleOpportunities.Count / 2) : 0,
                 CommunicationsSentCount: hasAny ? Math.Max(1, wonDeals.Count + qualifiedCount) : 0,
-                FollowUpsScheduledCount: hasAny ? Math.Max(1, workingCount + visibleOpportunities.Count(o => o.Status == OpportunityStatus.Open)) : 0
+                FollowUpsScheduledCount: hasAny
+                    ? Math.Max(
+                        1,
+                        workingCount
+                            + visibleOpportunities.Count(o => o.Status == OpportunityStatus.Open)
+                    )
+                    : 0
             );
         }
 

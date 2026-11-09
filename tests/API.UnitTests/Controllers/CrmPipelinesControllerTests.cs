@@ -31,20 +31,71 @@ public sealed class CrmPipelinesControllerTests
             RowVersion: "AQIDBA==",
             Stages: new List<PipelineStageConfigDto>
             {
-                new("enc_stage_1", "default.discovery", 1, "Discovery", "استكشاف", null, new List<string>(), false, "STG1=="),
-                new("enc_stage_2", "default.qualification", 2, "Qualification", "تأهيل", null, new List<string>(), false, "STG2=="),
-                new("enc_stage_3", "default.solution_fit", 3, "Solution Fit", "ملاءمة الحل", null, new List<string>(), false, "STG3=="),
-                new("enc_stage_4", "default.proposal", 4, "Proposal", "عرض السعر", null, new List<string> { "partyId" }, true, "STG4=="),
-                new("enc_stage_5", "default.negotiation", 5, "Negotiation", "تفاوض", null, new List<string> { "partyId" }, true, "STG5==")
+                new(
+                    "enc_stage_1",
+                    "default.discovery",
+                    1,
+                    "Discovery",
+                    "استكشاف",
+                    null,
+                    new List<string>(),
+                    false,
+                    "STG1=="
+                ),
+                new(
+                    "enc_stage_2",
+                    "default.qualification",
+                    2,
+                    "Qualification",
+                    "تأهيل",
+                    null,
+                    new List<string>(),
+                    false,
+                    "STG2=="
+                ),
+                new(
+                    "enc_stage_3",
+                    "default.solution_fit",
+                    3,
+                    "Solution Fit",
+                    "ملاءمة الحل",
+                    null,
+                    new List<string>(),
+                    false,
+                    "STG3=="
+                ),
+                new(
+                    "enc_stage_4",
+                    "default.proposal",
+                    4,
+                    "Proposal",
+                    "عرض السعر",
+                    null,
+                    new List<string> { "partyId" },
+                    true,
+                    "STG4=="
+                ),
+                new(
+                    "enc_stage_5",
+                    "default.negotiation",
+                    5,
+                    "Negotiation",
+                    "تفاوض",
+                    null,
+                    new List<string> { "partyId" },
+                    true,
+                    "STG5=="
+                ),
             }
         );
 
-        _mediator.Send(Arg.Any<GetDefaultPipelineQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<GetDefaultPipelineQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<PipelineDefinitionDto>.Success(pipelineDto));
 
         var controller = new PipelinesController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
         // Act
@@ -68,9 +119,16 @@ public sealed class CrmPipelinesControllerTests
             {
                 new("default.discovery", 1, "Initial Discovery", null, null, null),
                 new("default.qualification", 2, "Client Qualification", null, 25, null),
-                new("default.solution_fit", 3, "Solution Validation", null, 50, new[] { "solutionFitConfirmed" }),
+                new(
+                    "default.solution_fit",
+                    3,
+                    "Solution Validation",
+                    null,
+                    50,
+                    new[] { "solutionFitConfirmed" }
+                ),
                 new("default.proposal", 4, "Proposal Sent", null, 75, new[] { "partyId" }),
-                new("default.negotiation", 5, "Contract Negotiation", null, 90, null)
+                new("default.negotiation", 5, "Contract Negotiation", null, 90, null),
             },
             ExpectedRowVersion: "AQIDBA=="
         );
@@ -84,20 +142,71 @@ public sealed class CrmPipelinesControllerTests
             RowVersion: "AQIDBAU=",
             Stages: new List<PipelineStageConfigDto>
             {
-                new("enc_stage_1", "default.discovery", 1, "Initial Discovery", null, null, new List<string>(), false, "STG1=="),
-                new("enc_stage_2", "default.qualification", 2, "Client Qualification", null, 25, new List<string>(), false, "STG2=="),
-                new("enc_stage_3", "default.solution_fit", 3, "Solution Validation", null, 50, new List<string> { "solutionFitConfirmed" }, false, "STG3=="),
-                new("enc_stage_4", "default.proposal", 4, "Proposal Sent", null, 75, new List<string> { "partyId" }, true, "STG4=="),
-                new("enc_stage_5", "default.negotiation", 5, "Contract Negotiation", null, 90, new List<string>(), true, "STG5==")
+                new(
+                    "enc_stage_1",
+                    "default.discovery",
+                    1,
+                    "Initial Discovery",
+                    null,
+                    null,
+                    new List<string>(),
+                    false,
+                    "STG1=="
+                ),
+                new(
+                    "enc_stage_2",
+                    "default.qualification",
+                    2,
+                    "Client Qualification",
+                    null,
+                    25,
+                    new List<string>(),
+                    false,
+                    "STG2=="
+                ),
+                new(
+                    "enc_stage_3",
+                    "default.solution_fit",
+                    3,
+                    "Solution Validation",
+                    null,
+                    50,
+                    new List<string> { "solutionFitConfirmed" },
+                    false,
+                    "STG3=="
+                ),
+                new(
+                    "enc_stage_4",
+                    "default.proposal",
+                    4,
+                    "Proposal Sent",
+                    null,
+                    75,
+                    new List<string> { "partyId" },
+                    true,
+                    "STG4=="
+                ),
+                new(
+                    "enc_stage_5",
+                    "default.negotiation",
+                    5,
+                    "Contract Negotiation",
+                    null,
+                    90,
+                    new List<string>(),
+                    true,
+                    "STG5=="
+                ),
             }
         );
 
-        _mediator.Send(Arg.Any<UpdateDefaultPipelineCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<UpdateDefaultPipelineCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<PipelineDefinitionDto>.Success(updatedDto));
 
         var controller = new PipelinesController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
         // Act
@@ -123,19 +232,25 @@ public sealed class CrmPipelinesControllerTests
                 new("default.qualification", 2, "Qualification", null, null, null),
                 new("default.solution_fit", 3, "Solution Fit", null, null, null),
                 new("default.proposal", 4, "Proposal", null, null, null),
-                new("default.negotiation", 5, "Negotiation", null, null, null)
+                new("default.negotiation", 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "STALE=="
         );
 
-        _mediator.Send(Arg.Any<UpdateDefaultPipelineCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<PipelineDefinitionDto>(
-                Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The pipeline was modified by another operation.")
-            ));
+        _mediator
+            .Send(Arg.Any<UpdateDefaultPipelineCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Failure<PipelineDefinitionDto>(
+                    Error.Conflict(
+                        "CRM_CONCURRENCY_CONFLICT",
+                        "The pipeline was modified by another operation."
+                    )
+                )
+            );
 
         var controller = new PipelinesController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
         // Act
@@ -160,19 +275,25 @@ public sealed class CrmPipelinesControllerTests
                 new("default.discovery", 2, "Discovery", null, null, null),
                 new("default.qualification", 3, "Qualification", null, null, null),
                 new("default.solution_fit", 4, "Solution Fit", null, null, null),
-                new("default.negotiation", 5, "Negotiation", null, null, null)
+                new("default.negotiation", 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "AQIDBA=="
         );
 
-        _mediator.Send(Arg.Any<UpdateDefaultPipelineCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<PipelineDefinitionDto>(
-                Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED_ON_REORDER", "Cannot reorder pipeline: open opportunity without party would reach Proposal.")
-            ));
+        _mediator
+            .Send(Arg.Any<UpdateDefaultPipelineCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Failure<PipelineDefinitionDto>(
+                    Error.Validation(
+                        "CRM_OPPORTUNITY_PARTY_REQUIRED_ON_REORDER",
+                        "Cannot reorder pipeline: open opportunity without party would reach Proposal."
+                    )
+                )
+            );
 
         var controller = new PipelinesController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
         // Act
@@ -187,7 +308,9 @@ public sealed class CrmPipelinesControllerTests
     [Fact]
     public void GetDefaultPipeline_RequiresCrmPipelinesReadPermission()
     {
-        var method = typeof(PipelinesController).GetMethod(nameof(PipelinesController.GetDefaultPipeline));
+        var method = typeof(PipelinesController).GetMethod(
+            nameof(PipelinesController.GetDefaultPipeline)
+        );
         method.Should().NotBeNull();
         var attr = method!.GetCustomAttribute<PermissionRequiredAttribute>();
         attr.Should().NotBeNull();
@@ -197,7 +320,9 @@ public sealed class CrmPipelinesControllerTests
     [Fact]
     public void UpdateDefaultPipeline_RequiresCrmPipelinesManagePermission()
     {
-        var method = typeof(PipelinesController).GetMethod(nameof(PipelinesController.UpdateDefaultPipeline));
+        var method = typeof(PipelinesController).GetMethod(
+            nameof(PipelinesController.UpdateDefaultPipeline)
+        );
         method.Should().NotBeNull();
         var attr = method!.GetCustomAttribute<PermissionRequiredAttribute>();
         attr.Should().NotBeNull();

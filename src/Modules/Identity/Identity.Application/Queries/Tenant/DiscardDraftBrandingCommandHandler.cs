@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
-
 
 // ═══════════════════════════════════════════════════════════
 // DISCARD DRAFT
@@ -32,7 +31,8 @@ public sealed class DiscardDraftBrandingCommandHandler
         ICustomizationRepository customizationRepo,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _tenantRepository = tenantRepository;
         _customizationRepo = customizationRepo;
@@ -63,17 +63,20 @@ public sealed class DiscardDraftBrandingCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
 
         // Audit log for discard
-        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            ChangedByAdminId = _currentUser.Id!.Value,
-            ChangeType = "draft-discard",
-            PreviousValueJson = tenant.Settings.DraftBrandingJson,
-            NewValueJson = null,
-            VersionNumber = tenant.Settings.SettingsVersion,
-            ChangedAt = DateTime.UtcNow
-        }, ct);
+        await _customizationRepo.AddAuditLogAsync(
+            new SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangeType = "draft-discard",
+                PreviousValueJson = tenant.Settings.DraftBrandingJson,
+                NewValueJson = null,
+                VersionNumber = tenant.Settings.SettingsVersion,
+                ChangedAt = DateTime.UtcNow,
+            },
+            ct
+        );
 
         tenant.Settings.DraftBrandingJson = null;
         tenant.Settings.DraftAuthPagesBrandingJson = null;

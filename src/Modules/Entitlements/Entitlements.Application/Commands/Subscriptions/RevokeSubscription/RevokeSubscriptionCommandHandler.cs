@@ -1,13 +1,13 @@
-﻿using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -18,7 +18,8 @@ namespace Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 /// <summary>
 /// Represents the RevokeSubscriptionCommandHandler type.
 /// </summary>
-public sealed class RevokeSubscriptionCommandHandler : IRequestHandler<RevokeSubscriptionCommand, Result>
+public sealed class RevokeSubscriptionCommandHandler
+    : IRequestHandler<RevokeSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;

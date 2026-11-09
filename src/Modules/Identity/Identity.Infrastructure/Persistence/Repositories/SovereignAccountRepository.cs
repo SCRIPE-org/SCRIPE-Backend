@@ -24,13 +24,16 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
-        var existing = await _db.AdminSecurityProfiles
-            .IgnoreQueryFilters()
+        var existing = await _db
+            .AdminSecurityProfiles.IgnoreQueryFilters()
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
 
         if (existing is not null)
         {
-            if (existing.SupportPinExpiresAtUtc is null || existing.SupportPinExpiresAtUtc <= DateTime.UtcNow)
+            if (
+                existing.SupportPinExpiresAtUtc is null
+                || existing.SupportPinExpiresAtUtc <= DateTime.UtcNow
+            )
             {
                 existing.SupportVerificationPin = GenerateSupportPin(adminId);
                 existing.SupportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15);
@@ -52,10 +55,13 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return created;
     }
 
-    public async Task<AdminSecurityProfile?> GetSecurityProfileReadOnlyAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<AdminSecurityProfile?> GetSecurityProfileReadOnlyAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
-        return await _db.AdminSecurityProfiles
-            .IgnoreQueryFilters()
+        return await _db
+            .AdminSecurityProfiles.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
     }
@@ -66,8 +72,8 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
-        var existing = await _db.AdminPreferences
-            .IgnoreQueryFilters()
+        var existing = await _db
+            .AdminPreferences.IgnoreQueryFilters()
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
 
         if (existing is not null)
@@ -103,10 +109,13 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return created;
     }
 
-    public async Task<AdminPreference?> GetPreferenceReadOnlyAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<AdminPreference?> GetPreferenceReadOnlyAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
-        return await _db.AdminPreferences
-            .IgnoreQueryFilters()
+        return await _db
+            .AdminPreferences.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
     }
@@ -117,26 +126,38 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
-        return await _db.AdminDelegations
-            .IgnoreQueryFilters()
+        return await _db
+            .AdminDelegations.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(x => (x.PrincipalAdminId == adminId || x.DelegateAdminId == adminId) && !x.IsDeleted)
+            .Where(x =>
+                (x.PrincipalAdminId == adminId || x.DelegateAdminId == adminId) && !x.IsDeleted
+            )
             .OrderByDescending(x => x.StartsAtUtc)
             .Take(50)
             .ToListAsync(ct);
     }
 
-    public Task<AdminDelegation> AddDelegationAsync(AdminDelegation delegation, CancellationToken ct = default)
+    public Task<AdminDelegation> AddDelegationAsync(
+        AdminDelegation delegation,
+        CancellationToken ct = default
+    )
     {
         _db.AdminDelegations.Add(delegation);
         return Task.FromResult(delegation);
     }
 
-    public async Task<bool> RevokeDelegationAsync(Guid adminId, Guid delegationId, CancellationToken ct = default)
+    public async Task<bool> RevokeDelegationAsync(
+        Guid adminId,
+        Guid delegationId,
+        CancellationToken ct = default
+    )
     {
-        var item = await _db.AdminDelegations
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(x => x.Id == delegationId && x.PrincipalAdminId == adminId && !x.IsDeleted, ct);
+        var item = await _db
+            .AdminDelegations.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                x => x.Id == delegationId && x.PrincipalAdminId == adminId && !x.IsDeleted,
+                ct
+            );
         if (item is null)
             return false;
 
@@ -149,8 +170,8 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
-        return await _db.PersonalAccessTokens
-            .IgnoreQueryFilters()
+        return await _db
+            .PersonalAccessTokens.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x => x.AdminId == adminId && !x.IsDeleted && x.RevokedAtUtc == null)
             .OrderByDescending(x => x.CreatedAt)
@@ -158,16 +179,23 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .ToListAsync(ct);
     }
 
-    public Task<PersonalAccessToken> AddPersonalAccessTokenAsync(PersonalAccessToken pat, CancellationToken ct = default)
+    public Task<PersonalAccessToken> AddPersonalAccessTokenAsync(
+        PersonalAccessToken pat,
+        CancellationToken ct = default
+    )
     {
         _db.PersonalAccessTokens.Add(pat);
         return Task.FromResult(pat);
     }
 
-    public async Task<bool> RevokePersonalAccessTokenAsync(Guid adminId, Guid patId, CancellationToken ct = default)
+    public async Task<bool> RevokePersonalAccessTokenAsync(
+        Guid adminId,
+        Guid patId,
+        CancellationToken ct = default
+    )
     {
-        var item = await _db.PersonalAccessTokens
-            .IgnoreQueryFilters()
+        var item = await _db
+            .PersonalAccessTokens.IgnoreQueryFilters()
             .FirstOrDefaultAsync(x => x.Id == patId && x.AdminId == adminId && !x.IsDeleted, ct);
         if (item is null)
             return false;

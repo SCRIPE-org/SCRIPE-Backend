@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Enums;
@@ -106,15 +106,17 @@ public sealed class ResetPasswordWithOtpCommandHandler
         // other password-change paths.
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                request.Email,
-                "PasswordChanged",
-                new Dictionary<string, string>
-                {
-                    { "UserName", user.FirstName ?? user.Username }
-                },
-                ct
-            );
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    request.Email,
+                    "PasswordChanged",
+                    new Dictionary<string, string>
+                    {
+                        { "UserName", user.FirstName ?? user.Username },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {

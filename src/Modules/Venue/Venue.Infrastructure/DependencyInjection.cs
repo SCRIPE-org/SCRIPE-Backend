@@ -27,7 +27,8 @@ namespace Venue.Infrastructure
     {
         public static IServiceCollection AddVenueModule(
             this IServiceCollection services,
-            IConfiguration configuration)
+            IConfiguration configuration
+        )
         {
             // Register Application layer
             services.AddVenueApplication();
@@ -50,7 +51,10 @@ namespace Venue.Infrastructure
             // Repositories — Physical facilities & venues
             services.AddScoped<IVenueProfileRepository, VenueProfileRepository>();
             services.AddScoped<IFacilityRepository, FacilityRepository>();
-            services.AddScoped<IFacilityResourceProfileRepository, FacilityResourceProfileRepository>();
+            services.AddScoped<
+                IFacilityResourceProfileRepository,
+                FacilityResourceProfileRepository
+            >();
             services.AddScoped<IFacilityResourceProfileReader, FacilityResourceProfileReader>();
 
             // Repositories — Scheduling & resources
@@ -66,25 +70,40 @@ namespace Venue.Infrastructure
             services.AddScoped<IReservationRepository, ReservationRepository>();
             services.AddScoped<IBookingRequestRepository, BookingRequestRepository>();
             services.AddScoped<IBookingHoldRepository, BookingHoldRepository>();
-            services.AddScoped<IResourceCapacityBucketRepository, ResourceCapacityBucketRepository>();
+            services.AddScoped<
+                IResourceCapacityBucketRepository,
+                ResourceCapacityBucketRepository
+            >();
             services.AddScoped<ICapacityLedgerEntryRepository, CapacityLedgerEntryRepository>();
             services.AddScoped<IBookingStatusHistoryRepository, BookingStatusHistoryRepository>();
-            services.AddScoped<IBookingIdempotencyRecordRepository, BookingIdempotencyRecordRepository>();
-            services.AddScoped<Core.Application.Idempotency.IIdempotencyReceiptPurger, Venue.Infrastructure.Services.VenueBookingIdempotencyReceiptPurger>();
-            services.AddScoped<IGuestReservationAccessRepository, GuestReservationAccessRepository>();
+            services.AddScoped<
+                IBookingIdempotencyRecordRepository,
+                BookingIdempotencyRecordRepository
+            >();
+            services.AddScoped<
+                Core.Application.Idempotency.IIdempotencyReceiptPurger,
+                Venue.Infrastructure.Services.VenueBookingIdempotencyReceiptPurger
+            >();
+            services.AddScoped<
+                IGuestReservationAccessRepository,
+                GuestReservationAccessRepository
+            >();
 
             // Background jobs
             services.AddScoped<VenueSoftDeleteCleanupJob>();
             services.AddScoped<IAutoRegisteredJob>(sp =>
-                sp.GetRequiredService<VenueSoftDeleteCleanupJob>());
+                sp.GetRequiredService<VenueSoftDeleteCleanupJob>()
+            );
 
             services.AddScoped<BookingHoldExpiryJob>();
             services.AddScoped<IAutoRegisteredJob>(sp =>
-                sp.GetRequiredService<BookingHoldExpiryJob>());
+                sp.GetRequiredService<BookingHoldExpiryJob>()
+            );
 
             services.AddScoped<BookingQuotaReconciliationJob>();
             services.AddScoped<IAutoRegisteredJob>(sp =>
-                sp.GetRequiredService<BookingQuotaReconciliationJob>());
+                sp.GetRequiredService<BookingQuotaReconciliationJob>()
+            );
 
             // Module registration & seeder
             services.AddSingleton<IModuleRegistration>(new VenueModuleRegistration());

@@ -17,8 +17,10 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
     /// <param name="dateDefinitionIds">Identifiers of custom fields typed as date.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple indicating the count of successfully moved rows and any per-row failure details.</returns>
-    private async Task<(int Moved, List<DateValueMoveFailureDetail> Failures)> MoveCustomFieldValueRowsAsync(
-        HashSet<Guid> dateDefinitionIds, CancellationToken ct)
+    private async Task<(
+        int Moved,
+        List<DateValueMoveFailureDetail> Failures
+    )> MoveCustomFieldValueRowsAsync(HashSet<Guid> dateDefinitionIds, CancellationToken ct)
     {
         var moved = 0;
         var failures = new List<DateValueMoveFailureDetail>();
@@ -42,11 +44,14 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
             var values = scope.ServiceProvider.GetRequiredService<ICustomFieldValueRepository>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
 
-            var batch = await values.AsQueryableIgnoreFilters()
-                .Where(v => dateDefinitionIds.Contains(v.CustomFieldId)
+            var batch = await values
+                .AsQueryableIgnoreFilters()
+                .Where(v =>
+                    dateDefinitionIds.Contains(v.CustomFieldId)
                     && v.ValueDate != null
                     && v.ValueDateOnly == null
-                    && !failedIds.Contains(v.Id))
+                    && !failedIds.Contains(v.Id)
+                )
                 .OrderBy(v => v.Id)
                 .Take(BatchSize)
                 .ToListAsync(ct);
@@ -80,7 +85,8 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
                 _logger.LogWarning(
                     ex,
                     "Date-value move batch of {Count} CustomFieldValue rows failed to persist -- recording every row in the batch as failed",
-                    batch.Count);
+                    batch.Count
+                );
                 // Every row in the failed batch is recorded (not just the
                 // one whose iteration triggered the flush) -- same
                 // batch-level failure granularity this module's other
@@ -89,7 +95,13 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
                 // instead of re-selecting the same failing rows forever.
                 foreach (var row in batch)
                 {
-                    failures.Add(new DateValueMoveFailureDetail(row.Id, row.TenantId, ex.GetBaseException().Message));
+                    failures.Add(
+                        new DateValueMoveFailureDetail(
+                            row.Id,
+                            row.TenantId,
+                            ex.GetBaseException().Message
+                        )
+                    );
                     failedIds.Add(row.Id);
                 }
             }
@@ -104,8 +116,10 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
     /// <param name="dateVersionIds">Identifiers of field versions typed as date.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple indicating the count of successfully moved rows and any per-row failure details.</returns>
-    private async Task<(int Moved, List<DateValueMoveFailureDetail> Failures)> MoveEntityFieldValueRowsAsync(
-        HashSet<Guid> dateVersionIds, CancellationToken ct)
+    private async Task<(
+        int Moved,
+        List<DateValueMoveFailureDetail> Failures
+    )> MoveEntityFieldValueRowsAsync(HashSet<Guid> dateVersionIds, CancellationToken ct)
     {
         var moved = 0;
         var failures = new List<DateValueMoveFailureDetail>();
@@ -125,11 +139,14 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
             var values = scope.ServiceProvider.GetRequiredService<IEntityFieldValueRepository>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
 
-            var batch = await values.AsQueryableIgnoreFilters()
-                .Where(v => dateVersionIds.Contains(v.FieldVersionId)
+            var batch = await values
+                .AsQueryableIgnoreFilters()
+                .Where(v =>
+                    dateVersionIds.Contains(v.FieldVersionId)
                     && v.ValueDate != null
                     && v.ValueDateOnly == null
-                    && !failedIds.Contains(v.Id))
+                    && !failedIds.Contains(v.Id)
+                )
                 .OrderBy(v => v.Id)
                 .Take(BatchSize)
                 .ToListAsync(ct);
@@ -158,10 +175,17 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
                 _logger.LogWarning(
                     ex,
                     "Date-value move batch of {Count} EntityFieldValue rows failed to persist -- recording every row in the batch as failed",
-                    batch.Count);
+                    batch.Count
+                );
                 foreach (var row in batch)
                 {
-                    failures.Add(new DateValueMoveFailureDetail(row.Id, row.TenantId, ex.GetBaseException().Message));
+                    failures.Add(
+                        new DateValueMoveFailureDetail(
+                            row.Id,
+                            row.TenantId,
+                            ex.GetBaseException().Message
+                        )
+                    );
                     failedIds.Add(row.Id);
                 }
             }

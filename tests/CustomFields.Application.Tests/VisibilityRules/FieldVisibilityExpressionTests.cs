@@ -1,5 +1,5 @@
-using CustomFields.Application.VisibilityRules;
 using AwesomeAssertions;
+using CustomFields.Application.VisibilityRules;
 
 namespace CustomFields.Application.Tests.VisibilityRules;
 
@@ -18,7 +18,11 @@ public sealed class FieldVisibilityExpressionTests
     [Fact]
     public void TryParse_ShouldSucceed_ForTheCanonicalShape()
     {
-        var ok = FieldVisibilityExpression.TryParse(ValidEquals, out var expression, out var reason);
+        var ok = FieldVisibilityExpression.TryParse(
+            ValidEquals,
+            out var expression,
+            out var reason
+        );
 
         ok.Should().BeTrue(because: reason);
         expression!.Version.Should().Be(1);
@@ -38,7 +42,10 @@ public sealed class FieldVisibilityExpressionTests
         // this test green -- verified by mutation -- because JsonSerializer.Deserialize into a
         // `JsonElement` property already yields a standalone element. That mutation is INERT, not a
         // surviving one, and the Clone() is documented as redundant at its own call site.
-        FieldVisibilityExpression.TryParse(ValidEquals, out var expression, out _).Should().BeTrue();
+        FieldVisibilityExpression
+            .TryParse(ValidEquals, out var expression, out _)
+            .Should()
+            .BeTrue();
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -57,7 +64,9 @@ public sealed class FieldVisibilityExpressionTests
     [InlineData("isEmpty", FieldVisibilityOperator.IsEmpty)]
     [InlineData("isNotEmpty", FieldVisibilityOperator.IsNotEmpty)]
     public void TryParse_ShouldAcceptEveryOperatorInTheWireVocabulary(
-        string wire, FieldVisibilityOperator expected)
+        string wire,
+        FieldVisibilityOperator expected
+    )
     {
         // Arity-correct payload per operator, so this test measures operator mapping only.
         var value = wire switch
@@ -70,8 +79,10 @@ public sealed class FieldVisibilityExpressionTests
         var json =
             $"{{\"version\":1,\"visibleWhen\":{{\"fieldKey\":\"f\",\"operator\":\"{wire}\"{value}}}}}";
 
-        FieldVisibilityExpression.TryParse(json, out var expression, out var reason)
-            .Should().BeTrue(because: reason);
+        FieldVisibilityExpression
+            .TryParse(json, out var expression, out var reason)
+            .Should()
+            .BeTrue(because: reason);
         expression!.VisibleWhen.Operator.Should().Be(expected);
     }
 
@@ -85,15 +96,22 @@ public sealed class FieldVisibilityExpressionTests
         var json =
             $"{{\"version\":1,\"visibleWhen\":{{\"fieldKey\":\"f\",\"operator\":\"{wire}\",\"value\":\"x\"}}}}";
 
-        FieldVisibilityExpression.TryParse(json, out _, out var reason).Should().BeTrue(because: reason);
+        FieldVisibilityExpression
+            .TryParse(json, out _, out var reason)
+            .Should()
+            .BeTrue(because: reason);
     }
 
     [Fact]
     public void TryParse_ShouldRejectAnUnknownOperator_RatherThanFallingBackToOne()
     {
-        var json = """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"matches","value":"x"}}""";
+        var json =
+            """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"matches","value":"x"}}""";
 
-        FieldVisibilityExpression.TryParse(json, out var expression, out var reason).Should().BeFalse();
+        FieldVisibilityExpression
+            .TryParse(json, out var expression, out var reason)
+            .Should()
+            .BeFalse();
         expression.Should().BeNull();
         reason.Should().Contain("matches");
     }
@@ -111,7 +129,8 @@ public sealed class FieldVisibilityExpressionTests
     [Fact]
     public void TryParse_ShouldRejectAnUnsupportedVersion_AndNameBoth()
     {
-        var json = """{"version":2,"visibleWhen":{"fieldKey":"f","operator":"equals","value":"x"}}""";
+        var json =
+            """{"version":2,"visibleWhen":{"fieldKey":"f","operator":"equals","value":"x"}}""";
 
         FieldVisibilityExpression.TryParse(json, out _, out var reason).Should().BeFalse();
         // Both numbers, so an operator reading a log can tell "too new" from "corrupt".
@@ -136,26 +155,48 @@ public sealed class FieldVisibilityExpressionTests
     [InlineData("{", "valid JSON")]
     [InlineData("""{"version":1}""", "visibleWhen")]
     [InlineData("""{"version":1,"visibleWhen":{"operator":"equals","value":"x"}}""", "fieldKey")]
-    [InlineData("""{"version":1,"visibleWhen":{"fieldKey":"  ","operator":"equals","value":"x"}}""", "fieldKey")]
+    [InlineData(
+        """{"version":1,"visibleWhen":{"fieldKey":"  ","operator":"equals","value":"x"}}""",
+        "fieldKey"
+    )]
     public void TryParse_ShouldRejectStructurallyBrokenPayloads_WithAnActionableReason(
-        string? json, string expectedInReason)
+        string? json,
+        string expectedInReason
+    )
     {
-        FieldVisibilityExpression.TryParse(json, out var expression, out var reason)
-            .Should().BeFalse();
+        FieldVisibilityExpression
+            .TryParse(json, out var expression, out var reason)
+            .Should()
+            .BeFalse();
         expression.Should().BeNull();
         reason.Should().NotBeNullOrWhiteSpace().And.Contain(expectedInReason);
     }
 
     [Theory]
     // Zero-arity operators must not carry a comparand...
-    [InlineData("""{"version":1,"visibleWhen":{"fieldKey":"f","operator":"isEmpty","value":"x"}}""", "takes no")]
+    [InlineData(
+        """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"isEmpty","value":"x"}}""",
+        "takes no"
+    )]
     // ...single-arity must carry one...
-    [InlineData("""{"version":1,"visibleWhen":{"fieldKey":"f","operator":"equals"}}""", "requires a 'value'")]
-    [InlineData("""{"version":1,"visibleWhen":{"fieldKey":"f","operator":"equals","value":null}}""", "requires a 'value'")]
+    [InlineData(
+        """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"equals"}}""",
+        "requires a 'value'"
+    )]
+    [InlineData(
+        """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"equals","value":null}}""",
+        "requires a 'value'"
+    )]
     // ...and list-arity must carry a NON-EMPTY array. An empty array would make `in` match nothing
     // and `notIn` match everything, which is a rule that silently does nothing useful.
-    [InlineData("""{"version":1,"visibleWhen":{"fieldKey":"f","operator":"in","value":"x"}}""", "array")]
-    [InlineData("""{"version":1,"visibleWhen":{"fieldKey":"f","operator":"in","value":[]}}""", "non-empty")]
+    [InlineData(
+        """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"in","value":"x"}}""",
+        "array"
+    )]
+    [InlineData(
+        """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"in","value":[]}}""",
+        "non-empty"
+    )]
     public void TryParse_ShouldEnforceOperatorArity(string json, string expectedInReason)
     {
         FieldVisibilityExpression.TryParse(json, out _, out var reason).Should().BeFalse();
@@ -168,10 +209,13 @@ public sealed class FieldVisibilityExpressionTests
         // An explicit null is indistinguishable from an absent property for a zero-arity operator, and
         // some serializers emit it. Accepted rather than rejected -- unlike a REAL value, which is
         // rejected above, because that indicates the author misunderstood the operator.
-        var json = """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"isEmpty","value":null}}""";
+        var json =
+            """{"version":1,"visibleWhen":{"fieldKey":"f","operator":"isEmpty","value":null}}""";
 
-        FieldVisibilityExpression.TryParse(json, out var expression, out var reason)
-            .Should().BeTrue(because: reason);
+        FieldVisibilityExpression
+            .TryParse(json, out var expression, out var reason)
+            .Should()
+            .BeTrue(because: reason);
         expression!.VisibleWhen.Value.Should().BeNull();
     }
 
@@ -187,9 +231,13 @@ public sealed class FieldVisibilityExpressionTests
     [Fact]
     public void TryParse_ShouldAcceptCaseInsensitivePropertyNames()
     {
-        var json = """{"Version":1,"VisibleWhen":{"FieldKey":"f","Operator":"equals","Value":"x"}}""";
+        var json =
+            """{"Version":1,"VisibleWhen":{"FieldKey":"f","Operator":"equals","Value":"x"}}""";
 
-        FieldVisibilityExpression.TryParse(json, out _, out var reason).Should().BeTrue(because: reason);
+        FieldVisibilityExpression
+            .TryParse(json, out _, out var reason)
+            .Should()
+            .BeTrue(because: reason);
     }
 
     [Fact]
@@ -197,14 +245,20 @@ public sealed class FieldVisibilityExpressionTests
     {
         FieldVisibilityExpression.TryParse(ValidEquals, out var original, out _).Should().BeTrue();
 
-        var reparsedOk = FieldVisibilityExpression.TryParse(original!.ToJson(), out var reparsed, out var reason);
+        var reparsedOk = FieldVisibilityExpression.TryParse(
+            original!.ToJson(),
+            out var reparsed,
+            out var reason
+        );
 
         reparsedOk.Should().BeTrue(because: reason);
         reparsed!.Version.Should().Be(original.Version);
         reparsed.VisibleWhen.FieldKey.Should().Be(original.VisibleWhen.FieldKey);
         reparsed.VisibleWhen.Operator.Should().Be(original.VisibleWhen.Operator);
-        reparsed.VisibleWhen.Value!.Value.GetString()
-            .Should().Be(original.VisibleWhen.Value!.Value.GetString());
+        reparsed
+            .VisibleWhen.Value!.Value.GetString()
+            .Should()
+            .Be(original.VisibleWhen.Value!.Value.GetString());
     }
 
     [Fact]
@@ -224,8 +278,10 @@ public sealed class FieldVisibilityExpressionTests
             var json =
                 $"{{\"version\":1,\"visibleWhen\":{{\"fieldKey\":\"f\",\"operator\":\"{wire}\"{value}}}}}";
 
-            FieldVisibilityExpression.TryParse(json, out var parsed, out var reason)
-                .Should().BeTrue(because: $"{op} -> '{wire}': {reason}");
+            FieldVisibilityExpression
+                .TryParse(json, out var parsed, out var reason)
+                .Should()
+                .BeTrue(because: $"{op} -> '{wire}': {reason}");
             parsed!.VisibleWhen.Operator.Should().Be(op);
         }
     }

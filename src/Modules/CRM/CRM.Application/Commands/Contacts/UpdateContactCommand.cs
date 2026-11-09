@@ -1,6 +1,6 @@
-using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using CRM.Application.DTOs.Contacts;
@@ -20,8 +20,10 @@ public sealed record UpdateContactCommand(
     string? OwnerTeamId = null,
     string? ExpectedRowVersion = null,
     string? IdempotencyKey = null
-) : ICommand<CrmContactDto>, IInvalidatesCache, IRequireFeature, IIdempotentCommand{
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+) : ICommand<CrmContactDto>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string[] CachePrefixesToInvalidate => ["Crm:"];
 }

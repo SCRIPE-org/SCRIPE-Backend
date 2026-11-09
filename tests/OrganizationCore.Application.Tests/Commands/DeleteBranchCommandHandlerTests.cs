@@ -1,13 +1,13 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Events;
-using AwesomeAssertions;
 using NSubstitute;
+using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
-using OrganizationCore.Application.Abstractions;
 
 namespace OrganizationCore.Application.Tests.Commands;
 
@@ -17,7 +17,8 @@ public sealed class DeleteBranchCommandHandlerTests
 {
     private readonly IBranchRepository _repository = Substitute.For<IBranchRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteBranchCommandHandler _handler;
@@ -25,7 +26,13 @@ public sealed class DeleteBranchCommandHandlerTests
 
     public DeleteBranchCommandHandlerTests()
     {
-        _handler = new DeleteBranchCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _handler = new DeleteBranchCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -38,7 +45,9 @@ public sealed class DeleteBranchCommandHandlerTests
 
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
 
         // Act
@@ -65,13 +74,19 @@ public sealed class DeleteBranchCommandHandlerTests
 
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
 
         await _handler.Handle(command, CancellationToken.None);
 
         existingEntity.DomainEvents.Should().HaveCount(1);
-        var raised = existingEntity.DomainEvents.Single().Should().BeOfType<EntityDeletedEvent>().Subject;
+        var raised = existingEntity
+            .DomainEvents.Single()
+            .Should()
+            .BeOfType<EntityDeletedEvent>()
+            .Subject;
         raised.EntityTypeKey.Should().Be("organization.branch");
         raised.EntityId.Should().Be(decryptedGuid);
         raised.TenantId.Should().Be(tenantId);
@@ -87,7 +102,9 @@ public sealed class DeleteBranchCommandHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
 
         await _handler.Handle(command, CancellationToken.None);
@@ -121,7 +138,9 @@ public sealed class DeleteBranchCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act
@@ -146,7 +165,9 @@ public sealed class DeleteBranchCommandHandlerTests
 
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
 
         // Act
@@ -173,7 +194,9 @@ public sealed class DeleteBranchCommandHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = entityTenantId };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

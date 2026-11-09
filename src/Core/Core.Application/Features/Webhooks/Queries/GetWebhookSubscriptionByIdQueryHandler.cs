@@ -1,13 +1,12 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.Webhooks.Queries;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  DETAIL
@@ -49,13 +48,19 @@ public sealed class GetWebhookSubscriptionByIdQueryHandler
             );
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
-        if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+        if (
+            sub is null
+            || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)
+        )
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.NotFound("Webhook.NotFound", _l.NotFound("webhook"))
             );
 
         return Result.Success(
-            Commands.CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(sub, _idEncryption)
+            Commands.CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(
+                sub,
+                _idEncryption
+            )
         );
     }
 }

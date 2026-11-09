@@ -1,16 +1,15 @@
-
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
-using Core.Application.Authorization;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers.Marketplace;
 
@@ -23,10 +22,8 @@ namespace API.Controllers.Marketplace;
 [Authorize]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
-public class AppCategoryController(
-    ISender mediator,
-    IIdEncryptionService idEncryption
-) : ControllerBase
+public class AppCategoryController(ISender mediator, IIdEncryptionService idEncryption)
+    : ControllerBase
 {
     /// <summary>List all categories with their app counts</summary>
     [HttpGet]
@@ -49,7 +46,8 @@ public class AppCategoryController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.NotFoundError("Invalid category ID.");
         var result = await mediator.Send(new GetAppCategoryByIdQuery(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -59,14 +57,23 @@ public class AppCategoryController(
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Create([FromBody] CreateAppCategoryRequest request, CancellationToken ct)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateAppCategoryRequest request,
+        CancellationToken ct
+    )
     {
         var command = new CreateAppCategoryCommand(
-            request.NameEn, request.NameAr, request.Slug,
-            request.Icon, request.Description, request.SortOrder);
+            request.NameEn,
+            request.NameAr,
+            request.Slug,
+            request.Icon,
+            request.Description,
+            request.SortOrder
+        );
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/marketplace/categories/{encryptedId}", new { id = encryptedId });
     }
@@ -79,17 +86,28 @@ public class AppCategoryController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Update(string id, [FromBody] UpdateAppCategoryRequest request, CancellationToken ct)
+    public async Task<IActionResult> Update(
+        string id,
+        [FromBody] UpdateAppCategoryRequest request,
+        CancellationToken ct
+    )
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.BadRequestError("Invalid category ID.");
         var command = new UpdateAppCategoryCommand(
-            decryptedId.Value, request.NameEn, request.NameAr, request.Slug,
-            request.Icon, request.Description, request.SortOrder);
+            decryptedId.Value,
+            request.NameEn,
+            request.NameAr,
+            request.Slug,
+            request.Icon,
+            request.Description,
+            request.SortOrder
+        );
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -105,7 +123,8 @@ public class AppCategoryController(
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.BadRequestError("Invalid category ID.");
         var result = await mediator.Send(new DeleteAppCategoryCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

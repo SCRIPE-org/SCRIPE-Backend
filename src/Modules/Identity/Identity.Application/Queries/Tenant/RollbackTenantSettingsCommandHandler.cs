@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
-
 
 // ═══════════════════════════════════════════════════════════
 // ROLLBACK SETTINGS to a specific version
@@ -32,7 +31,8 @@ public sealed class RollbackTenantSettingsCommandHandler
         ICustomizationRepository customizationRepo,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _tenantRepository = tenantRepository;
         _customizationRepo = customizationRepo;
@@ -45,8 +45,11 @@ public sealed class RollbackTenantSettingsCommandHandler
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["tenant.systemAdminNoRollback"] ?? "System-level settings do not support rollback. Use the Customizer Studio to make changes.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["tenant.systemAdminNoRollback"]
+                    ?? "System-level settings do not support rollback. Use the Customizer Studio to make changes."
+            );
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
         if (tenant?.Settings == null)
@@ -54,11 +57,16 @@ public sealed class RollbackTenantSettingsCommandHandler
 
         // Find the audit log entry for the target version
         var auditEntry = await _customizationRepo.GetAuditLogByVersionAsync(
-            tenantId.Value, request.TargetVersion, ct);
+            tenantId.Value,
+            request.TargetVersion,
+            ct
+        );
 
         if (auditEntry == null)
-            return Error.NotFound("VERSION_NOT_FOUND",
-                _l["tenant.versionNotFound", new { version = request.TargetVersion }]);
+            return Error.NotFound(
+                "VERSION_NOT_FOUND",
+                _l["tenant.versionNotFound", new { version = request.TargetVersion }]
+            );
 
         // We rollback the LoginBrandingJson to what it was BEFORE the target version change
         // (i.e., restore PreviousValueJson from that snapshot)
@@ -68,17 +76,20 @@ public sealed class RollbackTenantSettingsCommandHandler
         tenant.Settings.SettingsVersion++;
 
         // Audit log for rollback
-        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            ChangedByAdminId = _currentUser.Id!.Value,
-            ChangeType = "rollback",
-            PreviousValueJson = previousBranding,
-            NewValueJson = tenant.Settings.LoginBrandingJson,
-            VersionNumber = tenant.Settings.SettingsVersion,
-            ChangedAt = DateTime.UtcNow
-        }, ct);
+        await _customizationRepo.AddAuditLogAsync(
+            new SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangeType = "rollback",
+                PreviousValueJson = previousBranding,
+                NewValueJson = tenant.Settings.LoginBrandingJson,
+                VersionNumber = tenant.Settings.SettingsVersion,
+                ChangedAt = DateTime.UtcNow,
+            },
+            ct
+        );
 
         _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);

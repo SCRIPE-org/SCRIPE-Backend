@@ -15,8 +15,20 @@ namespace CustomFields.Application.Tests.ValueTypes;
 /// </summary>
 public sealed class OptionResolutionTests
 {
-    private static FieldOption Option(Guid id, string label, int sortOrder, FieldOptionStatus status = FieldOptionStatus.Active) =>
-        new() { Id = id, LabelEn = label, SortOrder = sortOrder, Status = status, Key = $"opt-{sortOrder}" };
+    private static FieldOption Option(
+        Guid id,
+        string label,
+        int sortOrder,
+        FieldOptionStatus status = FieldOptionStatus.Active
+    ) =>
+        new()
+        {
+            Id = id,
+            LabelEn = label,
+            SortOrder = sortOrder,
+            Status = status,
+            Key = $"opt-{sortOrder}",
+        };
 
     // ---- ResolveSingle --------------------------------------------------
 
@@ -24,7 +36,11 @@ public sealed class OptionResolutionTests
     public void ResolveSingle_ShouldReturnMatchingId_ForAnExactLabelMatch()
     {
         var redId = Guid.NewGuid();
-        var options = new List<FieldOption> { Option(redId, "Red", 1), Option(Guid.NewGuid(), "Blue", 2) };
+        var options = new List<FieldOption>
+        {
+            Option(redId, "Red", 1),
+            Option(Guid.NewGuid(), "Blue", 2),
+        };
 
         OptionResolution.ResolveSingle(options, "Red").Should().Be(redId);
     }
@@ -35,14 +51,19 @@ public sealed class OptionResolutionTests
 
     [Fact]
     public void ResolveSingle_ShouldReturnNull_WhenNoOptionMatches() =>
-        OptionResolution.ResolveSingle(new List<FieldOption> { Option(Guid.NewGuid(), "Red", 1) }, "Purple")
-            .Should().BeNull();
+        OptionResolution
+            .ResolveSingle(new List<FieldOption> { Option(Guid.NewGuid(), "Red", 1) }, "Purple")
+            .Should()
+            .BeNull();
 
     [Fact]
     public void ResolveSingle_ShouldIgnoreDeactivatedOptions()
     {
         var deactivatedId = Guid.NewGuid();
-        var options = new List<FieldOption> { Option(deactivatedId, "Red", 1, FieldOptionStatus.Deactivated) };
+        var options = new List<FieldOption>
+        {
+            Option(deactivatedId, "Red", 1, FieldOptionStatus.Deactivated),
+        };
 
         OptionResolution.ResolveSingle(options, "Red").Should().BeNull();
     }
@@ -82,10 +103,15 @@ public sealed class OptionResolutionTests
         // opposite of the caller's selection order below.
         var options = new List<FieldOption>
         {
-            Option(blueId, "Blue", 1), Option(greenId, "Green", 2), Option(redId, "Red", 3),
+            Option(blueId, "Blue", 1),
+            Option(greenId, "Green", 2),
+            Option(redId, "Red", 3),
         };
 
-        var resolved = OptionResolution.ResolveMany(options, new List<string> { "Red", "Blue", "Green" });
+        var resolved = OptionResolution.ResolveMany(
+            options,
+            new List<string> { "Red", "Blue", "Green" }
+        );
 
         resolved.Select(r => r.FieldOptionId).Should().Equal(redId, blueId, greenId);
         resolved.Select(r => r.Label).Should().Equal("Red", "Blue", "Green");
@@ -106,5 +132,8 @@ public sealed class OptionResolutionTests
 
     [Fact]
     public void ResolveMany_ShouldReturnEmpty_ForAnEmptyLabelList() =>
-        OptionResolution.ResolveMany(new List<FieldOption>(), new List<string>()).Should().BeEmpty();
+        OptionResolution
+            .ResolveMany(new List<FieldOption>(), new List<string>())
+            .Should()
+            .BeEmpty();
 }

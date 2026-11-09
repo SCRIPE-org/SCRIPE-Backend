@@ -1,5 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -23,4 +22,12 @@
     <PackageReference Include="OpenIddict.Abstractions" Version="7.7.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference
+      Include="AstraFlow.Generators"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
 </Project>

@@ -28,7 +28,8 @@ public interface ICrmSalesActivityRepository : IRepository<CrmSalesActivity, Gui
         Guid? accountId = null,
         Guid? opportunityId = null,
         SalesActivityKind? activityKind = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves all chronological activities attached to a specific parent entity.
@@ -42,5 +43,6 @@ public interface ICrmSalesActivityRepository : IRepository<CrmSalesActivity, Gui
         Guid? leadId,
         Guid? accountId,
         Guid? opportunityId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

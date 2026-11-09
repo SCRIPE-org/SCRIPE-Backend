@@ -1,5 +1,6 @@
 using API.Controllers;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -15,13 +16,12 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
 using TestCommon.Authorization;
+using Xunit;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -100,9 +100,8 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
 {
     private const string EntityTypeKey = "party.person";
 
-    public CurrencyDurationTimeColorIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public CurrencyDurationTimeColorIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     // ==================================================================
     // Proof 1: the new ValueCurrencyCode column round-trips against a real database, on BOTH
@@ -118,10 +117,22 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "contract_value", "Contract Value", CustomFieldValueType.Currency);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "contract_value",
+            "Contract Value",
+            CustomFieldValueType.Currency
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId,
-            new Dictionary<string, object?> { ["contract_value"] = new CurrencyInput(100.50m, "USD") });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?>
+            {
+                ["contract_value"] = new CurrencyInput(100.50m, "USD"),
+            }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -162,10 +173,22 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "invoice_total", "Invoice Total", CustomFieldValueType.Currency);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "invoice_total",
+            "Invoice Total",
+            CustomFieldValueType.Currency
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId,
-            new Dictionary<string, object?> { ["invoice_total"] = new CurrencyInput(100.50m, "USD") });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?>
+            {
+                ["invoice_total"] = new CurrencyInput(100.50m, "USD"),
+            }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         // Fresh context, reading the raw ValueNumber column directly -- the same discipline
@@ -173,9 +196,11 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         // this test's ONE claim (100.50, never 10050) is not buried inside a more general
         // round-trip helper a future edit could weaken.
         await using var readContext = CreateCustomFieldsContext(null);
-        var oldRow = await readContext.CustomFieldValues.IgnoreQueryFilters()
+        var oldRow = await readContext
+            .CustomFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.CustomFieldId == fieldId && v.OwnerEntityId == ownerId);
-        var newRow = await readContext.EntityFieldValues.IgnoreQueryFilters()
+        var newRow = await readContext
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
 
         oldRow.ValueNumber.Should().Be(100.50m);
@@ -197,15 +222,30 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "half_blank_amount", "Amount Only", CustomFieldValueType.Currency);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "half_blank_amount",
+            "Amount Only",
+            CustomFieldValueType.Currency
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         // Amount present, code missing -- NOT "empty" (IsEmpty requires BOTH pieces missing),
         // so this must reach Validate and fail there, not be silently skipped.
         var request = new SaveCustomFieldValuesRequest(
-            new Dictionary<string, object?> { ["half_blank_amount"] = new CurrencyInput(250m, null) });
+            new Dictionary<string, object?>
+            {
+                ["half_blank_amount"] = new CurrencyInput(250m, null),
+            }
+        );
 
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -219,14 +259,26 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "half_blank_code", "Code Only", CustomFieldValueType.Currency);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "half_blank_code",
+            "Code Only",
+            CustomFieldValueType.Currency
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         // Code present, amount missing -- the mirror-image half-blank case.
         var request = new SaveCustomFieldValuesRequest(
-            new Dictionary<string, object?> { ["half_blank_code"] = new CurrencyInput(null, "EUR") });
+            new Dictionary<string, object?> { ["half_blank_code"] = new CurrencyInput(null, "EUR") }
+        );
 
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -247,9 +299,19 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "kickoff_time", "Kickoff Time", CustomFieldValueType.Time);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "kickoff_time",
+            "Kickoff Time",
+            CustomFieldValueType.Time
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["kickoff_time"] = "9:5:0" });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["kickoff_time"] = "9:5:0" }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -269,19 +331,35 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         // One field, two different owners: one submits the un-padded form, the other submits
         // the already-canonical form. The convergence property is that BOTH stored strings are
         // byte-identical, regardless of how many digits the client sent.
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "convergence_time", "Convergence Time", CustomFieldValueType.Time);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "convergence_time",
+            "Convergence Time",
+            CustomFieldValueType.Time
+        );
 
         var unpaddedSave = await SaveValuesAsync(
-            tenantId, currentUser, unpaddedOwnerId, new Dictionary<string, object?> { ["convergence_time"] = "9:5:0" });
+            tenantId,
+            currentUser,
+            unpaddedOwnerId,
+            new Dictionary<string, object?> { ["convergence_time"] = "9:5:0" }
+        );
         var paddedSave = await SaveValuesAsync(
-            tenantId, currentUser, paddedOwnerId, new Dictionary<string, object?> { ["convergence_time"] = "09:05:00" });
+            tenantId,
+            currentUser,
+            paddedOwnerId,
+            new Dictionary<string, object?> { ["convergence_time"] = "09:05:00" }
+        );
         unpaddedSave.IsSuccess.Should().BeTrue();
         paddedSave.IsSuccess.Should().BeTrue();
 
         await using var context = CreateCustomFieldsContext(null);
-        var unpaddedRow = await context.EntityFieldValues.IgnoreQueryFilters()
+        var unpaddedRow = await context
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == unpaddedOwnerId);
-        var paddedRow = await context.EntityFieldValues.IgnoreQueryFilters()
+        var paddedRow = await context
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == paddedOwnerId);
 
         unpaddedRow.ValueText.Should().Be("09:05:00");
@@ -299,21 +377,59 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         // HH:mm:ss did not sort correctly as plain text, this ordering would come back wrong.
         // This is the property R3's own ruling relies on to justify text storage in place of a
         // real time column.
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "shift_time", "Shift Time", CustomFieldValueType.Time);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "shift_time",
+            "Shift Time",
+            CustomFieldValueType.Time
+        );
 
         var lateOwner = Guid.NewGuid();
         var midnightOwner = Guid.NewGuid();
         var noonOwner = Guid.NewGuid();
         var earlyMorningOwner = Guid.NewGuid();
 
-        (await SaveValuesAsync(tenantId, currentUser, lateOwner, new Dictionary<string, object?> { ["shift_time"] = "23:59:59" }))
-            .IsSuccess.Should().BeTrue();
-        (await SaveValuesAsync(tenantId, currentUser, midnightOwner, new Dictionary<string, object?> { ["shift_time"] = "0:0:1" }))
-            .IsSuccess.Should().BeTrue();
-        (await SaveValuesAsync(tenantId, currentUser, noonOwner, new Dictionary<string, object?> { ["shift_time"] = "12:30:00" }))
-            .IsSuccess.Should().BeTrue();
-        (await SaveValuesAsync(tenantId, currentUser, earlyMorningOwner, new Dictionary<string, object?> { ["shift_time"] = "6:15:45" }))
-            .IsSuccess.Should().BeTrue();
+        (
+            await SaveValuesAsync(
+                tenantId,
+                currentUser,
+                lateOwner,
+                new Dictionary<string, object?> { ["shift_time"] = "23:59:59" }
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await SaveValuesAsync(
+                tenantId,
+                currentUser,
+                midnightOwner,
+                new Dictionary<string, object?> { ["shift_time"] = "0:0:1" }
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await SaveValuesAsync(
+                tenantId,
+                currentUser,
+                noonOwner,
+                new Dictionary<string, object?> { ["shift_time"] = "12:30:00" }
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await SaveValuesAsync(
+                tenantId,
+                currentUser,
+                earlyMorningOwner,
+                new Dictionary<string, object?> { ["shift_time"] = "6:15:45" }
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
 
         // A raw SQL ORDER BY on the plain text column -- not an in-memory LINQ OrderBy, which
         // would sort correctly regardless of what is actually stored on disk. Table/column
@@ -321,7 +437,8 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         // NewValueTypesIntegrationTests.cs' own GetPostgresColumnTypeAsync precedent for the
         // same reasoning.
         await using var context = CreateCustomFieldsContext(null);
-        var sql = $"SELECT value_text FROM entity_field_values WHERE field_definition_id = '{fieldId}' ORDER BY value_text ASC";
+        var sql =
+            $"SELECT value_text FROM entity_field_values WHERE field_definition_id = '{fieldId}' ORDER BY value_text ASC";
         var ordered = await context.Database.SqlQueryRaw<string>(sql).ToListAsync();
 
         ordered.Should().Equal("00:00:01", "06:15:45", "12:30:00", "23:59:59");
@@ -333,21 +450,36 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     // ==================================================================
 
     [Theory]
-    [InlineData("24:00:00")]     // hour 24 -- one past the 0-23 range.
-    [InlineData("12:60:00")]     // minute 60 -- one past the 0-59 range.
-    [InlineData("12:00:60")]     // second 60 -- one past the 0-59 range.
-    [InlineData("not-a-time")]   // not the HH:mm:ss shape at all.
-    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedTimeInput(string malformedTime)
+    [InlineData("24:00:00")] // hour 24 -- one past the 0-23 range.
+    [InlineData("12:60:00")] // minute 60 -- one past the 0-59 range.
+    [InlineData("12:00:60")] // second 60 -- one past the 0-59 range.
+    [InlineData("not-a-time")] // not the HH:mm:ss shape at all.
+    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedTimeInput(
+        string malformedTime
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "malformed_time", "Time", CustomFieldValueType.Time);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "malformed_time",
+            "Time",
+            CustomFieldValueType.Time
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["malformed_time"] = malformedTime });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["malformed_time"] = malformedTime }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -369,17 +501,29 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
 
         // 1.5 minutes = 90 seconds -- the exact fractional-precision claim R4 makes: decimal
         // storage allows sub-minute precision without forcing callers to think in seconds.
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "setup_buffer", "Setup Buffer", CustomFieldValueType.Duration);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "setup_buffer",
+            "Setup Buffer",
+            CustomFieldValueType.Duration
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["setup_buffer"] = 1.5m });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["setup_buffer"] = 1.5m }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         // Fresh context, raw column read -- same discipline as Proof 2's Currency assertion,
         // pinning storage independent of any round-trip helper.
         await using var readContext = CreateCustomFieldsContext(null);
-        var oldRow = await readContext.CustomFieldValues.IgnoreQueryFilters()
+        var oldRow = await readContext
+            .CustomFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.CustomFieldId == fieldId && v.OwnerEntityId == ownerId);
-        var newRow = await readContext.EntityFieldValues.IgnoreQueryFilters()
+        var newRow = await readContext
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
 
         oldRow.ValueNumber.Should().Be(1.5m);
@@ -393,11 +537,24 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "negative_duration", "Duration", CustomFieldValueType.Duration);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "negative_duration",
+            "Duration",
+            CustomFieldValueType.Duration
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["negative_duration"] = -5m });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["negative_duration"] = -5m }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -416,9 +573,19 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "brand_color", "Brand Color", CustomFieldValueType.Color);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "brand_color",
+            "Brand Color",
+            CustomFieldValueType.Color
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["brand_color"] = "#AABBCC" });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["brand_color"] = "#AABBCC" }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -428,17 +595,29 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     }
 
     [Theory]
-    [InlineData("#abc")]     // 3-digit shorthand -- a legal, distinct shape (never expanded).
-    [InlineData("#aabbcc")]  // 6-digit full form -- a legal, distinct shape.
-    public async Task Save_ShouldAcceptBothTheShorthandAndFullHexColorForms_AsTwoDistinctLegalShapes(string submittedColor)
+    [InlineData("#abc")] // 3-digit shorthand -- a legal, distinct shape (never expanded).
+    [InlineData("#aabbcc")] // 6-digit full form -- a legal, distinct shape.
+    public async Task Save_ShouldAcceptBothTheShorthandAndFullHexColorForms_AsTwoDistinctLegalShapes(
+        string submittedColor
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "accent_color", "Accent Color", CustomFieldValueType.Color);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "accent_color",
+            "Accent Color",
+            CustomFieldValueType.Color
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["accent_color"] = submittedColor });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["accent_color"] = submittedColor }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -450,21 +629,36 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     }
 
     [Theory]
-    [InlineData("not-a-color")]  // no leading '#', not hex at all.
-    [InlineData("123456")]       // missing the leading '#'.
-    [InlineData("#12345")]       // 5 hex digits -- neither the 3-digit nor 6-digit legal length.
-    [InlineData("#gggggg")]      // correct length, but 'g' is not a hex digit.
-    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedHexColor(string malformedColor)
+    [InlineData("not-a-color")] // no leading '#', not hex at all.
+    [InlineData("123456")] // missing the leading '#'.
+    [InlineData("#12345")] // 5 hex digits -- neither the 3-digit nor 6-digit legal length.
+    [InlineData("#gggggg")] // correct length, but 'g' is not a hex digit.
+    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedHexColor(
+        string malformedColor
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "malformed_color", "Color", CustomFieldValueType.Color);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "malformed_color",
+            "Color",
+            CustomFieldValueType.Color
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["malformed_color"] = malformedColor });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["malformed_color"] = malformedColor }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
@@ -481,14 +675,32 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     /// mint it) and returns the new field's raw Id.
     /// </summary>
     private async Task<Guid> CreateFieldAsync(
-        Guid tenantId, ICurrentUser currentUser, string key, string labelEn, CustomFieldValueType valueType)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        string key,
+        string labelEn,
+        CustomFieldValueType valueType
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildCreateHandler(context, currentUser);
 
         var result = await handler.Handle(
-            new CreateCustomFieldCommand(EntityTypeKey, key, labelEn, null, null, null, valueType, false, null, 0, false),
-            CancellationToken.None);
+            new CreateCustomFieldCommand(
+                EntityTypeKey,
+                key,
+                labelEn,
+                null,
+                null,
+                null,
+                valueType,
+                false,
+                null,
+                0,
+                false
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         return Guid.Parse(result.Value);
@@ -501,14 +713,19 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     /// assert IsSuccess themselves).
     /// </summary>
     private async Task<Result> SaveValuesAsync(
-        Guid tenantId, ICurrentUser currentUser, Guid ownerId, Dictionary<string, object?> values)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        Guid ownerId,
+        Dictionary<string, object?> values
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildSaveHandler(context, currentUser);
 
         return await handler.Handle(
             new SaveEntityCustomFieldValuesCommand(EntityTypeKey, ownerId.ToString(), values),
-            CancellationToken.None);
+            CancellationToken.None
+        );
     }
 
     /// <summary>
@@ -517,12 +734,17 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     /// call wrote through, same fresh-context-read discipline as every other file in this
     /// directory.
     /// </summary>
-    private async Task<(CustomFieldValue Old, EntityFieldValue New)> GetRawPairAsync(Guid fieldId, Guid ownerId)
+    private async Task<(CustomFieldValue Old, EntityFieldValue New)> GetRawPairAsync(
+        Guid fieldId,
+        Guid ownerId
+    )
     {
         await using var context = CreateCustomFieldsContext(null);
-        var oldRow = await context.CustomFieldValues.IgnoreQueryFilters()
+        var oldRow = await context
+            .CustomFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.CustomFieldId == fieldId && v.OwnerEntityId == ownerId);
-        var newRow = await context.EntityFieldValues.IgnoreQueryFilters()
+        var newRow = await context
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
         return (oldRow, newRow);
     }
@@ -536,7 +758,10 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     // this file's rejection proofs need (matching every other file in this directory's own trim).
     // ------------------------------------------------------------------
 
-    private CustomFieldValuesController BuildCustomFieldValuesController(Guid tenantId, ICurrentUser currentUser)
+    private CustomFieldValuesController BuildCustomFieldValuesController(
+        Guid tenantId,
+        ICurrentUser currentUser
+    )
     {
         var sender = new RealHandlerSender(() => CreateCustomFieldsContext(tenantId), currentUser);
         return new CustomFieldValuesController(sender);
@@ -547,37 +772,48 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         private readonly Func<PostgreSqlCustomFieldsDbContext> _contextFactory;
         private readonly ICurrentUser _currentUser;
 
-        public RealHandlerSender(Func<PostgreSqlCustomFieldsDbContext> contextFactory, ICurrentUser currentUser)
+        public RealHandlerSender(
+            Func<PostgreSqlCustomFieldsDbContext> contextFactory,
+            ICurrentUser currentUser
+        )
         {
             _contextFactory = contextFactory;
             _currentUser = currentUser;
         }
 
-        public async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+        public async Task<TResponse> Send<TResponse>(
+            IRequest<TResponse> request,
+            CancellationToken cancellationToken
+        )
         {
             switch (request)
             {
                 case SaveEntityCustomFieldValuesCommand saveCommand:
-                    {
-                        await using var context = _contextFactory();
-                        var handler = BuildSaveHandler(context, _currentUser);
-                        var result = await handler.Handle(saveCommand, cancellationToken);
-                        return (TResponse)(object)result;
-                    }
+                {
+                    await using var context = _contextFactory();
+                    var handler = BuildSaveHandler(context, _currentUser);
+                    var result = await handler.Handle(saveCommand, cancellationToken);
+                    return (TResponse)(object)result;
+                }
                 default:
                     // This fixture is deliberately scoped to exactly the one command type this
                     // file's rejection proofs need (SaveValues) -- anything else reaching here is
                     // a test-authoring bug, not a runtime scenario this file exercises.
                     throw new NotSupportedException(
-                        $"{nameof(RealHandlerSender)} (test fixture) does not wire up {request.GetType().Name}.");
+                        $"{nameof(RealHandlerSender)} (test fixture) does not wire up {request.GetType().Name}."
+                    );
             }
         }
 
         public Task Send(IRequest request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException($"{nameof(RealHandlerSender)} (test fixture) is not used for this overload.");
+            throw new NotSupportedException(
+                $"{nameof(RealHandlerSender)} (test fixture) is not used for this overload."
+            );
 
         public Task<object?> Send(object request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException($"{nameof(RealHandlerSender)} (test fixture) is not used for this overload.");
+            throw new NotSupportedException(
+                $"{nameof(RealHandlerSender)} (test fixture) is not used for this overload."
+            );
     }
 
     // ------------------------------------------------------------------
@@ -587,7 +823,9 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     // ------------------------------------------------------------------
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
@@ -604,11 +842,14 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             registry,
             new FieldGroupRepository(context),
             new FakeFieldRestrictionQuery(),
-            new NonScopeIntegrationTestPolicy(currentUser));
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new SaveEntityCustomFieldValuesCommandHandler(
             new CustomFieldRepository(context),
@@ -625,10 +866,16 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new FieldVisibilityEvaluator());
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new FieldVisibilityEvaluator()
+        );
     }
 
     /// <summary>
@@ -640,26 +887,28 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-            new LongTextValueTypeHandler(localizer),
-            new DateTimeValueTypeHandler(localizer),
-            new MultiSelectValueTypeHandler(localizer),
-            new EmailValueTypeHandler(localizer),
-            new UrlValueTypeHandler(localizer),
-            new PhoneValueTypeHandler(localizer),
-            new PercentValueTypeHandler(localizer),
-            new RatingValueTypeHandler(localizer),
-            new CurrencyValueTypeHandler(localizer),
-            new DurationValueTypeHandler(localizer),
-            new TimeValueTypeHandler(localizer),
-            new ColorValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+                new LongTextValueTypeHandler(localizer),
+                new DateTimeValueTypeHandler(localizer),
+                new MultiSelectValueTypeHandler(localizer),
+                new EmailValueTypeHandler(localizer),
+                new UrlValueTypeHandler(localizer),
+                new PhoneValueTypeHandler(localizer),
+                new PercentValueTypeHandler(localizer),
+                new RatingValueTypeHandler(localizer),
+                new CurrencyValueTypeHandler(localizer),
+                new DurationValueTypeHandler(localizer),
+                new TimeValueTypeHandler(localizer),
+                new ColorValueTypeHandler(localizer),
+            }
+        );
     }
 
     /// <summary>
@@ -669,7 +918,8 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     /// built with IsGlobal false.
     /// </summary>
     private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("currency-duration-time-color-integration-test")
             .ForTenant(tenantId)
             .WithPermissions("party-people.update");
@@ -682,8 +932,13 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            ValuesEditor(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            ValuesEditor(tenantId)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -696,15 +951,25 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 
@@ -713,12 +978,18 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     private sealed class FakeIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString();
+
         public Guid Decrypt(string encryptedId) => Guid.Parse(encryptedId);
-        public Guid? TryDecrypt(string encryptedId) => Guid.TryParse(encryptedId, out var id) ? id : null;
+
+        public Guid? TryDecrypt(string encryptedId) =>
+            Guid.TryParse(encryptedId, out var id) ? id : null;
 
         public string EncryptInt(int id) => id.ToString();
+
         public int DecryptInt(string encryptedId) => int.Parse(encryptedId);
+
         public string EncryptString(string plainText) => plainText;
+
         public string DecryptString(string encryptedText) => encryptedText;
     }
 
@@ -726,12 +997,22 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     /// directory's other files' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson =
-            new(EntityTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        private static readonly EntityTypeItem PartyPerson = new(
+            EntityTypeKey,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
 
         public void Register(
-            string key, string owningModule, string displayNameEn, string displayNameAr,
-            string permissionResource, bool hasFrontendScreen = true)
+            string key,
+            string owningModule,
+            string displayNameEn,
+            string displayNameAr,
+            string permissionResource,
+            bool hasFrontendScreen = true
+        )
         {
             // No-op: this fake's one entry is fixed at construction; nothing under test calls Register.
         }
@@ -751,19 +1032,26 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         // construct a command with IsRequired: true -- those must keep succeeding,
         // which "nothing is restricted anywhere" is the correct default for.
         public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
-            string permissionResource, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+            string permissionResource,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- matches this directory's own convention for
     /// this exact fake (GetLimitAsync returning -1).</summary>
     private sealed class FakeFeatureChecker : IFeatureChecker
     {
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);
@@ -777,11 +1065,18 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
         // is never the reason a value-type test fails.
         public bool CanAnswerFor(string entityTypeKey) => true;
 
-        public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult(true);
+        public Task<bool> ExistsAsync(
+            string entityTypeKey,
+            Guid entityId,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult(true);
 
         public Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-            string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
+            string entityTypeKey,
+            IReadOnlyCollection<Guid> entityIds,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
     }
 }

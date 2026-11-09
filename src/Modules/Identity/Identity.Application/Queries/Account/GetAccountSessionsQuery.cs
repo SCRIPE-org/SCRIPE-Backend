@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/sessions (Page 3: Active Workstations & Sessions).
 /// </summary>
 public sealed record GetAccountSessionsQuery() : IQuery<Result<AccountSessionsDto>>;
-
-
-

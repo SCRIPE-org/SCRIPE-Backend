@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -48,8 +48,10 @@ public sealed class GetMyChildrenQueryHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.HasPermission("tenants.view")
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue))
+        if (
+            !_currentUser.HasPermission("tenants.view")
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+        )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
@@ -97,8 +99,8 @@ public sealed class GetMyChildrenQueryHandler
 
         // Batch-fetch subscription statuses for all visible tenants
         var tenantGuids = accessibleTenants.Select(t => t.Id).ToList();
-        var subscriptionStatuses = await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(
-            tenantGuids, ct);
+        var subscriptionStatuses =
+            await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(tenantGuids, ct);
 
         // Get DIRECT children of the current context (or root tenants for Super Admin)
         var directChildren = accessibleTenants
@@ -151,4 +153,3 @@ public sealed class GetMyChildrenQueryHandler
         return new PagedResult<TenantTreeNode>(items, totalCount, request.Page, request.PageSize);
     }
 }
-

@@ -22,7 +22,8 @@ public sealed class IdempotencyReceiptPurgeJob : IAutoRegisteredJob
     public IdempotencyReceiptPurgeJob(
         IServiceScopeFactory scopeFactory,
         ILogger<IdempotencyReceiptPurgeJob> logger,
-        IOptions<IdempotencyOptions>? options = null)
+        IOptions<IdempotencyOptions>? options = null
+    )
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
@@ -38,7 +39,10 @@ public sealed class IdempotencyReceiptPurgeJob : IAutoRegisteredJob
 
         if (purgers.Count == 0)
         {
-            _logger.LogInformation("[{JobId}] No module IIdempotencyReceiptPurger providers registered. Purge skipped.", JobId);
+            _logger.LogInformation(
+                "[{JobId}] No module IIdempotencyReceiptPurger providers registered. Purge skipped.",
+                JobId
+            );
             return;
         }
 
@@ -52,11 +56,21 @@ public sealed class IdempotencyReceiptPurgeJob : IAutoRegisteredJob
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "[{JobId}] Error purging idempotency receipts for module {Module}.", JobId, purger.ModuleName);
+                _logger.LogError(
+                    ex,
+                    "[{JobId}] Error purging idempotency receipts for module {Module}.",
+                    JobId,
+                    purger.ModuleName
+                );
             }
         }
 
-        _logger.LogInformation("[{JobId}] Completed purge across {ModuleCount} modules. Total receipts purged: {TotalPurged} (older than {Days} days).",
-            JobId, purgers.Count, totalPurged, retentionDays);
+        _logger.LogInformation(
+            "[{JobId}] Completed purge across {ModuleCount} modules. Total receipts purged: {TotalPurged} (older than {Days} days).",
+            JobId,
+            purgers.Count,
+            totalPurged,
+            retentionDays
+        );
     }
 }

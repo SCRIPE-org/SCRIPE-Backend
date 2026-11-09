@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Architecture;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Seeding;
@@ -39,7 +38,8 @@ public class EntitlementsStartupSeeder : IModuleSeeder, IHostedService
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        if (ct.IsCancellationRequested) return;
+        if (ct.IsCancellationRequested)
+            return;
 
         try
         {
@@ -59,13 +59,19 @@ public class EntitlementsStartupSeeder : IModuleSeeder, IHostedService
             _logger.LogInformation("Entitlements module startup: Seeding onboarding questions...");
             await OnboardingQuestionSeeder.SeedAsync(serviceProvider);
 
-            _logger.LogInformation("Entitlements module startup: Seeding onboarding recommendation rules...");
+            _logger.LogInformation(
+                "Entitlements module startup: Seeding onboarding recommendation rules..."
+            );
             await OnboardingRecommendationRuleSeeder.SeedAsync(serviceProvider);
 
-            _logger.LogInformation("Entitlements module startup: Seeding Connect platform settings...");
+            _logger.LogInformation(
+                "Entitlements module startup: Seeding Connect platform settings..."
+            );
             await ConnectSettingsSeeder.SeedAsync(serviceProvider);
 
-            _logger.LogInformation("Entitlements module startup: Seeding signup welcome + trust content...");
+            _logger.LogInformation(
+                "Entitlements module startup: Seeding signup welcome + trust content..."
+            );
             await SignupWelcomeContentSeeder.SeedAsync(serviceProvider);
             _logger.LogInformation("Entitlements module startup complete ✅");
         }
@@ -87,12 +93,14 @@ public class EntitlementsStartupSeeder : IModuleSeeder, IHostedService
             arg => arg.StartsWith("--seed", System.StringComparison.OrdinalIgnoreCase)
         );
 
-        var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
-            || isCliSeedMode;
+        var isSeedingEnabled =
+            _configuration.GetValue<bool>("SeedDatabase:Enabled", true) || isCliSeedMode;
 
         if (!isSeedingEnabled)
         {
-            _logger.LogInformation("Database seeding is disabled in configuration. Skipping Entitlements data seed.");
+            _logger.LogInformation(
+                "Database seeding is disabled in configuration. Skipping Entitlements data seed."
+            );
             return;
         }
 

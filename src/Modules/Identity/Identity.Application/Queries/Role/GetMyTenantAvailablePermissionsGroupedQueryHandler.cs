@@ -1,7 +1,7 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.Queries.Permission;
 using Identity.Domain.Interfaces;
@@ -16,7 +16,10 @@ namespace Identity.Application.Queries.Role;
 /// Used by the Role Detail page. Eliminates all client-side grouping.
 /// </summary>
 public sealed class GetMyTenantAvailablePermissionsGroupedQueryHandler
-    : IRequestHandler<GetMyTenantAvailablePermissionsGroupedQuery, Result<List<PermissionModuleGroup>>>
+    : IRequestHandler<
+        GetMyTenantAvailablePermissionsGroupedQuery,
+        Result<List<PermissionModuleGroup>>
+    >
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
@@ -55,8 +58,9 @@ public sealed class GetMyTenantAvailablePermissionsGroupedQueryHandler
             // context. These should only appear in edition feature assignment and
             // tenant-level permission dialogs — not in platform admin roles.
             permissions = allPermissions.Where(p =>
-                string.IsNullOrEmpty(p.RequiredFeature) ||
-                !p.RequiredFeature.StartsWith("Modules.", StringComparison.OrdinalIgnoreCase));
+                string.IsNullOrEmpty(p.RequiredFeature)
+                || !p.RequiredFeature.StartsWith("Modules.", StringComparison.OrdinalIgnoreCase)
+            );
         }
         else
         {

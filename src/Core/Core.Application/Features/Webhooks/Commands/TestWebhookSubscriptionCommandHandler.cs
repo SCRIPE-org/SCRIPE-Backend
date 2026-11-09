@@ -1,15 +1,14 @@
 using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Webhooks.Commands;
-
 
 // ═══════════════════════════════════════════════════════════════
 //  TEST PING
@@ -17,8 +16,9 @@ namespace Core.Application.Features.Webhooks.Commands;
 
 public sealed class TestWebhookSubscriptionCommandHandler
     : IRequestHandler<
-        TestWebhookSubscriptionCommand, Result<Core.Application.Abstractions.WebhookTestResult
-    >>
+        TestWebhookSubscriptionCommand,
+        Result<Core.Application.Abstractions.WebhookTestResult>
+    >
 {
     private readonly IWebhookService _webhookService;
     private readonly IWebhookRepository _repo;
@@ -53,7 +53,10 @@ public sealed class TestWebhookSubscriptionCommandHandler
             );
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
-        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+        if (
+            sub is null
+            || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)
+        )
             return Result.Failure<Core.Application.Abstractions.WebhookTestResult>(
                 Error.NotFound("Webhook.NotFound", _l.NotFound("webhook"))
             );

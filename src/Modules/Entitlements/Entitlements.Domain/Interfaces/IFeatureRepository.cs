@@ -19,13 +19,20 @@ public interface IFeatureRepository : IRepository<Entity, Guid>
     );
 
     /// <summary>Check if a feature with the given name already exists.</summary>
-    Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken cancellationToken = default);
+    Task<bool> NameExistsAsync(
+        string name,
+        Guid? excludeId = null,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Get a feature by its unique name (e.g. "Identity.MaxAdminsPerTenant").</summary>
     Task<Entity?> GetByNameAsync(string name, CancellationToken cancellationToken = default);
 
     /// <summary>Get all features for a given module (e.g. "Identity").</summary>
-    Task<IReadOnlyList<Entity>> GetByModuleAsync(string module, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Entity>> GetByModuleAsync(
+        string module,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Get ALL active (non-deleted) features. Used for edition auto-initialization.</summary>
     Task<IReadOnlyList<Entity>> GetAllActiveAsync(CancellationToken cancellationToken = default);

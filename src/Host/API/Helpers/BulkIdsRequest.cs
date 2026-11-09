@@ -11,7 +11,9 @@ namespace API.Helpers;
 public class BulkIdsRequest : List<string>
 {
     public BulkIdsRequest() { }
-    public BulkIdsRequest(IEnumerable<string> collection) : base(collection) { }
+
+    public BulkIdsRequest(IEnumerable<string> collection)
+        : base(collection) { }
 }
 
 /// <summary>
@@ -20,7 +22,11 @@ public class BulkIdsRequest : List<string>
 /// </summary>
 public class BulkIdsRequestConverter : JsonConverter<BulkIdsRequest>
 {
-    public override BulkIdsRequest Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override BulkIdsRequest Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options
+    )
     {
         var result = new BulkIdsRequest();
 
@@ -31,7 +37,8 @@ public class BulkIdsRequestConverter : JsonConverter<BulkIdsRequest>
                 if (reader.TokenType == JsonTokenType.String)
                 {
                     var val = reader.GetString();
-                    if (!string.IsNullOrWhiteSpace(val)) result.Add(val);
+                    if (!string.IsNullOrWhiteSpace(val))
+                        result.Add(val);
                 }
             }
         }
@@ -39,8 +46,10 @@ public class BulkIdsRequestConverter : JsonConverter<BulkIdsRequest>
         {
             while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
             {
-                if (reader.TokenType == JsonTokenType.PropertyName &&
-                    string.Equals(reader.GetString(), "ids", StringComparison.OrdinalIgnoreCase))
+                if (
+                    reader.TokenType == JsonTokenType.PropertyName
+                    && string.Equals(reader.GetString(), "ids", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     reader.Read();
                     if (reader.TokenType == JsonTokenType.StartArray)
@@ -50,7 +59,8 @@ public class BulkIdsRequestConverter : JsonConverter<BulkIdsRequest>
                             if (reader.TokenType == JsonTokenType.String)
                             {
                                 var val = reader.GetString();
-                                if (!string.IsNullOrWhiteSpace(val)) result.Add(val);
+                                if (!string.IsNullOrWhiteSpace(val))
+                                    result.Add(val);
                             }
                         }
                     }
@@ -65,7 +75,11 @@ public class BulkIdsRequestConverter : JsonConverter<BulkIdsRequest>
         return result;
     }
 
-    public override void Write(Utf8JsonWriter writer, BulkIdsRequest value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        BulkIdsRequest value,
+        JsonSerializerOptions options
+    )
     {
         writer.WriteStartArray();
         foreach (var id in value)

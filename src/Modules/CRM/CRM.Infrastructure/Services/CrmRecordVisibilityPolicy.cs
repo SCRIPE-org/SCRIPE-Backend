@@ -1,10 +1,10 @@
-using CRM.Application.Abstractions;
 using System.Linq.Expressions;
-using Microsoft.EntityFrameworkCore;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
-using CRM.Domain.Interfaces;
 using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Services;
 
@@ -24,14 +24,16 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
         Guid tenantId,
         Guid callerUserId,
         IReadOnlyCollection<Guid> callerAssignedTeamIds,
-        CrmActiveGrants activeGrants)
+        CrmActiveGrants activeGrants
+    )
         where TEntity : class, ICrmScopedRecord
     {
         var teamIds = callerAssignedTeamIds.Concat(activeGrants.GrantedTeamIds).ToHashSet();
         var ownerIds = activeGrants.GrantedOwnerUserIds.ToHashSet();
         var recordIds = activeGrants.GrantedRecordIds.ToHashSet();
 
-        return r => r.TenantId == tenantId
+        return r =>
+            r.TenantId == tenantId
             && !r.IsDeleted
             && (
                 r.OwnerUserId == callerUserId
@@ -46,7 +48,8 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
         Guid tenantId,
         Guid callerUserId,
         IReadOnlyCollection<Guid> callerAssignedTeamIds,
-        CrmActiveGrants activeGrants)
+        CrmActiveGrants activeGrants
+    )
         where TEntity : class, ICrmScopedRecord
     {
         if (record.TenantId != tenantId || record.IsDeleted)
@@ -64,14 +67,20 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
         if (record.OwnerTeamId.HasValue)
         {
             Guid teamId = record.OwnerTeamId.Value;
-            if (callerAssignedTeamIds.Contains(teamId) || activeGrants.GrantedTeamIds.Contains(teamId))
+            if (
+                callerAssignedTeamIds.Contains(teamId)
+                || activeGrants.GrantedTeamIds.Contains(teamId)
+            )
             {
                 return true;
             }
         }
 
         // 3. Manager OwnerUser Grant
-        if (record.OwnerUserId.HasValue && activeGrants.GrantedOwnerUserIds.Contains(record.OwnerUserId.Value))
+        if (
+            record.OwnerUserId.HasValue
+            && activeGrants.GrantedOwnerUserIds.Contains(record.OwnerUserId.Value)
+        )
         {
             return true;
         }
@@ -90,14 +99,17 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
         Guid callerUserId,
         DateTime utcNow,
         CrmGrantEntityType? targetEntityType = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var grants = await _dbContext.RecordManagerGrants
-            .Where(g => g.TenantId == tenantId
+        var grants = await _dbContext
+            .RecordManagerGrants.Where(g =>
+                g.TenantId == tenantId
                 && !g.IsDeleted
                 && g.ManagerUserId == callerUserId
                 && g.RevokedAtUtc == null
-                && (g.ExpiresAtUtc == null || g.ExpiresAtUtc > utcNow))
+                && (g.ExpiresAtUtc == null || g.ExpiresAtUtc > utcNow)
+            )
             .AsNoTracking()
             .ToListAsync(ct);
 
@@ -134,10 +146,17 @@ public sealed class CrmRecordVisibilityPolicy(CRMDbContext dbContext) : ICrmReco
         IReadOnlyCollection<Guid> callerAssignedTeamIds,
         DateTime utcNow,
         CrmGrantEntityType? targetEntityType = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
         where TEntity : class, ICrmScopedRecord
     {
-        var grants = await ResolveActiveGrantsAsync(tenantId, callerUserId, utcNow, targetEntityType, ct);
+        var grants = await ResolveActiveGrantsAsync(
+            tenantId,
+            callerUserId,
+            utcNow,
+            targetEntityType,
+            ct
+        );
         return IsVisible(record, tenantId, callerUserId, callerAssignedTeamIds, grants);
     }
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Domain.Interfaces;
@@ -14,7 +14,8 @@ using Entity = Venue.Domain.Entities.Facility;
 /// <summary>
 /// Represents the CreateFacilityCommandHandler type.
 /// </summary>
-public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilityCommand, Result<string>>
+public sealed class CreateFacilityCommandHandler
+    : IRequestHandler<CreateFacilityCommand, Result<string>>
 {
     private readonly IFacilityRepository _repository;
     private readonly IVenueProfileRepository _venueProfileRepository;
@@ -35,7 +36,8 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDistributedLock distributedLock,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _venueProfileRepository = venueProfileRepository;
@@ -59,7 +61,10 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
         var venueProfileId = _idEncryption.TryDecrypt(request.VenueProfileId);
         if (!venueProfileId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]
+            );
         }
 
         // Same-module parent — a direct repository lookup, not a cross-module reader. The
@@ -88,7 +93,8 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
                 $"facility-quota:{tenantId.Value}",
                 expiry: TimeSpan.FromSeconds(10),
                 waitTimeout: TimeSpan.FromSeconds(5),
-                ct);
+                ct
+            );
         }
         catch (TimeoutException)
         {
@@ -97,7 +103,11 @@ public sealed class CreateFacilityCommandHandler : IRequestHandler<CreateFacilit
 
         await using (quotaLock)
         {
-            var maxFacilities = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxFacilities", ct);
+            var maxFacilities = await _featureChecker.GetLimitAsync(
+                tenantId.Value,
+                "Venue.MaxFacilities",
+                ct
+            );
             if (maxFacilities >= 0)
             {
                 var currentCount = await _repository.CountForTenantAsync(ct);

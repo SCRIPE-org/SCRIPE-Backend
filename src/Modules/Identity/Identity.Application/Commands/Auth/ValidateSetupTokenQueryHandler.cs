@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -12,7 +12,8 @@ namespace Identity.Application.Commands.Auth;
 /// Validates a setup token and returns basic info for the setup form.
 /// Public endpoint — no auth required.
 /// </summary>
-public sealed class ValidateSetupTokenQueryHandler : IRequestHandler<ValidateSetupTokenQuery, Result<SetupTokenInfo>>
+public sealed class ValidateSetupTokenQueryHandler
+    : IRequestHandler<ValidateSetupTokenQuery, Result<SetupTokenInfo>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantPasswordValidator _passwordValidator;
@@ -29,7 +30,10 @@ public sealed class ValidateSetupTokenQueryHandler : IRequestHandler<ValidateSet
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<SetupTokenInfo>> Handle(ValidateSetupTokenQuery request, CancellationToken ct)
+    public async Task<Result<SetupTokenInfo>> Handle(
+        ValidateSetupTokenQuery request,
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(request.Token))
         {
@@ -47,12 +51,27 @@ public sealed class ValidateSetupTokenQueryHandler : IRequestHandler<ValidateSet
 
         if (admin.IsAccountActivated)
         {
-            return new SetupTokenInfo(admin.Username, admin.Tenant?.Name ?? "", admin.Email, false, "Account already activated");
+            return new SetupTokenInfo(
+                admin.Username,
+                admin.Tenant?.Name ?? "",
+                admin.Email,
+                false,
+                "Account already activated"
+            );
         }
 
-        if (admin.AccountSetupTokenExpiry.HasValue && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow)
+        if (
+            admin.AccountSetupTokenExpiry.HasValue
+            && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow
+        )
         {
-            return new SetupTokenInfo(admin.Username, admin.Tenant?.Name ?? "", admin.Email, false, "Setup link has expired. Please request a new one.");
+            return new SetupTokenInfo(
+                admin.Username,
+                admin.Tenant?.Name ?? "",
+                admin.Email,
+                false,
+                "Setup link has expired. Please request a new one."
+            );
         }
 
         var policy = await _passwordValidator.GetPasswordPolicyAsync(admin.TenantId, ct);

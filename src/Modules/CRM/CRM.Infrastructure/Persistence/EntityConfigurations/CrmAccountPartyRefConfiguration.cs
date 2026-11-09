@@ -1,6 +1,6 @@
+using CRM.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
@@ -22,18 +22,13 @@ public class CrmAccountPartyRefConfiguration : IEntityTypeConfiguration<CrmAccou
         builder.HasIndex(e => new { e.TenantId, e.OwnerUserId });
         builder.HasIndex(e => new { e.TenantId, e.OwnerTeamId });
 
-        builder.Property(e => e.CommercialTierCode)
-            .HasMaxLength(64);
+        builder.Property(e => e.CommercialTierCode).HasMaxLength(64);
 
-        builder.Property(e => e.PreferredCurrencyCode)
-            .HasMaxLength(3);
+        builder.Property(e => e.PreferredCurrencyCode).HasMaxLength(3);
 
-        builder.Property(e => e.CommercialNotes)
-            .HasMaxLength(2000);
+        builder.Property(e => e.CommercialNotes).HasMaxLength(2000);
 
-        builder.Property(e => e.RowVersion)
-            .HasMaxLength(16)
-            .IsConcurrencyToken();
+        builder.Property(e => e.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasQueryFilter(e => !e.IsDeleted);
     }

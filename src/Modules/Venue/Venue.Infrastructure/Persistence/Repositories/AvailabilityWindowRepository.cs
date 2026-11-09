@@ -1,7 +1,7 @@
-﻿using Venue.Infrastructure.Persistence;
-using Core.Infrastructure.Persistence;
-using Venue.Domain.Interfaces;
+﻿using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Venue.Domain.Interfaces;
+using Venue.Infrastructure.Persistence;
 
 namespace Venue.Infrastructure.Persistence.Repositories;
 
@@ -16,6 +16,8 @@ public class AvailabilityWindowRepository : Repository<Entity, Guid>, IAvailabil
     public AvailabilityWindowRepository(VenueDbContext context)
         : base(context) { }
 
-    public async Task<IReadOnlyList<Entity>> GetByCalendarIdAsync(Guid calendarId, CancellationToken ct = default) =>
-        await AsNoTracking().Where(e => e.AvailabilityCalendarId == calendarId).ToListAsync(ct);
+    public async Task<IReadOnlyList<Entity>> GetByCalendarIdAsync(
+        Guid calendarId,
+        CancellationToken ct = default
+    ) => await AsNoTracking().Where(e => e.AvailabilityCalendarId == calendarId).ToListAsync(ct);
 }

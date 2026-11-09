@@ -1,19 +1,18 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Features.Email.Commands;
 using Core.Application.Features.Email.Queries;
 using Core.Infrastructure.Architecture;
+using global::Communication.Application.Commands;
 using global::Identity.Application.Features.Email.Queries;
-using Core.Application.Abstractions;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using global::Communication.Application.Commands;
 
 namespace API.Controllers;
 
@@ -109,9 +108,7 @@ public class EmailsController : ControllerBase
     public async Task<IActionResult> SearchRecipients([FromQuery] string search)
     {
         var result = await _mediator.Send(new SearchRecipientsQuery(search));
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -133,9 +130,7 @@ public class EmailsController : ControllerBase
         var result = await _mediator.Send(
             new GetSentEmailsQuery(page, pageSize, search, status, fromDate, toDate)
         );
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -160,9 +155,7 @@ public class EmailsController : ControllerBase
     public async Task<IActionResult> GetStatistics()
     {
         var result = await _mediator.Send(new GetEmailStatisticsQuery());
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -221,7 +214,8 @@ public class EmailsController : ControllerBase
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedImageExtensions.Contains(ext))
             return this.BadRequestError(
-                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}");
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}"
+            );
 
         using var stream = file.OpenReadStream();
         var result = await _mediator.Send(new UploadEmailImageCommand(file.FileName, stream));
@@ -252,10 +246,18 @@ public class EmailsController : ControllerBase
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedAttachmentExtensions.Contains(ext))
             return this.BadRequestError(
-                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedAttachmentExtensions)}");
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedAttachmentExtensions)}"
+            );
 
         using var stream = file.OpenReadStream();
-        var result = await _mediator.Send(new UploadEmailAttachmentCommand(file.FileName, file.Length, file.ContentType ?? "application/octet-stream", stream));
+        var result = await _mediator.Send(
+            new UploadEmailAttachmentCommand(
+                file.FileName,
+                file.Length,
+                file.ContentType ?? "application/octet-stream",
+                stream
+            )
+        );
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 

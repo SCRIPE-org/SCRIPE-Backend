@@ -125,6 +125,6 @@ public sealed class CommunicationPermissionProvider : IModulePermissionProvider
                 "Manual Emails",
                 "Communication",
                 RequiredFeature: "Communication.ManualEmails.Enabled"
-            )
+            ),
         }.AsReadOnly();
 }

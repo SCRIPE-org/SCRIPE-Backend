@@ -30,7 +30,12 @@ namespace Core.Application.Abstractions;
 /// <summary>
 /// Represents the EntityLookupItem type.
 /// </summary>
-public sealed record EntityLookupItem(Guid Id, string DisplayName, string? Secondary, bool IsActive);
+public sealed record EntityLookupItem(
+    Guid Id,
+    string DisplayName,
+    string? Secondary,
+    bool IsActive
+);
 
 /// <summary>
 /// What a provider hands back: the projection a picker will render, plus the ONE fact the registry
@@ -75,7 +80,12 @@ public sealed record EntityLookupRow(EntityLookupItem Item, Guid? TenantId);
 /// <summary>
 /// Represents the EntityLookupRequest type.
 /// </summary>
-public sealed record EntityLookupRequest(string EntityTypeKey, string? Search, int Page, int PageSize)
+public sealed record EntityLookupRequest(
+    string EntityTypeKey,
+    string? Search,
+    int Page,
+    int PageSize
+)
 {
     /// <summary>Maximum raw search length accepted by the shared entity-lookup boundary.</summary>
     public const int MaxSearchLength = 256;
@@ -152,7 +162,10 @@ public interface IEntityLookupProvider
     /// </param>
     /// <param name="ct">Cancellation.</param>
     Task<PagedResult<EntityLookupRow>> SearchAsync(
-        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct);
+        EntityLookupRequest request,
+        EntityLookupScope scope,
+        CancellationToken ct
+    );
 
     /// <summary>
     /// The single row behind an id a picker already stored, projected exactly as
@@ -182,7 +195,11 @@ public interface IEntityLookupProvider
     /// </para>
     /// </summary>
     Task<EntityLookupRow?> ResolveAsync(
-        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct);
+        string entityTypeKey,
+        Guid entityId,
+        EntityLookupScope scope,
+        CancellationToken ct
+    );
 }
 
 /// <summary>
@@ -226,7 +243,10 @@ public interface IEntityLookupProvider
 /// </summary>
 public interface IEntityLookupRegistry
 {
-    Task<Result<PagedResult<EntityLookupItem>>> SearchAsync(EntityLookupRequest request, CancellationToken ct);
+    Task<Result<PagedResult<EntityLookupItem>>> SearchAsync(
+        EntityLookupRequest request,
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Resolves ONE already-stored reference to the row it points at, through the identical gates
@@ -274,7 +294,11 @@ public interface IEntityLookupRegistry
     /// their own tenant through <see cref="SearchAsync"/>.
     /// </para>
     /// </summary>
-    Task<Result<EntityLookupItem>> ResolveAsync(string entityTypeKey, Guid entityId, CancellationToken ct);
+    Task<Result<EntityLookupItem>> ResolveAsync(
+        string entityTypeKey,
+        Guid entityId,
+        CancellationToken ct
+    );
 
     /// <summary>
     /// The entity types that are actually selectable for the current caller right now: registered,

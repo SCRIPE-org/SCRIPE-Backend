@@ -61,7 +61,8 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
                 .RequireAssertion(ctx =>
                 {
                     // Global SuperAdmin must have null/empty tenant ID claim
-                    var tenantClaim = ctx.User.FindFirst("tenantId")?.Value
+                    var tenantClaim =
+                        ctx.User.FindFirst("tenantId")?.Value
                         ?? ctx.User.FindFirst("tenant_id")?.Value;
                     return string.IsNullOrEmpty(tenantClaim);
                 })

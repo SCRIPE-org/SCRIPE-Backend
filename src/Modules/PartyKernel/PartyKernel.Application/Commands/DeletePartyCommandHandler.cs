@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
@@ -24,7 +24,8 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
         IPartyTenantUsageStore partyUsage,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
@@ -39,7 +40,8 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("party") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+            );
         }
 
         var tenantId = _currentUser.TenantId;

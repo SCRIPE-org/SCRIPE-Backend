@@ -8,7 +8,9 @@ using Identity.Domain.Enums;
 public record TenantSettingsResponse
 {
     /// <summary>Durable Site/Facility/Resource authorization policy for Venue operations.</summary>
-    public VenueOperatorScopeMode VenueOperatorScopeMode { get; init; } = VenueOperatorScopeMode.TenantWide;
+    public VenueOperatorScopeMode VenueOperatorScopeMode { get; init; } =
+        VenueOperatorScopeMode.TenantWide;
+
     // Quota settings
     public int MaxAdmins { get; init; } = -1;
     public int MaxRoles { get; init; } = -1;

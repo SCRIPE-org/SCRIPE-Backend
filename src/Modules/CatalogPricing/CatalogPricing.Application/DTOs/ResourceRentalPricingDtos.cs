@@ -12,7 +12,8 @@ public sealed record ConfigureResourceRentalPriceRequest(
     int? MinDurationMinutes,
     int? MaxDurationMinutes,
     int? IncrementMinutes,
-    string? TaxCategoryId);
+    string? TaxCategoryId
+);
 
 /// <summary>Authoritative, current standard-rate configuration for one schedulable resource.</summary>
 /// <summary>
@@ -32,7 +33,8 @@ public sealed record ResourceRentalPriceConfigurationResponse(
     int? MaxDurationMinutes,
     int? IncrementMinutes,
     string? TaxCategoryId,
-    bool WasIdempotentReplay);
+    bool WasIdempotentReplay
+);
 
 /// <summary>Authoritative scoped read of a resource's one active standard-rate configuration.</summary>
 /// <summary>
@@ -51,4 +53,5 @@ public sealed record ResourceRentalPriceConfigurationDetailResponse(
     int? MinDurationMinutes,
     int? MaxDurationMinutes,
     int? IncrementMinutes,
-    string? TaxCategoryId);
+    string? TaxCategoryId
+);

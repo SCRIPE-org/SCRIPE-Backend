@@ -32,9 +32,11 @@ namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 public sealed record UpdateMarketplaceCommissionRateCommand(decimal Rate)
     : ICommand,
         IBlanketRestrictedWrite,
-        IInvalidatesCache, IIdempotentCommand
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>

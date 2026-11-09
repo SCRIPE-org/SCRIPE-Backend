@@ -1,9 +1,9 @@
-﻿using Core.Domain.Abstractions;
+﻿using Communication.Infrastructure.Persistence;
+using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using Core.Domain.Specifications;
 using Core.Domain.Enums;
+using Core.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
-using Communication.Infrastructure.Persistence;
 
 namespace Communication.Infrastructure.Persistence.Repositories;
 
@@ -58,7 +58,9 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
         Guid? tenantId = null
     )
     {
-        var query = _db.MessageTemplates.AsNoTracking().Where(new NotDeletedSpec<MessageTemplate>());
+        var query = _db
+            .MessageTemplates.AsNoTracking()
+            .Where(new NotDeletedSpec<MessageTemplate>());
 
         if (tenantId.HasValue)
         {

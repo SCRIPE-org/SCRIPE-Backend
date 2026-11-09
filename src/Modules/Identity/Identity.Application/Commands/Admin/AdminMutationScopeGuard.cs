@@ -1,5 +1,5 @@
-using AdminEntity = Identity.Domain.Entities.Admin;
 using Core.Application.Abstractions;
+using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -69,14 +69,13 @@ public static class AdminMutationScopeGuard
             return false;
         }
 
-        var accountTenantIds = admin.AdminRoles
-            .Where(role => role.TenantId.HasValue)
+        var accountTenantIds = admin
+            .AdminRoles.Where(role => role.TenantId.HasValue)
             .Select(role => role.TenantId!.Value)
             .ToHashSet();
 
         accountTenantIds.Add(admin.TenantId.Value);
 
-        return accountTenantIds.Count > 0
-            && accountTenantIds.All(accessibleTenantIds.Contains);
+        return accountTenantIds.Count > 0 && accountTenantIds.All(accessibleTenantIds.Contains);
     }
 }

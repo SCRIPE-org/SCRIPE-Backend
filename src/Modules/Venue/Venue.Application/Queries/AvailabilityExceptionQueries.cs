@@ -22,7 +22,10 @@ public sealed record GetAvailabilityExceptionsQuery(
 /// <summary>
 /// Represents the GetAvailabilityExceptionByIdQuery type.
 /// </summary>
-public sealed record GetAvailabilityExceptionByIdQuery(string Id) : IQuery<Result<AvailabilityExceptionResponse>>, ICacheable, IRequireFeature
+public sealed record GetAvailabilityExceptionByIdQuery(string Id)
+    : IQuery<Result<AvailabilityExceptionResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     public string CacheKey => $"AvailabilityExceptions:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

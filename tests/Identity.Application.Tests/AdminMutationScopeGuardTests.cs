@@ -22,10 +22,7 @@ public sealed class AdminMutationScopeGuardTests
         var tenantB = Guid.NewGuid();
         var admin = CreateAdmin(tenantA, tenantB);
 
-        AdminMutationScopeGuard
-            .CanMutateAccount(admin, [tenantA, tenantB])
-            .Should()
-            .BeTrue();
+        AdminMutationScopeGuard.CanMutateAccount(admin, [tenantA, tenantB]).Should().BeTrue();
     }
 
     [Fact]
@@ -64,10 +61,7 @@ public sealed class AdminMutationScopeGuardTests
         admin.TenantId = tenantId;
         admin.AdminRoles.Add(new AdminRole { TenantId = null });
 
-        AdminMutationScopeGuard
-            .CanMutateAccount(admin, [tenantId])
-            .Should()
-            .BeFalse();
+        AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
     }
 
     [Fact]

@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -14,7 +14,8 @@ namespace Identity.Application.Commands.Workspace;
 /// Executes the business operations for processing the <see cref="CreateWorkspace"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class CreateWorkspaceCommandHandler : IRequestHandler<CreateWorkspaceCommand, Result<Guid>>
+public sealed class CreateWorkspaceCommandHandler
+    : IRequestHandler<CreateWorkspaceCommand, Result<Guid>>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -157,7 +158,8 @@ public sealed class DeleteWorkspaceCommandHandler : IRequestHandler<DeleteWorksp
 /// Executes the business operations for processing the <see cref="ReorderWorkspaces"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class ReorderWorkspacesCommandHandler : IRequestHandler<ReorderWorkspacesCommand, Result>
+public sealed class ReorderWorkspacesCommandHandler
+    : IRequestHandler<ReorderWorkspacesCommand, Result>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;

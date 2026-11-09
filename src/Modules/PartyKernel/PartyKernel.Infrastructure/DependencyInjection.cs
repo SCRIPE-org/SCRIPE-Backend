@@ -1,21 +1,21 @@
-using PartyKernel.Infrastructure.Persistence.Repositories;
-using PartyKernel.Domain.Interfaces;
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
-using PartyKernel.Application;
-using PartyKernel.Application.Abstractions;
-using PartyKernel.Infrastructure.BackgroundJobs;
-using PartyKernel.Infrastructure.CrossModule;
-using PartyKernel.Infrastructure.Providers;
-using PartyKernel.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PartyKernel.Application;
+using PartyKernel.Application.Abstractions;
+using PartyKernel.Domain.Interfaces;
+using PartyKernel.Infrastructure.BackgroundJobs;
+using PartyKernel.Infrastructure.CrossModule;
+using PartyKernel.Infrastructure.Persistence;
+using PartyKernel.Infrastructure.Persistence.Repositories;
+using PartyKernel.Infrastructure.Providers;
 
 namespace PartyKernel.Infrastructure;
 
@@ -31,7 +31,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddPartyKernelModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddPartyKernelApplication();
@@ -53,18 +54,21 @@ public static class DependencyInjection
         // Register UnitOfWork for PartyKernel context
         services.AddScoped<IPartyKernelUnitOfWork, PartyKernelUnitOfWork>();
 
-
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<PartyKernelSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<PartyKernelSoftDeleteCleanupJob>());
+            sp.GetRequiredService<PartyKernelSoftDeleteCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new PartyKernelModuleRegistration());
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, PartyKernelModuleSeeder>();
-        services.AddSingleton<Core.Infrastructure.Architecture.IModuleDevDataSeeder, PartyKernel.Infrastructure.Persistence.Seeding.PartyKernelDevDataSeeder>();
+        services.AddSingleton<
+            Core.Infrastructure.Architecture.IModuleDevDataSeeder,
+            PartyKernel.Infrastructure.Persistence.Seeding.PartyKernelDevDataSeeder
+        >();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
@@ -82,9 +86,18 @@ public static class DependencyInjection
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IPartyReader, PartyReader>();
         services.AddScoped<IPartyPersonRepository, PartyPersonRepository>();
-        services.AddScoped<IPartyPersonCreateReceiptRepository, PartyPersonCreateReceiptRepository>();
-        services.AddScoped<IPartyOrganizationCreateReceiptRepository, PartyOrganizationCreateReceiptRepository>();
-        services.AddScoped<IContactPointCreateReceiptRepository, ContactPointCreateReceiptRepository>();
+        services.AddScoped<
+            IPartyPersonCreateReceiptRepository,
+            PartyPersonCreateReceiptRepository
+        >();
+        services.AddScoped<
+            IPartyOrganizationCreateReceiptRepository,
+            PartyOrganizationCreateReceiptRepository
+        >();
+        services.AddScoped<
+            IContactPointCreateReceiptRepository,
+            ContactPointCreateReceiptRepository
+        >();
         services.AddScoped<IPartyOrganizationRepository, PartyOrganizationRepository>();
         services.AddScoped<IPartyRoleRepository, PartyRoleRepository>();
         services.AddScoped<IContactPointRepository, ContactPointRepository>();
@@ -92,8 +105,14 @@ public static class DependencyInjection
         services.AddScoped<IMergeCandidateRepository, MergeCandidateRepository>();
 
         // CRM Party Seam (SCRIPE-732)
-        services.AddScoped<Core.Application.Abstractions.Crm.ICrmPartyReadService, CrmPartyReadService>();
-        services.AddScoped<Core.Application.Abstractions.Crm.ICrmPartyWriteFacade, CrmPartyWriteFacade>();
+        services.AddScoped<
+            Core.Application.Abstractions.Crm.ICrmPartyReadService,
+            CrmPartyReadService
+        >();
+        services.AddScoped<
+            Core.Application.Abstractions.Crm.ICrmPartyWriteFacade,
+            CrmPartyWriteFacade
+        >();
 
         return services;
     }

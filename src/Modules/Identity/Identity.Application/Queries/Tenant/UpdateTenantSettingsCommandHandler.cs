@@ -1,13 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
-using Identity.Domain.Interfaces;
 using Identity.Application.Validation;
+using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -57,8 +57,9 @@ public sealed class UpdateTenantSettingsCommandHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.update")
-            || !_currentUser.CanAccessTenant(tenantId))
+        if (
+            !_currentUser.HasPermission("tenants.update") || !_currentUser.CanAccessTenant(tenantId)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -137,7 +138,9 @@ public sealed class UpdateTenantSettingsCommandHandler
         if (request.DashboardThemeJson != null)
         {
             settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DashboardThemeJson, out _);
+                request.DashboardThemeJson,
+                out _
+            );
         }
         if (request.AllowedLayoutsJson != null)
             settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
@@ -161,7 +164,9 @@ public sealed class UpdateTenantSettingsCommandHandler
         {
             // Sanitised on write — the draft reaches a CSS sink once published.
             settings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DraftDashboardThemeJson, out _);
+                request.DraftDashboardThemeJson,
+                out _
+            );
         }
 
         tenant.Settings = settings;

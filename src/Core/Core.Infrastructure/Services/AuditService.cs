@@ -138,23 +138,30 @@ public class AuditService : IAuditService
     /// <param name="auditLog">The committed and redacted entity-change snapshot.</param>
     /// <param name="ct">Cancellation token for persistence.</param>
     /// <returns>A task that completes after the central audit write is durable.</returns>
-    public async Task WriteCommittedEntityChangeAsync(AuditLog auditLog, CancellationToken ct = default)
+    public async Task WriteCommittedEntityChangeAsync(
+        AuditLog auditLog,
+        CancellationToken ct = default
+    )
     {
         auditLog.ModuleTag ??= DetectModuleFromEntityType(auditLog.EntityType);
 
         using (var scope = _scopeFactory.CreateScope())
         {
-            var context = scope.ServiceProvider.GetService<IAuditDbContext>()
+            var context =
+                scope.ServiceProvider.GetService<IAuditDbContext>()
                 ?? throw new InvalidOperationException(
-                    "Committed entity audit delivery requires an audit database context.");
+                    "Committed entity audit delivery requires an audit database context."
+                );
 
             // Outbox workers run without a tenant context. Ignore the tenant query filter only
             // for this exact ID lookup so a redelivery can find its prior write regardless of
             // whether TenantId is populated or null (system/platform seed events).
-            if (await context.AuditLogs
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .AnyAsync(log => log.Id == auditLog.Id, ct))
+            if (
+                await context
+                    .AuditLogs.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(log => log.Id == auditLog.Id, ct)
+            )
                 return;
 
             context.AuditLogs.Add(auditLog);
@@ -167,14 +174,18 @@ public class AuditService : IAuditService
                 // Two outbox workers may deliver the same event concurrently. A fresh context is
                 // required because a failed provider transaction cannot safely issue this check.
                 using var verifyScope = _scopeFactory.CreateScope();
-                var verificationContext = verifyScope.ServiceProvider.GetService<IAuditDbContext>()
+                var verificationContext =
+                    verifyScope.ServiceProvider.GetService<IAuditDbContext>()
                     ?? throw new InvalidOperationException(
-                        "Committed entity audit delivery requires an audit database context.");
+                        "Committed entity audit delivery requires an audit database context."
+                    );
 
-                if (await verificationContext.AuditLogs
-                    .IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .AnyAsync(log => log.Id == auditLog.Id, ct))
+                if (
+                    await verificationContext
+                        .AuditLogs.IgnoreQueryFilters()
+                        .AsNoTracking()
+                        .AnyAsync(log => log.Id == auditLog.Id, ct)
+                )
                 {
                     return;
                 }
@@ -257,17 +268,24 @@ public class AuditService : IAuditService
                 return;
             }
 
-            if (context is DbContext dbContext &&
-                dbContext.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
+            if (
+                context is DbContext dbContext
+                && dbContext.Database.ProviderName?.Contains(
+                    "Npgsql",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+            )
             {
-                log.Timestamp = log.Timestamp.Kind == DateTimeKind.Utc
-                    ? log.Timestamp
-                    : DateTime.SpecifyKind(log.Timestamp, DateTimeKind.Utc);
+                log.Timestamp =
+                    log.Timestamp.Kind == DateTimeKind.Utc
+                        ? log.Timestamp
+                        : DateTime.SpecifyKind(log.Timestamp, DateTimeKind.Utc);
             }
 
             // Persist through the owning Identity context so its configured schema and provider
             // mappings are authoritative. A hard-coded PostgreSQL schema bypassed both.
-            if (log.Id == Guid.Empty) log.Id = Guid.NewGuid();
+            if (log.Id == Guid.Empty)
+                log.Id = Guid.NewGuid();
             context.AuditLogs.Add(log);
             await context.SaveChangesAsync(ct);
 
@@ -358,20 +376,29 @@ public class AuditService : IAuditService
         return controller switch
         {
             // Identity module controllers
-            "auth" or "admins" or "users" or "roles" or "permissions"
-            or "tenants" or "menu-items" or "user-groups" or "dashboard"
-            or "notifications" or "webhooks" or "settings" or "identity-providers"
-            or "external-logins" or "message-templates" or "login-themes"
-            => "Identity",
+            "auth"
+            or "admins"
+            or "users"
+            or "roles"
+            or "permissions"
+            or "tenants"
+            or "menu-items"
+            or "user-groups"
+            or "dashboard"
+            or "notifications"
+            or "webhooks"
+            or "settings"
+            or "identity-providers"
+            or "external-logins"
+            or "message-templates"
+            or "login-themes" => "Identity",
 
             // Entitlements module controllers
-            "editions" or "features" or "subscriptions" or "tenant-overrides"
-            or "entitlements"
-            => "Entitlements",
+            "editions" or "features" or "subscriptions" or "tenant-overrides" or "entitlements" =>
+                "Entitlements",
 
             // Audit & system
-            "audit-logs" or "health" or "metrics"
-            => "System",
+            "audit-logs" or "health" or "metrics" => "System",
 
             // Default: use the controller name as-is (future modules auto-map)
             _ => char.ToUpperInvariant(controller[0]) + controller[1..],
@@ -389,16 +416,29 @@ public class AuditService : IAuditService
 
         return entityType switch
         {
-            "Admin" or "User" or "Role" or "Permission" or "Tenant"
-            or "RolePermission" or "AdminRole" or "RefreshToken" or "OtpCode"
-            or "MenuItem" or "TenantPermission" or "TenantSettings"
-            or "UserGroup" or "WebhookSubscription" or "LoginTheme"
-            or "NotificationPreference" or "MessageTemplate"
-            => "Identity",
+            "Admin"
+            or "User"
+            or "Role"
+            or "Permission"
+            or "Tenant"
+            or "RolePermission"
+            or "AdminRole"
+            or "RefreshToken"
+            or "OtpCode"
+            or "MenuItem"
+            or "TenantPermission"
+            or "TenantSettings"
+            or "UserGroup"
+            or "WebhookSubscription"
+            or "LoginTheme"
+            or "NotificationPreference"
+            or "MessageTemplate" => "Identity",
 
-            "Edition" or "Feature" or "EditionFeature" or "TenantSubscription"
-            or "TenantFeatureOverride"
-            => "Entitlements",
+            "Edition"
+            or "Feature"
+            or "EditionFeature"
+            or "TenantSubscription"
+            or "TenantFeatureOverride" => "Entitlements",
 
             _ => null, // Unknown entity — leave null
         };

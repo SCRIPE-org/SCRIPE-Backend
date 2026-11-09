@@ -1,4 +1,3 @@
-using CRM.Application.Mapping;
 using System.Linq.Expressions;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -8,6 +7,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Commands.Opportunities;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Application.Queries.Opportunities;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -58,40 +58,85 @@ public class OpportunityLifecycleTests
         _idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
 
         _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
-        _visibilityPolicy.CanViewRecordAsync(
-            Arg.Any<CrmOpportunity>(),
-            Arg.Any<Guid>(),
-            Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<DateTime>(),
-            Arg.Any<CrmGrantEntityType>(),
-            Arg.Any<CancellationToken>())
+        _visibilityPolicy
+            .CanViewRecordAsync(
+                Arg.Any<CrmOpportunity>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         _idEncryption = Substitute.For<IIdEncryptionService>();
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc_{ci.Arg<Guid>()}");
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci =>
-        {
-            var raw = ci.Arg<string>();
-            if (raw.StartsWith("enc_") && Guid.TryParse(raw[4..], out var g))
-                return g;
-            if (Guid.TryParse(raw, out var parsed))
-                return parsed;
-            return null;
-        });
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(ci =>
+            {
+                var raw = ci.Arg<string>();
+                if (raw.StartsWith("enc_") && Guid.TryParse(raw[4..], out var g))
+                    return g;
+                if (Guid.TryParse(raw, out var parsed))
+                    return parsed;
+                return null;
+            });
 
         _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        _restrictedFieldsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _restrictedFieldsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>());
 
         var pipelineId = Guid.NewGuid();
         _stages = new List<CrmPipelineStage>
         {
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.discovery", LabelEn = "Discovery", LabelAr = "استكشاف", SortOrder = 10 },
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.qualification", LabelEn = "Qualification", LabelAr = "تأهيل", SortOrder = 20 },
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.solution_fit", LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", SortOrder = 30 },
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.proposal", LabelEn = "Proposal", LabelAr = "عرض السعر", SortOrder = 40 },
-            new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.negotiation", LabelEn = "Negotiation", LabelAr = "تفاوض", SortOrder = 50 },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                PipelineId = pipelineId,
+                StageKey = "default.discovery",
+                LabelEn = "Discovery",
+                LabelAr = "استكشاف",
+                SortOrder = 10,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                PipelineId = pipelineId,
+                StageKey = "default.qualification",
+                LabelEn = "Qualification",
+                LabelAr = "تأهيل",
+                SortOrder = 20,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                PipelineId = pipelineId,
+                StageKey = "default.solution_fit",
+                LabelEn = "Solution Fit",
+                LabelAr = "ملاءمة الحل",
+                SortOrder = 30,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                PipelineId = pipelineId,
+                StageKey = "default.proposal",
+                LabelEn = "Proposal",
+                LabelAr = "عرض السعر",
+                SortOrder = 40,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                PipelineId = pipelineId,
+                StageKey = "default.negotiation",
+                LabelEn = "Negotiation",
+                LabelAr = "تفاوض",
+                SortOrder = 50,
+            },
         };
 
         _defaultPipeline = new CrmPipeline
@@ -100,12 +145,14 @@ public class OpportunityLifecycleTests
             TenantId = _tenantId,
             Key = "default",
             NameEn = "Standard Pipeline",
-            Stages = _stages
+            Stages = _stages,
         };
 
-        _pipelineRepository.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
+        _pipelineRepository
+            .EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
             .Returns(_defaultPipeline);
-        _pipelineRepository.GetByIdWithStagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _pipelineRepository
+            .GetByIdWithStagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_defaultPipeline);
     }
 
@@ -122,7 +169,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateOpportunityCommand(
             Title: "Enterprise Annual Contract",
@@ -140,7 +188,12 @@ public class OpportunityLifecycleTests
         result.Value.StageKey.Should().Be("default.discovery");
         result.Value.EstimatedAmount.Should().Be(150000m);
         result.Value.DirectCreateRationale.Should().Be("Executive direct referral by board member");
-        await _opportunityRepository.Received(1).AddAsync(Arg.Is<CrmOpportunity>(o => o.Title == "Enterprise Annual Contract"), Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmOpportunity>(o => o.Title == "Enterprise Annual Contract"),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -157,7 +210,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateOpportunityCommand(
             Title: "Direct Proposal Deal",
@@ -186,7 +240,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateOpportunityCommand(
             Title: "Direct Won Deal",
@@ -216,10 +271,11 @@ public class OpportunityLifecycleTests
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
@@ -232,7 +288,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -245,8 +302,14 @@ public class OpportunityLifecycleTests
         result.IsSuccess.Should().BeTrue();
         result.Value.StageKey.Should().Be("default.qualification");
         opp.StageKey.Should().Be("default.qualification");
-        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
-            h.TransitionKind == OpportunityStageTransitionKind.AdjacentForward && !h.UsedStageOverride));
+        _opportunityRepository
+            .Received(1)
+            .AddStageHistory(
+                Arg.Is<CrmOpportunityStageHistory>(h =>
+                    h.TransitionKind == OpportunityStageTransitionKind.AdjacentForward
+                    && !h.UsedStageOverride
+                )
+            );
     }
 
     [Fact]
@@ -263,10 +326,11 @@ public class OpportunityLifecycleTests
             StageId = discoveryStage.Id,
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
-            Status = OpportunityStatus.Open
+            Status = OpportunityStatus.Open,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
@@ -280,7 +344,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -309,10 +374,11 @@ public class OpportunityLifecycleTests
             StageId = discoveryStage.Id,
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
-            Status = OpportunityStatus.Open
+            Status = OpportunityStatus.Open,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(true);
@@ -325,7 +391,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -339,8 +406,14 @@ public class OpportunityLifecycleTests
         result.IsSuccess.Should().BeTrue();
         result.Value.StageKey.Should().Be("default.solution_fit");
         opp.StageKey.Should().Be("default.solution_fit");
-        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
-            h.TransitionKind == OpportunityStageTransitionKind.OverrideSkipForward && h.UsedStageOverride));
+        _opportunityRepository
+            .Received(1)
+            .AddStageHistory(
+                Arg.Is<CrmOpportunityStageHistory>(h =>
+                    h.TransitionKind == OpportunityStageTransitionKind.OverrideSkipForward
+                    && h.UsedStageOverride
+                )
+            );
     }
 
     [Fact]
@@ -358,10 +431,11 @@ public class OpportunityLifecycleTests
             StageKey = solFitStage.StageKey,
             StageLabelEnSnapshot = solFitStage.LabelEn,
             Status = OpportunityStatus.Open,
-            PartyId = null // No Party!
+            PartyId = null, // No Party!
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new MoveOpportunityStageCommandHandler(
@@ -372,7 +446,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -401,10 +476,11 @@ public class OpportunityLifecycleTests
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new MoveOpportunityStageCommandHandler(
@@ -415,7 +491,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -442,10 +519,11 @@ public class OpportunityLifecycleTests
             PipelineId = _defaultPipeline.Id,
             StageKey = "default.negotiation",
             Status = OpportunityStatus.Open,
-            PartyId = null // No Party!
+            PartyId = null, // No Party!
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new CloseOpportunityCommandHandler(
@@ -455,7 +533,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CloseOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -484,10 +563,11 @@ public class OpportunityLifecycleTests
             StageKey = "default.negotiation",
             StageLabelEnSnapshot = "Negotiation",
             Status = OpportunityStatus.Open,
-            PartyId = partyId
+            PartyId = partyId,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new CloseOpportunityCommandHandler(
@@ -497,7 +577,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CloseOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -513,8 +594,14 @@ public class OpportunityLifecycleTests
         opp.Status.Should().Be(OpportunityStatus.Won);
         opp.CloseNotes.Should().Be("Commercial agreement executed via DocuSign");
         opp.LastActiveStageKey.Should().Be("default.negotiation");
-        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
-            h.TransitionKind == OpportunityStageTransitionKind.ClosedWon && h.ToStatus == OpportunityStatus.Won));
+        _opportunityRepository
+            .Received(1)
+            .AddStageHistory(
+                Arg.Is<CrmOpportunityStageHistory>(h =>
+                    h.TransitionKind == OpportunityStageTransitionKind.ClosedWon
+                    && h.ToStatus == OpportunityStatus.Won
+                )
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -531,10 +618,11 @@ public class OpportunityLifecycleTests
             StageKey = "default.discovery",
             StageLabelEnSnapshot = "Discovery",
             Status = OpportunityStatus.Open,
-            PartyId = null // PD-1 allows Lost without Party
+            PartyId = null, // PD-1 allows Lost without Party
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new CloseOpportunityCommandHandler(
@@ -544,7 +632,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CloseOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -560,8 +649,14 @@ public class OpportunityLifecycleTests
         result.Value.Status.Should().Be(OpportunityStatus.Lost);
         opp.Status.Should().Be(OpportunityStatus.Lost);
         opp.LossReasonCode.Should().Be("budget_cut");
-        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
-            h.TransitionKind == OpportunityStageTransitionKind.ClosedLost && h.ToStatus == OpportunityStatus.Lost));
+        _opportunityRepository
+            .Received(1)
+            .AddStageHistory(
+                Arg.Is<CrmOpportunityStageHistory>(h =>
+                    h.TransitionKind == OpportunityStageTransitionKind.ClosedLost
+                    && h.ToStatus == OpportunityStatus.Lost
+                )
+            );
     }
 
     [Fact]
@@ -581,10 +676,11 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = negotiationStage.LabelEn,
             LastActiveStageKey = "default.negotiation",
             Status = OpportunityStatus.Won,
-            PartyId = partyId
+            PartyId = partyId,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new ReopenOpportunityCommandHandler(
@@ -595,7 +691,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new ReopenOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -610,8 +707,14 @@ public class OpportunityLifecycleTests
         result.Value.StageKey.Should().Be("default.negotiation");
         opp.Status.Should().Be(OpportunityStatus.Open);
         opp.StageKey.Should().Be("default.negotiation");
-        _opportunityRepository.Received(1).AddStageHistory(Arg.Is<CrmOpportunityStageHistory>(h =>
-            h.TransitionKind == OpportunityStageTransitionKind.Reopened && h.ToStatus == OpportunityStatus.Open));
+        _opportunityRepository
+            .Received(1)
+            .AddStageHistory(
+                Arg.Is<CrmOpportunityStageHistory>(h =>
+                    h.TransitionKind == OpportunityStageTransitionKind.Reopened
+                    && h.ToStatus == OpportunityStatus.Open
+                )
+            );
     }
 
     [Fact]
@@ -630,10 +733,11 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = proposalStage.LabelEn,
             LastActiveStageKey = "default.proposal",
             Status = OpportunityStatus.Lost,
-            PartyId = null // Party is missing!
+            PartyId = null, // Party is missing!
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new ReopenOpportunityCommandHandler(
@@ -644,7 +748,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new ReopenOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -677,10 +782,11 @@ public class OpportunityLifecycleTests
             StageKey = proposalStage.StageKey,
             StageLabelEnSnapshot = proposalStage.LabelEn,
             Status = OpportunityStatus.Open,
-            PartyId = partyId
+            PartyId = partyId,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new UpdateOpportunityCommandHandler(
@@ -693,7 +799,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new UpdateOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -727,10 +834,11 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
             OwnerUserId = _userId,
-            RowVersion = initialRowVersion
+            RowVersion = initialRowVersion,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new AssignOpportunityOwnerCommandHandler(
@@ -740,7 +848,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new AssignOpportunityOwnerCommand(
             OpportunityId: $"enc_{oppId}",
@@ -773,14 +882,14 @@ public class OpportunityLifecycleTests
             CurrencyCode = "SAR",
             CloseNotes = "Secret customer negotiation notes",
             ApprovalEvidenceRef = "evidence_doc_999",
-            Status = OpportunityStatus.Won
+            Status = OpportunityStatus.Won,
         };
 
         var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "estimatedAmount",
             "closeNotes",
-            "approvalEvidenceRef"
+            "approvalEvidenceRef",
         };
 
         var dto = CrmOpportunityDtoMapper.MapToDto(opp, restricted, _idEncryption);
@@ -811,10 +920,11 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = "Proposal",
             PartyId = partyId,
             Status = OpportunityStatus.Open,
-            RowVersion = currentVersion
+            RowVersion = currentVersion,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         // Caller is a customer tenant user (ClaimTenantId is non-null)
@@ -835,7 +945,8 @@ public class OpportunityLifecycleTests
             customerUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CloseOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -871,10 +982,11 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = "Proposal",
             PartyId = partyId,
             Status = OpportunityStatus.Open,
-            RowVersion = currentVersion
+            RowVersion = currentVersion,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var customerUser = Substitute.For<ICurrentUser>();
@@ -894,7 +1006,8 @@ public class OpportunityLifecycleTests
             customerUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CloseOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -929,10 +1042,11 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = "Proposal",
             PartyId = partyId,
             Status = OpportunityStatus.Open,
-            RowVersion = currentVersion
+            RowVersion = currentVersion,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var hqUser = Substitute.For<ICurrentUser>();
@@ -979,14 +1093,16 @@ public class OpportunityLifecycleTests
         result.Value.Should().NotBeNull();
         result.Value!.Status.Should().Be(OpportunityStatus.Won);
 
-        await activityRepo.Received(1).AddAsync(
-            Arg.Is<CrmSalesActivity>(a =>
-                a.OpportunityId == oppId &&
-                a.ActivityKind == SalesActivityKind.ClosedWon &&
-                a.Summary.Contains("Enterprise Deal")
-            ),
-            Arg.Any<CancellationToken>()
-        );
+        await activityRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.OpportunityId == oppId
+                    && a.ActivityKind == SalesActivityKind.ClosedWon
+                    && a.Summary.Contains("Enterprise Deal")
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         opp.Status.Should().Be(OpportunityStatus.Won);
         opp.CloseNotes.Should().Be("Enterprise contract signed.");
@@ -995,10 +1111,7 @@ public class OpportunityLifecycleTests
     [Fact]
     public void CreateOpportunityCommand_ShouldImplementIHasRestrictableFields()
     {
-        var command = new CreateOpportunityCommand(
-            Title: "Test",
-            EstimatedAmount: 1000m
-        );
+        var command = new CreateOpportunityCommand(Title: "Test", EstimatedAmount: 1000m);
 
         command.Should().BeAssignableTo<IHasRestrictableFields>();
         command.RestrictableResource.Should().Be("crm.opportunities");
@@ -1022,10 +1135,11 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
             EstimatedAmount = 0m,
-            TargetCloseDate = null
+            TargetCloseDate = null,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new MoveOpportunityStageCommandHandler(
@@ -1036,7 +1150,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -1069,10 +1184,11 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
             EstimatedAmount = 0m,
-            TargetCloseDate = null
+            TargetCloseDate = null,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new MoveOpportunityStageCommandHandler(
@@ -1083,7 +1199,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var closeDate = DateTime.UtcNow.AddDays(30);
         var command = new MoveOpportunityStageCommand(
@@ -1119,10 +1236,11 @@ public class OpportunityLifecycleTests
             StageKey = qualStage.StageKey,
             StageLabelEnSnapshot = qualStage.LabelEn,
             Status = OpportunityStatus.Open,
-            EstimatedAmount = 250000m
+            EstimatedAmount = 250000m,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var activityRepository = Substitute.For<ICrmSalesActivityRepository>();
@@ -1136,7 +1254,8 @@ public class OpportunityLifecycleTests
             _visibilityPolicy,
             _idEncryption,
             _restrictedFieldsResolver,
-            activityRepository);
+            activityRepository
+        );
 
         var missingCmd = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -1162,13 +1281,17 @@ public class OpportunityLifecycleTests
         okResult.Value.PrimaryContactRole.Should().Be("Decision Maker");
         okResult.Value.SolutionFitConfirmed.Should().BeTrue();
         opp.ExitChecklistJson.Should().Contain("Decision Maker");
-        await activityRepository.Received(1).AddAsync(
-            Arg.Is<CrmSalesActivity>(a =>
-                a.OpportunityId == oppId &&
-                a.ActivityKind == SalesActivityKind.StageMoved &&
-                a.BodyText != null &&
-                a.BodyText.Contains("Confirmed technical architecture")),
-            Arg.Any<CancellationToken>());
+        await activityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.OpportunityId == oppId
+                    && a.ActivityKind == SalesActivityKind.StageMoved
+                    && a.BodyText != null
+                    && a.BodyText.Contains("Confirmed technical architecture")
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -1197,10 +1320,11 @@ public class OpportunityLifecycleTests
             PartyId = partyId,
             EstimatedAmount = 150000m,
             PrimaryContactRole = null,
-            SolutionFitConfirmed = false
+            SolutionFitConfirmed = false,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(true);
 
@@ -1212,7 +1336,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         // Attempt 1: Missing intermediate stage exit fields (primaryContactRole and solutionFitConfirmed)
         var missingIntermediateCmd = new MoveOpportunityStageCommand(
@@ -1259,10 +1384,11 @@ public class OpportunityLifecycleTests
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
-            EstimatedAmount = 50000m
+            EstimatedAmount = 50000m,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new MoveOpportunityStageCommandHandler(
@@ -1273,7 +1399,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -1305,10 +1432,11 @@ public class OpportunityLifecycleTests
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
-            EstimatedAmount = 50000m
+            EstimatedAmount = 50000m,
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new MoveOpportunityStageCommandHandler(
@@ -1319,7 +1447,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new MoveOpportunityStageCommand(
             OpportunityId: $"enc_{oppId}",
@@ -1346,7 +1475,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateOpportunityCommand(
             Title: "Bogus Stage Deal",
@@ -1378,7 +1508,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var missingCloseDateCmd = new CreateOpportunityCommand(
             Title: "Direct Proposal Without Close Date",
@@ -1424,10 +1555,11 @@ public class OpportunityLifecycleTests
             StageKey = "default.closed_lost",
             LastActiveStageKey = "default.discovery",
             Status = OpportunityStatus.Lost,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(closedOpp);
 
         var handler = new ReopenOpportunityCommandHandler(
@@ -1438,7 +1570,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var paddedCommand = new ReopenOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -1475,10 +1608,11 @@ public class OpportunityLifecycleTests
             AccountId = accountId,
             EstimatedAmount = 120000m,
             CurrencyCode = "SAR",
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new UpdateOpportunityCommandHandler(
@@ -1491,7 +1625,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var clearAccountCmd = new UpdateOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
@@ -1535,10 +1670,11 @@ public class OpportunityLifecycleTests
             EstimatedAmount = 95000m,
             TargetCloseDate = closeDate,
             CurrencyCode = "SAR",
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
             .Returns(opp);
 
         var handler = new UpdateOpportunityCommandHandler(
@@ -1551,7 +1687,8 @@ public class OpportunityLifecycleTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         // 1. Clearing PartyId on Stage 2 when Stage 1 required partyId exit gate
         var clearPartyCmd = new UpdateOpportunityCommand(

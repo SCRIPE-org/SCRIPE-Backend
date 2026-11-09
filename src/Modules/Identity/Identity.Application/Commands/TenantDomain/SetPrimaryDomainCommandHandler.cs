@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
@@ -10,7 +10,6 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.TenantDomain;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  SET PRIMARY DOMAIN
@@ -32,7 +31,8 @@ public sealed class SetPrimaryDomainCommandHandler
         ITenantDomainRepository domainRepo,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         _domainRepo = domainRepo;
         _unitOfWork = unitOfWork;
@@ -44,8 +44,12 @@ public sealed class SetPrimaryDomainCommandHandler
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         var domainIdDecrypted = _idEncryption.TryDecrypt(request.DomainId);
-        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty
-            || domainIdDecrypted is null || domainIdDecrypted == Guid.Empty)
+        if (
+            tenantIdDecrypted is null
+            || tenantIdDecrypted == Guid.Empty
+            || domainIdDecrypted is null
+            || domainIdDecrypted == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
         var tenantId = tenantIdDecrypted.Value;
         var domainId = domainIdDecrypted.Value;

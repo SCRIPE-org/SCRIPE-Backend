@@ -9,7 +9,8 @@ namespace PartyKernel.Application.Services;
 /// <summary>Safe shared-picker adapter for Organization identities; TaxId is never projected or searched.</summary>
 public sealed class PartyOrganizationLookupProvider(
     IPartyEntityLookupReader reader,
-    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
+    IRestrictedFieldsResolver restrictedFields
+) : IEntityLookupProvider
 {
     public const string PartyOrganizationKey = "party.organization";
 
@@ -18,9 +19,18 @@ public sealed class PartyOrganizationLookupProvider(
     public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
-        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
+        EntityLookupRequest request,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
-        if (!string.Equals(request.EntityTypeKey, PartyOrganizationKey, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.Equals(
+                request.EntityTypeKey,
+                PartyOrganizationKey,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
             return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
 
         var visibility = await GetVisibilityAsync(ct);
@@ -28,7 +38,11 @@ public sealed class PartyOrganizationLookupProvider(
     }
 
     public async Task<EntityLookupRow?> ResolveAsync(
-        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
+        string entityTypeKey,
+        Guid entityId,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         if (!string.Equals(entityTypeKey, PartyOrganizationKey, StringComparison.OrdinalIgnoreCase))
             return null;
@@ -40,7 +54,10 @@ public sealed class PartyOrganizationLookupProvider(
     private async Task<PartyLookupFieldVisibility> GetVisibilityAsync(CancellationToken ct)
     {
         var partyFields = await restrictedFields.GetRestrictedFieldsAsync("parties", ct);
-        var organizationFields = await restrictedFields.GetRestrictedFieldsAsync("party-organizations", ct);
+        var organizationFields = await restrictedFields.GetRestrictedFieldsAsync(
+            "party-organizations",
+            ct
+        );
         return new PartyLookupFieldVisibility(
             DisplayName: !partyFields.Contains("DisplayName"),
             FullName: false,
@@ -50,6 +67,7 @@ public sealed class PartyOrganizationLookupProvider(
             MiddleNames: false,
             FamilyName: false,
             LegalName: !organizationFields.Contains("LegalName"),
-            IsActive: !organizationFields.Contains("IsActive"));
+            IsActive: !organizationFields.Contains("IsActive")
+        );
     }
 }

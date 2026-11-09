@@ -9,10 +9,10 @@ namespace Hrms.Application.Commands;
 /// Create a new employmentRecord
 /// </summary>
 public sealed record CreateEmploymentRecordCommand(
-string StaffMemberId,
-string EmploymentType,
-DateTime StartDate,
-DateTime? EndDate
+    string StaffMemberId,
+    string EmploymentType,
+    DateTime StartDate,
+    DateTime? EndDate
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -32,6 +32,7 @@ public sealed record UpdateEmploymentRecordCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -54,7 +55,11 @@ public sealed record UpdateEmploymentRecordCommand(
 /// <summary>
 /// Delete a employmentRecord (soft delete)
 /// </summary>
-public sealed record DeleteEmploymentRecordCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteEmploymentRecordCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";

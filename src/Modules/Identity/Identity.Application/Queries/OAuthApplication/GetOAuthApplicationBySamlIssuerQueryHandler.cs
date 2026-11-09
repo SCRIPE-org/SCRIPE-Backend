@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -10,7 +10,10 @@ namespace Identity.Application.Queries.OAuthApplication;
 /// Handler for GetOAuthApplicationBySamlIssuerQuery.
 /// </summary>
 public sealed class GetOAuthApplicationBySamlIssuerQueryHandler
-    : IRequestHandler<GetOAuthApplicationBySamlIssuerQuery, Result<global::Identity.Domain.Entities.OAuthApplication>>
+    : IRequestHandler<
+        GetOAuthApplicationBySamlIssuerQuery,
+        Result<global::Identity.Domain.Entities.OAuthApplication>
+    >
 {
     private readonly IOAuthApplicationRepository _repository;
     private readonly ILocalizer _l;

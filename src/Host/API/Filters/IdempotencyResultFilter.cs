@@ -34,8 +34,7 @@ public sealed class IdempotencyResultFilter : IAlwaysRunResultFilter
                 httpContext.Items.TryGetValue(
                     IdempotencyConstants.HttpContextReplayedItem,
                     out var itemFlag
-                )
-                && itemFlag is true
+                ) && itemFlag is true
             )
             || (
                 context.Result is ObjectResult { Value: IIdempotentReplayResult { IsReplay: true } }

@@ -9,9 +9,7 @@ public sealed class ReopenOpportunityCommandValidator : AbstractValidator<Reopen
 {
     public ReopenOpportunityCommandValidator()
     {
-        RuleFor(x => x.OpportunityId)
-            .NotEmpty()
-            .WithMessage("Opportunity ID is required.");
+        RuleFor(x => x.OpportunityId).NotEmpty().WithMessage("Opportunity ID is required.");
 
         RuleFor(x => x.Reason)
             .NotEmpty()

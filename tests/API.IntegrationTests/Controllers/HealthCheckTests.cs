@@ -7,7 +7,8 @@ namespace API.IntegrationTests.Controllers;
 
 public class HealthCheckTests : BaseIntegrationTest
 {
-    public HealthCheckTests(TestWebApplicationFactory factory) : base(factory) { }
+    public HealthCheckTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task HealthLive_Endpoint_ReturnsOkWithoutDependencyChecks()

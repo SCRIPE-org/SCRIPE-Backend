@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -15,7 +15,8 @@ namespace Identity.Application.Commands.User;
 /// Executes the business operations for processing the <see cref="UserLogin"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
+public sealed class UserLoginCommandHandler
+    : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -85,7 +86,10 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
         if (!user.VerifyPassword(request.Password, _passwordHasher.Verify))
         {
             // Record failed attempt
-            user.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
+            user.RecordFailedAttempt(
+                _securityOptions.MaxFailedAttempts,
+                _securityOptions.LockoutMinutes
+            );
             await _unitOfWork.SaveChangesAsync(ct);
 
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -112,7 +116,9 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
             UserId = user.Id,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = request.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24),
+            ExpiresAt = request.StaySignedIn
+                ? DateTime.UtcNow.AddDays(7)
+                : DateTime.UtcNow.AddHours(24),
             StaySignedIn = request.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,

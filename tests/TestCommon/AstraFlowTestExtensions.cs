@@ -1,4 +1,3 @@
-
 using AstraFlow.Mediator;
 using AstraFlow.Testing;
 
@@ -35,12 +34,14 @@ public static class AstraFlowTestExtensions
         // AstraFlow v1.6.0: RespondWith accepts a factory Func<TRequest, CT, Task<TResponse>>.
         // By capturing and rethrowing the exception inside the factory we simulate the
         // exception-on-send behavior without a dedicated ThrowFor API.
-        return new FakeSender().RespondWith<TRequest, TResponse>(async (_, _) =>
-        {
-            await Task.CompletedTask; // ensure async context
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();
-            return default!; // unreachable
-        });
+        return new FakeSender().RespondWith<TRequest, TResponse>(
+            async (_, _) =>
+            {
+                await Task.CompletedTask; // ensure async context
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();
+                return default!; // unreachable
+            }
+        );
     }
 
     // ─── TestSecureIdCodec factory ───────────────────────────────────────
@@ -63,7 +64,8 @@ public static class AstraFlowTestExtensions
         var recorded = sender.Requests.SingleSent<TRequest>();
         if (recorded is null)
             throw new InvalidOperationException(
-                $"Expected exactly one {typeof(TRequest).Name} to have been sent, but found none.");
+                $"Expected exactly one {typeof(TRequest).Name} to have been sent, but found none."
+            );
         return (TRequest)recorded.Request;
     }
 
@@ -85,7 +87,8 @@ public static class AstraFlowTestExtensions
     /// given <paramref name="handler"/>. Runs the handler directly without DI.
     /// </summary>
     public static HandlerTestHarness<TRequest, TResponse> Harness<TRequest, TResponse>(
-        IRequestHandler<TRequest, TResponse> handler)
+        IRequestHandler<TRequest, TResponse> handler
+    )
         where TRequest : IRequest<TResponse>
     {
         return new HandlerTestHarness<TRequest, TResponse>(handler);

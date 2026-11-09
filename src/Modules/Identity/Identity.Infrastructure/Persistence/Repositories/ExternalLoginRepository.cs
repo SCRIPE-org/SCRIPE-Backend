@@ -80,15 +80,11 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
 
     public async Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .Where(new ExternalLoginByAdminSpec(adminId))
-            .CountAsync(ct);
+        return await AsNoTracking().Where(new ExternalLoginByAdminSpec(adminId)).CountAsync(ct);
     }
 
     public async Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .Where(new ExternalLoginByUserSpec(userId))
-            .CountAsync(ct);
+        return await AsNoTracking().Where(new ExternalLoginByUserSpec(userId)).CountAsync(ct);
     }
 }

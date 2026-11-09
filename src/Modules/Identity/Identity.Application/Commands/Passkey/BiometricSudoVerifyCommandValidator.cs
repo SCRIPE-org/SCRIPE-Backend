@@ -7,7 +7,8 @@ namespace Identity.Application.Commands.Passkey;
 /// Validator for BiometricSudoVerifyCommand.
 /// Enforces WebAuthn Level 3 payload size bounds and idempotency key limits.
 /// </summary>
-public sealed class BiometricSudoVerifyCommandValidator : AbstractValidator<BiometricSudoVerifyCommand>
+public sealed class BiometricSudoVerifyCommandValidator
+    : AbstractValidator<BiometricSudoVerifyCommand>
 {
     public BiometricSudoVerifyCommandValidator()
     {

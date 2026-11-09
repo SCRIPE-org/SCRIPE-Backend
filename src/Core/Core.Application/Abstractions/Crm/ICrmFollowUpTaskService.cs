@@ -17,9 +17,11 @@ public interface ICrmFollowUpTaskService
         DateTime? dueAtUtc,
         string idempotencyKeyHash,
         string payloadHash,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<Result<IReadOnlyDictionary<Guid, string>>> GetWorkItemStatusesAsync(
         IReadOnlyCollection<Guid> workItemIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

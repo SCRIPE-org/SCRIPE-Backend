@@ -8,20 +8,26 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Web Authn Challenge Repository component within the identity, billing, or system layers.
 /// </summary>
-public class WebAuthnChallengeRepository : Repository<WebAuthnChallenge, Guid>, IWebAuthnChallengeRepository
+public class WebAuthnChallengeRepository
+    : Repository<WebAuthnChallenge, Guid>,
+        IWebAuthnChallengeRepository
 {
-    public WebAuthnChallengeRepository(IdentityDbContext context) : base(context) { }
+    public WebAuthnChallengeRepository(IdentityDbContext context)
+        : base(context) { }
 
     public async Task<WebAuthnChallenge?> GetValidChallengeAsync(
         Guid? adminId,
         string ceremonyType,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
-            .Where(c => c.AdminId == adminId
+            .Where(c =>
+                c.AdminId == adminId
                 && c.CeremonyType == ceremonyType
                 && !c.IsUsed
-                && c.ExpiresAt > DateTime.UtcNow)
+                && c.ExpiresAt > DateTime.UtcNow
+            )
             .OrderByDescending(c => c.ExpiresAt)
             .FirstOrDefaultAsync(ct);
     }
@@ -29,13 +35,16 @@ public class WebAuthnChallengeRepository : Repository<WebAuthnChallenge, Guid>, 
     public async Task<WebAuthnChallenge?> GetByChallengeAsync(
         string challengeBase64,
         string ceremonyType,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
-            .Where(c => c.Challenge == challengeBase64
+            .Where(c =>
+                c.Challenge == challengeBase64
                 && c.CeremonyType == ceremonyType
                 && !c.IsUsed
-                && c.ExpiresAt > DateTime.UtcNow)
+                && c.ExpiresAt > DateTime.UtcNow
+            )
             .OrderByDescending(c => c.ExpiresAt)
             .FirstOrDefaultAsync(ct);
     }

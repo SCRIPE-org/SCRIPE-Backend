@@ -1,5 +1,4 @@
-﻿
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Entitlements.Application.DTOs;
 
@@ -8,7 +7,7 @@ namespace Entitlements.Application.DTOs;
 /// Represents the CreateEditionRequest type.
 /// </summary>
 public sealed record CreateEditionRequest(
-    [Required][MaxLength(200)] string Name,
+    [Required] [MaxLength(200)] string Name,
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
@@ -39,7 +38,7 @@ public sealed record CreateEditionRequest(
 /// Represents the UpdateEditionRequest type.
 /// </summary>
 public sealed record UpdateEditionRequest(
-    [Required][MaxLength(200)] string Name,
+    [Required] [MaxLength(200)] string Name,
     [MaxLength(300)] string? DisplayNameEn,
     [MaxLength(300)] string? DisplayNameAr,
     [MaxLength(1000)] string? Description,
@@ -64,7 +63,9 @@ public sealed record UpdateEditionRequest(
     bool? IsSelfServiceEnabled = null,
     bool? IsContactSalesOnly = null
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>Request DTO for setting a feature value on an edition.</summary>
 /// <summary>
@@ -72,7 +73,7 @@ public sealed record UpdateEditionRequest(
 /// </summary>
 public sealed record SetEditionFeatureRequest(
     [Required] string FeatureId,
-    [Required][MaxLength(500)] string Value,
+    [Required] [MaxLength(500)] string Value,
     /// <summary>Custom display label override (English) for this feature on plan cards.</summary>
     [MaxLength(500)] string? DisplayLabelEn = null,
     /// <summary>Custom display label override (Arabic) for this feature on plan cards.</summary>

@@ -1,8 +1,8 @@
-using Core.Application.Common;
-using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
@@ -24,7 +24,8 @@ public sealed class GetContactPointsQueryHandler
         IContactPointRepository repository,
         IMapper mapper,
         ICurrentUser currentUser,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -34,26 +35,38 @@ public sealed class GetContactPointsQueryHandler
 
     public async Task<Result<PagedResult<ContactPointListResponse>>> Handle(
         GetContactPointsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        if (request.Page < 1 || request.PageSize is < 1 or > PagedResult<ContactPointListResponse>.MaxPageSize ||
-            (long)(request.Page - 1) > int.MaxValue / request.PageSize || request.Search?.Length > 300)
+        if (
+            request.Page < 1
+            || request.PageSize is < 1 or > PagedResult<ContactPointListResponse>.MaxPageSize
+            || (long)(request.Page - 1) > int.MaxValue / request.PageSize
+            || request.Search?.Length > 300
+        )
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Invalid contact point paging or search value.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Invalid contact point paging or search value."
+            );
         }
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("contact-points", ct);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "contact-points",
+            ct
+        );
         var valueRestricted = restrictedFields.Contains(nameof(ContactPoint.Value));
         if (valueRestricted && !string.IsNullOrWhiteSpace(request.Search))
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Contact point search is unavailable because the contact value field is restricted.");
+                "Contact point search is unavailable because the contact value field is restricted."
+            );
         }
 
         var (items, totalCount) = request.PartyId.HasValue
@@ -62,12 +75,9 @@ public sealed class GetContactPointsQueryHandler
                 request.PageSize,
                 request.Search,
                 request.PartyId,
-                ct)
-            : await _repository.GetPagedAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                ct);
+                ct
+            )
+            : await _repository.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
 
         var dtos = _mapper.Map<List<ContactPointListResponse>>(items);
         if (valueRestricted)
@@ -79,6 +89,7 @@ public sealed class GetContactPointsQueryHandler
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

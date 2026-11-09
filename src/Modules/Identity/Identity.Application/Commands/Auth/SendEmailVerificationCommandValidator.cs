@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for SendEmailVerificationCommand.
 /// </summary>
-public sealed class SendEmailVerificationCommandValidator : AbstractValidator<SendEmailVerificationCommand>
+public sealed class SendEmailVerificationCommandValidator
+    : AbstractValidator<SendEmailVerificationCommand>
 {
     public SendEmailVerificationCommandValidator()
     {

@@ -1,12 +1,12 @@
 // FILE-EXCEPTION: file length
 using System.Security.Cryptography;
 using System.Text;
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
-using AstraFlow.Mediator;
-using AstraFlow.Mapper;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -82,7 +82,8 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         ILocalizer localizer,
         IMapper mapper,
         ILogger<RegisterTenantSelfServiceCommandHandler> logger,
-        IOptions<TenancySettings> tenancySettings)
+        IOptions<TenancySettings> tenancySettings
+    )
     {
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
@@ -106,7 +107,8 @@ public sealed class RegisterTenantSelfServiceCommandHandler
 
     public async Task<Result<SelfServiceSignupResult>> Handle(
         RegisterTenantSelfServiceCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var subdomain = request.Subdomain.Trim().ToLowerInvariant();
@@ -120,15 +122,22 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             return Error.Problem("jwt_not_configured", "Jwt:Secret not configured");
         }
 
-        if (!VerifySignupOtpCommandHandler.ValidateVerificationToken(
-                request.EmailVerificationToken, email, jwtSecret))
+        if (
+            !VerifySignupOtpCommandHandler.ValidateVerificationToken(
+                request.EmailVerificationToken,
+                email,
+                jwtSecret
+            )
+        )
         {
             _logger.LogWarning(
                 "Self-service signup: invalid/expired verification token for email hash {EmailHash}",
-                email.GetHashCode());
+                email.GetHashCode()
+            );
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Email verification token is invalid or expired. Please verify your email again.");
+                "Email verification token is invalid or expired. Please verify your email again."
+            );
         }
 
         // ═══════════════════════════════════════════════════════════════════
@@ -138,7 +147,8 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
-                "This subdomain is already taken. Please choose another.");
+                "This subdomain is already taken. Please choose another."
+            );
         }
 
         // ═══════════════════════════════════════════════════════════════════
@@ -149,7 +159,9 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 4: Parse full name
         // ═══════════════════════════════════════════════════════════════════
-        var nameParts = request.FullName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        var nameParts = request
+            .FullName.Trim()
+            .Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var firstName = nameParts.Length > 0 ? nameParts[0] : "Admin";
         var lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
 
@@ -171,136 +183,159 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         // instead of letting it surface as an unhandled 500.
         try
         {
-            await _unitOfWork.ExecuteInTransactionAsync(async (cancellationToken) =>
-            {
-                // ── Create Tenant ──
-                var tenant = new Identity.Domain.Entities.Tenant
+            await _unitOfWork.ExecuteInTransactionAsync(
+                async (cancellationToken) =>
                 {
-                    Id = tenantId,
-                    Name = request.WorkspaceName.Trim(),
-                    Code = tenantCode,
-                    IsActive = true,
-                    HierarchyLevel = 0,
-                    HierarchyPath = "/",
-                };
+                    // ── Create Tenant ──
+                    var tenant = new Identity.Domain.Entities.Tenant
+                    {
+                        Id = tenantId,
+                        Name = request.WorkspaceName.Trim(),
+                        Code = tenantCode,
+                        IsActive = true,
+                        HierarchyLevel = 0,
+                        HierarchyPath = "/",
+                    };
 
-                await _tenantRepository.AddAsync(tenant, cancellationToken);
+                    await _tenantRepository.AddAsync(tenant, cancellationToken);
 
-                // ── Create TenantDomain (auto-generated subdomain) ──
-                var platformDomain = _tenancySettings.PlatformDomain;
-                var autoDomain = new Identity.Domain.Entities.TenantDomain
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    Domain = $"{subdomain}.{platformDomain}",
-                    Type = "auto",
-                    IsPrimary = true,
-                    IsVerified = true,
-                    VerifiedAt = DateTime.UtcNow,
-                };
-                tenant.Domains.Add(autoDomain);
+                    // ── Create TenantDomain (auto-generated subdomain) ──
+                    var platformDomain = _tenancySettings.PlatformDomain;
+                    var autoDomain = new Identity.Domain.Entities.TenantDomain
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        Domain = $"{subdomain}.{platformDomain}",
+                        Type = "auto",
+                        IsPrimary = true,
+                        IsVerified = true,
+                        VerifiedAt = DateTime.UtcNow,
+                    };
+                    tenant.Domains.Add(autoDomain);
 
-                // GAP-C3 FIX: Create TenantSettings eagerly — prevents NRE on tenant.Settings.X access.
-                var tenantSettings = new TenantSettings
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                };
-                tenant.Settings = tenantSettings;
+                    // GAP-C3 FIX: Create TenantSettings eagerly — prevents NRE on tenant.Settings.X access.
+                    var tenantSettings = new TenantSettings
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                    };
+                    tenant.Settings = tenantSettings;
 
-                // GAP-M1 FIX: Removed GetAllAsync — no longer dumping ALL permissions onto the tenant.
-                // Permissions come exclusively from the edition's features via the SubscriptionChangedEvent bridge.
+                    // GAP-M1 FIX: Removed GetAllAsync — no longer dumping ALL permissions onto the tenant.
+                    // Permissions come exclusively from the edition's features via the SubscriptionChangedEvent bridge.
 
-                // ── Create Super Admin Role (0 permissions — populated by edition bridge) ──
-                var superAdminRole = new Identity.Domain.Entities.Role
-                {
-                    Id = superAdminRoleId,
-                    Code = $"{tenantCode}_SUPER_ADMIN",
-                    NameEn = $"{request.WorkspaceName.Trim()} Super Admin",
-                    NameAr = $"مدير {request.WorkspaceName.Trim()} الأعلى",
-                    TenantId = tenantId,
-                    Priority = 1,
-                    IsSystem = true,
-                    IsDeletable = false,
-                    IsActive = true,
-                    IsTenantSuperAdmin = true,
-                    IsPermissionLocked = false, // UNLOCKED so permission inserts work after bridge sync
-                };
+                    // ── Create Super Admin Role (0 permissions — populated by edition bridge) ──
+                    var superAdminRole = new Identity.Domain.Entities.Role
+                    {
+                        Id = superAdminRoleId,
+                        Code = $"{tenantCode}_SUPER_ADMIN",
+                        NameEn = $"{request.WorkspaceName.Trim()} Super Admin",
+                        NameAr = $"مدير {request.WorkspaceName.Trim()} الأعلى",
+                        TenantId = tenantId,
+                        Priority = 1,
+                        IsSystem = true,
+                        IsDeletable = false,
+                        IsActive = true,
+                        IsTenantSuperAdmin = true,
+                        IsPermissionLocked = false, // UNLOCKED so permission inserts work after bridge sync
+                    };
 
-                await _roleRepository.AddAsync(superAdminRole, cancellationToken);
+                    await _roleRepository.AddAsync(superAdminRole, cancellationToken);
 
-                // ── Create Default Role (no permissions) ──
-                var defaultRole = new Identity.Domain.Entities.Role
-                {
-                    Id = defaultRoleId,
-                    Code = $"{tenantCode}_DEFAULT",
-                    NameEn = $"{request.WorkspaceName.Trim()} Default",
-                    NameAr = $"الافتراضي لـ {request.WorkspaceName.Trim()}",
-                    TenantId = tenantId,
-                    Priority = 999,
-                    IsSystem = true,
-                    IsDeletable = false,
-                    IsActive = true,
-                    IsDefaultRole = true,
-                };
+                    // ── Create Default Role (no permissions) ──
+                    var defaultRole = new Identity.Domain.Entities.Role
+                    {
+                        Id = defaultRoleId,
+                        Code = $"{tenantCode}_DEFAULT",
+                        NameEn = $"{request.WorkspaceName.Trim()} Default",
+                        NameAr = $"الافتراضي لـ {request.WorkspaceName.Trim()}",
+                        TenantId = tenantId,
+                        Priority = 999,
+                        IsSystem = true,
+                        IsDeletable = false,
+                        IsActive = true,
+                        IsDefaultRole = true,
+                    };
 
-                await _roleRepository.AddAsync(defaultRole, cancellationToken);
+                    await _roleRepository.AddAsync(defaultRole, cancellationToken);
 
-                // ── Create Admin (owner) — account is pre-activated ──
-                var requestUsername = request.Username?.Trim();
-                var resolvedUsername = string.IsNullOrWhiteSpace(requestUsername) ? "admin" : requestUsername.ToLowerInvariant();
-                var username = $"{tenantCode}_{resolvedUsername}";
+                    // ── Create Admin (owner) — account is pre-activated ──
+                    var requestUsername = request.Username?.Trim();
+                    var resolvedUsername = string.IsNullOrWhiteSpace(requestUsername)
+                        ? "admin"
+                        : requestUsername.ToLowerInvariant();
+                    var username = $"{tenantCode}_{resolvedUsername}";
 
-                superAdminUser = new AdminEntity
-                {
-                    Id = adminId,
-                    Username = username,
-                    PasswordHash = passwordHash,
-                    Email = email,
-                    FirstName = firstName,
-                    LastName = lastName,
-                    TenantId = tenantId,
-                    IsSuperAdmin = false,
-                    IsActive = true,
-                    IsProtected = true,
-                    IsLastSuperAdminInTenant = true,
-                    // Account is PRE-ACTIVATED (email already verified via OTP)
-                    IsAccountActivated = true,
-                    PasswordLastChanged = DateTime.UtcNow,
-                };
+                    superAdminUser = new AdminEntity
+                    {
+                        Id = adminId,
+                        Username = username,
+                        PasswordHash = passwordHash,
+                        Email = email,
+                        FirstName = firstName,
+                        LastName = lastName,
+                        TenantId = tenantId,
+                        IsSuperAdmin = false,
+                        IsActive = true,
+                        IsProtected = true,
+                        IsLastSuperAdminInTenant = true,
+                        // Account is PRE-ACTIVATED (email already verified via OTP)
+                        IsAccountActivated = true,
+                        PasswordLastChanged = DateTime.UtcNow,
+                    };
 
-                // Assign super admin role
-                superAdminUser.AdminRoles.Add(new AdminRole
-                {
-                    Id = Guid.NewGuid(),
-                    AdminId = adminId,
-                    RoleId = superAdminRoleId,
-                    TenantId = tenantId,
-                    InheritToChildren = true,
-                });
+                    // Assign super admin role
+                    superAdminUser.AdminRoles.Add(
+                        new AdminRole
+                        {
+                            Id = Guid.NewGuid(),
+                            AdminId = adminId,
+                            RoleId = superAdminRoleId,
+                            TenantId = tenantId,
+                            InheritToChildren = true,
+                        }
+                    );
 
-                await _adminRepository.AddAsync(superAdminUser, cancellationToken);
+                    await _adminRepository.AddAsync(superAdminUser, cancellationToken);
 
-                // Save initial Identity entities (tenant, admin, and roles without permissions yet)
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
-            }, ct);
+                    // Save initial Identity entities (tenant, admin, and roles without permissions yet)
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                },
+                ct
+            );
         }
         // Matched by type name (not a catch clause on the concrete EF Core type) because the
         // Application layer must not take a compile-time dependency on Microsoft.EntityFrameworkCore;
         // see PayoutSettlementExecutor / TransferAdminCommandHandler for the same convention
         // elsewhere in this codebase. Narrowed to unique-constraint violations only (by inner
         // exception message) so any other DbUpdateException still surfaces as a genuine 500.
-        catch (Exception ex) when (ex.GetType().Name == "DbUpdateException"
-            && (ex.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
-                || ex.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
-                || ex.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true))
+        catch (Exception ex)
+            when (ex.GetType().Name == "DbUpdateException"
+                && (
+                    ex.InnerException?.Message.Contains(
+                        "UNIQUE",
+                        StringComparison.OrdinalIgnoreCase
+                    ) == true
+                    || ex.InnerException?.Message.Contains(
+                        "duplicate",
+                        StringComparison.OrdinalIgnoreCase
+                    ) == true
+                    || ex.InnerException?.Message.Contains(
+                        "unique constraint",
+                        StringComparison.OrdinalIgnoreCase
+                    ) == true
+                )
+            )
         {
-            _logger.LogInformation(ex,
+            _logger.LogInformation(
+                ex,
                 "Self-service signup: subdomain '{Subdomain}' lost a uniqueness race between the availability check and insert.",
-                subdomain);
+                subdomain
+            );
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
-                "This subdomain is already taken. Please choose another.");
+                "This subdomain is already taken. Please choose another."
+            );
         }
 
         // ═══════════════════════════════════════════════════════════════════
@@ -318,7 +353,10 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             var hmacKey = _configuration["SignupSecurity:HmacKey"] ?? jwtSecret;
             if (string.IsNullOrEmpty(hmacKey))
             {
-                return Error.Problem("hmac_not_configured", "Neither SignupSecurity:HmacKey nor Jwt:Secret is configured");
+                return Error.Problem(
+                    "hmac_not_configured",
+                    "Neither SignupSecurity:HmacKey nor Jwt:Secret is configured"
+                );
             }
 
             // Create a signed ref for the frontend to poll
@@ -327,13 +365,22 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             var pendingTtlHours = _configuration.GetValue<int>("Signup:PendingTtlHours", 24);
 
             // EditionId arrives encrypted from the public API — decrypt for the opaque snapshot
-            var editionGuid = _idEncryption.TryDecrypt(request.EditionId ?? string.Empty) ?? Guid.Empty;
+            var editionGuid =
+                _idEncryption.TryDecrypt(request.EditionId ?? string.Empty) ?? Guid.Empty;
 
             // Opaque snapshot of Entitlements' BillingCycle enum (Monthly=1, Yearly=2) — no cross-module reference
-            var billingCycle = string.Equals(request.BillingCycle, "yearly", StringComparison.OrdinalIgnoreCase)
+            var billingCycle = string.Equals(
+                request.BillingCycle,
+                "yearly",
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? 2
                 : 1;
-            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
+            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(
+                request.Currency,
+                true,
+                out var cur
+            )
                 ? (int)cur
                 : (int)Core.Domain.Enums.Currency.USD;
 
@@ -356,14 +403,19 @@ public sealed class RegisterTenantSelfServiceCommandHandler
             await _unitOfWork.SaveChangesAsync(ct);
 
             _logger.LogInformation(
-                "Self-service signup Phase 1 complete (checkout mode). TenantId: {TenantId}, " +
-                "AdminId: {AdminId}, Subdomain: {Subdomain}, Mode: {Mode}",
-                tenantId, adminId, subdomain, checkoutMode);
+                "Self-service signup Phase 1 complete (checkout mode). TenantId: {TenantId}, "
+                    + "AdminId: {AdminId}, Subdomain: {Subdomain}, Mode: {Mode}",
+                tenantId,
+                adminId,
+                subdomain,
+                checkoutMode
+            );
 
             _ = _auditService.LogSecurityEventAsync(
                 "tenant.self_service_phase1_complete",
                 $"Tenant '{request.WorkspaceName}' ({subdomain}) Phase 1 complete — awaiting Stripe checkout",
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             return new SelfServiceSignupResult(
                 Mode: "checkout",
@@ -386,8 +438,12 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         {
             _logger.LogError(
                 "Self-service signup: failed to load admin with roles after creation. AdminId: {AdminId}",
-                adminId);
-            return Error.Problem("signup_failed", "An error occurred during signup. Please try again.");
+                adminId
+            );
+            return Error.Problem(
+                "signup_failed",
+                "An error occurred during signup. Please try again."
+            );
         }
 
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
@@ -432,35 +488,54 @@ public sealed class RegisterTenantSelfServiceCommandHandler
         _ = _auditService.LogSecurityEventAsync(
             "tenant.self_service_created",
             $"Tenant '{request.WorkspaceName}' ({subdomain}) created via self-service signup (free edition)",
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
-        _ = Task.Run(async () =>
-        {
-            try
+        _ = Task.Run(
+            async () =>
             {
-                await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
-                    email,
-                    "WelcomeSelfService",
-                    new Dictionary<string, string>
-                    {
-                        { "TenantName", request.WorkspaceName.Trim() },
-                        { "AdminName", firstName },
-                        { "Subdomain", subdomain },
-                        { "LoginUrl", $"https://{subdomain}.{_tenancySettings.PlatformDomain}" },
-                    },
-                    CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to send welcome email for self-service signup: {EmailHash}", email.GetHashCode());
-            }
-        }, CancellationToken.None);
+                try
+                {
+                    await _emailSender
+                        .ForRole(EmailSenderRole.Support)
+                        .SendTemplatedEmailAsync(
+                            email,
+                            "WelcomeSelfService",
+                            new Dictionary<string, string>
+                            {
+                                { "TenantName", request.WorkspaceName.Trim() },
+                                { "AdminName", firstName },
+                                { "Subdomain", subdomain },
+                                {
+                                    "LoginUrl",
+                                    $"https://{subdomain}.{_tenancySettings.PlatformDomain}"
+                                },
+                            },
+                            CancellationToken.None
+                        );
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to send welcome email for self-service signup: {EmailHash}",
+                        email.GetHashCode()
+                    );
+                }
+            },
+            CancellationToken.None
+        );
 
         _logger.LogInformation(
             "Self-service signup completed (free). TenantId: {TenantId}, AdminId: {AdminId}, Subdomain: {Subdomain}",
-            tenantId, adminId, subdomain);
+            tenantId,
+            adminId,
+            subdomain
+        );
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+            adminWithRoles
+        );
 
         return new SelfServiceSignupResult(
             Mode: "active",
@@ -485,13 +560,19 @@ public sealed class RegisterTenantSelfServiceCommandHandler
     private static string GenerateSignupRef(string email, string hmacKey)
     {
         var randomBytes = RandomNumberGenerator.GetBytes(32);
-        var payload = Convert.ToBase64String(randomBytes)
-            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        var payload = Convert
+            .ToBase64String(randomBytes)
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
 
         var keyBytes = Encoding.UTF8.GetBytes(hmacKey);
         var msgBytes = Encoding.UTF8.GetBytes($"{payload}:{email}");
-        var sig = Convert.ToBase64String(HMACSHA256.HashData(keyBytes, msgBytes))
-            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        var sig = Convert
+            .ToBase64String(HMACSHA256.HashData(keyBytes, msgBytes))
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
 
         return $"{payload}.{sig}";
     }

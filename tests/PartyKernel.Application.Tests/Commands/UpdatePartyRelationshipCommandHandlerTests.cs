@@ -1,10 +1,10 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
-using PartyKernel.Application.Commands;
 using PartyKernel.Application.Abstractions;
+using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
@@ -15,7 +15,8 @@ using Entity = PartyKernel.Domain.Entities.PartyRelationship;
 
 public sealed class UpdatePartyRelationshipCommandHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository = Substitute.For<IPartyRelationshipRepository>();
+    private readonly IPartyRelationshipRepository _repository =
+        Substitute.For<IPartyRelationshipRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -26,7 +27,13 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
     public UpdatePartyRelationshipCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new UpdatePartyRelationshipCommandHandler(_repository, _partyRepository, _unitOfWork, _l, _currentUser);
+        _handler = new UpdatePartyRelationshipCommandHandler(
+            _repository,
+            _partyRepository,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -42,7 +49,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             TargetPartyId = Guid.NewGuid(),
             RelationshipType = PartyRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow.AddMonths(-6),
-            ValidTo = null
+            ValidTo = null,
         };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
@@ -51,17 +58,24 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         var newTarget = Guid.NewGuid();
         var newValidFrom = DateTime.UtcNow;
         var newValidTo = DateTime.UtcNow.AddYears(1);
-        _partyRepository.GetByIdAsync(newSource, Arg.Any<CancellationToken>())
-            .Returns(new PartyKernel.Domain.Entities.Party { Id = newSource, TenantId = _tenantId });
-        _partyRepository.GetByIdAsync(newTarget, Arg.Any<CancellationToken>())
-            .Returns(new PartyKernel.Domain.Entities.Party { Id = newTarget, TenantId = _tenantId });
+        _partyRepository
+            .GetByIdAsync(newSource, Arg.Any<CancellationToken>())
+            .Returns(
+                new PartyKernel.Domain.Entities.Party { Id = newSource, TenantId = _tenantId }
+            );
+        _partyRepository
+            .GetByIdAsync(newTarget, Arg.Any<CancellationToken>())
+            .Returns(
+                new PartyKernel.Domain.Entities.Party { Id = newTarget, TenantId = _tenantId }
+            );
         var command = new UpdatePartyRelationshipCommand(
             id,
             newSource,
             newTarget,
             PartyRelationshipType.EmergencyContact,
             newValidFrom,
-            newValidTo);
+            newValidTo
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -87,7 +101,8 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             Guid.NewGuid(),
             PartyRelationshipType.Guardian,
             DateTime.UtcNow,
-            null);
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -112,7 +127,8 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             Guid.NewGuid(),
             PartyRelationshipType.Guardian,
             DateTime.UtcNow,
-            null);
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -135,8 +151,15 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var command = new UpdatePartyRelationshipCommand(
-            id, Guid.NewGuid(), Guid.NewGuid(), PartyRelationshipType.Guardian, DateTime.UtcNow, null);
-        _partyRepository.GetByIdAsync(command.SourcePartyId, Arg.Any<CancellationToken>())
+            id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            PartyRelationshipType.Guardian,
+            DateTime.UtcNow,
+            null
+        );
+        _partyRepository
+            .GetByIdAsync(command.SourcePartyId, Arg.Any<CancellationToken>())
             .Returns((PartyKernel.Domain.Entities.Party?)null);
 
         // Act
@@ -159,10 +182,18 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var command = new UpdatePartyRelationshipCommand(
-            id, Guid.NewGuid(), Guid.NewGuid(), PartyRelationshipType.Guardian, DateTime.UtcNow, null);
-        _partyRepository.GetByIdAsync(command.SourcePartyId, Arg.Any<CancellationToken>())
+            id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            PartyRelationshipType.Guardian,
+            DateTime.UtcNow,
+            null
+        );
+        _partyRepository
+            .GetByIdAsync(command.SourcePartyId, Arg.Any<CancellationToken>())
             .Returns(new PartyKernel.Domain.Entities.Party { Id = command.SourcePartyId });
-        _partyRepository.GetByIdAsync(command.TargetPartyId, Arg.Any<CancellationToken>())
+        _partyRepository
+            .GetByIdAsync(command.TargetPartyId, Arg.Any<CancellationToken>())
             .Returns((PartyKernel.Domain.Entities.Party?)null);
 
         // Act
@@ -185,13 +216,21 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         var command = new UpdatePartyRelationshipCommand(
-            id, partyId, partyId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+            id,
+            partyId,
+            partyId,
+            PartyRelationshipType.Guardian,
+            DateTime.UtcNow,
+            null
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _partyRepository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -204,13 +243,29 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
 
         var sourceId = Guid.NewGuid();
         var targetId = Guid.NewGuid();
-        var sourceParty = new PartyKernel.Domain.Entities.Party { Id = sourceId, TenantId = _tenantId, Type = PartyType.Organization };
-        var targetParty = new PartyKernel.Domain.Entities.Party { Id = targetId, TenantId = _tenantId, Type = PartyType.Person };
+        var sourceParty = new PartyKernel.Domain.Entities.Party
+        {
+            Id = sourceId,
+            TenantId = _tenantId,
+            Type = PartyType.Organization,
+        };
+        var targetParty = new PartyKernel.Domain.Entities.Party
+        {
+            Id = targetId,
+            TenantId = _tenantId,
+            Type = PartyType.Person,
+        };
         _partyRepository.GetByIdAsync(sourceId, Arg.Any<CancellationToken>()).Returns(sourceParty);
         _partyRepository.GetByIdAsync(targetId, Arg.Any<CancellationToken>()).Returns(targetParty);
 
         var command = new UpdatePartyRelationshipCommand(
-            id, sourceId, targetId, PartyRelationshipType.Guardian, DateTime.UtcNow, null);
+            id,
+            sourceId,
+            targetId,
+            PartyRelationshipType.Guardian,
+            DateTime.UtcNow,
+            null
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -220,4 +275,3 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }
-

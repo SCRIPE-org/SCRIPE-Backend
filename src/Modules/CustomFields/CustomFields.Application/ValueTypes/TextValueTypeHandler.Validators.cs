@@ -14,74 +14,118 @@ public sealed partial class TextValueTypeHandler
     /// <summary>
     /// Per-kind length ceiling, checked BEFORE that kind's pattern ever runs.
     /// </summary>
-    private static int? MaxLengthFor(ValidatorKind kind) => kind switch
-    {
-        ValidatorKind.SwiftBic => ValidatorPresets.SwiftBicMaxLength,
-        ValidatorKind.Iban => ValidatorPresets.IbanMaxLength,
-        ValidatorKind.Imei => ValidatorPresets.ImeiMaxLength,
-        ValidatorKind.VehiclePlate => ValidatorPresets.VehiclePlateMaxLength,
-        ValidatorKind.EgyptianNationalId => ValidatorPresets.EgyptianNationalIdMaxLength,
-        ValidatorKind.SaudiNationalId => ValidatorPresets.SaudiNationalIdMaxLength,
-        ValidatorKind.EmiratiNationalId => ValidatorPresets.EmiratiNationalIdMaxLength,
-        ValidatorKind.PostalCode => ValidatorPresets.PostalCodeMaxLength,
-        _ => null,
-    };
+    private static int? MaxLengthFor(ValidatorKind kind) =>
+        kind switch
+        {
+            ValidatorKind.SwiftBic => ValidatorPresets.SwiftBicMaxLength,
+            ValidatorKind.Iban => ValidatorPresets.IbanMaxLength,
+            ValidatorKind.Imei => ValidatorPresets.ImeiMaxLength,
+            ValidatorKind.VehiclePlate => ValidatorPresets.VehiclePlateMaxLength,
+            ValidatorKind.EgyptianNationalId => ValidatorPresets.EgyptianNationalIdMaxLength,
+            ValidatorKind.SaudiNationalId => ValidatorPresets.SaudiNationalIdMaxLength,
+            ValidatorKind.EmiratiNationalId => ValidatorPresets.EmiratiNationalIdMaxLength,
+            ValidatorKind.PostalCode => ValidatorPresets.PostalCodeMaxLength,
+            _ => null,
+        };
 
     /// <summary>
     /// Exhaustive dispatch, covering all 13 kinds.
     /// </summary>
-    private Error? RunValidator(ValidatorKind kind, string text, CustomField definition) => kind switch
-    {
-        ValidatorKind.SwiftBic => MatchPattern(
-            ValidatorPresets.SwiftBicPattern, text, definition, kind, "customFields.values.swiftBicInvalid"),
+    private Error? RunValidator(ValidatorKind kind, string text, CustomField definition) =>
+        kind switch
+        {
+            ValidatorKind.SwiftBic => MatchPattern(
+                ValidatorPresets.SwiftBicPattern,
+                text,
+                definition,
+                kind,
+                "customFields.values.swiftBicInvalid"
+            ),
 
-        ValidatorKind.Iban => MatchPatternWithChecksum(
-            ValidatorPresets.IbanPattern, ValidatorPresets.IsValidIbanChecksum, text, definition, kind,
-            "customFields.values.ibanInvalid"),
+            ValidatorKind.Iban => MatchPatternWithChecksum(
+                ValidatorPresets.IbanPattern,
+                ValidatorPresets.IsValidIbanChecksum,
+                text,
+                definition,
+                kind,
+                "customFields.values.ibanInvalid"
+            ),
 
-        ValidatorKind.Imei => MatchPatternWithChecksum(
-            ValidatorPresets.ImeiPattern, ValidatorPresets.IsValidImeiChecksum, text, definition, kind,
-            "customFields.values.imeiInvalid"),
+            ValidatorKind.Imei => MatchPatternWithChecksum(
+                ValidatorPresets.ImeiPattern,
+                ValidatorPresets.IsValidImeiChecksum,
+                text,
+                definition,
+                kind,
+                "customFields.values.imeiInvalid"
+            ),
 
-        ValidatorKind.VehiclePlate => MatchPattern(
-            ValidatorPresets.VehiclePlatePattern, text, definition, kind, "customFields.values.vehiclePlateInvalid"),
+            ValidatorKind.VehiclePlate => MatchPattern(
+                ValidatorPresets.VehiclePlatePattern,
+                text,
+                definition,
+                kind,
+                "customFields.values.vehiclePlateInvalid"
+            ),
 
-        ValidatorKind.EgyptianNationalId => MatchPattern(
-            ValidatorPresets.EgyptianNationalIdPattern, text, definition, kind,
-            "customFields.values.egyptianNationalIdInvalid"),
+            ValidatorKind.EgyptianNationalId => MatchPattern(
+                ValidatorPresets.EgyptianNationalIdPattern,
+                text,
+                definition,
+                kind,
+                "customFields.values.egyptianNationalIdInvalid"
+            ),
 
-        ValidatorKind.SaudiNationalId => MatchPatternWithChecksum(
-            ValidatorPresets.SaudiNationalIdPattern, ValidatorPresets.IsValidSaudiNationalIdChecksum, text,
-            definition, kind, "customFields.values.saudiNationalIdInvalid"),
+            ValidatorKind.SaudiNationalId => MatchPatternWithChecksum(
+                ValidatorPresets.SaudiNationalIdPattern,
+                ValidatorPresets.IsValidSaudiNationalIdChecksum,
+                text,
+                definition,
+                kind,
+                "customFields.values.saudiNationalIdInvalid"
+            ),
 
-        ValidatorKind.EmiratiNationalId => MatchPattern(
-            ValidatorPresets.EmiratiNationalIdPattern, text, definition, kind,
-            "customFields.values.emiratiNationalIdInvalid"),
+            ValidatorKind.EmiratiNationalId => MatchPattern(
+                ValidatorPresets.EmiratiNationalIdPattern,
+                text,
+                definition,
+                kind,
+                "customFields.values.emiratiNationalIdInvalid"
+            ),
 
-        ValidatorKind.PostalCode => RunPostalCode(text, definition),
+            ValidatorKind.PostalCode => RunPostalCode(text, definition),
 
-        ValidatorKind.NumericRange => RunNumericRange(text, definition),
-        ValidatorKind.LengthRange => RunLengthRange(text, definition),
-        ValidatorKind.OneOfList => RunOneOfList(text, definition),
-        ValidatorKind.WildcardContains => RunWildcardContains(text, definition),
-        ValidatorKind.WildcardStartsWith => RunWildcardStartsWith(text, definition),
+            ValidatorKind.NumericRange => RunNumericRange(text, definition),
+            ValidatorKind.LengthRange => RunLengthRange(text, definition),
+            ValidatorKind.OneOfList => RunOneOfList(text, definition),
+            ValidatorKind.WildcardContains => RunWildcardContains(text, definition),
+            ValidatorKind.WildcardStartsWith => RunWildcardStartsWith(text, definition),
 
-        _ => Error.Validation(
-            ErrorCodes.InvalidFormat,
-            _l["customFields.unsupportedValidatorKind", new { validatorKind = kind }]),
-    };
+            _ => Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.unsupportedValidatorKind", new { validatorKind = kind }]
+            ),
+        };
 
     /// <summary>
     /// Runs one compiled, timed pattern and fails closed on either outcome: no match, or timeout.
     /// </summary>
     private Error? MatchPattern(
-        Regex pattern, string text, CustomField definition, ValidatorKind kind, string failureMessageKey)
+        Regex pattern,
+        string text,
+        CustomField definition,
+        ValidatorKind kind,
+        string failureMessageKey
+    )
     {
         try
         {
             return pattern.IsMatch(text)
                 ? null
-                : Error.Validation(ErrorCodes.InvalidFormat, _l[failureMessageKey, new { key = definition.Key }]);
+                : Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l[failureMessageKey, new { key = definition.Key }]
+                );
         }
         catch (RegexMatchTimeoutException ex)
         {
@@ -93,8 +137,13 @@ public sealed partial class TextValueTypeHandler
     /// Shape pattern match followed by a checksum function gate.
     /// </summary>
     private Error? MatchPatternWithChecksum(
-        Regex shapePattern, Func<string, bool> checksum, string text, CustomField definition,
-        ValidatorKind kind, string failureMessageKey)
+        Regex shapePattern,
+        Func<string, bool> checksum,
+        string text,
+        CustomField definition,
+        ValidatorKind kind,
+        string failureMessageKey
+    )
     {
         bool shapeMatches;
         try
@@ -108,7 +157,10 @@ public sealed partial class TextValueTypeHandler
 
         if (!shapeMatches || !checksum(text))
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l[failureMessageKey, new { key = definition.Key }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l[failureMessageKey, new { key = definition.Key }]
+            );
         }
 
         return null;
@@ -123,9 +175,16 @@ public sealed partial class TextValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.postalCodeInvalid", new { key = definition.Key }]);
+                _l["customFields.values.postalCodeInvalid", new { key = definition.Key }]
+            );
         }
 
-        return MatchPattern(pattern!, text, definition, ValidatorKind.PostalCode, "customFields.values.postalCodeInvalid");
+        return MatchPattern(
+            pattern!,
+            text,
+            definition,
+            ValidatorKind.PostalCode,
+            "customFields.values.postalCodeInvalid"
+        );
     }
 }

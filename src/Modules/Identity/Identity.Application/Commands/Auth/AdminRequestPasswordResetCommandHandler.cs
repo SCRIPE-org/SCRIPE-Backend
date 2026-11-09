@@ -1,6 +1,8 @@
+using System.Security.Cryptography;
+using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -8,8 +10,6 @@ using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -67,12 +67,17 @@ public sealed class AdminRequestPasswordResetCommandHandler
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
-            if (tenantId == Guid.Empty) tenantId = null;
+            if (tenantId == Guid.Empty)
+                tenantId = null;
         }
 
         // Find admin by email — bypasses global tenant filter so tenant admins are visible
         // on anonymous requests (where CurrentTenantId is null and the normal filter would hide them).
-        var admin = await _adminRepository.GetByEmailForPasswordResetAsync(request.Email, tenantId, ct);
+        var admin = await _adminRepository.GetByEmailForPasswordResetAsync(
+            request.Email,
+            tenantId,
+            ct
+        );
         if (admin is null)
         {
             // Anti-enumeration: always return "sent" even if no account found
@@ -80,7 +85,11 @@ public sealed class AdminRequestPasswordResetCommandHandler
         }
 
         // Rate limiting
-        var canSend = await _otpService.CanSendOtpAsync(request.Email, OtpPurpose.PasswordReset, ct);
+        var canSend = await _otpService.CanSendOtpAsync(
+            request.Email,
+            OtpPurpose.PasswordReset,
+            ct
+        );
         if (!canSend.CanSend)
         {
             return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
@@ -99,7 +108,8 @@ public sealed class AdminRequestPasswordResetCommandHandler
             // This never touches the shared OtpCode table — other purposes (2FA, phone login)
             // still get the short human-typeable code untouched.
             var rawBytes = RandomNumberGenerator.GetBytes(32);
-            var rawToken = Convert.ToBase64String(rawBytes)
+            var rawToken = Convert
+                .ToBase64String(rawBytes)
                 .TrimEnd('=')
                 .Replace('+', '-')
                 .Replace('/', '_');
@@ -114,7 +124,13 @@ public sealed class AdminRequestPasswordResetCommandHandler
             // here; it exists solely so this send counts toward the same window as the "otp"
             // method, keeping one shared throttle across both delivery methods for this email.
             _ = await _otpService.GenerateOtpAsync(
-                null, admin.Id, request.Email, null, OtpPurpose.PasswordReset, ct);
+                null,
+                admin.Id,
+                request.Email,
+                null,
+                OtpPurpose.PasswordReset,
+                ct
+            );
 
             // GetByEmailForPasswordResetAsync returns a tracked entity (see its doc comment) —
             // safe to mutate and persist directly via the unit of work, same as GetAllByEmailForPasswordResetAsync
@@ -129,23 +145,26 @@ public sealed class AdminRequestPasswordResetCommandHandler
             // ("otp = searchParams.get('otp') || token"), so this needs no frontend change for
             // the URL itself — see this handler's summary for the one gap that DOES remain
             // (the intermediate peek-verify step still validates against the OTP table only).
-            var baseUrl = _configuration["App:FrontendUrl"]?.TrimEnd('/') ?? "https://admin.scripe.org";
+            var baseUrl =
+                _configuration["App:FrontendUrl"]?.TrimEnd('/') ?? "https://admin.scripe.org";
             var encodedEmail = Uri.EscapeDataString(request.Email);
             var resetLink = $"{baseUrl}/reset-password?token={rawToken}&email={encodedEmail}";
 
             try
             {
-                await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                    request.Email,
-                    "PasswordResetMagicLink",
-                    new Dictionary<string, string>
-                    {
-                        { "ResetLink", resetLink },
-                        { "UserName", admin.FirstName ?? admin.Username },
-                        { "ExpiresInMinutes", "10" }
-                    },
-                    ct
-                );
+                await _emailSender
+                    .ForRole(EmailSenderRole.Auth)
+                    .SendTemplatedEmailAsync(
+                        request.Email,
+                        "PasswordResetMagicLink",
+                        new Dictionary<string, string>
+                        {
+                            { "ResetLink", resetLink },
+                            { "UserName", admin.FirstName ?? admin.Username },
+                            { "ExpiresInMinutes", "10" },
+                        },
+                        ct
+                    );
             }
             catch (Exception ex)
             {
@@ -156,8 +175,8 @@ public sealed class AdminRequestPasswordResetCommandHandler
         {
             // Default: OTP code
             var code = await _otpService.GenerateOtpAsync(
-                null,      // userId — null because this is an Admin, not a User
-                admin.Id,  // adminId
+                null, // userId — null because this is an Admin, not a User
+                admin.Id, // adminId
                 request.Email,
                 null,
                 OtpPurpose.PasswordReset,
@@ -166,16 +185,18 @@ public sealed class AdminRequestPasswordResetCommandHandler
 
             try
             {
-                await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                    request.Email,
-                    "PasswordReset",
-                    new Dictionary<string, string>
-                    {
-                        { "Code", code },
-                        { "UserName", admin.FirstName ?? admin.Username }
-                    },
-                    ct
-                );
+                await _emailSender
+                    .ForRole(EmailSenderRole.Auth)
+                    .SendTemplatedEmailAsync(
+                        request.Email,
+                        "PasswordReset",
+                        new Dictionary<string, string>
+                        {
+                            { "Code", code },
+                            { "UserName", admin.FirstName ?? admin.Username },
+                        },
+                        ct
+                    );
             }
             catch (Exception ex)
             {

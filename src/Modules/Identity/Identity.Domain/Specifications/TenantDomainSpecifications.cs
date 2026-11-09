@@ -14,7 +14,8 @@ public sealed class TenantDomainByDomainSpec : Specification<TenantDomain>
 {
     private readonly string _normalized;
 
-    public TenantDomainByDomainSpec(string domain) => _normalized = domain.Trim().ToLowerInvariant();
+    public TenantDomainByDomainSpec(string domain) =>
+        _normalized = domain.Trim().ToLowerInvariant();
 
     public override Expression<Func<TenantDomain, bool>> ToExpression() =>
         d => d.Domain.ToLower() == _normalized && !d.IsDeleted;

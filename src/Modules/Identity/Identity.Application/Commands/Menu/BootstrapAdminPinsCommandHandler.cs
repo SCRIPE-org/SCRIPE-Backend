@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -20,7 +20,8 @@ namespace Identity.Application.Commands.Menu;
 ///
 /// Returns true if a pin was created, false if the admin already had pins (no-op).
 /// </summary>
-public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<BootstrapAdminPinsCommand, Result<bool>>
+public sealed class BootstrapAdminPinsCommandHandler
+    : IRequestHandler<BootstrapAdminPinsCommand, Result<bool>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IWorkspaceRepository _workspaceRepository;
@@ -65,11 +66,13 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
         var adminPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Context-scope filtering (Gate 2)
-        var contextFiltered = workspaces.Where(w =>
-            w.ContextScope == WorkspaceContextScope.Both ||
-            (hasTenantContext && w.ContextScope == WorkspaceContextScope.TenantOnly) ||
-            (!hasTenantContext && w.ContextScope == WorkspaceContextScope.PlatformOnly)
-        ).ToList();
+        var contextFiltered = workspaces
+            .Where(w =>
+                w.ContextScope == WorkspaceContextScope.Both
+                || (hasTenantContext && w.ContextScope == WorkspaceContextScope.TenantOnly)
+                || (!hasTenantContext && w.ContextScope == WorkspaceContextScope.PlatformOnly)
+            )
+            .ToList();
 
         // Gate 3 prep: Pre-compute module unlock status from Entitlements-owned feature definitions
         var moduleWorkspaces = contextFiltered
@@ -92,8 +95,9 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
         }
 
         // For Gate 5 auto-compute, load menu items (skip for SuperAdmin)
-        IReadOnlyList<MenuItem> allMenuItems =
-            isSuperAdmin ? [] : await _menuItemRepository.GetAllActiveAsync(ct);
+        IReadOnlyList<MenuItem> allMenuItems = isSuperAdmin
+            ? []
+            : await _menuItemRepository.GetAllActiveAsync(ct);
 
         // Find first workspace passing Gate 3 + Gate 4 + Gate 5
         var firstAccessible = contextFiltered
@@ -107,31 +111,43 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
                 var isModuleWs = w.Type == WorkspaceType.Module;
                 if (isModuleWs)
                 {
-                    if (!hasTenantContext) return false; // All modules locked without tenant
-                    if (!string.IsNullOrEmpty(w.FeatureFlag) && !unlockedFlags.Contains(w.FeatureFlag))
+                    if (!hasTenantContext)
+                        return false; // All modules locked without tenant
+                    if (
+                        !string.IsNullOrEmpty(w.FeatureFlag)
+                        && !unlockedFlags.Contains(w.FeatureFlag)
+                    )
                         return false; // Module not licensed
                 }
 
                 // SuperAdmin bypasses the remaining permission gates (4/5).
-                if (isSuperAdmin) return true;
+                if (isSuperAdmin)
+                    return true;
 
                 // Gate 4: RequiredPermission
-                if (!string.IsNullOrEmpty(w.RequiredPermission)
-                    && !adminPermissions.Contains(w.RequiredPermission))
+                if (
+                    !string.IsNullOrEmpty(w.RequiredPermission)
+                    && !adminPermissions.Contains(w.RequiredPermission)
+                )
                     return false;
 
                 // Gate 5: Auto-compute — ≥ 1 accessible menu item
                 var wsMenuItems = allMenuItems.Where(m => m.WorkspaceId == w.Id).ToList();
                 return wsMenuItems.Any(m =>
-                    string.IsNullOrEmpty(m.Resource) ||
-                    adminPermissions.Contains($"{m.Resource}.view")
+                    string.IsNullOrEmpty(m.Resource)
+                    || adminPermissions.Contains($"{m.Resource}.view")
                 );
             });
 
         if (firstAccessible == null)
             return false; // No accessible workspace — nothing to pin
 
-        var newPin = AdminWorkspacePin.Create(adminId, tenantContext, firstAccessible.Id, sortOrder: 0);
+        var newPin = AdminWorkspacePin.Create(
+            adminId,
+            tenantContext,
+            firstAccessible.Id,
+            sortOrder: 0
+        );
 
         try
         {
@@ -161,11 +177,13 @@ public sealed class BootstrapAdminPinsCommandHandler : IRequestHandler<Bootstrap
         while (current != null)
         {
             var msg = current.Message;
-            if (msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
+            if (
+                msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("unique", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("IX_AdminWorkspacePins", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase))
+                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase)
+            )
                 return true;
             current = current.InnerException;
         }

@@ -22,13 +22,27 @@ public sealed class PricingEngineDeterminismTests
         var books = new[] { PriceBook(_offeringId, 60m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m) };
 
-        var first = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
-        var second = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var first = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
+        var second = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         first.Amount.Should().Be(second.Amount);
         first.WinningCandidateId.Should().Be(second.WinningCandidateId);
-        first.Trace.Select(t => (t.Tier, t.CandidateId, t.Applied))
-            .Should().Equal(second.Trace.Select(t => (t.Tier, t.CandidateId, t.Applied)));
+        first
+            .Trace.Select(t => (t.Tier, t.CandidateId, t.Applied))
+            .Should()
+            .Equal(second.Trace.Select(t => (t.Tier, t.CandidateId, t.Applied)));
     }
 
     [Fact]
@@ -44,8 +58,20 @@ public sealed class PricingEngineDeterminismTests
         };
         var reversedRules = rules.Reverse().ToArray();
 
-        var forward = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, NoPriceBooks, NoDiscounts);
-        var reversed = PricingEvaluator.Evaluate(request, NoAgreementRates, reversedRules, NoPriceBooks, NoDiscounts);
+        var forward = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            NoPriceBooks,
+            NoDiscounts
+        );
+        var reversed = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            reversedRules,
+            NoPriceBooks,
+            NoDiscounts
+        );
 
         forward.WinningCandidateId.Should().Be(highId);
         reversed.WinningCandidateId.Should().Be(highId);
@@ -64,10 +90,25 @@ public sealed class PricingEngineDeterminismTests
         };
         var shuffled = new[] { books[2], books[0], books[1] };
 
-        var forward = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
-        var reordered = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, shuffled, NoDiscounts);
+        var forward = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
+        var reordered = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            shuffled,
+            NoDiscounts
+        );
 
-        forward.Trace.Select(t => t.CandidateId).Should().Equal(reordered.Trace.Select(t => t.CandidateId));
+        forward
+            .Trace.Select(t => t.CandidateId)
+            .Should()
+            .Equal(reordered.Trace.Select(t => t.CandidateId));
     }
 
     [Fact]
@@ -77,13 +118,30 @@ public sealed class PricingEngineDeterminismTests
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[]
         {
-            PercentageDiscount(_offeringId, 0.10m, priority: 10, stackingPolicy: StackingPolicy.Cumulative),
+            PercentageDiscount(
+                _offeringId,
+                0.10m,
+                priority: 10,
+                stackingPolicy: StackingPolicy.Cumulative
+            ),
             AmountDiscount(_offeringId, 5m, priority: 5, stackingPolicy: StackingPolicy.Cumulative),
         };
         var reversedDiscounts = discounts.Reverse().ToArray();
 
-        var forward = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
-        var reversed = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, reversedDiscounts);
+        var forward = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
+        var reversed = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            reversedDiscounts
+        );
 
         forward.Amount.Should().Be(reversed.Amount);
         forward.Amount.Should().Be(85m);

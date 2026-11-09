@@ -83,7 +83,12 @@ public sealed class RedisCacheService : ICacheService
         var serialized = JsonSerializer.Serialize(value, JsonOptions);
         var added = await _connectionMultiplexer
             .GetDatabase()
-            .StringSetAsync(key, serialized, expiration ?? TimeSpan.FromMinutes(30), When.NotExists);
+            .StringSetAsync(
+                key,
+                serialized,
+                expiration ?? TimeSpan.FromMinutes(30),
+                When.NotExists
+            );
 
         if (added)
             _logger.LogDebug("Redis cache key atomically claimed: {Key}", key);
@@ -91,7 +96,12 @@ public sealed class RedisCacheService : ICacheService
         return added;
     }
 
-    public async Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default)
+    public async Task<long> SetMaxAsync(
+        string key,
+        long value,
+        TimeSpan? expiration = null,
+        CancellationToken ct = default
+    )
     {
         ct.ThrowIfCancellationRequested();
         const string script = """
@@ -104,12 +114,17 @@ public sealed class RedisCacheService : ICacheService
             return tonumber(current)
             """;
         var ttl = expiration ?? TimeSpan.FromMinutes(30);
-        var result = await _connectionMultiplexer.GetDatabase().ScriptEvaluateAsync(
-            script,
-            [key],
-            [value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-             Math.Max(1L, (long)ttl.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture)]
-        );
+        var result = await _connectionMultiplexer
+            .GetDatabase()
+            .ScriptEvaluateAsync(
+                script,
+                [key],
+                [
+                    value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Math.Max(1L, (long)ttl.TotalMilliseconds)
+                        .ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ]
+            );
         return (long)result;
     }
 

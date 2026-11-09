@@ -21,8 +21,8 @@ public class TenantSettings : AuditableEntity<Guid>
     /// permission checks. Defaults to TenantWide to preserve legacy installations until an
     /// administrator explicitly adopts restricted operational scopes.
     /// </summary>
-    public VenueOperatorScopeMode VenueOperatorScopeMode { get; set; }
-        = VenueOperatorScopeMode.TenantWide;
+    public VenueOperatorScopeMode VenueOperatorScopeMode { get; set; } =
+        VenueOperatorScopeMode.TenantWide;
 
     // ===== QUOTA SETTINGS =====
 

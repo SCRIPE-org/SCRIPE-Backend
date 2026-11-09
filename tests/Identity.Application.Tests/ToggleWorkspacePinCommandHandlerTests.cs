@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Menu;
 using Identity.Domain.Entities;
@@ -12,9 +12,12 @@ namespace Identity.Application.Tests;
 public sealed class ToggleWorkspacePinCommandHandlerTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IWorkspaceRepository _workspaceRepository = Substitute.For<IWorkspaceRepository>();
-    private readonly IAdminWorkspacePinRepository _pinRepository = Substitute.For<IAdminWorkspacePinRepository>();
-    private readonly IMenuItemRepository _menuItemRepository = Substitute.For<IMenuItemRepository>();
+    private readonly IWorkspaceRepository _workspaceRepository =
+        Substitute.For<IWorkspaceRepository>();
+    private readonly IAdminWorkspacePinRepository _pinRepository =
+        Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IMenuItemRepository _menuItemRepository =
+        Substitute.For<IMenuItemRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly ToggleWorkspacePinCommandHandler _handler;
@@ -29,7 +32,8 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
             _pinRepository,
             _menuItemRepository,
             _unitOfWork,
-            _featureChecker);
+            _featureChecker
+        );
     }
 
     [Fact]
@@ -52,15 +56,19 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
             SortOrder = 0,
             FeatureFlag = null,
         };
-        _workspaceRepository.GetByKeyAsync("hrms", Arg.Any<CancellationToken>())
-            .Returns(workspace);
+        _workspaceRepository.GetByKeyAsync("hrms", Arg.Any<CancellationToken>()).Returns(workspace);
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new ToggleWorkspacePinCommand("hrms"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new ToggleWorkspacePinCommand("hrms"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("workspace.locked");
-        await _pinRepository.DidNotReceive().AddAsync(Arg.Any<AdminWorkspacePin>(), Arg.Any<CancellationToken>());
+        await _pinRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AdminWorkspacePin>(), Arg.Any<CancellationToken>());
     }
 }

@@ -80,7 +80,8 @@ public sealed class ConfirmReservationCommandHandler
         ISchedulableResourceRepository resources,
         VenueOperationalScopeGuard scope,
         IPriceSnapshotCaptureService priceSnapshots,
-        IBookingSlotPolicyValidator? slotPolicyValidator = null)
+        IBookingSlotPolicyValidator? slotPolicyValidator = null
+    )
     {
         _reservationRepository = reservationRepository;
         _bookingHoldRepository = bookingHoldRepository;
@@ -101,7 +102,9 @@ public sealed class ConfirmReservationCommandHandler
     }
 
     public async Task<Result<ConfirmReservationResult>> Handle(
-        ConfirmReservationCommand request, CancellationToken ct)
+        ConfirmReservationCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -115,11 +118,19 @@ public sealed class ConfirmReservationCommandHandler
             // Actor/tenant/operation/correlation only — never resource or customer detail.
             _logger.LogWarning(
                 "Reservation confirm denied: actor {ActorId} tenant {TenantId} lacks permission {Permission} (correlation {CorrelationId}).",
-                _currentUser.Id, tenantId, ConfirmPermission, Guid.NewGuid());
+                _currentUser.Id,
+                tenantId,
+                ConfirmPermission,
+                Guid.NewGuid()
+            );
             return Error.Forbidden(ErrorCodes.Forbidden, _l["booking.permissionDenied"]);
         }
 
-        var idempotencyKeyResult = IdempotencyKey.Create(tenantId.Value, OperationName, request.IdempotencyKey);
+        var idempotencyKeyResult = IdempotencyKey.Create(
+            tenantId.Value,
+            OperationName,
+            request.IdempotencyKey
+        );
         if (!idempotencyKeyResult.IsSuccess)
         {
             return Result.Failure<ConfirmReservationResult>(idempotencyKeyResult.Error);
@@ -128,7 +139,10 @@ public sealed class ConfirmReservationCommandHandler
         var reservationId = _idEncryption.TryDecrypt(request.ReservationId);
         if (!reservationId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("reservation") }]
+            );
         }
 
         // A receipt is an execution cache, not an authorization cache. Resolve the target from the
@@ -141,8 +155,11 @@ public sealed class ConfirmReservationCommandHandler
         }
 
         var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
-        if (resource is null || resource.IsDeleted
-            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+        if (
+            resource is null
+            || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess
+        )
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
 
         if (string.IsNullOrWhiteSpace(request.PriceQuoteId))
@@ -153,15 +170,21 @@ public sealed class ConfirmReservationCommandHandler
         var priceQuoteId = _idEncryption.TryDecrypt(request.PriceQuoteId);
         if (!priceQuoteId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("priceQuote") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("priceQuote") }]
+            );
         }
 
         var requestFingerprint = CreateRequestFingerprint(reservationId.Value, priceQuoteId.Value);
 
         // D-09: a replay returns the original result without reconfirming or double-counting quota,
         // but only after current target authorization has been established.
-        var existingRecord = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
+        var existingRecord = await _idempotencyRepository.GetAsync(
+            OperationName,
+            request.IdempotencyKey,
+            ct
+        );
         if (existingRecord is not null)
         {
             return ReplayConfirm(existingRecord, reservationId.Value, requestFingerprint);
@@ -170,7 +193,11 @@ public sealed class ConfirmReservationCommandHandler
         if (_slotPolicyValidator is not null)
         {
             var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(
-                resource, reservation.RequestedStartUtc, reservation.RequestedEndUtc, ct);
+                resource,
+                reservation.RequestedStartUtc,
+                reservation.RequestedEndUtc,
+                ct
+            );
             if (!slotValidation.IsSuccess)
             {
                 return Result.Failure<ConfirmReservationResult>(slotValidation.Error);
@@ -184,7 +211,10 @@ public sealed class ConfirmReservationCommandHandler
         // refused here rather than absorbed.
         if (reservation.Status != ReservationStatus.Held)
         {
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForConfirmation"]);
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                _l["booking.notEligibleForConfirmation"]
+            );
         }
 
         // The hold is what holds the capacity. This lookup intentionally means persisted Active,
@@ -204,14 +234,22 @@ public sealed class ConfirmReservationCommandHandler
             // persisted expiry predicate is part of the same UPDATE, so an active row at or before
             // its expiry boundary cannot be converted merely because the sweep has not run yet.
             var converted = await _bookingHoldRepository.TryConvertAsync(
-                tenantId.Value, hold.Id, _clock.UtcNow, ct);
+                tenantId.Value,
+                hold.Id,
+                _clock.UtcNow,
+                ct
+            );
             if (converted == 0)
             {
                 // Lost to a concurrent confirm, or the expiry job took the hold first. Not cached
                 // against the idempotency key — a replay should re-observe live state rather than be
                 // bound permanently to this failure.
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                var winner = await _idempotencyRepository.GetAsync(OperationName, request.IdempotencyKey, ct);
+                var winner = await _idempotencyRepository.GetAsync(
+                    OperationName,
+                    request.IdempotencyKey,
+                    ct
+                );
                 if (winner is not null)
                 {
                     return ReplayConfirm(winner, reservationId.Value, requestFingerprint);
@@ -220,17 +258,21 @@ public sealed class ConfirmReservationCommandHandler
                 return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.noActiveHold"]);
             }
 
-            var snapshot = await _priceSnapshots.CapturePendingAsync(new PriceSnapshotCaptureRequest(
-                tenantId.Value,
-                priceQuoteId.Value,
-                reservation.Id,
-                reservation.ResourceId,
-                reservation.PayerPartyId,
-                reservation.Quantity,
-                reservation.RequestedStartUtc,
-                reservation.RequestedEndUtc,
-                request.IdempotencyKey,
-                _currentUser.Id), ct);
+            var snapshot = await _priceSnapshots.CapturePendingAsync(
+                new PriceSnapshotCaptureRequest(
+                    tenantId.Value,
+                    priceQuoteId.Value,
+                    reservation.Id,
+                    reservation.ResourceId,
+                    reservation.PayerPartyId,
+                    reservation.Quantity,
+                    reservation.RequestedStartUtc,
+                    reservation.RequestedEndUtc,
+                    request.IdempotencyKey,
+                    _currentUser.Id
+                ),
+                ct
+            );
             if (!snapshot.IsSuccess)
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
@@ -239,25 +281,38 @@ public sealed class ConfirmReservationCommandHandler
 
             var priceSnapshotId = snapshot.Value.PriceSnapshotId;
             var snapshotBound = await _reservationRepository.TryBindPriceSnapshotAsync(
-                reservation.Id, priceSnapshotId, ct);
+                reservation.Id,
+                priceSnapshotId,
+                ct
+            );
             if (snapshotBound == 0)
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForConfirmation"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["booking.notEligibleForConfirmation"]
+                );
             }
 
             // ExecuteUpdate does not update the tracked reservation used below for audit/result.
             reservation.PriceSnapshotId = priceSnapshotId;
 
             var transitioned = await _reservationRepository.TryTransitionStatusAsync(
-                reservation.Id, ReservationStatus.Held, ReservationStatus.Confirmed, ct);
+                reservation.Id,
+                ReservationStatus.Held,
+                ReservationStatus.Confirmed,
+                ct
+            );
             if (transitioned == 0)
             {
                 // Unreachable while the hold CAS above is the only route to Confirmed, but kept for
                 // the same reason CreateHoldCommandHandler keeps its equivalent: a future command
                 // that moves a reservation off Held must not have its transition silently overwritten.
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForConfirmation"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["booking.notEligibleForConfirmation"]
+                );
             }
 
             // ExecuteUpdate does not feed the change tracker; bring the tracked instance back in line
@@ -271,46 +326,58 @@ public sealed class ConfirmReservationCommandHandler
 
             // Zero delta on purpose: confirmation transfers an allocation rather than changing one.
             // Recorded so the ledger can explain why this hold went inactive without a release.
-            await _ledgerRepository.AddAsync(new CapacityLedgerEntry
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                ResourceId = reservation.ResourceId,
-                ReservationId = reservation.Id,
-                BookingHoldId = hold.Id,
-                BucketStartUtc = reservation.RequestedStartUtc,
-                DeltaQuantity = 0,
-                Reason = CapacityLedgerEntryReason.HoldConverted,
-            }, ct);
+            await _ledgerRepository.AddAsync(
+                new CapacityLedgerEntry
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    ResourceId = reservation.ResourceId,
+                    ReservationId = reservation.Id,
+                    BookingHoldId = hold.Id,
+                    BucketStartUtc = reservation.RequestedStartUtc,
+                    DeltaQuantity = 0,
+                    Reason = CapacityLedgerEntryReason.HoldConverted,
+                },
+                ct
+            );
 
-            await _historyRepository.AddAsync(new BookingStatusHistory
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                ReservationId = reservation.Id,
-                FromStatus = ReservationStatus.Held,
-                ToStatus = ReservationStatus.Confirmed,
-                TransitionCode = "T06",
-                ActorId = _currentUser.Id,
-                ActorType = "Staff",
-                CorrelationId = Guid.NewGuid(),
-            }, ct);
+            await _historyRepository.AddAsync(
+                new BookingStatusHistory
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    ReservationId = reservation.Id,
+                    FromStatus = ReservationStatus.Held,
+                    ToStatus = ReservationStatus.Confirmed,
+                    TransitionCode = "T06",
+                    ActorId = _currentUser.Id,
+                    ActorType = "Staff",
+                    CorrelationId = Guid.NewGuid(),
+                },
+                ct
+            );
 
-            var successResult = Result.Success(new ConfirmReservationResult(
-                _idEncryption.Encrypt(reservation.Id),
-                _idEncryption.Encrypt(hold.Id)));
+            var successResult = Result.Success(
+                new ConfirmReservationResult(
+                    _idEncryption.Encrypt(reservation.Id),
+                    _idEncryption.Encrypt(hold.Id)
+                )
+            );
 
             var receipt = new ConfirmReservationIdempotencyReceipt(
                 IdempotencyFingerprintVersion,
                 requestFingerprint,
-                successResult.Value);
+                successResult.Value
+            );
             await _idempotencyRepository.AddAsync(
                 BookingIdempotencyRecordMapper.ToRecord(
                     tenantId.Value,
                     OperationName,
                     request.IdempotencyKey,
-                    Result.Success(receipt)),
-                ct);
+                    Result.Success(receipt)
+                ),
+                ct
+            );
 
             await _unitOfWork.CommitTransactionAsync(ct);
 
@@ -335,7 +402,11 @@ public sealed class ConfirmReservationCommandHandler
     /// confirmed. Undoing that over a counter discrepancy would be the worse outcome — the counter is
     /// repairable by reconciliation, a retracted confirmation is not.
     /// </summary>
-    private async Task ConfirmQuotaSlotAsync(Guid tenantId, Guid reservationId, CancellationToken ct)
+    private async Task ConfirmQuotaSlotAsync(
+        Guid tenantId,
+        Guid reservationId,
+        CancellationToken ct
+    )
     {
         try
         {
@@ -345,66 +416,103 @@ public sealed class ConfirmReservationCommandHandler
         {
             _logger.LogError(
                 ex,
-                "Reservation {ReservationId} was confirmed and committed for tenant {TenantId}, but the quota " +
-                "confirmation ({ResourceType}) failed. The counter now holds a stale reserved slot and understates " +
-                "usage by one; RECONCILIATION REQUIRED. The booking itself is valid and must not be reversed.",
-                reservationId, tenantId, QuotaResourceType);
+                "Reservation {ReservationId} was confirmed and committed for tenant {TenantId}, but the quota "
+                    + "confirmation ({ResourceType}) failed. The counter now holds a stale reserved slot and understates "
+                    + "usage by one; RECONCILIATION REQUIRED. The booking itself is valid and must not be reversed.",
+                reservationId,
+                tenantId,
+                QuotaResourceType
+            );
         }
     }
 
     private async Task MarkPriceSnapshotBoundAsync(
-        Guid tenantId, Guid priceSnapshotId, Guid reservationId, CancellationToken ct)
+        Guid tenantId,
+        Guid priceSnapshotId,
+        Guid reservationId,
+        CancellationToken ct
+    )
     {
         try
         {
             var result = await _priceSnapshots.MarkBoundAsync(
-                tenantId, priceSnapshotId, reservationId, _currentUser.Id, ct);
+                tenantId,
+                priceSnapshotId,
+                reservationId,
+                _currentUser.Id,
+                ct
+            );
             if (!result.IsSuccess)
             {
                 _logger.LogError(
-                    "Reservation {ReservationId} committed for tenant {TenantId}, but price snapshot {PriceSnapshotId} " +
-                    "could not be marked bound. Code={ErrorCode}; reconciliation required.",
-                    reservationId, tenantId, priceSnapshotId, result.Error.Code);
+                    "Reservation {ReservationId} committed for tenant {TenantId}, but price snapshot {PriceSnapshotId} "
+                        + "could not be marked bound. Code={ErrorCode}; reconciliation required.",
+                    reservationId,
+                    tenantId,
+                    priceSnapshotId,
+                    result.Error.Code
+                );
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex,
-                "Reservation {ReservationId} committed for tenant {TenantId}, but price snapshot {PriceSnapshotId} " +
-                "could not be marked bound; reconciliation required.",
-                reservationId, tenantId, priceSnapshotId);
+            _logger.LogError(
+                ex,
+                "Reservation {ReservationId} committed for tenant {TenantId}, but price snapshot {PriceSnapshotId} "
+                    + "could not be marked bound; reconciliation required.",
+                reservationId,
+                tenantId,
+                priceSnapshotId
+            );
         }
     }
 
     private static string CreateRequestFingerprint(Guid reservationId, Guid priceQuoteId)
     {
-        var canonical = $"confirm-v{IdempotencyFingerprintVersion}\n{reservationId:N}\n{priceQuoteId:N}";
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+        var canonical =
+            $"confirm-v{IdempotencyFingerprintVersion}\n{reservationId:N}\n{priceQuoteId:N}";
+        return Convert
+            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)))
+            .ToLowerInvariant();
     }
 
     private static bool FingerprintsMatch(int version, string stored, string current) =>
         version == IdempotencyFingerprintVersion
         && CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(stored),
-            Encoding.ASCII.GetBytes(current));
+            Encoding.ASCII.GetBytes(current)
+        );
 
     private Result<ConfirmReservationResult> ReplayConfirm(
         BookingIdempotencyRecord record,
         Guid requestedReservationId,
-        string requestFingerprint)
+        string requestFingerprint
+    )
     {
         if (record.ValueTypeName == typeof(ConfirmReservationIdempotencyReceipt).FullName)
         {
-            var receiptResult = BookingIdempotencyRecordMapper.Deserialize<ConfirmReservationIdempotencyReceipt>(record);
+            var receiptResult =
+                BookingIdempotencyRecordMapper.Deserialize<ConfirmReservationIdempotencyReceipt>(
+                    record
+                );
             if (!receiptResult.IsSuccess)
             {
                 return Result.Failure<ConfirmReservationResult>(receiptResult.Error);
             }
 
             var receipt = receiptResult.Value;
-            if (!FingerprintsMatch(receipt.FingerprintVersion, receipt.RequestFingerprint, requestFingerprint))
+            if (
+                !FingerprintsMatch(
+                    receipt.FingerprintVersion,
+                    receipt.RequestFingerprint,
+                    requestFingerprint
+                )
+            )
             {
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["booking.idempotencyKeyPayloadConflict"]
+                );
             }
 
             return Result.Replay(receipt.Result);
@@ -416,9 +524,15 @@ public sealed class ConfirmReservationCommandHandler
         if (replay.IsSuccess)
         {
             var replayReservationId = _idEncryption.TryDecrypt(replay.Value.ReservationId);
-            if (!replayReservationId.HasValue || replayReservationId.Value != requestedReservationId)
+            if (
+                !replayReservationId.HasValue
+                || replayReservationId.Value != requestedReservationId
+            )
             {
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["booking.idempotencyKeyPayloadConflict"]
+                );
             }
         }
 
@@ -428,5 +542,6 @@ public sealed class ConfirmReservationCommandHandler
     private sealed record ConfirmReservationIdempotencyReceipt(
         int FingerprintVersion,
         string RequestFingerprint,
-        ConfirmReservationResult Result);
+        ConfirmReservationResult Result
+    );
 }

@@ -4,9 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using API.Controllers;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Tenant;
 using Microsoft.AspNetCore.Authorization;
@@ -41,7 +41,8 @@ public sealed class CustomizationControllerBrandingSessionTests
             _mediator,
             _idEncryption,
             _downloadService,
-            Substitute.For<ILogger<CustomizationController>>());
+            Substitute.For<ILogger<CustomizationController>>()
+        );
     }
 
     private static PublicTenantBrandingDto Branding(string? logoUrl, string? faviconUrl) =>
@@ -55,7 +56,8 @@ public sealed class CustomizationControllerBrandingSessionTests
             SecondaryColor: null,
             LoginHeadline: null,
             LoginSubtitle: null,
-            IdentityProviderMode: "inherit");
+            IdentityProviderMode: "inherit"
+        );
 
     [Fact]
     public async Task ResolveTenantByDomain_ReturnsWorkingSessionUrls_ForLogoAndFavicon()
@@ -66,45 +68,73 @@ public sealed class CustomizationControllerBrandingSessionTests
         // attribute-presence assertion below).
         const string rawLogoPath = "/api/files/tenant-logos/ACME_logo.png";
         const string rawFaviconPath = "/api/files/tenant-logos/ACME_favicon.png";
-        _mediator.Send(Arg.Any<ResolveTenantByDomainQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<ResolveTenantByDomainQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(Branding(rawLogoPath, rawFaviconPath)));
 
-        _downloadService.CreateDownloadSessionAsync(rawLogoPath, Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+        _downloadService
+            .CreateDownloadSessionAsync(
+                rawLogoPath,
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns("logo-session-id");
-        _downloadService.CreateDownloadSessionAsync(rawFaviconPath, Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+        _downloadService
+            .CreateDownloadSessionAsync(
+                rawFaviconPath,
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns("favicon-session-id");
 
         // Act
-        var result = await _controller.ResolveTenantByDomain(domain: "acme.scripe.org", ct: CancellationToken.None);
+        var result = await _controller.ResolveTenantByDomain(
+            domain: "acme.scripe.org",
+            ct: CancellationToken.None
+        );
 
         // Assert
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         var branding = ok.Value.Should().BeOfType<PublicTenantBrandingDto>().Subject;
 
-        branding.LogoUrl.Should().Be("/api/v1/downloads/session/logo-session-id",
-            "the frontend has no Authorization header pre-login and cannot use the raw storage path");
+        branding
+            .LogoUrl.Should()
+            .Be(
+                "/api/v1/downloads/session/logo-session-id",
+                "the frontend has no Authorization header pre-login and cannot use the raw storage path"
+            );
         branding.FaviconUrl.Should().Be("/api/v1/downloads/session/favicon-session-id");
 
         // The mediator's command pipeline (FeatureCheckBehavior) rejects any
         // IRequireFeature request — which CreateDownloadSessionCommand is —
         // from a tenant-less caller, so the fix must not route through it.
-        await _mediator.DidNotReceive().Send(
-            Arg.Any<Media.Application.Queries.CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(
+                Arg.Any<Media.Application.Queries.CreateDownloadSessionCommand>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task ResolveTenantByDomain_LeavesFieldsUntouched_WhenNoBrandingImagesAreSet()
     {
-        _mediator.Send(Arg.Any<ResolveTenantByDomainQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<ResolveTenantByDomainQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(Branding(null, null)));
 
-        var result = await _controller.ResolveTenantByDomain(code: "ACME", ct: CancellationToken.None);
+        var result = await _controller.ResolveTenantByDomain(
+            code: "ACME",
+            ct: CancellationToken.None
+        );
 
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         var branding = ok.Value.Should().BeOfType<PublicTenantBrandingDto>().Subject;
         branding.LogoUrl.Should().BeNull();
         branding.FaviconUrl.Should().BeNull();
-        await _downloadService.DidNotReceiveWithAnyArgs().CreateDownloadSessionAsync(default!, default, default);
+        await _downloadService
+            .DidNotReceiveWithAnyArgs()
+            .CreateDownloadSessionAsync(default!, default, default);
     }
 
     [Fact]
@@ -113,12 +143,23 @@ public sealed class CustomizationControllerBrandingSessionTests
         // A download-session subsystem hiccup must not take down the whole
         // pre-login branding response.
         const string rawLogoPath = "/api/files/tenant-logos/ACME_logo.png";
-        _mediator.Send(Arg.Any<ResolveTenantByDomainQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<ResolveTenantByDomainQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(Branding(rawLogoPath, null)));
-        _downloadService.CreateDownloadSessionAsync(rawLogoPath, Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<string>(new InvalidOperationException("cache unavailable")));
+        _downloadService
+            .CreateDownloadSessionAsync(
+                rawLogoPath,
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Task.FromException<string>(new InvalidOperationException("cache unavailable"))
+            );
 
-        var result = await _controller.ResolveTenantByDomain(domain: "acme.scripe.org", ct: CancellationToken.None);
+        var result = await _controller.ResolveTenantByDomain(
+            domain: "acme.scripe.org",
+            ct: CancellationToken.None
+        );
 
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         var branding = ok.Value.Should().BeOfType<PublicTenantBrandingDto>().Subject;
@@ -128,8 +169,12 @@ public sealed class CustomizationControllerBrandingSessionTests
     [Fact]
     public void ResolveTenantByDomain_ShouldStayAnonymous()
     {
-        var method = typeof(CustomizationController).GetMethod(nameof(CustomizationController.ResolveTenantByDomain));
-        method!.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull(
-            "a pre-login visitor reaches this endpoint with no Authorization header");
+        var method = typeof(CustomizationController).GetMethod(
+            nameof(CustomizationController.ResolveTenantByDomain)
+        );
+        method!
+            .GetCustomAttribute<AllowAnonymousAttribute>()
+            .Should()
+            .NotBeNull("a pre-login visitor reaches this endpoint with no Authorization header");
     }
 }

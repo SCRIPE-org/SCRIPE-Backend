@@ -11,8 +11,8 @@ namespace Venue.Application.Queries;
 public sealed record GetOperationsCalendarQuery(
     DateOnly? DateLocal,
     string TimeZoneId,
-    IReadOnlyList<string> ResourceIds)
-    : IQuery<Result<OperationsCalendarResponse>>, IRequireFeature
+    IReadOnlyList<string> ResourceIds
+) : IQuery<Result<OperationsCalendarResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Venue.Enabled";
 }

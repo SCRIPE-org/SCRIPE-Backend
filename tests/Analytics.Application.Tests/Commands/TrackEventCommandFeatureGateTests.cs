@@ -1,6 +1,6 @@
 using Analytics.Application.Commands.Events;
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 
 namespace Analytics.Application.Tests.Commands;
 

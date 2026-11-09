@@ -15,13 +15,14 @@ using Entity = Integrations.Domain.Entities.Integration;
 public class IntegrationRepository : Repository<Entity, Guid>, IIntegrationRepository
 {
     public IntegrationRepository(IntegrationsDbContext context)
-    : base(context) { }
+        : base(context) { }
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
 
@@ -33,23 +34,21 @@ public class IntegrationRepository : Repository<Entity, Guid>, IIntegrationRepos
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .ToListAsync(ct);
+            .OrderByDescending(e => e.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
 
         return (items, totalCount);
     }
 
     public async Task<bool> NameExistsAsync(
-          string name,
-          Guid? excludeId = null,
-          CancellationToken ct = default)
+        string name,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
-        .AnyAsync(
-        e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value),
-        ct
-        );
+            .AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
     }
 }

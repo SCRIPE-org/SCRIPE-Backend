@@ -1,14 +1,13 @@
-
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Entitlements.Application.Abstractions;
+using Core.Application.Common;
 using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Core.Application.Common;
 
 namespace Entitlements.Infrastructure.Payment;
 
@@ -37,7 +36,8 @@ public class PayPalHttpClient
         HttpClient http,
         IOptions<PayPalSettings> settings,
         ITenantPaymentGatewayContext tenantContext,
-        ILogger<PayPalHttpClient> logger)
+        ILogger<PayPalHttpClient> logger
+    )
     {
         _http = http;
         _settings = settings.Value;
@@ -62,18 +62,27 @@ public class PayPalHttpClient
         var content = new StringContent(
             JsonSerializer.Serialize(body, JsonOptions),
             Encoding.UTF8,
-            "application/json");
+            "application/json"
+        );
         var response = await _http.PostAsync(endpoint, content, ct);
         await EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct);
     }
 
     /// <summary>Send an authenticated POST request without response body.</summary>
-    public async Task PostAsync(string endpoint, object? body = null, CancellationToken ct = default)
+    public async Task PostAsync(
+        string endpoint,
+        object? body = null,
+        CancellationToken ct = default
+    )
     {
         await EnsureAuthenticatedAsync(ct);
         var content = body is not null
-            ? new StringContent(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, "application/json")
+            ? new StringContent(
+                JsonSerializer.Serialize(body, JsonOptions),
+                Encoding.UTF8,
+                "application/json"
+            )
             : null;
         var response = await _http.PostAsync(endpoint, content, ct);
         await EnsureSuccessAsync(response, ct);
@@ -83,9 +92,15 @@ public class PayPalHttpClient
     /// Verify a webhook signature by calling PayPal's verification endpoint.
     /// </summary>
     public async Task<bool> VerifyWebhookSignatureAsync(
-        string webhookId, string transmissionId, string transmissionTime,
-        string certUrl, string authAlgo, string transmissionSig,
-        string webhookEvent, CancellationToken ct = default)
+        string webhookId,
+        string transmissionId,
+        string transmissionTime,
+        string certUrl,
+        string authAlgo,
+        string transmissionSig,
+        string webhookEvent,
+        CancellationToken ct = default
+    )
     {
         await EnsureAuthenticatedAsync(ct);
 
@@ -103,13 +118,18 @@ public class PayPalHttpClient
         var content = new StringContent(
             JsonSerializer.Serialize(verificationBody),
             Encoding.UTF8,
-            "application/json");
-        var response = await _http.PostAsync("/v1/notifications/verify-webhook-signature", content, ct);
+            "application/json"
+        );
+        var response = await _http.PostAsync(
+            "/v1/notifications/verify-webhook-signature",
+            content,
+            ct
+        );
         await EnsureSuccessAsync(response, ct);
 
         var result = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
-        return result.TryGetProperty("verification_status", out var status) &&
-               status.GetString()?.Equals("SUCCESS", StringComparison.OrdinalIgnoreCase) == true;
+        return result.TryGetProperty("verification_status", out var status)
+            && status.GetString()?.Equals("SUCCESS", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     /// <summary>
@@ -134,27 +154,31 @@ public class PayPalHttpClient
             var clientSecret = GetClientSecret();
 
             var credentials = Convert.ToBase64String(
-                Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}"));
+                Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}")
+            );
 
             var request = new HttpRequestMessage(HttpMethod.Post, "/v1/oauth2/token");
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
-            request.Content = new FormUrlEncodedContent(new[]
-            {
-                new KeyValuePair<string, string>("grant_type", "client_credentials"),
-            });
+            request.Content = new FormUrlEncodedContent(
+                new[] { new KeyValuePair<string, string>("grant_type", "client_credentials") }
+            );
 
             var response = await _http.SendAsync(request, ct);
             await EnsureSuccessAsync(response, ct);
 
-            var tokenResult = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            var tokenResult = await response.Content.ReadFromJsonAsync<JsonElement>(
+                cancellationToken: ct
+            );
             _accessToken = tokenResult.GetProperty("access_token").GetString();
             var expiresIn = tokenResult.GetProperty("expires_in").GetInt32();
 
             // Renew 60s before expiry for safety margin
             _tokenExpiry = DateTime.UtcNow.AddSeconds(expiresIn - 60);
 
-            _http.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Bearer", _accessToken);
+            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                _accessToken
+            );
 
             _logger.LogDebug("PayPal access token acquired, expires in {ExpiresIn}s", expiresIn);
         }
@@ -171,22 +195,30 @@ public class PayPalHttpClient
             var body = await response.Content.ReadAsStringAsync(ct);
             _logger.LogError(
                 "PayPal API error: {StatusCode} {Endpoint} — {Body}",
-                (int)response.StatusCode, response.RequestMessage?.RequestUri, body);
+                (int)response.StatusCode,
+                response.RequestMessage?.RequestUri,
+                body
+            );
             throw new HttpRequestException(
                 $"PayPal API returned {(int)response.StatusCode}: {body}",
-                null, response.StatusCode);
+                null,
+                response.StatusCode
+            );
         }
     }
 
-    private string GetClientId() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
-        ? _tenantContext.ClientId
-        : _settings.ClientId;
+    private string GetClientId() =>
+        _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
+            ? _tenantContext.ClientId
+            : _settings.ClientId;
 
-    private string GetClientSecret() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
-        ? _tenantContext.SecretKey
-        : _settings.ClientSecret;
+    private string GetClientSecret() =>
+        _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
+            ? _tenantContext.SecretKey
+            : _settings.ClientSecret;
 
-    private string GetWebhookId() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
-        ? _tenantContext.WebhookId
-        : _settings.WebhookId;
+    private string GetWebhookId() =>
+        _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.PayPal
+            ? _tenantContext.WebhookId
+            : _settings.WebhookId;
 }

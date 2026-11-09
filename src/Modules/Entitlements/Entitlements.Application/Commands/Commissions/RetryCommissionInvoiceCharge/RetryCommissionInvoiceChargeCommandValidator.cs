@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCh
 /// <summary>
 /// Validator for RetryCommissionInvoiceChargeCommand.
 /// </summary>
-public sealed class RetryCommissionInvoiceChargeCommandValidator : AbstractValidator<RetryCommissionInvoiceChargeCommand>
+public sealed class RetryCommissionInvoiceChargeCommandValidator
+    : AbstractValidator<RetryCommissionInvoiceChargeCommand>
 {
     public RetryCommissionInvoiceChargeCommandValidator()
     {

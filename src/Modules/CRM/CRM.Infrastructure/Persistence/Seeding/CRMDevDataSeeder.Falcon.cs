@@ -1,7 +1,7 @@
-using CRM.Infrastructure.Persistence;
 using Core.Infrastructure.Architecture;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
+using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -12,26 +12,39 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 /// </summary>
 public partial class CRMDevDataSeeder
 {
-    private static async Task SeedFalconCrmDataAsync(CRMDbContext context, ILogger logger, CancellationToken ct)
+    private static async Task SeedFalconCrmDataAsync(
+        CRMDbContext context,
+        ILogger logger,
+        CancellationToken ct
+    )
     {
         var tenantId = DevSeedConstants.FalconTenantId;
         var adminUserId = DevSeedConstants.FalconSuperAdminId;
         var utcNow = DateTime.UtcNow;
 
-        var pipeline = await context.Pipelines
-            .IgnoreQueryFilters()
+        var pipeline = await context
+            .Pipelines.IgnoreQueryFilters()
             .Include(p => p.Stages)
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Key == "default", ct);
 
-        if (pipeline == null || pipeline.Stages.Count == 0) return;
+        if (pipeline == null || pipeline.Stages.Count == 0)
+            return;
 
         var stagesByKey = pipeline.Stages.ToDictionary(s => s.StageKey);
         var solutionFitStage = stagesByKey["default.solution_fit"];
         var proposalStage = stagesByKey["default.proposal"];
 
         // 1. Commercial Account & Contact (PartyKernel Projections)
-        var account1Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmAccountPartyRef", 1);
-        if (!await context.AccountPartyRefs.IgnoreQueryFilters().AnyAsync(a => a.Id == account1Id, ct))
+        var account1Id = DevSeedConstants.CreateDeterministicGuid(
+            tenantId,
+            "CrmAccountPartyRef",
+            1
+        );
+        if (
+            !await context
+                .AccountPartyRefs.IgnoreQueryFilters()
+                .AnyAsync(a => a.Id == account1Id, ct)
+        )
         {
             var account1 = new CrmAccountPartyRef
             {
@@ -42,28 +55,40 @@ public partial class CRMDevDataSeeder
                 CommercialTierCode = "Ultra",
                 PreferredCurrencyCode = "AED",
                 OwnerUserId = adminUserId,
-                CommercialNotes = "Specialized sports medicine and athletic recovery clinic for racquet athletes.",
+                CommercialNotes =
+                    "Specialized sports medicine and athletic recovery clinic for racquet athletes.",
                 CreatedAt = utcNow.AddMonths(-3),
-                ModifiedAt = utcNow.AddMonths(-1)
+                ModifiedAt = utcNow.AddMonths(-1),
             };
             await context.AccountPartyRefs.AddAsync(account1, ct);
 
-            await context.PartyCorrelations.AddAsync(new CrmPartyOperationCorrelation
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                CrmEntityType = "AccountPartyRef",
-                CrmEntityId = account1Id,
-                PartyId = DevSeedConstants.PhysioSarahPartyId,
-                CorrelationKind = "DirectLink",
-                CorrelatedAtUtc = utcNow.AddMonths(-3),
-                CreatedAt = utcNow.AddMonths(-3),
-                ModifiedAt = utcNow.AddMonths(-3)
-            }, ct);
+            await context.PartyCorrelations.AddAsync(
+                new CrmPartyOperationCorrelation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    CrmEntityType = "AccountPartyRef",
+                    CrmEntityId = account1Id,
+                    PartyId = DevSeedConstants.PhysioSarahPartyId,
+                    CorrelationKind = "DirectLink",
+                    CorrelatedAtUtc = utcNow.AddMonths(-3),
+                    CreatedAt = utcNow.AddMonths(-3),
+                    ModifiedAt = utcNow.AddMonths(-3),
+                },
+                ct
+            );
         }
 
-        var contact1Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmContactPartyRef", 1);
-        if (!await context.ContactPartyRefs.IgnoreQueryFilters().AnyAsync(c => c.Id == contact1Id, ct))
+        var contact1Id = DevSeedConstants.CreateDeterministicGuid(
+            tenantId,
+            "CrmContactPartyRef",
+            1
+        );
+        if (
+            !await context
+                .ContactPartyRefs.IgnoreQueryFilters()
+                .AnyAsync(c => c.Id == contact1Id, ct)
+        )
         {
             var contact1 = new CrmContactPartyRef
             {
@@ -74,24 +99,28 @@ public partial class CRMDevDataSeeder
                 JobTitleSnapshot = "Head Tennis Professional",
                 DepartmentName = "Racquet Sports",
                 OwnerUserId = adminUserId,
-                CommercialNotes = "Main advisor for premium racquet brand sponsorships and academy tournaments.",
+                CommercialNotes =
+                    "Main advisor for premium racquet brand sponsorships and academy tournaments.",
                 CreatedAt = utcNow.AddMonths(-3),
-                ModifiedAt = utcNow.AddMonths(-1)
+                ModifiedAt = utcNow.AddMonths(-1),
             };
             await context.ContactPartyRefs.AddAsync(contact1, ct);
 
-            await context.PartyCorrelations.AddAsync(new CrmPartyOperationCorrelation
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                CrmEntityType = "ContactPartyRef",
-                CrmEntityId = contact1Id,
-                PartyId = DevSeedConstants.CoachKarimPartyId,
-                CorrelationKind = "DirectLink",
-                CorrelatedAtUtc = utcNow.AddMonths(-3),
-                CreatedAt = utcNow.AddMonths(-3),
-                ModifiedAt = utcNow.AddMonths(-3)
-            }, ct);
+            await context.PartyCorrelations.AddAsync(
+                new CrmPartyOperationCorrelation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    CrmEntityType = "ContactPartyRef",
+                    CrmEntityId = contact1Id,
+                    PartyId = DevSeedConstants.CoachKarimPartyId,
+                    CorrelationKind = "DirectLink",
+                    CorrelatedAtUtc = utcNow.AddMonths(-3),
+                    CreatedAt = utcNow.AddMonths(-3),
+                    ModifiedAt = utcNow.AddMonths(-3),
+                },
+                ct
+            );
         }
 
         // 2. Leads
@@ -116,7 +145,7 @@ public partial class CRMDevDataSeeder
                 Status = LeadStatus.Qualified,
                 OwnerUserId = adminUserId,
                 CreatedAt = utcNow.AddDays(-7),
-                ModifiedAt = utcNow.AddDays(-2)
+                ModifiedAt = utcNow.AddDays(-2),
             };
             lead1.Qualify(adminUserId, "Target tournament dates verified with venue scheduler.");
             await context.Leads.AddAsync(lead1, ct);
@@ -125,26 +154,29 @@ public partial class CRMDevDataSeeder
         var lead2Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmLead", 2);
         if (!await context.Leads.IgnoreQueryFilters().AnyAsync(l => l.Id == lead2Id, ct))
         {
-            await context.Leads.AddAsync(new CrmLead
-            {
-                Id = lead2Id,
-                TenantId = tenantId,
-                Title = "Junior Academy Nutrition Partner",
-                CompanyName = "Oasis Bio-Health",
-                ContactName = "Laila Kassem",
-                FirstName = "Laila",
-                LastName = "Kassem",
-                Email = "laila@oasisbiohealth.example",
-                Phone = "+971509876543",
-                EstimatedValue = 60000m,
-                Currency = "AED",
-                Source = "Referral",
-                Notes = "Inquiry regarding energy nutrition stations on Falcon tennis courts.",
-                Status = LeadStatus.New,
-                OwnerUserId = adminUserId,
-                CreatedAt = utcNow.AddDays(-2),
-                ModifiedAt = utcNow.AddDays(-2)
-            }, ct);
+            await context.Leads.AddAsync(
+                new CrmLead
+                {
+                    Id = lead2Id,
+                    TenantId = tenantId,
+                    Title = "Junior Academy Nutrition Partner",
+                    CompanyName = "Oasis Bio-Health",
+                    ContactName = "Laila Kassem",
+                    FirstName = "Laila",
+                    LastName = "Kassem",
+                    Email = "laila@oasisbiohealth.example",
+                    Phone = "+971509876543",
+                    EstimatedValue = 60000m,
+                    Currency = "AED",
+                    Source = "Referral",
+                    Notes = "Inquiry regarding energy nutrition stations on Falcon tennis courts.",
+                    Status = LeadStatus.New,
+                    OwnerUserId = adminUserId,
+                    CreatedAt = utcNow.AddDays(-2),
+                    ModifiedAt = utcNow.AddDays(-2),
+                },
+                ct
+            );
         }
 
         // 3. Opportunities
@@ -169,7 +201,7 @@ public partial class CRMDevDataSeeder
                 TargetCloseDate = utcNow.AddMonths(2),
                 OwnerUserId = adminUserId,
                 CreatedAt = utcNow.AddDays(-15),
-                ModifiedAt = utcNow.AddDays(-2)
+                ModifiedAt = utcNow.AddDays(-2),
             };
             await context.Opportunities.AddAsync(opp1, ct);
         }
@@ -197,7 +229,7 @@ public partial class CRMDevDataSeeder
                 TargetCloseDate = utcNow.AddDays(30),
                 OwnerUserId = adminUserId,
                 CreatedAt = utcNow.AddDays(-10),
-                ModifiedAt = utcNow.AddDays(-1)
+                ModifiedAt = utcNow.AddDays(-1),
             };
             await context.Opportunities.AddAsync(opp2, ct);
         }
@@ -206,20 +238,24 @@ public partial class CRMDevDataSeeder
         var act1Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmSalesActivity", 1);
         if (!await context.SalesActivities.IgnoreQueryFilters().AnyAsync(a => a.Id == act1Id, ct))
         {
-            await context.SalesActivities.AddAsync(new CrmSalesActivity
-            {
-                Id = act1Id,
-                TenantId = tenantId,
-                OpportunityId = opp1Id,
-                ActivityKind = SalesActivityKind.CallLog,
-                Summary = "Center Court naming rights proposal walk-through",
-                BodyText = "Presented branded court rendering and digital LED board exposure to marketing director.",
-                ContainsPii = false,
-                ActorUserId = adminUserId,
-                ActorDisplaySnapshot = "Falcon Admin",
-                OccurredAtUtc = utcNow.AddDays(-3),
-                IsActive = true
-            }, ct);
+            await context.SalesActivities.AddAsync(
+                new CrmSalesActivity
+                {
+                    Id = act1Id,
+                    TenantId = tenantId,
+                    OpportunityId = opp1Id,
+                    ActivityKind = SalesActivityKind.CallLog,
+                    Summary = "Center Court naming rights proposal walk-through",
+                    BodyText =
+                        "Presented branded court rendering and digital LED board exposure to marketing director.",
+                    ContainsPii = false,
+                    ActorUserId = adminUserId,
+                    ActorDisplaySnapshot = "Falcon Admin",
+                    OccurredAtUtc = utcNow.AddDays(-3),
+                    IsActive = true,
+                },
+                ct
+            );
         }
     }
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Interfaces;
 
@@ -15,7 +15,8 @@ using Entity = CustomFields.Domain.Entities.FieldGroup;
 /// registry and re-checks IsGlobal server-side, same shape as
 /// CreateCustomFieldCommandHandler.
 /// </summary>
-public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateFieldGroupCommand, Result<string>>
+public sealed class CreateFieldGroupCommandHandler
+    : IRequestHandler<CreateFieldGroupCommand, Result<string>>
 {
     private readonly IFieldGroupRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -30,7 +31,8 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
         ICustomFieldsUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -46,7 +48,8 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+            );
         }
 
         // IsGlobal is a client-supplied override -- re-check server-side authority before
@@ -55,7 +58,10 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
         // group into every other tenant.
         if (request.IsGlobal && !_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.groups.globalRequiresSuperAdmin"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.groups.globalRequiresSuperAdmin"]
+            );
         }
 
         // Wave 6 row 6.5. The APPLICATION-LEVEL guard, and for platform-global groups it is the ONLY
@@ -63,11 +69,19 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
         // auto-filtered to non-null on SqlServer and Oracle and NULL-distinct on PostgreSql. Two
         // platform groups could otherwise share a key on every provider without the database
         // objecting -- and a schema export would then have two rows claiming the same identity.
-        if (await _repository.StableKeyExistsAsync(request.EntityTypeKey, request.StableKey, null, ct))
+        if (
+            await _repository.StableKeyExistsAsync(
+                request.EntityTypeKey,
+                request.StableKey,
+                null,
+                ct
+            )
+        )
         {
             return Error.Conflict(
                 ErrorCodes.Unique,
-                _l["customFields.groups.stableKeyExists", new { key = request.StableKey }]);
+                _l["customFields.groups.stableKeyExists", new { key = request.StableKey }]
+            );
         }
 
         Guid? resolvedTenantId;
@@ -81,9 +95,7 @@ public sealed class CreateFieldGroupCommandHandler : IRequestHandler<CreateField
         }
         else
         {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["customFields.scope.required"]);
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["customFields.scope.required"]);
         }
 
         var entity = new Entity

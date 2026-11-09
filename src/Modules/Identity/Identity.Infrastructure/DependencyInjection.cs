@@ -120,57 +120,72 @@ public static class DependencyInjection
         services.AddScoped<IDeviceRegistrationRepository, DeviceRegistrationRepository>();
         services.AddScoped<ISovereignAccountRepository, SovereignAccountRepository>();
 
-
         // Webhook System (persistent retry architecture)
-        services.AddScoped<IWebhookDeliveryEngine, Core.Infrastructure.Services.WebhookDeliveryEngine>();
+        services.AddScoped<
+            IWebhookDeliveryEngine,
+            Core.Infrastructure.Services.WebhookDeliveryEngine
+        >();
         services.AddScoped<IWebhookService, Core.Infrastructure.Services.WebhookService>();
-        services.AddHttpClient(
-            "WebhookDelivery",
-            client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(30);
-                client.DefaultRequestHeaders.Add("Accept", "application/json");
-            }
-        ).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            // HIGH-01 fix: Connect-time SSRF validation prevents DNS rebinding TOCTOU attacks.
-            // Resolves DNS at connect time and blocks connections to private/reserved IPs.
-            // The webhook host must be the direct socket peer for this validation to protect
-            // the origin. Deployments requiring a proxy must enforce equivalent destination
-            // filtering in that proxy rather than silently using the process default proxy.
-            UseProxy = false,
-            ConnectCallback = async (context, ct) =>
-            {
-                var addresses = await System.Net.Dns.GetHostAddressesAsync(
-                    context.DnsEndPoint.Host, ct);
-
-                foreach (var addr in addresses)
+        services
+            .AddHttpClient(
+                "WebhookDelivery",
+                client =>
                 {
-                    if (Core.Infrastructure.Services.WebhookDeliveryEngine.IsPrivateOrReservedIp(addr))
-                        throw new InvalidOperationException(
-                            $"SSRF blocked: connection to private IP {addr} via {context.DnsEndPoint.Host}");
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                    client.DefaultRequestHeaders.Add("Accept", "application/json");
                 }
-
-                if (addresses.Length == 0)
-                    throw new InvalidOperationException(
-                        $"SSRF blocked: no valid addresses for {context.DnsEndPoint.Host}");
-
-                var socket = new System.Net.Sockets.Socket(
-                    System.Net.Sockets.SocketType.Stream,
-                    System.Net.Sockets.ProtocolType.Tcp);
-                try
+            )
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new SocketsHttpHandler
                 {
-                    await socket.ConnectAsync(addresses[0], context.DnsEndPoint.Port, ct);
-                    return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+                    // HIGH-01 fix: Connect-time SSRF validation prevents DNS rebinding TOCTOU attacks.
+                    // Resolves DNS at connect time and blocks connections to private/reserved IPs.
+                    // The webhook host must be the direct socket peer for this validation to protect
+                    // the origin. Deployments requiring a proxy must enforce equivalent destination
+                    // filtering in that proxy rather than silently using the process default proxy.
+                    UseProxy = false,
+                    ConnectCallback = async (context, ct) =>
+                    {
+                        var addresses = await System.Net.Dns.GetHostAddressesAsync(
+                            context.DnsEndPoint.Host,
+                            ct
+                        );
+
+                        foreach (var addr in addresses)
+                        {
+                            if (
+                                Core.Infrastructure.Services.WebhookDeliveryEngine.IsPrivateOrReservedIp(
+                                    addr
+                                )
+                            )
+                                throw new InvalidOperationException(
+                                    $"SSRF blocked: connection to private IP {addr} via {context.DnsEndPoint.Host}"
+                                );
+                        }
+
+                        if (addresses.Length == 0)
+                            throw new InvalidOperationException(
+                                $"SSRF blocked: no valid addresses for {context.DnsEndPoint.Host}"
+                            );
+
+                        var socket = new System.Net.Sockets.Socket(
+                            System.Net.Sockets.SocketType.Stream,
+                            System.Net.Sockets.ProtocolType.Tcp
+                        );
+                        try
+                        {
+                            await socket.ConnectAsync(addresses[0], context.DnsEndPoint.Port, ct);
+                            return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+                        }
+                        catch
+                        {
+                            socket.Dispose();
+                            throw;
+                        }
+                    },
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
                 }
-                catch
-                {
-                    socket.Dispose();
-                    throw;
-                }
-            },
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        });
+            );
 
         // Unified Identity System repositories
         services.AddScoped<IExternalLoginRepository, ExternalLoginRepository>();
@@ -179,7 +194,6 @@ public static class DependencyInjection
 
         // Register IAuditDbContext for audit logging
         services.AddScoped<IAuditDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
-
 
         // Register AuditLogRepository (depends on IAuditDbContext above)
         // This is registered here (not in Core DI) because IAuditDbContext is Identity-specific
@@ -314,120 +328,133 @@ public static class DependencyInjection
         // Register Identity-backed recurring jobs. These live with Identity because
         // their repositories and Core IUnitOfWork binding are provided by this module.
         services.AddScoped<EmailProcessingJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<EmailProcessingJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<EmailProcessingJob>());
         services.AddScoped<WebhookRetryJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<WebhookRetryJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<WebhookRetryJob>());
         services.AddScoped<WebhookLogCleanupJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<WebhookLogCleanupJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<WebhookLogCleanupJob>());
 
         services.AddScoped<IdentitySoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<IdentitySoftDeleteCleanupJob>());
+            sp.GetRequiredService<IdentitySoftDeleteCleanupJob>()
+        );
 
         services.AddScoped<AuthSessionCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<AuthSessionCleanupJob>());
+            sp.GetRequiredService<AuthSessionCleanupJob>()
+        );
 
         // Finding F-3: IAuditLogRepository.ArchiveOldRecordsAsync and PurgeExpiredArchivesAsync were
         // both implemented and NEITHER had a caller anywhere in src/, so the audit archival tier
         // existed only on paper and audit rows accumulated without bound. Registered here rather than
         // in Core because IAuditLogRepository needs IAuditDbContext, which only this module provides.
         services.AddScoped<AuditArchivalJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<AuditArchivalJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<AuditArchivalJob>());
 
         // Self-Service Signup Session jobs
         services.AddScoped<SignupSessionCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<SignupSessionCleanupJob>());
+            sp.GetRequiredService<SignupSessionCleanupJob>()
+        );
         services.AddScoped<PendingSignupReaperJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<PendingSignupReaperJob>());
-
+            sp.GetRequiredService<PendingSignupReaperJob>()
+        );
 
         // ── Compliance: Cross-module DSR providers ───────────────────────
         // Registered as IEnumerable<T> — Compliance DsrExecutionJob resolves all providers.
         // New modules implementing these interfaces just register here.
-        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider,
-            Identity.Infrastructure.Compliance.IdentityUserDataProvider>();
-        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataAnonymizer,
-            Identity.Infrastructure.Compliance.IdentityUserDataAnonymizer>();
-        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataRestrictor,
-            Identity.Infrastructure.Compliance.IdentityUserDataRestrictor>();
+        services.AddScoped<
+            Core.Application.Abstractions.Compliance.IUserDataProvider,
+            Identity.Infrastructure.Compliance.IdentityUserDataProvider
+        >();
+        services.AddScoped<
+            Core.Application.Abstractions.Compliance.IUserDataAnonymizer,
+            Identity.Infrastructure.Compliance.IdentityUserDataAnonymizer
+        >();
+        services.AddScoped<
+            Core.Application.Abstractions.Compliance.IUserDataRestrictor,
+            Identity.Infrastructure.Compliance.IdentityUserDataRestrictor
+        >();
 
         // Configure Identity-specific database validation for JWT (Workstream 2)
-        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-        {
-            options.Events ??= new JwtBearerEvents();
-            var previousOnTokenValidated = options.Events.OnTokenValidated;
-
-            options.Events.OnTokenValidated = async context =>
+        services.Configure<JwtBearerOptions>(
+            JwtBearerDefaults.AuthenticationScheme,
+            options =>
             {
-                // Core registers the account-wide revocation check before modules are loaded.
-                // Preserve that earlier security callback and stop if it rejects the token.
-                await previousOnTokenValidated(context);
-                if (context.Result is not null)
-                {
-                    return;
-                }
+                options.Events ??= new JwtBearerEvents();
+                var previousOnTokenValidated = options.Events.OnTokenValidated;
 
-                try
+                options.Events.OnTokenValidated = async context =>
                 {
-                    // Get the user/admin ID from the standard claim
-                    var idClaim = context
-                        .Principal?.FindFirst(ClaimTypes.NameIdentifier)
-                        ?.Value;
-                    var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
-
-                    if (
-                        string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id)
-                    )
+                    // Core registers the account-wide revocation check before modules are loaded.
+                    // Preserve that earlier security callback and stop if it rejects the token.
+                    await previousOnTokenValidated(context);
+                    if (context.Result is not null)
                     {
-                        context.Fail("Invalid token: missing or invalid ID claim");
                         return;
                     }
 
-                    using var scope = context.HttpContext.RequestServices.CreateScope();
-
-                    var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-
-                    if (isAdmin)
+                    try
                     {
-                        // Check if admin exists (bypassing global query filters because tenantId is not resolved in HttpContext yet)
-                        var admin = await dbContext.Admins
-                            .IgnoreQueryFilters()
-                            .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, context.HttpContext.RequestAborted);
+                        // Get the user/admin ID from the standard claim
+                        var idClaim = context
+                            .Principal?.FindFirst(ClaimTypes.NameIdentifier)
+                            ?.Value;
+                        var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
 
-                        if (admin == null || !admin.IsActive)
+                        if (string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id))
                         {
-                            context.Fail("Admin no longer exists or is inactive");
+                            context.Fail("Invalid token: missing or invalid ID claim");
                             return;
                         }
-                    }
-                    else
-                    {
-                        // Check if user exists (bypassing global query filters)
-                        var user = await dbContext.Users
-                            .IgnoreQueryFilters()
-                            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, context.HttpContext.RequestAborted);
 
-                        if (user == null || !user.IsActive)
+                        using var scope = context.HttpContext.RequestServices.CreateScope();
+
+                        var dbContext =
+                            scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
+                        if (isAdmin)
                         {
-                            context.Fail("User no longer exists or is inactive");
-                            return;
+                            // Check if admin exists (bypassing global query filters because tenantId is not resolved in HttpContext yet)
+                            var admin = await dbContext
+                                .Admins.IgnoreQueryFilters()
+                                .FirstOrDefaultAsync(
+                                    a => a.Id == id && !a.IsDeleted,
+                                    context.HttpContext.RequestAborted
+                                );
+
+                            if (admin == null || !admin.IsActive)
+                            {
+                                context.Fail("Admin no longer exists or is inactive");
+                                return;
+                            }
+                        }
+                        else
+                        {
+                            // Check if user exists (bypassing global query filters)
+                            var user = await dbContext
+                                .Users.IgnoreQueryFilters()
+                                .FirstOrDefaultAsync(
+                                    u => u.Id == id && !u.IsDeleted,
+                                    context.HttpContext.RequestAborted
+                                );
+
+                            if (user == null || !user.IsActive)
+                            {
+                                context.Fail("User no longer exists or is inactive");
+                                return;
+                            }
                         }
                     }
-                }
-                catch (OperationCanceledException)
-                {
-                    // Request was cancelled (user navigated away) - this is normal, just mark as failed silently
-                    context.Fail("Request cancelled");
-                }
-            };
-        });
+                    catch (OperationCanceledException)
+                    {
+                        // Request was cancelled (user navigated away) - this is normal, just mark as failed silently
+                        context.Fail("Request cancelled");
+                    }
+                };
+            }
+        );
 
         // ─── OIDC Session Cookie Authentication ───────────────────
         // Used exclusively by the /connect/authorize endpoint for OpenIddict
@@ -511,8 +538,8 @@ public static class DependencyInjection
                     //
                     // Security: RSA 2048 = NIST SP 800-57 compliant (~112-bit security)
                     options
-                        .AddEphemeralSigningKey()      // RSA 2048 — new key per app start
-                        .AddEphemeralEncryptionKey();   // RSA 2048 — new key per app start
+                        .AddEphemeralSigningKey() // RSA 2048 — new key per app start
+                        .AddEphemeralEncryptionKey(); // RSA 2048 — new key per app start
                 }
 
                 var aspNetCoreBuilder = options
@@ -555,4 +582,3 @@ public static class DependencyInjection
         return services;
     }
 }
-

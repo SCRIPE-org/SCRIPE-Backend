@@ -1,5 +1,5 @@
-using AstraFlow.Mediator;
 using System.Text.Json.Serialization;
+using AstraFlow.Mediator;
 
 namespace Core.Domain.Events;
 

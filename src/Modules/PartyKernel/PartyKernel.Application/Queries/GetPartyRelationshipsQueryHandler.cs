@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Interfaces;
@@ -12,7 +12,10 @@ namespace PartyKernel.Application.Queries;
 /// Handler for GetPartyRelationshipsQuery
 /// </summary>
 public sealed class GetPartyRelationshipsQueryHandler
-    : IRequestHandler<GetPartyRelationshipsQuery, Result<PagedResult<PartyRelationshipListResponse>>>
+    : IRequestHandler<
+        GetPartyRelationshipsQuery,
+        Result<PagedResult<PartyRelationshipListResponse>>
+    >
 {
     private readonly IPartyRelationshipRepository _repository;
     private readonly IMapper _mapper;
@@ -21,7 +24,8 @@ public sealed class GetPartyRelationshipsQueryHandler
     public GetPartyRelationshipsQueryHandler(
         IPartyRelationshipRepository repository,
         IMapper mapper,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -30,7 +34,8 @@ public sealed class GetPartyRelationshipsQueryHandler
 
     public async Task<Result<PagedResult<PartyRelationshipListResponse>>> Handle(
         GetPartyRelationshipsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
@@ -45,19 +50,22 @@ public sealed class GetPartyRelationshipsQueryHandler
                 request.PageSize,
                 request.Search,
                 request.PartyId,
-                ct)
+                ct
+            )
             : await _repository.GetPagedAsync(
                 tenantId.Value,
                 request.Page,
                 request.PageSize,
                 request.Search,
-                ct);
+                ct
+            );
 
         var dtos = _mapper.Map<List<PartyRelationshipListResponse>>(items);
         return new PagedResult<PartyRelationshipListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

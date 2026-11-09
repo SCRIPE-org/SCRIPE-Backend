@@ -1,11 +1,11 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using Venue.Application.Queries;
 using Venue.Application.DTOs;
+using Venue.Application.Queries;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Tests.Queries;
@@ -14,7 +14,8 @@ using Entity = Venue.Domain.Entities.VenueProfile;
 
 public sealed class GetVenueProfileByIdQueryHandlerTests
 {
-    private readonly IVenueProfileRepository _repository = Substitute.For<IVenueProfileRepository>();
+    private readonly IVenueProfileRepository _repository =
+        Substitute.For<IVenueProfileRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -31,7 +32,8 @@ public sealed class GetVenueProfileByIdQueryHandlerTests
             _l,
             FacilityOperationalScopeGuardTestDouble.Allow(),
             _siteReader,
-            _currentUser);
+            _currentUser
+        );
     }
 
     [Fact]
@@ -42,10 +44,20 @@ public sealed class GetVenueProfileByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new VenueProfileResponse(
-            query.Id, "encrypted-site-id", "MAIN", "Main Venue", null, true, DateTime.UtcNow, null);
+            query.Id,
+            "encrypted-site-id",
+            "MAIN",
+            "Main Venue",
+            null,
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<VenueProfileResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
@@ -79,7 +91,9 @@ public sealed class GetVenueProfileByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

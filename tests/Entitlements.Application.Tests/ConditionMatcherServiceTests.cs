@@ -1,5 +1,5 @@
-using Entitlements.Application.Services;
 using AwesomeAssertions;
+using Entitlements.Application.Services;
 
 namespace Entitlements.Application.Tests;
 
@@ -57,7 +57,7 @@ public sealed class ConditionMatcherServiceTests
         var conditionJson = """{"team": "51-200"}""";
         var answers = new Dictionary<string, IReadOnlyList<string>>
         {
-            ["team"] = new List<string> { "51-200" }
+            ["team"] = new List<string> { "51-200" },
         };
 
         // Act
@@ -74,7 +74,7 @@ public sealed class ConditionMatcherServiceTests
         var conditionJson = """{"team": "51-200"}""";
         var answers = new Dictionary<string, IReadOnlyList<string>>
         {
-            ["team"] = new List<string> { "1-10" }
+            ["team"] = new List<string> { "1-10" },
         };
 
         // Act
@@ -91,7 +91,7 @@ public sealed class ConditionMatcherServiceTests
         var conditionJson = """{"priorities": ["compliance", "erp"]}""";
         var answers = new Dictionary<string, IReadOnlyList<string>>
         {
-            ["priorities"] = new List<string> { "compliance" }
+            ["priorities"] = new List<string> { "compliance" },
         };
 
         // Act
@@ -108,7 +108,7 @@ public sealed class ConditionMatcherServiceTests
         var conditionJson = """{"priorities": ["compliance", "erp"]}""";
         var answers = new Dictionary<string, IReadOnlyList<string>>
         {
-            ["priorities"] = new List<string> { "accounting" }
+            ["priorities"] = new List<string> { "accounting" },
         };
 
         // Act

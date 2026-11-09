@@ -1,12 +1,11 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Scriban;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
-
 
 /// <summary>
 /// Represents the CloneMessageTemplateCommandHandler type.

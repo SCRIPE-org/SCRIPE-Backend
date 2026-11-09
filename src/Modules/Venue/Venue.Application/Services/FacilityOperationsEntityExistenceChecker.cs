@@ -25,22 +25,38 @@ public sealed class FacilityOperationsEntityExistenceChecker(
         "facilityoperations.facility-resource-profile",
     ];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
             "venue.venue-profile" => await venueProfiles.GetByIdAsync(entityId, ct) is not null,
             "venue.facility" => await facilities.GetByIdAsync(entityId, ct) is not null,
-            "venue.facility-resource-profile" => await facilityResourceProfiles.GetByIdAsync(entityId, ct) is not null,
-            "facilityoperations.venue-profile" => await venueProfiles.GetByIdAsync(entityId, ct) is not null,
-            "facilityoperations.facility" => await facilities.GetByIdAsync(entityId, ct) is not null,
-            "facilityoperations.facility-resource-profile" => await facilityResourceProfiles.GetByIdAsync(entityId, ct) is not null,
+            "venue.facility-resource-profile" => await facilityResourceProfiles.GetByIdAsync(
+                entityId,
+                ct
+            )
+                is not null,
+            "facilityoperations.venue-profile" => await venueProfiles.GetByIdAsync(entityId, ct)
+                is not null,
+            "facilityoperations.facility" => await facilities.GetByIdAsync(entityId, ct)
+                is not null,
+            "facilityoperations.facility-resource-profile" =>
+                await facilityResourceProfiles.GetByIdAsync(entityId, ct) is not null,
             _ => false,
         };
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -49,20 +65,34 @@ public sealed class FacilityOperationsEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "venue.venue-profile" => (await venueProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+            "venue.venue-profile" => (
+                await venueProfiles.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             "venue.facility" => (await facilities.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "venue.facility-resource-profile" =>
-                (await facilityResourceProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "facilityoperations.venue-profile" => (await venueProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "facilityoperations.facility" => (await facilities.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "facilityoperations.facility-resource-profile" =>
-                (await facilityResourceProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
+            "venue.facility-resource-profile" => (
+                await facilityResourceProfiles.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "facilityoperations.venue-profile" => (
+                await venueProfiles.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "facilityoperations.facility" => (
+                await facilities.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "facilityoperations.facility-resource-profile" => (
+                await facilityResourceProfiles.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 

@@ -58,13 +58,18 @@ public sealed record UpdateSystemSettingsCommand(
     string? DashboardThemeJson = null,
     string? DraftDashboardThemeJson = null
 ) : IQuery<Result>
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>Update current admin's personal settings (per-admin preferences).</summary>
 /// <summary>
 /// Represents the UpdateMyAdminSettingsCommand type.
 /// </summary>
-public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : IQuery<Result> { public byte[]? RowVersion { get; set; } }
+public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : IQuery<Result>
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>
 /// Update settings for a specific tenant (system admin drilldown).
@@ -111,7 +116,9 @@ public sealed record UpdateTenantSettingsCommand(
     string? DraftDashboardThemeJson = null,
     Identity.Domain.Enums.VenueOperatorScopeMode? VenueOperatorScopeMode = null
 ) : IQuery<Result>
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>
 /// Update settings for the current user's own tenant (self-service).
@@ -160,4 +167,6 @@ public sealed record UpdateMyTenantSettingsCommand(
     string? DraftDashboardThemeJson = null,
     Identity.Domain.Enums.VenueOperatorScopeMode? VenueOperatorScopeMode = null
 ) : IQuery<Result>
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}

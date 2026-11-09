@@ -84,7 +84,10 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
             }
 
             // H4: Cascade suspension to ALL descendant tenants (matching Cancel handler)
-            var descendantIds = await _tenantRepository.GetDescendantIdsAsync(@event.TenantId, cancellationToken);
+            var descendantIds = await _tenantRepository.GetDescendantIdsAsync(
+                @event.TenantId,
+                cancellationToken
+            );
             if (descendantIds.Count > 0)
             {
                 foreach (var childId in descendantIds)

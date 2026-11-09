@@ -13,7 +13,3 @@ public sealed record DeleteAccountIntegrationItemCommand(string ItemType, string
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-
-
-

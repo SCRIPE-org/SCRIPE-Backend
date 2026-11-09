@@ -1,4 +1,3 @@
-
 using System.Data.Common;
 using Core.Infrastructure.Database;
 using Entitlements.Application.Abstractions;
@@ -134,7 +133,8 @@ public static class SubscriptionSeeder
         var editionByName = editions.ToDictionary(
             e => e.Name.ToLowerInvariant(),
             e => e,
-            StringComparer.OrdinalIgnoreCase);
+            StringComparer.OrdinalIgnoreCase
+        );
         var freeEdition = editionByName.GetValueOrDefault("general-free") ?? editions[0];
         var proEdition =
             editionByName.GetValueOrDefault("general-pro")

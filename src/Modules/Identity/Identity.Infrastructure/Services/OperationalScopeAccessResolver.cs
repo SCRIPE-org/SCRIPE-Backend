@@ -25,7 +25,8 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
         ITenantRepository tenants,
         IAdminRepository admins,
         IOperationalScopeGrantRepository grants,
-        IAuditService audit)
+        IAuditService audit
+    )
     {
         _currentUser = currentUser;
         _tenants = tenants;
@@ -37,7 +38,8 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
     public async Task<bool> CanAccessAsync(
         Guid tenantId,
         OperationalScopeTarget target,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!_currentUser.Id.HasValue || !_currentUser.IsAdmin)
         {
@@ -82,29 +84,42 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
                     EventType = "VenueOperationalScopeOverrideUsed",
                     EntityType = "OperationalScopeTarget",
                     EntityId = target.ResourceId.ToString(),
-                    Metadata = $"{{\"tenantId\":\"{tenantId}\",\"siteId\":\"{target.SiteId}\",\"facilityId\":\"{target.FacilityId}\"}}",
+                    Metadata =
+                        $"{{\"tenantId\":\"{tenantId}\",\"siteId\":\"{target.SiteId}\",\"facilityId\":\"{target.FacilityId}\"}}",
                     UserId = _currentUser.Id,
                     Username = _currentUser.Username,
                     IsAdmin = true,
                     Timestamp = DateTime.UtcNow,
                 },
-                ct);
+                ct
+            );
             return true;
         }
 
         var grants = await _grants.GetActiveForAdminAndTenantAsync(
-            _currentUser.Id.Value, tenantId, ct);
+            _currentUser.Id.Value,
+            tenantId,
+            ct
+        );
 
         return grants.Any(grant =>
             (grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId)
-            || (grant.TargetKind == OperationalScopeTargetKind.Facility && grant.TargetId == target.FacilityId)
-            || (grant.TargetKind == OperationalScopeTargetKind.Resource && grant.TargetId == target.ResourceId));
+            || (
+                grant.TargetKind == OperationalScopeTargetKind.Facility
+                && grant.TargetId == target.FacilityId
+            )
+            || (
+                grant.TargetKind == OperationalScopeTargetKind.Resource
+                && grant.TargetId == target.ResourceId
+            )
+        );
     }
 
     public async Task<IReadOnlyCollection<Guid>> GetAccessibleResourceIdsAsync(
         Guid tenantId,
         IReadOnlyCollection<OperationalScopeTarget> targets,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var distinctTargets = targets
             .Where(target => target.ResourceId != Guid.Empty)
@@ -151,22 +166,40 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
                     EventType = "VenueOperationalScopeOverrideUsed",
                     EntityType = "OperationalScopeTargetSet",
                     EntityId = tenantId.ToString(),
-                    Metadata = $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{distinctTargets.Length},\"operation\":\"bulk-read\"}}",
+                    Metadata =
+                        $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{distinctTargets.Length},\"operation\":\"bulk-read\"}}",
                     UserId = _currentUser.Id,
                     Username = _currentUser.Username,
                     IsAdmin = true,
                     Timestamp = DateTime.UtcNow,
                 },
-                ct);
+                ct
+            );
             return distinctTargets.Select(target => target.ResourceId).ToArray();
         }
 
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(_currentUser.Id.Value, tenantId, ct);
+        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+            _currentUser.Id.Value,
+            tenantId,
+            ct
+        );
         return distinctTargets
-            .Where(target => grants.Any(grant =>
-                (grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId)
-                || (grant.TargetKind == OperationalScopeTargetKind.Facility && grant.TargetId == target.FacilityId)
-                || (grant.TargetKind == OperationalScopeTargetKind.Resource && grant.TargetId == target.ResourceId)))
+            .Where(target =>
+                grants.Any(grant =>
+                    (
+                        grant.TargetKind == OperationalScopeTargetKind.Site
+                        && grant.TargetId == target.SiteId
+                    )
+                    || (
+                        grant.TargetKind == OperationalScopeTargetKind.Facility
+                        && grant.TargetId == target.FacilityId
+                    )
+                    || (
+                        grant.TargetKind == OperationalScopeTargetKind.Resource
+                        && grant.TargetId == target.ResourceId
+                    )
+                )
+            )
             .Select(target => target.ResourceId)
             .ToArray();
     }
@@ -174,7 +207,8 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
     public async Task<IReadOnlyCollection<Guid>> GetAccessibleFacilityIdsAsync(
         Guid tenantId,
         IReadOnlyCollection<OperationalScopeTarget> targets,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var distinctTargets = targets
             .Where(target => target.FacilityId != Guid.Empty)
@@ -221,21 +255,36 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
                     EventType = "VenueOperationalScopeOverrideUsed",
                     EntityType = "OperationalScopeTargetSet",
                     EntityId = tenantId.ToString(),
-                    Metadata = $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{distinctTargets.Length},\"operation\":\"bulk-read-facilities\"}}",
+                    Metadata =
+                        $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{distinctTargets.Length},\"operation\":\"bulk-read-facilities\"}}",
                     UserId = _currentUser.Id,
                     Username = _currentUser.Username,
                     IsAdmin = true,
                     Timestamp = DateTime.UtcNow,
                 },
-                ct);
+                ct
+            );
             return distinctTargets.Select(target => target.FacilityId).ToArray();
         }
 
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(_currentUser.Id.Value, tenantId, ct);
+        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+            _currentUser.Id.Value,
+            tenantId,
+            ct
+        );
         return distinctTargets
-            .Where(target => grants.Any(grant =>
-                (grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId)
-                || (grant.TargetKind == OperationalScopeTargetKind.Facility && grant.TargetId == target.FacilityId)))
+            .Where(target =>
+                grants.Any(grant =>
+                    (
+                        grant.TargetKind == OperationalScopeTargetKind.Site
+                        && grant.TargetId == target.SiteId
+                    )
+                    || (
+                        grant.TargetKind == OperationalScopeTargetKind.Facility
+                        && grant.TargetId == target.FacilityId
+                    )
+                )
+            )
             .Select(target => target.FacilityId)
             .ToArray();
     }
@@ -243,7 +292,8 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
     public async Task<IReadOnlyCollection<Guid>> GetAccessibleSiteIdsAsync(
         Guid tenantId,
         IReadOnlyCollection<OperationalScopeTarget> targets,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var distinctTargets = targets
             .Where(target => target.SiteId != Guid.Empty)
@@ -290,20 +340,30 @@ public sealed class OperationalScopeAccessResolver : IOperationalScopeAccessReso
                     EventType = "VenueOperationalScopeOverrideUsed",
                     EntityType = "OperationalScopeTargetSet",
                     EntityId = tenantId.ToString(),
-                    Metadata = $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{distinctTargets.Length},\"operation\":\"bulk-read-sites\"}}",
+                    Metadata =
+                        $"{{\"tenantId\":\"{tenantId}\",\"targetCount\":{distinctTargets.Length},\"operation\":\"bulk-read-sites\"}}",
                     UserId = _currentUser.Id,
                     Username = _currentUser.Username,
                     IsAdmin = true,
                     Timestamp = DateTime.UtcNow,
                 },
-                ct);
+                ct
+            );
             return distinctTargets.Select(target => target.SiteId).ToArray();
         }
 
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(_currentUser.Id.Value, tenantId, ct);
+        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+            _currentUser.Id.Value,
+            tenantId,
+            ct
+        );
         return distinctTargets
-            .Where(target => grants.Any(grant =>
-                grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId))
+            .Where(target =>
+                grants.Any(grant =>
+                    grant.TargetKind == OperationalScopeTargetKind.Site
+                    && grant.TargetId == target.SiteId
+                )
+            )
             .Select(target => target.SiteId)
             .ToArray();
     }

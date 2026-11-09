@@ -17,7 +17,9 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("IntegrationsDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("IntegrationsDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
 
@@ -27,18 +29,20 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 Name = "Scripe Partner Ecosystem Bridge",
-                Description = "Machine-to-machine API gateway connecting partner mobile apps and IoT scoreboards"
+                Description = "Machine-to-machine API gateway connecting partner mobile apps and IoT scoreboards",
             },
             new
             {
                 Name = "External Webhook Notification Dispatcher",
-                Description = "High-throughput HMAC-SHA256 signed event webhook bridge"
-            }
+                Description = "High-throughput HMAC-SHA256 signed event webhook bridge",
+            },
         };
 
         foreach (var ig in integrations)
         {
-            var existing = await context.Integrations.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Name == ig.Name, ct);
+            var existing = await context
+                .Integrations.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.Name == ig.Name, ct);
             if (existing == null)
             {
                 var integration = new Integration
@@ -46,7 +50,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     Id = Guid.NewGuid(),
                     Name = ig.Name,
                     Description = ig.Description,
-                    CreatedAt = DateTime.UtcNow.AddDays(-15)
+                    CreatedAt = DateTime.UtcNow.AddDays(-15),
                 };
                 await context.Integrations.AddAsync(integration, ct);
                 await context.SaveChangesAsync(ct);
@@ -75,7 +79,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 TotalSuccessHits = 1432L,
                 TotalFailureHits = 18L,
                 LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-15),
-                LastUsedFromIp = "197.38.45.12"
+                LastUsedFromIp = "197.38.45.12",
             },
             new
             {
@@ -96,7 +100,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 TotalSuccessHits = 3815L,
                 TotalFailureHits = 5L,
                 LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-5),
-                LastUsedFromIp = "185.12.98.24"
+                LastUsedFromIp = "185.12.98.24",
             },
             new
             {
@@ -117,13 +121,15 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 TotalSuccessHits = 100L,
                 TotalFailureHits = 20L,
                 LastUsedAt = (DateTime?)DateTime.UtcNow.AddDays(-31),
-                LastUsedFromIp = "41.233.102.5"
-            }
+                LastUsedFromIp = "41.233.102.5",
+            },
         };
 
         foreach (var ak in apiKeyConfigs)
         {
-            var existing = await context.ApiKeys.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == ak.TenantId && x.Name == ak.Name, ct);
+            var existing = await context
+                .ApiKeys.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.TenantId == ak.TenantId && x.Name == ak.Name, ct);
             if (existing == null)
             {
                 var apiKey = new ApiKey
@@ -147,15 +153,29 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     TotalFailureHits = ak.TotalFailureHits,
                     LastUsedAt = ak.LastUsedAt,
                     LastUsedFromIp = ak.LastUsedFromIp,
-                    CreatedAt = DateTime.UtcNow.AddDays(-20)
+                    CreatedAt = DateTime.UtcNow.AddDays(-20),
                 };
                 await context.ApiKeys.AddAsync(apiKey, ct);
                 await context.SaveChangesAsync(ct);
             }
         }
 
-        var ahlyApiKey = await context.ApiKeys.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == DevSeedConstants.AhlyTenantId && x.Name == "Ahly Mobile App Partner Key", ct);
-        var falconApiKey = await context.ApiKeys.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == DevSeedConstants.FalconTenantId && x.Name == "Falcon Padel Live Scoreboard Key", ct);
+        var ahlyApiKey = await context
+            .ApiKeys.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                x =>
+                    x.TenantId == DevSeedConstants.AhlyTenantId
+                    && x.Name == "Ahly Mobile App Partner Key",
+                ct
+            );
+        var falconApiKey = await context
+            .ApiKeys.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                x =>
+                    x.TenantId == DevSeedConstants.FalconTenantId
+                    && x.Name == "Falcon Padel Live Scoreboard Key",
+                ct
+            );
 
         // ── 3. Daily Stats for Ahly & Falcon Keys ──
         var yesterday = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
@@ -171,7 +191,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     SuccessHits = 445L,
                     FailureHits = 5L,
                     AvgResponseTimeMs = 38.5,
-                    PeakHitsInHour = 62L
+                    PeakHitsInHour = 62L,
                 },
                 new
                 {
@@ -181,13 +201,15 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     SuccessHits = 918L,
                     FailureHits = 2L,
                     AvgResponseTimeMs = 24.2,
-                    PeakHitsInHour = 110L
-                }
+                    PeakHitsInHour = 110L,
+                },
             };
 
             foreach (var st in stats)
             {
-                var existing = await context.ApiKeyDailyStats.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.ApiKeyId == st.ApiKeyId && x.Date == st.Date, ct);
+                var existing = await context
+                    .ApiKeyDailyStats.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(x => x.ApiKeyId == st.ApiKeyId && x.Date == st.Date, ct);
                 if (existing == null)
                 {
                     var dailyStat = new ApiKeyDailyStats
@@ -199,7 +221,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                         SuccessHits = st.SuccessHits,
                         FailureHits = st.FailureHits,
                         AvgResponseTimeMs = st.AvgResponseTimeMs,
-                        PeakHitsInHour = st.PeakHitsInHour
+                        PeakHitsInHour = st.PeakHitsInHour,
                     };
                     await context.ApiKeyDailyStats.AddAsync(dailyStat, ct);
                     await context.SaveChangesAsync(ct);
@@ -208,7 +230,14 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
         }
 
         // ── 4. Webhook Subscription ──
-        var existingWebhook = await context.WebhookSubscriptions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == DevSeedConstants.AhlyTenantId && x.Url == "https://api.ahlyclub.com/webhooks/scripe", ct);
+        var existingWebhook = await context
+            .WebhookSubscriptions.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                x =>
+                    x.TenantId == DevSeedConstants.AhlyTenantId
+                    && x.Url == "https://api.ahlyclub.com/webhooks/scripe",
+                ct
+            );
         if (existingWebhook == null)
         {
             existingWebhook = new Core.Domain.Entities.WebhookSubscription
@@ -227,14 +256,16 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 FailedDeliveries = 2L,
                 LastDeliveryAt = DateTime.UtcNow.AddHours(-2),
                 LastDeliveryStatus = "200 OK",
-                CreatedAt = DateTime.UtcNow.AddDays(-10)
+                CreatedAt = DateTime.UtcNow.AddDays(-10),
             };
             await context.WebhookSubscriptions.AddAsync(existingWebhook, ct);
             await context.SaveChangesAsync(ct);
         }
 
         // ── 5. Webhook Delivery Logs ──
-        var existingDelivery = await context.WebhookDeliveryLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.SubscriptionId == existingWebhook.Id, ct);
+        var existingDelivery = await context
+            .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.SubscriptionId == existingWebhook.Id, ct);
         if (existingDelivery == null)
         {
             var deliveryLog = new Core.Domain.Entities.WebhookDeliveryLog
@@ -244,9 +275,11 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 EventDeliveryId = Guid.NewGuid(),
                 EventTenantId = DevSeedConstants.AhlyTenantId,
                 EventType = "facility.booking.created",
-                PayloadJson = $"{{\"reservationNumber\":\"RES-AHLY-1002\",\"facilityId\":\"{DevSeedConstants.AhlyMainFacilityId}\",\"timestamp\":\"2026-10-15T18:00:00Z\"}}",
+                PayloadJson =
+                    $"{{\"reservationNumber\":\"RES-AHLY-1002\",\"facilityId\":\"{DevSeedConstants.AhlyMainFacilityId}\",\"timestamp\":\"2026-10-15T18:00:00Z\"}}",
                 RequestUrl = "https://api.ahlyclub.com/webhooks/scripe",
-                RequestHeaders = "{\"Content-Type\":\"application/json\",\"User-Agent\":\"SCRIPE-Webhook/1.0\"}",
+                RequestHeaders =
+                    "{\"Content-Type\":\"application/json\",\"User-Agent\":\"SCRIPE-Webhook/1.0\"}",
                 HttpStatusCode = 200,
                 ResponseBody = "{\"status\":\"received\",\"ackId\":\"ahly-ack-9912\"}",
                 ErrorMessage = null,
@@ -255,7 +288,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 AttemptNumber = 1,
                 LatencyMs = 45.2,
                 IsSuccess = true,
-                CreatedAt = DateTime.UtcNow.AddHours(-18)
+                CreatedAt = DateTime.UtcNow.AddHours(-18),
             };
             await context.WebhookDeliveryLogs.AddAsync(deliveryLog, ct);
             await context.SaveChangesAsync(ct);
@@ -274,7 +307,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     StatusCode = 200,
                     ResponseTimeMs = 32,
                     IpAddress = "197.38.45.12",
-                    RequestedAt = DateTime.UtcNow.AddMinutes(-25)
+                    RequestedAt = DateTime.UtcNow.AddMinutes(-25),
                 },
                 new
                 {
@@ -284,7 +317,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     StatusCode = 200,
                     ResponseTimeMs = 48,
                     IpAddress = "197.38.45.12",
-                    RequestedAt = DateTime.UtcNow.AddMinutes(-15)
+                    RequestedAt = DateTime.UtcNow.AddMinutes(-15),
                 },
                 new
                 {
@@ -294,13 +327,21 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     StatusCode = 200,
                     ResponseTimeMs = 21,
                     IpAddress = "185.12.98.24",
-                    RequestedAt = DateTime.UtcNow.AddMinutes(-10)
-                }
+                    RequestedAt = DateTime.UtcNow.AddMinutes(-10),
+                },
             };
 
             foreach (var ul in usageLogs)
             {
-                var existing = await context.ApiKeyUsageLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.ApiKeyId == ul.ApiKeyId && x.Endpoint == ul.Endpoint && x.RequestedAt == ul.RequestedAt, ct);
+                var existing = await context
+                    .ApiKeyUsageLogs.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.ApiKeyId == ul.ApiKeyId
+                            && x.Endpoint == ul.Endpoint
+                            && x.RequestedAt == ul.RequestedAt,
+                        ct
+                    );
                 if (existing == null)
                 {
                     var usageLog = new ApiKeyUsageLog
@@ -312,7 +353,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                         StatusCode = ul.StatusCode,
                         ResponseTimeMs = ul.ResponseTimeMs,
                         IpAddress = ul.IpAddress,
-                        RequestedAt = ul.RequestedAt
+                        RequestedAt = ul.RequestedAt,
                     };
                     await context.ApiKeyUsageLogs.AddAsync(usageLog, ct);
                     await context.SaveChangesAsync(ct);
@@ -320,7 +361,9 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
             }
 
             // ── 7. API Key Scope Change Logs ──
-            var existingScopeLog = await context.ApiKeyScopeChangeLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.ApiKeyId == ahlyApiKey.Id, ct);
+            var existingScopeLog = await context
+                .ApiKeyScopeChangeLogs.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.ApiKeyId == ahlyApiKey.Id, ct);
             if (existingScopeLog == null)
             {
                 var changeLog = new ApiKeyScopeChangeLog
@@ -331,7 +374,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     NewScopes = "venue.read,facility.read,booking.create",
                     ChangedAt = DateTime.UtcNow.AddDays(-10),
                     ChangedByUserId = DevSeedConstants.AhlySuperAdminId.ToString(),
-                    ChangedByUserName = "ahly.admin@ahlyclub.eg"
+                    ChangedByUserName = "ahly.admin@ahlyclub.eg",
                 };
                 await context.ApiKeyScopeChangeLogs.AddAsync(changeLog, ct);
                 await context.SaveChangesAsync(ct);

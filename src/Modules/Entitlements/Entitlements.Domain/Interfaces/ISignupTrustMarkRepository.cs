@@ -15,5 +15,8 @@ public interface ISignupTrustMarkRepository : IRepository<SignupTrustMark, Guid>
     /// Get active trust marks ordered by SortOrder.
     /// When <paramref name="realDataOnly"/> is true (Live mode), only marks flagged IsRealData are returned.
     /// </summary>
-    Task<IReadOnlyList<SignupTrustMark>> GetActiveAsync(bool realDataOnly, CancellationToken ct = default);
+    Task<IReadOnlyList<SignupTrustMark>> GetActiveAsync(
+        bool realDataOnly,
+        CancellationToken ct = default
+    );
 }

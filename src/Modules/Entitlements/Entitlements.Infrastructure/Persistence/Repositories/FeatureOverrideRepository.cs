@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -65,9 +64,7 @@ public class FeatureOverrideRepository
             return await GetByIdAsync(id, ct);
 
         // Bypass the base IsDeleted filter — we need to update soft-deleted records
-        return await DbSet
-            .Include(o => o.CostAdjustment)
-            .FirstOrDefaultAsync(o => o.Id == id, ct);
+        return await DbSet.Include(o => o.CostAdjustment).FirstOrDefaultAsync(o => o.Id == id, ct);
     }
 
     /// <inheritdoc />
@@ -100,15 +97,14 @@ public class FeatureOverrideRepository
     public async Task<int> SoftDeleteByTenantAndFeaturesAsync(
         Guid tenantId,
         ISet<Guid> featureIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // GAP-M4: Selective cleanup — only remove overrides for the specified features.
         // This preserves custom sales deals for features shared between old and new edition.
         var overrides = await DbSet
             .Include(o => o.CostAdjustment)
-            .Where(o => o.TenantId == tenantId
-                     && featureIds.Contains(o.FeatureId)
-                     && !o.IsDeleted)
+            .Where(o => o.TenantId == tenantId && featureIds.Contains(o.FeatureId) && !o.IsDeleted)
             .ToListAsync(ct);
 
         var now = DateTime.UtcNow;

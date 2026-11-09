@@ -1,10 +1,10 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
+using AwesomeAssertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
-using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;
@@ -19,7 +19,8 @@ namespace Compliance.Application.Tests;
 public sealed class DeleteDataInventoryCommandHandlerTests
 {
     private readonly IComplianceUnitOfWork _unitOfWork = Substitute.For<IComplianceUnitOfWork>();
-    private readonly IDataInventoryRepository _repository = Substitute.For<IDataInventoryRepository>();
+    private readonly IDataInventoryRepository _repository =
+        Substitute.For<IDataInventoryRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteDataInventoryCommandHandler _handler;
 
@@ -35,10 +36,18 @@ public sealed class DeleteDataInventoryCommandHandlerTests
     public async Task Handle_OwnTenantRow_Deleted()
     {
         _currentUser.TenantId.Returns(TenantId);
-        var item = new DataInventoryItem { Id = ItemId, TenantId = TenantId, ModuleName = "Mine" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = TenantId,
+            ModuleName = "Mine",
+        };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
-        var result = await _handler.Handle(new DeleteDataInventoryCommand(ItemId), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteDataInventoryCommand(ItemId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         _repository.Received(1).Delete(item);
@@ -49,12 +58,24 @@ public sealed class DeleteDataInventoryCommandHandlerTests
     public async Task Handle_GlobalRow_RejectedForTenantScopedCaller_NotDeleted()
     {
         _currentUser.TenantId.Returns(TenantId);
-        var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = null,
+            ModuleName = "Shared",
+        };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
-        var result = await _handler.Handle(new DeleteDataInventoryCommand(ItemId), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteDataInventoryCommand(ItemId),
+            CancellationToken.None
+        );
 
-        result.IsSuccess.Should().BeFalse("a tenant-scoped caller must not be able to delete shared/global reference data");
+        result
+            .IsSuccess.Should()
+            .BeFalse(
+                "a tenant-scoped caller must not be able to delete shared/global reference data"
+            );
         _repository.DidNotReceive().Delete(Arg.Any<DataInventoryItem>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -64,12 +85,22 @@ public sealed class DeleteDataInventoryCommandHandlerTests
     {
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
-        var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = null,
+            ModuleName = "Shared",
+        };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
-        var result = await _handler.Handle(new DeleteDataInventoryCommand(ItemId), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteDataInventoryCommand(ItemId),
+            CancellationToken.None
+        );
 
-        result.IsSuccess.Should().BeTrue("a platform-level caller with no ambient tenant retains unrestricted access");
+        result
+            .IsSuccess.Should()
+            .BeTrue("a platform-level caller with no ambient tenant retains unrestricted access");
         _repository.Received(1).Delete(item);
     }
 
@@ -77,10 +108,18 @@ public sealed class DeleteDataInventoryCommandHandlerTests
     public async Task Handle_ForeignTenantRow_Rejected()
     {
         _currentUser.TenantId.Returns(TenantId);
-        var item = new DataInventoryItem { Id = ItemId, TenantId = Guid.NewGuid(), ModuleName = "Foreign" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = Guid.NewGuid(),
+            ModuleName = "Foreign",
+        };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
-        var result = await _handler.Handle(new DeleteDataInventoryCommand(ItemId), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteDataInventoryCommand(ItemId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         _repository.DidNotReceive().Delete(Arg.Any<DataInventoryItem>());
@@ -90,9 +129,14 @@ public sealed class DeleteDataInventoryCommandHandlerTests
     [Fact]
     public async Task Handle_ItemNotFound_ReturnsNotFound()
     {
-        _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns((DataInventoryItem?)null);
+        _repository
+            .GetByIdAsync(ItemId, Arg.Any<CancellationToken>())
+            .Returns((DataInventoryItem?)null);
 
-        var result = await _handler.Handle(new DeleteDataInventoryCommand(ItemId), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteDataInventoryCommand(ItemId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         _repository.DidNotReceive().Delete(Arg.Any<DataInventoryItem>());

@@ -1,8 +1,8 @@
-using CRM.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using CRM.Application.DTOs.Accounts;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 
 namespace CRM.Application.Mapping;
 
@@ -17,7 +17,8 @@ public static class CrmAccountDtoMapper
         CrmPartyMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0,
-        bool isReplay = false)
+        bool isReplay = false
+    )
     {
         return new CrmAccountDto(
             Id: idEncryption.Encrypt(account.Id),
@@ -27,12 +28,18 @@ public static class CrmAccountDtoMapper
             PartyLegalNameAr: partySummary?.LegalNameAr,
             CommercialTierCode: account.CommercialTierCode,
             PreferredCurrencyCode: account.PreferredCurrencyCode ?? "SAR",
-            OwnerUserId: account.OwnerUserId.HasValue ? idEncryption.Encrypt(account.OwnerUserId.Value) : null,
-            OwnerTeamId: account.OwnerTeamId.HasValue ? idEncryption.Encrypt(account.OwnerTeamId.Value) : null,
+            OwnerUserId: account.OwnerUserId.HasValue
+                ? idEncryption.Encrypt(account.OwnerUserId.Value)
+                : null,
+            OwnerTeamId: account.OwnerTeamId.HasValue
+                ? idEncryption.Encrypt(account.OwnerTeamId.Value)
+                : null,
             CommercialNotes: account.CommercialNotes,
             LinkedContactsCount: linkedContactsCount,
             ActiveOpportunitiesCount: activeOpportunitiesCount,
-            RowVersion: account.RowVersion != null ? Convert.ToBase64String(account.RowVersion) : string.Empty,
+            RowVersion: account.RowVersion != null
+                ? Convert.ToBase64String(account.RowVersion)
+                : string.Empty,
             CreatedAt: account.CreatedAt,
             ModifiedAt: account.ModifiedAt,
             IsReplay: isReplay

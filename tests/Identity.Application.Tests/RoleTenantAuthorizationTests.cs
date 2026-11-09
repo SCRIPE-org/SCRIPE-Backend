@@ -22,13 +22,27 @@ public sealed class RoleTenantAuthorizationTests
     public async Task RoleDetails_DeniesCallerOutsideTargetTenant()
     {
         var roles = Substitute.For<IRoleRepository>();
-        roles.GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role { Id = RoleId, TenantId = TenantId, Code = "TENANT_ROLE" });
+        roles
+            .GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    TenantId = TenantId,
+                    Code = "TENANT_ROLE",
+                }
+            );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.view", TenantId).Returns(false);
         var encryption = CreateEncryption();
         var mapper = Substitute.For<AstraFlow.Mapper.IMapper>();
-        var handler = new GetRoleByIdQueryHandler(roles, encryption, mapper, CreateLocalizer(), currentUser);
+        var handler = new GetRoleByIdQueryHandler(
+            roles,
+            encryption,
+            mapper,
+            CreateLocalizer(),
+            currentUser
+        );
 
         var result = await handler.Handle(new GetRoleByIdQuery("role"), CancellationToken.None);
 
@@ -40,13 +54,29 @@ public sealed class RoleTenantAuthorizationTests
     public async Task RoleAdminCount_DeniesCallerOutsideTargetTenantBeforeCounting()
     {
         var roles = Substitute.For<IRoleRepository>();
-        roles.GetByIdIgnoringFiltersAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role { Id = RoleId, TenantId = TenantId, Code = "TENANT_ROLE" });
+        roles
+            .GetByIdIgnoringFiltersAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    TenantId = TenantId,
+                    Code = "TENANT_ROLE",
+                }
+            );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.view", TenantId).Returns(false);
-        var handler = new GetRoleAdminCountQueryHandler(roles, CreateEncryption(), CreateLocalizer(), currentUser);
+        var handler = new GetRoleAdminCountQueryHandler(
+            roles,
+            CreateEncryption(),
+            CreateLocalizer(),
+            currentUser
+        );
 
-        var result = await handler.Handle(new GetRoleAdminCountQuery("role"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetRoleAdminCountQuery("role"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await roles.DidNotReceive().CountAdminsWithRoleAsync(RoleId, Arg.Any<CancellationToken>());
@@ -59,15 +89,27 @@ public sealed class RoleTenantAuthorizationTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("roles.view").Returns(true);
         var handler = new GetRolesQueryHandler(
-            roles, CreateEncryption(), Substitute.For<IDataScopeService>(), currentUser,
-            Substitute.For<AstraFlow.Mapper.IMapper>());
+            roles,
+            CreateEncryption(),
+            Substitute.For<IDataScopeService>(),
+            currentUser,
+            Substitute.For<AstraFlow.Mapper.IMapper>()
+        );
 
         var result = await handler.Handle(new GetRolesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await roles.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<string?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await roles
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -78,14 +120,25 @@ public sealed class RoleTenantAuthorizationTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(false);
         var handler = new GetMyTenantRolesQueryHandler(
-            roles, currentUser, Substitute.For<AstraFlow.Mapper.IMapper>());
+            roles,
+            currentUser,
+            Substitute.For<AstraFlow.Mapper.IMapper>()
+        );
 
         var result = await handler.Handle(new GetMyTenantRolesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await roles.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<string?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await roles
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -94,13 +147,21 @@ public sealed class RoleTenantAuthorizationTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.create", (Guid?)null).Returns(false);
         var handler = new CreateRoleCommandHandler(
-            Substitute.For<IRoleRepository>(), Substitute.For<IAdminRepository>(),
-            Substitute.For<ITenantRepository>(), Substitute.For<IIdEncryptionService>(),
-            Substitute.For<IIdentityUnitOfWork>(), Substitute.For<ITenantQuotaService>(),
-            Substitute.For<IDataScopeService>(), currentUser, CreateLocalizer());
+            Substitute.For<IRoleRepository>(),
+            Substitute.For<IAdminRepository>(),
+            Substitute.For<ITenantRepository>(),
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<ITenantQuotaService>(),
+            Substitute.For<IDataScopeService>(),
+            currentUser,
+            CreateLocalizer()
+        );
 
         var result = await handler.Handle(
-            new CreateRoleCommand("Name", "Name", "CODE", null, null, null), CancellationToken.None);
+            new CreateRoleCommand("Name", "Name", "CODE", null, null, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
     }
@@ -110,17 +171,32 @@ public sealed class RoleTenantAuthorizationTests
     {
         var roles = Substitute.For<IRoleRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        roles.GetByIdAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role { Id = RoleId, TenantId = null, Code = "GLOBAL_ROLE" });
+        roles
+            .GetByIdAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    TenantId = null,
+                    Code = "GLOBAL_ROLE",
+                }
+            );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.update", (Guid?)null).Returns(false);
         var handler = new UpdateRoleCommandHandler(
-            roles, Substitute.For<IAdminRepository>(), CreateEncryption(),
-            unitOfWork, Substitute.For<IDataScopeService>(),
-            currentUser, CreateLocalizer());
+            roles,
+            Substitute.For<IAdminRepository>(),
+            CreateEncryption(),
+            unitOfWork,
+            Substitute.For<IDataScopeService>(),
+            currentUser,
+            CreateLocalizer()
+        );
 
         var result = await handler.Handle(
-            new UpdateRoleCommand("role", "Name", "Name", null, null, 1), CancellationToken.None);
+            new UpdateRoleCommand("role", "Name", "Name", null, null, 1),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -130,16 +206,31 @@ public sealed class RoleTenantAuthorizationTests
     public async Task DeleteRole_DeniesSystemRoleBeforeGuardianOrDelete()
     {
         var roles = Substitute.For<IRoleRepository>();
-        roles.GetByIdAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role { Id = RoleId, TenantId = null, Code = "GLOBAL_ROLE" });
+        roles
+            .GetByIdAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    TenantId = null,
+                    Code = "GLOBAL_ROLE",
+                }
+            );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.delete", (Guid?)null).Returns(false);
         var guardian = Substitute.For<ITenantGuardianService>();
         var handler = new DeleteRoleCommandHandler(
-            roles, Substitute.For<IAdminRepository>(), CreateEncryption(),
-            Substitute.For<IIdentityUnitOfWork>(), Substitute.For<IDataScopeService>(), guardian,
-            Substitute.For<IAdminPermissionCache>(), Substitute.For<ITenantQuotaService>(),
-            CreateLocalizer(), currentUser);
+            roles,
+            Substitute.For<IAdminRepository>(),
+            CreateEncryption(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IDataScopeService>(),
+            guardian,
+            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<ITenantQuotaService>(),
+            CreateLocalizer(),
+            currentUser
+        );
 
         var result = await handler.Handle(new DeleteRoleCommand("role"), CancellationToken.None);
 
@@ -152,24 +243,47 @@ public sealed class RoleTenantAuthorizationTests
     public async Task AssignPermissions_DeniesSystemRoleBeforePermissionMutation()
     {
         var roles = Substitute.For<IRoleRepository>();
-        roles.GetByIdAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role { Id = RoleId, TenantId = null, Code = "GLOBAL_ROLE" });
+        roles
+            .GetByIdAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    TenantId = null,
+                    Code = "GLOBAL_ROLE",
+                }
+            );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.manage_permissions", (Guid?)null).Returns(false);
         var guardian = Substitute.For<ITenantGuardianService>();
         var handler = new AssignPermissionsToRoleCommandHandler(
-            roles, Substitute.For<IPermissionRepository>(), Substitute.For<IRolePermissionRepository>(),
-            Substitute.For<ITenantPermissionRepository>(), Substitute.For<IIdEncryptionService>(),
-            Substitute.For<IIdentityUnitOfWork>(), currentUser, Substitute.For<IRoleAuditService>(),
-            guardian, Substitute.For<IAdminPermissionCache>(), Substitute.For<ICacheService>(),
-            CreateLocalizer(), Substitute.For<ICustomFieldRequiredFieldsQuery>());
+            roles,
+            Substitute.For<IPermissionRepository>(),
+            Substitute.For<IRolePermissionRepository>(),
+            Substitute.For<ITenantPermissionRepository>(),
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            currentUser,
+            Substitute.For<IRoleAuditService>(),
+            guardian,
+            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<ICacheService>(),
+            CreateLocalizer(),
+            Substitute.For<ICustomFieldRequiredFieldsQuery>()
+        );
 
         var result = await handler.Handle(
-            new AssignPermissionsToRoleCommand(RoleId.ToString(), []), CancellationToken.None);
+            new AssignPermissionsToRoleCommand(RoleId.ToString(), []),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await guardian.DidNotReceive().ValidateRolePermissionChange(RoleId, Arg.Any<CancellationToken>());
-        await roles.DidNotReceive().RemoveAllPermissionsDirectAsync(RoleId, Arg.Any<CancellationToken>());
+        await guardian
+            .DidNotReceive()
+            .ValidateRolePermissionChange(RoleId, Arg.Any<CancellationToken>());
+        await roles
+            .DidNotReceive()
+            .RemoveAllPermissionsDirectAsync(RoleId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -177,17 +291,32 @@ public sealed class RoleTenantAuthorizationTests
     {
         var roles = Substitute.For<IRoleRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        roles.GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role { Id = RoleId, TenantId = null, Code = "GLOBAL_ROLE" });
+        roles
+            .GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    TenantId = null,
+                    Code = "GLOBAL_ROLE",
+                }
+            );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.manage_permissions", (Guid?)null).Returns(false);
         var handler = new RemovePermissionFromRoleCommandHandler(
-            roles, CreateEncryption(), unitOfWork,
-            Substitute.For<IDataScopeService>(), Substitute.For<IAdminPermissionCache>(),
-            CreateLocalizer(), currentUser);
+            roles,
+            CreateEncryption(),
+            unitOfWork,
+            Substitute.For<IDataScopeService>(),
+            Substitute.For<IAdminPermissionCache>(),
+            CreateLocalizer(),
+            currentUser
+        );
 
         var result = await handler.Handle(
-            new RemovePermissionFromRoleCommand("role", "permission"), CancellationToken.None);
+            new RemovePermissionFromRoleCommand("role", "permission"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -197,14 +326,24 @@ public sealed class RoleTenantAuthorizationTests
     public async Task CloneRole_DeniesCallerOutsideSourceTenantBeforeCreatingCopy()
     {
         var roles = Substitute.For<IRoleRepository>();
-        roles.GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role { Id = RoleId, TenantId = TenantId, Code = "TENANT_ROLE" });
+        roles
+            .GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    TenantId = TenantId,
+                    Code = "TENANT_ROLE",
+                }
+            );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.create", TenantId).Returns(false);
         var handler = new CloneRoleCommandHandler(roles, currentUser, CreateLocalizer());
 
         var result = await handler.Handle(
-            new CloneRoleCommand(RoleId, "Copy", "Copy", null, null), CancellationToken.None);
+            new CloneRoleCommand(RoleId, "Copy", "Copy", null, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await roles.DidNotReceive().AddAsync(Arg.Any<Role>(), Arg.Any<CancellationToken>());
@@ -219,16 +358,28 @@ public sealed class RoleTenantAuthorizationTests
             Substitute.For<ICurrentUser>(),
             Substitute.For<IFeatureChecker>(),
             CreateLocalizer(),
-            Substitute.For<IDataScopeService>());
+            Substitute.For<IDataScopeService>()
+        );
 
         var result = await handler.Handle(
-            new BulkDeleteAllRolesCommand(new Identity.Application.DTOs.Role.BulkRolesFilterRequest()),
-            CancellationToken.None);
+            new BulkDeleteAllRolesCommand(
+                new Identity.Application.DTOs.Role.BulkRolesFilterRequest()
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await roles.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<string?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await roles
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     private static IIdEncryptionService CreateEncryption()

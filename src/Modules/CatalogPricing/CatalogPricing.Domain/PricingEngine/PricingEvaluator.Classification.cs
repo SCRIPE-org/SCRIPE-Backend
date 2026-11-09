@@ -22,8 +22,13 @@ public static partial class PricingEvaluator
     /// <param name="request">The pricing request being evaluated.</param>
     /// <param name="candidates">The available candidate agreement rates.</param>
     /// <returns>A list of candidate agreement rates with ineligibility reasons if applicable.</returns>
-    private static List<(CandidateAgreementRate Candidate, string? IneligibleReason)> ClassifyAgreementRates(
-        PricingRequest request, IReadOnlyList<CandidateAgreementRate> candidates) =>
+    private static List<(
+        CandidateAgreementRate Candidate,
+        string? IneligibleReason
+    )> ClassifyAgreementRates(
+        PricingRequest request,
+        IReadOnlyList<CandidateAgreementRate> candidates
+    ) =>
         candidates
             .OrderByDescending(c => c.EffectiveFromUtc)
             .ThenBy(c => c.AgreementRateId)
@@ -36,7 +41,10 @@ public static partial class PricingEvaluator
     /// <param name="request">The pricing request.</param>
     /// <param name="c">The candidate agreement rate.</param>
     /// <returns>A description of the ineligibility reason, or null if eligible.</returns>
-    private static string? AgreementIneligibleReason(PricingRequest request, CandidateAgreementRate c)
+    private static string? AgreementIneligibleReason(
+        PricingRequest request,
+        CandidateAgreementRate c
+    )
     {
         if (c.OfferingId != request.OfferingId)
             return $"Offering mismatch: this agreement rate is for offering {c.OfferingId}, the request is for {request.OfferingId}.";
@@ -55,8 +63,13 @@ public static partial class PricingEvaluator
     /// <param name="request">The pricing request being evaluated.</param>
     /// <param name="candidates">The available candidate pricing rules.</param>
     /// <returns>A list of candidate pricing rules with ineligibility reasons if applicable.</returns>
-    private static List<(CandidatePricingRule Candidate, string? IneligibleReason)> ClassifyPricingRules(
-        PricingRequest request, IReadOnlyList<CandidatePricingRule> candidates) =>
+    private static List<(
+        CandidatePricingRule Candidate,
+        string? IneligibleReason
+    )> ClassifyPricingRules(
+        PricingRequest request,
+        IReadOnlyList<CandidatePricingRule> candidates
+    ) =>
         candidates
             .OrderByDescending(c => c.Priority)
             .ThenBy(c => c.PricingRuleId)
@@ -69,7 +82,10 @@ public static partial class PricingEvaluator
     /// <param name="request">The pricing request.</param>
     /// <param name="c">The candidate pricing rule.</param>
     /// <returns>A description of the ineligibility reason, or null if eligible.</returns>
-    private static string? PricingRuleIneligibleReason(PricingRequest request, CandidatePricingRule c)
+    private static string? PricingRuleIneligibleReason(
+        PricingRequest request,
+        CandidatePricingRule c
+    )
     {
         if (c.OfferingId != request.OfferingId)
             return $"Offering mismatch: this pricing rule is for offering {c.OfferingId}, the request is for {request.OfferingId}.";
@@ -88,8 +104,10 @@ public static partial class PricingEvaluator
     /// <param name="request">The pricing request being evaluated.</param>
     /// <param name="candidates">The available candidate price books.</param>
     /// <returns>A list of candidate price books with ineligibility reasons if applicable.</returns>
-    private static List<(CandidatePriceBook Candidate, string? IneligibleReason)> ClassifyPriceBooks(
-        PricingRequest request, IReadOnlyList<CandidatePriceBook> candidates) =>
+    private static List<(
+        CandidatePriceBook Candidate,
+        string? IneligibleReason
+    )> ClassifyPriceBooks(PricingRequest request, IReadOnlyList<CandidatePriceBook> candidates) =>
         candidates
             .OrderByDescending(c => c.Priority)
             .ThenBy(c => c.PriceBookId)
@@ -119,8 +137,10 @@ public static partial class PricingEvaluator
     /// <param name="request">The pricing request being evaluated.</param>
     /// <param name="candidates">The available candidate discount rules.</param>
     /// <returns>A list of candidate discount rules with ineligibility reasons if applicable.</returns>
-    private static List<(CandidateDiscountRule Candidate, string? IneligibleReason)> ClassifyDiscounts(
-        PricingRequest request, IReadOnlyList<CandidateDiscountRule> candidates) =>
+    private static List<(
+        CandidateDiscountRule Candidate,
+        string? IneligibleReason
+    )> ClassifyDiscounts(PricingRequest request, IReadOnlyList<CandidateDiscountRule> candidates) =>
         candidates
             .OrderByDescending(c => c.Priority)
             .ThenBy(c => c.DiscountRuleId)
@@ -141,7 +161,10 @@ public static partial class PricingEvaluator
             return "Conditions not matched.";
         if (!EffectiveWindow.IsEffective(c.EffectiveFromUtc, c.EffectiveToUtc, request.AsOfUtc))
             return NotEffectiveReason(c.EffectiveFromUtc, c.EffectiveToUtc, request.AsOfUtc);
-        if (c.CalculationType == DiscountCalculationType.AmountOff && !CurrencyMatches(c.CurrencyCode!, request.CurrencyCode))
+        if (
+            c.CalculationType == DiscountCalculationType.AmountOff
+            && !CurrencyMatches(c.CurrencyCode!, request.CurrencyCode)
+        )
             return CurrencyMismatchReason(c.CurrencyCode!, request.CurrencyCode);
         return null;
     }
@@ -167,7 +190,8 @@ public static partial class PricingEvaluator
         Func<T, Guid> idSelector,
         Func<T, decimal> unitPriceSelector,
         string wonReason,
-        Func<Guid, string> supersededReasonForSameTier)
+        Func<Guid, string> supersededReasonForSameTier
+    )
     {
         var winnerId = idSelector(winner);
         var entries = new List<PricingTraceEntry>(classified.Count);
@@ -178,9 +202,24 @@ public static partial class PricingEvaluator
             if (ineligibleReason is not null)
                 entries.Add(new PricingTraceEntry(tier, candidateId, false, ineligibleReason));
             else if (candidateId == winnerId)
-                entries.Add(new PricingTraceEntry(tier, candidateId, true, wonReason, unitPriceSelector(candidate)));
+                entries.Add(
+                    new PricingTraceEntry(
+                        tier,
+                        candidateId,
+                        true,
+                        wonReason,
+                        unitPriceSelector(candidate)
+                    )
+                );
             else
-                entries.Add(new PricingTraceEntry(tier, candidateId, false, supersededReasonForSameTier(winnerId)));
+                entries.Add(
+                    new PricingTraceEntry(
+                        tier,
+                        candidateId,
+                        false,
+                        supersededReasonForSameTier(winnerId)
+                    )
+                );
         }
 
         return entries;
@@ -200,9 +239,15 @@ public static partial class PricingEvaluator
         List<(T Candidate, string? IneligibleReason)> classified,
         PricingTier tier,
         Func<T, Guid> idSelector,
-        string supersededReason) =>
+        string supersededReason
+    ) =>
         classified
-            .Select(x => new PricingTraceEntry(tier, idSelector(x.Candidate), false, x.IneligibleReason ?? supersededReason))
+            .Select(x => new PricingTraceEntry(
+                tier,
+                idSelector(x.Candidate),
+                false,
+                x.IneligibleReason ?? supersededReason
+            ))
             .ToList();
 
     /// <summary>
@@ -216,11 +261,16 @@ public static partial class PricingEvaluator
     private static List<PricingTraceEntry> MarkAllIneligible<T>(
         List<(T Candidate, string? IneligibleReason)> classified,
         PricingTier tier,
-        Func<T, Guid> idSelector) =>
+        Func<T, Guid> idSelector
+    ) =>
         classified
             .Select(x => new PricingTraceEntry(
-                tier, idSelector(x.Candidate), false,
-                x.IneligibleReason ?? "No eligible candidate at this tier was selected as the winner."))
+                tier,
+                idSelector(x.Candidate),
+                false,
+                x.IneligibleReason
+                    ?? "No eligible candidate at this tier was selected as the winner."
+            ))
             .ToList();
 
     /// <summary>
@@ -246,7 +296,10 @@ public static partial class PricingEvaluator
     /// <param name="candidateCurrency">The candidate currency code.</param>
     /// <param name="requestCurrency">The requested currency code.</param>
     /// <returns>The formatted reason string.</returns>
-    private static string CurrencyMismatchReason(string candidateCurrency, string requestCurrency) =>
+    private static string CurrencyMismatchReason(
+        string candidateCurrency,
+        string requestCurrency
+    ) =>
         $"Currency mismatch: candidate is denominated in {candidateCurrency}, the request asked for {requestCurrency}.";
 
     /// <summary>
@@ -257,21 +310,23 @@ public static partial class PricingEvaluator
     /// <param name="asOfUtc">The evaluation instant.</param>
     /// <returns>The formatted reason string.</returns>
     private static string NotEffectiveReason(DateTime fromUtc, DateTime? toUtc, DateTime asOfUtc) =>
-        $"Not effective at {asOfUtc.ToString("O", CultureInfo.InvariantCulture)}: effective window is " +
-        $"[{fromUtc.ToString("O", CultureInfo.InvariantCulture)}, " +
-        $"{(toUtc.HasValue ? toUtc.Value.ToString("O", CultureInfo.InvariantCulture) : "open-ended")}).";
+        $"Not effective at {asOfUtc.ToString("O", CultureInfo.InvariantCulture)}: effective window is "
+        + $"[{fromUtc.ToString("O", CultureInfo.InvariantCulture)}, "
+        + $"{(toUtc.HasValue ? toUtc.Value.ToString("O", CultureInfo.InvariantCulture) : "open-ended")}).";
 
     /// <summary>
     /// Formats a decimal amount for display using invariant culture.
     /// </summary>
     /// <param name="amount">The numeric amount.</param>
     /// <returns>The formatted amount string.</returns>
-    private static string FormatAmount(decimal amount) => amount.ToString("0.####", CultureInfo.InvariantCulture);
+    private static string FormatAmount(decimal amount) =>
+        amount.ToString("0.####", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Formats a fractional value as a percentage string for display.
     /// </summary>
     /// <param name="fraction">The fractional value (e.g. 0.15 for 15%).</param>
     /// <returns>The formatted percentage string.</returns>
-    private static string FormatPercentage(decimal fraction) => (fraction * 100).ToString("0.##", CultureInfo.InvariantCulture);
+    private static string FormatPercentage(decimal fraction) =>
+        (fraction * 100).ToString("0.##", CultureInfo.InvariantCulture);
 }

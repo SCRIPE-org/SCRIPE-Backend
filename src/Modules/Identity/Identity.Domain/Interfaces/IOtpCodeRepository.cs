@@ -10,9 +10,21 @@ public interface IOtpCodeRepository : IRepository<OtpCode, Guid>
 {
     Task<OtpCode?> GetLatestValidAsync(string email, int purpose, CancellationToken ct = default);
     Task<int?> TryIncrementAttemptsAsync(
-        Guid otpId, string expectedCode, string expectedEmail, int purpose, DateTime at, CancellationToken ct = default);
+        Guid otpId,
+        string expectedCode,
+        string expectedEmail,
+        int purpose,
+        DateTime at,
+        CancellationToken ct = default
+    );
     Task<bool> TryConsumeAsync(
-        Guid otpId, string expectedCode, string expectedEmail, int purpose, DateTime at, CancellationToken ct = default);
+        Guid otpId,
+        string expectedCode,
+        string expectedEmail,
+        int purpose,
+        DateTime at,
+        CancellationToken ct = default
+    );
     Task<int> CountRecentAsync(
         string email,
         int purpose,

@@ -9,7 +9,7 @@ namespace Venue.Application.DTOs;
 /// </summary>
 public sealed record CreateSchedulableResourceRequest(
     [Required] string FacilityResourceProfileId,
-    [Required][MaxLength(200)] string Name,
+    [Required] [MaxLength(200)] string Name,
     [MaxLength(1000)] string? Description,
     string? ParentSchedulableResourceId,
     bool IsComposite,

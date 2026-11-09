@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetStaffAssignmentsQueryHandler
     private readonly IStaffAssignmentRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetStaffAssignmentsQueryHandler(
-        IStaffAssignmentRepository repository,
-        IMapper mapper)
+    public GetStaffAssignmentsQueryHandler(IStaffAssignmentRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,7 +24,8 @@ public sealed class GetStaffAssignmentsQueryHandler
 
     public async Task<Result<PagedResult<StaffAssignmentListResponse>>> Handle(
         GetStaffAssignmentsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
@@ -34,13 +33,15 @@ public sealed class GetStaffAssignmentsQueryHandler
             request.Search,
             request.SortBy,
             request.SortDirection,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<StaffAssignmentListResponse>>(items);
         return new PagedResult<StaffAssignmentListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

@@ -1,8 +1,8 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
-using Core.Domain.Abstractions;
-using Core.Application.Features.MessageTemplates.Commands;
 using Communication.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Features.MessageTemplates.Commands;
+using Core.Domain.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Communication.Application.Commands.Templates;
@@ -10,7 +10,8 @@ namespace Communication.Application.Commands.Templates;
 /// <summary>
 /// Represents the ArchiveMessageTemplateCommandHandler type.
 /// </summary>
-public sealed class ArchiveMessageTemplateCommandHandler : IRequestHandler<ArchiveMessageTemplateCommand, Result>
+public sealed class ArchiveMessageTemplateCommandHandler
+    : IRequestHandler<ArchiveMessageTemplateCommand, Result>
 {
     private readonly IMessageTemplateRepository _templateRepository;
     private readonly ICommunicationUnitOfWork _unitOfWork;
@@ -21,7 +22,8 @@ public sealed class ArchiveMessageTemplateCommandHandler : IRequestHandler<Archi
         IMessageTemplateRepository templateRepository,
         ICommunicationUnitOfWork unitOfWork,
         ILogger<ArchiveMessageTemplateCommandHandler> logger,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _templateRepository = templateRepository;
         _unitOfWork = unitOfWork;

@@ -14,20 +14,29 @@ public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRep
         : base(context) { }
 
     public async Task<ScopeGrant?> GetActiveGrantAsync(
-        Guid adminId, Guid permissionId, CancellationToken ct = default)
-        => await AsNoTracking()
-            .Where(g => g.AdminId == adminId
-                     && g.PermissionId == permissionId
-                     && !g.IsRevoked
-                     && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow))
+        Guid adminId,
+        Guid permissionId,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
+            .Where(g =>
+                g.AdminId == adminId
+                && g.PermissionId == permissionId
+                && !g.IsRevoked
+                && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
+            )
             .OrderByDescending(g => g.GrantedAt)
             .FirstOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<ScopeGrant>> GetActiveForAdminAsync(
-        Guid adminId, CancellationToken ct = default)
-        => await AsNoTracking()
-            .Where(g => g.AdminId == adminId
-                     && !g.IsRevoked
-                     && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow))
+        Guid adminId,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
+            .Where(g =>
+                g.AdminId == adminId
+                && !g.IsRevoked
+                && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
+            )
             .ToListAsync(ct);
 }

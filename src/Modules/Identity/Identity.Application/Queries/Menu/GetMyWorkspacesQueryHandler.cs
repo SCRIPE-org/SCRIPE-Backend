@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Interfaces;
@@ -33,7 +33,9 @@ public sealed class GetMyWorkspacesQueryHandler
 
     // Permissions that indicate the admin can manage subscriptions/upgrades.
     // Only admins with one of these see locked (unlicensed) workspaces.
-    private static readonly HashSet<string> SubscriptionManagementPermissions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> SubscriptionManagementPermissions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "subscriptions.manage",
         "subscriptions.assign",
@@ -71,21 +73,36 @@ public sealed class GetMyWorkspacesQueryHandler
 
         // ── Gate 2: Context Scope Filtering ────────────────────────────────────────────
         // Can this admin manage subscriptions? (determines locked workspace visibility)
-        var canManageSubscriptions = isSuperAdmin
+        var canManageSubscriptions =
+            isSuperAdmin
             || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
 
-        var contextFiltered = workspaces.Where(w =>
-            w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
-            (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
-            (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly) ||
-            (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
-                && w.Type == Identity.Domain.Entities.WorkspaceType.Module && canManageSubscriptions)
-        ).ToList();
+        var contextFiltered = workspaces
+            .Where(w =>
+                w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both
+                || (
+                    hasTenantContext
+                    && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
+                )
+                || (
+                    !hasTenantContext
+                    && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly
+                )
+                || (
+                    !hasTenantContext
+                    && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
+                    && w.Type == Identity.Domain.Entities.WorkspaceType.Module
+                    && canManageSubscriptions
+                )
+            )
+            .ToList();
 
         // ── Gate 3 prep: Pre-compute module unlock status ──────────────────────────────
         var moduleWorkspaces = contextFiltered
-            .Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Module
-                        && !string.IsNullOrEmpty(w.FeatureFlag))
+            .Where(w =>
+                w.Type == Identity.Domain.Entities.WorkspaceType.Module
+                && !string.IsNullOrEmpty(w.FeatureFlag)
+            )
             .ToList();
 
         var unlockedFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -181,33 +198,39 @@ public sealed class GetMyWorkspacesQueryHandler
                 else
                 {
                     accessibleItemCount = leafItems.Count(m =>
-                        string.IsNullOrEmpty(m.Resource) || // No resource = always visible
-                        MenuPermissionEvaluator.HasResourceViewPermission(m.Resource, adminPermissions)
+                        string.IsNullOrEmpty(m.Resource)
+                        || // No resource = always visible
+                        MenuPermissionEvaluator.HasResourceViewPermission(
+                            m.Resource,
+                            adminPermissions
+                        )
                     );
                     if (accessibleItemCount == 0)
                         continue; // Skip — zero accessible menu items in this workspace
                 }
             }
 
-            stubs.Add(new WorkspaceStub(
-                WorkspaceId: _idEncryption.Encrypt(w.Id),
-                WorkspaceKey: w.Key,
-                WorkspaceNameEn: w.NameEn,
-                WorkspaceNameAr: w.NameAr,
-                WorkspaceIcon: w.Icon,
-                WorkspaceSortOrder: w.SortOrder,
-                ColorHue: w.ColorHue,
-                ColorChroma: w.ColorChroma,
-                WorkspaceType: w.Type.ToString(),
-                IsLocked: isLocked,
-                ContextScope: w.ContextScope.ToString(),
-                HomeRoute: w.HomeRoute,
-                PlatformHomeRoute: w.PlatformHomeRoute,
-                IsPinned: pinDict.ContainsKey(w.Id),
-                PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null,
-                AccessibleItemCount: accessibleItemCount,
-                LockReason: lockReason
-            ));
+            stubs.Add(
+                new WorkspaceStub(
+                    WorkspaceId: _idEncryption.Encrypt(w.Id),
+                    WorkspaceKey: w.Key,
+                    WorkspaceNameEn: w.NameEn,
+                    WorkspaceNameAr: w.NameAr,
+                    WorkspaceIcon: w.Icon,
+                    WorkspaceSortOrder: w.SortOrder,
+                    ColorHue: w.ColorHue,
+                    ColorChroma: w.ColorChroma,
+                    WorkspaceType: w.Type.ToString(),
+                    IsLocked: isLocked,
+                    ContextScope: w.ContextScope.ToString(),
+                    HomeRoute: w.HomeRoute,
+                    PlatformHomeRoute: w.PlatformHomeRoute,
+                    IsPinned: pinDict.ContainsKey(w.Id),
+                    PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null,
+                    AccessibleItemCount: accessibleItemCount,
+                    LockReason: lockReason
+                )
+            );
         }
 
         return Result<IReadOnlyList<WorkspaceStub>>.Success((IReadOnlyList<WorkspaceStub>)stubs);

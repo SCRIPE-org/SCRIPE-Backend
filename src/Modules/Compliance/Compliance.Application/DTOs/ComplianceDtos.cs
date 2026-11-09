@@ -150,8 +150,4 @@ public record GenerateReportRequest(
 /// <summary>
 /// Represents the ReportFileDownload type.
 /// </summary>
-public record ReportFileDownload(
-    byte[] Content,
-    string ContentType,
-    string FileName
-);
+public record ReportFileDownload(byte[] Content, string ContentType, string FileName);

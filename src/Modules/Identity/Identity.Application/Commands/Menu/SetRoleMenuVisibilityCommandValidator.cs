@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Menu;
 /// <summary>
 /// Validator for SetRoleMenuVisibilityCommand.
 /// </summary>
-public sealed class SetRoleMenuVisibilityCommandValidator : AbstractValidator<SetRoleMenuVisibilityCommand>
+public sealed class SetRoleMenuVisibilityCommandValidator
+    : AbstractValidator<SetRoleMenuVisibilityCommand>
 {
     public SetRoleMenuVisibilityCommandValidator()
     {

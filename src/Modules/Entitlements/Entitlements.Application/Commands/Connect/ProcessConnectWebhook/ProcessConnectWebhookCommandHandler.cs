@@ -1,13 +1,12 @@
 // FILE-EXCEPTION: file length
-using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
-
+using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
@@ -47,7 +46,6 @@ public sealed class ProcessConnectWebhookCommandHandler
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
-
         ILocalizer localizer,
         ILogger<ProcessConnectWebhookCommandHandler> logger
     )
@@ -65,10 +63,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(
-        ProcessConnectWebhookCommand request,
-        CancellationToken ct
-    )
+    public async Task<Result> Handle(ProcessConnectWebhookCommand request, CancellationToken ct)
     {
         var webhookEvent = _connectService.VerifyAndParseWebhook(
             request.StripeEventJson,
@@ -80,7 +75,8 @@ public sealed class ProcessConnectWebhookCommandHandler
 
         _logger.LogInformation(
             "Processing Connect webhook: {EventType} ({EventId})",
-            webhookEvent.EventType, webhookEvent.EventId
+            webhookEvent.EventType,
+            webhookEvent.EventId
         );
 
         if (webhookEvent.AccountUpdate != null)
@@ -96,7 +92,10 @@ public sealed class ProcessConnectWebhookCommandHandler
         return Result.Success();
     }
 
-    private async Task<Result> HandleAccountUpdated(ConnectAccountUpdate update, CancellationToken ct)
+    private async Task<Result> HandleAccountUpdated(
+        ConnectAccountUpdate update,
+        CancellationToken ct
+    )
     {
         var account = await _accountRepo.GetByStripeAccountIdAsync(update.StripeAccountId, ct);
         if (account == null)
@@ -110,7 +109,8 @@ public sealed class ProcessConnectWebhookCommandHandler
 
         // Re-fetch tracked for mutation
         var tracked = await _accountRepo.GetByIdAsync(account.Id, ct);
-        if (tracked == null) return Result.Success();
+        if (tracked == null)
+            return Result.Success();
 
         tracked.ChargesEnabled = update.ChargesEnabled;
         tracked.PayoutsEnabled = update.PayoutsEnabled;
@@ -138,7 +138,8 @@ public sealed class ProcessConnectWebhookCommandHandler
 
         _logger.LogInformation(
             "Updated Connect account {StripeAccountId} status to {Status}",
-            update.StripeAccountId, tracked.OnboardingStatus
+            update.StripeAccountId,
+            tracked.OnboardingStatus
         );
 
         return Result.Success();
@@ -154,7 +155,8 @@ public sealed class ProcessConnectWebhookCommandHandler
     private async Task<Result> HandlePayoutPaid(
         string stripeEventId,
         ConnectPayoutEvent payoutEvent,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (await _stripeEventLogRepo.ExistsAsync(stripeEventId, ct))
         {
@@ -168,11 +170,16 @@ public sealed class ProcessConnectWebhookCommandHandler
         if (string.IsNullOrEmpty(payoutEvent.ConnectedAccountId))
             return Result.Success();
 
-        var account = await _accountRepo.GetByStripeAccountIdAsync(payoutEvent.ConnectedAccountId, ct);
-        if (account == null) return Result.Success();
+        var account = await _accountRepo.GetByStripeAccountIdAsync(
+            payoutEvent.ConnectedAccountId,
+            ct
+        );
+        if (account == null)
+            return Result.Success();
 
         var tracked = await _accountRepo.GetByIdAsync(account.Id, ct);
-        if (tracked == null) return Result.Success();
+        if (tracked == null)
+            return Result.Success();
 
         // Convert from Stripe's smallest unit (cents) to decimal
         tracked.TotalPayoutsAmount += payoutEvent.AmountInCents / 100m;
@@ -181,23 +188,27 @@ public sealed class ProcessConnectWebhookCommandHandler
 
         _accountRepo.Update(tracked);
 
-        await _stripeEventLogRepo.AddAsync(new StripeEventLog
-        {
-            Id = Guid.NewGuid(),
-            StripeEventId = stripeEventId,
-            EventType = "payout.paid",
-            Status = "Completed",
-            AttemptCount = 1,
-            SafeMetadataJson = "{}",
-            ProcessedAt = DateTime.UtcNow,
-            IsActive = true,
-        }, ct);
+        await _stripeEventLogRepo.AddAsync(
+            new StripeEventLog
+            {
+                Id = Guid.NewGuid(),
+                StripeEventId = stripeEventId,
+                EventType = "payout.paid",
+                Status = "Completed",
+                AttemptCount = 1,
+                SafeMetadataJson = "{}",
+                ProcessedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
             "Recorded payout of {Amount} for Stripe account {StripeAccountId}",
-            payoutEvent.AmountInCents / 100m, payoutEvent.ConnectedAccountId
+            payoutEvent.AmountInCents / 100m,
+            payoutEvent.ConnectedAccountId
         );
 
         return Result.Success();
@@ -214,8 +225,10 @@ public sealed class ProcessConnectWebhookCommandHandler
         CancellationToken ct
     )
     {
-        if (string.IsNullOrEmpty(piEvent.ConnectedAccountId) ||
-            string.IsNullOrEmpty(piEvent.PaymentIntentId))
+        if (
+            string.IsNullOrEmpty(piEvent.ConnectedAccountId)
+            || string.IsNullOrEmpty(piEvent.PaymentIntentId)
+        )
             return Result.Success();
 
         // Idempotency: skip if already recorded
@@ -275,8 +288,10 @@ public sealed class ProcessConnectWebhookCommandHandler
 
         // ── Tier 2: Activate UserSubscription if metadata contains scr_user_sub_id ──
         const string userSubKey = "scr_user_sub_id";
-        if (piEvent.Metadata.TryGetValue(userSubKey, out var userSubIdStr) &&
-            !string.IsNullOrWhiteSpace(userSubIdStr))
+        if (
+            piEvent.Metadata.TryGetValue(userSubKey, out var userSubIdStr)
+            && !string.IsNullOrWhiteSpace(userSubIdStr)
+        )
         {
             // The value is an AES-encrypted Guid from the self-subscribe endpoint.
             // Use TryDecrypt (returns null on failure) with raw Guid fallback for dev/test.
@@ -287,15 +302,19 @@ public sealed class ProcessConnectWebhookCommandHandler
             {
                 _logger.LogWarning(
                     "Failed to decrypt/parse scr_user_sub_id '{EncryptedValue}' — skipping activation",
-                    userSubIdStr);
+                    userSubIdStr
+                );
                 userSubId = Guid.Empty;
             }
 
             if (userSubId != Guid.Empty)
             {
                 var userSub = await _userSubRepo.GetByIdAsync(userSubId, ct);
-                if (userSub != null && userSub.TenantId == account.TenantId &&
-                    userSub.Status == UserSubscriptionStatus.PendingPayment)
+                if (
+                    userSub != null
+                    && userSub.TenantId == account.TenantId
+                    && userSub.Status == UserSubscriptionStatus.PendingPayment
+                )
                 {
                     commission.UserSubscriptionId = userSub.Id;
 
@@ -305,7 +324,10 @@ public sealed class ProcessConnectWebhookCommandHandler
                     userSub.StartedAt = DateTime.UtcNow;
 
                     // Resolve billing cycle from metadata to set expiry
-                    var billingCycle = piEvent.Metadata.GetValueOrDefault("scripeBillingCycle", "Monthly");
+                    var billingCycle = piEvent.Metadata.GetValueOrDefault(
+                        "scripeBillingCycle",
+                        "Monthly"
+                    );
                     userSub.ExpiresAt = billingCycle.ToLowerInvariant() switch
                     {
                         "monthly" => DateTime.UtcNow.AddMonths(1),
@@ -318,7 +340,11 @@ public sealed class ProcessConnectWebhookCommandHandler
 
                     _logger.LogInformation(
                         "UserSubscription {Id} activated for User {UserId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
-                        userSub.Id, userSub.UserId, piEvent.PaymentIntentId, billingCycle);
+                        userSub.Id,
+                        userSub.UserId,
+                        piEvent.PaymentIntentId,
+                        billingCycle
+                    );
 
                     // ── Publish event to trigger confirmation email with PDF receipt ──
                     await _publisher.Publish(
@@ -333,13 +359,16 @@ public sealed class ProcessConnectWebhookCommandHandler
                                 Currency: piEvent.Currency,
                                 BillingCycle: billingCycle
                             )
-                        ), ct);
+                        ),
+                        ct
+                    );
                 }
                 else
                 {
                     _logger.LogWarning(
                         "UserSubscription {Id} not found, belongs to a different tenant, or is not in PendingPayment status — skipping activation",
-                        userSubId);
+                        userSubId
+                    );
                 }
             }
         }
@@ -348,7 +377,11 @@ public sealed class ProcessConnectWebhookCommandHandler
 
         _logger.LogInformation(
             "Commission recorded: {Commission} of {Gross} ({Rate:P0}) for tenant {TenantId} (PI: {PaymentIntentId})",
-            commissionAmount, grossAmount, commissionRate, account.TenantId, piEvent.PaymentIntentId
+            commissionAmount,
+            grossAmount,
+            commissionRate,
+            account.TenantId,
+            piEvent.PaymentIntentId
         );
 
         return Result.Success();

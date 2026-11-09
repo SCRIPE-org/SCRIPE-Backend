@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Overrides.SetOverrideCost;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -30,11 +30,15 @@ namespace Entitlements.Application.Tests;
 public sealed class SetOverrideCostFieldRestrictionTests
 {
     private readonly IOverrideCostRepository _costRepo = Substitute.For<IOverrideCostRepository>();
-    private readonly IFeatureOverrideRepository _overrideRepo = Substitute.For<IFeatureOverrideRepository>();
-    private readonly ISubscriptionRepository _subscriptionRepo = Substitute.For<ISubscriptionRepository>();
-    private readonly ISubscriptionPricingService _pricingService = Substitute.For<ISubscriptionPricingService>();
+    private readonly IFeatureOverrideRepository _overrideRepo =
+        Substitute.For<IFeatureOverrideRepository>();
+    private readonly ISubscriptionRepository _subscriptionRepo =
+        Substitute.For<ISubscriptionRepository>();
+    private readonly ISubscriptionPricingService _pricingService =
+        Substitute.For<ISubscriptionPricingService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
@@ -62,10 +66,14 @@ public sealed class SetOverrideCostFieldRestrictionTests
             AmountUsd = OriginalAmount,
             Reason = "Original reason",
         };
-        _costRepo.GetByOverrideIdAsync(OverrideId, Arg.Any<CancellationToken>()).Returns(_adjustment);
+        _costRepo
+            .GetByOverrideIdAsync(OverrideId, Arg.Any<CancellationToken>())
+            .Returns(_adjustment);
 
         // No feature-override entity found by this ID -> pricing recalculation no-ops.
-        _overrideRepo.GetByIdAsync(OverrideId, Arg.Any<CancellationToken>()).Returns((TenantFeatureOverride?)null);
+        _overrideRepo
+            .GetByIdAsync(OverrideId, Arg.Any<CancellationToken>())
+            .Returns((TenantFeatureOverride?)null);
 
         _handler = new SetOverrideCostCommandHandler(
             _costRepo,

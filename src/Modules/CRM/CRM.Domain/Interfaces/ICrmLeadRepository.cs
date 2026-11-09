@@ -31,7 +31,8 @@ public interface ICrmLeadRepository : IRepository<CrmLead, Guid>
         LeadStatus? status = null,
         bool includeEmailInSearch = true,
         bool includePhoneInSearch = true,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves a lead by ID with tracking for state modifications.
@@ -48,16 +49,23 @@ public interface ICrmLeadRepository : IRepository<CrmLead, Guid>
     /// <param name="excludeId">Optional lead ID to exclude from deduplication check.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>True if duplicate email exists for tenant; otherwise false.</returns>
-    Task<bool> ExistsByEmailAsync(string email, Guid? excludeId = null, CancellationToken ct = default);
+    Task<bool> ExistsByEmailAsync(
+        string email,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Finds any active lead matching company name or email address.
     /// </summary>
-    Task<CrmLead?> FindActiveLeadByCompanyOrEmailAsync(string company, string email, CancellationToken ct = default);
+    Task<CrmLead?> FindActiveLeadByCompanyOrEmailAsync(
+        string company,
+        string email,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Counts leads created today (UTC).
     /// </summary>
     Task<int> CountTodayAsync(CancellationToken ct = default);
 }
-

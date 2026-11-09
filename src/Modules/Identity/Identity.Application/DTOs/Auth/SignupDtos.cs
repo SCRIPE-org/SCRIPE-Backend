@@ -149,7 +149,6 @@ public sealed record SelfServiceSignupRequest(
     string? PrimaryPriority = null
 );
 
-
 /// <summary>Request body for POST /signup/complete-session</summary>
 /// <summary>
 /// Represents the CompleteSignupSessionRequest type.
@@ -172,9 +171,7 @@ public sealed record ResumeSignupSessionRequest(
 /// <summary>
 /// Represents the AbandonSignupSessionRequest type.
 /// </summary>
-public sealed record AbandonSignupSessionRequest(
-    string SignupRef
-);
+public sealed record AbandonSignupSessionRequest(string SignupRef);
 
 /// <summary>Request body for POST /signup/change-plan</summary>
 /// <summary>
@@ -204,7 +201,6 @@ public sealed record ContactSalesRequest(
     string? TeamSize = null,
     string? PrimaryPriority = null
 );
-
 
 /// <summary>
 /// Result of POST /signup/resume — validates and returns plan snapshot for UI restore.
@@ -261,7 +257,7 @@ public sealed record PublicEditionResponse(
     /// <summary>Top features to display on the plan card</summary>
     IReadOnlyList<string> TopFeatures,
     /// <summary>
-    /// How checkout works: "free" (no payment), "trial" (start trial), 
+    /// How checkout works: "free" (no payment), "trial" (start trial),
     /// "checkout" (Stripe payment), "contact-sales" (enterprise)
     /// </summary>
     string CheckoutMode,

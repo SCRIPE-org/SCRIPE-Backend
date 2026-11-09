@@ -12,8 +12,7 @@ public sealed class OracleCRMDbContext : CRMDbContext
     public OracleCRMDbContext(
         DbContextOptions<OracleCRMDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

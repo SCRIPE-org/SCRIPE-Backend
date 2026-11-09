@@ -7,7 +7,8 @@ namespace Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 /// <summary>
 /// Validator for RefreshOnboardingLinkCommand.
 /// </summary>
-public sealed class RefreshOnboardingLinkCommandValidator : AbstractValidator<RefreshOnboardingLinkCommand>
+public sealed class RefreshOnboardingLinkCommandValidator
+    : AbstractValidator<RefreshOnboardingLinkCommand>
 {
     public RefreshOnboardingLinkCommandValidator()
     {

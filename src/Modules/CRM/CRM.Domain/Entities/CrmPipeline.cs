@@ -66,10 +66,12 @@ public class CrmPipeline : AuditableEntity<Guid>, ITenantAwareEntity, IConcurren
     /// <summary>
     /// Child collection of contiguous stages ordered 1..N (minimum 2 stages).
     /// </summary>
-    public virtual ICollection<CrmPipelineStage> Stages { get; set; } = new List<CrmPipelineStage>();
+    public virtual ICollection<CrmPipelineStage> Stages { get; set; } =
+        new List<CrmPipelineStage>();
 
     /// <summary>
     /// Child collection of structured workflow transitions and 4-category rules.
     /// </summary>
-    public virtual ICollection<CrmPipelineTransition> Transitions { get; set; } = new List<CrmPipelineTransition>();
+    public virtual ICollection<CrmPipelineTransition> Transitions { get; set; } =
+        new List<CrmPipelineTransition>();
 }

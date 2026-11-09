@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -98,12 +98,12 @@ public sealed class AssignRoleToAdminCommandHandler
         }
 
         // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
-        if (role.Code == "SYSTEM_SUPER_ADMIN" && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null))
+        if (
+            role.Code == "SYSTEM_SUPER_ADMIN"
+            && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null)
+        )
         {
-            return Error.Forbidden(
-                ErrorCodes.Forbidden,
-                _l["role.protectedRoleExclusive"]
-            );
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["role.protectedRoleExclusive"]);
         }
 
         // SECURITY: If role is tenant-specific, assignment must specify same tenant
@@ -126,7 +126,8 @@ public sealed class AssignRoleToAdminCommandHandler
                 _currentUser,
                 [role],
                 _l,
-                ct);
+                ct
+            );
             if (privilegeCheck.IsFailure)
                 return Result.Failure<bool>(privilegeCheck.Error);
         }
@@ -135,11 +136,13 @@ public sealed class AssignRoleToAdminCommandHandler
             "admins.assign_roles",
             ct
         );
-        if (!AdminMutationScopeGuard.CanMutateRoleTenant(
-            _currentUser,
-            tenantId,
-            accessibleTenantIds
-        ))
+        if (
+            !AdminMutationScopeGuard.CanMutateRoleTenant(
+                _currentUser,
+                tenantId,
+                accessibleTenantIds
+            )
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }

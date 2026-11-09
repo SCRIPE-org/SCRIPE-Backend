@@ -41,11 +41,10 @@ public sealed class FieldRestrictionQueryService : IFieldRestrictionQuery
 
         var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var rolePermissions =
-            await _rolePermissions.GetActiveWithRestrictedFieldsByResourceAsync(
-                permissionResource,
-                ct
-            );
+        var rolePermissions = await _rolePermissions.GetActiveWithRestrictedFieldsByResourceAsync(
+            permissionResource,
+            ct
+        );
         foreach (var rolePermission in rolePermissions)
         {
             foreach (var field in ParseRestrictedFields(rolePermission.RestrictedFieldsJson))

@@ -11,7 +11,10 @@ public interface IQrLoginSessionRepository : IRepository<QrLoginSession, Guid>
     /// <summary>
     /// Get a session by its unique token (scanned from QR code).
     /// </summary>
-    Task<QrLoginSession?> GetBySessionTokenAsync(string sessionToken, CancellationToken ct = default);
+    Task<QrLoginSession?> GetBySessionTokenAsync(
+        string sessionToken,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Update session status atomically.
@@ -21,7 +24,8 @@ public interface IQrLoginSessionRepository : IRepository<QrLoginSession, Guid>
         Guid sessionId,
         QrSessionStatus expectedCurrentStatus,
         QrSessionStatus newStatus,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Delete all expired sessions (cleanup by background job).

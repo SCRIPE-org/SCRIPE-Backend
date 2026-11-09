@@ -19,7 +19,8 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
     private EntityFieldValue MapSourceToEntityFieldValue(
         CustomFieldValue source,
         FieldVersion version,
-        IReadOnlyDictionary<Guid, IReadOnlyList<FieldOption>> optionsByVersionId)
+        IReadOnlyDictionary<Guid, IReadOnlyList<FieldOption>> optionsByVersionId
+    )
     {
         var efv = new EntityFieldValue
         {
@@ -55,7 +56,9 @@ public sealed partial class BackfillEntityFieldValuesCommandHandler
                 efv.ValueOptionId = candidateOptions
                     .Where(o => o.Status == FieldOptionStatus.Active)
                     .OrderBy(o => o.SortOrder)
-                    .FirstOrDefault(o => string.Equals(o.LabelEn, source.ValueText, StringComparison.Ordinal))
+                    .FirstOrDefault(o =>
+                        string.Equals(o.LabelEn, source.ValueText, StringComparison.Ordinal)
+                    )
                     ?.Id;
             }
         }

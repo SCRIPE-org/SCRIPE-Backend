@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Validator for RemoveRoleFromAdminCommand.
 /// </summary>
-public sealed class RemoveRoleFromAdminCommandValidator : AbstractValidator<RemoveRoleFromAdminCommand>
+public sealed class RemoveRoleFromAdminCommandValidator
+    : AbstractValidator<RemoveRoleFromAdminCommand>
 {
     public RemoveRoleFromAdminCommandValidator()
     {

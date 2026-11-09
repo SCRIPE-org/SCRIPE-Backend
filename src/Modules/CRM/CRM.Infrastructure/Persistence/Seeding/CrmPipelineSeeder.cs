@@ -1,5 +1,5 @@
-using CRM.Infrastructure.Persistence;
 using CRM.Domain.Entities;
+using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -17,21 +17,29 @@ public static class CrmPipelineSeeder
         CRMDbContext context,
         ILogger? logger,
         Guid tenantId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var existingPipelines = await context.Pipelines
-            .IgnoreQueryFilters()
+        var existingPipelines = await context
+            .Pipelines.IgnoreQueryFilters()
             .Include(p => p.Stages)
             .Where(p => p.TenantId == tenantId && !p.IsDeleted)
             .ToListAsync(ct);
 
-        var existingKeySet = existingPipelines.Select(p => p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existingKeySet = existingPipelines
+            .Select(p => p.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var addedAny = false;
 
-        var existingDefault = existingPipelines.FirstOrDefault(p => string.Equals(p.Key, "default", StringComparison.OrdinalIgnoreCase));
+        var existingDefault = existingPipelines.FirstOrDefault(p =>
+            string.Equals(p.Key, "default", StringComparison.OrdinalIgnoreCase)
+        );
         if (existingDefault == null)
         {
-            logger?.LogInformation("Seeding default commercial pipeline with 5 canonical stages for tenant {TenantId}...", tenantId);
+            logger?.LogInformation(
+                "Seeding default commercial pipeline with 5 canonical stages for tenant {TenantId}...",
+                tenantId
+            );
             var pipeline = CrmPipelineSeedCatalog.CreateDefaultDealPipeline(tenantId);
             await context.Pipelines.AddAsync(pipeline, ct);
             existingKeySet.Add("default");

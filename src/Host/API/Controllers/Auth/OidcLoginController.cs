@@ -1,13 +1,13 @@
-using Microsoft.AspNetCore.RateLimiting;
-using Asp.Versioning;
 using System.Security.Claims;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcIdentity;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -52,9 +52,11 @@ public class OidcLoginController : ControllerBase
 
         // ─── Step 1: Check for existing refresh token cookie ───
         // (set by the SPA's CookieAuthMiddleware when user logged in)
-        var cookieName = HttpContext.RequestServices
-            .GetService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings>>()
-            ?.Value.RefreshTokenCookie ?? "scr_refresh_token";
+        var cookieName =
+            HttpContext
+                .RequestServices.GetService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings>>()
+                ?.Value.RefreshTokenCookie
+            ?? "scr_refresh_token";
         var refreshTokenValue = Request.Cookies[cookieName];
 
         if (!string.IsNullOrEmpty(refreshTokenValue))

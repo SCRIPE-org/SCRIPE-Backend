@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -58,9 +58,13 @@ public sealed class InitiateOidcChallengeCommandHandler
             if (providerIdGuid is null)
             {
                 return Result.Failure<OidcChallengeResultDto>(
-                    Error.Validation(ErrorCodes.InvalidId, "Invalid provider id"));
+                    Error.Validation(ErrorCodes.InvalidId, "Invalid provider id")
+                );
             }
-            var result = await _oidcClientService.CreateChallengeAsync(providerIdGuid.Value, request.CallbackUrl);
+            var result = await _oidcClientService.CreateChallengeAsync(
+                providerIdGuid.Value,
+                request.CallbackUrl
+            );
 
             return new OidcChallengeResultDto(
                 AuthorizationUrl: result.AuthorizationUrl,

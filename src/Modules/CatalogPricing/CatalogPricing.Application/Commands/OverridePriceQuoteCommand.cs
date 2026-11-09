@@ -13,8 +13,10 @@ public sealed record OverridePriceQuoteCommand(
     string PriceQuoteId,
     decimal AdjustmentAmount,
     string Reason,
-    string IdempotencyKey = "")
-    : ICommand<PriceQuoteOverrideResponse>, IRequireFeature, IIdempotentCommand{
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    string IdempotencyKey = ""
+) : ICommand<PriceQuoteOverrideResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

@@ -2,8 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
-using Plugins.Domain.Enums;
 using Core.Application.Idempotency;
+using Plugins.Domain.Enums;
 
 namespace Plugins.Application.Commands.UpdatePluginDefinition;
 

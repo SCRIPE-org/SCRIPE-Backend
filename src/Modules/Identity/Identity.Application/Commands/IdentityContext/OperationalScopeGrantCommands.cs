@@ -1,12 +1,12 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
-using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -19,7 +19,8 @@ public sealed record GrantOperationalScopeCommand(
     OperationalScopeTargetKind TargetKind,
     string TargetId,
     string? Reason,
-    DateTime? ExpiresAt) : ICommand<string>, IIdempotentCommand
+    DateTime? ExpiresAt
+) : ICommand<string>, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -53,7 +54,8 @@ public sealed class GrantOperationalScopeCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _grants = grants;
         _admins = admins;
@@ -64,7 +66,10 @@ public sealed class GrantOperationalScopeCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(GrantOperationalScopeCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        GrantOperationalScopeCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!_currentUser.Id.HasValue || !tenantId.HasValue)
@@ -74,14 +79,28 @@ public sealed class GrantOperationalScopeCommandHandler
 
         var adminId = _ids.TryDecrypt(request.AdminId);
         var targetId = _ids.TryDecrypt(request.TargetId);
-        if (!adminId.HasValue || adminId.Value == Guid.Empty || !targetId.HasValue || targetId.Value == Guid.Empty)
+        if (
+            !adminId.HasValue
+            || adminId.Value == Guid.Empty
+            || !targetId.HasValue
+            || targetId.Value == Guid.Empty
+        )
             return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId"]);
         if (!Enum.IsDefined(request.TargetKind))
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["validation.invalidValue", new { field = "TargetKind" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "TargetKind" }]
+            );
         if (request.ExpiresAt.HasValue && request.ExpiresAt.Value <= DateTime.UtcNow)
-            return Error.Validation(ErrorCodes.Range, _l["validation.invalidValue", new { field = "ExpiresAt" }]);
+            return Error.Validation(
+                ErrorCodes.Range,
+                _l["validation.invalidValue", new { field = "ExpiresAt" }]
+            );
         if (request.Reason?.Trim().Length > 500)
-            return Error.Validation(ErrorCodes.Range, _l["validation.invalidValue", new { field = "Reason" }]);
+            return Error.Validation(
+                ErrorCodes.Range,
+                _l["validation.invalidValue", new { field = "Reason" }]
+            );
 
         // Operational-resource grants require a standing membership in this exact tenant.
         // Tenant-context grants are a separate, stricter case: they target only the protected
@@ -89,19 +108,28 @@ public sealed class GrantOperationalScopeCommandHandler
         var isTenantContextGrant = request.TargetKind == OperationalScopeTargetKind.TenantContext;
         if (isTenantContextGrant)
         {
-            if (targetId.Value != tenantId.Value
+            if (
+                targetId.Value != tenantId.Value
                 || adminId.Value == _currentUser.Id.Value
                 || string.IsNullOrWhiteSpace(request.Reason)
-                || !request.ExpiresAt.HasValue)
+                || !request.ExpiresAt.HasValue
+            )
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Tenant-context grants require the target tenant, a different protected platform admin, a reason, and an expiry.");
+                    "Tenant-context grants require the target tenant, a different protected platform admin, a reason, and an expiry."
+                );
             }
 
             var protectedAdmin = await _admins.GetByIdIgnoreFiltersAsync(adminId.Value, ct);
-            if (protectedAdmin is null || protectedAdmin.IsDeleted || !protectedAdmin.IsActive
-                || !protectedAdmin.IsProtected || !protectedAdmin.IsSuperAdmin || protectedAdmin.TenantId.HasValue)
+            if (
+                protectedAdmin is null
+                || protectedAdmin.IsDeleted
+                || !protectedAdmin.IsActive
+                || !protectedAdmin.IsProtected
+                || !protectedAdmin.IsSuperAdmin
+                || protectedAdmin.TenantId.HasValue
+            )
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
@@ -109,7 +137,8 @@ public sealed class GrantOperationalScopeCommandHandler
         else
         {
             var targetAdmin = await _admins.GetByIdAsync(adminId.Value, ct);
-            var hasStandingMembership = targetAdmin?.TenantId == tenantId.Value
+            var hasStandingMembership =
+                targetAdmin?.TenantId == tenantId.Value
                 || await _memberships.ExistsActiveAsync(adminId.Value, tenantId.Value, ct);
             if (!hasStandingMembership)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -150,7 +179,8 @@ public sealed class RevokeOperationalScopeCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _grants = grants;
         _unitOfWork = unitOfWork;

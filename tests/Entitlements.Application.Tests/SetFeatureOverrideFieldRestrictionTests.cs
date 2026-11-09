@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -28,20 +28,27 @@ namespace Entitlements.Application.Tests;
 /// </summary>
 public sealed class SetFeatureOverrideFieldRestrictionTests
 {
-    private readonly IFeatureOverrideRepository _overrideRepo = Substitute.For<IFeatureOverrideRepository>();
+    private readonly IFeatureOverrideRepository _overrideRepo =
+        Substitute.For<IFeatureOverrideRepository>();
     private readonly IFeatureRepository _featureRepo = Substitute.For<IFeatureRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IFeatureCache _featureCache = Substitute.For<IFeatureCache>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly ISubscriptionRepository _subscriptionRepo = Substitute.For<ISubscriptionRepository>();
-    private readonly ISubscriptionPricingService _pricingService = Substitute.For<ISubscriptionPricingService>();
+    private readonly ISubscriptionRepository _subscriptionRepo =
+        Substitute.For<ISubscriptionRepository>();
+    private readonly ISubscriptionPricingService _pricingService =
+        Substitute.For<ISubscriptionPricingService>();
     private readonly ISender _mediator = Substitute.For<ISender>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly SetFeatureOverrideCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<SetFeatureOverrideCommand, Result<string>> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        SetFeatureOverrideCommand,
+        Result<string>
+    > _behavior;
 
     private static readonly Guid TenantId = Guid.NewGuid();
     private static readonly Guid FeatureId = Guid.NewGuid();
@@ -89,10 +96,10 @@ public sealed class SetFeatureOverrideFieldRestrictionTests
             _mediator
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<SetFeatureOverrideCommand, Result<string>>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            SetFeatureOverrideCommand,
+            Result<string>
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)
@@ -103,8 +110,10 @@ public sealed class SetFeatureOverrideFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private static SetFeatureOverrideCommand BuildCommand(string value = "csv", string? reason = "Sales deal #1") =>
-        new(EncodedTenantId, EncodedFeatureId, value, reason);
+    private static SetFeatureOverrideCommand BuildCommand(
+        string value = "csv",
+        string? reason = "Sales deal #1"
+    ) => new(EncodedTenantId, EncodedFeatureId, value, reason);
 
     private Task<Result<string>> RunThroughBehavior(SetFeatureOverrideCommand command) =>
         _behavior.Handle(
@@ -134,7 +143,9 @@ public sealed class SetFeatureOverrideFieldRestrictionTests
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
-        await _overrideRepo.DidNotReceive().AddAsync(Arg.Any<TenantFeatureOverride>(), Arg.Any<CancellationToken>());
+        await _overrideRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<TenantFeatureOverride>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -152,7 +163,9 @@ public sealed class SetFeatureOverrideFieldRestrictionTests
         await _overrideRepo
             .Received(1)
             .AddAsync(
-                Arg.Is<TenantFeatureOverride>(o => o.Value == "csv,pdf" && o.TenantId == TenantId && o.FeatureId == FeatureId),
+                Arg.Is<TenantFeatureOverride>(o =>
+                    o.Value == "csv,pdf" && o.TenantId == TenantId && o.FeatureId == FeatureId
+                ),
                 Arg.Any<CancellationToken>()
             );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -206,7 +219,9 @@ public sealed class SetFeatureOverrideFieldRestrictionTests
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
-        await _overrideRepo.DidNotReceive().AddAsync(Arg.Any<TenantFeatureOverride>(), Arg.Any<CancellationToken>());
+        await _overrideRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<TenantFeatureOverride>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

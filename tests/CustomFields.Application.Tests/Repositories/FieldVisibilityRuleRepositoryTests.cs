@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.Repositories;
 
@@ -30,14 +30,16 @@ public class FieldVisibilityRuleRepositoryTests
         Guid versionId,
         int priority = 0,
         Guid? id = null,
-        bool isDeleted = false) =>
+        bool isDeleted = false
+    ) =>
         new()
         {
             Id = id ?? Guid.NewGuid(),
             TenantId = tenantId,
             FieldVersionId = versionId,
             RuleType = FieldVisibilityRuleType.Context,
-            ExpressionJson = """{"version":1,"visibleWhen":{"fieldKey":"a","operator":"isEmpty"}}""",
+            ExpressionJson =
+                """{"version":1,"visibleWhen":{"fieldKey":"a","operator":"isEmpty"}}""",
             Priority = priority,
             IsDeleted = isDeleted,
         };

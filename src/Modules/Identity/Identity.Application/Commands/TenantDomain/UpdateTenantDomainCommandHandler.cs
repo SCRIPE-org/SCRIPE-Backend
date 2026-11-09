@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -25,7 +25,8 @@ public sealed class UpdateTenantDomainCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         _domainRepo = domainRepo;
         _unitOfWork = unitOfWork;
@@ -35,12 +36,18 @@ public sealed class UpdateTenantDomainCommandHandler
     }
 
     public async Task<Result<TenantDomainResponse>> Handle(
-        UpdateTenantDomainCommand request, CancellationToken ct)
+        UpdateTenantDomainCommand request,
+        CancellationToken ct
+    )
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         var domainIdDecrypted = _idEncryption.TryDecrypt(request.DomainId);
-        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty ||
-            domainIdDecrypted is null || domainIdDecrypted == Guid.Empty)
+        if (
+            tenantIdDecrypted is null
+            || tenantIdDecrypted == Guid.Empty
+            || domainIdDecrypted is null
+            || domainIdDecrypted == Guid.Empty
+        )
         {
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
         }
@@ -62,7 +69,10 @@ public sealed class UpdateTenantDomainCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
 
         if (domain.Type == "auto")
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.autoDomainCannotRedirect"]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["domain.autoDomainCannotRedirect"]
+            );
 
         // Normalize and validate redirect target if provided
         if (!string.IsNullOrWhiteSpace(request.RedirectTo))
@@ -80,22 +90,40 @@ public sealed class UpdateTenantDomainCommandHandler
             redirectTo = redirectTo.Trim().TrimEnd('.');
 
             if (redirectTo.Equals(domain.Domain, StringComparison.OrdinalIgnoreCase))
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.cannotRedirectToSelf"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.cannotRedirectToSelf"]
+                );
 
             if (!Identity.Domain.Entities.TenantDomain.IsValidDomain(redirectTo))
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.invalidRedirectDomain"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.invalidRedirectDomain"]
+                );
 
             // Circular redirect guard
             var existingTarget = await _domainRepo.GetByDomainAsync(redirectTo, ct: ct);
-            if (existingTarget != null && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo) &&
-                existingTarget.RedirectTo.Equals(domain.Domain, StringComparison.OrdinalIgnoreCase))
+            if (
+                existingTarget != null
+                && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
+                && existingTarget.RedirectTo.Equals(
+                    domain.Domain,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.circularRedirectDetected"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.circularRedirectDetected"]
+                );
             }
 
             domain.RedirectTo = redirectTo;
-            domain.RedirectStatusCode = request.RedirectStatusCode.HasValue &&
-                Identity.Domain.Entities.TenantDomain.IsValidRedirectStatusCode(request.RedirectStatusCode)
+            domain.RedirectStatusCode =
+                request.RedirectStatusCode.HasValue
+                && Identity.Domain.Entities.TenantDomain.IsValidRedirectStatusCode(
+                    request.RedirectStatusCode
+                )
                     ? request.RedirectStatusCode.Value
                     : 308;
         }

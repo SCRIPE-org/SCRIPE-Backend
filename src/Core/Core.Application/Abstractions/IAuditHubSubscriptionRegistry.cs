@@ -17,7 +17,11 @@ public interface IAuditHubSubscriptionRegistry
         CancellationToken ct = default
     );
 
-    Task RemoveSubscriptionAsync(string connectionId, string groupName, CancellationToken ct = default);
+    Task RemoveSubscriptionAsync(
+        string connectionId,
+        string groupName,
+        CancellationToken ct = default
+    );
 
     Task RemoveConnectionAsync(string connectionId);
 

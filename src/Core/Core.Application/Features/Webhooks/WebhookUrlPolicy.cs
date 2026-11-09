@@ -77,8 +77,7 @@ public static class WebhookUrlPolicy
     /// </summary>
     private static bool IsAlwaysBlockedHost(string host)
     {
-        var unbracketed =
-            host.Length > 1 && host[0] == '[' && host[^1] == ']' ? host[1..^1] : host;
+        var unbracketed = host.Length > 1 && host[0] == '[' && host[^1] == ']' ? host[1..^1] : host;
 
         if (AlwaysBlockedHosts.Contains(unbracketed))
             return true;

@@ -57,7 +57,10 @@ public sealed class GetAccountActivityQueryHandler
             if (
                 !string.IsNullOrWhiteSpace(request.Search)
                 && !log.EventType.Contains(request.Search, StringComparison.OrdinalIgnoreCase)
-                && !(log.Endpoint?.Contains(request.Search, StringComparison.OrdinalIgnoreCase) ?? false)
+                && !(
+                    log.Endpoint?.Contains(request.Search, StringComparison.OrdinalIgnoreCase)
+                    ?? false
+                )
             )
             {
                 continue;

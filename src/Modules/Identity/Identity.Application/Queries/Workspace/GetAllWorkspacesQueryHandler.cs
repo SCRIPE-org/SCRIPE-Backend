@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Workspace;
 using Identity.Domain.Interfaces;
 
@@ -64,6 +64,8 @@ public sealed class GetAllWorkspacesQueryHandler
             ))
             .ToList();
 
-        return Result<IReadOnlyList<WorkspaceResponse>>.Success((IReadOnlyList<WorkspaceResponse>)responses);
+        return Result<IReadOnlyList<WorkspaceResponse>>.Success(
+            (IReadOnlyList<WorkspaceResponse>)responses
+        );
     }
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
@@ -77,7 +77,8 @@ public sealed class AssignPermissionsToRoleCommandHandler
         }
 
         // 1. Get Role (Validation only) - tries scoped lookup first, falls back to ignoring filters for cross-tenant platform admin operations
-        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct)
+        var role =
+            await _roleRepository.GetByIdAsync(roleId.Value, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
         if (role == null)
         {
@@ -124,13 +125,17 @@ public sealed class AssignPermissionsToRoleCommandHandler
             );
         }
 
-        var permissionsById = (await _permissionRepository.GetByIdsAsync(seenPermissionIds, ct))
-            .ToDictionary(permission => permission.Id);
+        var permissionsById = (
+            await _permissionRepository.GetByIdsAsync(seenPermissionIds, ct)
+        ).ToDictionary(permission => permission.Id);
 
         HashSet<Guid>? tenantAllowedPermissionIds = null;
         if (role.TenantId.HasValue)
         {
-            var tenantPermIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(role.TenantId.Value, ct);
+            var tenantPermIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
+                role.TenantId.Value,
+                ct
+            );
             tenantAllowedPermissionIds = tenantPermIds.ToHashSet();
         }
 
@@ -158,12 +163,19 @@ public sealed class AssignPermissionsToRoleCommandHandler
             {
                 return Error.Forbidden(
                     ErrorCodes.PermissionEscalation,
-                    _l["role.platformOnlyPermissionOnTenantRole", new { permission = permissionCode }]
+                    _l[
+                        "role.platformOnlyPermissionOnTenantRole",
+                        new { permission = permissionCode }
+                    ]
                 );
             }
 
             // A tenant role cannot be assigned a capability that the tenant does not possess
-            if (role.TenantId.HasValue && tenantAllowedPermissionIds != null && !tenantAllowedPermissionIds.Contains(permissionId))
+            if (
+                role.TenantId.HasValue
+                && tenantAllowedPermissionIds != null
+                && !tenantAllowedPermissionIds.Contains(permissionId)
+            )
             {
                 return Error.Forbidden(
                     ErrorCodes.PermissionEscalation,
@@ -171,13 +183,7 @@ public sealed class AssignPermissionsToRoleCommandHandler
                 );
             }
 
-            validAssignments.Add(
-                (
-                    permissionId,
-                    scope,
-                    restrictions
-                )
-            );
+            validAssignments.Add((permissionId, scope, restrictions));
         }
 
         // Tier 1 field-level security, ruling R6, the ROLE-RESTRICTION half of the guard.
@@ -209,8 +215,13 @@ public sealed class AssignPermissionsToRoleCommandHandler
                 {
                     continue;
                 }
-                if (!string.Equals(
-                        permissionsById[permissionId].Resource, resource, StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.Equals(
+                        permissionsById[permissionId].Resource,
+                        resource,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     continue;
                 }

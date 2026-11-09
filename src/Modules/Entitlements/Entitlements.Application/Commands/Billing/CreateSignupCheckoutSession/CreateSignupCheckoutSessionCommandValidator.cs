@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 /// <summary>
 /// Validator for CreateSignupCheckoutSessionCommand.
 /// </summary>
-public sealed class CreateSignupCheckoutSessionCommandValidator : AbstractValidator<CreateSignupCheckoutSessionCommand>
+public sealed class CreateSignupCheckoutSessionCommandValidator
+    : AbstractValidator<CreateSignupCheckoutSessionCommand>
 {
     public CreateSignupCheckoutSessionCommandValidator()
     {

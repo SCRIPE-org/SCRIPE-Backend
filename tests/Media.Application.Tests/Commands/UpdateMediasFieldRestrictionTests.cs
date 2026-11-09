@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Media.Application.Abstractions;
 using Media.Application.Commands;
 using Media.Domain.Interfaces;
@@ -60,9 +60,16 @@ public sealed class UpdateMediasFieldRestrictionTests
             Description = OriginalDescription,
         };
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
-        _repository.NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>())
+            .Returns(false);
 
-        _handler = new UpdateMediasCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer);
+        _handler = new UpdateMediasCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _localizer
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateMediasCommand, Result>(
             _restrictedFieldsResolver,
@@ -106,7 +113,12 @@ public sealed class UpdateMediasFieldRestrictionTests
     {
         SetRestrictedFields("medias", "Description");
 
-        var command = new UpdateMediasCommand(EncryptedId, "New Name", "Attacker description", true);
+        var command = new UpdateMediasCommand(
+            EncryptedId,
+            "New Name",
+            "Attacker description",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 

@@ -39,5 +39,6 @@ public interface IWebhookDeliveryEngine
         Guid eventDeliveryId,
         int attemptNumber,
         Guid? eventTenantId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

@@ -55,13 +55,20 @@ public sealed class DatabaseSensitiveDataLoggingGuardTests
 
     [Fact]
     public void AllowedInProductionOnlyWithBreakGlassOverride() =>
-        Evaluate("Production", o =>
-        {
-            o.EnableSensitiveDataLogging = true;
-            o.AllowSensitiveDataLoggingInProduction = true;
-        }).Should().BeTrue();
+        Evaluate(
+                "Production",
+                o =>
+                {
+                    o.EnableSensitiveDataLogging = true;
+                    o.AllowSensitiveDataLoggingInProduction = true;
+                }
+            )
+            .Should()
+            .BeTrue();
 
     [Fact]
     public void OverrideAloneDoesNotEnableLogging() =>
-        Evaluate("Production", o => o.AllowSensitiveDataLoggingInProduction = true).Should().BeFalse();
+        Evaluate("Production", o => o.AllowSensitiveDataLoggingInProduction = true)
+            .Should()
+            .BeFalse();
 }

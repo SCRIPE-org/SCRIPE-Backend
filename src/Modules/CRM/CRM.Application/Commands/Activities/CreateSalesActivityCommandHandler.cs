@@ -3,9 +3,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using CRM.Application.Abstractions;
-using CRM.Application.DTOs.Activities;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
+using CRM.Application.DTOs.Activities;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -15,7 +15,8 @@ namespace CRM.Application.Commands.Activities;
 /// <summary>
 /// Handler for <see cref="CreateSalesActivityCommand"/> that appends a new commercial activity to the timeline.
 /// </summary>
-public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<CreateSalesActivityCommand, Result<SalesActivityDto>>
+public sealed partial class CreateSalesActivityCommandHandler
+    : IRequestHandler<CreateSalesActivityCommand, Result<SalesActivityDto>>
 {
     private const string OperationKey = "crm.activities.create";
 
@@ -41,7 +42,8 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmIdempotencyStore? idempotencyStore = null)
+        ICrmIdempotencyStore? idempotencyStore = null
+    )
     {
         _activityRepository = activityRepository;
         _leadRepository = leadRepository;
@@ -57,30 +59,42 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
     /// <summary>
     /// Validates parent record visibility and appends the sales activity to the timeline.
     /// </summary>
-    public async Task<Result<SalesActivityDto>> Handle(CreateSalesActivityCommand request, CancellationToken ct)
+    public async Task<Result<SalesActivityDto>> Handle(
+        CreateSalesActivityCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         string keyHash = string.Empty;
         string payloadHash = string.Empty;
         if (_idempotencyStore is not null)
         {
-            if (string.IsNullOrWhiteSpace(request.IdempotencyKey) ||
-                request.IdempotencyKey.Trim().Length is < 8 or > 128)
+            if (
+                string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                || request.IdempotencyKey.Trim().Length is < 8 or > 128
+            )
             {
                 return Error.Validation(
                     "CRM_IDEMPOTENCY_KEY_REQUIRED",
-                    "A valid Idempotency-Key header (8-128 characters) is required.");
+                    "A valid Idempotency-Key header (8-128 characters) is required."
+                );
             }
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(request.IdempotencyKey.Trim());
@@ -91,13 +105,15 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
                 request.LeadId,
                 request.AccountId,
                 request.OpportunityId,
-                request.ContainsPii);
+                request.ContainsPii
+            );
 
             var existingReceipt = await _idempotencyStore.GetReceiptAsync(
                 tenantId.Value,
                 OperationKey,
                 keyHash,
-                ct);
+                ct
+            );
 
             if (existingReceipt is not null)
             {
@@ -106,30 +122,49 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
                     return CrmIdempotencyHelper.PayloadMismatchError();
                 }
 
-                return await BuildReplayResponseAsync(existingReceipt, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    existingReceipt,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
             }
         }
 
         if (string.IsNullOrWhiteSpace(request.Summary))
         {
-            return Error.Validation("CRM_ACTIVITY_SUMMARY_REQUIRED", "Activity summary is required.");
+            return Error.Validation(
+                "CRM_ACTIVITY_SUMMARY_REQUIRED",
+                "Activity summary is required."
+            );
         }
 
         if (request.Summary.Length > 500)
         {
-            return Error.Validation("CRM_ACTIVITY_SUMMARY_TOO_LONG", "Summary must be 500 characters or fewer.");
+            return Error.Validation(
+                "CRM_ACTIVITY_SUMMARY_TOO_LONG",
+                "Summary must be 500 characters or fewer."
+            );
         }
 
         if (!Enum.TryParse<SalesActivityKind>(request.ActivityKind, true, out var kind))
         {
-            return Error.Validation("CRM_ACTIVITY_INVALID_KIND", $"Unknown activity kind '{request.ActivityKind}'. Must be Note, CallLog, or MeetingLog.");
+            return Error.Validation(
+                "CRM_ACTIVITY_INVALID_KIND",
+                $"Unknown activity kind '{request.ActivityKind}'. Must be Note, CallLog, or MeetingLog."
+            );
         }
 
-        if (string.IsNullOrWhiteSpace(request.LeadId) &&
-            string.IsNullOrWhiteSpace(request.AccountId) &&
-            string.IsNullOrWhiteSpace(request.OpportunityId))
+        if (
+            string.IsNullOrWhiteSpace(request.LeadId)
+            && string.IsNullOrWhiteSpace(request.AccountId)
+            && string.IsNullOrWhiteSpace(request.OpportunityId)
+        )
         {
-            return Error.Validation("CRM_ACTIVITY_PARENT_REQUIRED", "At least one parent record (leadId, accountId, or opportunityId) must be supplied.");
+            return Error.Validation(
+                "CRM_ACTIVITY_PARENT_REQUIRED",
+                "At least one parent record (leadId, accountId, or opportunityId) must be supplied."
+            );
         }
 
         var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
@@ -137,7 +172,8 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
             callerUserId.Value,
             DateTime.UtcNow,
             null,
-            ct);
+            ct
+        );
 
         Guid? parentLeadId = null;
         Guid? parentAccountId = null;
@@ -156,9 +192,20 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
                 return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
             }
 
-            if (!_visibilityPolicy.IsVisible(lead, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+            if (
+                !_visibilityPolicy.IsVisible(
+                    lead,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    Array.Empty<Guid>(),
+                    activeGrants
+                )
+            )
             {
-                return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to log activities on this lead.");
+                return Error.Forbidden(
+                    "CRM_ACCESS_DENIED",
+                    "You do not have permission to log activities on this lead."
+                );
             }
 
             parentLeadId = lead.Id;
@@ -169,17 +216,34 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
         {
             var decAccountId = _idEncryption.TryDecrypt(request.AccountId);
             if (!decAccountId.HasValue || decAccountId.Value == Guid.Empty)
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified account does not exist."
+                );
 
             var account = await _accountRepository.GetByIdAsync(decAccountId.Value, ct);
             if (account == null || account.TenantId != tenantId.Value || account.IsDeleted)
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified account does not exist."
+                );
             }
 
-            if (!_visibilityPolicy.IsVisible(account, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+            if (
+                !_visibilityPolicy.IsVisible(
+                    account,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    Array.Empty<Guid>(),
+                    activeGrants
+                )
+            )
             {
-                return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to log activities on this account.");
+                return Error.Forbidden(
+                    "CRM_ACCESS_DENIED",
+                    "You do not have permission to log activities on this account."
+                );
             }
 
             parentAccountId = account.Id;
@@ -190,17 +254,34 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
         {
             var decOppId = _idEncryption.TryDecrypt(request.OpportunityId);
             if (!decOppId.HasValue || decOppId.Value == Guid.Empty)
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified opportunity does not exist."
+                );
 
             var opp = await _opportunityRepository.GetByIdAsync(decOppId.Value, ct);
             if (opp == null || opp.TenantId != tenantId.Value || opp.IsDeleted)
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified opportunity does not exist."
+                );
             }
 
-            if (!_visibilityPolicy.IsVisible(opp, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+            if (
+                !_visibilityPolicy.IsVisible(
+                    opp,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    Array.Empty<Guid>(),
+                    activeGrants
+                )
+            )
             {
-                return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to log activities on this opportunity.");
+                return Error.Forbidden(
+                    "CRM_ACCESS_DENIED",
+                    "You do not have permission to log activities on this opportunity."
+                );
             }
 
             parentOppId = opp.Id;
@@ -222,12 +303,13 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
             ActivityKind = kind,
             Summary = request.Summary.Trim(),
             BodyText = request.BodyText?.Trim(),
-            CommunicationRefId = kind == SalesActivityKind.CommunicationSent ? Guid.NewGuid() : null,
+            CommunicationRefId =
+                kind == SalesActivityKind.CommunicationSent ? Guid.NewGuid() : null,
             ContainsPii = request.ContainsPii,
             ActorUserId = callerUserId.Value,
             ActorDisplaySnapshot = actorDisplayName,
             OccurredAtUtc = occurredAt,
-            IsActive = true
+            IsActive = true,
         };
 
         await _activityRepository.AddAsync(activity, ct);
@@ -247,19 +329,21 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
                 StatusCode = 201,
                 ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
                 ExpiresAtUtc = utcNow.AddHours(24),
-                ReplayCount = 0
+                ReplayCount = 0,
             };
             _idempotencyStore.AddReceipt(receipt);
         }
 
-        var (savedPrimary, winningReceipt, raceError) = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            OperationKey,
-            keyHash,
-            payloadHash,
-            ct);
+        var (savedPrimary, winningReceipt, raceError) =
+            await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                _unitOfWork,
+                _idempotencyStore,
+                tenantId.Value,
+                OperationKey,
+                keyHash,
+                payloadHash,
+                ct
+            );
 
         if (!savedPrimary)
         {
@@ -267,7 +351,12 @@ public sealed partial class CreateSalesActivityCommandHandler : IRequestHandler<
                 return raceError;
 
             if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(winningReceipt, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    winningReceipt,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
         }
 
         return dto;

@@ -1,5 +1,3 @@
-
-
 namespace Entitlements.Application.DTOs;
 
 // ── Revenue Analytics DTOs ──────────────────────────────────────
@@ -42,7 +40,8 @@ public record MonthlyMrrPoint(DateTime Month, decimal Mrr, decimal Revenue, int 
 /// </summary>
 public record MrrMovementResponse
 {
-    public IReadOnlyList<MrrMovementPoint> Movements { get; init; } = Array.Empty<MrrMovementPoint>();
+    public IReadOnlyList<MrrMovementPoint> Movements { get; init; } =
+        Array.Empty<MrrMovementPoint>();
     public decimal TotalNewMrr { get; init; }
     public decimal TotalExpansionMrr { get; init; }
     public decimal TotalContractionMrr { get; init; }
@@ -128,12 +127,7 @@ public record RevenueForecastResponse
 /// <summary>
 /// Defines utility methods and parameters for the Forecast Point component within the identity, billing, or system layers.
 /// </summary>
-public record ForecastPoint(
-    DateTime Month,
-    decimal Mrr,
-    decimal? UpperBound,
-    decimal? LowerBound
-);
+public record ForecastPoint(DateTime Month, decimal Mrr, decimal? UpperBound, decimal? LowerBound);
 
 /// <summary>
 /// Tenant health score summary.
@@ -165,7 +159,8 @@ public record TenantHealthScoreResponse
 /// </summary>
 public record TenantHealthScoresPagedResponse
 {
-    public IReadOnlyList<TenantHealthScoreResponse> Items { get; init; } = Array.Empty<TenantHealthScoreResponse>();
+    public IReadOnlyList<TenantHealthScoreResponse> Items { get; init; } =
+        Array.Empty<TenantHealthScoreResponse>();
     public int TotalCount { get; init; }
     public int PageNumber { get; init; }
     public int PageSize { get; init; }
@@ -201,13 +196,15 @@ public record UpdateReportPreferenceRequest(
     bool IncludeForecasting,
     string Currency
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>
 /// Export analytics request.
 /// </summary>
 public record ExportAnalyticsRequest(
-    string Format,            // CSV, XLSX, PDF, JSON
+    string Format, // CSV, XLSX, PDF, JSON
     DateTime? From,
     DateTime? To,
     string? TenantId,
@@ -239,20 +236,21 @@ public class AnalyticsExportData
     public decimal NetRevenueRetention { get; init; }
 
     // MRR Movement (optional)
-    public IReadOnlyList<MrrMovementPoint> MrrMovements { get; set; } = Array.Empty<MrrMovementPoint>();
+    public IReadOnlyList<MrrMovementPoint> MrrMovements { get; set; } =
+        Array.Empty<MrrMovementPoint>();
 
     // Cohort Data (optional)
     public IReadOnlyList<CohortRow> CohortRows { get; set; } = Array.Empty<CohortRow>();
 
     // Health Scores (optional)
-    public IReadOnlyList<TenantHealthScoreResponse> HealthScores { get; set; } = Array.Empty<TenantHealthScoreResponse>();
+    public IReadOnlyList<TenantHealthScoreResponse> HealthScores { get; set; } =
+        Array.Empty<TenantHealthScoreResponse>();
 
     // Forecast (optional)
     public IReadOnlyList<ForecastPoint> ForecastPoints { get; set; } = Array.Empty<ForecastPoint>();
     public decimal ProjectedMrr3Months { get; init; }
     public decimal ProjectedMrr6Months { get; init; }
     public decimal ProjectedMrr12Months { get; init; }
-
 }
 
 /// <summary>
@@ -264,4 +262,3 @@ public record GenerateAnalyticsReportRequest(
     string? TenantId,
     string Currency
 );
-

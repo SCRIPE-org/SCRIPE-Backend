@@ -26,7 +26,10 @@ public interface IAppSubmissionRepository : IRepository<AppSubmission, Guid>
     /// <param name="appListingId">The listing to check.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The pending submission, or null if none exists.</returns>
-    Task<AppSubmission?> GetPendingByListingAsync(Guid appListingId, CancellationToken ct = default);
+    Task<AppSubmission?> GetPendingByListingAsync(
+        Guid appListingId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns a paginated list of submissions, optionally filtered by review status.
@@ -37,5 +40,10 @@ public interface IAppSubmissionRepository : IRepository<AppSubmission, Guid>
     /// <param name="status">Optional status filter (null = all statuses).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple of matching submissions and total count for pagination.</returns>
-    Task<(List<AppSubmission> Items, int Total)> GetPagedAsync(int page, int pageSize, SubmissionStatus? status, CancellationToken ct = default);
+    Task<(List<AppSubmission> Items, int Total)> GetPagedAsync(
+        int page,
+        int pageSize,
+        SubmissionStatus? status,
+        CancellationToken ct = default
+    );
 }

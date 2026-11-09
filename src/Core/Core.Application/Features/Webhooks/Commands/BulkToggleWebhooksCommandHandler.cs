@@ -1,15 +1,14 @@
 ﻿using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Webhooks.Commands;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  BULK TOGGLE
@@ -39,7 +38,10 @@ public sealed class BulkToggleWebhooksCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(BulkToggleWebhooksCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        BulkToggleWebhooksCommand request,
+        CancellationToken cancellationToken
+    )
     {
         // Scope: Super Admin toggles all, Tenant Admin toggles only their tenant
         Guid? scopeTenantId = _currentUser.IsSystemProtectedAdmin ? null : _currentUser.TenantId;

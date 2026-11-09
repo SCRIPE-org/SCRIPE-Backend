@@ -17,7 +17,8 @@ public sealed record OperationsCalendarAllocation(Entity Reservation, DateTime? 
 /// </summary>
 public sealed record OperationsCalendarAllocationPage(
     IReadOnlyList<OperationsCalendarAllocation> Items,
-    bool IsTruncated);
+    bool IsTruncated
+);
 
 /// <summary>Reservation repository interface.</summary>
 /// <summary>
@@ -26,7 +27,10 @@ public sealed record OperationsCalendarAllocationPage(
 public interface IReservationRepository : IRepository<Entity, Guid>
 {
     /// <summary>True when <paramref name="reservationNumber"/> is already used by a non-deleted reservation for the tenant (ambient query filter scopes this).</summary>
-    Task<bool> ReservationNumberExistsAsync(string reservationNumber, CancellationToken ct = default);
+    Task<bool> ReservationNumberExistsAsync(
+        string reservationNumber,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Reservations currently holding capacity against <paramref name="resourceId"/> whose
@@ -52,13 +56,21 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     /// D-01's list: an override awaiting a decision has not been granted the resource.
     /// </summary>
     Task<IReadOnlyList<Entity>> GetActiveAllocationsOverlappingAsync(
-        Guid resourceId, DateTime startUtc, DateTime endUtc, CancellationToken ct = default);
+        Guid resourceId,
+        DateTime startUtc,
+        DateTime endUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>Transfer variant of the active-allocation read. The reservation being moved is
     /// excluded from its prospective target evaluation while it still occupies its source.</summary>
     Task<IReadOnlyList<Entity>> GetActiveAllocationsOverlappingAsync(
-        Guid resourceId, DateTime startUtc, DateTime endUtc, Guid excludedReservationId,
-        CancellationToken ct = default);
+        Guid resourceId,
+        DateTime startUtc,
+        DateTime endUtc,
+        Guid excludedReservationId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Capacity-occupying reservations for a finite resource set and half-open UTC interval.
@@ -72,7 +84,8 @@ public interface IReservationRepository : IRepository<Entity, Guid>
         DateTime toUtc,
         DateTime asOfUtc,
         int maxBlocks,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// T08's Reservation-level CAS transition, driven by the hold-expiry job:
@@ -85,7 +98,11 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     /// so a future Confirm/Cancel command can never have its transition silently overwritten by a
     /// late-running expiry job.
     /// </summary>
-    Task<int> TryExpireHeldReservationAsync(Guid tenantId, Guid reservationId, CancellationToken ct = default);
+    Task<int> TryExpireHeldReservationAsync(
+        Guid tenantId,
+        Guid reservationId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// VEN-05: the guarded forward lifecycle transition —
@@ -107,7 +124,11 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     /// where the architecture puts it.
     /// </summary>
     Task<int> TryTransitionStatusAsync(
-        Guid reservationId, ReservationStatus from, ReservationStatus to, CancellationToken ct = default);
+        Guid reservationId,
+        ReservationStatus from,
+        ReservationStatus to,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Binds the opaque CatalogPricing snapshot id exactly once while the reservation remains
@@ -116,7 +137,10 @@ public interface IReservationRepository : IRepository<Entity, Guid>
     /// after the commercial fact has become immutable.
     /// </summary>
     Task<int> TryBindPriceSnapshotAsync(
-        Guid reservationId, Guid priceSnapshotId, CancellationToken ct = default);
+        Guid reservationId,
+        Guid priceSnapshotId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// T14/T15's guarded, status-preserving allocation mutation. The expected source allocation is
@@ -131,7 +155,8 @@ public interface IReservationRepository : IRepository<Entity, Guid>
         Guid targetResourceId,
         DateTime targetStartUtc,
         DateTime targetEndUtc,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// T14/T15's commercial companion to the allocation CAS. It atomically changes the current
@@ -148,12 +173,16 @@ public interface IReservationRepository : IRepository<Entity, Guid>
         DateTime targetStartUtc,
         DateTime targetEndUtc,
         Guid targetPriceSnapshotId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>Paged reservations, optionally scoped to one resource or customer.</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, Guid? customerPartyId = null, CancellationToken ct = default);
+        int page,
+        int pageSize,
+        Guid? resourceId = null,
+        IReadOnlyCollection<Guid>? allowedResourceIds = null,
+        Guid? customerPartyId = null,
+        CancellationToken ct = default
+    );
 }
-
-
-

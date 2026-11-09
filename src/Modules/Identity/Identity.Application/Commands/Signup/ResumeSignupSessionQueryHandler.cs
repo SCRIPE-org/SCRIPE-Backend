@@ -21,14 +21,17 @@ public sealed class ResumeSignupSessionQueryHandler
 
     public ResumeSignupSessionQueryHandler(
         ISignupSessionRepository sessions,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _sessions = sessions;
         _idEncryption = idEncryption;
     }
 
     public async Task<ResumeSessionResult?> Handle(
-        ResumeSignupSessionQuery request, CancellationToken ct)
+        ResumeSignupSessionQuery request,
+        CancellationToken ct
+    )
     {
         var session = await _sessions.GetByRefAsync(request.SignupRef, ct);
         if (session == null)

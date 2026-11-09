@@ -1,18 +1,17 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Compliance.Application.Commands.Regulations;
-using Compliance.Application.Queries.Regulations;
 using Compliance.Application.DTOs;
+using Compliance.Application.Queries.Regulations;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -26,9 +25,8 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ComplianceRegulationsController(
-    ISender mediator,
-    IIdEncryptionService idEnc) : ControllerBase
+public class ComplianceRegulationsController(ISender mediator, IIdEncryptionService idEnc)
+    : ControllerBase
 {
     /// <summary>Get all active regulation profiles (GDPR, CCPA, etc.)</summary>
     [HttpGet]
@@ -57,14 +55,27 @@ public class ComplianceRegulationsController(
     [PermissionRequired("compliance_regulations.manage")]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> CreateRegulation([FromBody] CreateRegulationRequest request, CancellationToken ct)
+    public async Task<IActionResult> CreateRegulation(
+        [FromBody] CreateRegulationRequest request,
+        CancellationToken ct
+    )
     {
         var command = new CreateRegulationCommand(
-            request.Code, request.Name, request.Jurisdiction, request.DsrDeadlineDays,
-            request.DefaultRetentionJson, request.ReferenceUrl, request.IsActive);
+            request.Code,
+            request.Name,
+            request.Jurisdiction,
+            request.DsrDeadlineDays,
+            request.DefaultRetentionJson,
+            request.ReferenceUrl,
+            request.IsActive
+        );
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetRegulationById), new { id = idEnc.Encrypt(result.Value) }, idEnc.Encrypt(result.Value))
+            ? CreatedAtAction(
+                nameof(GetRegulationById),
+                new { id = idEnc.Encrypt(result.Value) },
+                idEnc.Encrypt(result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -74,14 +85,25 @@ public class ComplianceRegulationsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateRegulation(string id, [FromBody] UpdateRegulationRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateRegulation(
+        string id,
+        [FromBody] UpdateRegulationRequest request,
+        CancellationToken ct
+    )
     {
         var regulationId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (regulationId == Guid.Empty)
             return this.BadRequestError("Invalid regulation ID format.");
         var command = new UpdateRegulationCommand(
-            regulationId, request.Code, request.Name, request.Jurisdiction, request.DsrDeadlineDays,
-            request.DefaultRetentionJson, request.ReferenceUrl, request.IsActive);
+            regulationId,
+            request.Code,
+            request.Name,
+            request.Jurisdiction,
+            request.DsrDeadlineDays,
+            request.DefaultRetentionJson,
+            request.ReferenceUrl,
+            request.IsActive
+        );
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -106,14 +128,24 @@ public class ComplianceRegulationsController(
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> AddConsentPurpose(string id, [FromBody] AddConsentPurposeRequest request, CancellationToken ct)
+    public async Task<IActionResult> AddConsentPurpose(
+        string id,
+        [FromBody] AddConsentPurposeRequest request,
+        CancellationToken ct
+    )
     {
         var regulationId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (regulationId == Guid.Empty)
             return this.BadRequestError("Invalid regulation ID format.");
         var command = new AddConsentPurposeCommand(
-            regulationId, request.Key, request.Name, request.Description,
-            request.LegalBasis, request.IsRequired, request.SortOrder);
+            regulationId,
+            request.Key,
+            request.Name,
+            request.Description,
+            request.LegalBasis,
+            request.IsRequired,
+            request.SortOrder
+        );
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? Ok(idEnc.Encrypt(result.Value)) : this.ErrorResult(result.Error);
     }
@@ -124,14 +156,25 @@ public class ComplianceRegulationsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateConsentPurpose(string id, string purposeId, [FromBody] UpdateConsentPurposeRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateConsentPurpose(
+        string id,
+        string purposeId,
+        [FromBody] UpdateConsentPurposeRequest request,
+        CancellationToken ct
+    )
     {
         var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? Guid.Empty;
         if (decryptedPurposeId == Guid.Empty)
             return this.BadRequestError("Invalid purpose ID format.");
         var command = new UpdateConsentPurposeCommand(
-            decryptedPurposeId, request.Key, request.Name, request.Description,
-            request.LegalBasis, request.IsRequired, request.SortOrder);
+            decryptedPurposeId,
+            request.Key,
+            request.Name,
+            request.Description,
+            request.LegalBasis,
+            request.IsRequired,
+            request.SortOrder
+        );
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -141,7 +184,11 @@ public class ComplianceRegulationsController(
     [PermissionRequired("compliance_regulations.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RemoveConsentPurpose(string id, string purposeId, CancellationToken ct)
+    public async Task<IActionResult> RemoveConsentPurpose(
+        string id,
+        string purposeId,
+        CancellationToken ct
+    )
     {
         var decryptedPurposeId = idEnc.TryDecrypt(purposeId) ?? Guid.Empty;
         if (decryptedPurposeId == Guid.Empty)

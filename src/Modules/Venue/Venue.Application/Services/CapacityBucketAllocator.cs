@@ -31,7 +31,8 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
     public CapacityBucketAllocator(
         IReservationRepository reservationRepository,
         IResourceCapacityBucketRepository bucketRepository,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _reservationRepository = reservationRepository;
         _bucketRepository = bucketRepository;
@@ -44,7 +45,8 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
         IReadOnlyList<CapacityPolicy> policies,
         AvailabilityProjection availability,
         AllocationRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // Reads the committed allocations this request competes with and re-runs the pure decision
         // over them. Deliberately a single helper called TWICE per attempt — once to decide, once to
@@ -53,23 +55,45 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
         async Task<ConflictEvaluation> EvaluateAgainstCommittedStateAsync()
         {
             var active = await _reservationRepository.GetActiveAllocationsOverlappingAsync(
-                request.ResourceId, request.EffectiveInterval.StartUtc, request.EffectiveInterval.EndUtc, ct);
+                request.ResourceId,
+                request.EffectiveInterval.StartUtc,
+                request.EffectiveInterval.EndUtc,
+                ct
+            );
             var activeAllocations = active
-                .Select(r => new ActiveAllocation(r.ResourceId, r.Quantity, new TimeInterval(r.RequestedStartUtc, r.RequestedEndUtc)))
+                .Select(r => new ActiveAllocation(
+                    r.ResourceId,
+                    r.Quantity,
+                    new TimeInterval(r.RequestedStartUtc, r.RequestedEndUtc)
+                ))
                 .ToList();
 
-            return ConflictEvaluator.Evaluate(graph, policies, availability, activeAllocations, request);
+            return ConflictEvaluator.Evaluate(
+                graph,
+                policies,
+                availability,
+                activeAllocations,
+                request
+            );
         }
 
         // Undo this attempt's already-applied bucket deltas, newest first, using the exact version
         // each row was left at. We still hold the write lock on every bucket we touched (same open
         // DB transaction, default isolation), so this compensating write cannot itself race.
-        async Task RevertAppliedDeltasAsync(List<(ResourceBucketKey Key, int PreQuantity, int PostVersion)> applied)
+        async Task RevertAppliedDeltasAsync(
+            List<(ResourceBucketKey Key, int PreQuantity, int PostVersion)> applied
+        )
         {
             foreach (var (key, preQuantity, postVersion) in Enumerable.Reverse(applied))
             {
                 await _bucketRepository.TryApplyDeltaAsync(
-                    tenantId, key.ResourceId, key.BucketStartUtc, preQuantity, postVersion, ct);
+                    tenantId,
+                    key.ResourceId,
+                    key.BucketStartUtc,
+                    preQuantity,
+                    postVersion,
+                    ct
+                );
             }
         }
 
@@ -77,7 +101,9 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
         {
             if (attempt > 0)
             {
-                var baseDelay = BackoffBaseDelays[Math.Min(attempt - 1, BackoffBaseDelays.Length - 1)];
+                var baseDelay = BackoffBaseDelays[
+                    Math.Min(attempt - 1, BackoffBaseDelays.Length - 1)
+                ];
                 var jitter = TimeSpan.FromMilliseconds(Random.Shared.Next(0, 15));
                 await Task.Delay(baseDelay + jitter, ct);
             }
@@ -90,19 +116,35 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
             {
                 // A genuine business rejection is a final, deterministic answer — never retried.
                 // Only a stale CAS write (below) causes another attempt.
-                return Result.Success(new CapacityAllocationOutcome(evaluation, Array.Empty<ResourceBucketKey>()));
+                return Result.Success(
+                    new CapacityAllocationOutcome(evaluation, Array.Empty<ResourceBucketKey>())
+                );
             }
 
-            var lockOrder = ConflictEvaluator.DeriveLockOrder(graph.AffectedResourceIds, request.EffectiveInterval);
+            var lockOrder = ConflictEvaluator.DeriveLockOrder(
+                graph.AffectedResourceIds,
+                request.EffectiveInterval
+            );
             var touched = new List<(ResourceBucketKey Key, int PreQuantity, int PostVersion)>();
             var stale = false;
 
             foreach (var key in lockOrder)
             {
-                var bucket = await _bucketRepository.GetOrCreateAsync(tenantId, key.ResourceId, key.BucketStartUtc, ct);
+                var bucket = await _bucketRepository.GetOrCreateAsync(
+                    tenantId,
+                    key.ResourceId,
+                    key.BucketStartUtc,
+                    ct
+                );
                 var newQuantity = bucket.ConsumedQuantity + request.Quantity;
                 var rows = await _bucketRepository.TryApplyDeltaAsync(
-                    tenantId, key.ResourceId, key.BucketStartUtc, newQuantity, bucket.Version, ct);
+                    tenantId,
+                    key.ResourceId,
+                    key.BucketStartUtc,
+                    newQuantity,
+                    bucket.Version,
+                    ct
+                );
 
                 if (rows == 0)
                 {
@@ -131,8 +173,9 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
 
                 if (confirmed.IsAllowed)
                 {
-                    return Result.Success(new CapacityAllocationOutcome(
-                        evaluation, touched.ConvertAll(t => t.Key)));
+                    return Result.Success(
+                        new CapacityAllocationOutcome(evaluation, touched.ConvertAll(t => t.Key))
+                    );
                 }
 
                 // Someone legitimately took the capacity between our decision and our CAS. That is a
@@ -140,7 +183,9 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
                 // retried — retrying would re-read the same committed state, reject again, and
                 // convert a precise reason code into a misleading `conflict.row-version`.
                 await RevertAppliedDeltasAsync(touched);
-                return Result.Success(new CapacityAllocationOutcome(confirmed, Array.Empty<ResourceBucketKey>()));
+                return Result.Success(
+                    new CapacityAllocationOutcome(confirmed, Array.Empty<ResourceBucketKey>())
+                );
             }
 
             // This attempt wrote some buckets before hitting a stale one. Revert them now, inside
@@ -153,8 +198,6 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
         // Retry-safe by construction (D-24: "Never retry silently forever" — 3 attempts, then a
         // definitive, retryable-by-the-CALLER outcome). Nothing was left committed: every attempt
         // either wrote nothing (rejected before the CAS phase) or was fully compensated above.
-        return Error.Conflict(
-            ErrorCodes.ConcurrencyConflict,
-            _l["booking.capacityRetryExhausted"]);
+        return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["booking.capacityRetryExhausted"]);
     }
 }

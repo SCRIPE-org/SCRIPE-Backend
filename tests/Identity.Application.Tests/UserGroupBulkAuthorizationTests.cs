@@ -11,7 +11,9 @@ namespace Identity.Application.Tests;
 public sealed class UserGroupBulkAuthorizationTests
 {
     private static readonly Guid TenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-    private static readonly Guid ForeignTenantId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    private static readonly Guid ForeignTenantId = Guid.Parse(
+        "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    );
     private static readonly Guid GroupId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
 
     [Fact]
@@ -24,14 +26,22 @@ public sealed class UserGroupBulkAuthorizationTests
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<IFeatureChecker>(),
             user,
-            CreateLocalizer());
+            CreateLocalizer()
+        );
 
         var result = await handler.Handle(
-            new BulkDeleteUserGroupsCommand(["group"]), CancellationToken.None);
+            new BulkDeleteUserGroupsCommand(["group"]),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await repository.DidNotReceive().BulkDeleteAsync(
-            Arg.Any<IEnumerable<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await repository
+            .DidNotReceive()
+            .BulkDeleteAsync(
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -43,14 +53,23 @@ public sealed class UserGroupBulkAuthorizationTests
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<IFeatureChecker>(),
             Substitute.For<ICurrentUser>(),
-            CreateLocalizer());
+            CreateLocalizer()
+        );
 
         var result = await handler.Handle(
-            new BulkUpdateUserGroupsStatusCommand(["group"], false), CancellationToken.None);
+            new BulkUpdateUserGroupsStatusCommand(["group"], false),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await repository.DidNotReceive().BulkUpdateStatusAsync(
-            Arg.Any<IEnumerable<Guid>>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await repository
+            .DidNotReceive()
+            .BulkUpdateStatusAsync(
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<bool>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -62,15 +81,27 @@ public sealed class UserGroupBulkAuthorizationTests
             Substitute.For<IFeatureChecker>(),
             Substitute.For<ICurrentUser>(),
             CreateLocalizer(),
-            Substitute.For<IDataScopeService>());
+            Substitute.For<IDataScopeService>()
+        );
 
         var result = await handler.Handle(
-            new BulkDeleteAllUserGroupsCommand(new BulkUserGroupsFilterRequest()), CancellationToken.None);
+            new BulkDeleteAllUserGroupsCommand(new BulkUserGroupsFilterRequest()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await repository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -82,16 +113,27 @@ public sealed class UserGroupBulkAuthorizationTests
             Substitute.For<IFeatureChecker>(),
             Substitute.For<ICurrentUser>(),
             CreateLocalizer(),
-            Substitute.For<IDataScopeService>());
+            Substitute.For<IDataScopeService>()
+        );
 
         var result = await handler.Handle(
             new BulkUpdateAllUserGroupsStatusCommand(new BulkUserGroupsFilterRequest(), false),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await repository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -106,15 +148,28 @@ public sealed class UserGroupBulkAuthorizationTests
             Substitute.For<IFeatureChecker>(),
             user,
             CreateLocalizer(),
-            Substitute.For<IDataScopeService>());
+            Substitute.For<IDataScopeService>()
+        );
         var request = new BulkUserGroupsFilterRequest(TenantId: ForeignTenantId.ToString());
 
-        var result = await handler.Handle(new BulkDeleteAllUserGroupsCommand(request), CancellationToken.None);
+        var result = await handler.Handle(
+            new BulkDeleteAllUserGroupsCommand(request),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await repository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -122,27 +177,56 @@ public sealed class UserGroupBulkAuthorizationTests
     {
         var repository = Substitute.For<IUserGroupRepository>();
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(TenantId, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+        featureChecker
+            .IsEnabledAsync(
+                TenantId,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(TenantId);
         currentUser.HasPermissionForTenant("user_groups.update", TenantId).Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("user_groups.update", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("user_groups.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>)[TenantId]);
         var accessibleTenantIds = (IReadOnlyList<Guid>)[TenantId];
-        var firstPage = Enumerable.Range(0, 100)
-            .Select(_ => new Identity.Domain.Entities.UserGroup { Id = Guid.NewGuid(), TenantId = TenantId })
+        var firstPage = Enumerable
+            .Range(0, 100)
+            .Select(_ => new Identity.Domain.Entities.UserGroup
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+            })
             .ToArray();
-        repository.GetPagedAsync(
-                1, 100, null, null, null,
-                Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.SequenceEqual(accessibleTenantIds)), false,
-                Arg.Any<CancellationToken>())
+        repository
+            .GetPagedAsync(
+                1,
+                100,
+                null,
+                null,
+                null,
+                Arg.Is<IReadOnlyList<Guid>?>(ids =>
+                    ids != null && ids.SequenceEqual(accessibleTenantIds)
+                ),
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns((firstPage, 100));
-        repository.GetPagedAsync(
-                2, 100, null, null, null,
-                Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.SequenceEqual(accessibleTenantIds)), false,
-                Arg.Any<CancellationToken>())
+        repository
+            .GetPagedAsync(
+                2,
+                100,
+                null,
+                null,
+                null,
+                Arg.Is<IReadOnlyList<Guid>?>(ids =>
+                    ids != null && ids.SequenceEqual(accessibleTenantIds)
+                ),
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns((Array.Empty<Identity.Domain.Entities.UserGroup>(), 100));
 
         var handler = new BulkUpdateAllUserGroupsStatusCommandHandler(
@@ -150,20 +234,37 @@ public sealed class UserGroupBulkAuthorizationTests
             featureChecker,
             currentUser,
             CreateLocalizer(),
-            dataScope);
+            dataScope
+        );
 
         var result = await handler.Handle(
             new BulkUpdateAllUserGroupsStatusCommand(new BulkUserGroupsFilterRequest(), false),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await repository.Received(2).GetPagedAsync(
-            Arg.Any<int>(), 100, null, null, null,
-            Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.SequenceEqual(accessibleTenantIds)),
-            false, Arg.Any<CancellationToken>());
-        await repository.Received(1).BulkUpdateStatusAsync(
-            Arg.Is<IEnumerable<Guid>>(ids => ids.Count() == 100), false, false,
-            Arg.Any<CancellationToken>());
+        await repository
+            .Received(2)
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                100,
+                null,
+                null,
+                null,
+                Arg.Is<IReadOnlyList<Guid>?>(ids =>
+                    ids != null && ids.SequenceEqual(accessibleTenantIds)
+                ),
+                false,
+                Arg.Any<CancellationToken>()
+            );
+        await repository
+            .Received(1)
+            .BulkUpdateStatusAsync(
+                Arg.Is<IEnumerable<Guid>>(ids => ids.Count() == 100),
+                false,
+                false,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     private static ILocalizer CreateLocalizer()

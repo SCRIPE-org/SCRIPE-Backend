@@ -19,7 +19,9 @@ namespace Entitlements.Application.Commands.Subscriptions.CancelPendingSignupChe
 ///
 /// Both fields are optional — pass null when the relevant object was never created.
 /// </summary>
-[NaturallyIdempotent("Natural idempotency: Cancels pending checkout subscription and expires Stripe session safely")]
+[NaturallyIdempotent(
+    "Natural idempotency: Cancels pending checkout subscription and expires Stripe session safely"
+)]
 public sealed record CancelPendingSignupCheckoutCommand(
     /// <summary>Encrypted TenantSubscription ID. Null → skip subscription cancellation.</summary>
     string? SubscriptionId,
@@ -47,7 +49,8 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
         IPaymentGatewayResolver gatewayResolver,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILogger<CancelPendingSignupCheckoutCommandHandler> logger)
+        ILogger<CancelPendingSignupCheckoutCommandHandler> logger
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _gatewayResolver = gatewayResolver;
@@ -57,7 +60,9 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
     }
 
     public async Task<Result> Handle(
-        CancelPendingSignupCheckoutCommand request, CancellationToken ct)
+        CancelPendingSignupCheckoutCommand request,
+        CancellationToken ct
+    )
     {
         // ── 1. Soft-delete the PendingPayment subscription ──
         if (!string.IsNullOrEmpty(request.SubscriptionId))
@@ -66,7 +71,11 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
             if (subId.HasValue)
             {
                 var sub = await _subscriptionRepo.GetByIdAsync(subId.Value, ct);
-                if (sub != null && sub.Status == SubscriptionStatus.PendingPayment && !sub.IsDeleted)
+                if (
+                    sub != null
+                    && sub.Status == SubscriptionStatus.PendingPayment
+                    && !sub.IsDeleted
+                )
                 {
                     sub.IsDeleted = true;
                     sub.DeletedAt = DateTime.UtcNow;
@@ -74,7 +83,8 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
 
                     _logger.LogInformation(
                         "CancelPendingSignupCheckout: soft-deleted subscription {SubscriptionId}",
-                        subId.Value);
+                        subId.Value
+                    );
                 }
             }
         }
@@ -89,15 +99,18 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
 
                 _logger.LogInformation(
                     "CancelPendingSignupCheckout: expired Stripe session {SessionId}",
-                    request.CheckoutSessionId);
+                    request.CheckoutSessionId
+                );
             }
             catch (Exception ex)
             {
                 // Best-effort — Stripe sessions auto-expire at their TTL
-                _logger.LogWarning(ex,
-                    "CancelPendingSignupCheckout: could not expire Stripe session {SessionId} " +
-                    "(it will auto-expire at its TTL)",
-                    request.CheckoutSessionId);
+                _logger.LogWarning(
+                    ex,
+                    "CancelPendingSignupCheckout: could not expire Stripe session {SessionId} "
+                        + "(it will auto-expire at its TTL)",
+                    request.CheckoutSessionId
+                );
             }
         }
 

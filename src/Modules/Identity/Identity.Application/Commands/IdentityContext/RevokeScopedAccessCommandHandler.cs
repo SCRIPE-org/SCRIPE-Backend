@@ -12,7 +12,8 @@ namespace Identity.Application.Commands.IdentityContext;
 /// <summary>
 /// Represents the RevokeScopedAccessCommandHandler type.
 /// </summary>
-public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeScopedAccessCommand, Result>
+public sealed class RevokeScopedAccessCommandHandler
+    : IRequestHandler<RevokeScopedAccessCommand, Result>
 {
     private readonly IScopeGrantRepository _scopeGrants;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -29,7 +30,8 @@ public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeSco
         IIdEncryptionService idEncryption,
         IAdminPermissionCache permissionCache,
         IPublisher publisher,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         _scopeGrants = scopeGrants;
         _unitOfWork = unitOfWork;
@@ -50,7 +52,10 @@ public sealed class RevokeScopedAccessCommandHandler : IRequestHandler<RevokeSco
         var grantIdDecrypted = _idEncryption.TryDecrypt(request.GrantId);
         if (grantIdDecrypted is null || grantIdDecrypted == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("scopeGrant") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("scopeGrant") }]
+            );
         }
         var grantId = grantIdDecrypted.Value;
 

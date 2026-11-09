@@ -1,6 +1,6 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -9,7 +9,6 @@ using Core.Application.Features.Notification.Commands;
 using Core.Application.Features.Notification.Queries;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Features.Notification.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -111,9 +110,7 @@ public class NotificationsController : ControllerBase
     public async Task<IActionResult> SearchTargets([FromQuery] string search)
     {
         var result = await _mediator.Send(new SearchNotificationTargetsQuery(search));
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -181,7 +178,9 @@ public class NotificationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeleteNotification(string id)
     {
-        var result = await _mediator.Send(new DeleteNotificationCommand(id, _currentUser.Id!.Value));
+        var result = await _mediator.Send(
+            new DeleteNotificationCommand(id, _currentUser.Id!.Value)
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 

@@ -1,7 +1,7 @@
 using System.Linq;
 using System.Reflection;
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Xunit;
 
 namespace Core.Application.Tests.Abstractions;
@@ -24,26 +24,33 @@ public sealed class CrossModuleReaderFailClosedTests
     [Fact]
     public void ISiteReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
-        AssertExactlyOneRealImplementation<ISiteReader>(typeof(OrganizationCore.Infrastructure.CrossModule.SiteReader));
+        AssertExactlyOneRealImplementation<ISiteReader>(
+            typeof(OrganizationCore.Infrastructure.CrossModule.SiteReader)
+        );
     }
 
     [Fact]
     public void IPartyReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
-        AssertExactlyOneRealImplementation<IPartyReader>(typeof(PartyKernel.Infrastructure.CrossModule.PartyReader));
+        AssertExactlyOneRealImplementation<IPartyReader>(
+            typeof(PartyKernel.Infrastructure.CrossModule.PartyReader)
+        );
     }
 
     [Fact]
     public void IStaffReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
-        AssertExactlyOneRealImplementation<IStaffReader>(typeof(Hrms.Infrastructure.CrossModule.StaffReader));
+        AssertExactlyOneRealImplementation<IStaffReader>(
+            typeof(Hrms.Infrastructure.CrossModule.StaffReader)
+        );
     }
 
     [Fact]
     public void IFacilityResourceProfileReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
         AssertExactlyOneRealImplementation<IFacilityResourceProfileReader>(
-            typeof(Venue.Infrastructure.CrossModule.FacilityResourceProfileReader));
+            typeof(Venue.Infrastructure.CrossModule.FacilityResourceProfileReader)
+        );
     }
 
     [Fact]
@@ -51,28 +58,42 @@ public sealed class CrossModuleReaderFailClosedTests
     {
         var candidates = TypesImplementing<IAnalyticsRecorder>(
             typeof(IAnalyticsRecorder).Assembly,
-            typeof(Analytics.Infrastructure.Recording.AnalyticsRecorder).Assembly);
+            typeof(Analytics.Infrastructure.Recording.AnalyticsRecorder).Assembly
+        );
 
         candidates.Should().Contain(t => t == typeof(NoOpAnalyticsRecorder));
-        candidates.Should().Contain(t => t == typeof(Analytics.Infrastructure.Recording.AnalyticsRecorder));
-        candidates.Should().HaveCount(2, "exactly the real recorder plus its approved no-op — nothing else");
+        candidates
+            .Should()
+            .Contain(t => t == typeof(Analytics.Infrastructure.Recording.AnalyticsRecorder));
+        candidates
+            .Should()
+            .HaveCount(2, "exactly the real recorder plus its approved no-op — nothing else");
     }
 
     private static void AssertExactlyOneRealImplementation<TReader>(Type knownRealImplementation)
     {
-        var candidates = TypesImplementing<TReader>(typeof(TReader).Assembly, knownRealImplementation.Assembly);
+        var candidates = TypesImplementing<TReader>(
+            typeof(TReader).Assembly,
+            knownRealImplementation.Assembly
+        );
 
-        candidates.Should().HaveCount(
-            1,
-            $"{typeof(TReader).Name} must have exactly one real, repository-backed implementation " +
-            "in its owning module — never zero (silently unreachable) and never more than one " +
-            "(an ambiguous or shadow no-op default)");
+        candidates
+            .Should()
+            .HaveCount(
+                1,
+                $"{typeof(TReader).Name} must have exactly one real, repository-backed implementation "
+                    + "in its owning module — never zero (silently unreachable) and never more than one "
+                    + "(an ambiguous or shadow no-op default)"
+            );
 
         candidates[0].Should().Be(knownRealImplementation);
-        candidates[0].Name.Should().NotContain(
-            "NoOp",
-            $"{typeof(TReader).Name} is a validation reader (D-25) — it must never silently succeed " +
-            "when unavailable, unlike IAnalyticsRecorder's approved telemetry-degradation fallback");
+        candidates[0]
+            .Name.Should()
+            .NotContain(
+                "NoOp",
+                $"{typeof(TReader).Name} is a validation reader (D-25) — it must never silently succeed "
+                    + "when unavailable, unlike IAnalyticsRecorder's approved telemetry-degradation fallback"
+            );
     }
 
     private static List<Type> TypesImplementing<TInterface>(params Assembly[] assemblies)

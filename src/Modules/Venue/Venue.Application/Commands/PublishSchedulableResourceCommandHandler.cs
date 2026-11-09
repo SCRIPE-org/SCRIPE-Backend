@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Application.Queries;
@@ -17,7 +17,8 @@ namespace Venue.Application.Commands;
 /// caller reading it and submitting Publish (e.g. another operator archives the linked profile
 /// in between). Already-published is treated as an idempotent success, not an error.
 /// </summary>
-public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<PublishSchedulableResourceCommand, Result>
+public sealed class PublishSchedulableResourceCommandHandler
+    : IRequestHandler<PublishSchedulableResourceCommand, Result>
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -36,7 +37,8 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
         ICurrentUser currentUser,
         ILocalizer localizer,
         IAvailabilityCalendarRepository calendars,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -48,7 +50,10 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
         _scope = scope;
     }
 
-    public async Task<Result> Handle(PublishSchedulableResourceCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        PublishSchedulableResourceCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -61,7 +66,8 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -79,17 +85,30 @@ public sealed class PublishSchedulableResourceCommandHandler : IRequestHandler<P
             return Result.Success();
         }
 
-        var profileResult = await _profileReader.GetByIdAsync(tenantId.Value, entity.FacilityResourceProfileId, ct);
+        var profileResult = await _profileReader.GetByIdAsync(
+            tenantId.Value,
+            entity.FacilityResourceProfileId,
+            ct
+        );
         var hasChildren = entity.IsComposite && await _repository.HasChildrenAsync(id, ct);
-        var hasCalendar = entity.IsComposite ||
-            await _calendars.HasAnyUsableActiveCalendarAsync(id, DateTime.UtcNow, ct);
+        var hasCalendar =
+            entity.IsComposite
+            || await _calendars.HasAnyUsableActiveCalendarAsync(id, DateTime.UtcNow, ct);
 
         var checklist = PublicationChecklistEvaluator.Evaluate(
-            entity, profileResult.IsSuccess ? profileResult.Value : null, hasChildren, hasCalendar, _l);
+            entity,
+            profileResult.IsSuccess ? profileResult.Value : null,
+            hasChildren,
+            hasCalendar,
+            _l
+        );
 
         if (!checklist.CanPublish)
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["schedulableResource.notReady"]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["schedulableResource.notReady"]
+            );
         }
 
         entity.PublicationStatus = PublicationStatus.Published;

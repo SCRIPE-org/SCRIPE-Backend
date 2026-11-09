@@ -11,7 +11,8 @@ namespace Core.Infrastructure.Services;
 /// </summary>
 public sealed class HangfireBackgroundJobService : IBackgroundJobService
 {
-    public string Enqueue<T>(Expression<Func<T, Task>> methodCall) where T : class
+    public string Enqueue<T>(Expression<Func<T, Task>> methodCall)
+        where T : class
     {
         return BackgroundJob.Enqueue(methodCall);
     }

@@ -1,5 +1,5 @@
-﻿using Core.Domain.Primitives;
-using AwesomeAssertions;
+﻿using AwesomeAssertions;
+using Core.Domain.Primitives;
 using Venue.Domain.ConflictEngine;
 using static Venue.Domain.Tests.ConflictEngine.ConflictEngineTestFixtures;
 
@@ -10,8 +10,11 @@ public sealed class ConflictEngineSharedCapacityTests
 {
     private readonly Guid _resourceId = Guid.NewGuid();
 
-    private static ActiveAllocation[] Allocations(Guid resourceId, TimeInterval interval, params int[] quantities) =>
-        quantities.Select(q => new ActiveAllocation(resourceId, q, interval)).ToArray();
+    private static ActiveAllocation[] Allocations(
+        Guid resourceId,
+        TimeInterval interval,
+        params int[] quantities
+    ) => quantities.Select(q => new ActiveAllocation(resourceId, q, interval)).ToArray();
 
     [Fact]
     public void Evaluate_SharedCapacity_AllowsWhenUnderLimit()
@@ -22,7 +25,12 @@ public sealed class ConflictEngineSharedCapacityTests
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { SharedCapacity(4) }, OpenAllDay(_resourceId), active, request);
+            graph,
+            new[] { SharedCapacity(4) },
+            OpenAllDay(_resourceId),
+            active,
+            request
+        );
 
         result.IsAllowed.Should().BeTrue();
         result.ConsumedQuantity.Should().Be(2);
@@ -39,7 +47,12 @@ public sealed class ConflictEngineSharedCapacityTests
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { SharedCapacity(4) }, OpenAllDay(_resourceId), active, request); // 3 + 1 == 4
+            graph,
+            new[] { SharedCapacity(4) },
+            OpenAllDay(_resourceId),
+            active,
+            request
+        ); // 3 + 1 == 4
 
         result.IsAllowed.Should().BeTrue();
         result.ConsumedQuantity.Should().Be(3);
@@ -58,7 +71,12 @@ public sealed class ConflictEngineSharedCapacityTests
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { SharedCapacity(4) }, OpenAllDay(_resourceId), active, request);
+            graph,
+            new[] { SharedCapacity(4) },
+            OpenAllDay(_resourceId),
+            active,
+            request
+        );
 
         result.IsAllowed.Should().BeFalse();
         result.ReasonCode.Should().Be(ConflictReasonCode.SharedCapacityExceeded);
@@ -81,7 +99,12 @@ public sealed class ConflictEngineSharedCapacityTests
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { SharedCapacity(4) }, OpenAllDay(_resourceId), active, request);
+            graph,
+            new[] { SharedCapacity(4) },
+            OpenAllDay(_resourceId),
+            active,
+            request
+        );
 
         result.IsAllowed.Should().BeTrue();
         result.ConsumedQuantity.Should().Be(0);
@@ -99,7 +122,12 @@ public sealed class ConflictEngineSharedCapacityTests
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { SharedCapacity(4, overbookingAllowed: true) }, OpenAllDay(_resourceId), active, request);
+            graph,
+            new[] { SharedCapacity(4, overbookingAllowed: true) },
+            OpenAllDay(_resourceId),
+            active,
+            request
+        );
 
         result.IsAllowed.Should().BeTrue();
         result.ConsumedQuantity.Should().Be(4);
@@ -115,7 +143,12 @@ public sealed class ConflictEngineSharedCapacityTests
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { SharedCapacity(4, overbookingAllowed: false) }, OpenAllDay(_resourceId), active, request);
+            graph,
+            new[] { SharedCapacity(4, overbookingAllowed: false) },
+            OpenAllDay(_resourceId),
+            active,
+            request
+        );
 
         result.IsAllowed.Should().BeFalse();
         result.ReasonCode.Should().Be(ConflictReasonCode.SharedCapacityExceeded);
@@ -131,7 +164,12 @@ public sealed class ConflictEngineSharedCapacityTests
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { SharedCapacity(4) }, OpenAllDay(_resourceId), active, request);
+            graph,
+            new[] { SharedCapacity(4) },
+            OpenAllDay(_resourceId),
+            active,
+            request
+        );
 
         result.IsAllowed.Should().BeTrue();
         result.ConsumedQuantity.Should().Be(0);

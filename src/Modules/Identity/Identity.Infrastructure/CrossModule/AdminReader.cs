@@ -23,7 +23,11 @@ public sealed class AdminReader : IAdminReader
         _repository = repository;
     }
 
-    public async Task<Result<AdminSummary>> GetByIdAsync(Guid tenantId, Guid adminId, CancellationToken ct = default)
+    public async Task<Result<AdminSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
         var admin = await _repository.GetByIdAsync(adminId, ct);
 

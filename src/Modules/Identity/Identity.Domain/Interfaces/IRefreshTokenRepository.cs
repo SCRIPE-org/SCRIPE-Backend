@@ -9,11 +9,17 @@ namespace Identity.Domain.Interfaces;
 public interface IRefreshTokenRepository : IRepository<RefreshToken, Guid>
 {
     Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken ct = default);
+
     /// <summary>
     /// Atomically revokes an unexpired, currently active token. Returns false when another
     /// request already used/revoked it or it expired before the transition.
     /// </summary>
-    Task<bool> TryRevokeAsync(Guid tokenId, string reason, string? replacedByToken = null, CancellationToken ct = default);
+    Task<bool> TryRevokeAsync(
+        Guid tokenId,
+        string reason,
+        string? replacedByToken = null,
+        CancellationToken ct = default
+    );
     Task RevokeAllForUserAsync(Guid userId, string? reason = null, CancellationToken ct = default);
     Task RevokeAllForAdminAsync(
         Guid adminId,

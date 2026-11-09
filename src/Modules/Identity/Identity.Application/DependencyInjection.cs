@@ -14,13 +14,18 @@ public static class DependencyInjection
     /// <summary>
     /// Add Identity Application services (for mediator assembly scanning)
     /// </summary>
-    public static IServiceCollection AddIdentityApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
     {
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
-        services.AddScoped<Identity.Application.Behaviors.ISovereignAccountSecurityEvaluator, Identity.Application.Behaviors.SovereignAccountSecurityEvaluator>();
-        services.AddTransient(typeof(AstraFlow.Mediator.IPipelineBehavior<,>), typeof(Identity.Application.Behaviors.SovereignAccountSecurityBehavior<,>));
+        services.AddScoped<
+            Identity.Application.Behaviors.ISovereignAccountSecurityEvaluator,
+            Identity.Application.Behaviors.SovereignAccountSecurityEvaluator
+        >();
+        services.AddTransient(
+            typeof(AstraFlow.Mediator.IPipelineBehavior<,>),
+            typeof(Identity.Application.Behaviors.SovereignAccountSecurityBehavior<,>)
+        );
 
         // Register account setup & activation service (cooldown, rate limiting, token dispatch)
         services.AddScoped<IAccountSetupService, AccountSetupService>();

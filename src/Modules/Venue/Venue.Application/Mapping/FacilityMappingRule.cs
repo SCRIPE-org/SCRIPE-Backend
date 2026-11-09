@@ -14,7 +14,7 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, FacilityResponse>(),
-        ObjectMappingPair.Create<Entity, FacilityListResponse>()
+        ObjectMappingPair.Create<Entity, FacilityListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -27,7 +27,9 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -60,10 +62,12 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
                 entity.CreatedAt,
                 entity.ModifiedAt,
                 entity.VenueProfile?.Name,
-                entity.RowVersion);
+                entity.RowVersion
+            );
         }
 
         throw new InvalidOperationException(
-            $"No Facility mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No Facility mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

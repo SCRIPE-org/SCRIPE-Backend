@@ -1,8 +1,8 @@
-﻿using Core.Application.Common;
-using Core.Application.Localization;
-using AstraFlow.Mediator;
-using Analytics.Application.DTOs;
+﻿using Analytics.Application.DTOs;
 using Analytics.Domain.Interfaces;
+using AstraFlow.Mediator;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Analytics.Application.Queries;
 
@@ -16,7 +16,10 @@ public sealed class GetDailyMetricsQueryHandler
     private readonly IAnalyticsDailyMetricRepository _repository;
     private readonly ILocalizer _l;
 
-    public GetDailyMetricsQueryHandler(IAnalyticsDailyMetricRepository repository, ILocalizer localizer)
+    public GetDailyMetricsQueryHandler(
+        IAnalyticsDailyMetricRepository repository,
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _l = localizer;
@@ -24,7 +27,8 @@ public sealed class GetDailyMetricsQueryHandler
 
     public async Task<Result<IReadOnlyList<AnalyticsDailyMetricResponse>>> Handle(
         GetDailyMetricsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(request.EventName))
         {
@@ -48,11 +52,22 @@ public sealed class GetDailyMetricsQueryHandler
         }
 
         var buckets = await _repository.GetRangeAsync(
-            request.EventName, request.FromDateUtc.Date, request.ToDateUtc.Date, ct);
+            request.EventName,
+            request.FromDateUtc.Date,
+            request.ToDateUtc.Date,
+            ct
+        );
 
         IReadOnlyList<AnalyticsDailyMetricResponse> dtos = buckets
             .Select(b => new AnalyticsDailyMetricResponse(
-                b.EventName, b.BucketDateUtc, b.Count, b.ValueSum, b.ValueMin, b.ValueMax, b.LastEventAt))
+                b.EventName,
+                b.BucketDateUtc,
+                b.Count,
+                b.ValueSum,
+                b.ValueMin,
+                b.ValueMax,
+                b.LastEventAt
+            ))
             .ToList();
 
         return Result.Success(dtos);

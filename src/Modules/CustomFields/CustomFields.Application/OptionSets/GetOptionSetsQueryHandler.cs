@@ -26,7 +26,8 @@ public sealed class GetOptionSetsQueryHandler
     public GetOptionSetsQueryHandler(
         IOptionSetRepository sets,
         IOptionSetVersionRepository versions,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _sets = sets;
         _versions = versions;
@@ -34,7 +35,9 @@ public sealed class GetOptionSetsQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<OptionSetResponse>>> Handle(
-        GetOptionSetsQuery request, CancellationToken ct)
+        GetOptionSetsQuery request,
+        CancellationToken ct
+    )
     {
         var sets = await _sets.GetAllVisibleAsync(ct);
         if (sets.Count == 0)
@@ -46,8 +49,10 @@ public sealed class GetOptionSetsQueryHandler
         var versions = await _versions.GetBySetIdsAsync(sets.Select(s => s.Id).ToList(), ct);
         var bySet = versions.GroupBy(v => v.OptionSetId).ToDictionary(g => g.Key, g => g.ToList());
 
-        IReadOnlyList<OptionSetResponse> responses =
-            sets.Select(s => Project(s, bySet.GetValueOrDefault(s.Id))).ToList();
+        IReadOnlyList<OptionSetResponse> responses = sets.Select(s =>
+                Project(s, bySet.GetValueOrDefault(s.Id))
+            )
+            .ToList();
 
         // Explicit Success<T>(...), not the bare-return implicit conversion: TValue is an interface
         // here, which makes the implicit Result<TValue>(TValue) operator ambiguous -- the same reason
@@ -59,8 +64,8 @@ public sealed class GetOptionSetsQueryHandler
     {
         // Highest version number wins if the "exactly one Published" invariant has somehow been
         // broken, so a list screen shows the newest live list rather than an arbitrary one.
-        var published = versions?
-            .Where(v => v.Status == FieldVersionStatus.Published)
+        var published = versions
+            ?.Where(v => v.Status == FieldVersionStatus.Published)
             .OrderByDescending(v => v.VersionNumber)
             .FirstOrDefault();
 
@@ -73,9 +78,11 @@ public sealed class GetOptionSetsQueryHandler
             set.IsSystemManaged,
             // DERIVED from TenantId, never read from a stored ownership column -- there is none, by
             // design.
-            set.TenantId is null,
+            set.TenantId
+                is null,
             versions?.Count ?? 0,
             published is null ? null : _enc.Encrypt(published.Id),
-            published?.VersionNumber);
+            published?.VersionNumber
+        );
     }
 }

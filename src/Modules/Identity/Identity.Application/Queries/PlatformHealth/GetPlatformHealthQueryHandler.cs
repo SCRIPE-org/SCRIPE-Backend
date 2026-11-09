@@ -27,4 +27,3 @@ public sealed class GetPlatformHealthQueryHandler
         return response;
     }
 }
-

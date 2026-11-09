@@ -1,15 +1,14 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Validation;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using Identity.Application.Validation;
 
 namespace Identity.Application.Queries.Tenant;
-
 
 // ═══════════════════════════════════════════════════════════
 // PUBLISH DRAFT → LIVE (with audit log + optimistic concurrency)
@@ -34,7 +33,8 @@ public sealed class PublishTenantBrandingCommandHandler
         ICustomizationRepository customizationRepo,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _tenantRepository = tenantRepository;
         _customizationRepo = customizationRepo;
@@ -62,7 +62,11 @@ public sealed class PublishTenantBrandingCommandHandler
         {
             return Error.Conflict(
                 "SETTINGS_VERSION_CONFLICT",
-                _l["tenant.settingsVersionConflict", new { expected = request.ExpectedVersion, current = settings.SettingsVersion }]);
+                _l[
+                    "tenant.settingsVersionConflict",
+                    new { expected = request.ExpectedVersion, current = settings.SettingsVersion }
+                ]
+            );
         }
 
         if (string.IsNullOrEmpty(settings.DraftBrandingJson))
@@ -88,23 +92,28 @@ public sealed class PublishTenantBrandingCommandHandler
             // fix are still in the database, and this is the only place they can
             // become live values — so this gate is what actually contains them.
             settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                settings.DraftDashboardThemeJson, out _);
+                settings.DraftDashboardThemeJson,
+                out _
+            );
             settings.DraftDashboardThemeJson = null;
         }
         settings.SettingsVersion++;
 
         // Write audit log entry (append-only)
-        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            ChangedByAdminId = _currentUser.Id!.Value,
-            ChangeType = "publish",
-            PreviousValueJson = previousBranding,
-            NewValueJson = settings.LoginBrandingJson,
-            VersionNumber = settings.SettingsVersion,
-            ChangedAt = DateTime.UtcNow
-        }, ct);
+        await _customizationRepo.AddAuditLogAsync(
+            new SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangeType = "publish",
+                PreviousValueJson = previousBranding,
+                NewValueJson = settings.LoginBrandingJson,
+                VersionNumber = settings.SettingsVersion,
+                ChangedAt = DateTime.UtcNow,
+            },
+            ct
+        );
 
         _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -115,7 +124,10 @@ public sealed class PublishTenantBrandingCommandHandler
     /// <summary>
     /// System admin publish: DraftBrandingJson → LoginBrandingJson on SystemSettings.
     /// </summary>
-    private async Task<Result> HandleSystemPublish(PublishTenantBrandingCommand request, CancellationToken ct)
+    private async Task<Result> HandleSystemPublish(
+        PublishTenantBrandingCommand request,
+        CancellationToken ct
+    )
     {
         var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
         if (sys == null)
@@ -126,7 +138,11 @@ public sealed class PublishTenantBrandingCommandHandler
         {
             return Error.Conflict(
                 "SETTINGS_VERSION_CONFLICT",
-                _l["tenant.settingsVersionConflict", new { expected = request.ExpectedVersion, current = sys.SettingsVersion }]);
+                _l[
+                    "tenant.settingsVersionConflict",
+                    new { expected = request.ExpectedVersion, current = sys.SettingsVersion }
+                ]
+            );
         }
 
         if (string.IsNullOrEmpty(sys.DraftBrandingJson))
@@ -143,23 +159,28 @@ public sealed class PublishTenantBrandingCommandHandler
         {
             // Re-sanitised for the same reason as the tenant branch above.
             sys.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                sys.DraftDashboardThemeJson, out _);
+                sys.DraftDashboardThemeJson,
+                out _
+            );
             sys.DraftDashboardThemeJson = null;
         }
         sys.SettingsVersion++;
 
         // Write audit log entry (system-level → TenantId is null)
-        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
-        {
-            Id = Guid.NewGuid(),
-            TenantId = null, // System-level publish — no tenant
-            ChangedByAdminId = _currentUser.Id!.Value,
-            ChangeType = "system_publish",
-            PreviousValueJson = previousBranding,
-            NewValueJson = sys.LoginBrandingJson,
-            VersionNumber = sys.SettingsVersion,
-            ChangedAt = DateTime.UtcNow
-        }, ct);
+        await _customizationRepo.AddAuditLogAsync(
+            new SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = null, // System-level publish — no tenant
+                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangeType = "system_publish",
+                PreviousValueJson = previousBranding,
+                NewValueJson = sys.LoginBrandingJson,
+                VersionNumber = sys.SettingsVersion,
+                ChangedAt = DateTime.UtcNow,
+            },
+            ct
+        );
 
         await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
         await _unitOfWork.SaveChangesAsync(ct);

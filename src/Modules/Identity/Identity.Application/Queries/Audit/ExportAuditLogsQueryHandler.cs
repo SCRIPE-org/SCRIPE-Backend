@@ -1,15 +1,15 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.Audit;
-
 
 /// <summary>
 /// Handler for ExportAuditLogsQuery - aggregates analytics and generates multi-format exports.
 /// </summary>
-public sealed class ExportAuditLogsQueryHandler : IRequestHandler<ExportAuditLogsQuery, Result<ExportResult>>
+public sealed class ExportAuditLogsQueryHandler
+    : IRequestHandler<ExportAuditLogsQuery, Result<ExportResult>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;

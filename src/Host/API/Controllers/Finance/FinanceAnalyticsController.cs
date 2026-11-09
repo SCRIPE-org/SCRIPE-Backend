@@ -39,10 +39,19 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] string? currencyCode,
         [FromQuery] string? resourceId,
         [FromQuery] string? facilityResourceProfileId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetVenueMoneySummaryQuery(
-            dateFromUtc, dateToUtc, currencyCode, resourceId, facilityResourceProfileId), ct);
+        var result = await _mediator.Send(
+            new GetVenueMoneySummaryQuery(
+                dateFromUtc,
+                dateToUtc,
+                currencyCode,
+                resourceId,
+                facilityResourceProfileId
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -57,10 +66,20 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] string? currencyCode,
         [FromQuery] string? resourceId,
         [FromQuery] string? facilityResourceProfileId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetVenueMoneyTrendQuery(
-            dateFromUtc, dateToUtc, interval, currencyCode, resourceId, facilityResourceProfileId), ct);
+        var result = await _mediator.Send(
+            new GetVenueMoneyTrendQuery(
+                dateFromUtc,
+                dateToUtc,
+                interval,
+                currencyCode,
+                resourceId,
+                facilityResourceProfileId
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -73,10 +92,18 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] DateTime? dateToUtc,
         [FromQuery] string? currencyCode,
         [FromQuery] string? facilityResourceProfileId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetVenueMoneyByResourceQuery(
-            dateFromUtc, dateToUtc, currencyCode, facilityResourceProfileId), ct);
+        var result = await _mediator.Send(
+            new GetVenueMoneyByResourceQuery(
+                dateFromUtc,
+                dateToUtc,
+                currencyCode,
+                facilityResourceProfileId
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -90,10 +117,19 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] string? currencyCode,
         [FromQuery] string? resourceId,
         [FromQuery] string? facilityResourceProfileId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetVenueMoneyByTimeOfDayQuery(
-            dateFromUtc, dateToUtc, currencyCode, resourceId, facilityResourceProfileId), ct);
+        var result = await _mediator.Send(
+            new GetVenueMoneyByTimeOfDayQuery(
+                dateFromUtc,
+                dateToUtc,
+                currencyCode,
+                resourceId,
+                facilityResourceProfileId
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -107,10 +143,19 @@ public sealed class FinanceAnalyticsController : ControllerBase
         [FromQuery] string? currencyCode,
         [FromQuery] string? resourceId,
         [FromQuery] string? facilityResourceProfileId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetVenueMoneyPaymentMethodsQuery(
-            dateFromUtc, dateToUtc, currencyCode, resourceId, facilityResourceProfileId), ct);
+        var result = await _mediator.Send(
+            new GetVenueMoneyPaymentMethodsQuery(
+                dateFromUtc,
+                dateToUtc,
+                currencyCode,
+                resourceId,
+                facilityResourceProfileId
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

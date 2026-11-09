@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/governance (Page 5: Roles, Permissions & Access Scope).
 /// </summary>
 public sealed record GetAccountGovernanceQuery() : IQuery<Result<AccountGovernanceDto>>;
-
-
-

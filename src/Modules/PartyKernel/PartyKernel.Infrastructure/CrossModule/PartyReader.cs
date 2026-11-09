@@ -22,7 +22,11 @@ public sealed class PartyReader : IPartyReader
         _repository = repository;
     }
 
-    public async Task<Result<PartySummary>> GetByIdAsync(Guid tenantId, Guid partyId, CancellationToken ct = default)
+    public async Task<Result<PartySummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid partyId,
+        CancellationToken ct = default
+    )
     {
         var party = await _repository.GetByIdAsync(partyId, ct);
 

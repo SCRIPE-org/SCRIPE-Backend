@@ -1,6 +1,6 @@
-using Core.Application.Abstractions;
 using Communication.Application;
 using Communication.Application.Services;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 

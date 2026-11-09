@@ -9,7 +9,10 @@ namespace CRM.Domain.Entities;
 /// (when permitted by tenant AllowUserCurrencyOverride), default board view mode ("Kanban", "Table", "SplitPane"),
 /// default pipeline selection, card density ("Comfortable", "Compact"), and notification preferences.
 /// </summary>
-public class CrmUserPreferenceSettings : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
+public class CrmUserPreferenceSettings
+    : AuditableEntity<Guid>,
+        ITenantAwareEntity,
+        IConcurrencyAwareEntity
 {
     /// <summary>
     /// Tenant identifier for multi-tenant isolation.

@@ -24,7 +24,8 @@ public static class RoleAndAdminSeeder
         List<Permission> allPermissions,
         ILogger logger,
         CancellationToken ct,
-        IEnumerable<Core.Application.Abstractions.Seeding.IModulePermissionProvider>? permissionProviders = null,
+        IEnumerable<Core.Application.Abstractions.Seeding.IModulePermissionProvider>? permissionProviders =
+            null,
         Microsoft.Extensions.Configuration.IConfiguration? configuration = null,
         IHostEnvironment? hostEnvironment = null
     )
@@ -71,7 +72,15 @@ public static class RoleAndAdminSeeder
         // ═══════════════════════════════════════════════════
         //  4. Ensure 'superadmin' user + role assignment
         // ═══════════════════════════════════════════════════
-        await EnsureSuperAdminUserAsync(context, passwordHasher, superAdminRoleId, logger, ct, configuration, hostEnvironment);
+        await EnsureSuperAdminUserAsync(
+            context,
+            passwordHasher,
+            superAdminRoleId,
+            logger,
+            ct,
+            configuration,
+            hostEnvironment
+        );
 
         logger.LogDebug("Role and admin sync complete");
     }
@@ -123,7 +132,9 @@ public static class RoleAndAdminSeeder
         CancellationToken ct
     )
     {
-        var isInMemory = context.Database.ProviderName?.EndsWith("InMemory", StringComparison.OrdinalIgnoreCase) == true;
+        var isInMemory =
+            context.Database.ProviderName?.EndsWith("InMemory", StringComparison.OrdinalIgnoreCase)
+            == true;
 
         // Check if role is locked — temporarily unlock if needed
         var isLocked = await context
@@ -215,8 +226,8 @@ public static class RoleAndAdminSeeder
         CancellationToken ct
     )
     {
-        var tenantSuperAdminRoles = await context.Roles
-            .IgnoreQueryFilters()
+        var tenantSuperAdminRoles = await context
+            .Roles.IgnoreQueryFilters()
             .Where(r => r.IsTenantSuperAdmin && r.TenantId != null && !r.IsDeleted)
             .ToListAsync(ct);
 
@@ -230,7 +241,8 @@ public static class RoleAndAdminSeeder
             var tenantId = role.TenantId!.Value;
 
             // 1. Ensure tenant has permissions in TenantPermission pool
-            var existingTenantPermIds = await context.Set<TenantPermission>()
+            var existingTenantPermIds = await context
+                .Set<TenantPermission>()
                 .IgnoreQueryFilters()
                 .Where(tp => tp.TenantId == tenantId && !tp.IsDeleted)
                 .Select(tp => tp.PermissionId)
@@ -241,16 +253,18 @@ public static class RoleAndAdminSeeder
             {
                 if (!existingTenantPermIds.Contains(perm.Id))
                 {
-                    newTenantPerms.Add(new TenantPermission
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        PermissionId = perm.Id,
-                        AssignedBy = role.Id,
-                        AssignedAt = DateTime.UtcNow,
-                        CreatedAt = DateTime.UtcNow,
-                        IsDeleted = false
-                    });
+                    newTenantPerms.Add(
+                        new TenantPermission
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            PermissionId = perm.Id,
+                            AssignedBy = role.Id,
+                            AssignedAt = DateTime.UtcNow,
+                            CreatedAt = DateTime.UtcNow,
+                            IsDeleted = false,
+                        }
+                    );
                 }
             }
 
@@ -261,7 +275,11 @@ public static class RoleAndAdminSeeder
                 context.ChangeTracker.Clear();
             }
 
-            var isInMemory = context.Database.ProviderName?.EndsWith("InMemory", StringComparison.OrdinalIgnoreCase) == true;
+            var isInMemory =
+                context.Database.ProviderName?.EndsWith(
+                    "InMemory",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true;
             var isLocked = role.IsPermissionLocked;
             if (isLocked)
             {
@@ -272,14 +290,18 @@ public static class RoleAndAdminSeeder
                 }
                 else
                 {
-                    await context.Roles
-                        .IgnoreQueryFilters()
+                    await context
+                        .Roles.IgnoreQueryFilters()
                         .Where(r => r.Id == role.Id)
-                        .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, false), ct);
+                        .ExecuteUpdateAsync(
+                            s => s.SetProperty(r => r.IsPermissionLocked, false),
+                            ct
+                        );
                 }
             }
 
-            var existingRolePermIds = await context.Set<RolePermission>()
+            var existingRolePermIds = await context
+                .Set<RolePermission>()
                 .IgnoreQueryFilters()
                 .Where(rp => rp.RoleId == role.Id && !rp.IsDeleted)
                 .Select(rp => rp.PermissionId)
@@ -290,17 +312,19 @@ public static class RoleAndAdminSeeder
             {
                 if (!existingRolePermIds.Contains(perm.Id))
                 {
-                    newRolePerms.Add(new RolePermission
-                    {
-                        Id = Guid.NewGuid(),
-                        RoleId = role.Id,
-                        PermissionId = perm.Id,
-                        ScopeOverride = "hierarchy",
-                        RestrictedFieldsJson = "[]",
-                        IsActive = true,
-                        CreatedAt = DateTime.UtcNow,
-                        IsDeleted = false
-                    });
+                    newRolePerms.Add(
+                        new RolePermission
+                        {
+                            Id = Guid.NewGuid(),
+                            RoleId = role.Id,
+                            PermissionId = perm.Id,
+                            ScopeOverride = "hierarchy",
+                            RestrictedFieldsJson = "[]",
+                            IsActive = true,
+                            CreatedAt = DateTime.UtcNow,
+                            IsDeleted = false,
+                        }
+                    );
                 }
             }
 
@@ -312,7 +336,9 @@ public static class RoleAndAdminSeeder
 
                 logger.LogInformation(
                     "Synced {Count} new permission(s) to Tenant Super Admin role '{RoleCode}' for Tenant {TenantId}",
-                    newRolePerms.Count, role.Code, tenantId
+                    newRolePerms.Count,
+                    role.Code,
+                    tenantId
                 );
             }
 
@@ -325,10 +351,13 @@ public static class RoleAndAdminSeeder
                 }
                 else
                 {
-                    await context.Roles
-                        .IgnoreQueryFilters()
+                    await context
+                        .Roles.IgnoreQueryFilters()
                         .Where(r => r.Id == role.Id)
-                        .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsPermissionLocked, true), ct);
+                        .ExecuteUpdateAsync(
+                            s => s.SetProperty(r => r.IsPermissionLocked, true),
+                            ct
+                        );
                 }
             }
         }
@@ -383,9 +412,11 @@ public static class RoleAndAdminSeeder
     )
     {
         var admin = await context
-            .Admins.IgnoreQueryFilters().AsNoTracking()
+            .Admins.IgnoreQueryFilters()
+            .AsNoTracking()
             .FirstOrDefaultAsync(
-                a => a.Id == Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId
+                a =>
+                    a.Id == Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId
                     || a.Username == "superadmin"
                     || a.Email == "admin-seif@scripe.org",
                 ct
@@ -397,17 +428,35 @@ public static class RoleAndAdminSeeder
         {
             logger.LogWarning("Super admin user 'superadmin' missing — recreating...");
 
-            var initialPassword = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD")
+            var initialPassword =
+                Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD")
                 ?? configuration?["SCRIPE_SUPERADMIN_INITIAL_PASSWORD"]
                 ?? configuration?["SeedDatabase:SuperAdminInitialPassword"];
 
             if (string.IsNullOrWhiteSpace(initialPassword))
             {
-                var isProduction = (hostEnvironment?.IsProduction() == true)
-                    || string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(configuration?["ASPNETCORE_ENVIRONMENT"], "Production", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(configuration?["DOTNET_ENVIRONMENT"], "Production", StringComparison.OrdinalIgnoreCase);
+                var isProduction =
+                    (hostEnvironment?.IsProduction() == true)
+                    || string.Equals(
+                        Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
+                        "Production",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || string.Equals(
+                        configuration?["ASPNETCORE_ENVIRONMENT"],
+                        "Production",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || string.Equals(
+                        Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"),
+                        "Production",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || string.Equals(
+                        configuration?["DOTNET_ENVIRONMENT"],
+                        "Production",
+                        StringComparison.OrdinalIgnoreCase
+                    );
 
                 if (isProduction)
                 {
@@ -519,10 +568,7 @@ public static class RoleAndAdminSeeder
             );
 
             var matchingRoles = roles
-                .Where(r =>
-                    targetRoleNames.Contains(r.Code)
-                    || targetRoleNames.Contains(r.NameEn)
-                )
+                .Where(r => targetRoleNames.Contains(r.Code) || targetRoleNames.Contains(r.NameEn))
                 .ToList();
 
             foreach (var role in matchingRoles)
@@ -532,7 +578,10 @@ public static class RoleAndAdminSeeder
                     .IgnoreQueryFilters()
                     .AsNoTracking()
                     .AnyAsync(
-                        rp => rp.RoleId == role.Id && rp.PermissionId == permission.Id && !rp.IsDeleted,
+                        rp =>
+                            rp.RoleId == role.Id
+                            && rp.PermissionId == permission.Id
+                            && !rp.IsDeleted,
                         ct
                     );
 
@@ -574,12 +623,13 @@ public static class RoleAndAdminSeeder
         CancellationToken ct
     )
     {
-        var tenants = await context.Tenants
-            .IgnoreQueryFilters()
+        var tenants = await context
+            .Tenants.IgnoreQueryFilters()
             .Where(t => !t.IsDeleted && t.IsActive)
             .ToListAsync(ct);
 
-        if (tenants.Count == 0) return;
+        if (tenants.Count == 0)
+            return;
 
         var addedCount = 0;
         foreach (var tenant in tenants)
@@ -588,19 +638,23 @@ public static class RoleAndAdminSeeder
             var primaryDomain = $"{sub}.admin.scripe.org";
 
             // Remove any other auto-generated or stray domains for this tenant
-            var extraneousDomains = await context.TenantDomains
-                .IgnoreQueryFilters()
+            var extraneousDomains = await context
+                .TenantDomains.IgnoreQueryFilters()
                 .Where(td => td.TenantId == tenant.Id && td.Domain != primaryDomain)
                 .ToListAsync(ct);
 
             if (extraneousDomains.Count > 0)
             {
                 context.TenantDomains.RemoveRange(extraneousDomains);
-                logger.LogInformation("Cleaned {Count} non-standard domain(s) for tenant {Code}", extraneousDomains.Count, tenant.Code);
+                logger.LogInformation(
+                    "Cleaned {Count} non-standard domain(s) for tenant {Code}",
+                    extraneousDomains.Count,
+                    tenant.Code
+                );
             }
 
-            var existingAutoDomain = await context.TenantDomains
-                .IgnoreQueryFilters()
+            var existingAutoDomain = await context
+                .TenantDomains.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(td => td.Domain == primaryDomain, ct);
 
             if (existingAutoDomain == null)
@@ -614,7 +668,7 @@ public static class RoleAndAdminSeeder
                     IsPrimary = true,
                     IsVerified = true,
                     VerifiedAt = DateTime.UtcNow,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
                 };
                 await context.TenantDomains.AddAsync(autoDomain, ct);
                 addedCount++;
@@ -632,7 +686,10 @@ public static class RoleAndAdminSeeder
         {
             await context.SaveChangesAsync(ct);
             context.ChangeTracker.Clear();
-            logger.LogInformation("Self-healed {Count} missing tenant auto subdomain(s)", addedCount);
+            logger.LogInformation(
+                "Self-healed {Count} missing tenant auto subdomain(s)",
+                addedCount
+            );
         }
     }
 }

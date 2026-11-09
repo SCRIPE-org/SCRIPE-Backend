@@ -91,7 +91,10 @@ public interface IFieldUsageProbe
     /// An ALREADY-RESOLVED and already-authorized definition. This probe performs no authorization
     /// of its own; passing it a field the caller may not read would count rows they may not see.
     /// </param>
-    Task<FieldUsageSnapshot> ProbeCallerScopedAsync(CustomField field, CancellationToken ct = default);
+    Task<FieldUsageSnapshot> ProbeCallerScopedAsync(
+        CustomField field,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Counts across every tenant.
@@ -104,5 +107,8 @@ public interface IFieldUsageProbe
     /// destructive delete the product offers.
     /// </para>
     /// </summary>
-    Task<FieldUsageSnapshot> ProbePlatformWideAsync(CustomField field, CancellationToken ct = default);
+    Task<FieldUsageSnapshot> ProbePlatformWideAsync(
+        CustomField field,
+        CancellationToken ct = default
+    );
 }

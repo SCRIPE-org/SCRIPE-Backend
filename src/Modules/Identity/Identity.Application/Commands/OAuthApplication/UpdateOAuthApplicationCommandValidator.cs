@@ -6,7 +6,8 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// <summary>
 /// Validator for UpdateOAuthApplicationCommand.
 /// </summary>
-public sealed class UpdateOAuthApplicationCommandValidator : AbstractValidator<UpdateOAuthApplicationCommand>
+public sealed class UpdateOAuthApplicationCommandValidator
+    : AbstractValidator<UpdateOAuthApplicationCommand>
 {
     public UpdateOAuthApplicationCommandValidator()
     {
@@ -16,7 +17,9 @@ public sealed class UpdateOAuthApplicationCommandValidator : AbstractValidator<U
         RuleFor(v => v.SamlAcsUrl).MaximumLength(200).When(v => v.SamlAcsUrl != null);
         RuleFor(v => v.SamlSpCertificate).MaximumLength(200).When(v => v.SamlSpCertificate != null);
         RuleFor(v => v.RedirectUrisJson).MaximumLength(200).When(v => v.RedirectUrisJson != null);
-        RuleFor(v => v.PostLogoutRedirectUrisJson).MaximumLength(200).When(v => v.PostLogoutRedirectUrisJson != null);
+        RuleFor(v => v.PostLogoutRedirectUrisJson)
+            .MaximumLength(200)
+            .When(v => v.PostLogoutRedirectUrisJson != null);
         RuleFor(v => v.AllowedScopes).MaximumLength(200).When(v => v.AllowedScopes != null);
         RuleFor(v => v.AllowedGrantTypes).MaximumLength(200).When(v => v.AllowedGrantTypes != null);
         RuleFor(v => v.LogoUri).MaximumLength(200).When(v => v.LogoUri != null);

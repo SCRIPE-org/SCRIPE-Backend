@@ -1,4 +1,5 @@
 using CRM.Application.DTOs.Catalogs;
+
 namespace CRM.Application.Common;
 
 /// <summary>

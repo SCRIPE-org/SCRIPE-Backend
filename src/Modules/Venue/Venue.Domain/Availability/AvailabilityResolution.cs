@@ -19,4 +19,5 @@ public readonly record struct AvailabilityResolution(
     AvailabilitySourceLayer DecidingLayer,
     string? Reason,
     bool HardBlockEncountered,
-    bool HardBlockOverridden);
+    bool HardBlockOverridden
+);

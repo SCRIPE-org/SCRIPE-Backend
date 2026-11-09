@@ -1,19 +1,19 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
-
 /// <summary>
 /// Handler for RevokeAllSessionsCommand
 /// </summary>
-public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllSessionsCommand, Result<int>>
+public sealed class RevokeAllSessionsCommandHandler
+    : IRequestHandler<RevokeAllSessionsCommand, Result<int>>
 {
     private readonly IRefreshTokenRepository _tokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -44,7 +44,9 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
         string? currentTokenHash = null;
         if (!string.IsNullOrEmpty(request.CurrentRefreshToken))
         {
-            var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(request.CurrentRefreshToken));
+            var bytes = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(request.CurrentRefreshToken)
+            );
             currentTokenHash = Convert.ToHexString(bytes).ToLowerInvariant();
         }
 

@@ -29,7 +29,8 @@ public sealed class GetCustomerInvoicesQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _invoices = invoices;
         _scope = scope;
@@ -40,31 +41,43 @@ public sealed class GetCustomerInvoicesQueryHandler
 
     public async Task<Result<PagedResult<CustomerInvoiceListResponse>>> Handle(
         GetCustomerInvoicesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenant = FinanceHandlerSupport.RequireTenantAndPermission(_currentUser, Permission, _l);
         if (!tenant.IsSuccess)
             return tenant.Error;
 
-        var filters = FinanceQuerySupport.ResolveFilters(request.ReservationId, request.PayerPartyId, _ids, _l);
+        var filters = FinanceQuerySupport.ResolveFilters(
+            request.ReservationId,
+            request.PayerPartyId,
+            _ids,
+            _l
+        );
         if (!filters.IsSuccess)
             return filters.Error;
 
         var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(tenant.Value, profileIds, ct);
+        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+            tenant.Value,
+            profileIds,
+            ct
+        );
         var (items, totalCount) = await _invoices.GetPagedAsync(
             request.Page,
             request.PageSize,
             filters.Value.ReservationId,
             filters.Value.PayerPartyId,
             accessibleProfileIds,
-            ct);
+            ct
+        );
 
         return new PagedResult<CustomerInvoiceListResponse>(
             items.Select(invoice => FinanceQueryMapper.ToInvoiceList(invoice, _ids)).ToList(),
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }
 
@@ -89,7 +102,8 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _invoices = invoices;
         _lines = lines;
@@ -99,7 +113,10 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<CustomerInvoiceResponse>> Handle(GetCustomerInvoiceByIdQuery request, CancellationToken ct)
+    public async Task<Result<CustomerInvoiceResponse>> Handle(
+        GetCustomerInvoiceByIdQuery request,
+        CancellationToken ct
+    )
     {
         var tenant = FinanceHandlerSupport.RequireTenantAndPermission(_currentUser, Permission, _l);
         if (!tenant.IsSuccess)
@@ -113,7 +130,11 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
         if (invoice is null || invoice.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l["finance.recordNotFound"]);
 
-        var scopeResult = await _scope.EnsureCanAccessAsync(tenant.Value, invoice.FacilityResourceProfileId, ct);
+        var scopeResult = await _scope.EnsureCanAccessAsync(
+            tenant.Value,
+            invoice.FacilityResourceProfileId,
+            ct
+        );
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
@@ -141,7 +162,8 @@ public sealed class GetRecordedPaymentsQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _payments = payments;
         _scope = scope;
@@ -152,31 +174,43 @@ public sealed class GetRecordedPaymentsQueryHandler
 
     public async Task<Result<PagedResult<RecordedPaymentResponse>>> Handle(
         GetRecordedPaymentsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenant = FinanceHandlerSupport.RequireTenantAndPermission(_currentUser, Permission, _l);
         if (!tenant.IsSuccess)
             return tenant.Error;
 
-        var filters = FinanceQuerySupport.ResolveFilters(request.ReservationId, request.PayerPartyId, _ids, _l);
+        var filters = FinanceQuerySupport.ResolveFilters(
+            request.ReservationId,
+            request.PayerPartyId,
+            _ids,
+            _l
+        );
         if (!filters.IsSuccess)
             return filters.Error;
 
         var profileIds = await _payments.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(tenant.Value, profileIds, ct);
+        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+            tenant.Value,
+            profileIds,
+            ct
+        );
         var (items, totalCount) = await _payments.GetPagedAsync(
             request.Page,
             request.PageSize,
             filters.Value.ReservationId,
             filters.Value.PayerPartyId,
             accessibleProfileIds,
-            ct);
+            ct
+        );
 
         return new PagedResult<RecordedPaymentResponse>(
             items.Select(payment => FinanceResponseMapper.ToPayment(payment, _ids)).ToList(),
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }
 
@@ -199,7 +233,8 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _payments = payments;
         _scope = scope;
@@ -208,7 +243,10 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<RecordedPaymentResponse>> Handle(GetRecordedPaymentByIdQuery request, CancellationToken ct)
+    public async Task<Result<RecordedPaymentResponse>> Handle(
+        GetRecordedPaymentByIdQuery request,
+        CancellationToken ct
+    )
     {
         var tenant = FinanceHandlerSupport.RequireTenantAndPermission(_currentUser, Permission, _l);
         if (!tenant.IsSuccess)
@@ -222,7 +260,11 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         if (payment is null || payment.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l["finance.recordNotFound"]);
 
-        var scopeResult = await _scope.EnsureCanAccessAsync(tenant.Value, payment.FacilityResourceProfileId, ct);
+        var scopeResult = await _scope.EnsureCanAccessAsync(
+            tenant.Value,
+            payment.FacilityResourceProfileId,
+            ct
+        );
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
@@ -242,14 +284,21 @@ public sealed class GetRecordedPaymentTimelineQueryHandler(
     FinanceOperationalScopeGuard scope,
     ICurrentUser currentUser,
     IIdEncryptionService ids,
-    ILocalizer localizer)
-    : IRequestHandler<GetRecordedPaymentTimelineQuery, Result<RecordedPaymentTimelineResponse>>
+    ILocalizer localizer
+) : IRequestHandler<GetRecordedPaymentTimelineQuery, Result<RecordedPaymentTimelineResponse>>
 {
     private const string Permission = "finance.payments.view";
 
-    public async Task<Result<RecordedPaymentTimelineResponse>> Handle(GetRecordedPaymentTimelineQuery request, CancellationToken ct)
+    public async Task<Result<RecordedPaymentTimelineResponse>> Handle(
+        GetRecordedPaymentTimelineQuery request,
+        CancellationToken ct
+    )
     {
-        var tenant = FinanceHandlerSupport.RequireTenantAndPermission(currentUser, Permission, localizer);
+        var tenant = FinanceHandlerSupport.RequireTenantAndPermission(
+            currentUser,
+            Permission,
+            localizer
+        );
         if (!tenant.IsSuccess)
             return tenant.Error;
         var id = FinanceHandlerSupport.ResolveRequiredId(request.Id, ids, localizer);
@@ -259,7 +308,11 @@ public sealed class GetRecordedPaymentTimelineQueryHandler(
         var payment = await payments.GetByIdAsync(id.Value, ct);
         if (payment is null || payment.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, localizer["finance.recordNotFound"]);
-        var scopeResult = await scope.EnsureCanAccessAsync(tenant.Value, payment.FacilityResourceProfileId, ct);
+        var scopeResult = await scope.EnsureCanAccessAsync(
+            tenant.Value,
+            payment.FacilityResourceProfileId,
+            ct
+        );
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
@@ -270,7 +323,8 @@ public sealed class GetRecordedPaymentTimelineQueryHandler(
             FinanceResponseMapper.ToPayment(payment, ids),
             allocationRows.Select(item => FinanceResponseMapper.ToAllocation(item, ids)).ToArray(),
             receiptRows.Select(item => FinanceResponseMapper.ToReceipt(item, ids)).ToArray(),
-            refundRows.Select(item => FinanceResponseMapper.ToRefund(item, ids)).ToArray());
+            refundRows.Select(item => FinanceResponseMapper.ToRefund(item, ids)).ToArray()
+        );
     }
 }
 
@@ -280,7 +334,8 @@ internal static class FinanceQuerySupport
         string? encryptedReservationId,
         string? encryptedPayerPartyId,
         IIdEncryptionService ids,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         var reservation = ResolveOptionalId(encryptedReservationId, ids, l);
         if (!reservation.IsSuccess)
@@ -292,7 +347,11 @@ internal static class FinanceQuerySupport
         return new FinanceListFilters(reservation.Value, payer.Value);
     }
 
-    private static Result<Guid?> ResolveOptionalId(string? encryptedId, IIdEncryptionService ids, ILocalizer l)
+    private static Result<Guid?> ResolveOptionalId(
+        string? encryptedId,
+        IIdEncryptionService ids,
+        ILocalizer l
+    )
     {
         if (string.IsNullOrWhiteSpace(encryptedId))
             return (Guid?)null;
@@ -308,60 +367,71 @@ internal static class FinanceQuerySupport
 
 internal static class FinanceQueryMapper
 {
-    public static CustomerInvoiceListResponse ToInvoiceList(CustomerInvoice invoice, IIdEncryptionService ids) => new(
-        ids.Encrypt(invoice.Id),
-        invoice.InvoiceNumber,
-        invoice.Status,
-        ids.Encrypt(invoice.PayerPartyId),
-        FinanceResponseMapper.EncryptOptional(invoice.ReservationId, ids),
-        FinanceResponseMapper.EncryptOptional(invoice.SchedulableResourceId, ids),
-        invoice.CurrencyCode,
-        invoice.TotalAmount,
-        invoice.AdjustmentAmount,
-        invoice.EffectiveTotalAmount,
-        invoice.PaidAmount,
-        invoice.OutstandingAmount,
-        invoice.CreditAmount,
-        invoice.IssuedAtUtc,
-        invoice.DueAtUtc);
+    public static CustomerInvoiceListResponse ToInvoiceList(
+        CustomerInvoice invoice,
+        IIdEncryptionService ids
+    ) =>
+        new(
+            ids.Encrypt(invoice.Id),
+            invoice.InvoiceNumber,
+            invoice.Status,
+            ids.Encrypt(invoice.PayerPartyId),
+            FinanceResponseMapper.EncryptOptional(invoice.ReservationId, ids),
+            FinanceResponseMapper.EncryptOptional(invoice.SchedulableResourceId, ids),
+            invoice.CurrencyCode,
+            invoice.TotalAmount,
+            invoice.AdjustmentAmount,
+            invoice.EffectiveTotalAmount,
+            invoice.PaidAmount,
+            invoice.OutstandingAmount,
+            invoice.CreditAmount,
+            invoice.IssuedAtUtc,
+            invoice.DueAtUtc
+        );
 
     public static CustomerInvoiceResponse ToInvoice(
         CustomerInvoice invoice,
         IReadOnlyList<CustomerInvoiceLine> lines,
-        IIdEncryptionService ids) => new(
-        ids.Encrypt(invoice.Id),
-        invoice.InvoiceNumber,
-        invoice.Status,
-        ids.Encrypt(invoice.CustomerPartyId),
-        ids.Encrypt(invoice.PayerPartyId),
-        FinanceResponseMapper.EncryptOptional(invoice.ReservationId, ids),
-        FinanceResponseMapper.EncryptOptional(invoice.PriceSnapshotId, ids),
-        FinanceResponseMapper.EncryptOptional(invoice.SchedulableResourceId, ids),
-        FinanceResponseMapper.EncryptOptional(invoice.FacilityResourceProfileId, ids),
-        invoice.CurrencyCode,
-        invoice.SubtotalAmount,
-        invoice.DiscountAmount,
-        invoice.TaxAmount,
-        invoice.TotalAmount,
-        invoice.AdjustmentAmount,
-        invoice.EffectiveTotalAmount,
-        invoice.PaidAmount,
-        invoice.OutstandingAmount,
-        invoice.CreditAmount,
-        invoice.IssuedAtUtc,
-        invoice.DueAtUtc,
-        invoice.Source,
-        invoice.SourceReference,
-        lines.Select(line => new CustomerInvoiceLineResponse(
-            ids.Encrypt(line.Id),
-            ids.Encrypt(line.InvoiceId),
-            line.Description,
-            line.LineType,
-            line.Quantity,
-            line.UnitAmount,
-            line.DiscountAmount,
-            line.TaxAmount,
-            line.TotalAmount,
-            line.SortOrder,
-            FinanceResponseMapper.EncryptOptional(line.PriceSnapshotLineId, ids))).ToList());
+        IIdEncryptionService ids
+    ) =>
+        new(
+            ids.Encrypt(invoice.Id),
+            invoice.InvoiceNumber,
+            invoice.Status,
+            ids.Encrypt(invoice.CustomerPartyId),
+            ids.Encrypt(invoice.PayerPartyId),
+            FinanceResponseMapper.EncryptOptional(invoice.ReservationId, ids),
+            FinanceResponseMapper.EncryptOptional(invoice.PriceSnapshotId, ids),
+            FinanceResponseMapper.EncryptOptional(invoice.SchedulableResourceId, ids),
+            FinanceResponseMapper.EncryptOptional(invoice.FacilityResourceProfileId, ids),
+            invoice.CurrencyCode,
+            invoice.SubtotalAmount,
+            invoice.DiscountAmount,
+            invoice.TaxAmount,
+            invoice.TotalAmount,
+            invoice.AdjustmentAmount,
+            invoice.EffectiveTotalAmount,
+            invoice.PaidAmount,
+            invoice.OutstandingAmount,
+            invoice.CreditAmount,
+            invoice.IssuedAtUtc,
+            invoice.DueAtUtc,
+            invoice.Source,
+            invoice.SourceReference,
+            lines
+                .Select(line => new CustomerInvoiceLineResponse(
+                    ids.Encrypt(line.Id),
+                    ids.Encrypt(line.InvoiceId),
+                    line.Description,
+                    line.LineType,
+                    line.Quantity,
+                    line.UnitAmount,
+                    line.DiscountAmount,
+                    line.TaxAmount,
+                    line.TotalAmount,
+                    line.SortOrder,
+                    FinanceResponseMapper.EncryptOptional(line.PriceSnapshotLineId, ids)
+                ))
+                .ToList()
+        );
 }

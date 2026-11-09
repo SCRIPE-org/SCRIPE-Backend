@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Validator for AssignPermissionsToRoleCommand.
 /// </summary>
-public sealed class AssignPermissionsToRoleCommandValidator : AbstractValidator<AssignPermissionsToRoleCommand>
+public sealed class AssignPermissionsToRoleCommandValidator
+    : AbstractValidator<AssignPermissionsToRoleCommand>
 {
     public AssignPermissionsToRoleCommandValidator()
     {

@@ -33,13 +33,18 @@ public sealed partial class CreateHoldCommandHandler
         Reservation reservation,
         CapacityAllocationOutcome outcome,
         string idempotencyKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var fromStatus = reservation.Status;
         var transitionCode = fromStatus == ReservationStatus.Requested ? "T03" : "T04";
 
         var transitioned = await _reservationRepository.TryTransitionStatusAsync(
-            reservation.Id, fromStatus, ReservationStatus.Held, ct);
+            reservation.Id,
+            fromStatus,
+            ReservationStatus.Held,
+            ct
+        );
 
         if (transitioned == 0)
         {
@@ -50,9 +55,10 @@ public sealed partial class CreateHoldCommandHandler
 
         reservation.TransitionTo(ReservationStatus.Held);
 
-        BookingRequest? bookingRequest = fromStatus == ReservationStatus.Requested
-            ? await _bookingRequestRepository.GetByReservationIdAsync(reservation.Id, ct)
-            : null;
+        BookingRequest? bookingRequest =
+            fromStatus == ReservationStatus.Requested
+                ? await _bookingRequestRepository.GetByReservationIdAsync(reservation.Id, ct)
+                : null;
 
         var expiresAtUtc = DateTime.UtcNow.Add(HoldDuration);
         var hold = new BookingHold
@@ -69,42 +75,55 @@ public sealed partial class CreateHoldCommandHandler
 
         foreach (var bucketKey in outcome.TouchedBuckets)
         {
-            await _ledgerRepository.AddAsync(new CapacityLedgerEntry
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                ResourceId = bucketKey.ResourceId,
-                ReservationId = reservation.Id,
-                BookingHoldId = hold.Id,
-                BucketStartUtc = bucketKey.BucketStartUtc,
-                DeltaQuantity = reservation.Quantity,
-                Reason = CapacityLedgerEntryReason.HoldCreated,
-            }, ct);
+            await _ledgerRepository.AddAsync(
+                new CapacityLedgerEntry
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ResourceId = bucketKey.ResourceId,
+                    ReservationId = reservation.Id,
+                    BookingHoldId = hold.Id,
+                    BucketStartUtc = bucketKey.BucketStartUtc,
+                    DeltaQuantity = reservation.Quantity,
+                    Reason = CapacityLedgerEntryReason.HoldCreated,
+                },
+                ct
+            );
         }
 
         var correlationId = Guid.NewGuid();
-        await _historyRepository.AddAsync(new BookingStatusHistory
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ReservationId = reservation.Id,
-            FromStatus = fromStatus,
-            ToStatus = ReservationStatus.Held,
-            TransitionCode = transitionCode,
-            ActorId = _currentUser.Id,
-            ActorType = "Staff",
-            CorrelationId = correlationId,
-        }, ct);
+        await _historyRepository.AddAsync(
+            new BookingStatusHistory
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ReservationId = reservation.Id,
+                FromStatus = fromStatus,
+                ToStatus = ReservationStatus.Held,
+                TransitionCode = transitionCode,
+                ActorId = _currentUser.Id,
+                ActorType = "Staff",
+                CorrelationId = correlationId,
+            },
+            ct
+        );
 
         var result = new CreateHoldResult(
             _idEncryption.Encrypt(reservation.Id),
             _idEncryption.Encrypt(hold.Id),
-            expiresAtUtc);
+            expiresAtUtc
+        );
         var successResult = Result.Success(result);
 
         await _idempotencyRepository.AddAsync(
-            BookingIdempotencyRecordMapper.ToRecord(tenantId, OperationName, idempotencyKey, successResult),
-            ct);
+            BookingIdempotencyRecordMapper.ToRecord(
+                tenantId,
+                OperationName,
+                idempotencyKey,
+                successResult
+            ),
+            ct
+        );
 
         // CommitTransactionAsync flushes tracked changes and commits atomically with the CAS bucket updates.
         await _unitOfWork.CommitTransactionAsync(ct);
@@ -120,10 +139,16 @@ public sealed partial class CreateHoldCommandHandler
     /// <param name="result">The failure outcome to record.</param>
     /// <param name="ct">A token to monitor for cancellation requests.</param>
     private async Task PersistIdempotencyOutcomeAsync(
-        Guid tenantId, string key, Result<CreateHoldResult> result, CancellationToken ct)
+        Guid tenantId,
+        string key,
+        Result<CreateHoldResult> result,
+        CancellationToken ct
+    )
     {
         await _idempotencyRepository.AddAsync(
-            BookingIdempotencyRecordMapper.ToRecord(tenantId, OperationName, key, result), ct);
+            BookingIdempotencyRecordMapper.ToRecord(tenantId, OperationName, key, result),
+            ct
+        );
         await _unitOfWork.SaveChangesAsync(ct);
     }
 }

@@ -1,10 +1,10 @@
-
 using AstraFlow.Mediator;
+using AstraFlow.Testing;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Domain.Events;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Tenant;
 using Identity.Domain.Entities;
@@ -29,7 +29,7 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
-    private readonly IPublisher _publisher = Substitute.For<IPublisher>();
+    private readonly FakePublisher _publisher = new();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     [Fact]
@@ -40,14 +40,15 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
         _currentUser.HasPermission("tenants.update").Returns(true);
         _currentUser.CanAccessTenant(tenantId).Returns(false);
 
-        var result = await CreateHandler().Handle(
-            new UpdateTenantPermissionsCommand("tenant-token", []),
-            CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(new UpdateTenantPermissionsCommand("tenant-token", []), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await _tenantRepository.DidNotReceive()
+        await _tenantRepository
+            .DidNotReceive()
             .GetByIdAsync(tenantId, Arg.Any<CancellationToken>());
-        await _tenantPermissionRepository.DidNotReceive()
+        await _tenantPermissionRepository
+            .DidNotReceive()
             .GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>());
     }
 
@@ -60,7 +61,6 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
         var currentAdminId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var getByIdsBatches = new List<IReadOnlyList<Guid>>();
         IReadOnlyList<TenantPermission>? insertedPermissions = null;
-        DomainEventNotification<TenantPermissionsChangedEvent>? publishedNotification = null;
 
         var requestedPermission = new Permission
         {
@@ -80,8 +80,16 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
         _currentUser.Id.Returns(currentAdminId);
         _currentUser.HasPermission("tenants.update").Returns(true);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _tenantRepository.GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = tenantId, Name = "Acme", Code = "ACME" });
+        _tenantRepository
+            .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Acme",
+                    Code = "ACME",
+                }
+            );
         _dataScopeService
             .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
@@ -105,15 +113,12 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
 
                 return Array.Empty<Permission>();
             });
-        _tenantPermissionRepository.GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
+        _tenantPermissionRepository
+            .GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(
                 new List<TenantPermission>
                 {
-                    new()
-                    {
-                        TenantId = tenantId,
-                        PermissionId = removedPermissionId,
-                    },
+                    new() { TenantId = tenantId, PermissionId = removedPermissionId },
                 }
             );
         _rolePermissionRepository
@@ -123,12 +128,11 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(0);
-        _tenantRepository.GetDirectChildIdsAsync(
-                Arg.Any<IEnumerable<Guid>>(),
-                Arg.Any<CancellationToken>()
-            )
+        _tenantRepository
+            .GetDirectChildIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
-        _tenantPermissionRepository.RemoveAllDirectAsync(tenantId, Arg.Any<CancellationToken>())
+        _tenantPermissionRepository
+            .RemoveAllDirectAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(1);
         _tenantPermissionRepository
             .AddRangeAsync(
@@ -146,14 +150,6 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(Task.CompletedTask);
-        _publisher
-            .Publish(
-                Arg.Do<DomainEventNotification<TenantPermissionsChangedEvent>>(notification =>
-                    publishedNotification = notification
-                ),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(Task.CompletedTask);
 
         var handler = CreateHandler();
 
@@ -166,26 +162,30 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        getByIdsBatches.Should()
+        getByIdsBatches
+            .Should()
             .BeEquivalentTo(
-                new[]
-                {
-                    new[] { requestedPermissionId },
-                    new[] { removedPermissionId },
-                }
+                new[] { new[] { requestedPermissionId }, new[] { removedPermissionId } }
             );
         insertedPermissions.Should().ContainSingle();
         insertedPermissions![0].TenantId.Should().Be(tenantId);
         insertedPermissions[0].PermissionId.Should().Be(requestedPermissionId);
-        await _permissionRepository.DidNotReceive()
-            .GetAllAsync(Arg.Any<CancellationToken>());
-        await _tenantPermissionRepository.DidNotReceive()
+        await _permissionRepository.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+        await _tenantPermissionRepository
+            .DidNotReceive()
             .AddAsync(Arg.Any<TenantPermission>(), Arg.Any<CancellationToken>());
         _permissionCache.Received(1).InvalidateAll();
-        publishedNotification.Should().NotBeNull();
-        publishedNotification!.Event.AddedPermissions.Should().BeEquivalentTo(["tenants.update"]);
-        publishedNotification.Event.RemovedPermissions.Should().BeEquivalentTo(["roles.view"]);
-        publishedNotification.Event.ChangedByAdminId.Should().Be(currentAdminId);
+        _publisher.Notifications.ShouldHavePublished<
+            DomainEventNotification<TenantPermissionsChangedEvent>
+        >();
+        var recorded = _publisher.Notifications.SinglePublished<
+            DomainEventNotification<TenantPermissionsChangedEvent>
+        >();
+        var notification =
+            (DomainEventNotification<TenantPermissionsChangedEvent>)recorded.Notification;
+        notification.Event.AddedPermissions.Should().BeEquivalentTo(["tenants.update"]);
+        notification.Event.RemovedPermissions.Should().BeEquivalentTo(["roles.view"]);
+        notification.Event.ChangedByAdminId.Should().Be(currentAdminId);
     }
 
     private UpdateTenantPermissionsCommandHandler CreateHandler()

@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Features.UpdateFeature;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 
@@ -29,9 +29,11 @@ public sealed class UpdateFeatureFieldRestrictionTests
 {
     private readonly IFeatureRepository _repository = Substitute.For<IFeatureRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IRestrictedFieldsResolver _resolver = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _resolver =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateFeatureCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<UpdateFeatureCommand, Result> _behavior;
@@ -47,7 +49,9 @@ public sealed class UpdateFeatureFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
         _localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
-        _localizer.AlreadyExists(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} already exists");
+        _localizer
+            .AlreadyExists(Arg.Any<string>())
+            .Returns(ci => $"{ci.Arg<string>()} already exists");
 
         _idEncryption.TryDecrypt(EncodedFeatureId).Returns(FeatureId);
 
@@ -66,7 +70,12 @@ public sealed class UpdateFeatureFieldRestrictionTests
             .NameExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
-        _handler = new UpdateFeatureCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer);
+        _handler = new UpdateFeatureCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _localizer
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateFeatureCommand, Result>(
             _resolver,
@@ -153,7 +162,11 @@ public sealed class UpdateFeatureFieldRestrictionTests
     {
         _resolver
             .GetRestrictedFieldsAsync("editions", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "DisplayNameEn" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "DisplayNameEn" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         SetRestrictedFields(); // nothing restricted for "features"
 
         var command = BuildCommand("New Display Name");

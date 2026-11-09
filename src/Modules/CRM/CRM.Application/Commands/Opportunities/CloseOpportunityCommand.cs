@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Domain.Enums;
-using Core.Application.Idempotency;
 
 namespace CRM.Application.Commands.Opportunities;
 
@@ -25,8 +25,14 @@ public sealed record CloseOpportunityCommand(
     string? ProvisioningAdminEmail = null,
     string? ProvisioningEditionId = null,
     string? ProvisioningSubscriptionType = null
-) : ICommand<CrmOpportunityDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand{
-    public string IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+)
+    : ICommand<CrmOpportunityDto>,
+        IRequireFeature,
+        IHasRestrictableFields,
+        Core.Application.Idempotency.IIdempotentCommand
+{
+    public string IdempotencyKey { get; init; } =
+        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.opportunities";
 }

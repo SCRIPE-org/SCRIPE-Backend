@@ -1,10 +1,10 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
-using Venue.Application.DTOs;
 using Venue.Application.Authorization;
+using Venue.Application.DTOs;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
@@ -29,7 +29,8 @@ public sealed class GetAvailabilityCalendarByIdQueryHandler
         IMapper mapper,
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -41,14 +42,16 @@ public sealed class GetAvailabilityCalendarByIdQueryHandler
 
     public async Task<Result<AvailabilityCalendarResponse>> Handle(
         GetAvailabilityCalendarByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("availabilityCalendar") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("availabilityCalendar") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -60,7 +63,11 @@ public sealed class GetAvailabilityCalendarByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
         }
         var resource = await _resources.GetByIdAsync(entity.ResourceId, ct);
-        if (resource is null || resource.IsDeleted || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+        if (
+            resource is null
+            || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess
+        )
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
 
         return _mapper.Map<AvailabilityCalendarResponse>(entity);

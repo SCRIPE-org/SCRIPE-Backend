@@ -1,10 +1,10 @@
 using System.Security;
 using System.Security.Cryptography;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
-using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -151,9 +151,11 @@ public sealed class DownloadService : IDownloadService
         // ASP.NET Core's leading-slash-stripping route binding. It is fully re-rooted
         // against our own base directory below and can never resolve outside it — see
         // ResolveWithinBaseDir.
-        if (filePath.Contains(':')
+        if (
+            filePath.Contains(':')
             || filePath.StartsWith('\\')
-            || filePath.StartsWith("//", StringComparison.Ordinal))
+            || filePath.StartsWith("//", StringComparison.Ordinal)
+        )
         {
             throw new SecurityException($"Rejected rooted or drive-qualified path: '{filePath}'.");
         }
@@ -161,7 +163,8 @@ public sealed class DownloadService : IDownloadService
         // Every path this method returns must stay inside the content root — both
         // resolution strategies below only ever combine into subdirectories of it.
         var baseDir = Path.GetFullPath(
-            Path.TrimEndingDirectorySeparator(_environment.ContentRootPath) + Path.DirectorySeparatorChar
+            Path.TrimEndingDirectorySeparator(_environment.ContentRootPath)
+                + Path.DirectorySeparatorChar
         );
 
         // IFileService.GetAbsolutePath already owns the one correct, proven mapping from a
@@ -181,7 +184,11 @@ public sealed class DownloadService : IDownloadService
         // below still runs against the untouched original) so both entry points resolve
         // identically instead of only the session-flow's shape matching.
         var schemeLookupPath = filePath.StartsWith('/') ? filePath : "/" + filePath;
-        var schemeCandidate = ResolveWithinBaseDir(_fileService.GetAbsolutePath(schemeLookupPath), baseDir, filePath);
+        var schemeCandidate = ResolveWithinBaseDir(
+            _fileService.GetAbsolutePath(schemeLookupPath),
+            baseDir,
+            filePath
+        );
         if (File.Exists(schemeCandidate))
         {
             return schemeCandidate;
@@ -195,9 +202,14 @@ public sealed class DownloadService : IDownloadService
         // RequestPath matches that shape, so GetAbsolutePath above resolves it to a path that
         // doesn't exist. Fall back to resolving the same request directly against the web
         // root before reporting the file as missing.
-        var webRoot = _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
+        var webRoot =
+            _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
         var webRootRelative = filePath.Replace('\\', '/').TrimStart('/');
-        var webRootCandidate = ResolveWithinBaseDir(Path.Combine(webRoot, webRootRelative), baseDir, filePath);
+        var webRootCandidate = ResolveWithinBaseDir(
+            Path.Combine(webRoot, webRootRelative),
+            baseDir,
+            filePath
+        );
 
         return File.Exists(webRootCandidate) ? webRootCandidate : schemeCandidate;
     }
@@ -210,7 +222,11 @@ public sealed class DownloadService : IDownloadService
     /// unresolved traversal sequence would otherwise survive all the way to
     /// <see cref="File.Exists(string?)"/> / the returned <see cref="FileStream"/> untouched.
     /// </summary>
-    private static string ResolveWithinBaseDir(string candidatePath, string baseDir, string originalFilePath)
+    private static string ResolveWithinBaseDir(
+        string candidatePath,
+        string baseDir,
+        string originalFilePath
+    )
     {
         var fullPath = Path.GetFullPath(candidatePath);
         var baseDirWithoutSeparator = baseDir[..^1];

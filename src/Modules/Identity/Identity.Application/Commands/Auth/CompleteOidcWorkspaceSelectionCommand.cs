@@ -1,12 +1,12 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -91,11 +91,13 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
                 targetTenantId = _idEncryption.TryDecrypt(request.TenantId);
             }
 
-            var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(loginData.Email, ct);
+            var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(
+                loginData.Email,
+                ct
+            );
             var adminPartial = allMatchingAdmins.FirstOrDefault(a =>
-                a.IsActive &&
-                a.IsAccountActivated &&
-                a.TenantId == targetTenantId);
+                a.IsActive && a.IsAccountActivated && a.TenantId == targetTenantId
+            );
 
             if (adminPartial == null)
             {
@@ -105,10 +107,7 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
             }
 
             // Load roles & permissions using GetWithRolesAsync
-            var admin = await _adminRepository.GetWithRolesAsync(
-                adminPartial.Id,
-                ct
-            );
+            var admin = await _adminRepository.GetWithRolesAsync(adminPartial.Id, ct);
 
             if (admin == null)
             {
@@ -126,7 +125,10 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
 
             // Link external login for this specific admin if it doesn't exist
             var existsAlready = await _externalLoginRepository.GetByAdminAndProviderAsync(
-                admin.Id, loginData.ProviderName, ct);
+                admin.Id,
+                loginData.ProviderName,
+                ct
+            );
             if (existsAlready is null)
             {
                 var displayName = $"{admin.FirstName} {admin.LastName}".Trim();
@@ -135,15 +137,18 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
                     displayName = admin.Username;
                 }
 
-                await _externalLoginRepository.AddAsync(new ExternalLogin
-                {
-                    AdminId = admin.Id,
-                    ProviderName = loginData.ProviderName,
-                    ProviderKey = loginData.ProviderKey,
-                    Email = loginData.Email,
-                    DisplayName = displayName,
-                    LinkedAt = DateTime.UtcNow
-                }, ct);
+                await _externalLoginRepository.AddAsync(
+                    new ExternalLogin
+                    {
+                        AdminId = admin.Id,
+                        ProviderName = loginData.ProviderName,
+                        ProviderKey = loginData.ProviderKey,
+                        Email = loginData.Email,
+                        DisplayName = displayName,
+                        LinkedAt = DateTime.UtcNow,
+                    },
+                    ct
+                );
                 await _unitOfWork.SaveChangesAsync(ct);
             }
 
@@ -192,7 +197,9 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
             if (admin.TenantId.HasValue)
             {
                 var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                    admin.TenantId.Value, ct);
+                    admin.TenantId.Value,
+                    ct
+                );
                 if (subInfo != null)
                 {
                     subscriptionStatus = subInfo.Status;

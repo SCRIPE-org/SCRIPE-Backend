@@ -142,7 +142,6 @@ public sealed record WorkspaceStub(
     string LockReason = "None"
 );
 
-
 /// <summary>
 /// Light override info attached to each menu item (admin view only).
 /// Contains just enough data for the customize dialog and remove-override button.

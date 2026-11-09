@@ -1,9 +1,9 @@
-using CRM.Application.Abstractions;
 using System.Reflection;
 using AstraFlow.Mapper;
-using Microsoft.Extensions.DependencyInjection;
 using Core.Application.Abstractions;
+using CRM.Application.Abstractions;
 using CRM.Application.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CRM.Application;
 
@@ -15,8 +15,7 @@ public static class DependencyInjection
     /// <summary>
     /// Add CRM Application services.
     /// </summary>
-    public static IServiceCollection AddCRMApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddCRMApplication(this IServiceCollection services)
     {
         // Entity-Type Registry (cross-module catalog & non-oracle existence checker)
         services.AddSingleton<IEntityTypeCatalog, CrmEntityTypeCatalog>();

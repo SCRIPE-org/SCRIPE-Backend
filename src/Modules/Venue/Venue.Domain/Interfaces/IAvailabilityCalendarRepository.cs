@@ -17,14 +17,25 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
     /// two overlapping Active calendars would make layer 1 of the precedence chain ill-defined.
     /// </summary>
     Task<bool> HasOverlappingActiveCalendarAsync(
-        Guid resourceId, DateTime effectiveFrom, DateTime? effectiveTo, CancellationToken ct = default);
+        Guid resourceId,
+        DateTime effectiveFrom,
+        DateTime? effectiveTo,
+        CancellationToken ct = default
+    );
 
     Task<bool> HasOverlappingActiveCalendarAsync(
-        Guid resourceId, DateTime effectiveFrom, DateTime? effectiveTo, Guid excludeCalendarId,
-        CancellationToken ct = default);
+        Guid resourceId,
+        DateTime effectiveFrom,
+        DateTime? effectiveTo,
+        Guid excludeCalendarId,
+        CancellationToken ct = default
+    );
 
     Task<bool> HasAnyUsableActiveCalendarAsync(
-        Guid resourceId, DateTime instantUtc, CancellationToken ct = default);
+        Guid resourceId,
+        DateTime instantUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// The Active calendar governing <paramref name="resourceId"/> at <paramref name="instantUtc"/>
@@ -34,7 +45,11 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
     /// <c>IAvailabilityProjectionResolver</c> (Slice B) to find the base calendar for a booking
     /// request's start instant.
     /// </summary>
-    Task<Entity?> GetActiveForResourceAsync(Guid resourceId, DateTime instantUtc, CancellationToken ct = default);
+    Task<Entity?> GetActiveForResourceAsync(
+        Guid resourceId,
+        DateTime instantUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// A single calendar by id with its <see cref="AvailabilityWindow"/> children eagerly loaded —
@@ -55,10 +70,16 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
 
     /// <summary>Paged availabilityCalendars, optionally scoped to one resource (the natural filter — a calendar always governs exactly one resource).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? resourceId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
+        int page,
+        int pageSize,
+        Guid? resourceId = null,
+        IReadOnlyCollection<Guid>? allowedResourceIds = null,
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<Entity>> GetActiveForResourcesAsync(
-        IReadOnlyCollection<Guid> resourceIds, DateTime instantUtc, CancellationToken ct = default);
+        IReadOnlyCollection<Guid> resourceIds,
+        DateTime instantUtc,
+        CancellationToken ct = default
+    );
 }
-
-

@@ -71,7 +71,8 @@ public sealed class ReferenceTargetPinTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IEntityTypeRegistry _entityTypes = new EntityTypeRegistry();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntityReadAuthorizer _readAuthorizer = Substitute.For<IEntityReadAuthorizer>();
+    private readonly IEntityReadAuthorizer _readAuthorizer =
+        Substitute.For<IEntityReadAuthorizer>();
 
     /// <summary>
     /// Never configured, and never reached by anything in this file: the pin is a definition-time and
@@ -80,35 +81,53 @@ public sealed class ReferenceTargetPinTests
     /// honest stand-in rather than a shortcut — if a test below ever started depending on it, that
     /// would mean the pin had grown a database read, which is itself worth noticing.
     /// </summary>
-    private readonly IMediaFileOwnershipReader _mediaFiles = Substitute.For<IMediaFileOwnershipReader>();
+    private readonly IMediaFileOwnershipReader _mediaFiles =
+        Substitute.For<IMediaFileOwnershipReader>();
 
     public ReferenceTargetPinTests()
     {
         _entityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
         _entityTypes.Register(UserKey, "Identity", "User", "المستخدم", "users");
         _entityTypes.Register(ThemeKey, "Identity", "Theme", "السمة", "themes");
-        _entityTypes.Register(FacilityKey, "FacilityOperations", "Facility", "المنشأة", "facilities");
+        _entityTypes.Register(
+            FacilityKey,
+            "FacilityOperations",
+            "Facility",
+            "المنشأة",
+            "facilities"
+        );
         // Registered with the same permission resource and hasFrontendScreen: false MediaEntityTypeCatalog
         // uses in production, so the media tests below resolve this key exactly as the real registry
         // does rather than through a convenience registration of their own.
         _entityTypes.Register(
-            MediaFileKey, "Media", "Media File", "ملف الوسائط", "medias", hasFrontendScreen: false);
+            MediaFileKey,
+            "Media",
+            "Media File",
+            "ملف الوسائط",
+            "medias",
+            hasFrontendScreen: false
+        );
 
-        _readAuthorizer.CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _readAuthorizer
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         // Same transparent, reversible stand-in EntityReferenceValueTypeHandlerTests uses: "enc:" makes
         // an accidentally-unencrypted id visible in an assertion instead of the two forms being
         // indistinguishable Guids.
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => "enc:" + c.Arg<Guid>());
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(c =>
-        {
-            var raw = c.Arg<string>();
-            return raw is not null && raw.StartsWith("enc:", StringComparison.Ordinal)
-                && Guid.TryParse(raw[4..], out var id)
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(c =>
+            {
+                var raw = c.Arg<string>();
+                return
+                    raw is not null
+                    && raw.StartsWith("enc:", StringComparison.Ordinal)
+                    && Guid.TryParse(raw[4..], out var id)
                     ? id
                     : (Guid?)null;
-        });
+            });
     }
 
     private EntityReferenceValueTypeHandler EntityReference() =>
@@ -125,7 +144,8 @@ public sealed class ReferenceTargetPinTests
 
     private static CustomField Definition(
         string? pin = null,
-        CustomFieldValueType valueType = CustomFieldValueType.EntityReference) =>
+        CustomFieldValueType valueType = CustomFieldValueType.EntityReference
+    ) =>
         new()
         {
             Key = "line_manager",
@@ -226,7 +246,10 @@ public sealed class ReferenceTargetPinTests
         // nothing: the lookup endpoint then refuses it with its own clear "unknown entity type",
         // whereas a null here would make the client silently render a plain text box as though the
         // field had never been pinned.
-        EntityReference().ResolveTargetEntityTypeKey("retired.type").Should().Be("retired.type");
+        EntityReference()
+            .ResolveTargetEntityTypeKey("retired.type")
+            .Should()
+            .Be("retired.type");
     }
 
     // ── Value time: Validate against the pin ─────────────────────────────────────────────────
@@ -236,12 +259,15 @@ public sealed class ReferenceTargetPinTests
     {
         var id = Guid.NewGuid();
 
-        var result = EntityReference().Validate(
-            new EntityReferenceInput(StaffKey, "enc:" + id), Definition(pin: StaffKey));
+        var result = EntityReference()
+            .Validate(new EntityReferenceInput(StaffKey, "enc:" + id), Definition(pin: StaffKey));
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeOfType<EntityReferenceValue>()
-            .Which.Should().BeEquivalentTo(new EntityReferenceValue(StaffKey, id));
+        result
+            .Value.Should()
+            .BeOfType<EntityReferenceValue>()
+            .Which.Should()
+            .BeEquivalentTo(new EntityReferenceValue(StaffKey, id));
     }
 
     [Fact]
@@ -251,8 +277,11 @@ public sealed class ReferenceTargetPinTests
         // the unpinned test below proves that. It is refused here purely because the DEFINITION says
         // this field holds staff members, which is the whole point of the pin: a tenant-owned policy
         // layered on top of the code-owned allowlist.
-        var result = EntityReference().Validate(
-            new EntityReferenceInput(FacilityKey, "enc:" + Guid.NewGuid()), Definition(pin: StaffKey));
+        var result = EntityReference()
+            .Validate(
+                new EntityReferenceInput(FacilityKey, "enc:" + Guid.NewGuid()),
+                Definition(pin: StaffKey)
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -263,8 +292,11 @@ public sealed class ReferenceTargetPinTests
     {
         // The regression this guards: reading a null pin as "no target configured, therefore nothing is
         // valid" would refuse every write to every reference field created before the column existed.
-        var result = EntityReference().Validate(
-            new EntityReferenceInput(FacilityKey, "enc:" + Guid.NewGuid()), Definition(pin: null));
+        var result = EntityReference()
+            .Validate(
+                new EntityReferenceInput(FacilityKey, "enc:" + Guid.NewGuid()),
+                Definition(pin: null)
+            );
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -275,9 +307,11 @@ public sealed class ReferenceTargetPinTests
         // Matches IEntityTypeRegistry's own ConcurrentDictionary comparer. Both sides are normally
         // canonical already; the leniency exists for a pin written before Normalize did, where the
         // admin genuinely did choose this type and a casing difference is not their error.
-        var result = EntityReference().Validate(
-            new EntityReferenceInput(StaffKey, "enc:" + Guid.NewGuid()),
-            Definition(pin: "HRMS.Staff-Member"));
+        var result = EntityReference()
+            .Validate(
+                new EntityReferenceInput(StaffKey, "enc:" + Guid.NewGuid()),
+                Definition(pin: "HRMS.Staff-Member")
+            );
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -288,8 +322,11 @@ public sealed class ReferenceTargetPinTests
         // Ordering, not an accident: the more specific refusal wins. A submission with both a wrong
         // target type and a junk id must report the target type, because that is the mistake whoever
         // has to fix this made -- reporting "invalid id" would send them looking at the wrong thing.
-        var result = EntityReference().Validate(
-            new EntityReferenceInput(FacilityKey, "not-even-encrypted"), Definition(pin: StaffKey));
+        var result = EntityReference()
+            .Validate(
+                new EntityReferenceInput(FacilityKey, "not-even-encrypted"),
+                Definition(pin: StaffKey)
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -303,9 +340,11 @@ public sealed class ReferenceTargetPinTests
         // the pin agreeing with the submission. Otherwise a stale or hand-written pin would become a
         // way to widen the allowlist from data, which is precisely what keeping the allowlist in code
         // exists to prevent.
-        var result = UserReference().Validate(
-            new EntityReferenceInput(FacilityKey, "enc:" + Guid.NewGuid()),
-            Definition(pin: FacilityKey, valueType: CustomFieldValueType.UserReference));
+        var result = UserReference()
+            .Validate(
+                new EntityReferenceInput(FacilityKey, "enc:" + Guid.NewGuid()),
+                Definition(pin: FacilityKey, valueType: CustomFieldValueType.UserReference)
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -323,8 +362,11 @@ public sealed class ReferenceTargetPinTests
         var id = Guid.NewGuid();
         var row = new CustomFieldValue();
 
-        var validated = EntityReference().Validate(
-            new EntityReferenceInput("HRMS.Staff-Member", "enc:" + id), Definition(pin: StaffKey));
+        var validated = EntityReference()
+            .Validate(
+                new EntityReferenceInput("HRMS.Staff-Member", "enc:" + id),
+                Definition(pin: StaffKey)
+            );
         EntityReference().Write(validated.Value, row.ToWriter());
 
         row.ValueTargetEntityTypeKey.Should().Be(StaffKey);
@@ -353,8 +395,11 @@ public sealed class ReferenceTargetPinTests
 
         var projection = EntityReference().Project(storedRow.ToReader());
 
-        projection.Should().BeOfType<EntityReferenceProjection>()
-            .Which.EntityTypeKey.Should().Be(StaffKey);
+        projection
+            .Should()
+            .BeOfType<EntityReferenceProjection>()
+            .Which.EntityTypeKey.Should()
+            .Be(StaffKey);
     }
 
     // ── Wave 3.4: the media reference types, whose pin is INHERITED rather than chosen ───────
@@ -432,12 +477,16 @@ public sealed class ReferenceTargetPinTests
         // ids. The code-owned allowlist runs BEFORE the pin, so the value is refused anyway. Same
         // ordering Validate_ShouldCheckTheCodeOwnedAllowlistBeforeThePin asserts for UserReference,
         // restated for the two types whose allowlist is what makes media.file a legal target at all.
-        var file = FileReference().Validate(
-            new EntityReferenceInput(StaffKey, "enc:" + Guid.NewGuid()),
-            Definition(pin: StaffKey, valueType: CustomFieldValueType.File));
-        var image = ImageReference().Validate(
-            new EntityReferenceInput(StaffKey, "enc:" + Guid.NewGuid()),
-            Definition(pin: StaffKey, valueType: CustomFieldValueType.Image));
+        var file = FileReference()
+            .Validate(
+                new EntityReferenceInput(StaffKey, "enc:" + Guid.NewGuid()),
+                Definition(pin: StaffKey, valueType: CustomFieldValueType.File)
+            );
+        var image = ImageReference()
+            .Validate(
+                new EntityReferenceInput(StaffKey, "enc:" + Guid.NewGuid()),
+                Definition(pin: StaffKey, valueType: CustomFieldValueType.Image)
+            );
 
         file.IsFailure.Should().BeTrue();
         file.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -454,19 +503,28 @@ public sealed class ReferenceTargetPinTests
         // question, it needs a database read, and it is not this file's -- see the class doc comment.
         var id = Guid.NewGuid();
 
-        var file = FileReference().Validate(
-            new EntityReferenceInput(MediaFileKey, "enc:" + id),
-            Definition(pin: MediaFileKey, valueType: CustomFieldValueType.File));
-        var image = ImageReference().Validate(
-            new EntityReferenceInput(MediaFileKey, "enc:" + id),
-            Definition(pin: MediaFileKey, valueType: CustomFieldValueType.Image));
+        var file = FileReference()
+            .Validate(
+                new EntityReferenceInput(MediaFileKey, "enc:" + id),
+                Definition(pin: MediaFileKey, valueType: CustomFieldValueType.File)
+            );
+        var image = ImageReference()
+            .Validate(
+                new EntityReferenceInput(MediaFileKey, "enc:" + id),
+                Definition(pin: MediaFileKey, valueType: CustomFieldValueType.Image)
+            );
 
         file.IsSuccess.Should().BeTrue();
-        file.Value.Should().BeOfType<EntityReferenceValue>()
-            .Which.Should().BeEquivalentTo(new EntityReferenceValue(MediaFileKey, id));
+        file.Value.Should()
+            .BeOfType<EntityReferenceValue>()
+            .Which.Should()
+            .BeEquivalentTo(new EntityReferenceValue(MediaFileKey, id));
         image.IsSuccess.Should().BeTrue();
-        image.Value.Should().BeOfType<EntityReferenceValue>()
-            .Which.Should().BeEquivalentTo(new EntityReferenceValue(MediaFileKey, id));
+        image
+            .Value.Should()
+            .BeOfType<EntityReferenceValue>()
+            .Which.Should()
+            .BeEquivalentTo(new EntityReferenceValue(MediaFileKey, id));
     }
 
     // ── The shared ownership helper ──────────────────────────────────────────────────────────
@@ -477,11 +535,9 @@ public sealed class ReferenceTargetPinTests
         // A Text field with a target entity type is meaningless configuration, and accepting it would
         // be worse than meaningless: nothing on the value path would ever read or enforce it, so an
         // admin would believe a constraint existed where none did.
-        var registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new NumberValueTypeHandler(_l),
-            EntityReference(),
-        });
+        var registry = new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[] { new NumberValueTypeHandler(_l), EntityReference() }
+        );
 
         var result = registry.NormalizeTargetEntityType(CustomFieldValueType.Number, StaffKey, _l);
 
@@ -493,7 +549,9 @@ public sealed class ReferenceTargetPinTests
     public void Ownership_ShouldAcceptAnAbsentTargetKeyOnAValueTypeThatTargetsNothing()
     {
         // Otherwise every Text/Number/Boolean field ever created would fail its next save.
-        var registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[] { new NumberValueTypeHandler(_l) });
+        var registry = new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[] { new NumberValueTypeHandler(_l) }
+        );
 
         var result = registry.NormalizeTargetEntityType(CustomFieldValueType.Number, null, _l);
 
@@ -511,9 +569,14 @@ public sealed class ReferenceTargetPinTests
         var empty = new ValueTypeHandlerRegistry(Array.Empty<IValueTypeHandler>());
 
         empty.OwnsTargetEntityType(CustomFieldValueType.EntityReference).Should().BeFalse();
-        empty.ResolveTargetEntityType(CustomFieldValueType.EntityReference, StaffKey).Should().BeNull();
-        empty.NormalizeTargetEntityType(CustomFieldValueType.EntityReference, StaffKey, _l)
-            .IsFailure.Should().BeTrue();
+        empty
+            .ResolveTargetEntityType(CustomFieldValueType.EntityReference, StaffKey)
+            .Should()
+            .BeNull();
+        empty
+            .NormalizeTargetEntityType(CustomFieldValueType.EntityReference, StaffKey, _l)
+            .IsFailure.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -524,15 +587,19 @@ public sealed class ReferenceTargetPinTests
         // key on a third targeted type the day one ships, before its own handler ever ran. This fake is
         // neither reference class and is not either reference enum member, and it must still be
         // recognised purely for declaring the interface.
-        var registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new FakeTargetedHandler(CustomFieldValueType.Text),
-        });
+        var registry = new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[] { new FakeTargetedHandler(CustomFieldValueType.Text) }
+        );
 
         registry.OwnsTargetEntityType(CustomFieldValueType.Text).Should().BeTrue();
-        registry.ResolveTargetEntityType(CustomFieldValueType.Text, null).Should().Be("fake.target");
-        registry.NormalizeTargetEntityType(CustomFieldValueType.Text, "anything", _l)
-            .Value.Should().Be("fake.target");
+        registry
+            .ResolveTargetEntityType(CustomFieldValueType.Text, null)
+            .Should()
+            .Be("fake.target");
+        registry
+            .NormalizeTargetEntityType(CustomFieldValueType.Text, "anything", _l)
+            .Value.Should()
+            .Be("fake.target");
     }
 
     /// <summary>
@@ -546,12 +613,14 @@ public sealed class ReferenceTargetPinTests
 
         public CustomFieldValueType Type { get; }
 
-        public ValueTypeDescriptor Descriptor => new(
-            LabelKey: "customField.valueTypes.fake",
-            BadgeVariant: "default",
-            HasPlaceholder: true,
-            HasOptions: false,
-            FieldConfigType: "server-select");
+        public ValueTypeDescriptor Descriptor =>
+            new(
+                LabelKey: "customField.valueTypes.fake",
+                BadgeVariant: "default",
+                HasPlaceholder: true,
+                HasOptions: false,
+                FieldConfigType: "server-select"
+            );
 
         public (object?, bool) Parse(object? raw) => (raw, true);
 
@@ -566,6 +635,7 @@ public sealed class ReferenceTargetPinTests
         public Result<string?> NormalizeTargetEntityTypeKey(string? submittedTargetEntityTypeKey) =>
             Result.Success<string?>("fake.target");
 
-        public string? ResolveTargetEntityTypeKey(string? configuredTargetEntityTypeKey) => "fake.target";
+        public string? ResolveTargetEntityTypeKey(string? configuredTargetEntityTypeKey) =>
+            "fake.target";
     }
 }

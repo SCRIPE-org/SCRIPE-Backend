@@ -13,11 +13,16 @@ namespace PartyKernel.Infrastructure.Persistence;
 public sealed class PartyTenantUsageStore(
     PartyKernelDbContext db,
     ICurrentUser currentUser,
-    IPartyKernelUnitOfWork unitOfWork) : IPartyTenantUsageStore
+    IPartyKernelUnitOfWork unitOfWork
+) : IPartyTenantUsageStore
 {
     private PartyTenantUsage? _trackedUsage;
 
-    public async Task<bool> TryReserveAsync(Guid tenantId, int maximum, CancellationToken ct = default)
+    public async Task<bool> TryReserveAsync(
+        Guid tenantId,
+        int maximum,
+        CancellationToken ct = default
+    )
     {
         var usage = await GetOrInitializeAsync(tenantId, ct);
         return usage.TryReserve(maximum);
@@ -33,14 +38,18 @@ public sealed class PartyTenantUsageStore(
     {
         if (tenantId == Guid.Empty || currentUser.TenantId != tenantId)
         {
-            throw new InvalidOperationException("Party usage can only be accessed for the current tenant.");
+            throw new InvalidOperationException(
+                "Party usage can only be accessed for the current tenant."
+            );
         }
 
         if (_trackedUsage is not null)
         {
             if (_trackedUsage.TenantId != tenantId)
             {
-                throw new InvalidOperationException("A Party usage store scope cannot change tenants.");
+                throw new InvalidOperationException(
+                    "A Party usage store scope cannot change tenants."
+                );
             }
 
             return _trackedUsage;
@@ -53,8 +62,10 @@ public sealed class PartyTenantUsageStore(
             return _trackedUsage = usage;
         }
 
-        var activePartyCount = await db.Parties
-            .CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+        var activePartyCount = await db.Parties.CountAsync(
+            x => x.TenantId == tenantId && !x.IsDeleted,
+            ct
+        );
         var initial = PartyTenantUsage.Initialize(tenantId, activePartyCount);
         await usageSet.AddAsync(initial, ct);
 

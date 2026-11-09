@@ -1,10 +1,10 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Scriban;
 using Scriban.Runtime;
-using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 

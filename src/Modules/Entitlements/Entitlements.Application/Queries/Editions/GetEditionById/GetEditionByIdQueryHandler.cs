@@ -1,10 +1,10 @@
-﻿using Entitlements.Application.Queries.Editions.GetEditionById;
-using AstraFlow.Mapper;
+﻿using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Editions.GetEditionById;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Editions.GetEditionById;
@@ -13,7 +13,8 @@ namespace Entitlements.Application.Queries.Editions.GetEditionById;
 /// <summary>
 /// Represents the GetEditionByIdQueryHandler type.
 /// </summary>
-public sealed class GetEditionByIdQueryHandler : IRequestHandler<GetEditionByIdQuery, Result<EditionResponse>>
+public sealed class GetEditionByIdQueryHandler
+    : IRequestHandler<GetEditionByIdQuery, Result<EditionResponse>>
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;

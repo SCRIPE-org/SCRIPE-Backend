@@ -1,7 +1,7 @@
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Auth;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -22,10 +22,9 @@ public sealed record AdminRequestPasswordResetCommand(
 /// Command payload record used to execute state changes for admin verify reset otp command.
 /// Contains fields such as Email, Code, Email, Code.
 /// </summary>
-public sealed record AdminVerifyResetOtpCommand(
-    string Email,
-    string Code
-) : ICommand<AdminVerifyOtpResponse>, IIdempotentCommand
+public sealed record AdminVerifyResetOtpCommand(string Email, string Code)
+    : ICommand<AdminVerifyOtpResponse>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

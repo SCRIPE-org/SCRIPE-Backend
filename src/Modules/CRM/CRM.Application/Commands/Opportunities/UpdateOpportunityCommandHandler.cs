@@ -1,4 +1,3 @@
-using CRM.Application.Mapping;
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -7,6 +6,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -16,7 +16,8 @@ namespace CRM.Application.Commands.Opportunities;
 /// <summary>
 /// Handles <see cref="UpdateOpportunityCommand"/> with optimistic concurrency, exit-gate integrity checks, and idempotency.
 /// </summary>
-public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<UpdateOpportunityCommand, Result<CrmOpportunityDto>>
+public sealed partial class UpdateOpportunityCommandHandler
+    : IRequestHandler<UpdateOpportunityCommand, Result<CrmOpportunityDto>>
 {
     private const string OperationKey = "crm.opportunities.update";
 
@@ -41,7 +42,8 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
@@ -55,23 +57,38 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<CrmOpportunityDto>> Handle(UpdateOpportunityCommand request, CancellationToken ct)
+    public async Task<Result<CrmOpportunityDto>> Handle(
+        UpdateOpportunityCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.opportunities.update"))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.opportunities.update")
+        )
         {
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.opportunities.update.");
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.opportunities.update."
+            );
         }
 
         var decryptedId = _idEncryption.TryDecrypt(request.OpportunityId);
@@ -90,17 +107,32 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
         var idempotencyKey = request.IdempotencyKey.Trim();
         if (idempotencyKey.Length is < 8 or > 128)
         {
-            return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
+            return Error.Validation(
+                "CRM_IDEMPOTENCY_KEY_INVALID",
+                "Idempotency key must be between 8 and 128 characters."
+            );
         }
 
         var idempotencyKeyHash = CrmIdempotencyHelper.ComputeSha256(idempotencyKey);
         var payloadHash = ComputePayloadHash(request);
 
-        var existingReceipt = await _idempotencyStore.GetReceiptAsync(tenantId.Value, OperationKey, idempotencyKeyHash, ct);
+        var existingReceipt = await _idempotencyStore.GetReceiptAsync(
+            tenantId.Value,
+            OperationKey,
+            idempotencyKeyHash,
+            ct
+        );
 
         if (existingReceipt != null)
         {
-            return await ReplayFromReceiptAsync(existingReceipt, payloadHash, opportunityId, tenantId.Value, callerUserId.Value, ct);
+            return await ReplayFromReceiptAsync(
+                existingReceipt,
+                payloadHash,
+                opportunityId,
+                tenantId.Value,
+                callerUserId.Value,
+                ct
+            );
         }
 
         var opportunity = await _opportunityRepository.GetByIdWithTrackingAsync(opportunityId, ct);
@@ -109,7 +141,15 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        var canView = await _visibilityPolicy.CanViewRecordAsync(opportunity, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), DateTime.UtcNow, CrmGrantEntityType.Opportunity, ct);
+        var canView = await _visibilityPolicy.CanViewRecordAsync(
+            opportunity,
+            tenantId.Value,
+            callerUserId.Value,
+            Array.Empty<Guid>(),
+            DateTime.UtcNow,
+            CrmGrantEntityType.Opportunity,
+            ct
+        );
 
         if (!canView)
         {
@@ -119,16 +159,25 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
         {
             var expectedVersion = request.ExpectedRowVersion.Trim();
-            var currentVersion = opportunity.RowVersion != null ? Convert.ToBase64String(opportunity.RowVersion) : string.Empty;
+            var currentVersion =
+                opportunity.RowVersion != null
+                    ? Convert.ToBase64String(opportunity.RowVersion)
+                    : string.Empty;
             if (!string.Equals(expectedVersion, currentVersion, StringComparison.Ordinal))
             {
-                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The opportunity was modified by another operation.");
+                return Error.Conflict(
+                    "CRM_CONCURRENCY_CONFLICT",
+                    "The opportunity was modified by another operation."
+                );
             }
         }
 
         if (opportunity.IsClosed)
         {
-            return Error.Validation("CRM_OPPORTUNITY_CLOSED", "Cannot update a closed opportunity.");
+            return Error.Validation(
+                "CRM_OPPORTUNITY_CLOSED",
+                "Cannot update a closed opportunity."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -138,21 +187,26 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
 
         if (request.EstimatedAmount < 0m)
         {
-            return Error.Validation("CRM_VALIDATION_FAILED", "Estimated amount cannot be negative.");
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "Estimated amount cannot be negative."
+            );
         }
 
-        var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
-                       ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
+        var pipeline =
+            await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+            ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
-        var partyGateStage = pipeline.Stages
-            .OrderBy(s => s.SortOrder)
+        var partyGateStage = pipeline
+            .Stages.OrderBy(s => s.SortOrder)
             .FirstOrDefault(s => s.RequiresVerifiedParty());
         var currentStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == opportunity.StageKey);
 
         var traversedExitFields = CollectTraversedExitFields(pipeline, currentStage);
 
-        var requiresPartyInCurrentStage = (currentStage?.RequiresVerifiedParty(partyGateStage?.SortOrder) ?? false)
-                                          || traversedExitFields.Contains("partyId");
+        var requiresPartyInCurrentStage =
+            (currentStage?.RequiresVerifiedParty(partyGateStage?.SortOrder) ?? false)
+            || traversedExitFields.Contains("partyId");
 
         Guid? newPartyId = opportunity.PartyId;
         if (request.PartyId != null)
@@ -161,7 +215,10 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
             {
                 if (requiresPartyInCurrentStage)
                 {
-                    return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "Cannot remove Customer Account or Contact link once an opportunity has reached a stage requiring a verified Customer Account or Contact.");
+                    return Error.Validation(
+                        "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                        "Cannot remove Customer Account or Contact link once an opportunity has reached a stage requiring a verified Customer Account or Contact."
+                    );
                 }
                 newPartyId = null;
             }
@@ -182,7 +239,10 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
             {
                 if (requiresPartyInCurrentStage && opportunity.AccountId.HasValue)
                 {
-                    return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", "Cannot remove Account link once an opportunity has reached a stage requiring a verified Customer Account or Contact.");
+                    return Error.Validation(
+                        "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                        "Cannot remove Account link once an opportunity has reached a stage requiring a verified Customer Account or Contact."
+                    );
                 }
                 newAccountId = null;
             }
@@ -192,8 +252,15 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
                 if (decryptedAcc.HasValue && decryptedAcc.Value != Guid.Empty)
                 {
                     newAccountId = decryptedAcc.Value;
-                    var accountRef = await _accountPartyRefRepository.GetByIdAsync(newAccountId.Value, ct);
-                    if (accountRef != null && accountRef.TenantId == tenantId.Value && !newPartyId.HasValue)
+                    var accountRef = await _accountPartyRefRepository.GetByIdAsync(
+                        newAccountId.Value,
+                        ct
+                    );
+                    if (
+                        accountRef != null
+                        && accountRef.TenantId == tenantId.Value
+                        && !newPartyId.HasValue
+                    )
                     {
                         newPartyId = accountRef.PartyId;
                     }
@@ -201,7 +268,14 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
             }
         }
 
-        var lockError = ValidateStageLockedFields(opportunity, pipeline, currentStage, request, newAccountId, newPartyId);
+        var lockError = ValidateStageLockedFields(
+            opportunity,
+            pipeline,
+            currentStage,
+            request,
+            newAccountId,
+            newPartyId
+        );
         if (lockError is not null)
         {
             return lockError;
@@ -209,12 +283,18 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
 
         if (traversedExitFields.Contains("estimatedAmount") && request.EstimatedAmount <= 0m)
         {
-            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Estimated Deal Amount (> 0) cannot be cleared after exiting a stage that requires it.");
+            return Error.Validation(
+                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                "Estimated Deal Amount (> 0) cannot be cleared after exiting a stage that requires it."
+            );
         }
 
         if (traversedExitFields.Contains("targetCloseDate") && !request.TargetCloseDate.HasValue)
         {
-            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", "Target Close Date cannot be cleared after exiting a stage that requires it.");
+            return Error.Validation(
+                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                "Target Close Date cannot be cleared after exiting a stage that requires it."
+            );
         }
 
         opportunity.Title = request.Title.Trim();
@@ -228,7 +308,13 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
 
         if (newPartyId.HasValue)
         {
-            var hasOppCorrelation = await _correlationRepository.ExistsAsync("crm.opportunity", opportunity.Id, newPartyId.Value, "OpportunityPartyLink", ct);
+            var hasOppCorrelation = await _correlationRepository.ExistsAsync(
+                "crm.opportunity",
+                opportunity.Id,
+                newPartyId.Value,
+                "OpportunityPartyLink",
+                ct
+            );
 
             if (!hasOppCorrelation)
             {
@@ -240,14 +326,22 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
                     CrmEntityId = opportunity.Id,
                     PartyId = newPartyId.Value,
                     CorrelationKind = "OpportunityPartyLink",
-                    CorrelatedAtUtc = DateTime.UtcNow
+                    CorrelatedAtUtc = DateTime.UtcNow,
                 };
                 await _correlationRepository.AddAsync(oppCorrelation, ct);
             }
         }
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        var dto = CrmOpportunityDtoMapper.MapToDto(opportunity, restrictedFields, _idEncryption, isReplay: false);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        var dto = CrmOpportunityDtoMapper.MapToDto(
+            opportunity,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false
+        );
 
         var receipt = new CrmIdempotencyReceipt
         {
@@ -259,12 +353,29 @@ public sealed partial class UpdateOpportunityCommandHandler : IRequestHandler<Up
             TargetEntityId = opportunity.Id,
             StatusCode = 200,
             ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
         };
 
         _idempotencyStore.AddReceipt(receipt);
 
-        var raceResult = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(_unitOfWork, _idempotencyStore, tenantId.Value, OperationKey, idempotencyKeyHash, payloadHash, winningReceipt => ReplayFromReceiptAsync(winningReceipt, payloadHash, opportunityId, tenantId.Value, callerUserId.Value, ct), ct);
+        var raceResult = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId.Value,
+            OperationKey,
+            idempotencyKeyHash,
+            payloadHash,
+            winningReceipt =>
+                ReplayFromReceiptAsync(
+                    winningReceipt,
+                    payloadHash,
+                    opportunityId,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                ),
+            ct
+        );
 
         if (raceResult.HasValue)
         {

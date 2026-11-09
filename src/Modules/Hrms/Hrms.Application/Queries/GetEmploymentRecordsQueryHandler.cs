@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetEmploymentRecordsQueryHandler
     private readonly IEmploymentRecordRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetEmploymentRecordsQueryHandler(
-        IEmploymentRecordRepository repository,
-        IMapper mapper)
+    public GetEmploymentRecordsQueryHandler(IEmploymentRecordRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,7 +24,8 @@ public sealed class GetEmploymentRecordsQueryHandler
 
     public async Task<Result<PagedResult<EmploymentRecordListResponse>>> Handle(
         GetEmploymentRecordsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
@@ -34,13 +33,15 @@ public sealed class GetEmploymentRecordsQueryHandler
             request.Search,
             request.SortBy,
             request.SortDirection,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<EmploymentRecordListResponse>>(items);
         return new PagedResult<EmploymentRecordListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

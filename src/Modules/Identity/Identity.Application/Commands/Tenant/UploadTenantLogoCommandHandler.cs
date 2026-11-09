@@ -1,11 +1,11 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -63,8 +63,10 @@ public sealed class UploadTenantLogoCommandHandler
         }
         var decryptedId = decryptedIdDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.update")
-            || !_currentUser.CanAccessTenant(decryptedId))
+        if (
+            !_currentUser.HasPermission("tenants.update")
+            || !_currentUser.CanAccessTenant(decryptedId)
+        )
         {
             return Result.Failure<string>(
                 Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"))
@@ -126,8 +128,10 @@ public sealed class UploadTenantLogoCommandHandler
                     Size: request.FileSize,
                     StoragePath: logoUrl,
                     PublicUrl: logoUrl,
-                    TenantId: null),
-                cancellationToken);
+                    TenantId: null
+                ),
+                cancellationToken
+            );
 
             // Update Tenant Settings
             if (tenant.Settings == null)

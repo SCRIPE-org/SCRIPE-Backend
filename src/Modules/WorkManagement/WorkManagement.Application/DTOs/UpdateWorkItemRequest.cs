@@ -9,7 +9,7 @@ namespace WorkManagement.Application.DTOs;
 /// accepted here (a task does not move between host entities).
 /// </summary>
 public sealed record UpdateWorkItemRequest(
-    [Required][MaxLength(200)] string Title,
+    [Required] [MaxLength(200)] string Title,
     [MaxLength(2000)] string? Description,
     WorkItemStatus Status,
     WorkItemPriority Priority,

@@ -1,12 +1,12 @@
-﻿using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
-using System.Text.Json;
+﻿using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -42,8 +42,12 @@ public sealed class CancelEditionVersionCommandHandler
     {
         var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
         var decryptedVersionId = _idEncryption.TryDecrypt(request.VersionId);
-        if (decryptedEditionId is null || decryptedEditionId == Guid.Empty ||
-            decryptedVersionId is null || decryptedVersionId == Guid.Empty)
+        if (
+            decryptedEditionId is null
+            || decryptedEditionId == Guid.Empty
+            || decryptedVersionId is null
+            || decryptedVersionId == Guid.Empty
+        )
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("edition version") }]

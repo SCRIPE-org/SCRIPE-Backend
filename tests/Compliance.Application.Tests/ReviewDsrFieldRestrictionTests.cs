@@ -1,13 +1,13 @@
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
+using AwesomeAssertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Dsr;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
-using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -33,7 +33,8 @@ namespace Compliance.Application.Tests;
 /// </summary>
 public sealed class ReviewDsrFieldRestrictionTests
 {
-    private readonly IDataSubjectRequestRepository _dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
+    private readonly IDataSubjectRequestRepository _dsrRepo =
+        Substitute.For<IDataSubjectRequestRepository>();
     private readonly IComplianceUnitOfWork _uow = Substitute.For<IComplianceUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();

@@ -1,10 +1,10 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
-using PartyKernel.Application.Commands;
 using PartyKernel.Application.Abstractions;
+using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
@@ -31,17 +31,32 @@ public sealed class CreatePartyRoleCommandHandlerTests
         _currentUser.TenantId.Returns(Guid.NewGuid());
         // Default: any queried party resolves as a valid, same-tenant party so existing
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
-        _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _partyRepository
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>() });
-        _handler = new CreatePartyRoleCommandHandler(_repository, _partyRepository, _unitOfWork, _l, _currentUser);
+        _handler = new CreatePartyRoleCommandHandler(
+            _repository,
+            _partyRepository,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
     public async Task Handle_ShouldReturnInternalId_WhenEntityIsCreatedSuccessfully()
     {
         Entity? captured = null;
-        await _repository.AddAsync(Arg.Do<Entity>(entity => captured = entity), Arg.Any<CancellationToken>());
-        var command = new CreatePartyRoleCommand(Guid.NewGuid(), PartyRoleType.Payer, DateTime.UtcNow, null);
+        await _repository.AddAsync(
+            Arg.Do<Entity>(entity => captured = entity),
+            Arg.Any<CancellationToken>()
+        );
+        var command = new CreatePartyRoleCommand(
+            Guid.NewGuid(),
+            PartyRoleType.Payer,
+            DateTime.UtcNow,
+            null
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -57,7 +72,12 @@ public sealed class CreatePartyRoleCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        var command = new CreatePartyRoleCommand(Guid.NewGuid(), PartyRoleType.AcademyOrganization, DateTime.UtcNow, DateTime.UtcNow.AddYears(1));
+        var command = new CreatePartyRoleCommand(
+            Guid.NewGuid(),
+            PartyRoleType.AcademyOrganization,
+            DateTime.UtcNow,
+            DateTime.UtcNow.AddYears(1)
+        );
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
@@ -73,7 +93,12 @@ public sealed class CreatePartyRoleCommandHandlerTests
     {
         // Recovery: PartyId was previously assigned with zero existence/tenant check.
         var partyId = Guid.NewGuid();
-        var command = new CreatePartyRoleCommand(partyId, PartyRoleType.Payer, DateTime.UtcNow, null);
+        var command = new CreatePartyRoleCommand(
+            partyId,
+            PartyRoleType.Payer,
+            DateTime.UtcNow,
+            null
+        );
         _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -91,7 +116,12 @@ public sealed class CreatePartyRoleCommandHandlerTests
         // A cross-tenant party is invisible to the tenant-scoped repository query, so it
         // surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var partyId = Guid.NewGuid();
-        var command = new CreatePartyRoleCommand(partyId, PartyRoleType.Payer, DateTime.UtcNow, null);
+        var command = new CreatePartyRoleCommand(
+            partyId,
+            PartyRoleType.Payer,
+            DateTime.UtcNow,
+            null
+        );
         _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -111,13 +141,20 @@ public sealed class CreatePartyRoleCommandHandlerTests
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new CreatePartyRoleCommand(Guid.NewGuid(), PartyRoleType.Payer, DateTime.UtcNow, null);
+        var command = new CreatePartyRoleCommand(
+            Guid.NewGuid(),
+            PartyRoleType.Payer,
+            DateTime.UtcNow,
+            null
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _partyRepository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -126,13 +163,20 @@ public sealed class CreatePartyRoleCommandHandlerTests
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserTenantIsEmpty()
     {
         _currentUser.TenantId.Returns(Guid.Empty);
-        var command = new CreatePartyRoleCommand(Guid.NewGuid(), PartyRoleType.Payer, DateTime.UtcNow, null);
+        var command = new CreatePartyRoleCommand(
+            Guid.NewGuid(),
+            PartyRoleType.Payer,
+            DateTime.UtcNow,
+            null
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _partyRepository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

@@ -1,7 +1,7 @@
 using System.Security.Claims;
+using Core.Application.Common;
 using Identity.Domain.Entities;
 using Microsoft.AspNetCore.Http;
-using Core.Application.Common;
 
 namespace Identity.Application.Abstractions;
 

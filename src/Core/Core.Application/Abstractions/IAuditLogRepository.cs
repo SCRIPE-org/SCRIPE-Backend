@@ -24,10 +24,7 @@ public interface IAuditLogRepository
     /// Streams all matching audit logs as an async enumerable — does NOT buffer
     /// results into a list. Use for large data sets (export, ETL, reporting pipelines).
     /// </summary>
-    IAsyncEnumerable<AuditLog> StreamAsync(
-        AuditLogFilter filter,
-        CancellationToken ct = default
-    );
+    IAsyncEnumerable<AuditLog> StreamAsync(AuditLogFilter filter, CancellationToken ct = default);
 
     /// <summary>
     /// Get a single audit log entry by ID.
@@ -106,10 +103,7 @@ public interface IAuditLogRepository
     /// <summary>
     /// Permanently deletes archived records beyond the cold retention period.
     /// </summary>
-    Task<int> PurgeExpiredArchivesAsync(
-        DateTime cutoffDate,
-        CancellationToken ct = default
-    );
+    Task<int> PurgeExpiredArchivesAsync(DateTime cutoffDate, CancellationToken ct = default);
 
     // â”€â”€ Analytics (Gap 1.12) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 

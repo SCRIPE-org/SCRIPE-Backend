@@ -9,7 +9,8 @@ namespace Identity.Application.Commands.Auth;
 /// Contains fields such as AdminId.
 /// </summary>
 public sealed record Disable2FACommand(Guid AdminId, string Password, string TwoFactorCode)
-    : ICommand<bool>, IIdempotentCommand
+    : ICommand<bool>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

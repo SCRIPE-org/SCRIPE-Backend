@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for DeleteFacilityResourceProfileCommand.
 /// </summary>
-public sealed class DeleteFacilityResourceProfileCommandValidator : AbstractValidator<DeleteFacilityResourceProfileCommand>
+public sealed class DeleteFacilityResourceProfileCommandValidator
+    : AbstractValidator<DeleteFacilityResourceProfileCommand>
 {
     public DeleteFacilityResourceProfileCommandValidator()
     {

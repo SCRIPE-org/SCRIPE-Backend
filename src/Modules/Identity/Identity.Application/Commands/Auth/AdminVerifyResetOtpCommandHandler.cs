@@ -1,13 +1,13 @@
+using System.Security.Cryptography;
+using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -70,14 +70,17 @@ public sealed class AdminVerifyResetOtpCommandHandler
 
         if (looksLikeToken)
         {
-            var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Code)));
+            var tokenHash = Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(request.Code))
+            );
             var now = DateTime.UtcNow;
             // Peek only — do not clear the token here. It is consumed in step 3
             // (AdminResetPasswordWithOtpCommand), same contract the OTP path already has.
             var hasValidToken = admins.Any(a =>
                 a.PasswordResetTokenHash == tokenHash
                 && a.PasswordResetTokenExpiry.HasValue
-                && a.PasswordResetTokenExpiry.Value > now);
+                && a.PasswordResetTokenExpiry.Value > now
+            );
 
             if (!hasValidToken)
             {
@@ -108,27 +111,25 @@ public sealed class AdminVerifyResetOtpCommandHandler
         if (admins.Count == 0)
         {
             // Anti-enumeration: still return "valid" but with empty workspaces
-            return Result.Success<AdminVerifyOtpResponse>(
-                new AdminVerifyOtpResponse(true, null)
-            );
+            return Result.Success<AdminVerifyOtpResponse>(new AdminVerifyOtpResponse(true, null));
         }
 
         // Build workspace list — same shape as login workspace picker
-        var workspaces = admins.Select(admin => new WorkspaceChoiceDto(
-            TenantId: admin.TenantId.HasValue
-                ? _idEncryption.Encrypt(admin.TenantId.Value)
-                : _idEncryption.Encrypt(Guid.Empty),
-            TenantCode: admin.Tenant?.Code ?? "platform",
-            TenantName: admin.Tenant?.Name ?? "Platform Admin",
-            LogoUrl: admin.Tenant?.Settings?.LogoUrl ?? null,
-            IsPlatformAdmin: !admin.TenantId.HasValue,
-            IsActivated: admin.IsAccountActivated,
-            IsDisabled: false,
-            DisabledReason: null
-        )).ToList();
+        var workspaces = admins
+            .Select(admin => new WorkspaceChoiceDto(
+                TenantId: admin.TenantId.HasValue
+                    ? _idEncryption.Encrypt(admin.TenantId.Value)
+                    : _idEncryption.Encrypt(Guid.Empty),
+                TenantCode: admin.Tenant?.Code ?? "platform",
+                TenantName: admin.Tenant?.Name ?? "Platform Admin",
+                LogoUrl: admin.Tenant?.Settings?.LogoUrl ?? null,
+                IsPlatformAdmin: !admin.TenantId.HasValue,
+                IsActivated: admin.IsAccountActivated,
+                IsDisabled: false,
+                DisabledReason: null
+            ))
+            .ToList();
 
-        return Result.Success<AdminVerifyOtpResponse>(
-            new AdminVerifyOtpResponse(true, workspaces)
-        );
+        return Result.Success<AdminVerifyOtpResponse>(new AdminVerifyOtpResponse(true, workspaces));
     }
 }

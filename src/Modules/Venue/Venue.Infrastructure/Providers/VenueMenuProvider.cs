@@ -11,19 +11,20 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Venue";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "venue",
-        NameEn: "Venue",
-        NameAr: "المنشآت والملاعب",
-        Icon: "LayoutGrid",
-        SortOrder: 30,
-        ColorHue: 342,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "Venue.Enabled",
-        HomeRoute: "/venue"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "venue",
+            NameEn: "Venue",
+            NameAr: "المنشآت والملاعب",
+            Icon: "LayoutGrid",
+            SortOrder: 30,
+            ColorHue: 342,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "Venue.Enabled",
+            HomeRoute: "/venue"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -38,14 +39,53 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                 SortOrder: 10,
                 Children: new List<MenuItemDefinition>
                 {
-                    new("venue-dashboard", "Overview", "لوحة العمليات", "/venue", "LayoutDashboard", 1, Resource: "venue-dashboard"),
-                    new("venue-calendar", "Calendar", "تقويم العمليات", "/venue/calendar", "CalendarDays", 2, Resource: "reservations"),
-                    new("venue-booking-create", "New Booking", "حجز جديد", "/venue/bookings/new", "CalendarPlus", 3, Resource: "reservations"),
-                    new("venue-customers", "Customers", "العملاء والضيوف", "/venue/customers", "Users", 4, Resource: "parties"),
-                    new("venue-attention", "Attention Queue", "مركز الانتباه", "/venue/attention", "AlertTriangle", 5, Resource: "venue-attention"),
+                    new(
+                        "venue-dashboard",
+                        "Overview",
+                        "لوحة العمليات",
+                        "/venue",
+                        "LayoutDashboard",
+                        1,
+                        Resource: "venue-dashboard"
+                    ),
+                    new(
+                        "venue-calendar",
+                        "Calendar",
+                        "تقويم العمليات",
+                        "/venue/calendar",
+                        "CalendarDays",
+                        2,
+                        Resource: "reservations"
+                    ),
+                    new(
+                        "venue-booking-create",
+                        "New Booking",
+                        "حجز جديد",
+                        "/venue/bookings/new",
+                        "CalendarPlus",
+                        3,
+                        Resource: "reservations"
+                    ),
+                    new(
+                        "venue-customers",
+                        "Customers",
+                        "العملاء والضيوف",
+                        "/venue/customers",
+                        "Users",
+                        4,
+                        Resource: "parties"
+                    ),
+                    new(
+                        "venue-attention",
+                        "Attention Queue",
+                        "مركز الانتباه",
+                        "/venue/attention",
+                        "AlertTriangle",
+                        5,
+                        Resource: "venue-attention"
+                    ),
                 }
             ),
-
             // ── 2. Courts & Locations Group ──
             new(
                 Slug: "venue-group-spaces",
@@ -56,11 +96,26 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                 SortOrder: 20,
                 Children: new List<MenuItemDefinition>
                 {
-                    new("venue-resources", "Courts & Spaces", "الملاعب والمساحات", "/venue/resources", "Layers", 1, Resource: "schedulable-resources"),
-                    new("venue-facilities", "Branches & Facilities", "الفروع والمجمعات", "/venue/facilities", "Building", 2, Resource: "facilities"),
+                    new(
+                        "venue-resources",
+                        "Courts & Spaces",
+                        "الملاعب والمساحات",
+                        "/venue/resources",
+                        "Layers",
+                        1,
+                        Resource: "schedulable-resources"
+                    ),
+                    new(
+                        "venue-facilities",
+                        "Branches & Facilities",
+                        "الفروع والمجمعات",
+                        "/venue/facilities",
+                        "Building",
+                        2,
+                        Resource: "facilities"
+                    ),
                 }
             ),
-
             // ── 3. Commercial & Money Group ──
             new(
                 Slug: "venue-group-commercial",
@@ -71,13 +126,44 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                 SortOrder: 30,
                 Children: new List<MenuItemDefinition>
                 {
-                    new("venue-money", "Financial Overview", "النظرة المالية العامة", "/venue/money", "WalletCards", 1, Resource: "finance.receivables"),
-                    new("venue-receivables", "Invoices & Receivables", "الفواتير والمستحقات", "/venue/money/receivables", "Receipt", 2, Resource: "finance.receivables"),
-                    new("venue-payments", "Payment History", "سجل المدفوعات", "/venue/money/payments", "CreditCard", 3, Resource: "finance.payments"),
-                    new("venue-pricing", "Pricing & Rates", "قواعد التسعير والتعريفات", "/venue/pricing", "Tag", 4, Resource: "catalog-pricing.view-commercials"),
+                    new(
+                        "venue-money",
+                        "Financial Overview",
+                        "النظرة المالية العامة",
+                        "/venue/money",
+                        "WalletCards",
+                        1,
+                        Resource: "finance.receivables"
+                    ),
+                    new(
+                        "venue-receivables",
+                        "Invoices & Receivables",
+                        "الفواتير والمستحقات",
+                        "/venue/money/receivables",
+                        "Receipt",
+                        2,
+                        Resource: "finance.receivables"
+                    ),
+                    new(
+                        "venue-payments",
+                        "Payment History",
+                        "سجل المدفوعات",
+                        "/venue/money/payments",
+                        "CreditCard",
+                        3,
+                        Resource: "finance.payments"
+                    ),
+                    new(
+                        "venue-pricing",
+                        "Pricing & Rates",
+                        "قواعد التسعير والتعريفات",
+                        "/venue/pricing",
+                        "Tag",
+                        4,
+                        Resource: "catalog-pricing.view-commercials"
+                    ),
                 }
             ),
-
             // ── 4. Analytics & Reports Group ──
             new(
                 Slug: "venue-group-analytics",
@@ -88,10 +174,17 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                 SortOrder: 40,
                 Children: new List<MenuItemDefinition>
                 {
-                    new("venue-reports", "Reports & Analytics", "التقارير والتحليلات", "/venue/reports", "BarChart3", 1, Resource: "venue-reports"),
+                    new(
+                        "venue-reports",
+                        "Reports & Analytics",
+                        "التقارير والتحليلات",
+                        "/venue/reports",
+                        "BarChart3",
+                        1,
+                        Resource: "venue-reports"
+                    ),
                 }
             ),
-
             // ── 5. Settings Group ──
             new(
                 Slug: "venue-group-settings",
@@ -102,8 +195,16 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                 SortOrder: 50,
                 Children: new List<MenuItemDefinition>
                 {
-                    new("venue-settings", "Venue Settings", "إعدادات المنشأة", "/venue/settings", "Settings", 1, Resource: "facilities"),
+                    new(
+                        "venue-settings",
+                        "Venue Settings",
+                        "إعدادات المنشأة",
+                        "/venue/settings",
+                        "Settings",
+                        1,
+                        Resource: "facilities"
+                    ),
                 }
-            )
+            ),
         }.AsReadOnly();
 }

@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 
 namespace Entitlements.Application.Tests.Quota;
 
@@ -52,7 +52,9 @@ public sealed class QuotaCounterAtomicityTests
         for (var i = 0; i < 5; i++)
         {
             await using var ctx = harness.CreateContext(tenantId);
-            outcomes.Add(await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType));
+            outcomes.Add(
+                await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType)
+            );
         }
 
         outcomes.Should().Equal(true, true, true, false, false);
@@ -69,7 +71,9 @@ public sealed class QuotaCounterAtomicityTests
         await harness.SeedCounterAsync(tenantId, ResourceType, used: 2, reserved: 1, max: 3);
 
         await using var ctx = harness.CreateContext(tenantId);
-        var reserved = await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType);
+        var reserved = await harness
+            .CreateRepository(ctx)
+            .TryReserveSlotAsync(tenantId, ResourceType);
 
         reserved.Should().BeFalse();
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -88,7 +92,8 @@ public sealed class QuotaCounterAtomicityTests
         {
             await using var ctx = harness.CreateContext(tenantId);
             (await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType))
-                .Should().BeTrue("Max = -1 means unlimited");
+                .Should()
+                .BeTrue("Max = -1 means unlimited");
         }
 
         (await harness.ReadAsync(tenantId, ResourceType))!.Reserved.Should().Be(12);
@@ -105,7 +110,8 @@ public sealed class QuotaCounterAtomicityTests
         var tenantId = Guid.NewGuid(); // deliberately never seeded
 
         await using var ctx = harness.CreateContext(tenantId);
-        var reserved = await harness.CreateRepository(ctx)
+        var reserved = await harness
+            .CreateRepository(ctx)
             .TryReserveSlotAsync(tenantId, ResourceType);
 
         reserved.Should().BeTrue();
@@ -128,12 +134,17 @@ public sealed class QuotaCounterAtomicityTests
         await harness.SeedCounterAsync(tenantId, ResourceType, max: max);
 
         var start = new TaskCompletionSource();
-        var tasks = Enumerable.Range(0, callers).Select(async _ =>
-        {
-            await start.Task; // release all callers together, to overlap the window
-            await using var ctx = harness.CreateContext(tenantId);
-            return await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType);
-        }).ToList();
+        var tasks = Enumerable
+            .Range(0, callers)
+            .Select(async _ =>
+            {
+                await start.Task; // release all callers together, to overlap the window
+                await using var ctx = harness.CreateContext(tenantId);
+                return await harness
+                    .CreateRepository(ctx)
+                    .TryReserveSlotAsync(tenantId, ResourceType);
+            })
+            .ToList();
 
         start.SetResult();
         var results = await Task.WhenAll(tasks);
@@ -155,12 +166,17 @@ public sealed class QuotaCounterAtomicityTests
         await harness.SeedCounterAsync(tenantId, ResourceType, max: -1);
 
         var start = new TaskCompletionSource();
-        var tasks = Enumerable.Range(0, callers).Select(async _ =>
-        {
-            await start.Task;
-            await using var ctx = harness.CreateContext(tenantId);
-            return await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType);
-        }).ToList();
+        var tasks = Enumerable
+            .Range(0, callers)
+            .Select(async _ =>
+            {
+                await start.Task;
+                await using var ctx = harness.CreateContext(tenantId);
+                return await harness
+                    .CreateRepository(ctx)
+                    .TryReserveSlotAsync(tenantId, ResourceType);
+            })
+            .ToList();
 
         start.SetResult();
         var results = await Task.WhenAll(tasks);
@@ -196,12 +212,15 @@ public sealed class QuotaCounterAtomicityTests
         await harness.SeedCounterAsync(tenantId, ResourceType, reserved: 3, max: 10);
 
         var start = new TaskCompletionSource();
-        var tasks = Enumerable.Range(0, 10).Select(async _ =>
-        {
-            await start.Task;
-            await using var ctx = harness.CreateContext(tenantId);
-            await harness.CreateRepository(ctx).ReleaseReservationAsync(tenantId, ResourceType);
-        }).ToList();
+        var tasks = Enumerable
+            .Range(0, 10)
+            .Select(async _ =>
+            {
+                await start.Task;
+                await using var ctx = harness.CreateContext(tenantId);
+                await harness.CreateRepository(ctx).ReleaseReservationAsync(tenantId, ResourceType);
+            })
+            .ToList();
 
         start.SetResult();
         await Task.WhenAll(tasks);
@@ -217,12 +236,15 @@ public sealed class QuotaCounterAtomicityTests
         await harness.SeedCounterAsync(tenantId, ResourceType, used: 2, max: 10);
 
         var start = new TaskCompletionSource();
-        var tasks = Enumerable.Range(0, 8).Select(async _ =>
-        {
-            await start.Task;
-            await using var ctx = harness.CreateContext(tenantId);
-            await harness.CreateRepository(ctx).DecrementUsedAsync(tenantId, ResourceType);
-        }).ToList();
+        var tasks = Enumerable
+            .Range(0, 8)
+            .Select(async _ =>
+            {
+                await start.Task;
+                await using var ctx = harness.CreateContext(tenantId);
+                await harness.CreateRepository(ctx).DecrementUsedAsync(tenantId, ResourceType);
+            })
+            .ToList();
 
         start.SetResult();
         await Task.WhenAll(tasks);
@@ -238,12 +260,15 @@ public sealed class QuotaCounterAtomicityTests
         await harness.SeedCounterAsync(tenantId, ResourceType, max: -1);
 
         var start = new TaskCompletionSource();
-        var tasks = Enumerable.Range(0, 15).Select(async _ =>
-        {
-            await start.Task;
-            await using var ctx = harness.CreateContext(tenantId);
-            await harness.CreateRepository(ctx).IncrementUsedAsync(tenantId, ResourceType);
-        }).ToList();
+        var tasks = Enumerable
+            .Range(0, 15)
+            .Select(async _ =>
+            {
+                await start.Task;
+                await using var ctx = harness.CreateContext(tenantId);
+                await harness.CreateRepository(ctx).IncrementUsedAsync(tenantId, ResourceType);
+            })
+            .ToList();
 
         start.SetResult();
         await Task.WhenAll(tasks);

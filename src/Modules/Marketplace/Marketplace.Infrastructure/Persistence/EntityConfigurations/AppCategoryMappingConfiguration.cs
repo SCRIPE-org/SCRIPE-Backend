@@ -16,12 +16,14 @@ public class AppCategoryMappingConfiguration : IEntityTypeConfiguration<AppCateg
     {
         builder.HasKey(x => x.Id);
 
-        builder.HasOne(x => x.AppListing)
+        builder
+            .HasOne(x => x.AppListing)
             .WithMany(x => x.CategoryMappings)
             .HasForeignKey(x => x.AppListingId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(x => x.AppCategory)
+        builder
+            .HasOne(x => x.AppCategory)
             .WithMany(x => x.CategoryMappings)
             .HasForeignKey(x => x.AppCategoryId)
             .OnDelete(DeleteBehavior.Cascade);

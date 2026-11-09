@@ -16,13 +16,15 @@ namespace Communication.Infrastructure.Migrations.Oracle
                 schema: "COMMUNICATION",
                 table: "SENT_EMAIL_LOGS",
                 type: "TIMESTAMP",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_CommEmail_RetryLease",
                 schema: "COMMUNICATION",
                 table: "SENT_EMAIL_LOGS",
-                columns: new[] { "STATUS", "RETRY_CLAIMED_AT", "CREATED_AT", "ID" });
+                columns: new[] { "STATUS", "RETRY_CLAIMED_AT", "CREATED_AT", "ID" }
+            );
         }
 
         /// <inheritdoc />
@@ -31,12 +33,14 @@ namespace Communication.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_CommEmail_RetryLease",
                 schema: "COMMUNICATION",
-                table: "SENT_EMAIL_LOGS");
+                table: "SENT_EMAIL_LOGS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RETRY_CLAIMED_AT",
                 schema: "COMMUNICATION",
-                table: "SENT_EMAIL_LOGS");
+                table: "SENT_EMAIL_LOGS"
+            );
         }
     }
 }

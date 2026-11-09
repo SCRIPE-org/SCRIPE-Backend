@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Commissions.GetTopTenants;
-using Entitlements.Application.Queries.Connect;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Commissions.GetTopTenants;
+using Entitlements.Application.Queries.Connect;
 
 namespace Entitlements.Application.Queries.Commissions.GetTopTenants;
 
@@ -9,7 +9,5 @@ namespace Entitlements.Application.Queries.Commissions.GetTopTenants;
 /// <summary>
 /// Represents the GetTopTenantsQuery type.
 /// </summary>
-public sealed record GetTopTenantsQuery(
-    int Top = 10,
-    DateTime? FromDate = null
-) : IQuery<Result<IReadOnlyList<TopTenantResponse>>>;
+public sealed record GetTopTenantsQuery(int Top = 10, DateTime? FromDate = null)
+    : IQuery<Result<IReadOnlyList<TopTenantResponse>>>;

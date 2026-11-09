@@ -1,11 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 
 namespace Identity.Application.Queries.Dashboard;
-
 
 /// <summary>
 /// Handler for ExportDashboardSecurityQuery — focuses on security events, blocked IPs, and threats.
@@ -185,7 +184,10 @@ public sealed class ExportDashboardSecurityQueryHandler
             SecurityEvents = securityEvents,
         };
 
-        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        var timestamp = DateTime.UtcNow.ToString(
+            "yyyyMMdd-HHmmss",
+            System.Globalization.CultureInfo.InvariantCulture
+        );
         return format switch
         {
             "excel" => new ExportResult(

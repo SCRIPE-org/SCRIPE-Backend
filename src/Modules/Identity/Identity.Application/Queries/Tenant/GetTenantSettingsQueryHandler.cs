@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -50,8 +50,7 @@ public sealed class GetTenantSettingsQueryHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.view")
-            || !_currentUser.CanAccessTenant(tenantId))
+        if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -77,7 +76,9 @@ public sealed class GetTenantSettingsQueryHandler
         var settings = tenant.Settings;
         return new TenantSettingsResponse
         {
-            VenueOperatorScopeMode = settings?.VenueOperatorScopeMode ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
+            VenueOperatorScopeMode =
+                settings?.VenueOperatorScopeMode
+                ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,

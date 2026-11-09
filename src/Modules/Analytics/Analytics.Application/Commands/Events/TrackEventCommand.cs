@@ -7,7 +7,9 @@ namespace Analytics.Application.Commands.Events;
 /// <summary>
 /// Command to track an analytics event.
 /// </summary>
-[IdempotencyExempt("Append-only telemetry/metric: High-frequency analytics event tracking with append-only semantics")]
+[IdempotencyExempt(
+    "Append-only telemetry/metric: High-frequency analytics event tracking with append-only semantics"
+)]
 public sealed record TrackEventCommand(
     string EventName,
     string? UserId,

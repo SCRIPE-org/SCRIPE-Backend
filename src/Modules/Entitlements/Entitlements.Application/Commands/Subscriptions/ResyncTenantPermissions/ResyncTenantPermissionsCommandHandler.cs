@@ -1,11 +1,11 @@
-using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -60,10 +60,7 @@ public sealed class ResyncTenantPermissionsCommandHandler
         // Find the current active subscription
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
-            return Error.NotFound(
-                ErrorCodes.NotFound,
-                _l["subscription.noActiveToResync"]
-            );
+            return Error.NotFound(ErrorCodes.NotFound, _l["subscription.noActiveToResync"]);
 
         // Load the edition with features
         var edition = await _editionRepo.GetWithFeaturesAsync(subscription.EditionId, ct);

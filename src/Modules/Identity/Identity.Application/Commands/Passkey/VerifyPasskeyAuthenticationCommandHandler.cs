@@ -34,18 +34,27 @@ public sealed class VerifyPasskeyAuthenticationHandler(
     ILocalizer _l,
     ILogger<VerifyPasskeyAuthenticationHandler> _logger,
     IOptions<SecurityOptions> _securityOptions,
-    IMemoryCache? _cache = null)
-    : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
+    IMemoryCache? _cache = null
+) : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
 {
-
     public async Task<Result<TokenResponse>> Handle(
         VerifyPasskeyAuthenticationCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var passkey = await _passkeyRepository.GetByCredentialIdAsync(request.CredentialIdBase64, ct);
+        var passkey = await _passkeyRepository.GetByCredentialIdAsync(
+            request.CredentialIdBase64,
+            ct
+        );
         if (passkey is null)
         {
-            await _auditService.LogLoginAttemptAsync("passkey", false, true, "Unknown credential ID", ct);
+            await _auditService.LogLoginAttemptAsync(
+                "passkey",
+                false,
+                true,
+                "Unknown credential ID",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
@@ -59,12 +68,18 @@ public sealed class VerifyPasskeyAuthenticationHandler(
             }
             catch
             {
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    _l["auth.invalidCredentials"]
+                );
             }
 
             if (passkey.AdminId != adminId)
             {
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    _l["auth.invalidCredentials"]
+                );
             }
         }
         else
@@ -72,23 +87,37 @@ public sealed class VerifyPasskeyAuthenticationHandler(
             adminId = passkey.AdminId;
         }
 
-        var rawChallenge = WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger)
-            ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger);
+        var rawChallenge =
+            WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(
+                request.ClientDataJsonBase64,
+                _logger
+            )
+            ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(
+                request.ClientDataJsonBase64,
+                _logger
+            );
         if (string.IsNullOrEmpty(rawChallenge))
         {
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, "Invalid ClientDataJson format.");
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                "Invalid ClientDataJson format."
+            );
         }
 
-        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(rawChallenge);
+        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(
+            rawChallenge
+        );
 
         CachedWebAuthnChallenge? cachedChallenge = null;
         if (_cache != null)
         {
-            if (!_cache.TryGetValue($"passkey_challenge:{b64Url}", out cachedChallenge)
+            if (
+                !_cache.TryGetValue($"passkey_challenge:{b64Url}", out cachedChallenge)
                 && !_cache.TryGetValue($"passkey_challenge:{padded}", out cachedChallenge)
                 && !_cache.TryGetValue($"passkey_challenge:{raw}", out cachedChallenge)
                 && !_cache.TryGetValue($"passkey_assertion_challenge:{b64Url}", out cachedChallenge)
-                && !_cache.TryGetValue($"passkey_assertion_challenge:{padded}", out cachedChallenge))
+                && !_cache.TryGetValue($"passkey_assertion_challenge:{padded}", out cachedChallenge)
+            )
             {
                 cachedChallenge = null;
             }
@@ -101,25 +130,34 @@ public sealed class VerifyPasskeyAuthenticationHandler(
         {
             if (cachedChallenge.AdminId.HasValue && cachedChallenge.AdminId.Value != adminId)
             {
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    _l["auth.invalidCredentials"]
+                );
             }
             challengeBytes = cachedChallenge.ChallengeBytes;
         }
         else
         {
-            challenge = await _challengeRepository.GetByChallengeAsync(padded, "authentication", ct)
+            challenge =
+                await _challengeRepository.GetByChallengeAsync(padded, "authentication", ct)
                 ?? await _challengeRepository.GetByChallengeAsync(b64Url, "authentication", ct)
                 ?? await _challengeRepository.GetByChallengeAsync(raw, "authentication", ct);
 
             if (challenge is null)
             {
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials,
-                    "No valid authentication challenge found. Please restart login.");
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    "No valid authentication challenge found. Please restart login."
+                );
             }
 
             if (challenge.AdminId.HasValue && challenge.AdminId.Value != adminId)
             {
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    _l["auth.invalidCredentials"]
+                );
             }
 
             challengeBytes = Convert.FromBase64String(challenge.Challenge);
@@ -133,19 +171,40 @@ public sealed class VerifyPasskeyAuthenticationHandler(
 
         if (!admin.IsActive)
         {
-            await _auditService.LogLoginAttemptAsync(admin.Username, false, true, "Account deactivated (passkey)", ct);
+            await _auditService.LogLoginAttemptAsync(
+                admin.Username,
+                false,
+                true,
+                "Account deactivated (passkey)",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountDeactivated"]);
         }
 
         if (!admin.IsAccountActivated)
         {
-            await _auditService.LogLoginAttemptAsync(admin.Username, false, true, "Account not activated (passkey)", ct);
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountNotActivated"]);
+            await _auditService.LogLoginAttemptAsync(
+                admin.Username,
+                false,
+                true,
+                "Account not activated (passkey)",
+                ct
+            );
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                _l["auth.accountNotActivated"]
+            );
         }
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
-            await _auditService.LogLoginAttemptAsync(admin.Username, false, true, "Account locked out (passkey)", ct);
+            await _auditService.LogLoginAttemptAsync(
+                admin.Username,
+                false,
+                true,
+                "Account locked out (passkey)",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountLocked"]);
         }
 
@@ -158,7 +217,8 @@ public sealed class VerifyPasskeyAuthenticationHandler(
                 passkey.SignatureCounter,
                 request.AuthenticatorDataBase64,
                 request.ClientDataJsonBase64,
-                request.SignatureBase64);
+                request.SignatureBase64
+            );
 
             passkey.SignatureCounter = newSignCount;
             passkey.LastUsedAt = DateTime.UtcNow;
@@ -179,18 +239,31 @@ public sealed class VerifyPasskeyAuthenticationHandler(
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Passkey assertion verification failed for admin {AdminId}", adminId);
+            _logger.LogWarning(
+                ex,
+                "Passkey assertion verification failed for admin {AdminId}",
+                adminId
+            );
 
             admin.FailedLoginAttempts++;
             var securityOpts = _securityOptions.Value;
             if (admin.FailedLoginAttempts >= securityOpts.MaxFailedAttempts)
             {
                 admin.LockoutEnd = DateTime.UtcNow.AddMinutes(securityOpts.LockoutMinutes);
-                _logger.LogWarning("Admin {AdminId} account locked out due to multiple failed passkey verification attempts.", adminId);
+                _logger.LogWarning(
+                    "Admin {AdminId} account locked out due to multiple failed passkey verification attempts.",
+                    adminId
+                );
             }
             await _unitOfWork.SaveChangesAsync(ct);
 
-            await _auditService.LogLoginAttemptAsync(admin.Username, false, true, "Passkey assertion failed", ct);
+            await _auditService.LogLoginAttemptAsync(
+                admin.Username,
+                false,
+                true,
+                "Passkey assertion failed",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
@@ -246,10 +319,23 @@ public sealed class VerifyPasskeyAuthenticationHandler(
         admin.LockoutEnd = null;
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _ = _auditService.LogLoginAttemptAsync(admin.Username, true, true, "Passkey (AAL2+)", CancellationToken.None)
-            .ContinueWith(t => _logger.LogWarning(t.Exception,
-                "Audit log failed for passkey login: {Username}", admin.Username),
-                TaskContinuationOptions.OnlyOnFaulted);
+        _ = _auditService
+            .LogLoginAttemptAsync(
+                admin.Username,
+                true,
+                true,
+                "Passkey (AAL2+)",
+                CancellationToken.None
+            )
+            .ContinueWith(
+                t =>
+                    _logger.LogWarning(
+                        t.Exception,
+                        "Audit log failed for passkey login: {Username}",
+                        admin.Username
+                    ),
+                TaskContinuationOptions.OnlyOnFaulted
+            );
 
         string? subscriptionStatus = null;
         string? gracePhase = null;
@@ -257,7 +343,10 @@ public sealed class VerifyPasskeyAuthenticationHandler(
 
         if (admin.TenantId.HasValue)
         {
-            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(admin.TenantId.Value, ct);
+            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                admin.TenantId.Value,
+                ct
+            );
             if (subInfo != null)
             {
                 subscriptionStatus = subInfo.Status;
@@ -266,7 +355,9 @@ public sealed class VerifyPasskeyAuthenticationHandler(
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+            adminWithRoles
+        );
 
         _logger.LogInformation("Admin {AdminId} logged in via passkey (AAL2+)", admin.Id);
 

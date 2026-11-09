@@ -28,10 +28,13 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// LinkedUserId under F-18b for the identical pattern).
     /// </summary>
     public Guid? IdentityUserId { get; set; }
+
     [AuditRedacted]
     public string FirstName { get; set; } = null!;
+
     [AuditRedacted]
     public string LastName { get; set; } = null!;
+
     [AuditRedacted]
     public string? Email { get; set; }
     public string? JobTitle { get; set; }
@@ -51,6 +54,12 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// </para>
     /// </summary>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
-            "hrms.staff-member", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent(
+                "hrms.staff-member",
+                Id,
+                TenantId,
+                wasSoftDeleted
+            )
+        );
 }

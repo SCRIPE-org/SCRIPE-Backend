@@ -1,13 +1,13 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
-using NSubstitute;
-using Media.Application.Queries;
 using Media.Application.DTOs;
+using Media.Application.Queries;
 using Media.Domain.Entities;
 using Media.Domain.Interfaces;
+using NSubstitute;
 
 namespace Media.Application.Tests.Queries;
 
@@ -33,10 +33,19 @@ public sealed class GetMediasByIdQueryHandlerTests
         var query = new GetMediasByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
-        var expectedResponse = new MediasResponse(query.Id, "Media", null, true, DateTime.UtcNow, null);
+        var expectedResponse = new MediasResponse(
+            query.Id,
+            "Media",
+            null,
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<MediasResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
@@ -70,7 +79,9 @@ public sealed class GetMediasByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

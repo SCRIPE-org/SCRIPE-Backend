@@ -22,7 +22,8 @@ public sealed class GetPublicEditionsQueryHandler
     public GetPublicEditionsQueryHandler(
         IPublicEditionProvider editionProvider,
         IGeoLocationService geoLocation,
-        IOptions<GeoIpOptions> geoOptions)
+        IOptions<GeoIpOptions> geoOptions
+    )
     {
         _editionProvider = editionProvider;
         _geoLocation = geoLocation;
@@ -31,7 +32,8 @@ public sealed class GetPublicEditionsQueryHandler
 
     public async Task<IReadOnlyList<PublicEditionDto>> Handle(
         GetPublicEditionsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var currency = request.Currency;
         if (string.IsNullOrEmpty(currency))
@@ -52,6 +54,11 @@ public sealed class GetPublicEditionsQueryHandler
             currency = CountryCurrencyMap.Resolve(countryCode).ToString();
         }
 
-        return await _editionProvider.GetPublicEditionsAsync(request.CategoryId, currency, request.Lang, ct);
+        return await _editionProvider.GetPublicEditionsAsync(
+            request.CategoryId,
+            currency,
+            request.Lang,
+            ct
+        );
     }
 }

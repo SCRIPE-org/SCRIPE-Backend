@@ -1,8 +1,8 @@
-using Entitlements.Application.Queries.Analytics.GetReportPreference;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.GetReportPreference;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -21,7 +21,8 @@ public sealed class UpdateReportPreferenceCommandHandler
     public UpdateReportPreferenceCommandHandler(
         IAnalyticsReportPreferenceRepository prefRepo,
         ICurrentUser currentUser,
-        Entitlements.Application.Abstractions.IEntitlementsUnitOfWork unitOfWork)
+        Entitlements.Application.Abstractions.IEntitlementsUnitOfWork unitOfWork
+    )
     {
         _prefRepo = prefRepo;
         _currentUser = currentUser;
@@ -29,13 +30,16 @@ public sealed class UpdateReportPreferenceCommandHandler
     }
 
     public async Task<Result<ReportPreferenceResponse>> Handle(
-        UpdateReportPreferenceCommand request, CancellationToken ct)
+        UpdateReportPreferenceCommand request,
+        CancellationToken ct
+    )
     {
         var adminId = _currentUser.Id ?? Guid.Empty;
 
         if (!Enum.TryParse<ReportCadence>(request.Cadence, true, out var cadence))
             return Result.Failure<ReportPreferenceResponse>(
-                Error.Validation("Invalid cadence value. Use: None, Daily, Weekly, Monthly."));
+                Error.Validation("Invalid cadence value. Use: None, Daily, Weekly, Monthly.")
+            );
 
         // Try to load existing preference
         var pref = await _prefRepo.GetByAdminIdAsync(adminId, ct);
@@ -69,16 +73,20 @@ public sealed class UpdateReportPreferenceCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return Result.Success<ReportPreferenceResponse>(new ReportPreferenceResponse
-        {
-            Cadence = pref.Cadence.ToString(),
-            Email = string.IsNullOrEmpty(pref.Email) ? (_currentUser.Username ?? string.Empty) : pref.Email,
-            IncludeTenantBreakdown = pref.IncludeTenantBreakdown,
-            IncludeCohortAnalysis = pref.IncludeCohortAnalysis,
-            IncludeHealthScores = pref.IncludeHealthScores,
-            IncludeForecasting = pref.IncludeForecasting,
-            Currency = pref.Currency,
-            LastSentAt = pref.LastSentAt,
-        });
+        return Result.Success<ReportPreferenceResponse>(
+            new ReportPreferenceResponse
+            {
+                Cadence = pref.Cadence.ToString(),
+                Email = string.IsNullOrEmpty(pref.Email)
+                    ? (_currentUser.Username ?? string.Empty)
+                    : pref.Email,
+                IncludeTenantBreakdown = pref.IncludeTenantBreakdown,
+                IncludeCohortAnalysis = pref.IncludeCohortAnalysis,
+                IncludeHealthScores = pref.IncludeHealthScores,
+                IncludeForecasting = pref.IncludeForecasting,
+                Currency = pref.Currency,
+                LastSentAt = pref.LastSentAt,
+            }
+        );
     }
 }

@@ -6,6 +6,4 @@ namespace Venue.Application.DTOs;
 /// <summary>
 /// Represents the RequestBookingRequest type.
 /// </summary>
-public sealed record RequestBookingRequest(
-    [Required] string ReservationId
-);
+public sealed record RequestBookingRequest([Required] string ReservationId);

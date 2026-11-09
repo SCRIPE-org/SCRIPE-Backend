@@ -1,9 +1,9 @@
-using CRM.Application.DTOs.Workflows;
-using CRM.Application.Mapping;
 using System.Text.Json;
 using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.DTOs.Workflows;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -21,7 +21,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         Guid tenantId,
         Guid callerUserId,
         DateTime utcNow,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (evalResult is null)
         {
@@ -33,7 +34,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
         {
             try
             {
-                var existing = JsonSerializer.Deserialize<Dictionary<string, object?>>(opportunity.ExitChecklistJson);
+                var existing = JsonSerializer.Deserialize<Dictionary<string, object?>>(
+                    opportunity.ExitChecklistJson
+                );
                 if (existing != null)
                 {
                     foreach (var kv in existing)
@@ -48,8 +51,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(evalResult.DomainEventToEmit) &&
-            !string.Equals(evalResult.DomainEventToEmit, "GenericEvent", StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(evalResult.DomainEventToEmit)
+            && !string.Equals(
+                evalResult.DomainEventToEmit,
+                "GenericEvent",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             checklistDict["lastDomainEventEmitted"] = evalResult.DomainEventToEmit;
         }
@@ -61,25 +70,61 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
             foreach (var actionKey in evalResult.PostActionsToExecute)
             {
-                var rule = rules.FirstOrDefault(r => string.Equals(r.RuleTypeKey, actionKey, StringComparison.OrdinalIgnoreCase));
-                if (string.Equals(actionKey, "action.update_field", StringComparison.OrdinalIgnoreCase) && rule?.Parameters != null)
+                var rule = rules.FirstOrDefault(r =>
+                    string.Equals(r.RuleTypeKey, actionKey, StringComparison.OrdinalIgnoreCase)
+                );
+                if (
+                    string.Equals(
+                        actionKey,
+                        "action.update_field",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && rule?.Parameters != null
+                )
                 {
                     rule.Parameters.TryGetValue("fieldKey", out var fieldKey);
                     rule.Parameters.TryGetValue("value", out var val);
                     if (!string.IsNullOrWhiteSpace(fieldKey))
                     {
-                        if (string.Equals(fieldKey, "estimatedAmount", StringComparison.OrdinalIgnoreCase) &&
-                            decimal.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsedAmt))
+                        if (
+                            string.Equals(
+                                fieldKey,
+                                "estimatedAmount",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            && decimal.TryParse(
+                                val,
+                                System.Globalization.NumberStyles.Any,
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                out var parsedAmt
+                            )
+                        )
                         {
                             opportunity.EstimatedAmount = parsedAmt;
                         }
-                        else if (string.Equals(fieldKey, "primaryContactRole", StringComparison.OrdinalIgnoreCase))
+                        else if (
+                            string.Equals(
+                                fieldKey,
+                                "primaryContactRole",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
                             opportunity.PrimaryContactRole = val;
                         }
-                        else if (string.Equals(fieldKey, "solutionFitConfirmed", StringComparison.OrdinalIgnoreCase))
+                        else if (
+                            string.Equals(
+                                fieldKey,
+                                "solutionFitConfirmed",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
-                            opportunity.SolutionFitConfirmed = string.Equals(val, "true", StringComparison.OrdinalIgnoreCase);
+                            opportunity.SolutionFitConfirmed = string.Equals(
+                                val,
+                                "true",
+                                StringComparison.OrdinalIgnoreCase
+                            );
                         }
                         else
                         {
@@ -87,17 +132,30 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         }
                     }
                 }
-                else if (string.Equals(actionKey, "action.create_followup_task", StringComparison.OrdinalIgnoreCase) && _activityRepository != null)
+                else if (
+                    string.Equals(
+                        actionKey,
+                        "action.create_followup_task",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && _activityRepository != null
+                )
                 {
                     string taskSubject = $"Follow up on stage transition: {targetStage.LabelEn}";
                     string dueInDays = "2";
                     if (rule?.Parameters != null)
                     {
-                        if (rule.Parameters.TryGetValue("taskSubject", out var ts) && !string.IsNullOrWhiteSpace(ts))
+                        if (
+                            rule.Parameters.TryGetValue("taskSubject", out var ts)
+                            && !string.IsNullOrWhiteSpace(ts)
+                        )
                         {
                             taskSubject = ts;
                         }
-                        if (rule.Parameters.TryGetValue("dueInDays", out var dd) && !string.IsNullOrWhiteSpace(dd))
+                        if (
+                            rule.Parameters.TryGetValue("dueInDays", out var dd)
+                            && !string.IsNullOrWhiteSpace(dd)
+                        )
                         {
                             dueInDays = dd;
                         }
@@ -113,19 +171,22 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         PartyId = opportunity.PartyId,
                         ActivityKind = SalesActivityKind.FollowUpLinked,
                         Summary = taskSubject,
-                        BodyText = $"Auto-created workflow follow-up task (Due in {dueInDays} days)",
-                        MetadataJson = JsonSerializer.Serialize(new
-                        {
-                            autoCreatedByWorkflow = true,
-                            dueInDays,
-                            targetStageKey = targetStage.StageKey,
-                            domainEventKey = evalResult.DomainEventToEmit
-                        }),
+                        BodyText =
+                            $"Auto-created workflow follow-up task (Due in {dueInDays} days)",
+                        MetadataJson = JsonSerializer.Serialize(
+                            new
+                            {
+                                autoCreatedByWorkflow = true,
+                                dueInDays,
+                                targetStageKey = targetStage.StageKey,
+                                domainEventKey = evalResult.DomainEventToEmit,
+                            }
+                        ),
                         ContainsPii = false,
                         ActorUserId = callerUserId,
                         ActorDisplaySnapshot = _currentUser.Username ?? "CRM Workflow Engine",
                         OccurredAtUtc = utcNow,
-                        IsActive = true
+                        IsActive = true,
                     };
                     await _activityRepository.AddAsync(followUpActivity, ct);
                 }
@@ -151,7 +212,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         Guid callerUserId,
         DateTime utcNow,
         WorkflowEvaluationResult? evalResult,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (_activityRepository == null)
         {
@@ -184,22 +246,24 @@ public sealed partial class MoveOpportunityStageCommandHandler
             ActivityKind = SalesActivityKind.StageMoved,
             Summary = summary,
             BodyText = bodyParts.Count > 0 ? string.Join(" | ", bodyParts) : null,
-            MetadataJson = JsonSerializer.Serialize(new
-            {
-                fromStageKey,
-                toStageKey = targetStage.StageKey,
-                transitionKind = transitionKind.ToString(),
-                usedStageOverride = usedOverride,
-                primaryContactRole = opportunity.PrimaryContactRole,
-                solutionFitConfirmed = opportunity.SolutionFitConfirmed,
-                domainEventKey = evalResult?.DomainEventToEmit ?? "GenericEvent",
-                postActionsExecuted = evalResult?.PostActionsToExecute ?? Array.Empty<string>()
-            }),
+            MetadataJson = JsonSerializer.Serialize(
+                new
+                {
+                    fromStageKey,
+                    toStageKey = targetStage.StageKey,
+                    transitionKind = transitionKind.ToString(),
+                    usedStageOverride = usedOverride,
+                    primaryContactRole = opportunity.PrimaryContactRole,
+                    solutionFitConfirmed = opportunity.SolutionFitConfirmed,
+                    domainEventKey = evalResult?.DomainEventToEmit ?? "GenericEvent",
+                    postActionsExecuted = evalResult?.PostActionsToExecute ?? Array.Empty<string>(),
+                }
+            ),
             ContainsPii = false,
             ActorUserId = callerUserId,
             ActorDisplaySnapshot = _currentUser.Username ?? "CRM User",
             OccurredAtUtc = utcNow,
-            IsActive = true
+            IsActive = true,
         };
 
         await _activityRepository.AddAsync(stageActivity, ct);
@@ -211,7 +275,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         Guid opportunityId,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
         {
@@ -231,7 +296,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Opportunity,
-            ct);
+            ct
+        );
 
         if (!canViewCached)
         {
@@ -239,8 +305,16 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        return CrmOpportunityDtoMapper.MapToDto(cached, replayRestricted, _idEncryption, isReplay: true);
+        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        return CrmOpportunityDtoMapper.MapToDto(
+            cached,
+            replayRestricted,
+            _idEncryption,
+            isReplay: true
+        );
     }
 
     private static string ComputePayloadHash(MoveOpportunityStageCommand request)
@@ -255,7 +329,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             request.EstimatedAmount,
             request.TargetCloseDate,
             PrimaryContactRole = request.PrimaryContactRole?.Trim(),
-            request.SolutionFitConfirmed
+            request.SolutionFitConfirmed,
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);

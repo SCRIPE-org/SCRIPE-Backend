@@ -17,7 +17,10 @@ namespace CustomFields.Application.Commands;
 /// live.
 /// </summary>
 public sealed record BackfillEntityFieldValuesCommand
-    : ICommand<BackfillEntityFieldValuesResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<BackfillEntityFieldValuesResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -36,7 +39,8 @@ public sealed record BackfillEntityFieldValuesResult(
     int ValuesSkippedAlreadyMigrated,
     int ValuesSkippedNoDefinitionTwin,
     int ValuesFailed,
-    IReadOnlyList<BackfillValueFailureDetail> Failures);
+    IReadOnlyList<BackfillValueFailureDetail> Failures
+);
 
 /// <summary>
 /// One source CustomFieldValue row that failed to backfill. "Log every
@@ -50,4 +54,5 @@ public sealed record BackfillValueFailureDetail(
     Guid? TenantId,
     string EntityTypeKey,
     Guid CustomFieldId,
-    string ErrorMessage);
+    string ErrorMessage
+);

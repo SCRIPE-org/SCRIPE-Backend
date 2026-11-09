@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
 

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Role;
@@ -30,10 +30,7 @@ public sealed class GetRoleAdminCountQueryHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result<int>> Handle(
-        GetRoleAdminCountQuery request,
-        CancellationToken ct
-    )
+    public async Task<Result<int>> Handle(GetRoleAdminCountQuery request, CancellationToken ct)
     {
         var decryptedIdDecrypted = _idEncryption.TryDecrypt(request.Id);
         if (decryptedIdDecrypted is null || decryptedIdDecrypted == Guid.Empty)
@@ -49,10 +46,7 @@ public sealed class GetRoleAdminCountQueryHandler
         if (role == null || !_currentUser.HasPermissionForTenant("roles.view", role.TenantId))
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
-        var count = await _roleRepository.CountAdminsWithRoleAsync(
-            decryptedId,
-            ct
-        );
+        var count = await _roleRepository.CountAdminsWithRoleAsync(decryptedId, ct);
         return Result<int>.Success(count);
     }
 }

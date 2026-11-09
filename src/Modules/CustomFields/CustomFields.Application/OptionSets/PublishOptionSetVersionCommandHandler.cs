@@ -55,7 +55,8 @@ public sealed class PublishOptionSetVersionCommandHandler
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IDateTimeProvider clock,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sets = sets;
         _versions = versions;
@@ -74,13 +75,17 @@ public sealed class PublishOptionSetVersionCommandHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.VersionEntity) }]);
+                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.VersionEntity) }]
+            );
         }
 
         var version = await _versions.GetByIdAsync(decrypted.Value, ct);
         if (version is null || version.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.VersionEntity)
+            );
         }
 
         // Ownership guard on the version's own denormalized tenant, same shape as the draft-edit path.
@@ -88,12 +93,18 @@ public sealed class PublishOptionSetVersionCommandHandler
         {
             if (version.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.VersionEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.VersionEntity)
+            );
         }
 
         var set = await _sets.GetByIdAsync(version.OptionSetId, ct);
@@ -116,7 +127,11 @@ public sealed class PublishOptionSetVersionCommandHandler
             // something already moved on from.
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
-                _l["customFields.optionSets.versionNotDraft", new { status = version.Status.ToString() }]);
+                _l[
+                    "customFields.optionSets.versionNotDraft",
+                    new { status = version.Status.ToString() }
+                ]
+            );
         }
 
         // A version with no items must not become the set's published list: binding a field to it
@@ -126,7 +141,8 @@ public sealed class PublishOptionSetVersionCommandHandler
         {
             return Error.Validation(
                 ErrorCodes.Required,
-                _l["customFields.optionSets.itemsRequired"]);
+                _l["customFields.optionSets.itemsRequired"]
+            );
         }
 
         // ── The invariant. Demote every incumbent, then promote, in one save. ────────────────────

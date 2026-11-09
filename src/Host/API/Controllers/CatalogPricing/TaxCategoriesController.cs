@@ -1,6 +1,5 @@
-using Microsoft.AspNetCore.RateLimiting;
-using Asp.Versioning;
 using API.Extensions;
+using Asp.Versioning;
 using AstraFlow.Mediator;
 using CatalogPricing.Application.Commands;
 using CatalogPricing.Application.DTOs;
@@ -8,6 +7,7 @@ using CatalogPricing.Application.Queries;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers.CatalogPricing;
 
@@ -30,10 +30,22 @@ public sealed class TaxCategoriesController(ISender mediator) : ControllerBase
     [HttpPost]
     [PermissionRequired("catalog-pricing.apply-discount-tax.manage")]
     [ProducesResponseType(typeof(TaxCategoryResponse), StatusCodes.Status201Created)]
-    public async Task<IActionResult> Create([FromBody] CreateTaxCategoryRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateTaxCategoryRequest request,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(new CreateTaxCategoryCommand(
-            request.Name, request.Code, request.RatePercentage, request.IsInclusive), ct);
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ErrorResult(result.Error);
+        var result = await mediator.Send(
+            new CreateTaxCategoryCommand(
+                request.Name,
+                request.Code,
+                request.RatePercentage,
+                request.IsInclusive
+            ),
+            ct
+        );
+        return result.IsSuccess
+            ? StatusCode(StatusCodes.Status201Created, result.Value)
+            : this.ErrorResult(result.Error);
     }
 }

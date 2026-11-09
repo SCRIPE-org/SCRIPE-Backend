@@ -104,7 +104,11 @@ public sealed class CRMMenuProviderTests
         foreach (var item in items)
         {
             item.Resource.Should().NotBeNullOrWhiteSpace();
-            item.Resource.Should().NotEndWith(".view", "menu items must map to HTTP route .read actions, never polymorphic bridge .view actions");
+            item.Resource.Should()
+                .NotEndWith(
+                    ".view",
+                    "menu items must map to HTTP route .read actions, never polymorphic bridge .view actions"
+                );
         }
     }
 }

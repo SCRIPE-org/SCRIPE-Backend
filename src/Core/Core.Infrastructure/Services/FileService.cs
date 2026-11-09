@@ -2,13 +2,12 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
-
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -37,7 +36,8 @@ public sealed class FileService : IFileService
         _blobStorage = blobStorage;
         _blobStorageSettings = blobStorageSettings.Value;
 
-        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+        var profileSettings =
+            configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
             ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
             ?? new FileSettings
             {
@@ -48,11 +48,17 @@ public sealed class FileService : IFileService
             };
 
         // Enforce unified profile-images directory path
-        if (profileSettings.StoragePath == "FileHost/admins-images" || string.IsNullOrEmpty(profileSettings.StoragePath))
+        if (
+            profileSettings.StoragePath == "FileHost/admins-images"
+            || string.IsNullOrEmpty(profileSettings.StoragePath)
+        )
         {
             profileSettings.StoragePath = "FileHost/profile-images";
         }
-        if (profileSettings.RequestPath == "/api/files/admin-images" || string.IsNullOrEmpty(profileSettings.RequestPath))
+        if (
+            profileSettings.RequestPath == "/api/files/admin-images"
+            || string.IsNullOrEmpty(profileSettings.RequestPath)
+        )
         {
             profileSettings.RequestPath = "/api/files/profile-images";
         }
@@ -124,15 +130,17 @@ public sealed class FileService : IFileService
         "admin-image",
         "video",
         "email-images",
-        "email-attachments"
+        "email-attachments",
     };
 
     private bool IsPublicScheme(string scheme) => PublicSchemes.Contains(scheme);
 
     private bool IsCloudUrl(string path) =>
-        !string.IsNullOrEmpty(path) &&
-        (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-         path.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+        !string.IsNullOrEmpty(path)
+        && (
+            path.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        );
 
     private (string Container, string FileName)? ParseUrl(string url)
     {
@@ -150,8 +158,10 @@ public sealed class FileService : IFileService
         }
 
         var startIndex = 0;
-        if (!string.IsNullOrEmpty(_blobStorageSettings.BucketName) &&
-            parts[0].Equals(_blobStorageSettings.BucketName, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrEmpty(_blobStorageSettings.BucketName)
+            && parts[0].Equals(_blobStorageSettings.BucketName, StringComparison.OrdinalIgnoreCase)
+        )
         {
             startIndex = 1;
         }
@@ -219,9 +229,10 @@ public sealed class FileService : IFileService
         // text format it has no magic-byte signature ValidateMagicBytes could check. Sanitize
         // before the bytes reach storage — once written, the file is served as image/svg+xml and
         // nothing downstream inspects it again.
-        var contentStream = extension == "svg"
-            ? await CreateSanitizedSvgStreamAsync(stream, cancellationToken)
-            : stream;
+        var contentStream =
+            extension == "svg"
+                ? await CreateSanitizedSvgStreamAsync(stream, cancellationToken)
+                : stream;
 
         // Generate filename
         // If preferredFileName is provided, use it. Otherwise generate unique ID.
@@ -234,15 +245,29 @@ public sealed class FileService : IFileService
         {
             if (IsPublicScheme(scheme))
             {
-                _logger.LogInformation("Uploading public file {FileName} to Cloud storage ({Provider}) under scheme '{Scheme}'", fileName, _blobStorageSettings.Provider, scheme);
+                _logger.LogInformation(
+                    "Uploading public file {FileName} to Cloud storage ({Provider}) under scheme '{Scheme}'",
+                    fileName,
+                    _blobStorageSettings.Provider,
+                    scheme
+                );
                 var contentType = GetContentType("." + extension);
-                return await _blobStorage.UploadAsync(scheme, uniqueFileName, contentStream, contentType, cancellationToken);
+                return await _blobStorage.UploadAsync(
+                    scheme,
+                    uniqueFileName,
+                    contentStream,
+                    contentType,
+                    cancellationToken
+                );
             }
             else
             {
                 // Sensitive scheme - fallback locally and log a warning
                 // TODO: Integrate private/sensitive cloud storage bucket/provider in the future
-                _logger.LogWarning("Scheme '{Scheme}' is private/sensitive. Routing to local disk storage fallback. Dangerous in multi-instance cloud deployments.", scheme);
+                _logger.LogWarning(
+                    "Scheme '{Scheme}' is private/sensitive. Routing to local disk storage fallback. Dangerous in multi-instance cloud deployments.",
+                    scheme
+                );
             }
         }
 
@@ -271,14 +296,21 @@ public sealed class FileService : IFileService
         && !fileName.Contains(':')
         && !fileName.Any(char.IsControl);
 
-    public async Task DeleteFileAsync(string filePath, CancellationToken cancellationToken = default)
+    public async Task DeleteFileAsync(
+        string filePath,
+        CancellationToken cancellationToken = default
+    )
     {
         if (IsCloudUrl(filePath))
         {
             var parsed = ParseUrl(filePath);
             if (parsed != null)
             {
-                await _blobStorage.DeleteAsync(parsed.Value.Container, parsed.Value.FileName, cancellationToken);
+                await _blobStorage.DeleteAsync(
+                    parsed.Value.Container,
+                    parsed.Value.FileName,
+                    cancellationToken
+                );
                 _logger.LogInformation("Deleted cloud file {Path}", filePath);
                 return;
             }
@@ -303,7 +335,11 @@ public sealed class FileService : IFileService
             var parsed = ParseUrl(filePath);
             if (parsed != null)
             {
-                return await _blobStorage.ExistsAsync(parsed.Value.Container, parsed.Value.FileName, cancellationToken);
+                return await _blobStorage.ExistsAsync(
+                    parsed.Value.Container,
+                    parsed.Value.FileName,
+                    cancellationToken
+                );
             }
             return false;
         }
@@ -320,20 +356,35 @@ public sealed class FileService : IFileService
         // Handle legacy admin-images request path
         if (relativePath.StartsWith("/api/files/admin-images", StringComparison.OrdinalIgnoreCase))
         {
-            relativePath = "FileHost/profile-images" + relativePath.Substring("/api/files/admin-images".Length);
+            relativePath =
+                "FileHost/profile-images"
+                + relativePath.Substring("/api/files/admin-images".Length);
         }
-        else if (relativePath.StartsWith("api/files/admin-images", StringComparison.OrdinalIgnoreCase))
+        else if (
+            relativePath.StartsWith("api/files/admin-images", StringComparison.OrdinalIgnoreCase)
+        )
         {
-            relativePath = "FileHost/profile-images" + relativePath.Substring("api/files/admin-images".Length);
+            relativePath =
+                "FileHost/profile-images" + relativePath.Substring("api/files/admin-images".Length);
         }
         else
         {
             // Remove URL prefix if present
             foreach (var settings in _schemeSettings.Values)
             {
-                if (!string.IsNullOrEmpty(settings.RequestPath) && relativePath.StartsWith(settings.RequestPath, StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.IsNullOrEmpty(settings.RequestPath)
+                    && relativePath.StartsWith(
+                        settings.RequestPath,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
-                    relativePath = relativePath.Replace(settings.RequestPath, settings.StoragePath!, StringComparison.OrdinalIgnoreCase);
+                    relativePath = relativePath.Replace(
+                        settings.RequestPath,
+                        settings.StoragePath!,
+                        StringComparison.OrdinalIgnoreCase
+                    );
                     break;
                 }
             }
@@ -358,7 +409,11 @@ public sealed class FileService : IFileService
                 var parsed = ParseUrl(fileUrl);
                 if (parsed != null)
                 {
-                    var stream = await _blobStorage.DownloadAsync(parsed.Value.Container, parsed.Value.FileName, cancellationToken);
+                    var stream = await _blobStorage.DownloadAsync(
+                        parsed.Value.Container,
+                        parsed.Value.FileName,
+                        cancellationToken
+                    );
                     if (stream == null)
                     {
                         return null;

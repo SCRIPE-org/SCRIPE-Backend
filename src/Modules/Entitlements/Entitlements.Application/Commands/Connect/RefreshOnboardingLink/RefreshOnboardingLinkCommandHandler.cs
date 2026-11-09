@@ -1,10 +1,9 @@
-using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
-
+using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 using Entitlements.Application.Exceptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -61,7 +60,10 @@ public sealed class RefreshOnboardingLinkCommandHandler
         // ── Self-heal: sync live status from Stripe (handles missed webhooks) ──
         try
         {
-            var liveStatus = await _connectService.RetrieveAccountAsync(account.StripeAccountId, ct);
+            var liveStatus = await _connectService.RetrieveAccountAsync(
+                account.StripeAccountId,
+                ct
+            );
 
             var tracked = await _accountRepo.GetByIdAsync(account.Id, ct);
             if (tracked != null)
@@ -92,7 +94,11 @@ public sealed class RefreshOnboardingLinkCommandHandler
 
                 _logger.LogInformation(
                     "Synced Stripe account {StripeAccountId} status: Charges={Charges}, Payouts={Payouts}, Status={Status}",
-                    account.StripeAccountId, tracked.ChargesEnabled, tracked.PayoutsEnabled, tracked.OnboardingStatus);
+                    account.StripeAccountId,
+                    tracked.ChargesEnabled,
+                    tracked.PayoutsEnabled,
+                    tracked.OnboardingStatus
+                );
 
                 // If now fully onboarded, no need for another onboarding link
                 if (tracked.IsFullyOnboarded)
@@ -101,9 +107,11 @@ public sealed class RefreshOnboardingLinkCommandHandler
         }
         catch (StripeConnectException ex)
         {
-            _logger.LogWarning(ex,
+            _logger.LogWarning(
+                ex,
                 "Could not sync Stripe account {StripeAccountId} status — continuing with link refresh",
-                account.StripeAccountId);
+                account.StripeAccountId
+            );
         }
 
         // Re-check original state for non-synced path
@@ -116,16 +124,20 @@ public sealed class RefreshOnboardingLinkCommandHandler
 
             _logger.LogInformation(
                 "Refreshed onboarding link for Stripe account {StripeAccountId} (Tenant {TenantId})",
-                account.StripeAccountId, tenantId
+                account.StripeAccountId,
+                tenantId
             );
 
             return url;
         }
         catch (StripeConnectException ex)
         {
-            _logger.LogError(ex,
+            _logger.LogError(
+                ex,
                 "Stripe Connect error refreshing onboarding link for {StripeAccountId}: {ErrorCode}",
-                account.StripeAccountId, ex.ErrorCode);
+                account.StripeAccountId,
+                ex.ErrorCode
+            );
             return Error.Problem(_localizer["stripeConnect.apiError"]);
         }
     }

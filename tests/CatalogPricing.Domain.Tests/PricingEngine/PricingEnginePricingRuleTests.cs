@@ -21,7 +21,13 @@ public sealed class PricingEnginePricingRuleTests
         var rules = new[] { PricingRule(_offeringId, 45m, id: ruleId) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PricingRule);
         result.WinningCandidateId.Should().Be(ruleId);
@@ -40,7 +46,13 @@ public sealed class PricingEnginePricingRuleTests
             PricingRule(_offeringId, 33m, priority: 5),
         };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, NoPriceBooks, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            NoPriceBooks,
+            NoDiscounts
+        );
 
         result.WinningCandidateId.Should().Be(highId);
         result.Amount.Should().Be(55m);
@@ -53,7 +65,13 @@ public sealed class PricingEnginePricingRuleTests
         var rules = new[] { PricingRule(_offeringId, 45m, conditionsMatched: false) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -65,7 +83,13 @@ public sealed class PricingEnginePricingRuleTests
         var rules = new[] { PricingRule(Guid.NewGuid(), 45m) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -77,7 +101,13 @@ public sealed class PricingEnginePricingRuleTests
         var rules = new[] { PricingRule(_offeringId, 45m, currency: "EUR") };
         var books = new[] { PriceBook(_offeringId, 60m, currency: "USD") };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -89,7 +119,13 @@ public sealed class PricingEnginePricingRuleTests
         var rules = new[] { PricingRule(_offeringId, 45m, effectiveFromUtc: AsOf.AddDays(1)) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -103,7 +139,13 @@ public sealed class PricingEnginePricingRuleTests
         var rules = new[] { PricingRule(_offeringId, 45m, id: ruleId) };
         var books = new[] { PriceBook(_offeringId, 60m, id: bookId) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            books,
+            NoDiscounts
+        );
 
         var bookEntry = result.Trace.Single(t => t.CandidateId == bookId);
         bookEntry.Applied.Should().BeFalse();

@@ -22,7 +22,8 @@ public sealed class DeleteRecommendationRuleCommandHandler
         IRecommendationRuleRepository rulesRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _rulesRepo = rulesRepo;
         _idEncryption = idEncryption;
@@ -36,8 +37,10 @@ public sealed class DeleteRecommendationRuleCommandHandler
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("recommendation rule") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("recommendation rule") }]
+            );
         }
         var id = decryptedId.Value;
 

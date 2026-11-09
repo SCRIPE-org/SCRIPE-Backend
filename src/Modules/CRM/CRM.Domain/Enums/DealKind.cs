@@ -23,5 +23,5 @@ public enum DealKind
     /// <summary>
     /// Professional services, consulting, or implementation engagement.
     /// </summary>
-    Services = 3
+    Services = 3,
 }

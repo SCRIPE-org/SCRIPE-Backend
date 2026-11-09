@@ -1,9 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Identity.Domain.Entities;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Menu;
 

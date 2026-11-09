@@ -20,14 +20,21 @@ public sealed record AllocationRequest
         int quantity,
         TimeInterval interval,
         TimeSpan bufferBefore = default,
-        TimeSpan bufferAfter = default)
+        TimeSpan bufferAfter = default
+    )
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be positive.");
         if (bufferBefore < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(bufferBefore), "Setup buffer must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(bufferBefore),
+                "Setup buffer must not be negative."
+            );
         if (bufferAfter < TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(bufferAfter), "Cleanup buffer must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(bufferAfter),
+                "Cleanup buffer must not be negative."
+            );
 
         ResourceId = resourceId;
         Quantity = quantity;

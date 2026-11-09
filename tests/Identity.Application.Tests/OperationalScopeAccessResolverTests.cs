@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
-using AwesomeAssertions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -20,7 +20,8 @@ public sealed class OperationalScopeAccessResolverTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ITenantRepository _tenants = Substitute.For<ITenantRepository>();
     private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
-    private readonly IOperationalScopeGrantRepository _grants = Substitute.For<IOperationalScopeGrantRepository>();
+    private readonly IOperationalScopeGrantRepository _grants =
+        Substitute.For<IOperationalScopeGrantRepository>();
     private readonly IAuditService _audit = Substitute.For<IAuditService>();
     private readonly OperationalScopeAccessResolver _sut;
 
@@ -30,8 +31,11 @@ public sealed class OperationalScopeAccessResolverTests
         _currentUser.IsAdmin.Returns(true);
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
         _currentUser.HasPermission("venue.scope.override").Returns(false);
-        _admins.GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>()).Returns((Admin?)null);
-        _grants.GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+        _admins
+            .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns((Admin?)null);
+        _grants
+            .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<OperationalScopeGrant>());
         _sut = new OperationalScopeAccessResolver(_currentUser, _tenants, _admins, _grants, _audit);
     }
@@ -44,7 +48,9 @@ public sealed class OperationalScopeAccessResolverTests
         var allowed = await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None);
 
         allowed.Should().BeTrue();
-        await _grants.DidNotReceiveWithAnyArgs().GetActiveForAdminAndTenantAsync(default, default, default);
+        await _grants
+            .DidNotReceiveWithAnyArgs()
+            .GetActiveForAdminAndTenantAsync(default, default, default);
     }
 
     [Fact]
@@ -61,7 +67,9 @@ public sealed class OperationalScopeAccessResolverTests
     [InlineData(OperationalScopeTargetKind.Site)]
     [InlineData(OperationalScopeTargetKind.Facility)]
     [InlineData(OperationalScopeTargetKind.Resource)]
-    public async Task Restricted_AllowsEachExplicitScopeLevelAndItsOwnedDescendants(OperationalScopeTargetKind kind)
+    public async Task Restricted_AllowsEachExplicitScopeLevelAndItsOwnedDescendants(
+        OperationalScopeTargetKind kind
+    )
     {
         SetMode(VenueOperatorScopeMode.Restricted);
         var target = Target();
@@ -72,7 +80,8 @@ public sealed class OperationalScopeAccessResolverTests
             OperationalScopeTargetKind.Resource => target.ResourceId,
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
-        _grants.GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+        _grants
+            .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
             .Returns([new OperationalScopeGrant { TargetKind = kind, TargetId = targetId }]);
 
         var allowed = await _sut.CanAccessAsync(_tenantId, target, CancellationToken.None);
@@ -85,12 +94,15 @@ public sealed class OperationalScopeAccessResolverTests
     {
         SetMode(VenueOperatorScopeMode.Restricted);
         var target = Target();
-        _grants.GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
-            .Returns([new OperationalScopeGrant
-            {
-                TargetKind = OperationalScopeTargetKind.Resource,
-                TargetId = Guid.NewGuid(),
-            }]);
+        _grants
+            .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
+            .Returns([
+                new OperationalScopeGrant
+                {
+                    TargetKind = OperationalScopeTargetKind.Resource,
+                    TargetId = Guid.NewGuid(),
+                },
+            ]);
 
         var allowed = await _sut.CanAccessAsync(_tenantId, target, CancellationToken.None);
 
@@ -101,7 +113,8 @@ public sealed class OperationalScopeAccessResolverTests
     public async Task Restricted_ProtectedTenantOwnerRetainsTenantWideAuthority()
     {
         SetMode(VenueOperatorScopeMode.Restricted);
-        _admins.GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
+        _admins
+            .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
             .Returns(new Admin { Id = _adminId });
 
         var allowed = await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None);
@@ -118,9 +131,14 @@ public sealed class OperationalScopeAccessResolverTests
         var allowed = await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None);
 
         allowed.Should().BeTrue();
-        await _audit.Received(1).WriteLogAsync(
-            Arg.Is<AuditLog>(log => log.EventType == "VenueOperationalScopeOverrideUsed" && log.UserId == _adminId),
-            Arg.Any<CancellationToken>());
+        await _audit
+            .Received(1)
+            .WriteLogAsync(
+                Arg.Is<AuditLog>(log =>
+                    log.EventType == "VenueOperationalScopeOverrideUsed" && log.UserId == _adminId
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -135,14 +153,22 @@ public sealed class OperationalScopeAccessResolverTests
     }
 
     private void SetMode(VenueOperatorScopeMode mode) =>
-        _tenants.GetByIdWithSettingsAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant
-            {
-                Id = _tenantId,
-                Name = "Venue tenant",
-                Code = "venue",
-                Settings = new TenantSettings { TenantId = _tenantId, VenueOperatorScopeMode = mode },
-            });
+        _tenants
+            .GetByIdWithSettingsAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = _tenantId,
+                    Name = "Venue tenant",
+                    Code = "venue",
+                    Settings = new TenantSettings
+                    {
+                        TenantId = _tenantId,
+                        VenueOperatorScopeMode = mode,
+                    },
+                }
+            );
 
-    private static OperationalScopeTarget Target() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+    private static OperationalScopeTarget Target() =>
+        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 }

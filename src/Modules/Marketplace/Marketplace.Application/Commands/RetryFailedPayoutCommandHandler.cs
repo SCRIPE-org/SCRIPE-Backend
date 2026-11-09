@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Events;
 using Marketplace.Domain.Enums;
 using Marketplace.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace Marketplace.Application.Commands;
@@ -43,13 +43,21 @@ public sealed class RetryFailedPayoutCommandHandler(
 
         if (payout.Status != PayoutStatus.Failed)
         {
-            return Result.Failure<bool>(Error.Validation(
-                $"Only Failed payouts can be retried (current: {payout.Status})."));
+            return Result.Failure<bool>(
+                Error.Validation($"Only Failed payouts can be retried (current: {payout.Status}).")
+            );
         }
 
         logger.LogInformation("Retrying previously-Failed payout {PayoutId}.", payout.Id);
 
         return await PayoutSettlementExecutor.ClaimAndSettleAsync(
-            payout, request.ExternalReference, payoutRepo, uow, eventPublisher, logger, ct);
+            payout,
+            request.ExternalReference,
+            payoutRepo,
+            uow,
+            eventPublisher,
+            logger,
+            ct
+        );
     }
 }

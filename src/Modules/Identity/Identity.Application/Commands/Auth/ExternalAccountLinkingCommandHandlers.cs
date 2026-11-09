@@ -17,7 +17,8 @@ public sealed class LinkAdminExternalAccountCommandHandler(
 {
     public async Task<Result<LinkedExternalLoginDto>> Handle(
         LinkAdminExternalAccountCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var idp = await idpRepo.GetByIdAsync(request.IdentityProviderId, ct);
         if (idp is null)
@@ -35,14 +36,18 @@ public sealed class LinkAdminExternalAccountCommandHandler(
         {
             if (existing.AdminId == request.AdminId)
             {
-                if (!string.IsNullOrWhiteSpace(request.IdempotencyKey)
-                    && existing.IdentityProviderId == request.IdentityProviderId)
+                if (
+                    !string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                    && existing.IdentityProviderId == request.IdentityProviderId
+                )
                 {
-                    return Result.Replay(new LinkedExternalLoginDto(
-                        existing.Id,
-                        existing.ProviderName,
-                        existing.Email
-                    ));
+                    return Result.Replay(
+                        new LinkedExternalLoginDto(
+                            existing.Id,
+                            existing.ProviderName,
+                            existing.Email
+                        )
+                    );
                 }
 
                 return Error.Conflict("This external identity is already linked to your account");
@@ -65,11 +70,13 @@ public sealed class LinkAdminExternalAccountCommandHandler(
         await externalLoginRepo.AddAsync(externalLogin, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
-        return Result.Success(new LinkedExternalLoginDto(
-            externalLogin.Id,
-            externalLogin.ProviderName,
-            externalLogin.Email
-        ));
+        return Result.Success(
+            new LinkedExternalLoginDto(
+                externalLogin.Id,
+                externalLogin.ProviderName,
+                externalLogin.Email
+            )
+        );
     }
 }
 
@@ -83,7 +90,8 @@ public sealed class UnlinkAdminExternalAccountCommandHandler(
 {
     public async Task<Result> Handle(
         UnlinkAdminExternalAccountCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var login = await externalLoginRepo.GetByIdAsync(request.ExternalLoginId, ct);
         if (login is null || login.AdminId != request.AdminId)
@@ -107,7 +115,8 @@ public sealed class LinkUserExternalAccountCommandHandler(
 {
     public async Task<Result<LinkedExternalLoginDto>> Handle(
         LinkUserExternalAccountCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var idp = await idpRepo.GetByIdAsync(request.IdentityProviderId, ct);
         if (idp is null)
@@ -125,14 +134,18 @@ public sealed class LinkUserExternalAccountCommandHandler(
         {
             if (existing.UserId == request.UserId)
             {
-                if (!string.IsNullOrWhiteSpace(request.IdempotencyKey)
-                    && existing.IdentityProviderId == request.IdentityProviderId)
+                if (
+                    !string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                    && existing.IdentityProviderId == request.IdentityProviderId
+                )
                 {
-                    return Result.Replay(new LinkedExternalLoginDto(
-                        existing.Id,
-                        existing.ProviderName,
-                        existing.Email
-                    ));
+                    return Result.Replay(
+                        new LinkedExternalLoginDto(
+                            existing.Id,
+                            existing.ProviderName,
+                            existing.Email
+                        )
+                    );
                 }
 
                 return Error.Conflict("This external identity is already linked to your account");
@@ -155,11 +168,13 @@ public sealed class LinkUserExternalAccountCommandHandler(
         await externalLoginRepo.AddAsync(externalLogin, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
-        return Result.Success(new LinkedExternalLoginDto(
-            externalLogin.Id,
-            externalLogin.ProviderName,
-            externalLogin.Email
-        ));
+        return Result.Success(
+            new LinkedExternalLoginDto(
+                externalLogin.Id,
+                externalLogin.ProviderName,
+                externalLogin.Email
+            )
+        );
     }
 }
 
@@ -171,9 +186,7 @@ public sealed class UnlinkUserExternalAccountCommandHandler(
     IIdentityUnitOfWork unitOfWork
 ) : IRequestHandler<UnlinkUserExternalAccountCommand, Result>
 {
-    public async Task<Result> Handle(
-        UnlinkUserExternalAccountCommand request,
-        CancellationToken ct)
+    public async Task<Result> Handle(UnlinkUserExternalAccountCommand request, CancellationToken ct)
     {
         var login = await externalLoginRepo.GetByIdAsync(request.ExternalLoginId, ct);
         if (login is null || login.UserId != request.UserId)

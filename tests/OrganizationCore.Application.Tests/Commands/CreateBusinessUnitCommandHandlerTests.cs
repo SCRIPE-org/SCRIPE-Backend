@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
-using OrganizationCore.Application.Abstractions;
 
 namespace OrganizationCore.Application.Tests.Commands;
 
@@ -14,17 +14,27 @@ using Entity = OrganizationCore.Domain.Entities.BusinessUnit;
 
 public sealed class CreateBusinessUnitCommandHandlerTests
 {
-    private readonly IBusinessUnitRepository _repository = Substitute.For<IBusinessUnitRepository>();
-    private readonly ILegalEntityRepository _legalEntityRepository = Substitute.For<ILegalEntityRepository>();
+    private readonly IBusinessUnitRepository _repository =
+        Substitute.For<IBusinessUnitRepository>();
+    private readonly ILegalEntityRepository _legalEntityRepository =
+        Substitute.For<ILegalEntityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly CreateBusinessUnitCommandHandler _handler;
 
     public CreateBusinessUnitCommandHandlerTests()
     {
-        _handler = new CreateBusinessUnitCommandHandler(_repository, _legalEntityRepository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _handler = new CreateBusinessUnitCommandHandler(
+            _repository,
+            _legalEntityRepository,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -36,13 +46,19 @@ public sealed class CreateBusinessUnitCommandHandlerTests
 
         var legalEntityId = Guid.NewGuid();
         var parentBusinessUnitId = Guid.NewGuid();
-        var command = new CreateBusinessUnitCommand("Test Business Unit", "encrypted-legal-entity-id", "encrypted-parent-id");
+        var command = new CreateBusinessUnitCommand(
+            "Test Business Unit",
+            "encrypted-legal-entity-id",
+            "encrypted-parent-id"
+        );
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
         _idEncryption.TryDecrypt(command.ParentBusinessUnitId!).Returns(parentBusinessUnitId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
-        _legalEntityRepository.GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
+        _legalEntityRepository
+            .GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.LegalEntity { Id = legalEntityId });
-        _repository.GetByIdAsync(parentBusinessUnitId, Arg.Any<CancellationToken>())
+        _repository
+            .GetByIdAsync(parentBusinessUnitId, Arg.Any<CancellationToken>())
             .Returns(new Entity { Id = parentBusinessUnitId });
 
         // Act
@@ -52,13 +68,17 @@ public sealed class CreateBusinessUnitCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be("encrypted-id");
 
-        await _repository.Received(1).AddAsync(
-            Arg.Is<Entity>(e =>
-                e.Name == command.Name &&
-                e.LegalEntityId == legalEntityId &&
-                e.ParentBusinessUnitId == parentBusinessUnitId &&
-                e.TenantId == tenantId),
-            Arg.Any<CancellationToken>());
+        await _repository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<Entity>(e =>
+                    e.Name == command.Name
+                    && e.LegalEntityId == legalEntityId
+                    && e.ParentBusinessUnitId == parentBusinessUnitId
+                    && e.TenantId == tenantId
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -92,9 +112,14 @@ public sealed class CreateBusinessUnitCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
 
         var legalEntityId = Guid.NewGuid();
-        var command = new CreateBusinessUnitCommand("Test Business Unit", "encrypted-legal-entity-id", null);
+        var command = new CreateBusinessUnitCommand(
+            "Test Business Unit",
+            "encrypted-legal-entity-id",
+            null
+        );
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
-        _legalEntityRepository.GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
+        _legalEntityRepository
+            .GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.LegalEntity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -121,12 +146,18 @@ public sealed class CreateBusinessUnitCommandHandlerTests
 
         var legalEntityId = Guid.NewGuid();
         var parentBusinessUnitId = Guid.NewGuid();
-        var command = new CreateBusinessUnitCommand("Test Business Unit", "encrypted-legal-entity-id", "encrypted-parent-id");
+        var command = new CreateBusinessUnitCommand(
+            "Test Business Unit",
+            "encrypted-legal-entity-id",
+            "encrypted-parent-id"
+        );
         _idEncryption.TryDecrypt(command.LegalEntityId).Returns(legalEntityId);
         _idEncryption.TryDecrypt(command.ParentBusinessUnitId!).Returns(parentBusinessUnitId);
-        _legalEntityRepository.GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
+        _legalEntityRepository
+            .GetByIdAsync(legalEntityId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.LegalEntity { Id = legalEntityId });
-        _repository.GetByIdAsync(parentBusinessUnitId, Arg.Any<CancellationToken>())
+        _repository
+            .GetByIdAsync(parentBusinessUnitId, Arg.Any<CancellationToken>())
             .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -150,7 +181,11 @@ public sealed class CreateBusinessUnitCommandHandlerTests
         // exposed to -- and made mutable by -- every tenant in the system.
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var command = new CreateBusinessUnitCommand("Test Business Unit", "encrypted-legal-entity-id", null);
+        var command = new CreateBusinessUnitCommand(
+            "Test Business Unit",
+            "encrypted-legal-entity-id",
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

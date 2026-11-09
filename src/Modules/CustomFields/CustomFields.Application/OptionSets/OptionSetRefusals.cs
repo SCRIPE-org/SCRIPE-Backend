@@ -39,5 +39,6 @@ internal static class OptionSetRefusals
     public static Error SystemManaged(OptionSet set, ILocalizer l) =>
         Error.Forbidden(
             ErrorCodes.Forbidden,
-            l["customFields.optionSets.systemManaged", new { key = set.StableKey }]);
+            l["customFields.optionSets.systemManaged", new { key = set.StableKey }]
+        );
 }

@@ -1,10 +1,10 @@
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
 using CRM.Application.Commands.Opportunities;
 using CRM.Application.DTOs.Opportunities;
@@ -47,11 +47,18 @@ public class OpportunitiesController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] string? stageKey = null,
         [FromQuery] OpportunityStatus? status = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = new GetOpportunitiesQuery(Page: page, PageSize: pageSize, Search: search, Status: status, StageKey: stageKey);
+        var query = new GetOpportunitiesQuery(
+            Page: page,
+            PageSize: pageSize,
+            Search: search,
+            Status: status,
+            StageKey: stageKey
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -77,7 +84,8 @@ public class OpportunitiesController : ControllerBase
     [PermissionRequired("crm.opportunities.create")]
     public async Task<IActionResult> CreateOpportunity(
         [FromBody] CreateOpportunityRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateOpportunityCommand(
             Title: request.Title,
@@ -100,7 +108,8 @@ public class OpportunitiesController : ControllerBase
             result,
             dto => dto.IsReplay,
             nameof(GetOpportunityById),
-            dto => new { id = dto.Id });
+            dto => new { id = dto.Id }
+        );
     }
 
     /// <summary>
@@ -111,7 +120,8 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> UpdateOpportunity(
         string id,
         [FromBody] UpdateOpportunityRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateOpportunityCommand(
             OpportunityId: id,
@@ -137,7 +147,8 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> AssignOpportunityOwner(
         string id,
         [FromBody] AssignOpportunityOwnerRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new AssignOpportunityOwnerCommand(
             OpportunityId: id,
@@ -159,7 +170,8 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> MoveOpportunityStage(
         string id,
         [FromBody] MoveOpportunityStageRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new MoveOpportunityStageCommand(
             OpportunityId: id,
@@ -187,7 +199,8 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> CloseOpportunity(
         string id,
         [FromBody] CloseOpportunityRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CloseOpportunityCommand(
             OpportunityId: id,
@@ -219,7 +232,8 @@ public class OpportunitiesController : ControllerBase
     public async Task<IActionResult> ReopenOpportunity(
         string id,
         [FromBody] ReopenOpportunityRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new ReopenOpportunityCommand(
             OpportunityId: id,

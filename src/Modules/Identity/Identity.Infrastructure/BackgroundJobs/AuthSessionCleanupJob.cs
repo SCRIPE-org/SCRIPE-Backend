@@ -33,7 +33,10 @@ public class AuthSessionCleanupJob(
         var challengesDeleted = await challengeRepository.DeleteExpiredAsync(ct);
         if (challengesDeleted > 0)
         {
-            logger.LogInformation("Cleaned up {Count} expired WebAuthn challenges", challengesDeleted);
+            logger.LogInformation(
+                "Cleaned up {Count} expired WebAuthn challenges",
+                challengesDeleted
+            );
         }
 
         if (qrDeleted > 0 || challengesDeleted > 0)

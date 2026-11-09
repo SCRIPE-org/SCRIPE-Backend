@@ -15,7 +15,8 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 public sealed class CommissionChargeReconciliationJob(
     IServiceScopeFactory scopeFactory,
     IDateTimeProvider clock,
-    ILogger<CommissionChargeReconciliationJob> logger) : IAutoRegisteredJob
+    ILogger<CommissionChargeReconciliationJob> logger
+) : IAutoRegisteredJob
 {
     private static readonly TimeSpan MinimumUnresolvedAge = TimeSpan.FromMinutes(5);
     private const int BatchSize = 100;
@@ -32,12 +33,15 @@ public sealed class CommissionChargeReconciliationJob(
         IReadOnlyList<(Guid InvoiceId, Guid AttemptId)> unresolved;
         using (var discoveryScope = scopeFactory.CreateScope())
         {
-            var attempts = discoveryScope.ServiceProvider
-                .GetRequiredService<ICommissionChargeAttemptRepository>();
-            unresolved = (await attempts.GetUnresolvedAsync(
+            var attempts =
+                discoveryScope.ServiceProvider.GetRequiredService<ICommissionChargeAttemptRepository>();
+            unresolved = (
+                await attempts.GetUnresolvedAsync(
                     clock.UtcNow.Subtract(MinimumUnresolvedAge),
                     BatchSize,
-                    cancellationToken))
+                    cancellationToken
+                )
+            )
                 .Select(attempt => (attempt.CommissionInvoiceId, attempt.Id))
                 .ToArray();
         }
@@ -47,29 +51,30 @@ public sealed class CommissionChargeReconciliationJob(
             using var scope = scopeFactory.CreateScope();
             try
             {
-                var result = await scope.ServiceProvider
-                    .GetRequiredService<ICommissionChargeProcessor>()
+                var result = await scope
+                    .ServiceProvider.GetRequiredService<ICommissionChargeProcessor>()
                     .ProcessAsync(invoiceId, cancellationToken);
 
                 if (result.Status == CommissionChargeProcessingStatus.Paid && result.StateChanged)
                 {
-                    var invoice = await scope.ServiceProvider
-                        .GetRequiredService<ICommissionInvoiceRepository>()
+                    var invoice = await scope
+                        .ServiceProvider.GetRequiredService<ICommissionInvoiceRepository>()
                         .GetForSystemChargeAsync(invoiceId, cancellationToken);
                     if (invoice is not null)
                     {
-                        await scope.ServiceProvider
-                            .GetRequiredService<CommissionInvoiceNotificationService>()
+                        await scope
+                            .ServiceProvider.GetRequiredService<CommissionInvoiceNotificationService>()
                             .NotifyAsync(
                                 CommissionInvoiceNotificationType.Paid,
                                 invoice,
-                                cancellationToken);
+                                cancellationToken
+                            );
                     }
                 }
                 else if (result.Status == CommissionChargeProcessingStatus.Declined)
                 {
-                    await scope.ServiceProvider
-                        .GetRequiredService<CommissionInvoiceEnforcementService>()
+                    await scope
+                        .ServiceProvider.GetRequiredService<CommissionInvoiceEnforcementService>()
                         .EnforceIfExhaustedAsync(invoiceId, cancellationToken);
                 }
             }
@@ -79,7 +84,8 @@ public sealed class CommissionChargeReconciliationJob(
                     exception,
                     "Commission attempt reconciliation failed. InvoiceId={InvoiceId}, AttemptId={AttemptId}",
                     invoiceId,
-                    attemptId);
+                    attemptId
+                );
             }
         }
     }

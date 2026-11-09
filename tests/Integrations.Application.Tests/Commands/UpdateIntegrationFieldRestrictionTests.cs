@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
 using Integrations.Domain.Interfaces;
@@ -32,13 +32,17 @@ public sealed class UpdateIntegrationFieldRestrictionTests
 {
     private readonly IIntegrationRepository _repository = Substitute.For<IIntegrationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
+    private readonly IIntegrationsUnitOfWork _unitOfWork =
+        Substitute.For<IIntegrationsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateIntegrationCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateIntegrationCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateIntegrationCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -59,9 +63,16 @@ public sealed class UpdateIntegrationFieldRestrictionTests
             Description = OriginalDescription,
         };
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
-        _repository.NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>())
+            .Returns(false);
 
-        _handler = new UpdateIntegrationCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer);
+        _handler = new UpdateIntegrationCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _localizer
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateIntegrationCommand, Result>(
             _restrictedFieldsResolver,
@@ -90,7 +101,12 @@ public sealed class UpdateIntegrationFieldRestrictionTests
     {
         SetRestrictedFields("integrations"); // nothing restricted
 
-        var command = new UpdateIntegrationCommand(EncryptedId, "New Name", "New description", true);
+        var command = new UpdateIntegrationCommand(
+            EncryptedId,
+            "New Name",
+            "New description",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -105,7 +121,12 @@ public sealed class UpdateIntegrationFieldRestrictionTests
     {
         SetRestrictedFields("integrations", "Description");
 
-        var command = new UpdateIntegrationCommand(EncryptedId, "New Name", "Attacker description", true);
+        var command = new UpdateIntegrationCommand(
+            EncryptedId,
+            "New Name",
+            "Attacker description",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -131,7 +152,12 @@ public sealed class UpdateIntegrationFieldRestrictionTests
             .GetRestrictedFieldsAsync("integrations", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateIntegrationCommand(EncryptedId, "New Name", "New description", true);
+        var command = new UpdateIntegrationCommand(
+            EncryptedId,
+            "New Name",
+            "New description",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 

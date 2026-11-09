@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.RecycleBin;
 /// <summary>
 /// Validator for RestoreDeletedItemCommand.
 /// </summary>
-public sealed class RestoreDeletedItemCommandValidator : AbstractValidator<RestoreDeletedItemCommand>
+public sealed class RestoreDeletedItemCommandValidator
+    : AbstractValidator<RestoreDeletedItemCommand>
 {
     public RestoreDeletedItemCommandValidator()
     {

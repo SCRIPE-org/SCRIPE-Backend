@@ -1,11 +1,11 @@
 // FILE-EXCEPTION: file length
 using System.Security.Cryptography;
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
-using AstraFlow.Mediator;
-using AstraFlow.Mapper;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -35,7 +35,8 @@ public sealed class CreateQrSessionCommandHandler
         IQrLoginSessionRepository sessionRepository,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryptionService,
-        ILogger<CreateQrSessionCommandHandler> logger)
+        ILogger<CreateQrSessionCommandHandler> logger
+    )
     {
         _sessionRepository = sessionRepository;
         _unitOfWork = unitOfWork;
@@ -45,18 +46,25 @@ public sealed class CreateQrSessionCommandHandler
 
     public async Task<Result<QrSessionCreatedResponse>> Handle(
         CreateQrSessionCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Generate cryptographically random session token (64 bytes, base64url)
         var tokenBytes = new byte[64];
         using var rng = RandomNumberGenerator.Create();
         rng.GetBytes(tokenBytes);
-        var sessionToken = Convert.ToBase64String(tokenBytes)
-            .Replace("+", "-").Replace("/", "_").TrimEnd('=');
+        var sessionToken = Convert
+            .ToBase64String(tokenBytes)
+            .Replace("+", "-")
+            .Replace("/", "_")
+            .TrimEnd('=');
 
         // Parse tenant ID if provided
         Guid? tenantId = null;
-        if (!string.IsNullOrEmpty(request.TenantId) && Guid.TryParse(request.TenantId, out var parsed))
+        if (
+            !string.IsNullOrEmpty(request.TenantId)
+            && Guid.TryParse(request.TenantId, out var parsed)
+        )
             tenantId = parsed;
 
         var session = new QrLoginSession
@@ -113,7 +121,8 @@ public sealed class CheckQrSessionStatusQueryHandler
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryptionService,
         IMapper mapper,
-        ILogger<CheckQrSessionStatusQueryHandler> logger)
+        ILogger<CheckQrSessionStatusQueryHandler> logger
+    )
     {
         _sessionRepository = sessionRepository;
         _adminRepository = adminRepository;
@@ -125,12 +134,15 @@ public sealed class CheckQrSessionStatusQueryHandler
 
     public async Task<Result<QrSessionStatusResponse>> Handle(
         CheckQrSessionStatusQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Decrypt session ID
         var sessionId = _idEncryptionService.TryDecrypt(request.SessionId);
         if (!sessionId.HasValue)
-            return Result.Failure<QrSessionStatusResponse>(Error.Validation(ErrorCodes.InvalidId, "Invalid session ID"));
+            return Result.Failure<QrSessionStatusResponse>(
+                Error.Validation(ErrorCodes.InvalidId, "Invalid session ID")
+            );
 
         var session = await _sessionRepository.GetByIdWithStatusAsync(sessionId.Value, ct);
         if (session is null)
@@ -140,7 +152,11 @@ public sealed class CheckQrSessionStatusQueryHandler
         if (session.ExpiresAt < DateTime.UtcNow && session.Status == QrSessionStatus.Pending)
         {
             await _sessionRepository.TryUpdateStatusAsync(
-                session.Id, QrSessionStatus.Pending, QrSessionStatus.Expired, ct);
+                session.Id,
+                QrSessionStatus.Pending,
+                QrSessionStatus.Expired,
+                ct
+            );
             await _unitOfWork.SaveChangesAsync(ct);
 
             return new QrSessionStatusResponse(
@@ -158,7 +174,11 @@ public sealed class CheckQrSessionStatusQueryHandler
         {
             // Transition to consumed so tokens can't be retrieved again
             var transitioned = await _sessionRepository.TryUpdateStatusAsync(
-                session.Id, QrSessionStatus.Approved, QrSessionStatus.Consumed, ct);
+                session.Id,
+                QrSessionStatus.Approved,
+                QrSessionStatus.Consumed,
+                ct
+            );
 
             if (!transitioned)
             {
@@ -180,10 +200,15 @@ public sealed class CheckQrSessionStatusQueryHandler
 
             if (session.ApprovedByAdminId.HasValue)
             {
-                var approverAdmin = await _adminRepository.GetWithRolesAsync(session.ApprovedByAdminId.Value, ct);
+                var approverAdmin = await _adminRepository.GetWithRolesAsync(
+                    session.ApprovedByAdminId.Value,
+                    ct
+                );
                 if (approverAdmin is not null)
                 {
-                    userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(approverAdmin);
+                    userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+                        approverAdmin
+                    );
                     approverName = $"{approverAdmin.FirstName} {approverAdmin.LastName}".Trim();
                     defaultRedirectPath = approverAdmin.TenantId.HasValue ? "/" : "/";
                 }
@@ -208,7 +233,6 @@ public sealed class CheckQrSessionStatusQueryHandler
                 UserProfile: userProfile,
                 DefaultRedirectPath: defaultRedirectPath
             );
-
         }
 
         return new QrSessionStatusResponse(
@@ -259,7 +283,8 @@ public sealed class ApproveQrSessionCommandHandler
         IAdminPermissionCache permissionCache,
         IAuditService auditService,
         IIdEncryptionService idEncryptionService,
-        ILogger<ApproveQrSessionCommandHandler> logger)
+        ILogger<ApproveQrSessionCommandHandler> logger
+    )
     {
         _currentUser = currentUser;
         _sessionRepository = sessionRepository;
@@ -276,7 +301,8 @@ public sealed class ApproveQrSessionCommandHandler
 
     public async Task<Result<QrApprovalConfirmation>> Handle(
         ApproveQrSessionCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var approverId = _currentUser.Id;
         if (!approverId.HasValue)
@@ -291,15 +317,25 @@ public sealed class ApproveQrSessionCommandHandler
         if (session.ExpiresAt < DateTime.UtcNow)
         {
             await _sessionRepository.TryUpdateStatusAsync(
-                session.Id, session.Status, QrSessionStatus.Expired, ct);
+                session.Id,
+                session.Status,
+                QrSessionStatus.Expired,
+                ct
+            );
             await _unitOfWork.SaveChangesAsync(ct);
-            return Result.Failure<QrApprovalConfirmation>(Error.Validation(ErrorCodes.SessionExpired, "QR login session has expired"));
+            return Result.Failure<QrApprovalConfirmation>(
+                Error.Validation(ErrorCodes.SessionExpired, "QR login session has expired")
+            );
         }
 
         if (session.Status != QrSessionStatus.Pending && session.Status != QrSessionStatus.Scanned)
         {
-            return Result.Failure<QrApprovalConfirmation>(Error.Validation(ErrorCodes.ValidationFailed,
-                $"QR session cannot be approved in current state: {session.Status}"));
+            return Result.Failure<QrApprovalConfirmation>(
+                Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"QR session cannot be approved in current state: {session.Status}"
+                )
+            );
         }
 
         // Load the approving admin's data for token generation
@@ -324,7 +360,9 @@ public sealed class ApproveQrSessionCommandHandler
             return Result.Failure<QrApprovalConfirmation>(
                 Error.Validation(
                     ErrorCodes.TwoFactorCodeRequired,
-                    "Two-factor authentication is enabled on this account. QR sign-in approval isn't available for this account — please log in on the new device directly with your password and 2FA code."));
+                    "Two-factor authentication is enabled on this account. QR sign-in approval isn't available for this account — please log in on the new device directly with your password and 2FA code."
+                )
+            );
         }
 
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
@@ -375,23 +413,32 @@ public sealed class ApproveQrSessionCommandHandler
         session.TokenExpiresAt = DateTime.UtcNow.AddHours(1);
 
         await _sessionRepository.TryUpdateStatusAsync(
-            session.Id, session.Status, QrSessionStatus.Approved, ct);
+            session.Id,
+            session.Status,
+            QrSessionStatus.Approved,
+            ct
+        );
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.QrSessionApproved,
-            System.Text.Json.JsonSerializer.Serialize(new
-            {
-                SessionId = session.Id,
-                ApproverId = approverId.Value,
-                InitiatorIp = session.InitiatorIp,
-            }),
-            ct);
+            System.Text.Json.JsonSerializer.Serialize(
+                new
+                {
+                    SessionId = session.Id,
+                    ApproverId = approverId.Value,
+                    InitiatorIp = session.InitiatorIp,
+                }
+            ),
+            ct
+        );
 
         _logger.LogInformation(
             "QR session {SessionId} approved by admin {AdminId}",
-            session.Id, approverId.Value);
+            session.Id,
+            approverId.Value
+        );
 
         // Parse user agent for display
         var (browser, os) = ParseUserAgent(session.InitiatorUserAgent);
@@ -414,13 +461,17 @@ public sealed class ApproveQrSessionCommandHandler
         string? os = null;
 
         // Simple user agent parsing for display
-        if (userAgent.Contains("Chrome", StringComparison.OrdinalIgnoreCase) &&
-            !userAgent.Contains("Edg", StringComparison.OrdinalIgnoreCase))
+        if (
+            userAgent.Contains("Chrome", StringComparison.OrdinalIgnoreCase)
+            && !userAgent.Contains("Edg", StringComparison.OrdinalIgnoreCase)
+        )
             browser = "Chrome";
         else if (userAgent.Contains("Firefox", StringComparison.OrdinalIgnoreCase))
             browser = "Firefox";
-        else if (userAgent.Contains("Safari", StringComparison.OrdinalIgnoreCase) &&
-                 !userAgent.Contains("Chrome", StringComparison.OrdinalIgnoreCase))
+        else if (
+            userAgent.Contains("Safari", StringComparison.OrdinalIgnoreCase)
+            && !userAgent.Contains("Chrome", StringComparison.OrdinalIgnoreCase)
+        )
             browser = "Safari";
         else if (userAgent.Contains("Edg", StringComparison.OrdinalIgnoreCase))
             browser = "Edge";
@@ -433,8 +484,10 @@ public sealed class ApproveQrSessionCommandHandler
             os = "Linux";
         else if (userAgent.Contains("Android", StringComparison.OrdinalIgnoreCase))
             os = "Android";
-        else if (userAgent.Contains("iPhone", StringComparison.OrdinalIgnoreCase) ||
-                 userAgent.Contains("iPad", StringComparison.OrdinalIgnoreCase))
+        else if (
+            userAgent.Contains("iPhone", StringComparison.OrdinalIgnoreCase)
+            || userAgent.Contains("iPad", StringComparison.OrdinalIgnoreCase)
+        )
             os = "iOS";
 
         return (browser, os);
@@ -448,8 +501,7 @@ public sealed class ApproveQrSessionCommandHandler
 /// <summary>
 /// Reject a QR login session — the polling device sees the rejection.
 /// </summary>
-public sealed class RejectQrSessionCommandHandler
-    : IRequestHandler<RejectQrSessionCommand, Result>
+public sealed class RejectQrSessionCommandHandler : IRequestHandler<RejectQrSessionCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IQrLoginSessionRepository _sessionRepository;
@@ -462,7 +514,8 @@ public sealed class RejectQrSessionCommandHandler
         IQrLoginSessionRepository sessionRepository,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILogger<RejectQrSessionCommandHandler> logger)
+        ILogger<RejectQrSessionCommandHandler> logger
+    )
     {
         _currentUser = currentUser;
         _sessionRepository = sessionRepository;
@@ -479,23 +532,30 @@ public sealed class RejectQrSessionCommandHandler
 
         if (session.Status != QrSessionStatus.Pending && session.Status != QrSessionStatus.Scanned)
         {
-            return Result.Failure(Error.Validation(ErrorCodes.ValidationFailed,
-                $"QR session cannot be rejected in current state: {session.Status}"));
+            return Result.Failure(
+                Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"QR session cannot be rejected in current state: {session.Status}"
+                )
+            );
         }
 
         await _sessionRepository.TryUpdateStatusAsync(
-            session.Id, session.Status, QrSessionStatus.Rejected, ct);
+            session.Id,
+            session.Status,
+            QrSessionStatus.Rejected,
+            ct
+        );
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.QrSessionRejected,
-            System.Text.Json.JsonSerializer.Serialize(new
-            {
-                SessionId = session.Id,
-                RejectedBy = _currentUser.Id,
-            }),
-            ct);
+            System.Text.Json.JsonSerializer.Serialize(
+                new { SessionId = session.Id, RejectedBy = _currentUser.Id }
+            ),
+            ct
+        );
 
         _logger.LogInformation("QR session {SessionId} rejected", session.Id);
 

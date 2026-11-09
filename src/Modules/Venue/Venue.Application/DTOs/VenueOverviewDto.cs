@@ -44,10 +44,7 @@ public sealed record VenueOverviewHourlyLoadBucketDto(
     int Total
 );
 
-public sealed record VenueOverviewAtAGlanceItemDto(
-    string Status,
-    int Count
-);
+public sealed record VenueOverviewAtAGlanceItemDto(string Status, int Count);
 
 public sealed record VenueOverviewUpNextItemDto(
     string ReservationId,

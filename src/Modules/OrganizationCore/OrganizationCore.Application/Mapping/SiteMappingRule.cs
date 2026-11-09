@@ -13,7 +13,7 @@ public sealed class SiteMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, SiteResponse>(),
-        ObjectMappingPair.Create<Entity, SiteListResponse>()
+        ObjectMappingPair.Create<Entity, SiteListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class SiteMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -54,10 +56,12 @@ public sealed class SiteMappingRule : IDeclaredObjectMappingRule
                 entity.Address,
                 entity.TimeZone,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No Site mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No Site mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

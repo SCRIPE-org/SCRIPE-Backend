@@ -20,7 +20,8 @@ public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
         builder.Property(w => w.IsSystem).HasDefaultValue(true);
         builder.Property(w => w.IsEnabled).HasDefaultValue(true);
         // Store as string for cross-DB readability (Oracle VARCHAR2, PostgreSQL text, SQL Server nvarchar)
-        builder.Property(w => w.Type)
+        builder
+            .Property(w => w.Type)
             .HasConversion<string>()
             .HasMaxLength(20)
             .HasDefaultValue(WorkspaceType.Admin);
@@ -29,11 +30,11 @@ public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
         builder.Property(w => w.PlatformHomeRoute).HasMaxLength(500);
         builder.Property(w => w.RequiredPermission).HasMaxLength(200);
         // Store ContextScope as string for cross-DB compatibility (same pattern as Type)
-        builder.Property(w => w.ContextScope)
+        builder
+            .Property(w => w.ContextScope)
             .HasConversion<string>()
             .HasMaxLength(20)
             .HasDefaultValue(WorkspaceContextScope.Both);
-
 
         // Key is the natural sync identifier — globally unique
         builder.HasIndex(w => w.Key).IsUnique();

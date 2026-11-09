@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
@@ -37,7 +37,8 @@ using Entity = PartyKernel.Domain.Entities.MergeCandidate;
 /// </summary>
 public sealed class UpdateMergeCandidateFieldRestrictionTests
 {
-    private readonly IMergeCandidateRepository _repository = Substitute.For<IMergeCandidateRepository>();
+    private readonly IMergeCandidateRepository _repository =
+        Substitute.For<IMergeCandidateRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -46,7 +47,10 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private readonly UpdateMergeCandidateCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateMergeCandidateCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateMergeCandidateCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _entityId = Guid.NewGuid();

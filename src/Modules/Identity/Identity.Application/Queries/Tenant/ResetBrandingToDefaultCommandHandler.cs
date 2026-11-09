@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -26,7 +26,8 @@ public sealed class ResetBrandingToDefaultCommandHandler
         ILoginThemeRepository themeRepo,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _tenantRepository = tenantRepository;
         _customizationRepo = customizationRepo;
@@ -50,8 +51,9 @@ public sealed class ResetBrandingToDefaultCommandHandler
 
     private async Task<Result> HandleSystemReset(ResetType type, CancellationToken ct)
     {
-        var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
-                  ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
+        var sys =
+            await _customizationRepo.GetSystemSettingsAsync(ct)
+            ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
 
         switch (type)
         {
@@ -72,8 +74,10 @@ public sealed class ResetBrandingToDefaultCommandHandler
                 break;
 
             default:
-                return Error.Validation(ErrorCodes.ValidationFailed,
-                    _l["tenant.invalidResetType"] ?? "Invalid reset type.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["tenant.invalidResetType"] ?? "Invalid reset type."
+                );
         }
 
         await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
@@ -81,7 +85,11 @@ public sealed class ResetBrandingToDefaultCommandHandler
         return Result.Success();
     }
 
-    private async Task<Result> HandleTenantReset(Guid tenantId, ResetType type, CancellationToken ct)
+    private async Task<Result> HandleTenantReset(
+        Guid tenantId,
+        ResetType type,
+        CancellationToken ct
+    )
     {
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
         if (tenant?.Settings == null)
@@ -112,22 +120,27 @@ public sealed class ResetBrandingToDefaultCommandHandler
                 break;
 
             default:
-                return Error.Validation(ErrorCodes.ValidationFailed,
-                    _l["tenant.invalidResetType"] ?? "Invalid reset type.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["tenant.invalidResetType"] ?? "Invalid reset type."
+                );
         }
 
         // Write audit log
-        await _customizationRepo.AddAuditLogAsync(new Identity.Domain.Entities.SettingsAuditLog
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ChangedByAdminId = _currentUser.Id!.Value,
-            ChangeType = $"reset-{type.ToString().ToLower()}",
-            PreviousValueJson = null,
-            NewValueJson = settings.DraftBrandingJson,
-            VersionNumber = settings.SettingsVersion,
-            ChangedAt = DateTime.UtcNow
-        }, ct);
+        await _customizationRepo.AddAuditLogAsync(
+            new Identity.Domain.Entities.SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangeType = $"reset-{type.ToString().ToLower()}",
+                PreviousValueJson = null,
+                NewValueJson = settings.DraftBrandingJson,
+                VersionNumber = settings.SettingsVersion,
+                ChangedAt = DateTime.UtcNow,
+            },
+            ct
+        );
 
         _tenantRepository.Update(tenant);
         await _unitOfWork.SaveChangesAsync(ct);

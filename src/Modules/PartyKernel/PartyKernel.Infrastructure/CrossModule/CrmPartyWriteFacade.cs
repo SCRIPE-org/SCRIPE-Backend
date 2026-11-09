@@ -21,13 +21,28 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
         _currentUser = currentUser;
     }
 
-    public async Task<Guid> EnsurePersonPartyAsync(string legalNameEn, string? legalNameAr, CancellationToken cancellationToken = default)
+    public async Task<Guid> EnsurePersonPartyAsync(
+        string legalNameEn,
+        string? legalNameAr,
+        CancellationToken cancellationToken = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var existing = await _dbContext.PartyPeople
-            .Include(p => p.PartyNavigation)
-            .FirstOrDefaultAsync(p => p.TenantId == tenantId && !p.IsDeleted &&
-                (p.FullName == legalNameEn || (p.PartyNavigation != null && p.PartyNavigation.DisplayName == legalNameEn)), cancellationToken);
+        var existing = await _dbContext
+            .PartyPeople.Include(p => p.PartyNavigation)
+            .FirstOrDefaultAsync(
+                p =>
+                    p.TenantId == tenantId
+                    && !p.IsDeleted
+                    && (
+                        p.FullName == legalNameEn
+                        || (
+                            p.PartyNavigation != null
+                            && p.PartyNavigation.DisplayName == legalNameEn
+                        )
+                    ),
+                cancellationToken
+            );
 
         if (existing != null)
         {
@@ -40,7 +55,7 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
             Id = partyId,
             TenantId = tenantId,
             Type = PartyType.Person,
-            DisplayName = legalNameEn
+            DisplayName = legalNameEn,
         };
 
         var person = new PartyPerson
@@ -49,7 +64,7 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
             TenantId = tenantId,
             PartyId = partyId,
             FullName = legalNameEn,
-            GivenName = legalNameEn
+            GivenName = legalNameEn,
         };
 
         _dbContext.Parties.Add(party);
@@ -59,13 +74,28 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
         return partyId;
     }
 
-    public async Task<Guid> EnsureOrganizationPartyAsync(string legalNameEn, string? legalNameAr, CancellationToken cancellationToken = default)
+    public async Task<Guid> EnsureOrganizationPartyAsync(
+        string legalNameEn,
+        string? legalNameAr,
+        CancellationToken cancellationToken = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var existing = await _dbContext.PartyOrganizations
-            .Include(o => o.PartyNavigation)
-            .FirstOrDefaultAsync(o => o.TenantId == tenantId && !o.IsDeleted &&
-                (o.LegalName == legalNameEn || (o.PartyNavigation != null && o.PartyNavigation.DisplayName == legalNameEn)), cancellationToken);
+        var existing = await _dbContext
+            .PartyOrganizations.Include(o => o.PartyNavigation)
+            .FirstOrDefaultAsync(
+                o =>
+                    o.TenantId == tenantId
+                    && !o.IsDeleted
+                    && (
+                        o.LegalName == legalNameEn
+                        || (
+                            o.PartyNavigation != null
+                            && o.PartyNavigation.DisplayName == legalNameEn
+                        )
+                    ),
+                cancellationToken
+            );
 
         if (existing != null)
         {
@@ -78,7 +108,7 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
             Id = partyId,
             TenantId = tenantId,
             Type = PartyType.Organization,
-            DisplayName = legalNameEn
+            DisplayName = legalNameEn,
         };
 
         var org = new PartyOrganization
@@ -86,7 +116,7 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PartyId = partyId,
-            LegalName = legalNameEn
+            LegalName = legalNameEn,
         };
 
         _dbContext.Parties.Add(party);
@@ -96,15 +126,27 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
         return partyId;
     }
 
-    public async Task EnsureContactPointAsync(Guid partyId, string kind, string value, bool isPrimary, CancellationToken cancellationToken = default)
+    public async Task EnsureContactPointAsync(
+        Guid partyId,
+        string kind,
+        string value,
+        bool isPrimary,
+        CancellationToken cancellationToken = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         var cpType = Enum.TryParse<ContactPointType>(kind, true, out var parsedType)
             ? parsedType
             : (value.Contains('@') ? ContactPointType.Email : ContactPointType.Phone);
 
-        var existing = await _dbContext.ContactPoints
-            .FirstOrDefaultAsync(cp => cp.PartyId == partyId && cp.TenantId == tenantId && !cp.IsDeleted && cp.Value == value, cancellationToken);
+        var existing = await _dbContext.ContactPoints.FirstOrDefaultAsync(
+            cp =>
+                cp.PartyId == partyId
+                && cp.TenantId == tenantId
+                && !cp.IsDeleted
+                && cp.Value == value,
+            cancellationToken
+        );
 
         if (existing == null)
         {
@@ -115,7 +157,7 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
                 PartyId = partyId,
                 Type = cpType,
                 Value = value,
-                IsPrimary = isPrimary
+                IsPrimary = isPrimary,
             };
 
             _dbContext.ContactPoints.Add(cp);
@@ -123,16 +165,31 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
         }
     }
 
-    public async Task EnsureRelationshipAsync(Guid sourcePartyId, Guid targetPartyId, string relationshipKind, CancellationToken cancellationToken = default)
+    public async Task EnsureRelationshipAsync(
+        Guid sourcePartyId,
+        Guid targetPartyId,
+        string relationshipKind,
+        CancellationToken cancellationToken = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var relType = Enum.TryParse<PartyRelationshipType>(relationshipKind, true, out var parsedRel)
+        var relType = Enum.TryParse<PartyRelationshipType>(
+            relationshipKind,
+            true,
+            out var parsedRel
+        )
             ? parsedRel
             : PartyRelationshipType.PrimaryContact;
 
-        var existing = await _dbContext.PartyRelationships
-            .FirstOrDefaultAsync(r => r.SourcePartyId == sourcePartyId && r.TargetPartyId == targetPartyId &&
-                r.RelationshipType == relType && r.TenantId == tenantId && !r.IsDeleted, cancellationToken);
+        var existing = await _dbContext.PartyRelationships.FirstOrDefaultAsync(
+            r =>
+                r.SourcePartyId == sourcePartyId
+                && r.TargetPartyId == targetPartyId
+                && r.RelationshipType == relType
+                && r.TenantId == tenantId
+                && !r.IsDeleted,
+            cancellationToken
+        );
 
         if (existing == null)
         {
@@ -143,7 +200,7 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
                 SourcePartyId = sourcePartyId,
                 TargetPartyId = targetPartyId,
                 RelationshipType = relType,
-                ValidFrom = DateTime.UtcNow
+                ValidFrom = DateTime.UtcNow,
             };
 
             _dbContext.PartyRelationships.Add(rel);

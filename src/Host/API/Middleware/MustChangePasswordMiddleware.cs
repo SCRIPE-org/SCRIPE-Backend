@@ -1,4 +1,3 @@
-
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -34,7 +33,10 @@ public sealed class MustChangePasswordMiddleware
     private static readonly Regex[] AllowedPatterns =
     [
         // Change own password
-        new(@"^/api/v\d+/admins/[^/]+/change-password$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(
+            @"^/api/v\d+/admins/[^/]+/change-password$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled
+        ),
         // Get current user profile
         new(@"^/api/v\d+/auth/admin/me$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // Refresh token
@@ -44,7 +46,10 @@ public sealed class MustChangePasswordMiddleware
         // Revoke tokens
         new(@"^/api/v\d+/auth/admin/revoke$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // Also allow the non-versioned paths (when API versioning maps them)
-        new(@"^/api/admins/[^/]+/change-password$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(
+            @"^/api/admins/[^/]+/change-password$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled
+        ),
         new(@"^/api/auth/admin/me$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^/api/auth/admin/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^/api/auth/admin/logout$", RegexOptions.IgnoreCase | RegexOptions.Compiled),

@@ -1,8 +1,8 @@
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Auth;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Admin;
 
@@ -13,7 +13,9 @@ namespace Identity.Application.Commands.Admin;
 /// </summary>
 public sealed record ImpersonateAdminCommand(string AdminId)
     : ICommand<TokenResponse>,
-        IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
+        IRequireFeature,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.Impersonation.Enabled";

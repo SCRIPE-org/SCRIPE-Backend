@@ -7,8 +7,8 @@ namespace Venue.Application.DTOs;
 /// Represents the UpdateFacilityRequest type.
 /// </summary>
 public sealed record UpdateFacilityRequest(
-    [Required][MaxLength(50)] string Code,
-    [Required][MaxLength(200)] string Name,
+    [Required] [MaxLength(50)] string Code,
+    [Required] [MaxLength(200)] string Name,
     [MaxLength(1000)] string? Description
 )
 {

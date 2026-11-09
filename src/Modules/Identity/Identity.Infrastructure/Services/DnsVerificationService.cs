@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.Services;
 /// <summary>
 /// Production-grade implementation of <see cref="IDnsVerificationService"/> using public
 /// DNS-over-HTTPS (DoH) APIs (Cloudflare 1.1.1.1 and Google 8.8.8.8).
-/// 
+///
 /// Operates without OS-level DNS socket dependencies or platform-specific resolver quirks,
 /// providing real-time, global DNS resolution for domain ownership (TXT) and routing (CNAME).
 /// </summary>
@@ -20,14 +20,15 @@ public sealed class DnsVerificationService : IDnsVerificationService
     private const string CloudflareDohBase = "https://cloudflare-dns.com/dns-query";
     private const string GoogleDohBase = "https://dns.google/resolve";
 
-    public DnsVerificationService(
-        HttpClient httpClient,
-        ILogger<DnsVerificationService> logger)
+    public DnsVerificationService(HttpClient httpClient, ILogger<DnsVerificationService> logger)
     {
         _httpClient = httpClient;
         _logger = logger;
 
-        if (_httpClient.Timeout > TimeSpan.FromSeconds(5) || _httpClient.Timeout == Timeout.InfiniteTimeSpan)
+        if (
+            _httpClient.Timeout > TimeSpan.FromSeconds(5)
+            || _httpClient.Timeout == Timeout.InfiniteTimeSpan
+        )
         {
             _httpClient.Timeout = TimeSpan.FromSeconds(5);
         }
@@ -38,7 +39,8 @@ public sealed class DnsVerificationService : IDnsVerificationService
         string verificationToken,
         string verificationPrefix,
         string cnameTarget,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (string.IsNullOrWhiteSpace(domain))
             return new DnsVerificationResult(false, false, false, null, "Domain name is empty.");
@@ -48,31 +50,48 @@ public sealed class DnsVerificationService : IDnsVerificationService
 
         _logger.LogInformation(
             "Executing live DNS verification for domain {Domain}. Expected TXT host: {TxtHost}",
-            normalizedDomain, expectedTxtHost);
+            normalizedDomain,
+            expectedTxtHost
+        );
 
         // ── 1. Check TXT Ownership Record ──────────────────────────────────────
-        var (txtSuccess, txtResolved) = await QueryTxtRecordAsync(expectedTxtHost, verificationToken, ct);
+        var (txtSuccess, txtResolved) = await QueryTxtRecordAsync(
+            expectedTxtHost,
+            verificationToken,
+            ct
+        );
         if (txtSuccess)
         {
             _logger.LogInformation(
                 "DNS TXT ownership verification succeeded for domain {Domain}. Token matched.",
-                normalizedDomain);
+                normalizedDomain
+            );
             return new DnsVerificationResult(true, true, false, txtResolved, null);
         }
 
         // ── 2. Check CNAME Routing Record ──────────────────────────────────────
-        var (cnameSuccess, cnameResolved) = await QueryCnameRecordAsync(normalizedDomain, cnameTarget, ct);
+        var (cnameSuccess, cnameResolved) = await QueryCnameRecordAsync(
+            normalizedDomain,
+            cnameTarget,
+            ct
+        );
         if (cnameSuccess)
         {
             _logger.LogInformation(
                 "DNS CNAME routing verification succeeded for domain {Domain}. Target matched: {Target}",
-                normalizedDomain, cnameTarget);
+                normalizedDomain,
+                cnameTarget
+            );
             return new DnsVerificationResult(true, false, true, cnameResolved, null);
         }
 
         _logger.LogWarning(
             "DNS verification failed for domain {Domain}. TXT at {TxtHost} not matched. CNAME not matched. Found: {TxtFound} / {CnameFound}",
-            normalizedDomain, expectedTxtHost, txtResolved ?? "none", cnameResolved ?? "none");
+            normalizedDomain,
+            expectedTxtHost,
+            txtResolved ?? "none",
+            cnameResolved ?? "none"
+        );
 
         return new DnsVerificationResult(
             IsVerified: false,
@@ -84,7 +103,10 @@ public sealed class DnsVerificationService : IDnsVerificationService
     }
 
     private async Task<(bool Matched, string? Value)> QueryTxtRecordAsync(
-        string host, string expectedToken, CancellationToken ct)
+        string host,
+        string expectedToken,
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(expectedToken))
             return (false, null);
@@ -98,7 +120,9 @@ public sealed class DnsVerificationService : IDnsVerificationService
                 if (record.Type == 16 && !string.IsNullOrWhiteSpace(record.Data))
                 {
                     var cleanData = record.Data.Trim('"', ' ', '\\');
-                    if (cleanData.Contains(expectedToken.Trim(), StringComparison.OrdinalIgnoreCase))
+                    if (
+                        cleanData.Contains(expectedToken.Trim(), StringComparison.OrdinalIgnoreCase)
+                    )
                     {
                         return (true, cleanData);
                     }
@@ -113,7 +137,10 @@ public sealed class DnsVerificationService : IDnsVerificationService
     }
 
     private async Task<(bool Matched, string? Value)> QueryCnameRecordAsync(
-        string host, string expectedTarget, CancellationToken ct)
+        string host,
+        string expectedTarget,
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(expectedTarget))
             return (false, null);
@@ -136,7 +163,10 @@ public sealed class DnsVerificationService : IDnsVerificationService
                 }
             }
 
-            var firstCname = response.Answer.FirstOrDefault(a => a.Type == 5)?.Data?.Trim().TrimEnd('.');
+            var firstCname = response
+                .Answer.FirstOrDefault(a => a.Type == 5)
+                ?.Data?.Trim()
+                .TrimEnd('.');
             return (false, firstCname);
         }
 
@@ -150,19 +180,28 @@ public sealed class DnsVerificationService : IDnsVerificationService
         {
             using var request = new HttpRequestMessage(
                 HttpMethod.Get,
-                $"{CloudflareDohBase}?name={Uri.EscapeDataString(name)}&type={type}");
+                $"{CloudflareDohBase}?name={Uri.EscapeDataString(name)}&type={type}"
+            );
             request.Headers.Add("Accept", "application/dns-json");
 
             using var response = await _httpClient.SendAsync(request, ct);
             if (response.IsSuccessStatusCode)
             {
-                var doh = await response.Content.ReadFromJsonAsync<DohResponse>(cancellationToken: ct);
-                if (doh is not null) return doh;
+                var doh = await response.Content.ReadFromJsonAsync<DohResponse>(
+                    cancellationToken: ct
+                );
+                if (doh is not null)
+                    return doh;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogDebug(ex, "Cloudflare DoH query failed for {Name} ({Type}), attempting Google DoH fallback.", name, type);
+            _logger.LogDebug(
+                ex,
+                "Cloudflare DoH query failed for {Name} ({Type}), attempting Google DoH fallback.",
+                name,
+                type
+            );
         }
 
         // Secondary / Fallback: Google DNS over HTTPS
@@ -170,19 +209,28 @@ public sealed class DnsVerificationService : IDnsVerificationService
         {
             using var request = new HttpRequestMessage(
                 HttpMethod.Get,
-                $"{GoogleDohBase}?name={Uri.EscapeDataString(name)}&type={type}");
+                $"{GoogleDohBase}?name={Uri.EscapeDataString(name)}&type={type}"
+            );
             request.Headers.Add("Accept", "application/dns-json");
 
             using var response = await _httpClient.SendAsync(request, ct);
             if (response.IsSuccessStatusCode)
             {
-                var doh = await response.Content.ReadFromJsonAsync<DohResponse>(cancellationToken: ct);
-                if (doh is not null) return doh;
+                var doh = await response.Content.ReadFromJsonAsync<DohResponse>(
+                    cancellationToken: ct
+                );
+                if (doh is not null)
+                    return doh;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Google DoH fallback query also failed for {Name} ({Type}).", name, type);
+            _logger.LogWarning(
+                ex,
+                "Google DoH fallback query also failed for {Name} ({Type}).",
+                name,
+                type
+            );
         }
 
         return null;
@@ -190,11 +238,13 @@ public sealed class DnsVerificationService : IDnsVerificationService
 
     private sealed record DohResponse(
         [property: JsonPropertyName("Status")] int Status,
-        [property: JsonPropertyName("Answer")] List<DohAnswer>? Answer);
+        [property: JsonPropertyName("Answer")] List<DohAnswer>? Answer
+    );
 
     private sealed record DohAnswer(
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("type")] int Type,
         [property: JsonPropertyName("TTL")] int Ttl,
-        [property: JsonPropertyName("data")] string Data);
+        [property: JsonPropertyName("data")] string Data
+    );
 }

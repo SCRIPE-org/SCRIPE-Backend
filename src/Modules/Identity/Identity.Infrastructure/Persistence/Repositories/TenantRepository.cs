@@ -40,7 +40,10 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
     {
         var normalizedCode = code.ToUpperInvariant();
         return await AsNoTracking()
-            .AnyAsync(t => t.Code == normalizedCode && (!excludeId.HasValue || t.Id != excludeId.Value), ct);
+            .AnyAsync(
+                t => t.Code == normalizedCode && (!excludeId.HasValue || t.Id != excludeId.Value),
+                ct
+            );
     }
 
     public async Task<IReadOnlyList<Tenant>> GetChildrenAsync(
@@ -48,7 +51,9 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTrackingIgnoreFilters().Where(new TenantByParentSpec(parentId)).ToListAsync(ct);
+        return await AsNoTrackingIgnoreFilters()
+            .Where(new TenantByParentSpec(parentId))
+            .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Tenant>> GetHierarchyAsync(
@@ -98,7 +103,9 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTrackingIgnoreFilters().Include(t => t.ParentTenant).Where(new NotDeletedSpec<Tenant>());
+        var query = AsNoTrackingIgnoreFilters()
+            .Include(t => t.ParentTenant)
+            .Where(new NotDeletedSpec<Tenant>());
 
         // Apply tenant filtering if specified
         // accessibleTenantIds = null means no restriction (super admin)
@@ -179,7 +186,9 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
 
     public async Task<int> CountChildrenAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTrackingIgnoreFilters().Where(new TenantByParentSpec(tenantId)).CountAsync(ct);
+        return await AsNoTrackingIgnoreFilters()
+            .Where(new TenantByParentSpec(tenantId))
+            .CountAsync(ct);
     }
 
     public async Task<int> CountAvailablePermissionsAsync(
@@ -189,8 +198,7 @@ public class TenantRepository : Repository<Tenant, Guid>, ITenantRepository
     {
         var context = (IdentityDbContext)Context;
         return await context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(tp => tp.TenantId == tenantId && !tp.IsDeleted)
             .CountAsync(ct);

@@ -13,7 +13,8 @@ public class MediaAccessGrantConfiguration : IEntityTypeConfiguration<MediaAcces
     {
         builder.HasKey(x => x.Id);
 
-        builder.HasOne(x => x.MediaFile)
+        builder
+            .HasOne(x => x.MediaFile)
             .WithMany()
             .HasForeignKey(x => x.MediaFileId)
             .OnDelete(DeleteBehavior.Cascade);

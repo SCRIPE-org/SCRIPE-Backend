@@ -1,5 +1,5 @@
-using AstraFlow.Mediator;
 using API.Controllers;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -25,7 +25,8 @@ public sealed class PartyLinkedIdTransportTests
         var partyId = Guid.NewGuid();
         ids.TryDecrypt("party-token").Returns(partyId);
         ids.TryDecrypt("user-token").Returns(userId);
-        sender.Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>())
+        sender
+            .Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>())
             .Returns(Core.Application.Common.Result.Success(Guid.NewGuid()));
 
         var ambient = new Core.Application.Idempotency.IdempotencyContext();
@@ -33,18 +34,27 @@ public sealed class PartyLinkedIdTransportTests
         using var _ = Core.Application.Idempotency.IdempotencyContext.BeginAmbientScope(ambient);
 
         var controller = CreateController(sender, ids, currentUser);
-        var result = await controller.Create(new CreatePartyRequest
-        {
-            Type = PartyType.Person,
-            DisplayName = "Mina",
-            LinkedAdminId = "admin-token",
-            LinkedUserId = "user-token"
-        });
+        var result = await controller.Create(
+            new CreatePartyRequest
+            {
+                Type = PartyType.Person,
+                DisplayName = "Mina",
+                LinkedAdminId = "admin-token",
+                LinkedUserId = "user-token",
+            }
+        );
 
         Assert.IsType<CreatedAtActionResult>(result);
-        await sender.Received(1).Send(
-            Arg.Is<CreatePartyCommand>(command => command.LinkedAdminId == adminId && command.LinkedUserId == userId && command.IdempotencyKey == "stable-create-key"),
-            Arg.Any<CancellationToken>());
+        await sender
+            .Received(1)
+            .Send(
+                Arg.Is<CreatePartyCommand>(command =>
+                    command.LinkedAdminId == adminId
+                    && command.LinkedUserId == userId
+                    && command.IdempotencyKey == "stable-create-key"
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -58,15 +68,19 @@ public sealed class PartyLinkedIdTransportTests
         ids.TryDecrypt(rawGuid).Returns((Guid?)null);
 
         var controller = CreateController(sender, ids, currentUser);
-        var result = await controller.Create(new CreatePartyRequest
-        {
-            Type = PartyType.Person,
-            DisplayName = "Mina",
-            LinkedAdminId = rawGuid
-        });
+        var result = await controller.Create(
+            new CreatePartyRequest
+            {
+                Type = PartyType.Person,
+                DisplayName = "Mina",
+                LinkedAdminId = rawGuid,
+            }
+        );
 
         Assert.Equal(404, Assert.IsType<ObjectResult>(result).StatusCode);
-        await sender.DidNotReceive().Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>());
+        await sender
+            .DidNotReceive()
+            .Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -79,15 +93,20 @@ public sealed class PartyLinkedIdTransportTests
         ids.TryDecrypt(rawGuid).Returns((Guid?)null);
 
         var controller = CreateController(sender, ids, currentUser);
-        var result = await controller.Update("party-token", new UpdatePartyRequest
-        {
-            Type = PartyType.Person,
-            DisplayName = "Mina",
-            LinkedUserId = rawGuid
-        });
+        var result = await controller.Update(
+            "party-token",
+            new UpdatePartyRequest
+            {
+                Type = PartyType.Person,
+                DisplayName = "Mina",
+                LinkedUserId = rawGuid,
+            }
+        );
 
         Assert.Equal(404, Assert.IsType<ObjectResult>(result).StatusCode);
-        await sender.DidNotReceive().Send(Arg.Any<UpdatePartyCommand>(), Arg.Any<CancellationToken>());
+        await sender
+            .DidNotReceive()
+            .Send(Arg.Any<UpdatePartyCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -100,21 +119,32 @@ public sealed class PartyLinkedIdTransportTests
         ids.TryDecrypt("admin-token").Returns(adminId);
         var partyId = Guid.NewGuid();
         ids.TryDecrypt("party-token").Returns(partyId);
-        sender.Send(Arg.Any<UpdatePartyCommand>(), Arg.Any<CancellationToken>())
+        sender
+            .Send(Arg.Any<UpdatePartyCommand>(), Arg.Any<CancellationToken>())
             .Returns(Core.Application.Common.Result.Success());
 
         var controller = CreateController(sender, ids, currentUser);
-        var result = await controller.Update("party-token", new UpdatePartyRequest
-        {
-            Type = PartyType.Organization,
-            DisplayName = "Mina Sports",
-            LinkedAdminId = "admin-token"
-        });
+        var result = await controller.Update(
+            "party-token",
+            new UpdatePartyRequest
+            {
+                Type = PartyType.Organization,
+                DisplayName = "Mina Sports",
+                LinkedAdminId = "admin-token",
+            }
+        );
 
         Assert.IsType<NoContentResult>(result);
-        await sender.Received(1).Send(
-            Arg.Is<UpdatePartyCommand>(command => command.Id == partyId && command.LinkedAdminId == adminId && command.LinkedUserId == null),
-            Arg.Any<CancellationToken>());
+        await sender
+            .Received(1)
+            .Send(
+                Arg.Is<UpdatePartyCommand>(command =>
+                    command.Id == partyId
+                    && command.LinkedAdminId == adminId
+                    && command.LinkedUserId == null
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -125,11 +155,8 @@ public sealed class PartyLinkedIdTransportTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("party-people.create").Returns(false);
 
-        var result = await CreateController(sender, ids, currentUser).Create(new CreatePartyRequest
-        {
-            Type = PartyType.Person,
-            DisplayName = "Mina"
-        });
+        var result = await CreateController(sender, ids, currentUser)
+            .Create(new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Mina" });
 
         Assert.IsType<ForbidResult>(result);
         Assert.Empty(sender.ReceivedCalls());
@@ -142,13 +169,17 @@ public sealed class PartyLinkedIdTransportTests
         var currentUser = Substitute.For<ICurrentUser>();
 
         var result = await CreateController(
-            sender,
-            Substitute.For<IIdEncryptionService>(),
-            currentUser).Create(new CreatePartyRequest { DisplayName = "Mina" });
+                sender,
+                Substitute.For<IIdEncryptionService>(),
+                currentUser
+            )
+            .Create(new CreatePartyRequest { DisplayName = "Mina" });
 
         var error = Assert.IsType<ObjectResult>(result);
         Assert.Equal(422, error.StatusCode);
-        await sender.DidNotReceive().Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>());
+        await sender
+            .DidNotReceive()
+            .Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>());
         currentUser.DidNotReceive().HasPermission(Arg.Any<string>());
     }
 
@@ -159,28 +190,29 @@ public sealed class PartyLinkedIdTransportTests
         var currentUser = Substitute.For<ICurrentUser>();
 
         var result = await CreateController(
-            sender,
-            Substitute.For<IIdEncryptionService>(),
-            currentUser).Create(new CreatePartyRequest
-            {
-                Type = (PartyType)42,
-                DisplayName = "Mina"
-            });
+                sender,
+                Substitute.For<IIdEncryptionService>(),
+                currentUser
+            )
+            .Create(new CreatePartyRequest { Type = (PartyType)42, DisplayName = "Mina" });
 
         var error = Assert.IsType<ObjectResult>(result);
         Assert.Equal(422, error.StatusCode);
-        await sender.DidNotReceive().Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>());
+        await sender
+            .DidNotReceive()
+            .Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>());
         currentUser.DidNotReceive().HasPermission(Arg.Any<string>());
     }
 
     private static PartiesController CreateController(
         ISender sender,
         IIdEncryptionService ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         return new PartiesController(sender, ids, currentUser)
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
     }
 }

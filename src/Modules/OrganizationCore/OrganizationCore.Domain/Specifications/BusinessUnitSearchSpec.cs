@@ -15,5 +15,5 @@ public sealed class BusinessUnitSearchSpec : Specification<BusinessUnit>
     public BusinessUnitSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<BusinessUnit, bool>> ToExpression() =>
-          e => e.Name.ToLower().Contains(_search);
+        e => e.Name.ToLower().Contains(_search);
 }

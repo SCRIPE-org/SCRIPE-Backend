@@ -1,10 +1,9 @@
-using Entitlements.Application.Queries.Commissions.GetMyTransactions;
-using Entitlements.Application.Queries.Connect;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-
+using Entitlements.Application.Queries.Commissions.GetMyTransactions;
+using Entitlements.Application.Queries.Connect;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -30,7 +29,8 @@ public sealed class GetMyTransactionsQueryHandler
         IPlatformCommissionRepository commissionRepo,
         ITenantStripeAccountRepository accountRepo,
         IIdEncryptionService enc,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _commissionRepo = commissionRepo;
         _accountRepo = accountRepo;
@@ -40,7 +40,8 @@ public sealed class GetMyTransactionsQueryHandler
 
     public async Task<Result<TenantTransactionsResponse>> Handle(
         GetMyTransactionsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
@@ -57,23 +58,34 @@ public sealed class GetMyTransactionsQueryHandler
 
         // ── Parse filters ──
         CommissionStatus? statusFilter = null;
-        if (!string.IsNullOrEmpty(request.Status) &&
-            Enum.TryParse<CommissionStatus>(request.Status, true, out var parsed))
+        if (
+            !string.IsNullOrEmpty(request.Status)
+            && Enum.TryParse<CommissionStatus>(request.Status, true, out var parsed)
+        )
         {
             statusFilter = parsed;
         }
 
         // ── Date range guard: max 1 year ──
-        if (request.FromDate.HasValue && request.ToDate.HasValue &&
-            (request.ToDate.Value - request.FromDate.Value).TotalDays > 366)
+        if (
+            request.FromDate.HasValue
+            && request.ToDate.HasValue
+            && (request.ToDate.Value - request.FromDate.Value).TotalDays > 366
+        )
         {
             return Error.Validation(_localizer["stripeConnect.dateRangeTooLarge"]);
         }
 
         // ── Fetch paginated commissions ──
         var (items, totalCount) = await _commissionRepo.GetByTenantIdPagedAsync(
-            tenantId, page, pageSize, statusFilter,
-            request.FromDate, request.ToDate, ct);
+            tenantId,
+            page,
+            pageSize,
+            statusFilter,
+            request.FromDate,
+            request.ToDate,
+            ct
+        );
 
         // ── Fetch aggregate stats ──
         var (totalCommission, totalRefunded, totalTransactionCount) =
@@ -85,17 +97,52 @@ public sealed class GetMyTransactionsQueryHandler
         // GrossRevenue = sum of all gross (before platform fee)
         // PlatformFees = sum of all commission amounts
         // NetRevenue   = what the tenant received
-        var totalGross = items.Count > 0
-            ? (await _commissionRepo.GetByTenantIdPagedAsync(tenantId, 1, int.MaxValue, null, null, null, ct)).Items.Sum(c => c.GrossAmount)
-            : 0m;
-        var totalFees = items.Count > 0
-            ? (await _commissionRepo.GetByTenantIdPagedAsync(tenantId, 1, int.MaxValue, null, null, null, ct)).Items.Sum(c => c.CommissionAmount)
-            : 0m;
+        var totalGross =
+            items.Count > 0
+                ? (
+                    await _commissionRepo.GetByTenantIdPagedAsync(
+                        tenantId,
+                        1,
+                        int.MaxValue,
+                        null,
+                        null,
+                        null,
+                        ct
+                    )
+                ).Items.Sum(c => c.GrossAmount)
+                : 0m;
+        var totalFees =
+            items.Count > 0
+                ? (
+                    await _commissionRepo.GetByTenantIdPagedAsync(
+                        tenantId,
+                        1,
+                        int.MaxValue,
+                        null,
+                        null,
+                        null,
+                        ct
+                    )
+                ).Items.Sum(c => c.CommissionAmount)
+                : 0m;
         var totalNet = totalGross - totalFees;
-        var refundCount = items.Count > 0
-            ? (await _commissionRepo.GetByTenantIdPagedAsync(tenantId, 1, int.MaxValue, null, null, null, ct)).Items.Count(c =>
-                c.Status == CommissionStatus.Refunded || c.Status == CommissionStatus.PartiallyRefunded)
-            : 0;
+        var refundCount =
+            items.Count > 0
+                ? (
+                    await _commissionRepo.GetByTenantIdPagedAsync(
+                        tenantId,
+                        1,
+                        int.MaxValue,
+                        null,
+                        null,
+                        null,
+                        ct
+                    )
+                ).Items.Count(c =>
+                    c.Status == CommissionStatus.Refunded
+                    || c.Status == CommissionStatus.PartiallyRefunded
+                )
+                : 0;
 
         var summary = new TenantFinancialSummary(
             TotalGrossRevenue: totalGross,
@@ -108,23 +155,29 @@ public sealed class GetMyTransactionsQueryHandler
         );
 
         // ── Map transactions ──
-        var transactions = items.Select(c => new TenantTransactionItem(
-            Id: _enc.Encrypt(c.Id),
-            Type: DeriveTransactionType(c),
-            Status: c.Status.ToString(),
-            GrossAmount: c.GrossAmount,
-            PlatformFee: c.CommissionAmount,
-            NetAmount: c.NetAmount,
-            Currency: c.Currency,
-            CommissionRate: c.CommissionRate,
-            StripePaymentIntentId: c.StripePaymentIntentId,
-            RefundedAmount: c.RefundedAmount,
-            RefundedAt: c.RefundedAt,
-            TransactionDate: c.CollectedAt ?? c.CreatedAt
-        )).ToList();
+        var transactions = items
+            .Select(c => new TenantTransactionItem(
+                Id: _enc.Encrypt(c.Id),
+                Type: DeriveTransactionType(c),
+                Status: c.Status.ToString(),
+                GrossAmount: c.GrossAmount,
+                PlatformFee: c.CommissionAmount,
+                NetAmount: c.NetAmount,
+                Currency: c.Currency,
+                CommissionRate: c.CommissionRate,
+                StripePaymentIntentId: c.StripePaymentIntentId,
+                RefundedAmount: c.RefundedAmount,
+                RefundedAt: c.RefundedAt,
+                TransactionDate: c.CollectedAt ?? c.CreatedAt
+            ))
+            .ToList();
 
         var pagedResult = new PagedResult<TenantTransactionItem>(
-            transactions, totalCount, page, pageSize);
+            transactions,
+            totalCount,
+            page,
+            pageSize
+        );
 
         return new TenantTransactionsResponse(summary, pagedResult);
     }
@@ -132,10 +185,11 @@ public sealed class GetMyTransactionsQueryHandler
     /// <summary>
     /// Derives a user-friendly transaction type from the commission status.
     /// </summary>
-    private static string DeriveTransactionType(PlatformCommission c) => c.Status switch
-    {
-        CommissionStatus.Refunded => "Refund",
-        CommissionStatus.PartiallyRefunded => "PartialRefund",
-        _ => "Payment",
-    };
+    private static string DeriveTransactionType(PlatformCommission c) =>
+        c.Status switch
+        {
+            CommissionStatus.Refunded => "Refund",
+            CommissionStatus.PartiallyRefunded => "PartialRefund",
+            _ => "Payment",
+        };
 }

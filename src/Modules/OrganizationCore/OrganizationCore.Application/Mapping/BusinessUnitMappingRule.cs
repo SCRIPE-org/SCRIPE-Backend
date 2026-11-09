@@ -13,7 +13,7 @@ public sealed class BusinessUnitMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, BusinessUnitResponse>(),
-        ObjectMappingPair.Create<Entity, BusinessUnitListResponse>()
+        ObjectMappingPair.Create<Entity, BusinessUnitListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class BusinessUnitMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -37,10 +39,7 @@ public sealed class BusinessUnitMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(BusinessUnitListResponse))
         {
-            return new BusinessUnitListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name
-            );
+            return new BusinessUnitListResponse(_ids.Encrypt(entity.Id), entity.Name);
         }
 
         if (destinationType == typeof(BusinessUnitResponse))
@@ -49,12 +48,16 @@ public sealed class BusinessUnitMappingRule : IDeclaredObjectMappingRule
                 _ids.Encrypt(entity.Id),
                 entity.Name,
                 _ids.Encrypt(entity.LegalEntityId),
-                entity.ParentBusinessUnitId.HasValue ? _ids.Encrypt(entity.ParentBusinessUnitId.Value) : null,
+                entity.ParentBusinessUnitId.HasValue
+                    ? _ids.Encrypt(entity.ParentBusinessUnitId.Value)
+                    : null,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No BusinessUnit mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No BusinessUnit mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

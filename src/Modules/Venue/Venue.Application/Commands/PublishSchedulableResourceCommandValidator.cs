@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for PublishSchedulableResourceCommand.
 /// </summary>
-public sealed class PublishSchedulableResourceCommandValidator : AbstractValidator<PublishSchedulableResourceCommand>
+public sealed class PublishSchedulableResourceCommandValidator
+    : AbstractValidator<PublishSchedulableResourceCommand>
 {
     public PublishSchedulableResourceCommandValidator()
     {

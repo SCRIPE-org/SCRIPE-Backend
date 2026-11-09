@@ -1,10 +1,9 @@
-﻿
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -42,12 +41,14 @@ public class MagicLinkController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RequestMagicLink(
         [FromBody] MagicLinkRequestBody body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var result = await _mediator.Send(
             new RequestMagicLinkLoginCommand(body.Email, body.TenantId),
-            ct);
+            ct
+        );
 
         // Always 200 — never reveal whether the account exists
         return Ok(new { sent = true });
@@ -63,16 +64,14 @@ public class MagicLinkController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> VerifyMagicLink(
         [FromBody] MagicLinkVerifyBody body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var result = await _mediator.Send(
-            new VerifyMagicLinkLoginCommand(
-                body.Token,
-                body.TenantId,
-                body.DeviceInfo,
-                ip),
-            ct);
+            new VerifyMagicLinkLoginCommand(body.Token, body.TenantId, body.DeviceInfo, ip),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -82,17 +81,19 @@ public class MagicLinkController : ControllerBase
         // from the response body. Same pattern as AdminAuthController.Login.
         var response = result.Value;
 
-        return Ok(new
-        {
-            accessToken = response.AccessToken,
-            refreshToken = response.RefreshToken,
-            expiresAt = response.ExpiresAt,
-            mustChangePassword = response.MustChangePassword,
-            defaultRedirectPath = response.DefaultRedirectPath,
-            userProfile = response.UserProfile,
-            requiresWorkspaceSelection = response.RequiresWorkspaceSelection,
-            availableWorkspaces = response.AvailableWorkspaces,
-        });
+        return Ok(
+            new
+            {
+                accessToken = response.AccessToken,
+                refreshToken = response.RefreshToken,
+                expiresAt = response.ExpiresAt,
+                mustChangePassword = response.MustChangePassword,
+                defaultRedirectPath = response.DefaultRedirectPath,
+                userProfile = response.UserProfile,
+                requiresWorkspaceSelection = response.RequiresWorkspaceSelection,
+                availableWorkspaces = response.AvailableWorkspaces,
+            }
+        );
     }
 }
 
@@ -100,7 +101,12 @@ public class MagicLinkController : ControllerBase
 /// Represents the MagicLinkRequestBody type.
 /// </summary>
 public sealed record MagicLinkRequestBody(string Email, string? TenantId = null);
+
 /// <summary>
 /// Represents the MagicLinkVerifyBody type.
 /// </summary>
-public sealed record MagicLinkVerifyBody(string Token, string? TenantId = null, string? DeviceInfo = null);
+public sealed record MagicLinkVerifyBody(
+    string Token,
+    string? TenantId = null,
+    string? DeviceInfo = null
+);

@@ -7,7 +7,8 @@ namespace Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 /// <summary>
 /// Validator for UpdateGlobalCommissionRateCommand.
 /// </summary>
-public sealed class UpdateGlobalCommissionRateCommandValidator : AbstractValidator<UpdateGlobalCommissionRateCommand>
+public sealed class UpdateGlobalCommissionRateCommandValidator
+    : AbstractValidator<UpdateGlobalCommissionRateCommand>
 {
     public UpdateGlobalCommissionRateCommandValidator()
     {

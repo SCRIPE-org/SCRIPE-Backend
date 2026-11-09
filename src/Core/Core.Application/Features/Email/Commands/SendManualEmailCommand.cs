@@ -1,13 +1,13 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Features.Html;
+using Core.Application.Idempotency;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Core.Application.Idempotency;
 
 namespace Core.Application.Features.Email.Commands;
 
@@ -81,7 +81,8 @@ public sealed record SendManualEmailCommand(
 /// <summary>
 /// Represents the SendManualEmailCommandHandler type.
 /// </summary>
-public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEmailCommand, Result<string>>
+public sealed class SendManualEmailCommandHandler
+    : IRequestHandler<SendManualEmailCommand, Result<string>>
 {
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITemplateRenderer _templateRenderer;
@@ -119,7 +120,10 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         _featureChecker = featureChecker;
     }
 
-    public async Task<Result<string>> Handle(SendManualEmailCommand request, CancellationToken cancellationToken)
+    public async Task<Result<string>> Handle(
+        SendManualEmailCommand request,
+        CancellationToken cancellationToken
+    )
     {
         if (string.IsNullOrWhiteSpace(request.RecipientEmail))
             return Error.Validation(_l.Required("recipientEmail"));

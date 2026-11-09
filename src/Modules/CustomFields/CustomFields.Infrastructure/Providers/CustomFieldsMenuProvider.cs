@@ -41,16 +41,17 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "CustomFields";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "admin",
-        NameEn: "Administration",
-        NameAr: "الإدارة",
-        Icon: "ShieldCheck",
-        SortOrder: 1,
-        ColorHue: 270,
-        ColorChroma: 0.22,
-        HomeRoute: "/overview"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "admin",
+            NameEn: "Administration",
+            NameAr: "الإدارة",
+            Icon: "ShieldCheck",
+            SortOrder: 1,
+            ColorHue: 270,
+            ColorChroma: 0.22,
+            HomeRoute: "/overview"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -72,11 +73,15 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
                     // CustomFields, so the old name rendered as "CustomFields > CustomFields". The
                     // seeder syncs by Slug, so this updates the label of the existing row rather than
                     // creating a second one -- and it leaves any admin-set override alone.
-                    new(Slug: "custom-fields", NameEn: "Fields",
+                    new(
+                        Slug: "custom-fields",
+                        NameEn: "Fields",
                         NameAr: "الحقول",
-                        Route: "/custom-fields", Icon: "FormInput", SortOrder: 1,
-                        Resource: "custom-fields"),
-
+                        Route: "/custom-fields",
+                        Icon: "FormInput",
+                        SortOrder: 1,
+                        Resource: "custom-fields"
+                    ),
                     // ── Wave 5 rows 5.2, 5.4 and 5.5 shipped these three PAGES but never their menu
                     // entries, so they were reachable only through buttons on the Fields screen --
                     // undiscoverable, unbookmarkable from the nav, and invisible to the command
@@ -86,28 +91,45 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
                     // "custom-fields": GetMyMenuQueryHandler hides an item whose resource the caller
                     // lacks, so an over-broad resource would advertise a page that then 403s, and an
                     // under-broad one would hide a page the caller can legitimately use.
-                    new(Slug: "custom-field-groups", NameEn: "Field Groups",
+                    new(
+                        Slug: "custom-field-groups",
+                        NameEn: "Field Groups",
                         NameAr: "مجموعات الحقول",
-                        Route: "/custom-fields/field-groups", Icon: "Group", SortOrder: 2,
-                        Resource: "custom-field-groups"),
-
-                    new(Slug: "custom-field-option-sets", NameEn: "Option Sets",
+                        Route: "/custom-fields/field-groups",
+                        Icon: "Group",
+                        SortOrder: 2,
+                        Resource: "custom-field-groups"
+                    ),
+                    new(
+                        Slug: "custom-field-option-sets",
+                        NameEn: "Option Sets",
                         NameAr: "مجموعات الخيارات",
-                        Route: "/custom-fields/option-sets", Icon: "Layers", SortOrder: 3,
-                        Resource: "custom-field-option-sets"),
-
+                        Route: "/custom-fields/option-sets",
+                        Icon: "Layers",
+                        SortOrder: 3,
+                        Resource: "custom-field-option-sets"
+                    ),
                     // Entity types and value types are both READ-ONLY catalogs served by the
                     // custom-fields endpoints (value types has no backend at all -- it is a static
                     // catalog), so "custom-fields" is the resource that genuinely gates them.
-                    new(Slug: "custom-field-entity-types", NameEn: "Entity Types",
+                    new(
+                        Slug: "custom-field-entity-types",
+                        NameEn: "Entity Types",
                         NameAr: "أنواع السجلات",
-                        Route: "/custom-fields/entity-types", Icon: "Boxes", SortOrder: 4,
-                        Resource: "custom-fields"),
-
-                    new(Slug: "custom-field-value-types", NameEn: "Value Types",
+                        Route: "/custom-fields/entity-types",
+                        Icon: "Boxes",
+                        SortOrder: 4,
+                        Resource: "custom-fields"
+                    ),
+                    new(
+                        Slug: "custom-field-value-types",
+                        NameEn: "Value Types",
                         NameAr: "أنواع القيم",
-                        Route: "/custom-fields/value-types", Icon: "ListTree", SortOrder: 5,
-                        Resource: "custom-fields"),
+                        Route: "/custom-fields/value-types",
+                        Icon: "ListTree",
+                        SortOrder: 5,
+                        Resource: "custom-fields"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

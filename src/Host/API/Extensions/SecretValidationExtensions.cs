@@ -1,4 +1,3 @@
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 
@@ -56,9 +55,7 @@ public static class SecretValidationExtensions
         var jwtSecret = config["Jwt:Secret"];
         if (string.IsNullOrEmpty(jwtSecret))
         {
-            errors.Add(
-                "Jwt:Secret is not configured. Set the 'Jwt__Secret' environment variable."
-            );
+            errors.Add("Jwt:Secret is not configured. Set the 'Jwt__Secret' environment variable.");
         }
         else if (jwtSecret.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
         {
@@ -143,7 +140,9 @@ public static class SecretValidationExtensions
                 $"Verification:VerifierKey is too short ({otpVerifierKey.Length} chars). Must be at least 32 characters for HMAC-SHA256."
             );
         }
-        else if (IsConfiguredInProductionAppSettings(builder.Configuration, "Verification:VerifierKey"))
+        else if (
+            IsConfiguredInProductionAppSettings(builder.Configuration, "Verification:VerifierKey")
+        )
         {
             errors.Add(
                 "Verification:VerifierKey is present in appsettings.Production.json. Move it to an external secret provider."
@@ -171,7 +170,10 @@ public static class SecretValidationExtensions
                 if (string.IsNullOrEmpty(resendKey))
                 {
                     var fallbackPass = config["Email:Pass"];
-                    if (!string.IsNullOrEmpty(fallbackPass) && fallbackPass.StartsWith("re_", StringComparison.OrdinalIgnoreCase))
+                    if (
+                        !string.IsNullOrEmpty(fallbackPass)
+                        && fallbackPass.StartsWith("re_", StringComparison.OrdinalIgnoreCase)
+                    )
                     {
                         resendKey = fallbackPass;
                     }
@@ -227,21 +229,27 @@ public static class SecretValidationExtensions
         return builder;
     }
 
-    private static bool IsConfiguredInProductionAppSettings(IConfiguration configuration, string key)
+    private static bool IsConfiguredInProductionAppSettings(
+        IConfiguration configuration,
+        string key
+    )
     {
         if (configuration is not IConfigurationRoot root)
             return false;
 
         foreach (var provider in root.Providers)
         {
-            if (provider is not JsonConfigurationProvider json
+            if (
+                provider is not JsonConfigurationProvider json
                 || !string.Equals(
                     System.IO.Path.GetFileName(json.Source.Path),
                     "appsettings.Production.json",
-                    StringComparison.OrdinalIgnoreCase)
+                    StringComparison.OrdinalIgnoreCase
+                )
                 || !provider.TryGet(key, out var value)
                 || string.IsNullOrWhiteSpace(value)
-                || value.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+                || value.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 continue;
             }

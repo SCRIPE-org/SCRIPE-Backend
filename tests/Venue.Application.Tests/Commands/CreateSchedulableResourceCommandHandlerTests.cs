@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using Venue.Application.Abstractions;
 using Venue.Application.Commands;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
-using Venue.Application.Abstractions;
 
 namespace Venue.Application.Tests.Commands;
 
@@ -14,10 +14,12 @@ using Entity = Venue.Domain.Entities.SchedulableResource;
 
 public sealed class CreateSchedulableResourceCommandHandlerTests
 {
-    private readonly ISchedulableResourceRepository _repository = Substitute.For<ISchedulableResourceRepository>();
+    private readonly ISchedulableResourceRepository _repository =
+        Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
-    private readonly IFacilityResourceProfileReader _profileReader = Substitute.For<IFacilityResourceProfileReader>();
+    private readonly IFacilityResourceProfileReader _profileReader =
+        Substitute.For<IFacilityResourceProfileReader>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -30,31 +32,84 @@ public sealed class CreateSchedulableResourceCommandHandlerTests
     {
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _idEncryption.TryDecrypt("encrypted-profile-id").Returns(_profileId);
-        _profileReader.GetByIdAsync(_tenantId, _profileId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new FacilityResourceProfileSummary(_profileId, _tenantId, "Pitch 1", true, true, 1)));
-        _featureChecker.GetLimitAsync(_tenantId, "Venue.MaxBookableResources", Arg.Any<CancellationToken>()).Returns(-1);
+        _profileReader
+            .GetByIdAsync(_tenantId, _profileId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new FacilityResourceProfileSummary(
+                        _profileId,
+                        _tenantId,
+                        "Pitch 1",
+                        true,
+                        true,
+                        1
+                    )
+                )
+            );
+        _featureChecker
+            .GetLimitAsync(_tenantId, "Venue.MaxBookableResources", Arg.Any<CancellationToken>())
+            .Returns(-1);
         // Lock always granted by default; the dedicated concurrency tests below override this
         // to exercise the "another request is already inside the critical section" path.
         _distributedLock
-            .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .AcquireAsync(
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Substitute.For<IAsyncDisposable>());
         _handler = new CreateSchedulableResourceCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _profileReader, _featureChecker, _l, _currentUser,
-            _distributedLock, VenueOperationalScopeGuardTestDouble.Allow());
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _profileReader,
+            _featureChecker,
+            _l,
+            _currentUser,
+            _distributedLock,
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     private static CreateSchedulableResourceCommand LeafCommand(
-        string profileId = "encrypted-profile-id", string? parentId = null) =>
-        new(profileId, "Court 1", "Description", parentId, false, "Court", 1, ResourceAllocationMode.SingleUnit, 1);
+        string profileId = "encrypted-profile-id",
+        string? parentId = null
+    ) =>
+        new(
+            profileId,
+            "Court 1",
+            "Description",
+            parentId,
+            false,
+            "Court",
+            1,
+            ResourceAllocationMode.SingleUnit,
+            1
+        );
 
-    private static CreateSchedulableResourceCommand CompositeCommand(string profileId = "encrypted-profile-id") =>
-        new(profileId, "Court Complex", "Description", null, true, null, 0, ResourceAllocationMode.SingleUnit, 0);
+    private static CreateSchedulableResourceCommand CompositeCommand(
+        string profileId = "encrypted-profile-id"
+    ) =>
+        new(
+            profileId,
+            "Court Complex",
+            "Description",
+            null,
+            true,
+            null,
+            0,
+            ResourceAllocationMode.SingleUnit,
+            0
+        );
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_WhenEntityIsCreatedSuccessfully()
     {
         var command = LeafCommand();
-        _repository.NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>())
+            .Returns(false);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -80,7 +135,8 @@ public sealed class CreateSchedulableResourceCommandHandlerTests
     public async Task Handle_ShouldPropagateNotFound_WhenProfileBelongsToAnotherTenant()
     {
         var notFound = Error.NotFound(ErrorCodes.NotFound, "Profile not found.");
-        _profileReader.GetByIdAsync(_tenantId, _profileId, Arg.Any<CancellationToken>())
+        _profileReader
+            .GetByIdAsync(_tenantId, _profileId, Arg.Any<CancellationToken>())
             .Returns(Result.Failure<FacilityResourceProfileSummary>(notFound));
 
         var result = await _handler.Handle(LeafCommand(), CancellationToken.None);
@@ -93,7 +149,9 @@ public sealed class CreateSchedulableResourceCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnQuotaExceeded_WhenResourceCountReachesTheLimit()
     {
-        _featureChecker.GetLimitAsync(_tenantId, "Venue.MaxBookableResources", Arg.Any<CancellationToken>()).Returns(5);
+        _featureChecker
+            .GetLimitAsync(_tenantId, "Venue.MaxBookableResources", Arg.Any<CancellationToken>())
+            .Returns(5);
         _repository.CountForTenantAsync(Arg.Any<CancellationToken>()).Returns(5);
 
         var result = await _handler.Handle(LeafCommand(), CancellationToken.None);
@@ -166,7 +224,10 @@ public sealed class CreateSchedulableResourceCommandHandlerTests
         _repository.GetByIdAsync(parentId, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var result = await _handler.Handle(LeafCommand(parentId: "encrypted-parent-id"), CancellationToken.None);
+        var result = await _handler.Handle(
+            LeafCommand(parentId: "encrypted-parent-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -178,12 +239,23 @@ public sealed class CreateSchedulableResourceCommandHandlerTests
     {
         var parentId = Guid.NewGuid();
         _idEncryption.TryDecrypt("encrypted-parent-id").Returns(parentId);
-        _repository.GetByIdAsync(parentId, Arg.Any<CancellationToken>())
-            .Returns(new Entity { Id = parentId, TenantId = _tenantId, IsComposite = true });
+        _repository
+            .GetByIdAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Entity
+                {
+                    Id = parentId,
+                    TenantId = _tenantId,
+                    IsComposite = true,
+                }
+            );
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var result = await _handler.Handle(LeafCommand(parentId: "encrypted-parent-id"), CancellationToken.None);
+        var result = await _handler.Handle(
+            LeafCommand(parentId: "encrypted-parent-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         captured!.TenantId.Should().Be(_tenantId);
@@ -199,19 +271,32 @@ public sealed class CreateSchedulableResourceCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldAcquireAPerTenantLock_BeforeCheckingQuota()
     {
-        _repository.NameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .NameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         await _handler.Handle(LeafCommand(), CancellationToken.None);
 
-        await _distributedLock.Received(1).AcquireAsync(
-            $"resource-quota:{_tenantId}", Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await _distributedLock
+            .Received(1)
+            .AcquireAsync(
+                $"resource-quota:{_tenantId}",
+                Arg.Any<TimeSpan>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task Handle_ShouldReturnConflict_WhenTheQuotaLockCannotBeAcquired()
     {
         _distributedLock
-            .AcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .AcquireAsync(
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns<IAsyncDisposable>(_ => throw new TimeoutException());
         _l[Arg.Any<string>()].Returns("Busy, try again.");
 

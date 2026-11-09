@@ -1,12 +1,11 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.UserGroup;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // GET PAGINATED LIST (system and accessible tenant scopes)
@@ -82,7 +81,11 @@ public sealed class GetUserGroupsQueryHandler
         // With no tenant filter and an unrestricted scope, the repository returns
         // platform-owned groups (TenantId == null). Only the system-protected admin
         // may access those system-level resources.
-        if (!tenantId.HasValue && accessibleTenantIds is null && !_currentUser.CanAccessTenant(null))
+        if (
+            !tenantId.HasValue
+            && accessibleTenantIds is null
+            && !_currentUser.CanAccessTenant(null)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, "User groups not found");
         }

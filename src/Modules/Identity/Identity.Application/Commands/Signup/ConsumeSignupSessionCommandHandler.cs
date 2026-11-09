@@ -1,5 +1,5 @@
-using AstraFlow.Mediator;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Settings;
@@ -48,7 +48,8 @@ public sealed class ConsumeSignupSessionCommandHandler
         IIdEncryptionService idEncryption,
         IMapper mapper,
         IOptions<TenancySettings> tenancySettings,
-        ILogger<ConsumeSignupSessionCommandHandler> logger)
+        ILogger<ConsumeSignupSessionCommandHandler> logger
+    )
     {
         _sessions = sessions;
         _adminRepository = adminRepository;
@@ -65,32 +66,41 @@ public sealed class ConsumeSignupSessionCommandHandler
 
     public async Task<Result<SignupCompleteResult>> Handle(
         ConsumeSignupSessionCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // ── Peek at the session BEFORE atomic consume to give descriptive errors ──
         var existing = await _sessions.GetByRefAsync(request.SignupRef, ct);
         if (existing == null)
         {
-            return Error.NotFound("session_not_found",
-                "This signup link is invalid or has expired. Please start a new signup.");
+            return Error.NotFound(
+                "session_not_found",
+                "This signup link is invalid or has expired. Please start a new signup."
+            );
         }
 
         if (existing.Status == SignupSessionStatus.Consumed)
         {
             _logger.LogWarning(
                 "ConsumeSignupSession: ref already consumed at {UsedAt}",
-                existing.UsedAt);
-            return Error.Conflict("already_consumed",
-                "This signup session has already been used. Please log in with your credentials.");
+                existing.UsedAt
+            );
+            return Error.Conflict(
+                "already_consumed",
+                "This signup session has already been used. Please log in with your credentials."
+            );
         }
 
         if (existing.Status != SignupSessionStatus.Active)
         {
             _logger.LogWarning(
                 "ConsumeSignupSession: ref status is {Status} — not consumable",
-                existing.Status);
-            return Error.Validation("session_not_ready",
-                $"Signup session is in status '{existing.Status}' — cannot complete yet. Please wait a moment and try again.");
+                existing.Status
+            );
+            return Error.Validation(
+                "session_not_ready",
+                $"Signup session is in status '{existing.Status}' — cannot complete yet. Please wait a moment and try again."
+            );
         }
 
         // ── Atomic consume (single-use enforcement) ──
@@ -98,16 +108,27 @@ public sealed class ConsumeSignupSessionCommandHandler
         if (consumed == null)
         {
             // Race condition — another request consumed it in the tiny window between peek and atomic UPDATE
-            _logger.LogWarning("ConsumeSignupSession: atomic consume returned null (race condition) for ref hash {RefHash}", request.SignupRef.GetHashCode());
-            return Error.Conflict("already_consumed",
-                "This signup session has already been used. Please log in with your credentials.");
+            _logger.LogWarning(
+                "ConsumeSignupSession: atomic consume returned null (race condition) for ref hash {RefHash}",
+                request.SignupRef.GetHashCode()
+            );
+            return Error.Conflict(
+                "already_consumed",
+                "This signup session has already been used. Please log in with your credentials."
+            );
         }
 
         // ── Load the tenant admin to issue JWT ──
         if (!consumed.TenantId.HasValue)
         {
-            _logger.LogError("ConsumeSignupSession: consumed session has no TenantId. SessionId: {Id}", consumed.Id);
-            return Error.Problem("incomplete_session", "An error occurred completing your signup. Please contact support.");
+            _logger.LogError(
+                "ConsumeSignupSession: consumed session has no TenantId. SessionId: {Id}",
+                consumed.Id
+            );
+            return Error.Problem(
+                "incomplete_session",
+                "An error occurred completing your signup. Please contact support."
+            );
         }
 
         // Find the owner admin for this tenant (protected admin = the one created at signup)
@@ -116,8 +137,12 @@ public sealed class ConsumeSignupSessionCommandHandler
         {
             _logger.LogError(
                 "ConsumeSignupSession: no protected admin found for TenantId {TenantId}",
-                consumed.TenantId.Value);
-            return Error.Problem("admin_not_found", "An error occurred completing your signup. Please contact support.");
+                consumed.TenantId.Value
+            );
+            return Error.Problem(
+                "admin_not_found",
+                "An error occurred completing your signup. Please contact support."
+            );
         }
 
         // Load with roles for JWT generation
@@ -126,8 +151,12 @@ public sealed class ConsumeSignupSessionCommandHandler
         {
             _logger.LogError(
                 "ConsumeSignupSession: no owner admin found for TenantId {TenantId}",
-                consumed.TenantId.Value);
-            return Error.Problem("admin_not_found", "An error occurred completing your signup. Please contact support.");
+                consumed.TenantId.Value
+            );
+            return Error.Problem(
+                "admin_not_found",
+                "An error occurred completing your signup. Please contact support."
+            );
         }
 
         var tokenData = _adminSecurityService.ExtractTokenData(admin);
@@ -138,14 +167,16 @@ public sealed class ConsumeSignupSessionCommandHandler
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin);
+            tokenData.IsSystemProtectedAdmin
+        );
 
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Email,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            false);
+            false
+        );
 
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var refreshToken = new RefreshToken
@@ -165,7 +196,9 @@ public sealed class ConsumeSignupSessionCommandHandler
 
         _logger.LogInformation(
             "ConsumeSignupSession: JWT issued for TenantId {TenantId}, AdminId {AdminId}",
-            consumed.TenantId, admin.Id);
+            consumed.TenantId,
+            admin.Id
+        );
 
         var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(admin);
 
@@ -175,8 +208,9 @@ public sealed class ConsumeSignupSessionCommandHandler
             ExpiresAt: DateTime.UtcNow.AddHours(1),
             TenantId: _idEncryption.Encrypt(consumed.TenantId.Value),
             TenantCode: admin.Tenant?.Code ?? admin.TenantId?.ToString() ?? string.Empty,
-            TenantName: string.Empty,                // Frontend can call /profile for display name
+            TenantName: string.Empty, // Frontend can call /profile for display name
             RedirectUrl: "/",
-            UserProfile: userProfile);
+            UserProfile: userProfile
+        );
     }
 }

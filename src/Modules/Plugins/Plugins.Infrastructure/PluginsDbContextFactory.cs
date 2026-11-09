@@ -21,9 +21,11 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
@@ -44,8 +46,10 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -54,7 +58,8 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -64,7 +69,8 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
         configuration.GetSection(DatabaseOptions.SectionName).Bind(databaseOptions);
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
 
         var connectionString = databaseOptions.GetConnectionString("Plugins");
 
@@ -74,7 +80,7 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -91,10 +97,19 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
         var optionsBuilder = new DbContextOptionsBuilder<TContext>();
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions, null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -128,14 +143,20 @@ public abstract class BasePluginsDbContextFactory<TContext> : IDesignTimeDbConte
 /// <summary>
 /// Represents the SqlServerPluginsDbContextFactory type.
 /// </summary>
-public class SqlServerPluginsDbContextFactory : BasePluginsDbContextFactory<SqlServerPluginsDbContext>
+public class SqlServerPluginsDbContextFactory
+    : BasePluginsDbContextFactory<SqlServerPluginsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-            o.MigrationsAssembly(typeof(SqlServerPluginsDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(SqlServerPluginsDbContext).Assembly.GetName().Name)
+        );
     }
 }
 
@@ -147,13 +168,19 @@ public class OraclePluginsDbContextFactory : BasePluginsDbContextFactory<OracleP
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OraclePluginsDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OraclePluginsDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
@@ -161,13 +188,19 @@ public class OraclePluginsDbContextFactory : BasePluginsDbContextFactory<OracleP
 /// <summary>
 /// Represents the PostgreSqlPluginsDbContextFactory type.
 /// </summary>
-public class PostgreSqlPluginsDbContextFactory : BasePluginsDbContextFactory<PostgreSqlPluginsDbContext>
+public class PostgreSqlPluginsDbContextFactory
+    : BasePluginsDbContextFactory<PostgreSqlPluginsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-            o.MigrationsAssembly(typeof(PostgreSqlPluginsDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(PostgreSqlPluginsDbContext).Assembly.GetName().Name)
+        );
     }
 }

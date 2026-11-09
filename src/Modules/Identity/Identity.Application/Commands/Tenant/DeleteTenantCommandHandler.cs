@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -78,8 +78,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         }
         var id = idDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.delete")
-            || !_currentUser.CanAccessTenant(id))
+        if (!_currentUser.HasPermission("tenants.delete") || !_currentUser.CanAccessTenant(id))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }

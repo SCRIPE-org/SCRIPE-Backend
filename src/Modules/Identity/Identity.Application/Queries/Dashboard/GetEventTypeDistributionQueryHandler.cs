@@ -1,11 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Dashboard;
-
 
 /// <summary>
 /// Handler for GetEventTypeDistributionQuery - returns event type pie chart data.

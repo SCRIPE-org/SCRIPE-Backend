@@ -1,11 +1,11 @@
-using CRM.Application.DTOs.Workflows;
 using System.Text.Json;
+using CRM.Application.DTOs.Workflows;
 
 namespace CRM.Application.Mapping;
+
 /// <summary>
 /// Represents WorkflowPipelineMapper in the CRM module.
 /// </summary>
-
 public static partial class WorkflowPipelineMapper
 {
     private static readonly string[] DirectRuleConfigKeys =
@@ -37,7 +37,7 @@ public static partial class WorkflowPipelineMapper
         "taskSubject",
         "dueInDays",
         "eventKey",
-        "playbookTasks"
+        "playbookTasks",
     ];
 
     private static readonly string[] PermissionAndRoleParamKeys =
@@ -51,12 +51,13 @@ public static partial class WorkflowPipelineMapper
         "approverRole",
         "allowedPrincipals",
         "tier1Roles",
-        "tier2Roles"
+        "tier2Roles",
     ];
 
     private static void CollectReferencedPermissions(
         IReadOnlyDictionary<string, string>? parms,
-        HashSet<string> referencedPermissions)
+        HashSet<string> referencedPermissions
+    )
     {
         if (parms is null)
         {
@@ -67,7 +68,12 @@ public static partial class WorkflowPipelineMapper
         {
             if (parms.TryGetValue(key, out var raw) && !string.IsNullOrWhiteSpace(raw))
             {
-                foreach (var token in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                foreach (
+                    var token in raw.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                )
                 {
                     if (!string.IsNullOrWhiteSpace(token))
                     {
@@ -80,7 +86,8 @@ public static partial class WorkflowPipelineMapper
 
     private static List<WorkflowTransitionSpec> ParseTransitionsFromJson(
         string? transitionsJson,
-        HashSet<string> referencedPermissions)
+        HashSet<string> referencedPermissions
+    )
     {
         var list = new List<WorkflowTransitionSpec>();
         if (string.IsNullOrWhiteSpace(transitionsJson))
@@ -99,26 +106,38 @@ public static partial class WorkflowPipelineMapper
             var idx = 1;
             foreach (var elem in doc.RootElement.EnumerateArray())
             {
-                var to = elem.TryGetProperty("toStageKey", out var tProp) && tProp.ValueKind == JsonValueKind.String
-                    ? tProp.GetString()
-                    : null;
+                var to =
+                    elem.TryGetProperty("toStageKey", out var tProp)
+                    && tProp.ValueKind == JsonValueKind.String
+                        ? tProp.GetString()
+                        : null;
                 if (string.IsNullOrWhiteSpace(to))
                 {
                     continue;
                 }
 
                 var fromKeys = new List<string>();
-                if (elem.TryGetProperty("fromStageKeys", out var fArr) && fArr.ValueKind == JsonValueKind.Array)
+                if (
+                    elem.TryGetProperty("fromStageKeys", out var fArr)
+                    && fArr.ValueKind == JsonValueKind.Array
+                )
                 {
                     foreach (var item in fArr.EnumerateArray())
                     {
-                        if (item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+                        if (
+                            item.ValueKind == JsonValueKind.String
+                            && !string.IsNullOrWhiteSpace(item.GetString())
+                        )
                         {
                             fromKeys.Add(item.GetString()!);
                         }
                     }
                 }
-                if (elem.TryGetProperty("fromStageKey", out var fProp) && fProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(fProp.GetString()))
+                if (
+                    elem.TryGetProperty("fromStageKey", out var fProp)
+                    && fProp.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(fProp.GetString())
+                )
                 {
                     if (!fromKeys.Contains(fProp.GetString()!, StringComparer.OrdinalIgnoreCase))
                     {
@@ -131,90 +150,161 @@ public static partial class WorkflowPipelineMapper
                     continue;
                 }
 
-                var trId = elem.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(idProp.GetString())
-                    ? idProp.GetString()!
-                    : $"tr-{idx++}";
-                var nameEn = elem.TryGetProperty("nameEn", out var neProp) && neProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(neProp.GetString())
-                    ? neProp.GetString()!
-                    : $"{string.Join(", ", fromKeys)} -> {to}";
-                var nameAr = elem.TryGetProperty("nameAr", out var naProp) && naProp.ValueKind == JsonValueKind.String
-                    ? naProp.GetString()
-                    : null;
-                var domainEventKey = elem.TryGetProperty("domainEventKey", out var deProp) && deProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(deProp.GetString())
-                    ? deProp.GetString()!
-                    : "GenericEvent";
+                var trId =
+                    elem.TryGetProperty("id", out var idProp)
+                    && idProp.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(idProp.GetString())
+                        ? idProp.GetString()!
+                        : $"tr-{idx++}";
+                var nameEn =
+                    elem.TryGetProperty("nameEn", out var neProp)
+                    && neProp.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(neProp.GetString())
+                        ? neProp.GetString()!
+                        : $"{string.Join(", ", fromKeys)} -> {to}";
+                var nameAr =
+                    elem.TryGetProperty("nameAr", out var naProp)
+                    && naProp.ValueKind == JsonValueKind.String
+                        ? naProp.GetString()
+                        : null;
+                var domainEventKey =
+                    elem.TryGetProperty("domainEventKey", out var deProp)
+                    && deProp.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(deProp.GetString())
+                        ? deProp.GetString()!
+                        : "GenericEvent";
 
                 var allowRollback = true;
                 var ruleSpecs = new List<WorkflowRuleSpec>();
 
-                if (elem.TryGetProperty("rules", out var rulesObj) && rulesObj.ValueKind == JsonValueKind.Object)
+                if (
+                    elem.TryGetProperty("rules", out var rulesObj)
+                    && rulesObj.ValueKind == JsonValueKind.Object
+                )
                 {
-                    if (rulesObj.TryGetProperty("allowRollback", out var rbProp) && rbProp.ValueKind == JsonValueKind.False)
+                    if (
+                        rulesObj.TryGetProperty("allowRollback", out var rbProp)
+                        && rbProp.ValueKind == JsonValueKind.False
+                    )
                     {
                         allowRollback = false;
                     }
-                    if (rulesObj.TryGetProperty("requiredPermission", out var permProp) && permProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(permProp.GetString()))
+                    if (
+                        rulesObj.TryGetProperty("requiredPermission", out var permProp)
+                        && permProp.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(permProp.GetString())
+                    )
                     {
                         var perm = permProp.GetString()!.Trim();
                         referencedPermissions.Add(perm);
-                        ruleSpecs.Add(new WorkflowRuleSpec("Restrict", "restrict.roles_permissions", new Dictionary<string, string> { ["permission"] = perm }));
+                        ruleSpecs.Add(
+                            new WorkflowRuleSpec(
+                                "Restrict",
+                                "restrict.roles_permissions",
+                                new Dictionary<string, string> { ["permission"] = perm }
+                            )
+                        );
                     }
-                    if (rulesObj.TryGetProperty("promptForComment", out var pfcProp) && pfcProp.ValueKind == JsonValueKind.True)
+                    if (
+                        rulesObj.TryGetProperty("promptForComment", out var pfcProp)
+                        && pfcProp.ValueKind == JsonValueKind.True
+                    )
                     {
-                        ruleSpecs.Add(new WorkflowRuleSpec("RequestInput", "input.require_reason_and_note"));
+                        ruleSpecs.Add(
+                            new WorkflowRuleSpec("RequestInput", "input.require_reason_and_note")
+                        );
                     }
-                    if (rulesObj.TryGetProperty("requireVerifiedParty", out var rvpProp) && rvpProp.ValueKind == JsonValueKind.True)
+                    if (
+                        rulesObj.TryGetProperty("requireVerifiedParty", out var rvpProp)
+                        && rvpProp.ValueKind == JsonValueKind.True
+                    )
                     {
-                        ruleSpecs.Add(new WorkflowRuleSpec("ValidateDetails", "validate.verified_party"));
+                        ruleSpecs.Add(
+                            new WorkflowRuleSpec("ValidateDetails", "validate.verified_party")
+                        );
                     }
-                    if (rulesObj.TryGetProperty("triggerDealConversion", out var tdcProp) && tdcProp.ValueKind == JsonValueKind.True)
+                    if (
+                        rulesObj.TryGetProperty("triggerDealConversion", out var tdcProp)
+                        && tdcProp.ValueKind == JsonValueKind.True
+                    )
                     {
-                        ruleSpecs.Add(new WorkflowRuleSpec("PerformAction", "action.convert_lead_to_deal"));
+                        ruleSpecs.Add(
+                            new WorkflowRuleSpec("PerformAction", "action.convert_lead_to_deal")
+                        );
                     }
                 }
 
-                if (elem.TryGetProperty("catalogRules", out var catArr) && catArr.ValueKind == JsonValueKind.Array)
+                if (
+                    elem.TryGetProperty("catalogRules", out var catArr)
+                    && catArr.ValueKind == JsonValueKind.Array
+                )
                 {
                     foreach (var cItem in catArr.EnumerateArray())
                     {
-                        var rtk = cItem.TryGetProperty("ruleTypeKey", out var rtkProp) && rtkProp.ValueKind == JsonValueKind.String
-                            ? rtkProp.GetString()
-                            : null;
+                        var rtk =
+                            cItem.TryGetProperty("ruleTypeKey", out var rtkProp)
+                            && rtkProp.ValueKind == JsonValueKind.String
+                                ? rtkProp.GetString()
+                                : null;
                         if (string.IsNullOrWhiteSpace(rtk))
                         {
                             continue;
                         }
-                        var cat = cItem.TryGetProperty("category", out var catProp) && catProp.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(catProp.GetString())
-                            ? catProp.GetString()!
-                            : "ValidateDetails";
+                        var cat =
+                            cItem.TryGetProperty("category", out var catProp)
+                            && catProp.ValueKind == JsonValueKind.String
+                            && !string.IsNullOrWhiteSpace(catProp.GetString())
+                                ? catProp.GetString()!
+                                : "ValidateDetails";
 
                         Dictionary<string, string>? parms = null;
-                        if (cItem.TryGetProperty("config", out var cfgObj) && cfgObj.ValueKind == JsonValueKind.Object)
+                        if (
+                            cItem.TryGetProperty("config", out var cfgObj)
+                            && cfgObj.ValueKind == JsonValueKind.Object
+                        )
                         {
                             parms = ParseRuleParams(cfgObj.GetRawText());
                         }
-                        else if (cItem.TryGetProperty("configJson", out var cfgStr) && cfgStr.ValueKind == JsonValueKind.String)
+                        else if (
+                            cItem.TryGetProperty("configJson", out var cfgStr)
+                            && cfgStr.ValueKind == JsonValueKind.String
+                        )
                         {
                             parms = ParseRuleParams(cfgStr.GetString());
                         }
-                        else if (cItem.TryGetProperty("configurationJson", out var cfgStr2) && cfgStr2.ValueKind == JsonValueKind.String)
+                        else if (
+                            cItem.TryGetProperty("configurationJson", out var cfgStr2)
+                            && cfgStr2.ValueKind == JsonValueKind.String
+                        )
                         {
                             parms = ParseRuleParams(cfgStr2.GetString());
                         }
-                        else if (cItem.TryGetProperty("parameters", out var parmsObj) && parmsObj.ValueKind == JsonValueKind.Object)
+                        else if (
+                            cItem.TryGetProperty("parameters", out var parmsObj)
+                            && parmsObj.ValueKind == JsonValueKind.Object
+                        )
                         {
                             parms = ParseRuleParams(parmsObj.GetRawText());
                         }
 
                         foreach (var directKey in DirectRuleConfigKeys)
                         {
-                            if (cItem.TryGetProperty(directKey, out var directProp) &&
-                                directProp.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined)
+                            if (
+                                cItem.TryGetProperty(directKey, out var directProp)
+                                && directProp.ValueKind
+                                    is not JsonValueKind.Null
+                                        and not JsonValueKind.Undefined
+                            )
                             {
-                                parms ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                                parms ??= new Dictionary<string, string>(
+                                    StringComparer.OrdinalIgnoreCase
+                                );
                                 if (!parms.ContainsKey(directKey))
                                 {
-                                    parms[directKey] = ExtractJsonPropertyValue(directKey, directProp);
+                                    parms[directKey] = ExtractJsonPropertyValue(
+                                        directKey,
+                                        directProp
+                                    );
                                 }
                             }
                         }
@@ -226,15 +316,18 @@ public static partial class WorkflowPipelineMapper
                     }
                 }
 
-                list.Add(new WorkflowTransitionSpec(
-                    Id: trId,
-                    NameEn: nameEn,
-                    NameAr: nameAr,
-                    FromStageKeys: fromKeys,
-                    ToStageKey: to.Trim(),
-                    DomainEventKey: domainEventKey,
-                    AllowRollback: allowRollback,
-                    Rules: ruleSpecs));
+                list.Add(
+                    new WorkflowTransitionSpec(
+                        Id: trId,
+                        NameEn: nameEn,
+                        NameAr: nameAr,
+                        FromStageKeys: fromKeys,
+                        ToStageKey: to.Trim(),
+                        DomainEventKey: domainEventKey,
+                        AllowRollback: allowRollback,
+                        Rules: ruleSpecs
+                    )
+                );
             }
         }
         catch (JsonException)
@@ -244,5 +337,4 @@ public static partial class WorkflowPipelineMapper
 
         return list;
     }
-
 }

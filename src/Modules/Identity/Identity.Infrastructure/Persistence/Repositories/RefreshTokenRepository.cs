@@ -39,13 +39,19 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     {
         var now = DateTime.UtcNow;
         var hashedReplacement = replacedByToken is null ? null : HashToken(replacedByToken);
-        var changed = await _context.RefreshTokens
-            .Where(token => token.Id == tokenId && token.RevokedAt == null && token.ExpiresAt > now)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(token => token.RevokedAt, now)
-                .SetProperty(token => token.RevokedReason, reason)
-                .SetProperty(token => token.ReplacedByToken, hashedReplacement)
-                .SetProperty(token => token.ModifiedAt, now), ct);
+        var changed = await _context
+            .RefreshTokens.Where(token =>
+                token.Id == tokenId && token.RevokedAt == null && token.ExpiresAt > now
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(token => token.RevokedAt, now)
+                        .SetProperty(token => token.RevokedReason, reason)
+                        .SetProperty(token => token.ReplacedByToken, hashedReplacement)
+                        .SetProperty(token => token.ModifiedAt, now),
+                ct
+            );
 
         return changed == 1;
     }
@@ -124,8 +130,14 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
 
     private static string HashToken(string token)
     {
-        if (string.IsNullOrWhiteSpace(token)) return token;
-        if (token.Length == 64 && token.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+        if (string.IsNullOrWhiteSpace(token))
+            return token;
+        if (
+            token.Length == 64
+            && token.All(c =>
+                (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+            )
+        )
         {
             return token.ToLowerInvariant();
         }

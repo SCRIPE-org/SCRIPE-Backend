@@ -33,12 +33,14 @@ public sealed class SelectValueTypeHandler : IValueTypeHandler
     public CustomFieldValueType Type => CustomFieldValueType.Select;
 
     /// <summary>Mirrors VALUE_TYPE_CATALOG.Select (valueTypeRegistry.ts) exactly.</summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.select",
-        BadgeVariant: "default",
-        HasPlaceholder: true,
-        HasOptions: true,
-        FieldConfigType: "select");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.select",
+            BadgeVariant: "default",
+            HasPlaceholder: true,
+            HasOptions: true,
+            FieldConfigType: "select"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -60,7 +62,11 @@ public sealed class SelectValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.selectInvalidOption", new { value = text, key = definition.Key }]);
+                _l[
+                    "customFields.values.selectInvalidOption",
+                    new { value = text, key = definition.Key }
+                ]
+            );
         }
 
         return (object?)text;

@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for DefineAvailabilityCommand.
 /// </summary>
-public sealed class DefineAvailabilityCommandValidator : AbstractValidator<DefineAvailabilityCommand>
+public sealed class DefineAvailabilityCommandValidator
+    : AbstractValidator<DefineAvailabilityCommand>
 {
     public DefineAvailabilityCommandValidator()
     {

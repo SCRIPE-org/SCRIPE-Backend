@@ -1,5 +1,5 @@
-using Core.Application.Localization;
 using AwesomeAssertions;
+using Core.Application.Localization;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.CrossModule;
@@ -69,11 +69,23 @@ public sealed class UserReaderTests
         _repository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(foreignUser);
         _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((User?)null);
 
-        var foreignResult = await _reader.GetByIdAsync(callerTenantId, userId, CancellationToken.None);
-        var absentResult = await _reader.GetByIdAsync(callerTenantId, Guid.Empty, CancellationToken.None);
+        var foreignResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            userId,
+            CancellationToken.None
+        );
+        var absentResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            Guid.Empty,
+            CancellationToken.None
+        );
 
         foreignResult.IsSuccess.Should().BeFalse();
-        foreignResult.Error.Should().Be(absentResult.Error,
-            "a foreign user and a non-existent one must be enumeration-safe: identical to the caller");
+        foreignResult
+            .Error.Should()
+            .Be(
+                absentResult.Error,
+                "a foreign user and a non-existent one must be enumeration-safe: identical to the caller"
+            );
     }
 }

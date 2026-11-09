@@ -1,4 +1,3 @@
-
 using System.Reflection;
 using Core.Infrastructure.Architecture;
 using Microsoft.OpenApi;
@@ -134,15 +133,10 @@ public static class SwaggerExtensions
                 }
             );
 
-            c.AddSecurityRequirement(
-                _ => new OpenApiSecurityRequirement
-                {
-                    {
-                        new OpenApiSecuritySchemeReference("Bearer"),
-                        new List<string>()
-                    },
-                }
-            );
+            c.AddSecurityRequirement(_ => new OpenApiSecurityRequirement
+            {
+                { new OpenApiSecuritySchemeReference("Bearer"), new List<string>() },
+            });
 
             // Include XML comments from controllers for Swagger UI
             var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -163,9 +157,12 @@ public static class SwaggerExtensions
     /// OpenAPI operation filter that documents the optional <c>Idempotency-Key</c> request header
     /// across all mutating endpoints (<c>POST</c>, <c>PUT</c>, <c>PATCH</c>, <c>DELETE</c>) in a single place.
     /// </summary>
-    private sealed class IdempotencyHeaderOperationFilter : Swashbuckle.AspNetCore.SwaggerGen.IOperationFilter
+    private sealed class IdempotencyHeaderOperationFilter
+        : Swashbuckle.AspNetCore.SwaggerGen.IOperationFilter
     {
-        private static readonly HashSet<string> MutatingHttpMethods = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> MutatingHttpMethods = new(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             "POST",
             "PUT",
@@ -264,7 +261,10 @@ public static class SwaggerExtensions
             }
             else
             {
-                c.SwaggerEndpoint("/swagger/v1/swagger.json", $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} API v1");
+                c.SwaggerEndpoint(
+                    "/swagger/v1/swagger.json",
+                    $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} API v1"
+                );
             }
 
             c.RoutePrefix = string.Empty; // Serve Swagger at root

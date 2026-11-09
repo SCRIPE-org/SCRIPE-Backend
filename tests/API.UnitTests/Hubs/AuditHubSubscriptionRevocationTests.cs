@@ -49,8 +49,12 @@ public sealed class AuditHubSubscriptionRevocationTests
         var removed = NewCompletionSource();
         var removalCount = 0;
 
-        groups.RemoveFromGroupAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .RemoveFromGroupAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
                 if (Interlocked.Increment(ref removalCount) == 2)
@@ -64,16 +68,40 @@ public sealed class AuditHubSubscriptionRevocationTests
         await registry.StartAsync(CancellationToken.None);
         try
         {
-            (await registry.TryAddAuthorizedSubscriptionAsync(adminId, "connection-a", tenantGroup, revision)).Should().BeTrue();
-            (await registry.TryAddAuthorizedSubscriptionAsync(adminId, "connection-a", HubGroupNames.Global, revision)).Should().BeTrue();
+            (
+                await registry.TryAddAuthorizedSubscriptionAsync(
+                    adminId,
+                    "connection-a",
+                    tenantGroup,
+                    revision
+                )
+            )
+                .Should()
+                .BeTrue();
+            (
+                await registry.TryAddAuthorizedSubscriptionAsync(
+                    adminId,
+                    "connection-a",
+                    HubGroupNames.Global,
+                    revision
+                )
+            )
+                .Should()
+                .BeTrue();
 
             registry.RequestAdminRevocation(adminId);
             await removed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            await groups.Received(1).RemoveFromGroupAsync(
-                "connection-a", tenantGroup, Arg.Any<CancellationToken>());
-            await groups.Received(1).RemoveFromGroupAsync(
-                "connection-a", HubGroupNames.Global, Arg.Any<CancellationToken>());
+            await groups
+                .Received(1)
+                .RemoveFromGroupAsync("connection-a", tenantGroup, Arg.Any<CancellationToken>());
+            await groups
+                .Received(1)
+                .RemoveFromGroupAsync(
+                    "connection-a",
+                    HubGroupNames.Global,
+                    Arg.Any<CancellationToken>()
+                );
         }
         finally
         {
@@ -95,8 +123,12 @@ public sealed class AuditHubSubscriptionRevocationTests
         var removed = NewCompletionSource();
         var removalCount = 0;
 
-        groups.RemoveFromGroupAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .RemoveFromGroupAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
                 if (Interlocked.Increment(ref removalCount) == 2)
@@ -110,20 +142,44 @@ public sealed class AuditHubSubscriptionRevocationTests
         await registry.StartAsync(CancellationToken.None);
         try
         {
-            (await registry.TryAddAuthorizedSubscriptionAsync(
-                adminA, "connection-a", HubGroupNames.Global, registry.CaptureAuthorizationRevision(adminA)
-            )).Should().BeTrue();
-            (await registry.TryAddAuthorizedSubscriptionAsync(
-                adminB, "connection-b", HubGroupNames.ForTenant(Guid.NewGuid()), registry.CaptureAuthorizationRevision(adminB)
-            )).Should().BeTrue();
+            (
+                await registry.TryAddAuthorizedSubscriptionAsync(
+                    adminA,
+                    "connection-a",
+                    HubGroupNames.Global,
+                    registry.CaptureAuthorizationRevision(adminA)
+                )
+            )
+                .Should()
+                .BeTrue();
+            (
+                await registry.TryAddAuthorizedSubscriptionAsync(
+                    adminB,
+                    "connection-b",
+                    HubGroupNames.ForTenant(Guid.NewGuid()),
+                    registry.CaptureAuthorizationRevision(adminB)
+                )
+            )
+                .Should()
+                .BeTrue();
 
             registry.RequestAllRevocation();
             await removed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            await groups.Received(1).RemoveFromGroupAsync(
-                "connection-a", HubGroupNames.Global, Arg.Any<CancellationToken>());
-            await groups.Received(1).RemoveFromGroupAsync(
-                "connection-b", Arg.Any<string>(), Arg.Any<CancellationToken>());
+            await groups
+                .Received(1)
+                .RemoveFromGroupAsync(
+                    "connection-a",
+                    HubGroupNames.Global,
+                    Arg.Any<CancellationToken>()
+                );
+            await groups
+                .Received(1)
+                .RemoveFromGroupAsync(
+                    "connection-b",
+                    Arg.Any<string>(),
+                    Arg.Any<CancellationToken>()
+                );
         }
         finally
         {
@@ -146,8 +202,12 @@ public sealed class AuditHubSubscriptionRevocationTests
         var removed = NewCompletionSource();
         var removalCount = 0;
 
-        groups.RemoveFromGroupAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .RemoveFromGroupAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
                 if (Interlocked.Increment(ref removalCount) == 2)
@@ -158,15 +218,29 @@ public sealed class AuditHubSubscriptionRevocationTests
                 return Task.CompletedTask;
             });
 
-        (await registry.TryAddAuthorizedSubscriptionAsync(
-            adminA, "connection-a", oldGlobalGroup, registry.CaptureAuthorizationRevision(adminA)
-        )).Should().BeTrue();
+        (
+            await registry.TryAddAuthorizedSubscriptionAsync(
+                adminA,
+                "connection-a",
+                oldGlobalGroup,
+                registry.CaptureAuthorizationRevision(adminA)
+            )
+        )
+            .Should()
+            .BeTrue();
 
         registry.RequestAllRevocation();
         var afterGlobalInvalidation = registry.CaptureAuthorizationRevision(adminB);
-        (await registry.TryAddAuthorizedSubscriptionAsync(
-            adminB, "connection-b", adminGroup, afterGlobalInvalidation
-        )).Should().BeTrue();
+        (
+            await registry.TryAddAuthorizedSubscriptionAsync(
+                adminB,
+                "connection-b",
+                adminGroup,
+                afterGlobalInvalidation
+            )
+        )
+            .Should()
+            .BeTrue();
         registry.RequestAdminRevocation(adminB);
 
         await registry.StartAsync(CancellationToken.None);
@@ -174,10 +248,12 @@ public sealed class AuditHubSubscriptionRevocationTests
         {
             await removed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            await groups.Received(1).RemoveFromGroupAsync(
-                "connection-a", oldGlobalGroup, Arg.Any<CancellationToken>());
-            await groups.Received(1).RemoveFromGroupAsync(
-                "connection-b", adminGroup, Arg.Any<CancellationToken>());
+            await groups
+                .Received(1)
+                .RemoveFromGroupAsync("connection-a", oldGlobalGroup, Arg.Any<CancellationToken>());
+            await groups
+                .Received(1)
+                .RemoveFromGroupAsync("connection-b", adminGroup, Arg.Any<CancellationToken>());
         }
         finally
         {
@@ -197,29 +273,38 @@ public sealed class AuditHubSubscriptionRevocationTests
         var tenantGroup = HubGroupNames.ForTenant(Guid.NewGuid());
         var removed = NewCompletionSource();
 
-        groups.RemoveFromGroupAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .RemoveFromGroupAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
                 removed.TrySetResult(true);
                 return Task.CompletedTask;
             });
 
-        (await registry.TryAddAuthorizedSubscriptionAsync(
-            adminId,
-            "connection-a",
-            tenantGroup,
-            registry.CaptureAuthorizationRevision(adminId),
-            DateTime.UtcNow.AddMilliseconds(200)
-        )).Should().BeTrue();
+        (
+            await registry.TryAddAuthorizedSubscriptionAsync(
+                adminId,
+                "connection-a",
+                tenantGroup,
+                registry.CaptureAuthorizationRevision(adminId),
+                DateTime.UtcNow.AddMilliseconds(200)
+            )
+        )
+            .Should()
+            .BeTrue();
 
         await registry.StartAsync(CancellationToken.None);
         try
         {
             await removed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            await groups.Received(1).RemoveFromGroupAsync(
-                "connection-a", tenantGroup, Arg.Any<CancellationToken>());
+            await groups
+                .Received(1)
+                .RemoveFromGroupAsync("connection-a", tenantGroup, Arg.Any<CancellationToken>());
         }
         finally
         {
@@ -245,8 +330,12 @@ public sealed class AuditHubSubscriptionRevocationTests
         var removalCount = 0;
         var addCount = 0;
 
-        groups.RemoveFromGroupAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .RemoveFromGroupAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(async _ =>
             {
                 var call = Interlocked.Increment(ref removalCount);
@@ -262,8 +351,8 @@ public sealed class AuditHubSubscriptionRevocationTests
 
                 return;
             });
-        groups.AddToGroupAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 if (Interlocked.Increment(ref addCount) == 2)
@@ -275,16 +364,28 @@ public sealed class AuditHubSubscriptionRevocationTests
             });
 
         var revision = registry.CaptureAuthorizationRevision(adminId);
-        (await registry.TryAddAuthorizedSubscriptionAsync(
-            adminId, connectionId, groupName, revision, DateTime.UtcNow.AddMilliseconds(200)
-        )).Should().BeTrue();
+        (
+            await registry.TryAddAuthorizedSubscriptionAsync(
+                adminId,
+                connectionId,
+                groupName,
+                revision,
+                DateTime.UtcNow.AddMilliseconds(200)
+            )
+        )
+            .Should()
+            .BeTrue();
 
         await registry.StartAsync(CancellationToken.None);
         try
         {
             await firstRemovalStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var rejoin = registry.TryAddAuthorizedSubscriptionAsync(
-                adminId, connectionId, groupName, revision, DateTime.UtcNow.AddMinutes(1)
+                adminId,
+                connectionId,
+                groupName,
+                revision,
+                DateTime.UtcNow.AddMinutes(1)
             );
             finishFirstRemoval.TrySetResult(true);
 
@@ -293,10 +394,12 @@ public sealed class AuditHubSubscriptionRevocationTests
             registry.RequestAdminRevocation(adminId);
             await secondRemovalDone.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            await groups.Received(2).AddToGroupAsync(
-                connectionId, groupName, Arg.Any<CancellationToken>());
-            await groups.Received(2).RemoveFromGroupAsync(
-                connectionId, groupName, Arg.Any<CancellationToken>());
+            await groups
+                .Received(2)
+                .AddToGroupAsync(connectionId, groupName, Arg.Any<CancellationToken>());
+            await groups
+                .Received(2)
+                .RemoveFromGroupAsync(connectionId, groupName, Arg.Any<CancellationToken>());
         }
         finally
         {
@@ -317,12 +420,26 @@ public sealed class AuditHubSubscriptionRevocationTests
 
         registry.RequestAdminRevocation(adminId);
 
-        (await registry.TryAddAuthorizedSubscriptionAsync(
-            adminId, "connection-a", HubGroupNames.Global, staleRevision
-        )).Should().BeFalse();
-        (await registry.TryAddAuthorizedSubscriptionAsync(
-            adminId, "connection-a", HubGroupNames.Global, registry.CaptureAuthorizationRevision(adminId)
-        )).Should().BeTrue();
+        (
+            await registry.TryAddAuthorizedSubscriptionAsync(
+                adminId,
+                "connection-a",
+                HubGroupNames.Global,
+                staleRevision
+            )
+        )
+            .Should()
+            .BeFalse();
+        (
+            await registry.TryAddAuthorizedSubscriptionAsync(
+                adminId,
+                "connection-a",
+                HubGroupNames.Global,
+                registry.CaptureAuthorizationRevision(adminId)
+            )
+        )
+            .Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -339,14 +456,20 @@ public sealed class AuditHubSubscriptionRevocationTests
         var removalRetried = NewCompletionSource();
         var removalCount = 0;
 
-        groups.RemoveFromGroupAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .RemoveFromGroupAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
                 var call = Interlocked.Increment(ref removalCount);
                 if (call == 1)
                 {
-                    throw new InvalidOperationException("Simulated transient SignalR cleanup failure.");
+                    throw new InvalidOperationException(
+                        "Simulated transient SignalR cleanup failure."
+                    );
                 }
 
                 removalRetried.TrySetResult(true);
@@ -356,15 +479,22 @@ public sealed class AuditHubSubscriptionRevocationTests
         var staleRevision = registry.CaptureAuthorizationRevision(adminId);
         registry.RequestAdminRevocation(adminId);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => registry.TryAddAuthorizedSubscriptionAsync(
-            adminId, connectionId, groupName, staleRevision));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            registry.TryAddAuthorizedSubscriptionAsync(
+                adminId,
+                connectionId,
+                groupName,
+                staleRevision
+            )
+        );
 
         await registry.StartAsync(CancellationToken.None);
         try
         {
             await removalRetried.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            await groups.Received(2).RemoveFromGroupAsync(
-                connectionId, groupName, Arg.Any<CancellationToken>());
+            await groups
+                .Received(2)
+                .RemoveFromGroupAsync(connectionId, groupName, Arg.Any<CancellationToken>());
         }
         finally
         {
@@ -375,15 +505,20 @@ public sealed class AuditHubSubscriptionRevocationTests
     private static IHubContext<AuditHub, IAuditHubClient> CreateHubContext(IGroupManager groups)
     {
         var hubContext = Substitute.For<IHubContext<AuditHub, IAuditHubClient>>();
-        groups.AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
-        groups.RemoveFromGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        groups
+            .RemoveFromGroupAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Task.CompletedTask);
         hubContext.Groups.Returns(groups);
         return hubContext;
     }
 
-    private static TaskCompletionSource<bool> NewCompletionSource() => new(
-        TaskCreationOptions.RunContinuationsAsynchronously
-    );
+    private static TaskCompletionSource<bool> NewCompletionSource() =>
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 }

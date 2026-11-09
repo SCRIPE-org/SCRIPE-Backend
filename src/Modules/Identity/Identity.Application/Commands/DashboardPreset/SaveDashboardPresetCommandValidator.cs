@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.DashboardPreset;
 /// <summary>
 /// Validator for SaveDashboardPresetCommand.
 /// </summary>
-public sealed class SaveDashboardPresetCommandValidator : AbstractValidator<SaveDashboardPresetCommand>
+public sealed class SaveDashboardPresetCommandValidator
+    : AbstractValidator<SaveDashboardPresetCommand>
 {
     public SaveDashboardPresetCommandValidator()
     {

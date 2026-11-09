@@ -1,10 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Role;
 
@@ -52,11 +52,16 @@ public sealed class BulkDeleteAllRolesCommandHandler(
 
         var accessibleTenantIds = await dataScopeService.GetAccessibleTenantIdsAsync(
             "roles.delete",
-            cancellationToken);
+            cancellationToken
+        );
         if (!tenantId.HasValue && accessibleTenantIds is null && currentUser.TenantId.HasValue)
             tenantId = currentUser.TenantId;
 
-        if (tenantId.HasValue && accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value))
+        if (
+            tenantId.HasValue
+            && accessibleTenantIds != null
+            && !accessibleTenantIds.Contains(tenantId.Value)
+        )
             return Error.NotFound(ErrorCodes.NotFound, "Tenant or role not found");
 
         var ids = new List<Guid>();
@@ -70,7 +75,8 @@ public sealed class BulkDeleteAllRolesCommandHandler(
                 tenantId: tenantId,
                 search: request.Filter.Search,
                 accessibleTenantIds: tenantId.HasValue ? null : accessibleTenantIds,
-                ct: cancellationToken);
+                ct: cancellationToken
+            );
 
             ids.AddRange(items.Where(r => r.IsDeletable && !r.IsSystem).Select(r => r.Id));
             page++;

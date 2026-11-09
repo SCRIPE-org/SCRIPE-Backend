@@ -22,7 +22,11 @@ public sealed class OtpValidByEmailSpec : Specification<OtpCode>
     }
 
     public override Expression<Func<OtpCode, bool>> ToExpression() =>
-        o => o.Email == _email && o.Purpose == _purpose && !o.IsUsed && o.ExpiresAt > DateTime.UtcNow;
+        o =>
+            o.Email == _email
+            && o.Purpose == _purpose
+            && !o.IsUsed
+            && o.ExpiresAt > DateTime.UtcNow;
 }
 
 /// <summary>
@@ -82,6 +86,5 @@ public sealed class OtpExpiredBeforeSpec : Specification<OtpCode>
 
     public OtpExpiredBeforeSpec(DateTime cutoff) => _cutoff = cutoff;
 
-    public override Expression<Func<OtpCode, bool>> ToExpression() =>
-        o => o.ExpiresAt < _cutoff;
+    public override Expression<Func<OtpCode, bool>> ToExpression() => o => o.ExpiresAt < _cutoff;
 }

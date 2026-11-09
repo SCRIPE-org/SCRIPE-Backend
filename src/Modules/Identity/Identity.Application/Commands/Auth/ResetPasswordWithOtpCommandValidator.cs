@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for ResetPasswordWithOtpCommand.
 /// </summary>
-public sealed class ResetPasswordWithOtpCommandValidator : AbstractValidator<ResetPasswordWithOtpCommand>
+public sealed class ResetPasswordWithOtpCommandValidator
+    : AbstractValidator<ResetPasswordWithOtpCommand>
 {
     public ResetPasswordWithOtpCommandValidator()
     {

@@ -65,7 +65,8 @@ public interface IEditionRepository : IRepository<Edition, Guid>
     Task<int> CountFreeEditionsByCategoryAsync(
         Guid categoryId,
         Guid? excludeEditionId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get the minimum TierLevel of any non-deleted, non-retired, non-free edition in a given category.
@@ -75,5 +76,6 @@ public interface IEditionRepository : IRepository<Edition, Guid>
     Task<int?> GetMinPaidTierLevelByCategoryAsync(
         Guid categoryId,
         Guid? excludeEditionId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

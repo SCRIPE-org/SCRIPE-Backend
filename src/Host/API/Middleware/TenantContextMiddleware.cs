@@ -33,7 +33,8 @@ public class TenantContextMiddleware
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ITenantHierarchyService tenantHierarchy,
-        ITenantContextGrantVerifier tenantContextGrantVerifier)
+        ITenantContextGrantVerifier tenantContextGrantVerifier
+    )
     {
         context.Items.Remove(TenantContextRequestItemKeys.ValidatedTenantId);
         var tenantContextHeader = context.Request.Headers[TenantContextHeader].FirstOrDefault();
@@ -50,12 +51,14 @@ public class TenantContextMiddleware
                 "User {UserId} attempted tenant context switch to '{TenantContext}' without {Permission} permission",
                 currentUser.Id,
                 tenantContextHeader,
-                DrillDownPermission);
+                DrillDownPermission
+            );
 
             await WriteForbiddenAsync(
                 context,
                 "TENANT_CONTEXT_FORBIDDEN",
-                $"You do not have permission to switch tenant context. Missing permission: {DrillDownPermission}");
+                $"You do not have permission to switch tenant context. Missing permission: {DrillDownPermission}"
+            );
             return;
         }
 
@@ -65,12 +68,14 @@ public class TenantContextMiddleware
             _logger.LogWarning(
                 "User {UserId} sent an undecryptable {Header} value",
                 currentUser.Id,
-                TenantContextHeader);
+                TenantContextHeader
+            );
 
             await WriteForbiddenAsync(
                 context,
                 "TENANT_CONTEXT_INVALID",
-                "The tenant context supplied is not valid.");
+                "The tenant context supplied is not valid."
+            );
             return;
         }
 
@@ -79,12 +84,15 @@ public class TenantContextMiddleware
             ? await tenantHierarchy.IsDescendantOrSameAsync(
                 callerTenantId.Value,
                 targetTenantId.Value,
-                context.RequestAborted)
-            : currentUser.IsSystemProtectedAdmin && currentUser.Id.HasValue &&
-              await tenantContextGrantVerifier.HasActiveGrantAsync(
-                  currentUser.Id.Value,
-                  targetTenantId.Value,
-                  context.RequestAborted);
+                context.RequestAborted
+            )
+            : currentUser.IsSystemProtectedAdmin
+                && currentUser.Id.HasValue
+                && await tenantContextGrantVerifier.HasActiveGrantAsync(
+                    currentUser.Id.Value,
+                    targetTenantId.Value,
+                    context.RequestAborted
+                );
 
         if (!permitted)
         {
@@ -92,12 +100,14 @@ public class TenantContextMiddleware
                 "SECURITY: User {UserId} with tenant {CallerTenantId} attempted unauthorized drill-down into tenant {TargetTenantId}",
                 currentUser.Id,
                 callerTenantId,
-                targetTenantId);
+                targetTenantId
+            );
 
             await WriteForbiddenAsync(
                 context,
                 "TENANT_CONTEXT_OUT_OF_SCOPE",
-                "You may only switch context to an authorized tenant.");
+                "You may only switch context to an authorized tenant."
+            );
             return;
         }
 
@@ -109,7 +119,14 @@ public class TenantContextMiddleware
     {
         context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
         context.Response.ContentType = "application/json";
-        await context.Response.WriteAsJsonAsync(new { error, message, code = 403 });
+        await context.Response.WriteAsJsonAsync(
+            new
+            {
+                error,
+                message,
+                code = 403,
+            }
+        );
     }
 }
 

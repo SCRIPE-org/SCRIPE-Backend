@@ -9,8 +9,14 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Represents the CreateBlackoutCommand type.
 /// </summary>
-public sealed record CreateBlackoutCommand(string ResourceId, string TimeZoneId, DateTime StartLocal, DateTime EndLocal, bool HardBlock, string Reason)
-    : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record CreateBlackoutCommand(
+    string ResourceId,
+    string TimeZoneId,
+    DateTime StartLocal,
+    DateTime EndLocal,
+    bool HardBlock,
+    string Reason
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
@@ -20,8 +26,16 @@ public sealed record CreateBlackoutCommand(string ResourceId, string TimeZoneId,
 /// <summary>
 /// Represents the UpdateBlackoutCommand type.
 /// </summary>
-public sealed record UpdateBlackoutCommand(string Id, string TimeZoneId, DateTime StartLocal, DateTime EndLocal, bool HardBlock, string Reason, long ExpectedVersion, byte[] RowVersion = default!)
-    : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record UpdateBlackoutCommand(
+    string Id,
+    string TimeZoneId,
+    DateTime StartLocal,
+    DateTime EndLocal,
+    bool HardBlock,
+    string Reason,
+    long ExpectedVersion,
+    byte[] RowVersion = default!
+) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
@@ -31,7 +45,11 @@ public sealed record UpdateBlackoutCommand(string Id, string TimeZoneId, DateTim
 /// <summary>
 /// Represents the DeleteBlackoutCommand type.
 /// </summary>
-public sealed record DeleteBlackoutCommand(string Id, long ExpectedVersion, byte[] RowVersion = default!) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record DeleteBlackoutCommand(
+    string Id,
+    long ExpectedVersion,
+    byte[] RowVersion = default!
+) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
@@ -42,8 +60,14 @@ public sealed record DeleteBlackoutCommand(string Id, long ExpectedVersion, byte
 /// <summary>
 /// Represents the CreateMaintenanceBlockCommand type.
 /// </summary>
-public sealed record CreateMaintenanceBlockCommand(string ResourceId, string TimeZoneId, DateTime StartLocal, DateTime EndLocal, bool HardBlock, string Reason)
-    : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record CreateMaintenanceBlockCommand(
+    string ResourceId,
+    string TimeZoneId,
+    DateTime StartLocal,
+    DateTime EndLocal,
+    bool HardBlock,
+    string Reason
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
@@ -53,8 +77,16 @@ public sealed record CreateMaintenanceBlockCommand(string ResourceId, string Tim
 /// <summary>
 /// Represents the UpdateMaintenanceBlockCommand type.
 /// </summary>
-public sealed record UpdateMaintenanceBlockCommand(string Id, string TimeZoneId, DateTime StartLocal, DateTime EndLocal, bool HardBlock, string Reason, long ExpectedVersion, byte[] RowVersion = default!)
-    : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record UpdateMaintenanceBlockCommand(
+    string Id,
+    string TimeZoneId,
+    DateTime StartLocal,
+    DateTime EndLocal,
+    bool HardBlock,
+    string Reason,
+    long ExpectedVersion,
+    byte[] RowVersion = default!
+) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
@@ -64,7 +96,11 @@ public sealed record UpdateMaintenanceBlockCommand(string Id, string TimeZoneId,
 /// <summary>
 /// Represents the DeleteMaintenanceBlockCommand type.
 /// </summary>
-public sealed record DeleteMaintenanceBlockCommand(string Id, long ExpectedVersion, byte[] RowVersion = default!) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record DeleteMaintenanceBlockCommand(
+    string Id,
+    long ExpectedVersion,
+    byte[] RowVersion = default!
+) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";

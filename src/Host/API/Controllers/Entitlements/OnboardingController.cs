@@ -1,15 +1,15 @@
-﻿using Asp.Versioning;
+﻿using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 using Entitlements.Application.DTOs.Onboarding;
 using Entitlements.Application.Queries.Onboarding.GetOnboardingFlow;
 using Entitlements.Application.Queries.Onboarding.GetOnboardingRecommendation;
 using Entitlements.Application.Queries.Onboarding.GetSignupWelcomeContent;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using API.Extensions;
 
 namespace API.Controllers;
 
@@ -55,9 +55,10 @@ public class OnboardingController : ControllerBase
     [ProducesResponseType(typeof(OnboardingFlowDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetFlow(
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? categoryId,
+        [FromQuery] [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? categoryId,
         [FromQuery] bool full = true,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var lang = GetLang();
 
@@ -65,7 +66,9 @@ public class OnboardingController : ControllerBase
         var includeAllCategories = full && categoryId is null;
 
         var result = await _mediator.Send(
-            new GetOnboardingFlowQuery(categoryId, lang, includeAllCategories), ct);
+            new GetOnboardingFlowQuery(categoryId, lang, includeAllCategories),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -84,12 +87,17 @@ public class OnboardingController : ControllerBase
     /// Anonymous + cacheable.
     /// </summary>
     [HttpGet("welcome-content")]
-    [ResponseCache(Duration = 300, VaryByQueryKeys = new[] { "lang" }, VaryByHeader = "Accept-Language")]
+    [ResponseCache(
+        Duration = 300,
+        VaryByQueryKeys = new[] { "lang" },
+        VaryByHeader = "Accept-Language"
+    )]
     [ProducesResponseType(typeof(SignupWelcomeContentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetWelcomeContent(
         [FromQuery] string? lang,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // Explicit ?lang= wins; otherwise resolve from Accept-Language.
         var resolvedLang = string.IsNullOrWhiteSpace(lang)
@@ -98,9 +106,7 @@ public class OnboardingController : ControllerBase
 
         var result = await _mediator.Send(new GetSignupWelcomeContentQuery(resolvedLang), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -115,9 +121,10 @@ public class OnboardingController : ControllerBase
     [ProducesResponseType(typeof(OnboardingRecommendationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetRecommendation(
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? categoryId,
-        [FromQuery] List<string>? answers,  // format: "questionKey:value1,value2"
-        CancellationToken ct = default)
+        [FromQuery] [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? categoryId,
+        [FromQuery] List<string>? answers, // format: "questionKey:value1,value2"
+        CancellationToken ct = default
+    )
     {
         var lang = GetLang();
 
@@ -128,7 +135,8 @@ public class OnboardingController : ControllerBase
             foreach (var a in answers)
             {
                 var idx = a.IndexOf(':');
-                if (idx < 0) continue;
+                if (idx < 0)
+                    continue;
                 var key = a[..idx].Trim();
                 var values = new List<string>();
                 var parts = a[(idx + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -141,7 +149,9 @@ public class OnboardingController : ControllerBase
         }
 
         var result = await _mediator.Send(
-            new GetOnboardingRecommendationQuery(categoryId, parsedAnswers, lang), ct);
+            new GetOnboardingRecommendationQuery(categoryId, parsedAnswers, lang),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -159,10 +169,17 @@ public class OnboardingController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SubmitAnswer(
         [FromBody] SubmitAnswerRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new SubmitOnboardingAnswerCommand(request.SessionRef, request.QuestionKey, request.ValueJson), ct);
+            new SubmitOnboardingAnswerCommand(
+                request.SessionRef,
+                request.QuestionKey,
+                request.ValueJson
+            ),
+            ct
+        );
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -182,8 +199,4 @@ public class OnboardingController : ControllerBase
 /// <summary>
 /// Represents the SubmitAnswerRequest type.
 /// </summary>
-public sealed record SubmitAnswerRequest(
-    string SessionRef,
-    string QuestionKey,
-    string ValueJson
-);
+public sealed record SubmitAnswerRequest(string SessionRef, string QuestionKey, string ValueJson);

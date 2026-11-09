@@ -1,8 +1,7 @@
-
+using AstraFlow.Diagnostics;
 using Core.Infrastructure.Settings;
 using Entitlements.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
-using AstraFlow.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -25,7 +24,8 @@ public class DatabaseHealthCheck : IHealthCheck
 
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -64,7 +64,8 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
 
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         using var scope = _scopeFactory.CreateScope();
 
@@ -74,7 +75,9 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
 
         if (stripeEvents is null || paymobEvents is null || pendingSessions is null)
         {
-            return HealthCheckResult.Healthy("Entitlements module not loaded; Stripe webhook operational check skipped");
+            return HealthCheckResult.Healthy(
+                "Entitlements module not loaded; Stripe webhook operational check skipped"
+            );
         }
 
         try
@@ -84,19 +87,49 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
             var retryCutoff = now.Subtract(RecoveryRetryAge);
 
             var failedEvents = await stripeEvents.CountByStatusAsync("Failed", cancellationToken);
-            var recoveryPendingEvents = await stripeEvents.CountByStatusAsync("RecoveryPending", cancellationToken);
-            var requiresReviewEvents = await stripeEvents.CountByStatusAsync("RequiresReview", cancellationToken);
-            var staleProcessingEvents = await stripeEvents.CountProcessingOlderThanAsync(staleCutoff, cancellationToken);
+            var recoveryPendingEvents = await stripeEvents.CountByStatusAsync(
+                "RecoveryPending",
+                cancellationToken
+            );
+            var requiresReviewEvents = await stripeEvents.CountByStatusAsync(
+                "RequiresReview",
+                cancellationToken
+            );
+            var staleProcessingEvents = await stripeEvents.CountProcessingOlderThanAsync(
+                staleCutoff,
+                cancellationToken
+            );
 
-            var paymobFailedEvents = await paymobEvents.CountByStatusAsync("Failed", cancellationToken);
-            var paymobRecoveryPendingEvents = await paymobEvents.CountByStatusAsync("RecoveryPending", cancellationToken);
-            var paymobRequiresReviewEvents = await paymobEvents.CountByStatusAsync("RequiresReview", cancellationToken);
-            var paymobStaleProcessingEvents = await paymobEvents.CountProcessingOlderThanAsync(staleCutoff, cancellationToken);
+            var paymobFailedEvents = await paymobEvents.CountByStatusAsync(
+                "Failed",
+                cancellationToken
+            );
+            var paymobRecoveryPendingEvents = await paymobEvents.CountByStatusAsync(
+                "RecoveryPending",
+                cancellationToken
+            );
+            var paymobRequiresReviewEvents = await paymobEvents.CountByStatusAsync(
+                "RequiresReview",
+                cancellationToken
+            );
+            var paymobStaleProcessingEvents = await paymobEvents.CountProcessingOlderThanAsync(
+                staleCutoff,
+                cancellationToken
+            );
 
             var expiredSessions = await pendingSessions.CountExpiredAsync(cancellationToken);
-            var awaitingReadBackSessions = await pendingSessions.CountAwaitingCheckoutReadBackAsync(staleCutoff, cancellationToken);
-            var recoveryPendingSessions = await pendingSessions.CountRecoveryPendingAsync(retryCutoff, cancellationToken);
-            var staleProcessingSessions = await pendingSessions.CountStaleProcessingAsync(staleCutoff, cancellationToken);
+            var awaitingReadBackSessions = await pendingSessions.CountAwaitingCheckoutReadBackAsync(
+                staleCutoff,
+                cancellationToken
+            );
+            var recoveryPendingSessions = await pendingSessions.CountRecoveryPendingAsync(
+                retryCutoff,
+                cancellationToken
+            );
+            var staleProcessingSessions = await pendingSessions.CountStaleProcessingAsync(
+                staleCutoff,
+                cancellationToken
+            );
 
             var data = new Dictionary<string, object>
             {
@@ -116,30 +149,35 @@ public class StripeWebhookOperationalHealthCheck : IHealthCheck
                 ["recovery_retry_age_minutes"] = RecoveryRetryAge.TotalMinutes,
             };
 
-            if (requiresReviewEvents > 0 ||
-                recoveryPendingEvents > 0 ||
-                staleProcessingEvents > 0 ||
-                paymobRequiresReviewEvents > 0 ||
-                paymobRecoveryPendingEvents > 0 ||
-                paymobStaleProcessingEvents > 0 ||
-                recoveryPendingSessions > 0 ||
-                staleProcessingSessions > 0)
+            if (
+                requiresReviewEvents > 0
+                || recoveryPendingEvents > 0
+                || staleProcessingEvents > 0
+                || paymobRequiresReviewEvents > 0
+                || paymobRecoveryPendingEvents > 0
+                || paymobStaleProcessingEvents > 0
+                || recoveryPendingSessions > 0
+                || staleProcessingSessions > 0
+            )
             {
                 return HealthCheckResult.Degraded(
                     "Payment webhook/direct-checkout fulfillment backlog requires operator attention",
-                    data: data);
+                    data: data
+                );
             }
 
             if (failedEvents > 0 || paymobFailedEvents > 0)
             {
                 return HealthCheckResult.Degraded(
                     "Payment webhook failures recorded; inspect provider event logs before go-live",
-                    data: data);
+                    data: data
+                );
             }
 
             return HealthCheckResult.Healthy(
                 "Payment webhook/direct-checkout operational state is clear",
-                data);
+                data
+            );
         }
         catch (Exception ex)
         {
@@ -165,7 +203,8 @@ public class RedisHealthCheck : IHealthCheck
 
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (_redis is null)
         {
@@ -189,11 +228,12 @@ public class RedisHealthCheck : IHealthCheck
             if (latency > 100)
             {
                 return HealthCheckResult.Degraded(
-                    $"Redis responding slowly ({latency:F1}ms)", data: data);
+                    $"Redis responding slowly ({latency:F1}ms)",
+                    data: data
+                );
             }
 
-            return HealthCheckResult.Healthy(
-                $"Redis healthy (latency: {latency:F1}ms)", data);
+            return HealthCheckResult.Healthy($"Redis healthy (latency: {latency:F1}ms)", data);
         }
         catch (Exception ex)
         {
@@ -218,7 +258,8 @@ public class SmtpHealthCheck : IHealthCheck
 
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var provider = _configuration["Email:Provider"] ?? "Smtp";
         if (string.Equals(provider, "Dev", StringComparison.OrdinalIgnoreCase))
@@ -232,7 +273,10 @@ public class SmtpHealthCheck : IHealthCheck
             if (string.IsNullOrWhiteSpace(apiKey))
             {
                 var fallbackPass = _configuration["Email:Pass"];
-                if (!string.IsNullOrWhiteSpace(fallbackPass) && fallbackPass.StartsWith("re_", StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.IsNullOrWhiteSpace(fallbackPass)
+                    && fallbackPass.StartsWith("re_", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     apiKey = fallbackPass;
                 }
@@ -240,7 +284,9 @@ public class SmtpHealthCheck : IHealthCheck
 
             if (string.IsNullOrWhiteSpace(apiKey))
             {
-                return HealthCheckResult.Degraded("Email provider Resend selected but API key is missing");
+                return HealthCheckResult.Degraded(
+                    "Email provider Resend selected but API key is missing"
+                );
             }
             return HealthCheckResult.Healthy("Email provider Resend (HTTPS API) configured");
         }
@@ -304,7 +350,8 @@ public class StorageHealthCheck : IHealthCheck
 
     public Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var provider = _configuration["BlobStorage:Provider"] ?? "Local";
 
@@ -320,7 +367,10 @@ public class StorageHealthCheck : IHealthCheck
                 if (!Directory.Exists(fullPath))
                 {
                     return Task.FromResult(
-                        HealthCheckResult.Unhealthy($"Local storage directory not found: {fullPath}"));
+                        HealthCheckResult.Unhealthy(
+                            $"Local storage directory not found: {fullPath}"
+                        )
+                    );
                 }
 
                 // Test write access
@@ -329,7 +379,8 @@ public class StorageHealthCheck : IHealthCheck
                 File.Delete(testFile);
 
                 return Task.FromResult(
-                    HealthCheckResult.Healthy($"Local storage healthy ({fullPath})"));
+                    HealthCheckResult.Healthy($"Local storage healthy ({fullPath})")
+                );
             }
 
             // For cloud providers, report based on configuration presence
@@ -337,16 +388,21 @@ public class StorageHealthCheck : IHealthCheck
             if (string.IsNullOrEmpty(connectionString))
             {
                 return Task.FromResult(
-                    HealthCheckResult.Unhealthy($"Blob storage provider '{provider}' has no connection string"));
+                    HealthCheckResult.Unhealthy(
+                        $"Blob storage provider '{provider}' has no connection string"
+                    )
+                );
             }
 
             return Task.FromResult(
-                HealthCheckResult.Healthy($"Blob storage configured ({provider})"));
+                HealthCheckResult.Healthy($"Blob storage configured ({provider})")
+            );
         }
         catch (Exception ex)
         {
             return Task.FromResult(
-                HealthCheckResult.Unhealthy($"Storage check failed ({provider})", ex));
+                HealthCheckResult.Unhealthy($"Storage check failed ({provider})", ex)
+            );
         }
     }
 }
@@ -367,7 +423,8 @@ public class StartupHealthCheck : IHealthCheck
 
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -382,10 +439,14 @@ public class StartupHealthCheck : IHealthCheck
             var hasSeedData = await _context.Roles.AnyAsync(cancellationToken);
             if (!hasSeedData)
             {
-                return HealthCheckResult.Unhealthy("Database seed data not found — migrations may not have run");
+                return HealthCheckResult.Unhealthy(
+                    "Database seed data not found — migrations may not have run"
+                );
             }
 
-            return HealthCheckResult.Healthy("Application startup complete — database migrated and seeded");
+            return HealthCheckResult.Healthy(
+                "Application startup complete — database migrated and seeded"
+            );
         }
         catch (Exception ex)
         {
@@ -404,56 +465,71 @@ public class AstraFlowHealthCheck(IAstraFlowDiagnosticsReporter reporter) : IHea
 {
     public Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
             var report = reporter.CreateReport();
             var summary = report.Summary;
-            var totalFindings = summary.InfoCount + summary.WarningCount + summary.ErrorCount + summary.FatalCount;
+            var totalFindings =
+                summary.InfoCount + summary.WarningCount + summary.ErrorCount + summary.FatalCount;
 
             var data = new Dictionary<string, object>
             {
-                { "request_handlers",       summary.RequestHandlerCount },
-                { "notification_handlers",  summary.NotificationHandlerCount },
-                { "pipeline_behaviors",     summary.PipelineBehaviorCount },
-                { "mapping_rules",          summary.MappingRuleCount },
-                { "convention_profiles",    summary.MappingPlanCount },
-                { "projections",            summary.ProjectionCount },
-                { "total_findings",         totalFindings },
-                { "warning_count",          summary.WarningCount },
-                { "error_count",            summary.ErrorCount },
+                { "request_handlers", summary.RequestHandlerCount },
+                { "notification_handlers", summary.NotificationHandlerCount },
+                { "pipeline_behaviors", summary.PipelineBehaviorCount },
+                { "mapping_rules", summary.MappingRuleCount },
+                { "convention_profiles", summary.MappingPlanCount },
+                { "projections", summary.ProjectionCount },
+                { "total_findings", totalFindings },
+                { "warning_count", summary.WarningCount },
+                { "error_count", summary.ErrorCount },
             };
 
             if (summary.HasErrors)
             {
-                var errorMessages = string.Join("; ", report.Findings
-                    .Where(f => f.Severity >= DiagnosticSeverity.Error)
-                    .Select(f => $"[{f.Code}] {f.Message}"));
+                var errorMessages = string.Join(
+                    "; ",
+                    report
+                        .Findings.Where(f => f.Severity >= DiagnosticSeverity.Error)
+                        .Select(f => $"[{f.Code}] {f.Message}")
+                );
 
-                return Task.FromResult(HealthCheckResult.Unhealthy(
-                    $"AstraFlow has {summary.ErrorCount} error finding(s): {errorMessages}",
-                    data: data));
+                return Task.FromResult(
+                    HealthCheckResult.Unhealthy(
+                        $"AstraFlow has {summary.ErrorCount} error finding(s): {errorMessages}",
+                        data: data
+                    )
+                );
             }
 
             if (summary.WarningCount > 0)
             {
-                return Task.FromResult(HealthCheckResult.Degraded(
-                    $"AstraFlow healthy with {summary.WarningCount} warning(s). " +
-                    $"Handlers: {summary.RequestHandlerCount}, Rules: {summary.MappingRuleCount}.",
-                    data: data));
+                return Task.FromResult(
+                    HealthCheckResult.Degraded(
+                        $"AstraFlow healthy with {summary.WarningCount} warning(s). "
+                            + $"Handlers: {summary.RequestHandlerCount}, Rules: {summary.MappingRuleCount}.",
+                        data: data
+                    )
+                );
             }
 
-            return Task.FromResult(HealthCheckResult.Healthy(
-                $"AstraFlow healthy. Handlers: {summary.RequestHandlerCount}, " +
-                $"Rules: {summary.MappingRuleCount}, Plans: {summary.MappingPlanCount}, " +
-                $"Behaviors: {summary.PipelineBehaviorCount}.",
-                data));
+            return Task.FromResult(
+                HealthCheckResult.Healthy(
+                    $"AstraFlow healthy. Handlers: {summary.RequestHandlerCount}, "
+                        + $"Rules: {summary.MappingRuleCount}, Plans: {summary.MappingPlanCount}, "
+                        + $"Behaviors: {summary.PipelineBehaviorCount}.",
+                    data
+                )
+            );
         }
         catch (Exception ex)
         {
             return Task.FromResult(
-                HealthCheckResult.Unhealthy("AstraFlow diagnostics check failed", ex));
+                HealthCheckResult.Unhealthy("AstraFlow diagnostics check failed", ex)
+            );
         }
     }
 }

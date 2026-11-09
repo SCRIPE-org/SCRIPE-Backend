@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
+using AstraFlow.OpenTelemetry;
 using Core.Infrastructure;
 using Core.Infrastructure.Observability;
 using Core.Infrastructure.Storage;
@@ -17,9 +18,24 @@ public static class CoreServiceRegistration
     /// </summary>
     public static void RegisterCoreServices(this WebApplicationBuilder builder)
     {
-        // Register API project generated handlers and metadata
-        builder.Services.AddAstraFlowGeneratedMediatorRegistrations();
-        builder.Services.AddAstraFlowGeneratedMapperMetadata();
+        // Register API host generated handlers and metadata explicitly from the current assembly.
+        // This prevents CS0433/CS0121 multi-assembly collisions when multiple referenced modules
+        // (e.g. Venue.Application, Identity.Application) also reference AstraFlow.Generators.
+        var hostAssembly = typeof(CoreServiceRegistration).Assembly;
+
+        var mediatorRegType = hostAssembly.GetType(
+            "AstraFlow.Mediator.AstraFlowGeneratedMediatorRegistration"
+        );
+        mediatorRegType
+            ?.GetMethod("AddAstraFlowGeneratedMediatorRegistrations", [typeof(IServiceCollection)])
+            ?.Invoke(null, [builder.Services]);
+
+        var mapperMetaType = hostAssembly.GetType(
+            "AstraFlow.Mapper.AstraFlowGeneratedMapperMetadataRegistration"
+        );
+        mapperMetaType
+            ?.GetMethod("AddAstraFlowGeneratedMapperMetadata", [typeof(IServiceCollection)])
+            ?.Invoke(null, [builder.Services]);
 
         // Add Services (Serilog, Versioning, Controllers)
         builder.Services.AddInfrastructureServices(builder);
@@ -38,6 +54,12 @@ public static class CoreServiceRegistration
 
         // OpenTelemetry Observability (tracing, metrics, log correlation)
         builder.Services.AddScripeObservability(builder.Configuration);
+        builder.Services.AddAstraFlowOpenTelemetry(options =>
+        {
+            options.Enabled = true;
+            options.IncludeOperationTypeNames = false; // Protects against high-cardinality label explosion
+            options.IncludeExceptionTypeNames = true;
+        });
         builder.Services.AddCoreInfrastructure(builder.Configuration, builder.Environment);
 
         // Blob Storage Abstraction (Phase 10) — Local, Azure, S3 or MinIO by config

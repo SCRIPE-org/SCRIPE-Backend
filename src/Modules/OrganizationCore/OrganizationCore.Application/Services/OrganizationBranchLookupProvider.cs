@@ -39,7 +39,8 @@ namespace OrganizationCore.Application.Services;
 /// </summary>
 public sealed class OrganizationBranchLookupProvider(
     IBranchRepository branches,
-    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
+    IRestrictedFieldsResolver restrictedFields
+) : IEntityLookupProvider
 {
     public const string BranchKey = "organization.branch";
 
@@ -48,10 +49,15 @@ public sealed class OrganizationBranchLookupProvider(
     public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
-        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
+        EntityLookupRequest request,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("branches", ct);
-        if (restricted.Contains(nameof(Branch.Name)) || restricted.Contains(nameof(Branch.IsActive)))
+        if (
+            restricted.Contains(nameof(Branch.Name)) || restricted.Contains(nameof(Branch.IsActive))
+        )
         {
             // Name participates in candidate matching and is returned as DisplayName; IsActive is
             // part of the fixed lookup DTO. Return the same empty shape as no matches so neither
@@ -76,13 +82,19 @@ public sealed class OrganizationBranchLookupProvider(
             request.Search,
             scope.TenantIds,
             scope.AllowsPlatformRows,
-            ct);
+            ct
+        );
 
         var includeTimeZone = !restricted.Contains(nameof(Branch.TimeZone));
         var projected = items.Select(branch => Project(branch, includeTimeZone)).ToList();
 
         return new PagedResult<EntityLookupRow>(
-            projected, totalCount, request.Page, request.PageSize, mayHaveMoreResults);
+            projected,
+            totalCount,
+            request.Page,
+            request.PageSize,
+            mayHaveMoreResults
+        );
     }
 
     /// <summary>
@@ -98,10 +110,16 @@ public sealed class OrganizationBranchLookupProvider(
     /// </para>
     /// </summary>
     public async Task<EntityLookupRow?> ResolveAsync(
-        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
+        string entityTypeKey,
+        Guid entityId,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("branches", ct);
-        if (restricted.Contains(nameof(Branch.Name)) || restricted.Contains(nameof(Branch.IsActive)))
+        if (
+            restricted.Contains(nameof(Branch.Name)) || restricted.Contains(nameof(Branch.IsActive))
+        )
         {
             return null;
         }
@@ -126,23 +144,26 @@ public sealed class OrganizationBranchLookupProvider(
     /// property looks affordable -- or to forget the tenant id, which would make every row of that path
     /// invisible to a tenant caller.
     /// </summary>
-    private static EntityLookupRow Project(Branch branch, bool includeTimeZone) => new(
-        new EntityLookupItem(
-            branch.Id,
-            BuildDisplayName(branch.Name, branch.Id),
-            // TimeZone, and only TimeZone -- see the class comment for why a structure's operational
-            // attribute is admissible where a person's disambiguators were not, and for what is still
-            // refused. Whitespace is normalised to null so an all-blank column renders as no secondary
-            // line rather than as an empty one.
-            Secondary: !includeTimeZone || string.IsNullOrWhiteSpace(branch.TimeZone)
-                ? null
-                : branch.TimeZone.Trim(),
-            // The entity's own IsActive rather than a hardcoded true, for the reason
-            // OrganizationTeamLookupProvider states: identical today because nothing in this module
-            // sets it, and the difference only appears the day a deactivate command lands -- at which
-            // point a hardcoded true would start lying in a picker while a read stays correct.
-            IsActive: branch.IsActive),
-        branch.TenantId);
+    private static EntityLookupRow Project(Branch branch, bool includeTimeZone) =>
+        new(
+            new EntityLookupItem(
+                branch.Id,
+                BuildDisplayName(branch.Name, branch.Id),
+                // TimeZone, and only TimeZone -- see the class comment for why a structure's operational
+                // attribute is admissible where a person's disambiguators were not, and for what is still
+                // refused. Whitespace is normalised to null so an all-blank column renders as no secondary
+                // line rather than as an empty one.
+                Secondary: !includeTimeZone || string.IsNullOrWhiteSpace(branch.TimeZone)
+                    ? null
+                    : branch.TimeZone.Trim(),
+                // The entity's own IsActive rather than a hardcoded true, for the reason
+                // OrganizationTeamLookupProvider states: identical today because nothing in this module
+                // sets it, and the difference only appears the day a deactivate command lands -- at which
+                // point a hardcoded true would start lying in a picker while a read stays correct.
+                IsActive: branch.IsActive
+            ),
+            branch.TenantId
+        );
 
     /// <summary>
     /// Never returns blank. <c>Branch.Name</c> is non-nullable in the model but an empty or

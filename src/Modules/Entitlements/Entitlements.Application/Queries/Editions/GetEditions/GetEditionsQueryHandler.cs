@@ -1,11 +1,11 @@
-using Entitlements.Application.Queries.Editions.GetEditions;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Projections;
+using Entitlements.Application.Queries.Editions.GetEditions;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -59,7 +59,8 @@ public sealed class GetEditionsQueryHandler
         var excludeSystemEditions = visibleToTenantId.HasValue;
 
         // Build the base IQueryable using the repository's no-tracking queryable
-        var query = _editionRepo.AsNoTracking()
+        var query = _editionRepo
+            .AsNoTracking()
             .Where(e => !e.IsDeleted)
             .Where(e => request.IncludeRetired || !e.IsRetired)
             .Where(e => !excludeSystemEditions || !e.IsSystem)
@@ -87,11 +88,17 @@ public sealed class GetEditionsQueryHandler
             .ToListAsync(ct);
 
         // Encrypt IDs post-materialization (projections select raw GUIDs from database)
-        var encryptedItems = items.Select(e => e with
-        {
-            Id = _idEncryption.Encrypt(Guid.Parse(e.Id)),
-            EditionCategoryId = !string.IsNullOrEmpty(e.EditionCategoryId) ? _idEncryption.Encrypt(Guid.Parse(e.EditionCategoryId)) : null
-        }).ToList();
+        var encryptedItems = items
+            .Select(e =>
+                e with
+                {
+                    Id = _idEncryption.Encrypt(Guid.Parse(e.Id)),
+                    EditionCategoryId = !string.IsNullOrEmpty(e.EditionCategoryId)
+                        ? _idEncryption.Encrypt(Guid.Parse(e.EditionCategoryId))
+                        : null,
+                }
+            )
+            .ToList();
 
         return new PagedResult<EditionListResponse>(
             encryptedItems,

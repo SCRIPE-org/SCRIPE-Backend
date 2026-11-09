@@ -22,7 +22,10 @@ public sealed record GetAvailabilityCalendarsQuery(
 /// <summary>
 /// Represents the GetAvailabilityCalendarByIdQuery type.
 /// </summary>
-public sealed record GetAvailabilityCalendarByIdQuery(string Id) : IQuery<Result<AvailabilityCalendarResponse>>, ICacheable, IRequireFeature
+public sealed record GetAvailabilityCalendarByIdQuery(string Id)
+    : IQuery<Result<AvailabilityCalendarResponse>>,
+        ICacheable,
+        IRequireFeature
 {
     public string CacheKey => $"AvailabilityCalendars:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

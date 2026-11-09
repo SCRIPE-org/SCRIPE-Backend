@@ -13,7 +13,7 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, CustomFieldResponse>(),
-        ObjectMappingPair.Create<Entity, CustomFieldListResponse>()
+        ObjectMappingPair.Create<Entity, CustomFieldListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -35,7 +37,10 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
             return null;
         }
 
-        var scope = CustomFieldScopeContract.FromSource(entity.TenantId, entity.IsGloballyAvailable);
+        var scope = CustomFieldScopeContract.FromSource(
+            entity.TenantId,
+            entity.IsGloballyAvailable
+        );
 
         if (destinationType == typeof(CustomFieldResponse))
         {
@@ -73,7 +78,8 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 Scope: scope,
                 IsGlobal: CustomFieldScopeContract.IsGloballyAvailable(scope),
                 IsInherited: false,
-                CanManage: false);
+                CanManage: false
+            );
         }
 
         if (destinationType == typeof(CustomFieldListResponse))
@@ -92,10 +98,12 @@ public sealed class CustomFieldMappingRule : IDeclaredObjectMappingRule
                 IsGlobal: CustomFieldScopeContract.IsGloballyAvailable(scope),
                 Scope: scope,
                 IsInherited: false,
-                CanManage: false);
+                CanManage: false
+            );
         }
 
         throw new InvalidOperationException(
-            $"No CustomField mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No CustomField mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

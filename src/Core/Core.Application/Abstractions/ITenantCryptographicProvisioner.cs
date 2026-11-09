@@ -16,5 +16,9 @@ public interface ITenantCryptographicProvisioner
     /// <param name="tenantCode">The unique alphanumeric code of the tenant.</param>
     /// <param name="ct">Cancellation token for async execution.</param>
     /// <returns>A Result indicating success or failure of the provisioning process.</returns>
-    Task<Result> ProvisionTenantKeyAsync(Guid tenantId, string tenantCode, CancellationToken ct = default);
+    Task<Result> ProvisionTenantKeyAsync(
+        Guid tenantId,
+        string tenantCode,
+        CancellationToken ct = default
+    );
 }

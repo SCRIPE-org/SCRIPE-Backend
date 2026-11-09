@@ -1,11 +1,11 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mapper;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using Venue.Application.Queries;
 using Venue.Application.DTOs;
+using Venue.Application.Queries;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
@@ -15,7 +15,8 @@ using Entity = Venue.Domain.Entities.SchedulableResource;
 
 public sealed class GetSchedulableResourceByIdQueryHandlerTests
 {
-    private readonly ISchedulableResourceRepository _repository = Substitute.For<ISchedulableResourceRepository>();
+    private readonly ISchedulableResourceRepository _repository =
+        Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -23,7 +24,13 @@ public sealed class GetSchedulableResourceByIdQueryHandlerTests
 
     public GetSchedulableResourceByIdQueryHandlerTests()
     {
-        _handler = new GetSchedulableResourceByIdQueryHandler(_repository, _idEncryption, _mapper, _l, VenueOperationalScopeGuardTestDouble.Allow());
+        _handler = new GetSchedulableResourceByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _mapper,
+            _l,
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     [Fact]
@@ -34,12 +41,27 @@ public sealed class GetSchedulableResourceByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new SchedulableResourceResponse(
-            query.Id, "encrypted-profile-id", "Court 1", null, null, false, "Court", 1,
+            query.Id,
+            "encrypted-profile-id",
+            "Court 1",
+            null,
+            null,
+            false,
+            "Court",
+            1,
             new CapacityPolicyResponse(ResourceAllocationMode.SingleUnit, 1, false),
-            PublicationStatus.Draft, null, null, "note", DateTime.UtcNow, null);
+            PublicationStatus.Draft,
+            null,
+            null,
+            "note",
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<SchedulableResourceResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
@@ -73,7 +95,9 @@ public sealed class GetSchedulableResourceByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

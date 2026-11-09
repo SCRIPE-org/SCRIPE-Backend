@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -9,6 +8,7 @@ using global::Identity.Application.Commands.OAuthApplication;
 using global::Identity.Application.DTOs.OAuthApplication;
 using global::Identity.Application.Queries.OAuthApplication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 

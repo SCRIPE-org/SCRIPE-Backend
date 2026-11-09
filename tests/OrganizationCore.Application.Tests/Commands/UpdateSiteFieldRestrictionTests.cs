@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
@@ -38,7 +38,8 @@ public sealed class UpdateSiteFieldRestrictionTests
     private readonly ISiteRepository _repository = Substitute.For<ISiteRepository>();
     private readonly IBranchRepository _branchRepository = Substitute.For<IBranchRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -115,7 +116,13 @@ public sealed class UpdateSiteFieldRestrictionTests
     {
         SetRestrictedFields("sites"); // nothing restricted for "sites"
 
-        var command = new UpdateSiteCommand(EncryptedId, OriginalName, EncryptedBranchId, "2 New Way", null);
+        var command = new UpdateSiteCommand(
+            EncryptedId,
+            OriginalName,
+            EncryptedBranchId,
+            "2 New Way",
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -130,7 +137,13 @@ public sealed class UpdateSiteFieldRestrictionTests
     {
         SetRestrictedFields("sites", "Address");
 
-        var command = new UpdateSiteCommand(EncryptedId, OriginalName, EncryptedBranchId, "Attacker Address", null);
+        var command = new UpdateSiteCommand(
+            EncryptedId,
+            OriginalName,
+            EncryptedBranchId,
+            "Attacker Address",
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -154,7 +167,13 @@ public sealed class UpdateSiteFieldRestrictionTests
             .GetRestrictedFieldsAsync("sites", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateSiteCommand(EncryptedId, OriginalName, EncryptedBranchId, "2 New Way", null);
+        var command = new UpdateSiteCommand(
+            EncryptedId,
+            OriginalName,
+            EncryptedBranchId,
+            "2 New Way",
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -175,7 +194,13 @@ public sealed class UpdateSiteFieldRestrictionTests
     {
         SetRestrictedFields("sites", "Address");
 
-        var command = new UpdateSiteCommand(EncryptedId, OriginalName, EncryptedBranchId, null, null); // Address omitted
+        var command = new UpdateSiteCommand(
+            EncryptedId,
+            OriginalName,
+            EncryptedBranchId,
+            null,
+            null
+        ); // Address omitted
 
         var result = await RunThroughBehavior(command);
 

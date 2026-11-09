@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using Identity.Application.Queries.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -10,22 +10,34 @@ namespace Identity.Application.Tests;
 
 public sealed class GetMyRoutesQueryHandlerTests
 {
-    private readonly IMenuItemRepository _menuItemRepository = Substitute.For<IMenuItemRepository>();
-    private readonly IRoleMenuItemRepository _roleMenuItemRepository = Substitute.For<IRoleMenuItemRepository>();
+    private readonly IMenuItemRepository _menuItemRepository =
+        Substitute.For<IMenuItemRepository>();
+    private readonly IRoleMenuItemRepository _roleMenuItemRepository =
+        Substitute.For<IRoleMenuItemRepository>();
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
-    private readonly IWorkspaceRepository _workspaceRepository = Substitute.For<IWorkspaceRepository>();
-    private readonly ITenantMenuOverrideRepository _overrideRepository = Substitute.For<ITenantMenuOverrideRepository>();
+    private readonly IWorkspaceRepository _workspaceRepository =
+        Substitute.For<IWorkspaceRepository>();
+    private readonly ITenantMenuOverrideRepository _overrideRepository =
+        Substitute.For<ITenantMenuOverrideRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly GetMyRoutesQueryHandler _handler;
 
     public GetMyRoutesQueryHandlerTests()
     {
-        _roleMenuItemRepository.GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _roleMenuItemRepository
+            .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<RoleMenuItem>());
-        _overrideRepository.GetResolvedOverridesAsync(Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _overrideRepository
+            .GetResolvedOverridesAsync(
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TenantMenuOverride>());
-        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
         _currentUser.Permissions.Returns(Array.Empty<string>());
         _currentUser.Id.Returns((Guid?)null);
 
@@ -36,7 +48,8 @@ public sealed class GetMyRoutesQueryHandlerTests
             _workspaceRepository,
             _overrideRepository,
             _currentUser,
-            _featureChecker);
+            _featureChecker
+        );
     }
 
     [Fact]
@@ -68,9 +81,11 @@ public sealed class GetMyRoutesQueryHandlerTests
             Order = 0,
             WorkspaceId = workspace.Id,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
@@ -111,9 +126,11 @@ public sealed class GetMyRoutesQueryHandlerTests
             WorkspaceId = workspace.Id,
             RequiresTenantContext = true,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
@@ -152,9 +169,11 @@ public sealed class GetMyRoutesQueryHandlerTests
             Resource = "tenants", // Evaluates to "tenants.view"
             RequiresPlatformContext = true,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
@@ -195,9 +214,11 @@ public sealed class GetMyRoutesQueryHandlerTests
             Resource = "tenants", // Evaluates to "tenants.view"
             RequiresPlatformContext = true,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view" });
@@ -238,9 +259,11 @@ public sealed class GetMyRoutesQueryHandlerTests
             WorkspaceId = workspace.Id,
             Resource = "tenants.view|tenants.view_self|tenants.view_details",
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
@@ -277,9 +300,11 @@ public sealed class GetMyRoutesQueryHandlerTests
             WorkspaceId = workspace.Id,
             Resource = "reports.view&analytics.view",
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "analytics.view" }); // Lacks reports.view

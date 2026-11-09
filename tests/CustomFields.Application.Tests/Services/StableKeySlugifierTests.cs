@@ -122,8 +122,9 @@ public sealed class StableKeySlugifierTests
         var previous = System.Globalization.CultureInfo.CurrentCulture;
         try
         {
-            System.Globalization.CultureInfo.CurrentCulture =
-                new System.Globalization.CultureInfo("tr-TR");
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(
+                "tr-TR"
+            );
 
             StableKeySlugifier.Slugify("ID Number", Seed).Should().Be("id_number");
         }
@@ -180,7 +181,9 @@ public sealed class StableKeySlugifierTests
     public void SuccessiveCollisions_ShouldCountUp()
     {
         var taken = new HashSet<string>(
-            ["contact_details", "contact_details_2", "contact_details_3"], StringComparer.Ordinal);
+            ["contact_details", "contact_details_2", "contact_details_3"],
+            StringComparer.Ordinal
+        );
 
         StableKeySlugifier.MakeUnique("contact_details", taken).Should().Be("contact_details_4");
     }

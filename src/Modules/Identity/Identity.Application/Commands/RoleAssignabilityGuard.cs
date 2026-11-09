@@ -29,7 +29,8 @@ public static class RoleAssignabilityGuard
         IReadOnlyCollection<Guid> roleIds,
         Guid? targetTenantId,
         ILocalizer l,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (roleIds.Count == 0)
             return Result.Success();
@@ -50,10 +51,20 @@ public static class RoleAssignabilityGuard
             // Tenant-specific roles can only be linked within their own tenant; global roles
             // (TenantId = null) can be linked under any tenant.
             if (role.TenantId.HasValue && role.TenantId != targetTenantId)
-                return Error.Validation(ErrorCodes.ValidationFailed, l["role.fallbackMustBeSameTenant"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    l["role.fallbackMustBeSameTenant"]
+                );
         }
 
-        return await ValidateAgainstCallerPrivilegeAsync(roleRepository, adminRepository, currentUser, roles, l, ct);
+        return await ValidateAgainstCallerPrivilegeAsync(
+            roleRepository,
+            adminRepository,
+            currentUser,
+            roles,
+            l,
+            ct
+        );
     }
 
     public static async Task<Result> ValidateUserGroupIdsAsync(
@@ -64,7 +75,8 @@ public static class RoleAssignabilityGuard
         IReadOnlyCollection<Guid> groupIds,
         Guid? targetTenantId,
         ILocalizer l,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (groupIds.Count == 0)
             return Result.Success();
@@ -82,7 +94,10 @@ public static class RoleAssignabilityGuard
             // Tenant-specific groups can only be linked within their own tenant; global groups
             // (TenantId = null) can be linked under any tenant.
             if (group.TenantId.HasValue && group.TenantId != targetTenantId)
-                return Error.Validation(ErrorCodes.ValidationFailed, l["role.fallbackMustBeSameTenant"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    l["role.fallbackMustBeSameTenant"]
+                );
 
             groupRoles.AddRange(group.UserGroupRoles.Select(ugr => ugr.Role));
         }
@@ -95,7 +110,13 @@ public static class RoleAssignabilityGuard
         // indirectly, bypassing the same boundary ValidateRoleIdsAsync enforces for direct
         // role ids.
         return await ValidateAgainstCallerPrivilegeAsync(
-            roleRepository, adminRepository, currentUser, groupRoles.DistinctBy(r => r.Id).ToList(), l, ct);
+            roleRepository,
+            adminRepository,
+            currentUser,
+            groupRoles.DistinctBy(r => r.Id).ToList(),
+            l,
+            ct
+        );
     }
 
     /// <summary>
@@ -116,7 +137,8 @@ public static class RoleAssignabilityGuard
         ICurrentUser currentUser,
         IReadOnlyCollection<RoleEntity> roles,
         ILocalizer l,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (roles.Count == 0 || currentUser.IsSystemProtectedAdmin)
             return Result.Success();
@@ -130,25 +152,23 @@ public static class RoleAssignabilityGuard
         // caller's own best (lowest-number) active role priority.
         // Lower Priority number = higher privilege (0 is highest)
         var now = DateTime.UtcNow;
-        var activeAssignments = currentAdminWithRoles?.AdminRoles
-            .Where(ar => ar.IsActive && !ar.IsDeleted)
-            .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-            .ToList() ?? [];
+        var activeAssignments =
+            currentAdminWithRoles
+                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                .ToList()
+            ?? [];
 
-        var assignerBestPriority =
-            activeAssignments
-                .Select(ar => ar.Role.Priority)
-                .DefaultIfEmpty(int.MaxValue)
-                .Min();
+        var assignerBestPriority = activeAssignments
+            .Select(ar => ar.Role.Priority)
+            .DefaultIfEmpty(int.MaxValue)
+            .Min();
 
         // Permission-based check: Can't link a role granting a permission the caller
         // doesn't already hold.
-        var currentPermissions =
-            activeAssignments
-                .SelectMany(ar =>
-                    ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode)
-                )
-                .ToHashSet();
+        var currentPermissions = activeAssignments
+            .SelectMany(ar => ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode))
+            .ToHashSet();
 
         foreach (var role in roles)
         {

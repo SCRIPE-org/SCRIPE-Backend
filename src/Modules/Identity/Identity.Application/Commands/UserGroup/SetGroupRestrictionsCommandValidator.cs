@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Validator for SetGroupRestrictionsCommand.
 /// </summary>
-public sealed class SetGroupRestrictionsCommandValidator : AbstractValidator<SetGroupRestrictionsCommand>
+public sealed class SetGroupRestrictionsCommandValidator
+    : AbstractValidator<SetGroupRestrictionsCommand>
 {
     public SetGroupRestrictionsCommandValidator()
     {

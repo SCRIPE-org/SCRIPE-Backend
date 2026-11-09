@@ -8,7 +8,7 @@ namespace Identity.Application.DTOs.Auth;
 public sealed record UpdateMyProfileRequest(
     [MaxLength(100)] string? FirstName,
     [MaxLength(100)] string? LastName,
-    [Phone][MaxLength(20)] string? PhoneNumber,
+    [Phone] [MaxLength(20)] string? PhoneNumber,
     [MaxLength(1000)] string? Bio = null,
     bool? IsAvailableForOperations = null,
     [MaxLength(50)] string? StaffCode = null,
@@ -16,7 +16,7 @@ public sealed record UpdateMyProfileRequest(
     [MaxLength(150)] string? ActiveBranchName = null,
     [MaxLength(10000)] string? AdminSettingsJson = null,
     IReadOnlyDictionary<string, object?>? CustomFields = null,
-    [EmailAddress][MaxLength(200)] string? Email = null,
+    [EmailAddress] [MaxLength(200)] string? Email = null,
     [MaxLength(100)] string? Username = null,
     [MaxLength(16)] string? VerificationOtpCode = null
 )

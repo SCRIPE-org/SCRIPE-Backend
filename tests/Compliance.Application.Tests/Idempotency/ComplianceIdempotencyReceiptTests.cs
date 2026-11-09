@@ -33,7 +33,9 @@ public sealed class ComplianceIdempotencyReceiptTests
         // Arrange
         using var harness = CreateHarness();
         var command = CreateTestConsentCommand("pilot-key-001");
-        var expectedResult = Result<RecordConsentResponseDto>.Success(new RecordConsentResponseDto(command.SubjectId, "v1.0"));
+        var expectedResult = Result<RecordConsentResponseDto>.Success(
+            new RecordConsentResponseDto(command.SubjectId, "v1.0")
+        );
 
         var handlerExecuted = false;
         RequestHandlerDelegate<Result<RecordConsentResponseDto>> next = () =>
@@ -49,8 +51,9 @@ public sealed class ComplianceIdempotencyReceiptTests
         Assert.True(result.IsSuccess);
         Assert.True(handlerExecuted);
 
-        var receipt = await harness.DbContext.IdempotencyReceipts
-            .FirstOrDefaultAsync(r => r.KeyHash == IdempotencyReceiptHelper.ComputeKeyHash("pilot-key-001"));
+        var receipt = await harness.DbContext.IdempotencyReceipts.FirstOrDefaultAsync(r =>
+            r.KeyHash == IdempotencyReceiptHelper.ComputeKeyHash("pilot-key-001")
+        );
 
         Assert.NotNull(receipt);
         Assert.Equal(IdempotencyReceiptStatus.Completed, receipt!.Status);
@@ -113,7 +116,11 @@ public sealed class ComplianceIdempotencyReceiptTests
         RequestHandlerDelegate<Result<RecordConsentResponseDto>> next = () =>
         {
             executionCount++;
-            return Task.FromResult(Result<RecordConsentResponseDto>.Success(new RecordConsentResponseDto(command1.SubjectId, "v1.0")));
+            return Task.FromResult(
+                Result<RecordConsentResponseDto>.Success(
+                    new RecordConsentResponseDto(command1.SubjectId, "v1.0")
+                )
+            );
         };
 
         // Act 1: Initial execution
@@ -144,26 +151,32 @@ public sealed class ComplianceIdempotencyReceiptTests
         var actorKey = IdempotencyReceiptHelper.ComputeKeyHash("user:" + _userId.ToString("D"));
 
         // Simulate an active in-progress claim by another worker
-        harness.DbContext.IdempotencyReceipts.Add(new ModuleIdempotencyReceipt
-        {
-            Id = Guid.NewGuid(),
-            TenantId = _tenantId,
-            ActorKey = actorKey,
-            Operation = typeof(RecordConsentCommand).FullName!,
-            KeyHash = keyHash,
-            PayloadHash = payloadHash,
-            Status = IdempotencyReceiptStatus.InProgress,
-            CreatedAtUtc = DateTime.UtcNow,
-            LeaseExpiresAtUtc = DateTime.UtcNow.AddMinutes(2),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
-        });
+        harness.DbContext.IdempotencyReceipts.Add(
+            new ModuleIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                ActorKey = actorKey,
+                Operation = typeof(RecordConsentCommand).FullName!,
+                KeyHash = keyHash,
+                PayloadHash = payloadHash,
+                Status = IdempotencyReceiptStatus.InProgress,
+                CreatedAtUtc = DateTime.UtcNow,
+                LeaseExpiresAtUtc = DateTime.UtcNow.AddMinutes(2),
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
+            }
+        );
         await harness.DbContext.SaveChangesAsync();
 
         var handlerExecuted = false;
         RequestHandlerDelegate<Result<RecordConsentResponseDto>> next = () =>
         {
             handlerExecuted = true;
-            return Task.FromResult(Result<RecordConsentResponseDto>.Success(new RecordConsentResponseDto(command.SubjectId, "v1.0")));
+            return Task.FromResult(
+                Result<RecordConsentResponseDto>.Success(
+                    new RecordConsentResponseDto(command.SubjectId, "v1.0")
+                )
+            );
         };
 
         // Act
@@ -197,13 +210,21 @@ public sealed class ComplianceIdempotencyReceiptTests
         RequestHandlerDelegate<Result<RecordConsentResponseDto>> nextA = () =>
         {
             handlerACalled = true;
-            return Task.FromResult(Result<RecordConsentResponseDto>.Success(new RecordConsentResponseDto(subjectA, "v1.0")));
+            return Task.FromResult(
+                Result<RecordConsentResponseDto>.Success(
+                    new RecordConsentResponseDto(subjectA, "v1.0")
+                )
+            );
         };
 
         RequestHandlerDelegate<Result<RecordConsentResponseDto>> nextB = () =>
         {
             handlerBCalled = true;
-            return Task.FromResult(Result<RecordConsentResponseDto>.Success(new RecordConsentResponseDto(subjectB, "v1.0")));
+            return Task.FromResult(
+                Result<RecordConsentResponseDto>.Success(
+                    new RecordConsentResponseDto(subjectB, "v1.0")
+                )
+            );
         };
 
         // Act: Caller A executes with key
@@ -217,8 +238,10 @@ public sealed class ComplianceIdempotencyReceiptTests
         Assert.True(handlerBCalled); // Caller B must execute independently!
 
         // Assert: Both receipts exist in DB with different ActorKeys
-        var receipts = await harness.DbContext.IdempotencyReceipts
-            .Where(r => r.KeyHash == IdempotencyReceiptHelper.ComputeKeyHash(sharedIdempotencyKey))
+        var receipts = await harness
+            .DbContext.IdempotencyReceipts.Where(r =>
+                r.KeyHash == IdempotencyReceiptHelper.ComputeKeyHash(sharedIdempotencyKey)
+            )
             .ToListAsync();
 
         Assert.Equal(2, receipts.Count);
@@ -235,16 +258,25 @@ public sealed class ComplianceIdempotencyReceiptTests
         using var harness = CreateHarness();
         var secretCommand = new TestSecretCommand("secret-key-001", "admin@scripe.com");
 
-        var secretBehavior = new IdempotencyBehavior<TestSecretCommand, Result<SecretTokenResponseDto>>(
+        var secretBehavior = new IdempotencyBehavior<
+            TestSecretCommand,
+            Result<SecretTokenResponseDto>
+        >(
             harness.ServiceProvider,
-            NullLogger<IdempotencyBehavior<TestSecretCommand, Result<SecretTokenResponseDto>>>.Instance
+            NullLogger<
+                IdempotencyBehavior<TestSecretCommand, Result<SecretTokenResponseDto>>
+            >.Instance
         );
 
         var executionCount = 0;
         RequestHandlerDelegate<Result<SecretTokenResponseDto>> next = () =>
         {
             executionCount++;
-            return Task.FromResult(Result<SecretTokenResponseDto>.Success(new SecretTokenResponseDto("jwt.super.secret.token")));
+            return Task.FromResult(
+                Result<SecretTokenResponseDto>.Success(
+                    new SecretTokenResponseDto("jwt.super.secret.token")
+                )
+            );
         };
 
         // Act 1: Initial execution
@@ -255,7 +287,9 @@ public sealed class ComplianceIdempotencyReceiptTests
 
         // Assert: Stored in durable receipt store with Status == NonReplayable and SnapshotJson == null
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash("secret-key-001");
-        var receipt = await harness.DbContext.IdempotencyReceipts.FirstOrDefaultAsync(r => r.KeyHash == keyHash);
+        var receipt = await harness.DbContext.IdempotencyReceipts.FirstOrDefaultAsync(r =>
+            r.KeyHash == keyHash
+        );
         Assert.NotNull(receipt);
         Assert.Equal(IdempotencyReceiptStatus.NonReplayable, receipt!.Status);
         Assert.Null(receipt.SnapshotJson); // Token must NEVER be persisted in durable store!
@@ -287,9 +321,17 @@ public sealed class ComplianceIdempotencyReceiptTests
             if (attempts == 1)
             {
                 // First attempt returns business failure
-                return Task.FromResult(Result.Failure<RecordConsentResponseDto>(Error.Validation("invalid.data", "Invalid version")));
+                return Task.FromResult(
+                    Result.Failure<RecordConsentResponseDto>(
+                        Error.Validation("invalid.data", "Invalid version")
+                    )
+                );
             }
-            return Task.FromResult(Result<RecordConsentResponseDto>.Success(new RecordConsentResponseDto(command.SubjectId, "v1.0")));
+            return Task.FromResult(
+                Result<RecordConsentResponseDto>.Success(
+                    new RecordConsentResponseDto(command.SubjectId, "v1.0")
+                )
+            );
         };
 
         // Act 1: Attempt 1 fails
@@ -298,8 +340,9 @@ public sealed class ComplianceIdempotencyReceiptTests
         Assert.Equal(1, attempts);
 
         // Assert 1: Claim must be released (deleted from DB), NOT left in InProgress or Completed
-        var claimAfterFailure = await harness.DbContext.IdempotencyReceipts
-            .FirstOrDefaultAsync(r => r.KeyHash == keyHash);
+        var claimAfterFailure = await harness.DbContext.IdempotencyReceipts.FirstOrDefaultAsync(r =>
+            r.KeyHash == keyHash
+        );
         Assert.Null(claimAfterFailure);
 
         // Act 2: Retry with the same key now succeeds cleanly
@@ -308,8 +351,9 @@ public sealed class ComplianceIdempotencyReceiptTests
         Assert.Equal(2, attempts);
 
         // Assert 2: Stored receipt is now Completed
-        var receiptAfterSuccess = await harness.DbContext.IdempotencyReceipts
-            .FirstOrDefaultAsync(r => r.KeyHash == keyHash);
+        var receiptAfterSuccess = await harness.DbContext.IdempotencyReceipts.FirstOrDefaultAsync(
+            r => r.KeyHash == keyHash
+        );
         Assert.NotNull(receiptAfterSuccess);
         Assert.Equal(IdempotencyReceiptStatus.Completed, receiptAfterSuccess!.Status);
     }
@@ -338,37 +382,45 @@ public sealed class ComplianceIdempotencyReceiptTests
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash("sqlite-unique-key");
 
         // Insert first receipt
-        context.IdempotencyReceipts.Add(new ModuleIdempotencyReceipt
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ActorKey = actorKey,
-            Operation = operation,
-            KeyHash = keyHash,
-            PayloadHash = "hash1",
-            Status = IdempotencyReceiptStatus.InProgress,
-            CreatedAtUtc = DateTime.UtcNow,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
-        });
+        context.IdempotencyReceipts.Add(
+            new ModuleIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ActorKey = actorKey,
+                Operation = operation,
+                KeyHash = keyHash,
+                PayloadHash = "hash1",
+                Status = IdempotencyReceiptStatus.InProgress,
+                CreatedAtUtc = DateTime.UtcNow,
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
+            }
+        );
         await context.SaveChangesAsync();
 
         // Act & Assert: Attempt to insert duplicate (TenantId, ActorKey, Operation, KeyHash)
-        context.IdempotencyReceipts.Add(new ModuleIdempotencyReceipt
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ActorKey = actorKey,
-            Operation = operation,
-            KeyHash = keyHash,
-            PayloadHash = "hash2",
-            Status = IdempotencyReceiptStatus.InProgress,
-            CreatedAtUtc = DateTime.UtcNow,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
-        });
+        context.IdempotencyReceipts.Add(
+            new ModuleIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ActorKey = actorKey,
+                Operation = operation,
+                KeyHash = keyHash,
+                PayloadHash = "hash2",
+                Status = IdempotencyReceiptStatus.InProgress,
+                CreatedAtUtc = DateTime.UtcNow,
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
+            }
+        );
 
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
         Assert.NotNull(ex.InnerException);
-        Assert.Contains("UNIQUE constraint failed", ex.InnerException!.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "UNIQUE constraint failed",
+            ex.InnerException!.Message,
+            StringComparison.OrdinalIgnoreCase
+        );
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -378,7 +430,8 @@ public sealed class ComplianceIdempotencyReceiptTests
     private RecordConsentCommand CreateTestConsentCommand(
         string idempotencyKey,
         ConsentAction action = ConsentAction.Granted,
-        Guid? subjectId = null)
+        Guid? subjectId = null
+    )
     {
         return new RecordConsentCommand(
             TenantId: _tenantId,
@@ -392,7 +445,7 @@ public sealed class ComplianceIdempotencyReceiptTests
             CollectionMethod: "WebForm"
         )
         {
-            IdempotencyKey = idempotencyKey
+            IdempotencyKey = idempotencyKey,
         };
     }
 
@@ -425,12 +478,13 @@ public sealed class ComplianceIdempotencyReceiptTests
         services.AddScoped<IModuleDbContextResolver, ModuleDbContextResolver>();
 
         services.AddSingleton(currentUser);
-        services.AddSingleton<IIdEncryptionService>(new IdEncryptionService(
-            Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions
-            {
-                Key = "scripe-test-aes-gcm-32byte-key!!"
-            })
-        ));
+        services.AddSingleton<IIdEncryptionService>(
+            new IdEncryptionService(
+                Microsoft.Extensions.Options.Options.Create(
+                    new IdEncryptionOptions { Key = "scripe-test-aes-gcm-32byte-key!!" }
+                )
+            )
+        );
 
         var idempotencyContext = new IdempotencyContext();
         services.AddSingleton<IIdempotencyContext>(idempotencyContext);
@@ -439,9 +493,14 @@ public sealed class ComplianceIdempotencyReceiptTests
 
         var sp = services.BuildServiceProvider();
 
-        var behavior = new IdempotencyBehavior<RecordConsentCommand, Result<RecordConsentResponseDto>>(
+        var behavior = new IdempotencyBehavior<
+            RecordConsentCommand,
+            Result<RecordConsentResponseDto>
+        >(
             sp,
-            NullLogger<IdempotencyBehavior<RecordConsentCommand, Result<RecordConsentResponseDto>>>.Instance
+            NullLogger<
+                IdempotencyBehavior<RecordConsentCommand, Result<RecordConsentResponseDto>>
+            >.Instance
         );
 
         return new TestHarness(sp, testContext, connection, behavior, idempotencyContext);
@@ -452,7 +511,10 @@ public sealed class ComplianceIdempotencyReceiptTests
         public IServiceProvider ServiceProvider { get; }
         public TestComplianceDbContext DbContext { get; }
         public SqliteConnection Connection { get; }
-        public IdempotencyBehavior<RecordConsentCommand, Result<RecordConsentResponseDto>> Behavior { get; }
+        public IdempotencyBehavior<
+            RecordConsentCommand,
+            Result<RecordConsentResponseDto>
+        > Behavior { get; }
         public IdempotencyContext IdempotencyContext { get; }
 
         public TestHarness(
@@ -460,7 +522,8 @@ public sealed class ComplianceIdempotencyReceiptTests
             TestComplianceDbContext dbContext,
             SqliteConnection connection,
             IdempotencyBehavior<RecordConsentCommand, Result<RecordConsentResponseDto>> behavior,
-            IdempotencyContext idempotencyContext)
+            IdempotencyContext idempotencyContext
+        )
         {
             ServiceProvider = serviceProvider;
             DbContext = dbContext;
@@ -482,7 +545,9 @@ public sealed record RecordConsentResponseDto(Guid SubjectId, string ConsentVers
 public sealed record SecretTokenResponseDto(string Token);
 
 public sealed record TestSecretCommand(string? IdempotencyKey, string Email)
-    : ICommand, IIdempotentCommand, IContainsSecretsInResponse
+    : ICommand,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyKey;
 }
@@ -492,8 +557,7 @@ public sealed class TestComplianceDbContext : ComplianceDbContext
     public TestComplianceDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

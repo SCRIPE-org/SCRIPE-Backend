@@ -11,4 +11,5 @@ public sealed record ReplaceAvailabilityCalendarRequest(
     DateTime EffectiveFrom,
     DateTime? EffectiveTo,
     [Required] IReadOnlyList<AvailabilityWindowInput> Windows,
-    [Range(1, long.MaxValue)] long ExpectedVersion);
+    [Range(1, long.MaxValue)] long ExpectedVersion
+);

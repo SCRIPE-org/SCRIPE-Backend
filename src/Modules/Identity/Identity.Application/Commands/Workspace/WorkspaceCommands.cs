@@ -1,5 +1,5 @@
-﻿using Core.Application.Caching;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 
@@ -48,7 +48,10 @@ public sealed record UpdateWorkspaceCommand(
 /// <summary>
 /// Represents the DeleteWorkspaceCommand type.
 /// </summary>
-public sealed record DeleteWorkspaceCommand(Guid Id) : ICommand, IInvalidatesCache, IIdempotentCommand
+public sealed record DeleteWorkspaceCommand(Guid Id)
+    : ICommand,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:", "MenuItems:"];
@@ -58,9 +61,10 @@ public sealed record DeleteWorkspaceCommand(Guid Id) : ICommand, IInvalidatesCac
 /// <summary>
 /// Represents the ReorderWorkspacesCommand type.
 /// </summary>
-public sealed record ReorderWorkspacesCommand(
-    IReadOnlyList<(Guid Id, int SortOrder)> Items
-) : ICommand, IInvalidatesCache, IIdempotentCommand
+public sealed record ReorderWorkspacesCommand(IReadOnlyList<(Guid Id, int SortOrder)> Items)
+    : ICommand,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

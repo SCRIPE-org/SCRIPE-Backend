@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
+using Core.Application.Idempotency;
 using CRM.Application.DTOs.Leads;
 using CRM.Domain.Enums;
-using Core.Application.Idempotency;
 
 namespace CRM.Application.Commands.Leads;
 
@@ -16,8 +16,14 @@ public sealed record QualifyLeadCommand(
     string? QualificationNotes = null,
     string ExpectedRowVersion = "",
     string IdempotencyKey = ""
-) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand{
-    public string IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+)
+    : ICommand<CrmLeadDto>,
+        IRequireFeature,
+        IHasRestrictableFields,
+        Core.Application.Idempotency.IIdempotentCommand
+{
+    public string IdempotencyKey { get; init; } =
+        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.leads";
 }

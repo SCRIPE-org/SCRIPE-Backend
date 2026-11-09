@@ -1,10 +1,9 @@
-using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
-
+using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 

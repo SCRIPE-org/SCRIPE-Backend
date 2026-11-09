@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Interfaces;
 
@@ -21,7 +21,8 @@ public sealed class GetMergeCandidateByIdQueryHandler
     public GetMergeCandidateByIdQueryHandler(
         IMergeCandidateRepository repository,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -30,13 +31,15 @@ public sealed class GetMergeCandidateByIdQueryHandler
 
     public async Task<Result<MergeCandidateResponse>> Handle(
         GetMergeCandidateByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("mergeCandidate") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("mergeCandidate") }]
+            );
         }
         var id = request.Id;
 

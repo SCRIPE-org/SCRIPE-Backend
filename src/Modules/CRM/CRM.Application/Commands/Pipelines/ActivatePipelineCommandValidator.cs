@@ -7,10 +7,10 @@ using CRM.Application.DTOs.Pipelines;
 using FluentValidation;
 
 namespace CRM.Application.Commands.Pipelines;
+
 /// <summary>
 /// Represents ActivatePipelineCommandValidator in the CRM module.
 /// </summary>
-
 public sealed class ActivatePipelineCommandValidator : AbstractValidator<ActivatePipelineCommand>
 {
     public ActivatePipelineCommandValidator()

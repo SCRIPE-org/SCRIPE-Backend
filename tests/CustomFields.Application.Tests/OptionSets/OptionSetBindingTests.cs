@@ -20,12 +20,16 @@ public sealed class OptionSetBindingTests
     private static readonly Guid FieldVersionId = Guid.NewGuid();
     private static readonly Guid SetVersionId = Guid.NewGuid();
 
-    private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
-    private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
+    private readonly IFieldVersionRepository _fieldVersions =
+        Substitute.For<IFieldVersionRepository>();
+    private readonly IFieldOptionRepository _fieldOptions =
+        Substitute.For<IFieldOptionRepository>();
     private readonly IOptionSetRepository _sets = Substitute.For<IOptionSetRepository>();
-    private readonly IOptionSetVersionRepository _setVersions = Substitute.For<IOptionSetVersionRepository>();
+    private readonly IOptionSetVersionRepository _setVersions =
+        Substitute.For<IOptionSetVersionRepository>();
     private readonly IOptionSetItemRepository _items = Substitute.For<IOptionSetItemRepository>();
-    private readonly ICustomFieldRepository _customFields = Substitute.For<ICustomFieldRepository>();
+    private readonly ICustomFieldRepository _customFields =
+        Substitute.For<ICustomFieldRepository>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly ICustomFieldsUnitOfWork _uow = Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -39,25 +43,40 @@ public sealed class OptionSetBindingTests
 
         // Echo the interpolation arguments back into the message, so a test can prove the refusal
         // actually NAMES the offending keys rather than merely refusing.
-        _l["customFields.optionSets.localKeyCollision", Arg.Any<object>()].Returns(ci =>
-        {
-            var args = ci.ArgAt<object>(1);
-            return "collision: " + args.GetType().GetProperty("keys")!.GetValue(args);
-        });
+        _l["customFields.optionSets.localKeyCollision", Arg.Any<object>()]
+            .Returns(ci =>
+            {
+                var args = ci.ArgAt<object>(1);
+                return "collision: " + args.GetType().GetProperty("keys")!.GetValue(args);
+            });
     }
 
-    private OptionSetBindingApplier Applier() => new(
-        _fieldVersions, _fieldOptions, _sets, _setVersions, _items, _customFields, _enc, _uow, _currentUser, _l);
+    private OptionSetBindingApplier Applier() =>
+        new(
+            _fieldVersions,
+            _fieldOptions,
+            _sets,
+            _setVersions,
+            _items,
+            _customFields,
+            _enc,
+            _uow,
+            _currentUser,
+            _l
+        );
 
     private BindOptionSetCommandHandler Bind() => new(Applier());
 
     private RebindOptionSetCommandHandler Rebind() => new(Applier());
 
-    private UnbindOptionSetCommandHandler Unbind() => new(
-        _fieldVersions, _fieldOptions, _enc, _uow, _currentUser, _l);
+    private UnbindOptionSetCommandHandler Unbind() =>
+        new(_fieldVersions, _fieldOptions, _enc, _uow, _currentUser, _l);
 
     private FieldVersion GivenFieldVersion(
-        Guid? boundTo = null, Guid? tenantId = null, FieldVersionStatus status = FieldVersionStatus.Published)
+        Guid? boundTo = null,
+        Guid? tenantId = null,
+        FieldVersionStatus status = FieldVersionStatus.Published
+    )
     {
         var fv = new FieldVersion
         {
@@ -90,12 +109,15 @@ public sealed class OptionSetBindingTests
         _fieldVersions
             .GetByDefinitionIdsAsync(
                 Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(fv.FieldDefinitionId)),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { fv, draft });
     }
 
     private OptionSetVersion GivenSetVersion(
-        FieldVersionStatus status = FieldVersionStatus.Published, Guid? tenantId = null)
+        FieldVersionStatus status = FieldVersionStatus.Published,
+        Guid? tenantId = null
+    )
     {
         var sv = new OptionSetVersion
         {
@@ -106,8 +128,16 @@ public sealed class OptionSetBindingTests
             Status = status,
         };
         _setVersions.GetByIdAsync(SetVersionId, Arg.Any<CancellationToken>()).Returns(sv);
-        _sets.GetByIdAsync(sv.OptionSetId, Arg.Any<CancellationToken>())
-            .Returns(new OptionSet { Id = sv.OptionSetId, TenantId = tenantId, StableKey = "test-set" });
+        _sets
+            .GetByIdAsync(sv.OptionSetId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OptionSet
+                {
+                    Id = sv.OptionSetId,
+                    TenantId = tenantId,
+                    StableKey = "test-set",
+                }
+            );
         return sv;
     }
 
@@ -129,10 +159,17 @@ public sealed class OptionSetBindingTests
 
     private void GivenExistingOptions(params FieldOption[] options) =>
         _fieldOptions
-            .GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(options);
 
-    private CustomField GivenDefinition(FieldVersion fv, string? options = null, string? optionsAr = null)
+    private CustomField GivenDefinition(
+        FieldVersion fv,
+        string? options = null,
+        string? optionsAr = null
+    )
     {
         var definition = new CustomField
         {
@@ -145,14 +182,19 @@ public sealed class OptionSetBindingTests
             Options = options,
             OptionsAr = optionsAr,
         };
-        _customFields.GetByIdAsync(fv.FieldDefinitionId, Arg.Any<CancellationToken>()).Returns(definition);
-        _customFields.GetByIdIgnoringTenantAsync(fv.FieldDefinitionId, Arg.Any<CancellationToken>()).Returns(definition);
+        _customFields
+            .GetByIdAsync(fv.FieldDefinitionId, Arg.Any<CancellationToken>())
+            .Returns(definition);
+        _customFields
+            .GetByIdIgnoringTenantAsync(fv.FieldDefinitionId, Arg.Any<CancellationToken>())
+            .Returns(definition);
         return definition;
     }
 
     private async Task AssertNothingWasWritten()
     {
-        await _fieldOptions.DidNotReceive()
+        await _fieldOptions
+            .DidNotReceive()
             .AddRangeAsync(Arg.Any<IEnumerable<FieldOption>>(), Arg.Any<CancellationToken>());
         _fieldOptions.DidNotReceive().UpdateRange(Arg.Any<IEnumerable<FieldOption>>());
         _fieldVersions.DidNotReceive().Update(Arg.Any<FieldVersion>());
@@ -171,19 +213,21 @@ public sealed class OptionSetBindingTests
         var fv = GivenFieldVersion();
         GivenSetVersion();
         GivenItems(GivenItem("red"), GivenItem("blue"));
-        GivenExistingOptions(new FieldOption
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            FieldVersionId = FieldVersionId,
-            // Null provenance = hand-authored. This is the row that must never be silently overwritten.
-            OptionSetItemId = null,
-            Key = "red",
-            LabelEn = "My own red",
-        });
+        GivenExistingOptions(
+            new FieldOption
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                FieldVersionId = FieldVersionId,
+                // Null provenance = hand-authored. This is the row that must never be silently overwritten.
+                OptionSetItemId = null,
+                Key = "red",
+                LabelEn = "My own red",
+            }
+        );
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Unique);
@@ -200,17 +244,19 @@ public sealed class OptionSetBindingTests
         GivenFieldVersion();
         GivenSetVersion();
         GivenItems(GivenItem("RED"));
-        GivenExistingOptions(new FieldOption
-        {
-            Id = Guid.NewGuid(),
-            FieldVersionId = FieldVersionId,
-            OptionSetItemId = null,
-            Key = "red",
-            LabelEn = "My own red",
-        });
+        GivenExistingOptions(
+            new FieldOption
+            {
+                Id = Guid.NewGuid(),
+                FieldVersionId = FieldVersionId,
+                OptionSetItemId = null,
+                Key = "red",
+                LabelEn = "My own red",
+            }
+        );
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Unique);
@@ -225,17 +271,19 @@ public sealed class OptionSetBindingTests
         GivenSetVersion();
         var item = GivenItem("red", "Red");
         GivenItems(item);
-        GivenExistingOptions(new FieldOption
-        {
-            Id = Guid.NewGuid(),
-            FieldVersionId = FieldVersionId,
-            OptionSetItemId = item.Id,
-            Key = "red",
-            LabelEn = "Red",
-        });
+        GivenExistingOptions(
+            new FieldOption
+            {
+                Id = Guid.NewGuid(),
+                FieldVersionId = FieldVersionId,
+                OptionSetItemId = item.Id,
+                Key = "red",
+                LabelEn = "Red",
+            }
+        );
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         fv.OptionSetVersionId.Should().Be(SetVersionId);
@@ -257,10 +305,11 @@ public sealed class OptionSetBindingTests
         List<FieldOption>? inserted = null;
         await _fieldOptions.AddRangeAsync(
             Arg.Do<IEnumerable<FieldOption>>(o => inserted = o.ToList()),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>()
+        );
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Inserted.Should().Be(2);
@@ -290,12 +339,14 @@ public sealed class OptionSetBindingTests
         };
         GivenExistingOptions(local);
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.PreservedLocalOptions.Should().Be(1);
-        local.Status.Should().Be(FieldOptionStatus.Active, "a hand-authored option is never touched");
+        local
+            .Status.Should()
+            .Be(FieldOptionStatus.Active, "a hand-authored option is never touched");
         _ = fv;
     }
 
@@ -333,14 +384,16 @@ public sealed class OptionSetBindingTests
         GivenExistingOptions(drifted, orphan);
 
         var driftedId = drifted.Id;
-        var result = await Rebind().Handle(
-            new RebindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Rebind()
+            .Handle(new RebindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Updated.Should().Be(1);
         result.Value.Deactivated.Should().Be(1);
         drifted.LabelEn.Should().Be("Egypt (renamed)");
-        drifted.Id.Should().Be(driftedId, "the row is mutated in place so ValueOptionId keeps resolving");
+        drifted
+            .Id.Should()
+            .Be(driftedId, "the row is mutated in place so ValueOptionId keeps resolving");
         orphan.Status.Should().Be(FieldOptionStatus.Deactivated);
     }
 
@@ -353,8 +406,8 @@ public sealed class OptionSetBindingTests
         // is already using; it must not be reachable by re-sending a bind.
         GivenFieldVersion(boundTo: Guid.NewGuid());
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
@@ -366,8 +419,8 @@ public sealed class OptionSetBindingTests
     {
         GivenFieldVersion(boundTo: null);
 
-        var result = await Rebind().Handle(
-            new RebindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Rebind()
+            .Handle(new RebindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
@@ -388,8 +441,8 @@ public sealed class OptionSetBindingTests
         GivenFieldVersion();
         GivenSetVersion(status);
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
@@ -403,8 +456,8 @@ public sealed class OptionSetBindingTests
         GivenSetVersion();
         GivenItems();
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
@@ -426,7 +479,8 @@ public sealed class OptionSetBindingTests
         GivenItems(GivenItem("red", "Red", sortOrder: 0), GivenItem("blue", "Blue", sortOrder: 1));
         GivenExistingOptions();
 
-        var result = await Bind().Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         definition.Options.Should().Be("Red\nBlue");
@@ -440,16 +494,18 @@ public sealed class OptionSetBindingTests
         var definition = GivenDefinition(fv, options: "Custom");
         GivenSetVersion();
         GivenItems(GivenItem("red", "Red", sortOrder: 1));
-        GivenExistingOptions(new FieldOption
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            FieldVersionId = FieldVersionId,
-            OptionSetItemId = null,
-            Key = "custom",
-            LabelEn = "Custom",
-            SortOrder = 0,
-        });
+        GivenExistingOptions(
+            new FieldOption
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                FieldVersionId = FieldVersionId,
+                OptionSetItemId = null,
+                Key = "custom",
+                LabelEn = "Custom",
+                SortOrder = 0,
+            }
+        );
 
         await Bind().Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
@@ -466,18 +522,21 @@ public sealed class OptionSetBindingTests
         GivenSetVersion();
         GivenItems(GivenItem("red", "Red", sortOrder: 0));
         var greenSourceItemId = Guid.NewGuid();
-        GivenExistingOptions(new FieldOption
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            FieldVersionId = FieldVersionId,
-            OptionSetItemId = greenSourceItemId,
-            Key = "green",
-            LabelEn = "Green",
-            SortOrder = 1,
-        });
+        GivenExistingOptions(
+            new FieldOption
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                FieldVersionId = FieldVersionId,
+                OptionSetItemId = greenSourceItemId,
+                Key = "green",
+                LabelEn = "Green",
+                SortOrder = 1,
+            }
+        );
 
-        var result = await Rebind().Handle(new RebindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Rebind()
+            .Handle(new RebindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         definition.Options.Should().Be("Red");
@@ -495,8 +554,8 @@ public sealed class OptionSetBindingTests
         GivenSetVersion();
         GivenItems(GivenItem("red"));
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
@@ -513,8 +572,8 @@ public sealed class OptionSetBindingTests
         GivenSetVersion();
         GivenItems(GivenItem("red"));
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _fieldVersions.Received(1).Update(fv);
@@ -526,7 +585,8 @@ public sealed class OptionSetBindingTests
         var fv = GivenFieldVersion(boundTo: SetVersionId);
         GivenOpenDraftSibling(fv);
 
-        var result = await Unbind().Handle(new UnbindOptionSetCommand("fv"), CancellationToken.None);
+        var result = await Unbind()
+            .Handle(new UnbindOptionSetCommand("fv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
@@ -550,8 +610,8 @@ public sealed class OptionSetBindingTests
         GivenItems(GivenItem("eg", "Egypt"));
         GivenExistingOptions();
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -565,8 +625,8 @@ public sealed class OptionSetBindingTests
         GivenFieldVersion();
         GivenSetVersion(tenantId: OtherTenantId);
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -583,8 +643,8 @@ public sealed class OptionSetBindingTests
         GivenItems(GivenItem("eg", "Egypt"));
         GivenExistingOptions();
 
-        var result = await Bind().Handle(
-            new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
+        var result = await Bind()
+            .Handle(new BindOptionSetCommand("fv", "sv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -618,13 +678,15 @@ public sealed class OptionSetBindingTests
         };
         GivenExistingOptions(setOwned, local);
 
-        var result = await Unbind().Handle(
-            new UnbindOptionSetCommand("fv"), CancellationToken.None);
+        var result = await Unbind()
+            .Handle(new UnbindOptionSetCommand("fv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         fv.OptionSetVersionId.Should().BeNull();
         setOwned.Status.Should().Be(FieldOptionStatus.Active);
-        setOwned.OptionSetItemId.Should().NotBeNull("provenance records where the row came from, which stays true");
+        setOwned
+            .OptionSetItemId.Should()
+            .NotBeNull("provenance records where the row came from, which stays true");
         local.Status.Should().Be(FieldOptionStatus.Active);
         result.Value.Untouched.Should().Be(1);
         result.Value.PreservedLocalOptions.Should().Be(1);
@@ -637,8 +699,8 @@ public sealed class OptionSetBindingTests
     {
         GivenFieldVersion(boundTo: null);
 
-        var result = await Unbind().Handle(
-            new UnbindOptionSetCommand("fv"), CancellationToken.None);
+        var result = await Unbind()
+            .Handle(new UnbindOptionSetCommand("fv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
@@ -650,8 +712,8 @@ public sealed class OptionSetBindingTests
     {
         GivenFieldVersion(boundTo: SetVersionId, tenantId: OtherTenantId);
 
-        var result = await Unbind().Handle(
-            new UnbindOptionSetCommand("fv"), CancellationToken.None);
+        var result = await Unbind()
+            .Handle(new UnbindOptionSetCommand("fv"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);

@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Commands;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ using Entity = Hrms.Domain.Entities.Certification;
 
 public sealed class UpdateCertificationCommandHandlerTests
 {
-    private readonly ICertificationRepository _repository = Substitute.For<ICertificationRepository>();
+    private readonly ICertificationRepository _repository =
+        Substitute.For<ICertificationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -24,7 +25,14 @@ public sealed class UpdateCertificationCommandHandlerTests
 
     public UpdateCertificationCommandHandlerTests()
     {
-        _handler = new UpdateCertificationCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        _handler = new UpdateCertificationCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -53,7 +61,8 @@ public sealed class UpdateCertificationCommandHandlerTests
             "UEFA A License",
             "UEFA",
             new DateTime(2023, 3, 15),
-            new DateTime(2028, 3, 15));
+            new DateTime(2028, 3, 15)
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -78,7 +87,8 @@ public sealed class UpdateCertificationCommandHandlerTests
             "UEFA A License",
             "UEFA",
             new DateTime(2023, 3, 15),
-            new DateTime(2028, 3, 15));
+            new DateTime(2028, 3, 15)
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -105,7 +115,8 @@ public sealed class UpdateCertificationCommandHandlerTests
             "UEFA A License",
             "UEFA",
             new DateTime(2023, 3, 15),
-            new DateTime(2028, 3, 15));
+            new DateTime(2028, 3, 15)
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -135,7 +146,13 @@ public sealed class UpdateCertificationCommandHandlerTests
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
 
         var command = new UpdateCertificationCommand(
-            "enc-id", "not-a-real-token", "UEFA A License", "UEFA", new DateTime(2023, 3, 15), null);
+            "enc-id",
+            "not-a-real-token",
+            "UEFA A License",
+            "UEFA",
+            new DateTime(2023, 3, 15),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -143,7 +160,9 @@ public sealed class UpdateCertificationCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        existing
+            .StaffMemberId.Should()
+            .Be("stf_1", "a failed validation must not mutate the entity");
         await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -168,12 +187,21 @@ public sealed class UpdateCertificationCommandHandlerTests
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
-        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _staffReader
+            .GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(
+                Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found.")
+            );
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var command = new UpdateCertificationCommand(
-            "enc-id", "stf_foreign", "UEFA A License", "UEFA", new DateTime(2023, 3, 15), null);
+            "enc-id",
+            "stf_foreign",
+            "UEFA A License",
+            "UEFA",
+            new DateTime(2023, 3, 15),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -181,7 +209,9 @@ public sealed class UpdateCertificationCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        existing
+            .StaffMemberId.Should()
+            .Be("stf_1", "a failed validation must not mutate the entity");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

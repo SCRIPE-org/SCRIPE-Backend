@@ -25,7 +25,9 @@ public class CrmPermissionProviderTests
         var permissions = _provider.GetPermissions();
 
         // Assert: Zero read_all permissions exist in CRM
-        permissions.Should().NotContain(p => p.Action == "read_all" || p.Resource == "crm.records.read_all");
+        permissions
+            .Should()
+            .NotContain(p => p.Action == "read_all" || p.Resource == "crm.records.read_all");
         permissions.Should().NotContain(p => $"{p.Resource}.{p.Action}" == "crm.records.read_all");
     }
 

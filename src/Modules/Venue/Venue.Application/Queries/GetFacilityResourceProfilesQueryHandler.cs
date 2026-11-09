@@ -1,11 +1,11 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using Venue.Application.DTOs;
-using Venue.Application.Authorization;
-using Venue.Domain.Interfaces;
+using Core.Application.Common;
 using Core.Application.Localization;
+using Venue.Application.Authorization;
+using Venue.Application.DTOs;
+using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
@@ -13,7 +13,10 @@ namespace Venue.Application.Queries;
 /// Handler for GetFacilityResourceProfilesQuery
 /// </summary>
 public sealed class GetFacilityResourceProfilesQueryHandler
-    : IRequestHandler<GetFacilityResourceProfilesQuery, Result<PagedResult<FacilityResourceProfileListResponse>>>
+    : IRequestHandler<
+        GetFacilityResourceProfilesQuery,
+        Result<PagedResult<FacilityResourceProfileListResponse>>
+    >
 {
     private readonly IFacilityResourceProfileRepository _repository;
     private readonly IMapper _mapper;
@@ -28,7 +31,8 @@ public sealed class GetFacilityResourceProfilesQueryHandler
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IOperationalScopeAccessResolver scope,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -40,15 +44,18 @@ public sealed class GetFacilityResourceProfilesQueryHandler
 
     public async Task<Result<PagedResult<FacilityResourceProfileListResponse>>> Handle(
         GetFacilityResourceProfilesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? facilityId = null;
         if (!string.IsNullOrWhiteSpace(request.FacilityId))
         {
             facilityId = _idEncryption.TryDecrypt(request.FacilityId);
             if (!facilityId.HasValue)
-                return Error.Validation(ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["entity.invalidId", new { entity = _l.Entity("facility") }]
+                );
         }
 
         var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? Guid.Empty;
@@ -56,7 +63,9 @@ public sealed class GetFacilityResourceProfilesQueryHandler
         if (tenantId != Guid.Empty)
         {
             var targetTuples = await _repository.GetAllTargetsAsync(tenantId, ct);
-            var targets = targetTuples.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
+            var targets = targetTuples
+                .Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId))
+                .ToList();
             allowedResourceIds = await _scope.GetAccessibleResourceIdsAsync(tenantId, targets, ct);
         }
 
@@ -69,13 +78,15 @@ public sealed class GetFacilityResourceProfilesQueryHandler
             request.Search,
             facilityId,
             allowedResourceIds,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<FacilityResourceProfileListResponse>>(items);
         return new PagedResult<FacilityResourceProfileListResponse>(
             dtos,
             totalCount,
             page,
-            pageSize);
+            pageSize
+        );
     }
 }

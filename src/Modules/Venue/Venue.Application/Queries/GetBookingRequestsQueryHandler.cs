@@ -1,14 +1,13 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Venue.Application.Authorization;
 using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
-using Core.Application.Authorization;
-
 
 namespace Venue.Application.Queries;
 
@@ -36,7 +35,8 @@ public sealed class GetBookingRequestsQueryHandler
         IReservationRepository reservations,
         ISchedulableResourceRepository resources,
         IOperationalScopeAccessResolver scopeGuard,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -50,7 +50,8 @@ public sealed class GetBookingRequestsQueryHandler
 
     public async Task<Result<PagedResult<BookingRequestListResponse>>> Handle(
         GetBookingRequestsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? reservationId = null;
         if (!string.IsNullOrWhiteSpace(request.ReservationId))
@@ -60,7 +61,8 @@ public sealed class GetBookingRequestsQueryHandler
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("reservation") }]
+                );
             }
             reservationId = decrypted.Value;
         }
@@ -70,22 +72,28 @@ public sealed class GetBookingRequestsQueryHandler
         if (tenantId != Guid.Empty)
         {
             var targets = await _resources.GetAllTargetsAsync(tenantId, ct);
-            var scopeTargets = targets.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
-            allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(tenantId, scopeTargets, ct);
+            var scopeTargets = targets
+                .Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId))
+                .ToList();
+            allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(
+                tenantId,
+                scopeTargets,
+                ct
+            );
         }
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (items, totalCount) = await _repository.GetPagedAsync(page, pageSize, reservationId, allowedIds, ct);
+        var (items, totalCount) = await _repository.GetPagedAsync(
+            page,
+            pageSize,
+            reservationId,
+            allowedIds,
+            ct
+        );
 
         var dtos = _mapper.Map<List<BookingRequestListResponse>>(items);
-        return new PagedResult<BookingRequestListResponse>(
-            dtos,
-            totalCount,
-            page,
-            pageSize);
+        return new PagedResult<BookingRequestListResponse>(dtos, totalCount, page, pageSize);
     }
 }
-
-

@@ -75,7 +75,10 @@ public class TenantPasswordValidator : ITenantPasswordValidator
         return Result.Success();
     }
 
-    public async Task<TenantPasswordPolicyDto> GetPasswordPolicyAsync(Guid? tenantId, CancellationToken ct = default)
+    public async Task<TenantPasswordPolicyDto> GetPasswordPolicyAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         var settings = await GetEffectiveSettingsAsync(tenantId, ct);
         return new TenantPasswordPolicyDto(

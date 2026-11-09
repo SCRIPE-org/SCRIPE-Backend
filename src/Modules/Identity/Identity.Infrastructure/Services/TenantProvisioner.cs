@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Identity.Application.Commands.Tenant;
-using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -31,7 +31,8 @@ public sealed class TenantProvisioner : ITenantProvisioner
         ITenantSubscriptionManager subscriptionManager,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
-        ILogger<TenantProvisioner> logger)
+        ILogger<TenantProvisioner> logger
+    )
     {
         _mediator = mediator;
         _subscriptionManager = subscriptionManager;
@@ -51,7 +52,8 @@ public sealed class TenantProvisioner : ITenantProvisioner
         decimal? negotiatedAmount = null,
         string? negotiatedCurrency = null,
         CancellationToken ct = default,
-        bool skipPayment = false)
+        bool skipPayment = false
+    )
     {
         // ── Provision Tenant, Roles, and Initial Admin ─────────────────────────────
         var createResult = await _mediator.Send(
@@ -62,7 +64,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 Description: description,
                 Address: null,
                 AdminEmail: adminEmail,
-                AdminUsername: null,            // auto-generated as "{code}_admin"
+                AdminUsername: null, // auto-generated as "{code}_admin"
                 EditionId: encryptedEditionId,
                 SubscriptionType: subscriptionType,
                 Currency: currency ?? "USD",
@@ -71,7 +73,9 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 SkipPayment: skipPayment,
                 NegotiatedAmount: negotiatedAmount,
                 NegotiatedCurrency: negotiatedCurrency ?? currency
-            ), ct);
+            ),
+            ct
+        );
 
         if (!createResult.IsSuccess)
         {
@@ -85,13 +89,15 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 negotiatedAmount,
                 negotiatedCurrency,
                 ct,
-                skipPayment);
+                skipPayment
+            );
 
             if (recovered is not null)
                 return recovered;
 
             throw new InvalidOperationException(
-                $"Tenant provisioning failed during tenant creation: {createResult.Error?.Message ?? "unknown error"}");
+                $"Tenant provisioning failed during tenant creation: {createResult.Error?.Message ?? "unknown error"}"
+            );
         }
 
         var r = createResult.Value!;
@@ -113,7 +119,8 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 skipPayment: skipPayment,
                 negotiatedAmount: negotiatedAmount,
                 negotiatedCurrency: negotiatedCurrency,
-                ct: ct);
+                ct: ct
+            );
 
             if (assignResult.IsSuccess)
             {
@@ -124,15 +131,19 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 editionAssignmentError = assignResult.Error?.Message;
                 _logger.LogWarning(
                     "Edition assignment failed during provisioning for tenant {TenantId}: {Error}",
-                    r.TenantId, editionAssignmentError);
+                    r.TenantId,
+                    editionAssignmentError
+                );
             }
         }
         catch (Exception ex)
         {
             editionAssignmentError = ex.Message;
-            _logger.LogError(ex,
+            _logger.LogError(
+                ex,
                 "Unhandled exception during edition assignment in provisioner for tenant {TenantId}",
-                r.TenantId);
+                r.TenantId
+            );
         }
 
         return new TenantProvisionResult(
@@ -161,8 +172,10 @@ public sealed class TenantProvisioner : ITenantProvisioner
 
         // Trim hyphens and truncate to 30 chars
         slug = slug.Trim('-');
-        if (slug.Length > 30) slug = slug[..30].TrimEnd('-');
-        if (string.IsNullOrEmpty(slug)) slug = "tenant";
+        if (slug.Length > 30)
+            slug = slug[..30].TrimEnd('-');
+        if (string.IsNullOrEmpty(slug))
+            slug = "tenant";
 
         return slug;
     }
@@ -177,10 +190,13 @@ public sealed class TenantProvisioner : ITenantProvisioner
         decimal? negotiatedAmount,
         string? negotiatedCurrency,
         CancellationToken ct,
-        bool skipPayment)
+        bool skipPayment
+    )
     {
-        if (string.IsNullOrWhiteSpace(code) ||
-            !code.StartsWith("signup-", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(code)
+            || !code.StartsWith("signup-", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return null;
         }
@@ -204,7 +220,8 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 skipPayment: skipPayment,
                 negotiatedAmount: negotiatedAmount,
                 negotiatedCurrency: negotiatedCurrency,
-                ct: ct);
+                ct: ct
+            );
 
             if (assignResult.IsSuccess)
             {
@@ -212,21 +229,27 @@ public sealed class TenantProvisioner : ITenantProvisioner
             }
             else
             {
-                editionAssignmentError = assignResult.Error?.Message
+                editionAssignmentError =
+                    assignResult.Error?.Message
                     ?? "Existing direct-signup tenant recovered; subscription lookup required.";
             }
         }
         catch (Exception ex)
         {
             editionAssignmentError = ex.Message;
-            _logger.LogWarning(ex,
+            _logger.LogWarning(
+                ex,
                 "Recovered direct-signup tenant {TenantId} but edition assignment retry failed",
-                existingTenant.Id);
+                existingTenant.Id
+            );
         }
 
         _logger.LogWarning(
             "Recovered existing direct-signup tenant by deterministic code. TenantId={TenantId}, Code={Code}, HasSubscriptionId={HasSubscriptionId}",
-            existingTenant.Id, code, !string.IsNullOrWhiteSpace(subscriptionId));
+            existingTenant.Id,
+            code,
+            !string.IsNullOrWhiteSpace(subscriptionId)
+        );
 
         return new TenantProvisionResult(
             TenantId: encryptedTenantId,

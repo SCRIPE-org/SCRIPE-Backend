@@ -12,10 +12,9 @@ public sealed class SqlServerCatalogPricingDbContext : CatalogPricingDbContext
     public SqlServerCatalogPricingDbContext(
         DbContextOptions<SqlServerCatalogPricingDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -26,10 +25,9 @@ public sealed class OracleCatalogPricingDbContext : CatalogPricingDbContext
     public OracleCatalogPricingDbContext(
         DbContextOptions<OracleCatalogPricingDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -40,8 +38,7 @@ public sealed class PostgreSqlCatalogPricingDbContext : CatalogPricingDbContext
     public PostgreSqlCatalogPricingDbContext(
         DbContextOptions<PostgreSqlCatalogPricingDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

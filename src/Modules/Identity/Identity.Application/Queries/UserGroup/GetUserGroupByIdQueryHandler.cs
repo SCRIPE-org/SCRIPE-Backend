@@ -1,12 +1,11 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.UserGroup;
-
 
 // ═══════════════════════════════════════════════════════════════
 // GET BY ID (with full details)
@@ -76,7 +75,8 @@ public sealed class GetUserGroupByIdQueryHandler
                     aug.Admin!.Email,
                     aug.Admin!.IsActive
                 ))
-                .ToList() ?? [];
+                .ToList()
+            ?? [];
 
         var roles =
             group
@@ -88,7 +88,8 @@ public sealed class GetUserGroupByIdQueryHandler
                     ugr.Role!.Code,
                     ugr.Role!.RolePermissions?.Count ?? 0
                 ))
-                .ToList() ?? [];
+                .ToList()
+            ?? [];
 
         var restrictions =
             group
@@ -99,10 +100,10 @@ public sealed class GetUserGroupByIdQueryHandler
                         ? []
                         : System.Text.Json.JsonSerializer.Deserialize<List<string>>(
                             r.RestrictedFieldsJson
-                        )
-                        ?? []
+                        ) ?? []
                 ))
-                .ToList() ?? [];
+                .ToList()
+            ?? [];
 
         return new UserGroupDetailResponse(
             _idEncryption.Encrypt(group.Id),

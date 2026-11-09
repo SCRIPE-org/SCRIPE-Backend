@@ -1,19 +1,19 @@
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using WorkManagement.Application;
 using WorkManagement.Application.Abstractions;
 using WorkManagement.Domain.Interfaces;
 using WorkManagement.Infrastructure.BackgroundJobs;
-using WorkManagement.Infrastructure.Providers;
 using WorkManagement.Infrastructure.Persistence;
 using WorkManagement.Infrastructure.Persistence.Repositories;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
+using WorkManagement.Infrastructure.Providers;
 
 namespace WorkManagement.Infrastructure;
 
@@ -29,7 +29,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddWorkManagementModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddWorkManagementApplication();
@@ -55,12 +56,16 @@ public static class DependencyInjection
         services.AddScoped<IWorkItemRepository, WorkItemRepository>();
 
         // Register cross-module CRM follow-up task service (D5/B)
-        services.AddScoped<Core.Application.Abstractions.Crm.ICrmFollowUpTaskService, Services.CrmFollowUpTaskService>();
+        services.AddScoped<
+            Core.Application.Abstractions.Crm.ICrmFollowUpTaskService,
+            Services.CrmFollowUpTaskService
+        >();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<WorkManagementSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<WorkManagementSoftDeleteCleanupJob>());
+            sp.GetRequiredService<WorkManagementSoftDeleteCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new WorkManagementModuleRegistration());

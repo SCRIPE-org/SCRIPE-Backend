@@ -45,5 +45,5 @@ public enum SalesActivityKind
     FulfillmentRequested = 12,
 
     /// <summary>Legacy activity imported during initial data migration.</summary>
-    LegacyImported = 13
+    LegacyImported = 13,
 }

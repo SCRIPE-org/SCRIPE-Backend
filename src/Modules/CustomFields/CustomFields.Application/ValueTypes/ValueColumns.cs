@@ -78,7 +78,8 @@ public sealed record ValueColumnWriter(
     Action<string?> SetValueLongText,
     Action<string?> SetValueCurrencyCode,
     Action<string?> SetValueTargetEntityTypeKey,
-    Action<Guid?> SetValueTargetEntityId);
+    Action<Guid?> SetValueTargetEntityId
+);
 
 /// <summary>
 /// Read-side companion to <see cref="ValueColumnWriter"/>: the full
@@ -105,7 +106,8 @@ public sealed record ValueColumnReader(
     string? ValueLongText,
     string? ValueCurrencyCode,
     string? ValueTargetEntityTypeKey,
-    Guid? ValueTargetEntityId);
+    Guid? ValueTargetEntityId
+);
 
 /// <summary>
 /// Maps CustomFieldValue's and EntityFieldValue's own typed columns onto
@@ -128,63 +130,71 @@ public sealed record ValueColumnReader(
 /// </summary>
 public static class ValueColumnMapping
 {
-    public static ValueColumnWriter ToWriter(this CustomFieldValue row) => new(
-        SetValueText: v => row.ValueText = v,
-        SetValueNumber: v => row.ValueNumber = v,
-        SetValueBoolean: v => row.ValueBoolean = v,
-        SetValueDate: v => row.ValueDate = v,
-        // Wave 3.1 Task 3 wires these three: the columns now exist on CustomFieldValue.
-        SetValueDateOnly: v => row.ValueDateOnly = v,
-        SetValueTimeZoneId: v => row.ValueTimeZoneId = v,
-        SetValueLongText: v => row.ValueLongText = v,
-        // Wave 3.3 Backend Task A (ruling R2): the column now exists on CustomFieldValue.
-        SetValueCurrencyCode: v => row.ValueCurrencyCode = v,
-        // Wave 4: the columns now exist on CustomFieldValue.
-        SetValueTargetEntityTypeKey: v => row.ValueTargetEntityTypeKey = v,
-        SetValueTargetEntityId: v => row.ValueTargetEntityId = v);
+    public static ValueColumnWriter ToWriter(this CustomFieldValue row) =>
+        new(
+            SetValueText: v => row.ValueText = v,
+            SetValueNumber: v => row.ValueNumber = v,
+            SetValueBoolean: v => row.ValueBoolean = v,
+            SetValueDate: v => row.ValueDate = v,
+            // Wave 3.1 Task 3 wires these three: the columns now exist on CustomFieldValue.
+            SetValueDateOnly: v => row.ValueDateOnly = v,
+            SetValueTimeZoneId: v => row.ValueTimeZoneId = v,
+            SetValueLongText: v => row.ValueLongText = v,
+            // Wave 3.3 Backend Task A (ruling R2): the column now exists on CustomFieldValue.
+            SetValueCurrencyCode: v => row.ValueCurrencyCode = v,
+            // Wave 4: the columns now exist on CustomFieldValue.
+            SetValueTargetEntityTypeKey: v => row.ValueTargetEntityTypeKey = v,
+            SetValueTargetEntityId: v => row.ValueTargetEntityId = v
+        );
 
-    public static ValueColumnWriter ToWriter(this EntityFieldValue value) => new(
-        SetValueText: v => value.ValueText = v,
-        SetValueNumber: v => value.ValueNumber = v,
-        SetValueBoolean: v => value.ValueBoolean = v,
-        SetValueDate: v => value.ValueDate = v,
-        // Wave 3.1 Task 3 wires these three: the columns now exist on EntityFieldValue.
-        SetValueDateOnly: v => value.ValueDateOnly = v,
-        SetValueTimeZoneId: v => value.ValueTimeZoneId = v,
-        SetValueLongText: v => value.ValueLongText = v,
-        // Wave 3.3 Backend Task A (ruling R2): the column now exists on EntityFieldValue.
-        SetValueCurrencyCode: v => value.ValueCurrencyCode = v,
-        // Wave 4: the columns now exist on EntityFieldValue.
-        SetValueTargetEntityTypeKey: v => value.ValueTargetEntityTypeKey = v,
-        SetValueTargetEntityId: v => value.ValueTargetEntityId = v);
+    public static ValueColumnWriter ToWriter(this EntityFieldValue value) =>
+        new(
+            SetValueText: v => value.ValueText = v,
+            SetValueNumber: v => value.ValueNumber = v,
+            SetValueBoolean: v => value.ValueBoolean = v,
+            SetValueDate: v => value.ValueDate = v,
+            // Wave 3.1 Task 3 wires these three: the columns now exist on EntityFieldValue.
+            SetValueDateOnly: v => value.ValueDateOnly = v,
+            SetValueTimeZoneId: v => value.ValueTimeZoneId = v,
+            SetValueLongText: v => value.ValueLongText = v,
+            // Wave 3.3 Backend Task A (ruling R2): the column now exists on EntityFieldValue.
+            SetValueCurrencyCode: v => value.ValueCurrencyCode = v,
+            // Wave 4: the columns now exist on EntityFieldValue.
+            SetValueTargetEntityTypeKey: v => value.ValueTargetEntityTypeKey = v,
+            SetValueTargetEntityId: v => value.ValueTargetEntityId = v
+        );
 
-    public static ValueColumnReader ToReader(this CustomFieldValue value) => new(
-        ValueText: value.ValueText,
-        ValueNumber: value.ValueNumber,
-        ValueBoolean: value.ValueBoolean,
-        ValueDate: value.ValueDate,
-        // Wave 3.1 Task 3 wires these three: the columns now exist on CustomFieldValue.
-        ValueDateOnly: value.ValueDateOnly,
-        ValueTimeZoneId: value.ValueTimeZoneId,
-        ValueLongText: value.ValueLongText,
-        // Wave 3.3 Backend Task A (ruling R2): the column now exists on CustomFieldValue.
-        ValueCurrencyCode: value.ValueCurrencyCode,
-        // Wave 4: the columns now exist on both entities.
-        ValueTargetEntityTypeKey: value.ValueTargetEntityTypeKey,
-        ValueTargetEntityId: value.ValueTargetEntityId);
+    public static ValueColumnReader ToReader(this CustomFieldValue value) =>
+        new(
+            ValueText: value.ValueText,
+            ValueNumber: value.ValueNumber,
+            ValueBoolean: value.ValueBoolean,
+            ValueDate: value.ValueDate,
+            // Wave 3.1 Task 3 wires these three: the columns now exist on CustomFieldValue.
+            ValueDateOnly: value.ValueDateOnly,
+            ValueTimeZoneId: value.ValueTimeZoneId,
+            ValueLongText: value.ValueLongText,
+            // Wave 3.3 Backend Task A (ruling R2): the column now exists on CustomFieldValue.
+            ValueCurrencyCode: value.ValueCurrencyCode,
+            // Wave 4: the columns now exist on both entities.
+            ValueTargetEntityTypeKey: value.ValueTargetEntityTypeKey,
+            ValueTargetEntityId: value.ValueTargetEntityId
+        );
 
-    public static ValueColumnReader ToReader(this EntityFieldValue value) => new(
-        ValueText: value.ValueText,
-        ValueNumber: value.ValueNumber,
-        ValueBoolean: value.ValueBoolean,
-        ValueDate: value.ValueDate,
-        // Wave 3.1 Task 3 wires these three: the columns now exist on EntityFieldValue.
-        ValueDateOnly: value.ValueDateOnly,
-        ValueTimeZoneId: value.ValueTimeZoneId,
-        ValueLongText: value.ValueLongText,
-        // Wave 3.3 Backend Task A (ruling R2): the column now exists on EntityFieldValue.
-        ValueCurrencyCode: value.ValueCurrencyCode,
-        // Wave 4: the columns now exist on both entities.
-        ValueTargetEntityTypeKey: value.ValueTargetEntityTypeKey,
-        ValueTargetEntityId: value.ValueTargetEntityId);
+    public static ValueColumnReader ToReader(this EntityFieldValue value) =>
+        new(
+            ValueText: value.ValueText,
+            ValueNumber: value.ValueNumber,
+            ValueBoolean: value.ValueBoolean,
+            ValueDate: value.ValueDate,
+            // Wave 3.1 Task 3 wires these three: the columns now exist on EntityFieldValue.
+            ValueDateOnly: value.ValueDateOnly,
+            ValueTimeZoneId: value.ValueTimeZoneId,
+            ValueLongText: value.ValueLongText,
+            // Wave 3.3 Backend Task A (ruling R2): the column now exists on EntityFieldValue.
+            ValueCurrencyCode: value.ValueCurrencyCode,
+            // Wave 4: the columns now exist on both entities.
+            ValueTargetEntityTypeKey: value.ValueTargetEntityTypeKey,
+            ValueTargetEntityId: value.ValueTargetEntityId
+        );
 }

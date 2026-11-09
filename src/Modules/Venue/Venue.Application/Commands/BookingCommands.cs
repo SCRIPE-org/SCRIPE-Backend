@@ -24,8 +24,10 @@ public sealed record CreateBookingDraftCommand(
     DateTime RequestedEndUtc,
     int Quantity,
     string? IdempotencyKey = null
-) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand{
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:"];
 }
@@ -35,9 +37,11 @@ public sealed record CreateBookingDraftCommand(
 /// <c>Draft</c> to <c>Requested</c> and writes the <see cref="Venue.Domain.Entities.BookingRequest"/>
 /// satellite row marking the formal request.
 /// </summary>
-public sealed record RequestBookingCommand(
-    string ReservationId
-) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record RequestBookingCommand(string ReservationId)
+    : ICommand<string>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Venue.Enabled";
@@ -48,7 +52,11 @@ public sealed record RequestBookingCommand(
 /// <summary>
 /// Represents the CreateHoldResult type.
 /// </summary>
-public sealed record CreateHoldResult(string ReservationId, string BookingHoldId, DateTime ExpiresAtUtc);
+public sealed record CreateHoldResult(
+    string ReservationId,
+    string BookingHoldId,
+    DateTime ExpiresAtUtc
+);
 
 /// <summary>
 /// T03/T04 — the centerpiece booking command. Atomically (D-24 CAS retry + single DB transaction):
@@ -60,12 +68,14 @@ public sealed record CreateHoldResult(string ReservationId, string BookingHoldId
 /// result without re-executing or double-reserving. Valid from <c>Draft</c> or <c>Requested</c>
 /// (T04's walk-in fast path and T03's normal path are the same command/handler).
 /// </summary>
-public sealed record CreateHoldCommand(
-    string ReservationId,
-    string IdempotencyKey = ""
-) : ICommand<CreateHoldResult>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record CreateHoldCommand(string ReservationId, string IdempotencyKey = "")
+    : ICommand<CreateHoldResult>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:", "BookingHolds:"];
 }
@@ -102,11 +112,10 @@ public sealed record ConfirmReservationCommand(
 ) : ICommand<ConfirmReservationResult>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public ConfirmReservationCommand(string reservationId, string priceQuoteId)
-        : this(reservationId, string.Empty, priceQuoteId)
-    {
-    }
+        : this(reservationId, string.Empty, priceQuoteId) { }
 
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:", "BookingHolds:"];
 }
@@ -123,12 +132,14 @@ public sealed record ReservationLifecycleActionResult(string ReservationId, stri
 /// idempotent from every other lifecycle action and retains the allocation while the reservation is
 /// in progress.
 /// </summary>
-public sealed record CheckInReservationCommand(
-    string ReservationId,
-    string IdempotencyKey = ""
-) : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+public sealed record CheckInReservationCommand(string ReservationId, string IdempotencyKey = "")
+    : ICommand<ReservationLifecycleActionResult>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:"];
 }
@@ -136,11 +147,14 @@ public sealed record CheckInReservationCommand(
 /// <summary>
 /// T10 — atomically transitions a CheckedIn reservation to Completed and returns its capacity.
 /// </summary>
-public sealed record CompleteReservationCommand(
-    string ReservationId,
-    string IdempotencyKey = ""
-) : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache, IIdempotentCommand{
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+public sealed record CompleteReservationCommand(string ReservationId, string IdempotencyKey = "")
+    : ICommand<ReservationLifecycleActionResult>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
+{
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:"];
 }
@@ -153,13 +167,17 @@ public sealed record MarkReservationNoShowCommand(
     string ReservationId,
     string IdempotencyKey,
     string Reason
-) : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache, IIdempotentCommand{
+)
+    : ICommand<ReservationLifecycleActionResult>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
+{
     public MarkReservationNoShowCommand(string reservationId, string reason)
-        : this(reservationId, string.Empty, reason)
-    {
-    }
+        : this(reservationId, string.Empty, reason) { }
 
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:"];
 }
@@ -169,14 +187,21 @@ public sealed record MarkReservationNoShowCommand(
 /// <summary>
 /// Represents the CancelReservationCommand type.
 /// </summary>
-public sealed record CancelReservationCommand(string ReservationId, string IdempotencyKey, string Reason)
-    : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache, IIdempotentCommand{
+public sealed record CancelReservationCommand(
+    string ReservationId,
+    string IdempotencyKey,
+    string Reason
+)
+    : ICommand<ReservationLifecycleActionResult>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
+{
     public CancelReservationCommand(string reservationId, string reason)
-        : this(reservationId, string.Empty, reason)
-    {
-    }
+        : this(reservationId, string.Empty, reason) { }
 
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:", "BookingHolds:"];
 }
@@ -186,16 +211,36 @@ public sealed record CancelReservationCommand(string ReservationId, string Idemp
 /// Represents the RescheduleReservationCommand type.
 /// </summary>
 public sealed record RescheduleReservationCommand(
-    string ReservationId, string ResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc,
-    string IdempotencyKey, string? PriceQuoteId = null)
-    : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache, IIdempotentCommand{
+    string ReservationId,
+    string ResourceId,
+    DateTime RequestedStartUtc,
+    DateTime RequestedEndUtc,
+    string IdempotencyKey,
+    string? PriceQuoteId = null
+)
+    : ICommand<ReservationLifecycleActionResult>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
+{
     public RescheduleReservationCommand(
-        string reservationId, string resourceId, DateTime requestedStartUtc, DateTime requestedEndUtc, string? priceQuoteId = null)
-        : this(reservationId, resourceId, requestedStartUtc, requestedEndUtc, string.Empty, priceQuoteId)
-    {
-    }
+        string reservationId,
+        string resourceId,
+        DateTime requestedStartUtc,
+        DateTime requestedEndUtc,
+        string? priceQuoteId = null
+    )
+        : this(
+            reservationId,
+            resourceId,
+            requestedStartUtc,
+            requestedEndUtc,
+            string.Empty,
+            priceQuoteId
+        ) { }
 
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:"];
 }
@@ -205,18 +250,38 @@ public sealed record RescheduleReservationCommand(
 /// Represents the ChangeReservationResourceCommand type.
 /// </summary>
 public sealed record ChangeReservationResourceCommand(
-    string ReservationId, string TargetResourceId, DateTime RequestedStartUtc, DateTime RequestedEndUtc,
-    string IdempotencyKey, string? PriceQuoteId = null)
-    : ICommand<ReservationLifecycleActionResult>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+    string ReservationId,
+    string TargetResourceId,
+    DateTime RequestedStartUtc,
+    DateTime RequestedEndUtc,
+    string IdempotencyKey,
+    string? PriceQuoteId = null
+)
+    : ICommand<ReservationLifecycleActionResult>,
+        IRequireFeature,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
-    public ChangeReservationResourceCommand(
-        string reservationId, string targetResourceId, DateTime requestedStartUtc, DateTime requestedEndUtc, string? priceQuoteId = null)
-        : this(reservationId, targetResourceId, requestedStartUtc, requestedEndUtc, string.Empty, priceQuoteId)
-    {
-    }
 
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public ChangeReservationResourceCommand(
+        string reservationId,
+        string targetResourceId,
+        DateTime requestedStartUtc,
+        DateTime requestedEndUtc,
+        string? priceQuoteId = null
+    )
+        : this(
+            reservationId,
+            targetResourceId,
+            requestedStartUtc,
+            requestedEndUtc,
+            string.Empty,
+            priceQuoteId
+        ) { }
+
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Venue.Enabled";
     public string[] CachePrefixesToInvalidate => ["Reservations:"];
 }

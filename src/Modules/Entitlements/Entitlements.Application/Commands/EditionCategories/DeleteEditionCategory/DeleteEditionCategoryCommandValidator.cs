@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.EditionCategories.DeleteEditionCateg
 /// <summary>
 /// Validator for DeleteEditionCategoryCommand.
 /// </summary>
-public sealed class DeleteEditionCategoryCommandValidator : AbstractValidator<DeleteEditionCategoryCommand>
+public sealed class DeleteEditionCategoryCommandValidator
+    : AbstractValidator<DeleteEditionCategoryCommand>
 {
     public DeleteEditionCategoryCommandValidator()
     {

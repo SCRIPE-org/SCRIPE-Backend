@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,10 +37,11 @@ public class DepartmentsController : ControllerBase
     [HttpGet]
     [PermissionRequired("departments.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -70,13 +71,14 @@ public class DepartmentsController : ControllerBase
     [HttpPost]
     [PermissionRequired("departments.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateDepartmentRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateDepartmentRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateDepartmentCommand(
-        request.Name,
-        request.BranchId,
-        request.ParentDepartmentId
+            request.Name,
+            request.BranchId,
+            request.ParentDepartmentId
         );
         var result = await _mediator.Send(command, ct);
 
@@ -85,7 +87,11 @@ public class DepartmentsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -94,15 +100,16 @@ public class DepartmentsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("departments.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateDepartmentRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateDepartmentRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateDepartmentCommand(
-        id,
-        request.Name,
-        request.BranchId,
-        request.ParentDepartmentId
+            id,
+            request.Name,
+            request.BranchId,
+            request.ParentDepartmentId
         );
         var result = await _mediator.Send(command, ct);
 

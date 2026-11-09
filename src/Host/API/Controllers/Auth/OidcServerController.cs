@@ -1,18 +1,18 @@
-using Microsoft.AspNetCore.RateLimiting;
-using Asp.Versioning;
 using System.Security.Claims;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcProfileClaims;
 using global::Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -92,8 +92,12 @@ public class OidcServerController : ControllerBase
                 + Request.Path
                 + QueryString.Create(
                     Request.HasFormContentType
-                        ? Request.Form.Select(x => KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString()))
-                        : Request.Query.Select(x => KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString()))
+                        ? Request.Form.Select(x =>
+                            KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString())
+                        )
+                        : Request.Query.Select(x =>
+                            KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString())
+                        )
                 );
 
             return Redirect($"/oidc/login?returnUrl={Uri.EscapeDataString(returnUrl)}");
@@ -115,7 +119,9 @@ public class OidcServerController : ControllerBase
             var userTenantId = Guid.TryParse(
                 principal.FindFirst("tenantId")?.Value,
                 out var parsedTenantId
-            ) ? parsedTenantId : (Guid?)null;
+            )
+                ? parsedTenantId
+                : (Guid?)null;
 
             var appResult = await _mediator.Send(
                 new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationByClientIdQuery(

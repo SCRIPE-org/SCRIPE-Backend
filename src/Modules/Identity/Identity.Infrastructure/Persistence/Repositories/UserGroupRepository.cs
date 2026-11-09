@@ -82,11 +82,11 @@ public class UserGroupRepository : Repository<UserGroup, Guid>, IUserGroupReposi
             .AsSplitQuery()
             .Include(g => g.Tenant)
             .Include(g => g.AdminUserGroups)
-            .ThenInclude(aug => aug.Admin)
+                .ThenInclude(aug => aug.Admin)
             .Include(g => g.UserGroupRoles)
-            .ThenInclude(ugr => ugr.Role)
-            .ThenInclude(r => r.RolePermissions)
-            .ThenInclude(rp => rp.Permission)
+                .ThenInclude(ugr => ugr.Role)
+                    .ThenInclude(r => r.RolePermissions)
+                        .ThenInclude(rp => rp.Permission)
             .Include(g => g.UserGroupRestrictions)
             .FirstOrDefaultAsync(g => g.Id == id, ct);
     }

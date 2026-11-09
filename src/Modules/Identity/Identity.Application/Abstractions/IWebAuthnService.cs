@@ -20,7 +20,8 @@ public interface IWebAuthnService
         Guid adminId,
         string userName,
         string displayName,
-        IReadOnlyList<byte[]> existingCredentialIds);
+        IReadOnlyList<byte[]> existingCredentialIds
+    );
 
     /// <summary>
     /// Complete a registration ceremony — verify attestation and extract credential data.
@@ -29,12 +30,16 @@ public interface IWebAuthnService
     /// <param name="attestationObjectBase64">Base64-encoded attestation object from authenticator</param>
     /// <param name="clientDataJsonBase64">Base64-encoded client data JSON</param>
     /// <returns>Credential ID, public key, sign count, and discoverability flag</returns>
-    Task<(byte[] CredentialId, byte[] PublicKey, uint SignCount, bool IsDiscoverable)>
-        CompleteRegistrationAsync(
-            byte[] challenge,
-            string attestationObjectBase64,
-            string clientDataJsonBase64
-        );
+    Task<(
+        byte[] CredentialId,
+        byte[] PublicKey,
+        uint SignCount,
+        bool IsDiscoverable
+    )> CompleteRegistrationAsync(
+        byte[] challenge,
+        string attestationObjectBase64,
+        string clientDataJsonBase64
+    );
 
     /// <summary>
     /// Begin an authentication ceremony — generate PublicKeyCredentialRequestOptions.
@@ -45,7 +50,8 @@ public interface IWebAuthnService
     /// </param>
     /// <returns>Authentication options DTO and raw challenge bytes</returns>
     Task<(AuthenticationOptionsDto Options, byte[] Challenge)> BeginAuthenticationAsync(
-        IReadOnlyList<(byte[] CredentialId, string? Transports)>? allowedCredentials);
+        IReadOnlyList<(byte[] CredentialId, string? Transports)>? allowedCredentials
+    );
 
     /// <summary>
     /// Verify an authentication assertion — validate the signature and update sign count.
@@ -58,16 +64,15 @@ public interface IWebAuthnService
     /// <param name="clientDataJsonBase64">Base64 client data JSON from the assertion</param>
     /// <param name="signatureBase64">Base64 assertion signature</param>
     /// <returns>Verified credential ID, new sign count, and optional user handle</returns>
-    Task<(byte[] CredentialId, uint NewSignCount, byte[]? UserHandle)>
-        VerifyAssertionAsync(
-            byte[] challenge,
-            byte[] credentialId,
-            byte[] publicKey,
-            uint storedSignCount,
-            string authenticatorDataBase64,
-            string clientDataJsonBase64,
-            string signatureBase64
-        );
+    Task<(byte[] CredentialId, uint NewSignCount, byte[]? UserHandle)> VerifyAssertionAsync(
+        byte[] challenge,
+        byte[] credentialId,
+        byte[] publicKey,
+        uint storedSignCount,
+        string authenticatorDataBase64,
+        string clientDataJsonBase64,
+        string signatureBase64
+    );
 }
 
 /// <summary>
@@ -86,9 +91,4 @@ public sealed record RegistrationOptionsDto(
 /// <summary>
 /// Authentication options returned by IWebAuthnService.BeginAuthenticationAsync.
 /// </summary>
-public sealed record AuthenticationOptionsDto(
-    string RpId,
-    int Timeout,
-    string UserVerification
-);
-
+public sealed record AuthenticationOptionsDto(string RpId, int Timeout, string UserVerification);

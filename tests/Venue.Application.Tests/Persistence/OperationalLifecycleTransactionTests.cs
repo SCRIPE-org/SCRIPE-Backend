@@ -31,7 +31,12 @@ public sealed class OperationalLifecycleTransactionTests
         var actorId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         await using (var context = harness.CreateContext(tenantId))
         {
@@ -44,14 +49,26 @@ public sealed class OperationalLifecycleTransactionTests
 
         await using var verification = harness.CreateContext(tenantId);
         (await verification.Reservations.AsNoTracking().SingleAsync(r => r.Id == reservationId))
-            .Status.Should().Be(ReservationStatus.CheckedIn);
-        (await verification.BookingStatusHistories.AsNoTracking()
-            .Where(h => h.ReservationId == reservationId && h.TransitionCode == "T09")
-            .ToListAsync()).Should().ContainSingle()
-            .Which.ActorId.Should().Be(actorId);
-        (await verification.BookingIdempotencyRecords.AsNoTracking()
-            .Where(r => r.OperationName == "ResourceSchedulingBooking.CheckInReservation")
-            .ToListAsync()).Should().ContainSingle();
+            .Status.Should()
+            .Be(ReservationStatus.CheckedIn);
+        (
+            await verification
+                .BookingStatusHistories.AsNoTracking()
+                .Where(h => h.ReservationId == reservationId && h.TransitionCode == "T09")
+                .ToListAsync()
+        )
+            .Should()
+            .ContainSingle()
+            .Which.ActorId.Should()
+            .Be(actorId);
+        (
+            await verification
+                .BookingIdempotencyRecords.AsNoTracking()
+                .Where(r => r.OperationName == "ResourceSchedulingBooking.CheckInReservation")
+                .ToListAsync()
+        )
+            .Should()
+            .ContainSingle();
     }
 
     [Fact]
@@ -62,7 +79,13 @@ public sealed class OperationalLifecycleTransactionTests
         var actorId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.CheckedIn, quantity: 2);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.CheckedIn,
+            quantity: 2
+        );
         await SeedAllocationAsync(harness, tenantId, resourceId, reservationId, quantity: 2);
 
         await using (var context = harness.CreateContext(tenantId))
@@ -76,21 +99,35 @@ public sealed class OperationalLifecycleTransactionTests
 
         await using var verification = harness.CreateContext(tenantId);
         (await verification.Reservations.AsNoTracking().SingleAsync(r => r.Id == reservationId))
-            .Status.Should().Be(ReservationStatus.Completed);
-        var buckets = await verification.ResourceCapacityBuckets.AsNoTracking()
+            .Status.Should()
+            .Be(ReservationStatus.Completed);
+        var buckets = await verification
+            .ResourceCapacityBuckets.AsNoTracking()
             .Where(b => b.ResourceId == resourceId)
             .OrderBy(b => b.BucketStartUtc)
             .ToListAsync();
         buckets.Should().HaveCount(2);
         buckets.Should().OnlyContain(bucket => bucket.ConsumedQuantity == 0 && bucket.Version == 1);
-        (await verification.CapacityLedgerEntries.AsNoTracking()
-            .Where(e => e.ReservationId == reservationId &&
-                        e.Reason == CapacityLedgerEntryReason.ReservationCompleted)
-            .ToListAsync()).Should().HaveCount(2)
+        (
+            await verification
+                .CapacityLedgerEntries.AsNoTracking()
+                .Where(e =>
+                    e.ReservationId == reservationId
+                    && e.Reason == CapacityLedgerEntryReason.ReservationCompleted
+                )
+                .ToListAsync()
+        )
+            .Should()
+            .HaveCount(2)
             .And.OnlyContain(entry => entry.DeltaQuantity == -2);
-        (await verification.BookingStatusHistories.AsNoTracking()
-            .Where(h => h.ReservationId == reservationId && h.TransitionCode == "T10")
-            .ToListAsync()).Should().ContainSingle();
+        (
+            await verification
+                .BookingStatusHistories.AsNoTracking()
+                .Where(h => h.ReservationId == reservationId && h.TransitionCode == "T10")
+                .ToListAsync()
+        )
+            .Should()
+            .ContainSingle();
     }
 
     [Fact]
@@ -101,14 +138,23 @@ public sealed class OperationalLifecycleTransactionTests
         var actorId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed, quantity: 2);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed,
+            quantity: 2
+        );
         await SeedAllocationAsync(harness, tenantId, resourceId, reservationId, quantity: 2);
 
         await using (var context = harness.CreateContext(tenantId))
         {
             var handler = CreateNoShowHandler(context, tenantId, actorId, reservationId);
             var command = new MarkReservationNoShowCommand(
-                EncryptedReservationId, "no-show-once", "  Customer did not arrive  ");
+                EncryptedReservationId,
+                "no-show-once",
+                "  Customer did not arrive  "
+            );
 
             (await handler.Handle(command, CancellationToken.None)).IsSuccess.Should().BeTrue();
             (await handler.Handle(command, CancellationToken.None)).IsSuccess.Should().BeTrue();
@@ -116,20 +162,39 @@ public sealed class OperationalLifecycleTransactionTests
 
         await using var verification = harness.CreateContext(tenantId);
         (await verification.Reservations.AsNoTracking().SingleAsync(r => r.Id == reservationId))
-            .Status.Should().Be(ReservationStatus.NoShow);
-        (await verification.ResourceCapacityBuckets.AsNoTracking()
-            .Where(b => b.ResourceId == resourceId)
-            .ToListAsync()).Should().HaveCount(2)
+            .Status.Should()
+            .Be(ReservationStatus.NoShow);
+        (
+            await verification
+                .ResourceCapacityBuckets.AsNoTracking()
+                .Where(b => b.ResourceId == resourceId)
+                .ToListAsync()
+        )
+            .Should()
+            .HaveCount(2)
             .And.OnlyContain(bucket => bucket.ConsumedQuantity == 0);
-        (await verification.CapacityLedgerEntries.AsNoTracking()
-            .Where(e => e.ReservationId == reservationId &&
-                        e.Reason == CapacityLedgerEntryReason.ReservationMarkedNoShow)
-            .ToListAsync()).Should().HaveCount(2)
+        (
+            await verification
+                .CapacityLedgerEntries.AsNoTracking()
+                .Where(e =>
+                    e.ReservationId == reservationId
+                    && e.Reason == CapacityLedgerEntryReason.ReservationMarkedNoShow
+                )
+                .ToListAsync()
+        )
+            .Should()
+            .HaveCount(2)
             .And.OnlyContain(entry => entry.DeltaQuantity == -2);
-        (await verification.BookingStatusHistories.AsNoTracking()
-            .Where(h => h.ReservationId == reservationId && h.TransitionCode == "T12")
-            .ToListAsync()).Should().ContainSingle()
-            .Which.Reason.Should().Be("Customer did not arrive");
+        (
+            await verification
+                .BookingStatusHistories.AsNoTracking()
+                .Where(h => h.ReservationId == reservationId && h.TransitionCode == "T12")
+                .ToListAsync()
+        )
+            .Should()
+            .ContainSingle()
+            .Which.Reason.Should()
+            .Be("Customer did not arrive");
     }
 
     [Fact]
@@ -140,32 +205,54 @@ public sealed class OperationalLifecycleTransactionTests
         var actorId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         await using (var context = harness.CreateContext(tenantId))
         {
             var failingHistory = Substitute.For<IBookingStatusHistoryRepository>();
-            failingHistory.AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>())
+            failingHistory
+                .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>())
                 .ThrowsAsync(new InvalidOperationException("history unavailable"));
             var handler = CreateCheckInHandler(
-                context, tenantId, actorId, reservationId, failingHistory);
+                context,
+                tenantId,
+                actorId,
+                reservationId,
+                failingHistory
+            );
 
-            var act = () => handler.Handle(
-                new CheckInReservationCommand(EncryptedReservationId, "rollback-key"),
-                CancellationToken.None);
+            var act = () =>
+                handler.Handle(
+                    new CheckInReservationCommand(EncryptedReservationId, "rollback-key"),
+                    CancellationToken.None
+                );
 
             await act.Should().ThrowAsync<InvalidOperationException>();
         }
 
         await using var verification = harness.CreateContext(tenantId);
         (await verification.Reservations.AsNoTracking().SingleAsync(r => r.Id == reservationId))
-            .Status.Should().Be(ReservationStatus.Confirmed);
-        (await verification.BookingStatusHistories.AsNoTracking()
-            .CountAsync(h => h.ReservationId == reservationId && h.TransitionCode == "T09"))
-            .Should().Be(0);
-        (await verification.BookingIdempotencyRecords.AsNoTracking()
-            .CountAsync(r => r.OperationName == "ResourceSchedulingBooking.CheckInReservation"))
-            .Should().Be(0);
+            .Status.Should()
+            .Be(ReservationStatus.Confirmed);
+        (
+            await verification
+                .BookingStatusHistories.AsNoTracking()
+                .CountAsync(h => h.ReservationId == reservationId && h.TransitionCode == "T09")
+        )
+            .Should()
+            .Be(0);
+        (
+            await verification
+                .BookingIdempotencyRecords.AsNoTracking()
+                .CountAsync(r => r.OperationName == "ResourceSchedulingBooking.CheckInReservation")
+        )
+            .Should()
+            .Be(0);
     }
 
     private static CheckInReservationCommandHandler CreateCheckInHandler(
@@ -173,7 +260,8 @@ public sealed class OperationalLifecycleTransactionTests
         Guid tenantId,
         Guid actorId,
         Guid reservationId,
-        IBookingStatusHistoryRepository? history = null)
+        IBookingStatusHistoryRepository? history = null
+    )
     {
         var currentUser = CurrentUser(tenantId, actorId, "reservations.check-in");
         var ids = Encryption(reservationId);
@@ -189,14 +277,16 @@ public sealed class OperationalLifecycleTransactionTests
             currentUser,
             NullLogger<CheckInReservationCommandHandler>.Instance,
             new SchedulableResourceRepository(context),
-            VenueOperationalScopeGuardTestDouble.Allow());
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     private static CompleteReservationCommandHandler CreateCompleteHandler(
         VenueDbContext context,
         Guid tenantId,
         Guid actorId,
-        Guid reservationId)
+        Guid reservationId
+    )
     {
         var currentUser = CurrentUser(tenantId, actorId, "reservations.complete");
         return new CompleteReservationCommandHandler(
@@ -211,14 +301,16 @@ public sealed class OperationalLifecycleTransactionTests
             currentUser,
             NullLogger<CompleteReservationCommandHandler>.Instance,
             new SchedulableResourceRepository(context),
-            VenueOperationalScopeGuardTestDouble.Allow());
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     private static MarkReservationNoShowCommandHandler CreateNoShowHandler(
         VenueDbContext context,
         Guid tenantId,
         Guid actorId,
-        Guid reservationId)
+        Guid reservationId
+    )
     {
         var currentUser = CurrentUser(tenantId, actorId, "reservations.no-show");
         return new MarkReservationNoShowCommandHandler(
@@ -233,7 +325,8 @@ public sealed class OperationalLifecycleTransactionTests
             currentUser,
             NullLogger<MarkReservationNoShowCommandHandler>.Instance,
             new SchedulableResourceRepository(context),
-            VenueOperationalScopeGuardTestDouble.Allow());
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     private static ICurrentUser CurrentUser(Guid tenantId, Guid actorId, string permission)
@@ -266,31 +359,36 @@ public sealed class OperationalLifecycleTransactionTests
         Guid tenantId,
         Guid resourceId,
         Guid reservationId,
-        int quantity)
+        int quantity
+    )
     {
         await using var context = harness.CreateContext(tenantId);
         foreach (var bucketStartUtc in new[] { SlotStart, SlotStart.AddMinutes(30) })
         {
-            context.ResourceCapacityBuckets.Add(new ResourceCapacityBucket
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                ResourceId = resourceId,
-                BucketStartUtc = bucketStartUtc,
-                ConsumedQuantity = quantity,
-                Version = 0,
-                UpdatedAtUtc = SlotStart,
-            });
-            context.CapacityLedgerEntries.Add(new CapacityLedgerEntry
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                ResourceId = resourceId,
-                ReservationId = reservationId,
-                BucketStartUtc = bucketStartUtc,
-                DeltaQuantity = quantity,
-                Reason = CapacityLedgerEntryReason.HoldCreated,
-            });
+            context.ResourceCapacityBuckets.Add(
+                new ResourceCapacityBucket
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ResourceId = resourceId,
+                    BucketStartUtc = bucketStartUtc,
+                    ConsumedQuantity = quantity,
+                    Version = 0,
+                    UpdatedAtUtc = SlotStart,
+                }
+            );
+            context.CapacityLedgerEntries.Add(
+                new CapacityLedgerEntry
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ResourceId = resourceId,
+                    ReservationId = reservationId,
+                    BucketStartUtc = bucketStartUtc,
+                    DeltaQuantity = quantity,
+                    Reason = CapacityLedgerEntryReason.HoldCreated,
+                }
+            );
         }
         await context.SaveChangesAsync();
     }

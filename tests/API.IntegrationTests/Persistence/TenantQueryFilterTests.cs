@@ -1,15 +1,14 @@
-
+using AwesomeAssertions;
 using Compliance.Domain.Entities;
 using Compliance.Infrastructure.Persistence;
 using Core.Application.Abstractions;
+using Core.Domain.Enums;
+using Core.Infrastructure.Database;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence;
-using Core.Domain.Enums;
-using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence;
-using AwesomeAssertions;
 using Hrms.Domain.Entities;
 using Hrms.Infrastructure.Persistence;
 using Marketplace.Domain.Entities;
@@ -28,9 +27,8 @@ namespace API.IntegrationTests.Persistence;
 [Collection("DatabaseCollection")]
 public sealed class TenantQueryFilterTests : BaseIntegrationTest
 {
-    public TenantQueryFilterTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public TenantQueryFilterTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task TenantFilters_ShouldScopeRequiredTenantIdsAndPreserveExistingQueryFilters()
@@ -43,27 +41,28 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             context.TenantPaymentGateways.AddRange(
                 CreateGateway(tenantA, PaymentGatewayType.PayPal, "tenant-a-live"),
                 CreateGateway(tenantB, PaymentGatewayType.PayPal, "tenant-b-live"),
-                CreateGateway(tenantA, PaymentGatewayType.Paymob, "tenant-a-deleted", isDeleted: true)
+                CreateGateway(
+                    tenantA,
+                    PaymentGatewayType.Paymob,
+                    "tenant-a-deleted",
+                    isDeleted: true
+                )
             );
 
             await context.SaveChangesAsync();
         }
 
-        await using var tenantAContext = CreateEntitlementsContext(
-            tenantA
-        );
+        await using var tenantAContext = CreateEntitlementsContext(tenantA);
 
         var visibleLabels = await tenantAContext
-            .TenantPaymentGateways
-            .OrderBy(gateway => gateway.DisplayLabel)
+            .TenantPaymentGateways.OrderBy(gateway => gateway.DisplayLabel)
             .Select(gateway => gateway.DisplayLabel)
             .ToListAsync();
 
         visibleLabels.Should().Equal("tenant-a-live");
 
         var unfilteredCount = await tenantAContext
-            .TenantPaymentGateways
-            .IgnoreQueryFilters()
+            .TenantPaymentGateways.IgnoreQueryFilters()
             .CountAsync();
 
         unfilteredCount.Should().Be(3);
@@ -85,13 +84,10 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             await context.SaveChangesAsync();
         }
 
-        await using var tenantAContext = CreateMarketplaceContext(
-            tenantA
-        );
+        await using var tenantAContext = CreateMarketplaceContext(tenantA);
 
         var developerNames = await tenantAContext
-            .DeveloperProfiles
-            .Select(profile => profile.DeveloperName)
+            .DeveloperProfiles.Select(profile => profile.DeveloperName)
             .ToListAsync();
 
         developerNames.Should().Equal("tenant-a-developer");
@@ -123,8 +119,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         await using var tenantAContext = CreatePluginsContext(tenantA);
 
         var visibleTenantIds = await tenantAContext
-            .PluginInstallations
-            .Select(installation => installation.TenantId)
+            .PluginInstallations.Select(installation => installation.TenantId)
             .ToListAsync();
 
         visibleTenantIds.Should().Equal(tenantA);
@@ -153,13 +148,10 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
             await context.SaveChangesAsync();
         }
 
-        await using var tenantAContext = CreateComplianceContext(
-            tenantA
-        );
+        await using var tenantAContext = CreateComplianceContext(tenantA);
 
         var tenantAFields = await tenantAContext
-            .DataInventoryItems
-            .OrderBy(item => item.FieldName)
+            .DataInventoryItems.OrderBy(item => item.FieldName)
             .Select(item => item.FieldName)
             .ToListAsync();
 
@@ -168,8 +160,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         await using var systemContext = CreateComplianceContext(null);
 
         var systemFields = await systemContext
-            .DataInventoryItems
-            .Select(item => item.FieldName)
+            .DataInventoryItems.Select(item => item.FieldName)
             .ToListAsync();
 
         systemFields.Should().Equal("global-email");
@@ -184,8 +175,22 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         await using (var context = CreateHrmsContext(tenantA))
         {
             context.StaffMembers.AddRange(
-                new StaffMember { Id = Guid.NewGuid(), TenantId = tenantA, FirstName = "TenantA", LastName = "User", IsActive = true },
-                new StaffMember { Id = Guid.NewGuid(), TenantId = tenantB, FirstName = "TenantB", LastName = "User", IsActive = true }
+                new StaffMember
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantA,
+                    FirstName = "TenantA",
+                    LastName = "User",
+                    IsActive = true,
+                },
+                new StaffMember
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantB,
+                    FirstName = "TenantB",
+                    LastName = "User",
+                    IsActive = true,
+                }
             );
 
             await context.SaveChangesAsync();
@@ -193,10 +198,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
 
         await using var tenantAContext = CreateHrmsContext(tenantA);
 
-        var staffNames = await tenantAContext
-            .StaffMembers
-            .Select(s => s.FirstName)
-            .ToListAsync();
+        var staffNames = await tenantAContext.StaffMembers.Select(s => s.FirstName).ToListAsync();
 
         staffNames.Should().Equal("TenantA");
 
@@ -216,8 +218,18 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         await using (var context = CreateWorkManagementContext(tenantA))
         {
             context.WorkItems.AddRange(
-                new WorkItem { Id = Guid.NewGuid(), TenantId = tenantA, Title = "TenantA Task" },
-                new WorkItem { Id = Guid.NewGuid(), TenantId = tenantB, Title = "TenantB Task" }
+                new WorkItem
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantA,
+                    Title = "TenantA Task",
+                },
+                new WorkItem
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantB,
+                    Title = "TenantB Task",
+                }
             );
 
             await context.SaveChangesAsync();
@@ -225,10 +237,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
 
         await using var tenantAContext = CreateWorkManagementContext(tenantA);
 
-        var taskTitles = await tenantAContext
-            .WorkItems
-            .Select(w => w.Title)
-            .ToListAsync();
+        var taskTitles = await tenantAContext.WorkItems.Select(w => w.Title).ToListAsync();
 
         taskTitles.Should().Equal("TenantA Task");
 
@@ -248,16 +257,18 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
 
         await using (var context = CreateCustomFieldsContext(tenantA))
         {
-            context.CustomFields.Add(new CustomField
-            {
-                Id = fieldId,
-                TenantId = tenantA,
-                EntityTypeKey = "party.person",
-                Key = "shirt_size",
-                LabelEn = "Shirt Size",
-                ValueType = CustomFieldValueType.Text,
-                IsActive = true,
-            });
+            context.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = tenantA,
+                    EntityTypeKey = "party.person",
+                    Key = "shirt_size",
+                    LabelEn = "Shirt Size",
+                    ValueType = CustomFieldValueType.Text,
+                    IsActive = true,
+                }
+            );
             await context.SaveChangesAsync();
         }
 
@@ -289,8 +300,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         await using var tenantAContext = CreateCustomFieldsContext(tenantA);
 
         var visibleValues = await tenantAContext
-            .CustomFieldValues
-            .Select(v => v.ValueText)
+            .CustomFieldValues.Select(v => v.ValueText)
             .ToListAsync();
 
         visibleValues.Should().Equal("tenant-a-value");
@@ -328,9 +338,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         );
     }
 
-    private PostgreSqlEntitlementsDbContext CreateEntitlementsContext(
-        Guid? tenantId
-    )
+    private PostgreSqlEntitlementsDbContext CreateEntitlementsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
             .UseNpgsql(Factory.ConnectionString)
@@ -343,9 +351,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         );
     }
 
-    private PostgreSqlMarketplaceDbContext CreateMarketplaceContext(
-        Guid? tenantId
-    )
+    private PostgreSqlMarketplaceDbContext CreateMarketplaceContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlMarketplaceDbContext>()
             .UseNpgsql(Factory.ConnectionString)
@@ -358,9 +364,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         );
     }
 
-    private PostgreSqlPluginsDbContext CreatePluginsContext(
-        Guid? tenantId
-    )
+    private PostgreSqlPluginsDbContext CreatePluginsContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlPluginsDbContext>()
             .UseNpgsql(Factory.ConnectionString)
@@ -373,9 +377,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
         );
     }
 
-    private PostgreSqlComplianceDbContext CreateComplianceContext(
-        Guid? tenantId
-    )
+    private PostgreSqlComplianceDbContext CreateComplianceContext(Guid? tenantId)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlComplianceDbContext>()
             .UseNpgsql(Factory.ConnectionString)
@@ -409,9 +411,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
     /// authorization when it does not.
     /// </summary>
     private static FakeCurrentUser TenantFilterUser(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
-            .WithUsername("tenant-filter-test")
-            .ForTenant(tenantId);
+        FakeCurrentUser.Authenticated().WithUsername("tenant-filter-test").ForTenant(tenantId);
 
     private DatabaseOptions CreateDatabaseOptions()
     {

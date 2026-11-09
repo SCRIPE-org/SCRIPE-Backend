@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Domain.Entities;
@@ -64,7 +64,8 @@ public sealed class UpdateAdminFieldRestrictionTests
             Email = OriginalEmail,
         };
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(_admin);
-        _dataScopeService.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
         _handler = new UpdateAdminCommandHandler(

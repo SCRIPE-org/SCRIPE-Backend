@@ -1,6 +1,6 @@
-
 using System.Reflection;
 using API.Extensions;
+using AwesomeAssertions;
 using Compliance.Infrastructure;
 using Compliance.Infrastructure.BackgroundJobs;
 using Core.Application.Abstractions;
@@ -9,7 +9,6 @@ using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Services;
 using Entitlements.Infrastructure;
 using Entitlements.Infrastructure.BackgroundJobs;
-using AwesomeAssertions;
 using Hangfire;
 using Identity.Infrastructure;
 using Identity.Infrastructure.BackgroundJobs;
@@ -43,8 +42,8 @@ public sealed class BackgroundJobRefactorTests
         using var provider = services.BuildServiceProvider();
 
         using var scope = provider.CreateScope();
-        var jobIds = scope.ServiceProvider
-            .GetServices<IAutoRegisteredJob>()
+        var jobIds = scope
+            .ServiceProvider.GetServices<IAutoRegisteredJob>()
             .Select(job => job.JobId)
             .ToList();
 
@@ -64,9 +63,12 @@ public sealed class BackgroundJobRefactorTests
 
         if (provider == "Native")
         {
-            services.Should().Contain(d =>
-                d.ServiceType == typeof(IHostedService)
-                && d.ImplementationType == typeof(NativeRecurringJobService));
+            services
+                .Should()
+                .Contain(d =>
+                    d.ServiceType == typeof(IHostedService)
+                    && d.ImplementationType == typeof(NativeRecurringJobService)
+                );
         }
         else if (provider == "Hangfire")
         {
@@ -86,8 +88,8 @@ public sealed class BackgroundJobRefactorTests
         using var coreProvider = BuildCoreServices("Native").BuildServiceProvider();
         using var coreScope = coreProvider.CreateScope();
 
-        coreScope.ServiceProvider
-            .GetServices<IAutoRegisteredJob>()
+        coreScope
+            .ServiceProvider.GetServices<IAutoRegisteredJob>()
             .Select(job => job.GetType())
             .Should()
             .NotContain([
@@ -99,8 +101,8 @@ public sealed class BackgroundJobRefactorTests
         using var identityProvider = BuildIdentityServices("Native").BuildServiceProvider();
         using var identityScope = identityProvider.CreateScope();
 
-        identityScope.ServiceProvider
-            .GetServices<IAutoRegisteredJob>()
+        identityScope
+            .ServiceProvider.GetServices<IAutoRegisteredJob>()
             .Select(job => job.GetType())
             .Should()
             .Contain([
@@ -116,7 +118,8 @@ public sealed class BackgroundJobRefactorTests
         var configuration = BuildConfiguration(
             "Hangfire",
             databaseProvider: "Sqlite",
-            connectionString: "Data Source=test.db;");
+            connectionString: "Data Source=test.db;"
+        );
 
         var services = new ServiceCollection();
 
@@ -129,14 +132,18 @@ public sealed class BackgroundJobRefactorTests
 
     [Theory]
     [InlineData("SqlServer", "Server=localhost;Database=TestDb;Trusted_Connection=True;")]
-    [InlineData("PostgreSql", "Host=localhost;Database=TestDb;Username=postgres;Password=postgres;")]
+    [InlineData(
+        "PostgreSql",
+        "Host=localhost;Database=TestDb;Username=postgres;Password=postgres;"
+    )]
     [InlineData("Oracle", "Data Source=//localhost:1521/XEPDB1;User Id=SCRIPE;Password=scripe;")]
     public void HangfireSupportsAllConfiguredDatabaseProviders(string dbProvider, string connStr)
     {
         var configuration = BuildConfiguration(
             "Hangfire",
             databaseProvider: dbProvider,
-            connectionString: connStr);
+            connectionString: connStr
+        );
 
         var services = new ServiceCollection();
         services.AddBackgroundJobsConfiguration(configuration);
@@ -156,8 +163,7 @@ public sealed class BackgroundJobRefactorTests
 
         services
             .Single(d => d.ServiceType == typeof(IEmailQueue))
-            .ImplementationType
-            .Should()
+            .ImplementationType.Should()
             .Be<EmailQueue>();
     }
 
@@ -178,12 +184,12 @@ public sealed class BackgroundJobRefactorTests
 
         var method = typeof(BackgroundJobsConfiguration).GetMethod(
             "ResolveJobSettings",
-            BindingFlags.NonPublic | BindingFlags.Static);
+            BindingFlags.NonPublic | BindingFlags.Static
+        );
 
         method.Should().NotBeNull();
-        var resolved = ((bool Enabled, string CronExpression))method!.Invoke(
-            null,
-            [settings, new TestJob()])!;
+        var resolved = ((bool Enabled, string CronExpression))
+            method!.Invoke(null, [settings, new TestJob()])!;
 
         resolved.Enabled.Should().BeFalse();
         resolved.CronExpression.Should().Be("0 9 * * *");
@@ -192,12 +198,9 @@ public sealed class BackgroundJobRefactorTests
     [Fact]
     public void BackgroundJobsConfigurationDoesNotUsePerJobHangfireRegistration()
     {
-        var source = File.ReadAllText(FindRepoFile(
-            "src",
-            "Host",
-            "API",
-            "Extensions",
-            "BackgroundJobsConfiguration.cs"));
+        var source = File.ReadAllText(
+            FindRepoFile("src", "Host", "API", "Extensions", "BackgroundJobsConfiguration.cs")
+        );
 
         source.Should().Contain("RecurringJob.AddOrUpdate<TJob>");
         source.Should().NotContain("RegisterModuleJobs");
@@ -240,37 +243,39 @@ public sealed class BackgroundJobRefactorTests
     }
 
     private static IConfiguration GetConfiguration(IServiceCollection services) =>
-        services
-            .Single(d => d.ServiceType == typeof(IConfiguration))
-            .ImplementationInstance as IConfiguration
+        services.Single(d => d.ServiceType == typeof(IConfiguration)).ImplementationInstance
+            as IConfiguration
         ?? throw new InvalidOperationException("Test configuration was not registered.");
 
     private static IConfiguration BuildConfiguration(
         string backgroundJobsProvider,
         string databaseProvider = "SqlServer",
         string? connectionString = null,
-        bool legacyUseHangfire = false)
+        bool legacyUseHangfire = false
+    )
     {
         connectionString ??=
             "Server=(localdb)\\MSSQLLocalDB;Database=ScripeBackgroundJobTests;Trusted_Connection=True;TrustServerCertificate=True;";
 
         return new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["BackgroundJobs:Enabled"] = "true",
-                ["BackgroundJobs:Provider"] = backgroundJobsProvider,
-                ["BackgroundJobs:UseHangfire"] = legacyUseHangfire.ToString(),
-                ["Database:Mode"] = "Single",
-                ["Database:Provider"] = databaseProvider,
-                ["Database:ConnectionString"] = connectionString,
-                ["Cache:Mode"] = "Memory",
-                ["EventBus:Provider"] = "Memory",
-                ["DistributedLock:Provider"] = "Memory",
-                ["Jwt:Secret"] = "test-secret-key-minimum-32-characters",
-                ["Email:Mode"] = "Dev",
-                ["Stripe:Enabled"] = "true",
-                ["PaymentGateways:DefaultGateway"] = "Stripe",
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["BackgroundJobs:Enabled"] = "true",
+                    ["BackgroundJobs:Provider"] = backgroundJobsProvider,
+                    ["BackgroundJobs:UseHangfire"] = legacyUseHangfire.ToString(),
+                    ["Database:Mode"] = "Single",
+                    ["Database:Provider"] = databaseProvider,
+                    ["Database:ConnectionString"] = connectionString,
+                    ["Cache:Mode"] = "Memory",
+                    ["EventBus:Provider"] = "Memory",
+                    ["DistributedLock:Provider"] = "Memory",
+                    ["Jwt:Secret"] = "test-secret-key-minimum-32-characters",
+                    ["Email:Mode"] = "Dev",
+                    ["Stripe:Enabled"] = "true",
+                    ["PaymentGateways:DefaultGateway"] = "Stripe",
+                }
+            )
             .Build();
     }
 
@@ -287,9 +292,8 @@ public sealed class BackgroundJobRefactorTests
         return assemblies
             .SelectMany(a => a.GetTypes())
             .Where(t =>
-                typeof(IAutoRegisteredJob).IsAssignableFrom(t)
-                && t.IsClass
-                && !t.IsAbstract)
+                typeof(IAutoRegisteredJob).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract
+            )
             .Distinct()
             .OrderBy(t => t.FullName)
             .ToList();
@@ -315,6 +319,7 @@ public sealed class BackgroundJobRefactorTests
     {
         public string JobId => "test-job";
         public string CronExpression => "* * * * *";
+
         public Task ExecuteAsync(CancellationToken ct = default) => Task.CompletedTask;
     }
 

@@ -13,7 +13,14 @@ public class AdminRoleConfiguration : IEntityTypeConfiguration<AdminRole>
     {
         builder.HasKey(ar => ar.Id);
 
-        builder.HasIndex(ar => new { ar.AdminId, ar.RoleId, ar.TenantId }).IsUnique();
+        builder
+            .HasIndex(ar => new
+            {
+                ar.AdminId,
+                ar.RoleId,
+                ar.TenantId,
+            })
+            .IsUnique();
         builder.HasIndex(ar => ar.ExpiresAt);
         builder.HasIndex(ar => ar.AdminId);
         builder.HasIndex(ar => ar.RoleId);

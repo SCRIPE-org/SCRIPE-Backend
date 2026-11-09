@@ -1,11 +1,11 @@
 using System.Reflection;
 using API.Extensions;
 using API.Filters;
+using AwesomeAssertions;
 using Core.Application.Settings;
+using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
-using Core.Infrastructure;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
@@ -29,7 +29,9 @@ public sealed class RuntimeArchitectureTests
             .OrderBy(name => name)
             .ToList();
 
-        missing.Should().BeEmpty("every Host/API controller must declare its runtime controller label");
+        missing
+            .Should()
+            .BeEmpty("every Host/API controller must declare its runtime controller label");
     }
 
     /// <summary>
@@ -53,11 +55,19 @@ public sealed class RuntimeArchitectureTests
     [Trait("Category", "RuntimeArchitecture")]
     public void ApiControllers_UseShortFormBelongsToModuleAttribute()
     {
-        var controllersDir = Path.Combine(FindControllersDirectory(), "src", "Host", "API", "Controllers");
+        var controllersDir = Path.Combine(
+            FindControllersDirectory(),
+            "src",
+            "Host",
+            "API",
+            "Controllers"
+        );
         var fullyQualifiedAttribute = new System.Text.RegularExpressions.Regex(
-            @"\[\s*[\w.]+\.BelongsToModule\(");
+            @"\[\s*[\w.]+\.BelongsToModule\("
+        );
         var shortFormAttribute = new System.Text.RegularExpressions.Regex(
-            @"\[\s*BelongsToModule\(");
+            @"\[\s*BelongsToModule\("
+        );
 
         var offenders = Directory
             .GetFiles(controllersDir, "*Controller.cs", SearchOption.AllDirectories)
@@ -70,10 +80,13 @@ public sealed class RuntimeArchitectureTests
             .OrderBy(name => name)
             .ToList();
 
-        offenders.Should().BeEmpty(
-            "controllers must declare [BelongsToModule(\"X\")] in short form (with a " +
-            "`using Core.Infrastructure.Architecture;`) — a fully-qualified reference is runtime-safe " +
-            "but breaks text-based scanners such as reports/system-recovery/tools/generate-manifests.mjs");
+        offenders
+            .Should()
+            .BeEmpty(
+                "controllers must declare [BelongsToModule(\"X\")] in short form (with a "
+                    + "`using Core.Infrastructure.Architecture;`) — a fully-qualified reference is runtime-safe "
+                    + "but breaks text-based scanners such as reports/system-recovery/tools/generate-manifests.mjs"
+            );
     }
 
     [Theory]
@@ -82,15 +95,19 @@ public sealed class RuntimeArchitectureTests
     public void ModuleControllerFeatureProvider_FiltersControllersByServerRole(
         string? moduleName,
         string[] expectedLabels,
-        string[] forbiddenLabels)
+        string[] forbiddenLabels
+    )
     {
         using var _ = new EnvironmentVariableScope("MODULE_NAME", moduleName);
         var feature = CreateControllerFeature();
 
-        new ModuleControllerFeatureProvider(CreateRuntimeConfiguration()).PopulateFeature([], feature);
+        new ModuleControllerFeatureProvider(CreateRuntimeConfiguration()).PopulateFeature(
+            [],
+            feature
+        );
 
-        var labels = feature.Controllers
-            .Select(t => t.GetCustomAttribute<BelongsToModuleAttribute>()?.ModuleName)
+        var labels = feature
+            .Controllers.Select(t => t.GetCustomAttribute<BelongsToModuleAttribute>()?.ModuleName)
             .Where(label => !string.IsNullOrWhiteSpace(label))
             .Cast<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -102,7 +119,6 @@ public sealed class RuntimeArchitectureTests
         {
             labels.Should().NotContain(forbiddenLabels);
         }
-
     }
 
     [Theory]
@@ -115,14 +131,20 @@ public sealed class RuntimeArchitectureTests
     public void SignupControllers_AreVisibleOnlyOnSignupCapableRuntimeSurfaces(
         string? moduleName,
         bool expectSelfServiceSignup,
-        bool expectCheckoutSignup)
+        bool expectCheckoutSignup
+    )
     {
         using var _ = new EnvironmentVariableScope("MODULE_NAME", moduleName);
         var feature = CreateControllerFeature();
 
-        new ModuleControllerFeatureProvider(CreateRuntimeConfiguration()).PopulateFeature([], feature);
+        new ModuleControllerFeatureProvider(CreateRuntimeConfiguration()).PopulateFeature(
+            [],
+            feature
+        );
 
-        var names = feature.Controllers.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = feature
+            .Controllers.Select(t => t.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         names.Contains("SelfServiceSignupController").Should().Be(expectSelfServiceSignup);
         names.Contains("SignupCheckoutController").Should().Be(expectCheckoutSignup);
@@ -140,12 +162,19 @@ public sealed class RuntimeArchitectureTests
     public void DynamicModuleName_MapsServerRolesToServiceModules(
         string moduleName,
         bool expectsIdentityServices,
-        bool expectsEntitlementsServices)
+        bool expectsEntitlementsServices
+    )
     {
         var dynamicModuleName = new DynamicModuleName(moduleName, CreateRuntimeConfiguration());
 
-        dynamicModuleName.Equals("Identity", StringComparison.OrdinalIgnoreCase).Should().Be(expectsIdentityServices);
-        dynamicModuleName.Equals("Entitlements", StringComparison.OrdinalIgnoreCase).Should().Be(expectsEntitlementsServices);
+        dynamicModuleName
+            .Equals("Identity", StringComparison.OrdinalIgnoreCase)
+            .Should()
+            .Be(expectsIdentityServices);
+        dynamicModuleName
+            .Equals("Entitlements", StringComparison.OrdinalIgnoreCase)
+            .Should()
+            .Be(expectsEntitlementsServices);
     }
 
     [Theory]
@@ -158,14 +187,20 @@ public sealed class RuntimeArchitectureTests
         string moduleName,
         string architectureMode,
         bool includeServiceDiscovery,
-        bool expectedYarpRegistration)
+        bool expectedYarpRegistration
+    )
     {
         using var _ = new EnvironmentVariableScope("MODULE_NAME", moduleName);
         var services = new ServiceCollection();
 
-        services.AddGatewayConfiguration(CreateRuntimeConfiguration(architectureMode, includeServiceDiscovery));
+        services.AddGatewayConfiguration(
+            CreateRuntimeConfiguration(architectureMode, includeServiceDiscovery)
+        );
 
-        services.Any(d => d.ServiceType.FullName == "Yarp.ReverseProxy.Configuration.IProxyConfigProvider")
+        services
+            .Any(d =>
+                d.ServiceType.FullName == "Yarp.ReverseProxy.Configuration.IProxyConfigProvider"
+            )
             .Should()
             .Be(expectedYarpRegistration);
     }
@@ -182,7 +217,8 @@ public sealed class RuntimeArchitectureTests
     public void RequireSignupRuntimeAttribute_AllowsOnlyMonolithOrCompositeSignupRoles(
         string? moduleName,
         bool signupEnabled,
-        bool expectBlocked)
+        bool expectBlocked
+    )
     {
         using var _ = new EnvironmentVariableScope("MODULE_NAME", moduleName);
         var context = CreateSignupActionContext(signupEnabled);
@@ -192,7 +228,9 @@ public sealed class RuntimeArchitectureTests
         if (expectBlocked)
         {
             context.Result.Should().BeOfType<ObjectResult>();
-            ((ObjectResult)context.Result!).StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+            ((ObjectResult)context.Result!)
+                .StatusCode.Should()
+                .Be(StatusCodes.Status503ServiceUnavailable);
         }
         else
         {
@@ -204,9 +242,16 @@ public sealed class RuntimeArchitectureTests
     [Trait("Category", "RuntimeArchitecture")]
     public void RabbitMqEventBus_UsesMassTransitPublishEndpoint()
     {
-        var source = File.ReadAllText(Path.Combine(
-            FindBackendRoot(),
-            "src", "Core", "Core.Infrastructure", "Events", "RabbitMqEventBus.cs"));
+        var source = File.ReadAllText(
+            Path.Combine(
+                FindBackendRoot(),
+                "src",
+                "Core",
+                "Core.Infrastructure",
+                "Events",
+                "RabbitMqEventBus.cs"
+            )
+        );
 
         source.Should().Contain("IPublishEndpoint");
         source.Should().Contain("_publishEndpoint.Publish");
@@ -232,7 +277,11 @@ public sealed class RuntimeArchitectureTests
                 .AddJsonFile(Path.Combine(apiRoot, fileName))
                 .Build();
 
-            config.GetSection("FeatureFlags").Exists().Should().BeFalse($"{fileName} must not use appsettings feature flags");
+            config
+                .GetSection("FeatureFlags")
+                .Exists()
+                .Should()
+                .BeFalse($"{fileName} must not use appsettings feature flags");
         }
 
         var envExample = File.ReadAllText(Path.Combine(apiRoot, ".env.example"));
@@ -246,43 +295,127 @@ public sealed class RuntimeArchitectureTests
         var backendRoot = FindBackendRoot();
         var requiredBoundaryFiles = new[]
         {
-            Path.Combine(backendRoot, "src", "Modules", "Entitlements", "Entitlements.Domain", "Entities", "Invoice.cs"),
-            Path.Combine(backendRoot, "src", "Modules", "Entitlements", "Entitlements.Domain", "Entities", "TenantPlan.cs"),
-            Path.Combine(backendRoot, "src", "Modules", "Entitlements", "Entitlements.Domain", "Entities", "UserSubscription.cs"),
+            Path.Combine(
+                backendRoot,
+                "src",
+                "Modules",
+                "Entitlements",
+                "Entitlements.Domain",
+                "Entities",
+                "Invoice.cs"
+            ),
+            Path.Combine(
+                backendRoot,
+                "src",
+                "Modules",
+                "Entitlements",
+                "Entitlements.Domain",
+                "Entities",
+                "TenantPlan.cs"
+            ),
+            Path.Combine(
+                backendRoot,
+                "src",
+                "Modules",
+                "Entitlements",
+                "Entitlements.Domain",
+                "Entities",
+                "UserSubscription.cs"
+            ),
         };
 
         foreach (var file in requiredBoundaryFiles)
         {
-            File.ReadAllText(file).Should()
-                .Match(s => s.Contains("Boundary note") ||
-                            s.Contains("This is not a tenant-customer business invoice"), file);
+            File.ReadAllText(file)
+                .Should()
+                .Match(
+                    s =>
+                        s.Contains("Boundary note")
+                        || s.Contains("This is not a tenant-customer business invoice"),
+                    file
+                );
         }
     }
 
-    public static TheoryData<string?, string[], string[]> ControllerExposureCases => new()
-    {
+    public static TheoryData<string?, string[], string[]> ControllerExposureCases =>
+        new()
         {
-            null,
-            ["Analytics", "Auth", "CatalogPricing", "Communication", "Compliance", "CRM", "CustomFields", "Customization", "Entitlements", "Finance", "Hrms", "Identity", "Integrations", "Marketplace", "Media", "OrganizationCore", "PartyKernel", "Plugins", "System", "Venue", "WorkManagement"],
-            []
-        },
-        {
-            "Identity",
-            ["Auth", "Communication", "Customization", "Identity", "Media", "System"],
-            ["Compliance", "Entitlements", "Integrations", "Marketplace", "Plugins"]
-        },
-        {
-            "Auth",
-            ["Auth", "Communication", "Customization", "Media", "System"],
-            ["Compliance", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins"]
-        },
-        { "Entitlements", ["Entitlements"], ["Auth", "Compliance", "Identity", "Integrations", "Marketplace", "Plugins"] },
-        { "Compliance", ["Compliance"], ["Auth", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins"] },
-        { "Plugins", ["Plugins"], ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Marketplace"] },
-        { "Marketplace", ["Marketplace"], ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Plugins"] },
-        { "Integrations", ["Integrations"], ["Auth", "Compliance", "Entitlements", "Identity", "Marketplace", "Plugins"] },
-        { "Gateway", [], ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins"] },
-    };
+            {
+                null,
+                [
+                    "Analytics",
+                    "Auth",
+                    "CatalogPricing",
+                    "Communication",
+                    "Compliance",
+                    "CRM",
+                    "CustomFields",
+                    "Customization",
+                    "Entitlements",
+                    "Finance",
+                    "Hrms",
+                    "Identity",
+                    "Integrations",
+                    "Marketplace",
+                    "Media",
+                    "OrganizationCore",
+                    "PartyKernel",
+                    "Plugins",
+                    "System",
+                    "Venue",
+                    "WorkManagement",
+                ],
+                []
+            },
+            {
+                "Identity",
+                ["Auth", "Communication", "Customization", "Identity", "Media", "System"],
+                ["Compliance", "Entitlements", "Integrations", "Marketplace", "Plugins"]
+            },
+            {
+                "Auth",
+                ["Auth", "Communication", "Customization", "Media", "System"],
+                ["Compliance", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins"]
+            },
+            {
+                "Entitlements",
+                ["Entitlements"],
+                ["Auth", "Compliance", "Identity", "Integrations", "Marketplace", "Plugins"]
+            },
+            {
+                "Compliance",
+                ["Compliance"],
+                ["Auth", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins"]
+            },
+            {
+                "Plugins",
+                ["Plugins"],
+                ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Marketplace"]
+            },
+            {
+                "Marketplace",
+                ["Marketplace"],
+                ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Plugins"]
+            },
+            {
+                "Integrations",
+                ["Integrations"],
+                ["Auth", "Compliance", "Entitlements", "Identity", "Marketplace", "Plugins"]
+            },
+            {
+                "Gateway",
+                [],
+                [
+                    "Auth",
+                    "Compliance",
+                    "Entitlements",
+                    "Identity",
+                    "Integrations",
+                    "Marketplace",
+                    "Plugins",
+                ]
+            },
+        };
 
     private static ControllerFeature CreateControllerFeature()
     {
@@ -295,16 +428,18 @@ public sealed class RuntimeArchitectureTests
         return feature;
     }
 
-    private static IReadOnlyList<Type> GetApiControllerTypes() => typeof(Program).Assembly
-        .GetTypes()
-        .Where(t => typeof(ControllerBase).IsAssignableFrom(t))
-        .Where(t => t.GetCustomAttribute<ApiControllerAttribute>(inherit: false) is not null)
-        .OrderBy(t => t.Name)
-        .ToList();
+    private static IReadOnlyList<Type> GetApiControllerTypes() =>
+        typeof(Program)
+            .Assembly.GetTypes()
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t))
+            .Where(t => t.GetCustomAttribute<ApiControllerAttribute>(inherit: false) is not null)
+            .OrderBy(t => t.Name)
+            .ToList();
 
     private static IConfiguration CreateRuntimeConfiguration(
         string architectureMode = "Microservice",
-        bool includeServiceDiscovery = true)
+        bool includeServiceDiscovery = true
+    )
     {
         var values = new Dictionary<string, string?>
         {
@@ -354,19 +489,21 @@ public sealed class RuntimeArchitectureTests
 
         var httpContext = new DefaultHttpContext
         {
-            RequestServices = services.BuildServiceProvider()
+            RequestServices = services.BuildServiceProvider(),
         };
 
         var actionContext = new ActionContext(
             httpContext,
             new RouteData(),
-            new ControllerActionDescriptor());
+            new ControllerActionDescriptor()
+        );
 
         return new ActionExecutingContext(
             actionContext,
             [],
             new Dictionary<string, object?>(),
-            controller: new object());
+            controller: new object()
+        );
     }
 
     [Fact]
@@ -374,22 +511,25 @@ public sealed class RuntimeArchitectureTests
     public async Task DeploymentModeValidator_GatewayWithoutServiceDiscovery_Throws()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Architecture:Mode"] = "Gateway",
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Architecture:Mode"] = "Gateway" }
+            )
             .Build();
 
-        var archOptions = Microsoft.Extensions.Options.Options.Create(new ArchitectureOptions { Mode = "Gateway" });
+        var archOptions = Microsoft.Extensions.Options.Options.Create(
+            new ArchitectureOptions { Mode = "Gateway" }
+        );
         using var _ = new EnvironmentVariableScope("MODULE_NAME", "Gateway");
 
         var validator = new DeploymentModeValidator(
             configuration,
             archOptions,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<DeploymentModeValidator>.Instance);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DeploymentModeValidator>.Instance
+        );
 
         var act = () => validator.StartAsync(CancellationToken.None);
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should()
+            .ThrowAsync<InvalidOperationException>()
             .WithMessage("*Gateway mode requires 'ServiceDiscovery:Services'*");
     }
 
@@ -408,8 +548,10 @@ public sealed class RuntimeArchitectureTests
 
         var settings = new BackgroundJobsSettings { Enabled = true };
 
-        var method = typeof(BackgroundJobsConfiguration)
-            .GetMethod("DiscoverJobs", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var method = typeof(BackgroundJobsConfiguration).GetMethod(
+            "DiscoverJobs",
+            BindingFlags.NonPublic | BindingFlags.Static
+        )!;
 
         var sp = services.BuildServiceProvider();
         var result = (System.Collections.IList)method.Invoke(null, [sp, settings])!;
@@ -432,8 +574,10 @@ public sealed class RuntimeArchitectureTests
 
         var settings = new BackgroundJobsSettings { Enabled = true };
 
-        var method = typeof(BackgroundJobsConfiguration)
-            .GetMethod("DiscoverJobs", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var method = typeof(BackgroundJobsConfiguration).GetMethod(
+            "DiscoverJobs",
+            BindingFlags.NonPublic | BindingFlags.Static
+        )!;
 
         var sp = services.BuildServiceProvider();
         var result = (System.Collections.IList)method.Invoke(null, [sp, settings])!;
@@ -449,16 +593,19 @@ public sealed class RuntimeArchitectureTests
     {
         var services = new ServiceCollection();
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Jwt:Secret"] = "super-secret-key-that-is-at-least-32-chars-long"
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Jwt:Secret"] = "super-secret-key-that-is-at-least-32-chars-long",
+                }
+            )
             .Build();
 
         services.AddJwtAuthentication(config);
         var sp = services.BuildServiceProvider();
 
-        var authService = sp.GetService<Microsoft.AspNetCore.Authentication.IAuthenticationService>();
+        var authService =
+            sp.GetService<Microsoft.AspNetCore.Authentication.IAuthenticationService>();
         authService.Should().NotBeNull("JWT Authentication should be registered at Core level");
     }
 
@@ -467,6 +614,7 @@ public sealed class RuntimeArchitectureTests
     {
         public string JobId => "mock-identity";
         public string CronExpression => "* * * * *";
+
         public Task ExecuteAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
@@ -474,6 +622,7 @@ public sealed class RuntimeArchitectureTests
     {
         public string JobId => "mock-outbox";
         public string CronExpression => "* * * * *";
+
         public Task ExecuteAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
@@ -482,7 +631,13 @@ public sealed class RuntimeArchitectureTests
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var appsettings = Path.Combine(directory.FullName, "src", "Host", "API", "appsettings.json");
+            var appsettings = Path.Combine(
+                directory.FullName,
+                "src",
+                "Host",
+                "API",
+                "appsettings.json"
+            );
             if (File.Exists(appsettings))
             {
                 return directory.FullName;
@@ -491,7 +646,9 @@ public sealed class RuntimeArchitectureTests
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException("Could not locate SCRIPE-Backend root from test output directory.");
+        throw new DirectoryNotFoundException(
+            "Could not locate SCRIPE-Backend root from test output directory."
+        );
     }
 
     /// <summary>
@@ -515,7 +672,9 @@ public sealed class RuntimeArchitectureTests
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException("Could not locate SCRIPE-Backend root from test output directory.");
+        throw new DirectoryNotFoundException(
+            "Could not locate SCRIPE-Backend root from test output directory."
+        );
     }
 
     private sealed class EnvironmentVariableScope : IDisposable

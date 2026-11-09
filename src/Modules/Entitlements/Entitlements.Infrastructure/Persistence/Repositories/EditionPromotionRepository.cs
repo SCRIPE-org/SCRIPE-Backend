@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Domain.Specifications;
@@ -47,8 +46,8 @@ public class EditionPromotionRepository : IEditionPromotionRepository
         CancellationToken ct = default
     )
     {
-        return await _context.EditionPromotions
-            .Where(new PromotionByCodeSpec(editionId, promoCode))
+        return await _context
+            .EditionPromotions.Where(new PromotionByCodeSpec(editionId, promoCode))
             .FirstOrDefaultAsync(ct);
     }
 

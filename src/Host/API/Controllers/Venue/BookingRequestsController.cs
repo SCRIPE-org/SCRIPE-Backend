@@ -1,15 +1,15 @@
 ﻿using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -41,10 +41,11 @@ public class BookingRequestsController : ControllerBase
     [PermissionRequired("booking-requests.view")]
     [ProducesResponseType(typeof(PagedResult<BookingRequestListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBookingRequests(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? reservationId = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? reservationId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -52,9 +53,7 @@ public class BookingRequestsController : ControllerBase
         var query = new GetBookingRequestsQuery(page, pageSize, reservationId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -69,9 +68,7 @@ public class BookingRequestsController : ControllerBase
         var query = new GetBookingRequestByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -86,8 +83,9 @@ public class BookingRequestsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> RequestBooking(
-          [FromBody] RequestBookingRequest request,
-          CancellationToken ct = default)
+        [FromBody] RequestBookingRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new RequestBookingCommand(request.ReservationId);
 

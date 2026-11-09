@@ -1,9 +1,9 @@
-using Core.Application.Abstractions;
-using Core.Application.DTOs;
 using AstraFlow.Mediator;
-using Core.Domain.Enums;
+using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.DTOs;
 using Core.Application.Idempotency;
+using Core.Domain.Enums;
 
 namespace Core.Application.Features.Notification.Commands;
 
@@ -29,7 +29,9 @@ public sealed record SendNotificationCommand(
 /// <summary>
 /// Mark a single notification as read.
 /// </summary>
-public sealed record MarkAsReadCommand(string NotificationId, Guid UserId) : ICommand, IIdempotentCommand
+public sealed record MarkAsReadCommand(string NotificationId, Guid UserId)
+    : ICommand,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -45,7 +47,9 @@ public sealed record MarkAllAsReadCommand(Guid UserId) : ICommand, IIdempotentCo
 /// <summary>
 /// Delete a notification for a user.
 /// </summary>
-public sealed record DeleteNotificationCommand(string NotificationId, Guid UserId) : ICommand, IIdempotentCommand
+public sealed record DeleteNotificationCommand(string NotificationId, Guid UserId)
+    : ICommand,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -54,7 +58,8 @@ public sealed record DeleteNotificationCommand(string NotificationId, Guid UserI
 /// Update notification preferences for a user.
 /// </summary>
 public sealed record UpdatePreferencesCommand(Guid UserId, List<PreferenceItem> Preferences)
-    : ICommand, IIdempotentCommand
+    : ICommand,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

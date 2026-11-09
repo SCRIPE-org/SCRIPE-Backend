@@ -17,7 +17,9 @@ public sealed class TenantsControllerAuthorizationTests
     private readonly ISender _mediator = Substitute.For<ISender>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ILogger<TenantsController> _logger = Substitute.For<ILogger<TenantsController>>();
+    private readonly ILogger<TenantsController> _logger = Substitute.For<
+        ILogger<TenantsController>
+    >();
 
     private readonly Guid _myTenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private readonly Guid _otherTenantId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -51,10 +53,12 @@ public sealed class TenantsControllerAuthorizationTests
             EditionEndDate: null
         );
 
-        _mediator.Send(Arg.Any<GetTenantByIdQuery>())
+        _mediator
+            .Send(Arg.Any<GetTenantByIdQuery>())
             .Returns(Result<TenantResponse>.Success(sampleResponse));
 
-        _mediator.Send(Arg.Any<GetTenantStatsQuery>())
+        _mediator
+            .Send(Arg.Any<GetTenantStatsQuery>())
             .Returns(Result<TenantStatsResponse>.Success(new TenantStatsResponse()));
     }
 

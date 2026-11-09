@@ -1,7 +1,7 @@
 using System.Security.Claims;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Authorization;
 using NSubstitute;
 using Xunit;
@@ -10,7 +10,8 @@ namespace Core.Application.Tests;
 
 public class PermissionAuthorizationHandlerTests
 {
-    private readonly IAdminPermissionCache _permissionCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IAdminPermissionCache _permissionCache =
+        Substitute.For<IAdminPermissionCache>();
     private readonly PermissionAuthorizationHandler _sut;
 
     public PermissionAuthorizationHandlerTests()
@@ -21,13 +22,17 @@ public class PermissionAuthorizationHandlerTests
         _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string>());
     }
 
-    private static AuthorizationHandlerContext BuildContext(string permission, Guid adminId, Guid tenantId)
+    private static AuthorizationHandlerContext BuildContext(
+        string permission,
+        Guid adminId,
+        Guid tenantId
+    )
     {
         var claims = new[]
         {
             new Claim("admin", "true"),
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-            new Claim("tenantId", tenantId.ToString())
+            new Claim("tenantId", tenantId.ToString()),
         };
         var identity = new ClaimsIdentity(claims, "TestAuth");
         var principal = new ClaimsPrincipal(identity);
@@ -37,7 +42,10 @@ public class PermissionAuthorizationHandlerTests
 
     /// <summary>Platform-scoped caller: no "tenantId" claim at all (matches how a real
     /// TenantId==null admin's token is issued — see AdminSecurityService.ExtractTokenData).</summary>
-    private static AuthorizationHandlerContext BuildPlatformScopedContext(string permission, Guid adminId)
+    private static AuthorizationHandlerContext BuildPlatformScopedContext(
+        string permission,
+        Guid adminId
+    )
     {
         var claims = new[]
         {
@@ -63,7 +71,8 @@ public class PermissionAuthorizationHandlerTests
     [InlineData("billing.manage")]
     [InlineData("subscriptions.assign")]
     public async Task HandleRequirementAsync_WhenPermissionNotInCache_ShouldNotSucceed_EvenForBillingOrSubscriptionPermissions(
-        string permission)
+        string permission
+    )
     {
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
@@ -94,7 +103,9 @@ public class PermissionAuthorizationHandlerTests
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
         var context = BuildContext("admins.create", adminId, tenantId);
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string> { "admins.create" });
+        _permissionCache
+            .GetPermissionsAsync(adminId)
+            .Returns(new HashSet<string> { "admins.create" });
 
         await _sut.HandleAsync(context);
 
@@ -105,7 +116,11 @@ public class PermissionAuthorizationHandlerTests
     public async Task HandleRequirementAsync_WhenNotAuthenticated_ShouldNotSucceed()
     {
         var requirement = new PermissionRequiredAttribute("admins.create");
-        var context = new AuthorizationHandlerContext(new[] { requirement }, new ClaimsPrincipal(), null);
+        var context = new AuthorizationHandlerContext(
+            new[] { requirement },
+            new ClaimsPrincipal(),
+            null
+        );
 
         await _sut.HandleAsync(context);
 
@@ -145,8 +160,12 @@ public class PermissionAuthorizationHandlerTests
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
         var context = BuildContext("billing.manage", adminId, tenantId);
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string> { "billing.manage" });
-        _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string> { "billing.manage" });
+        _permissionCache
+            .GetPermissionsAsync(adminId)
+            .Returns(new HashSet<string> { "billing.manage" });
+        _permissionCache
+            .GetPlatformOnlyPermissionCodesAsync()
+            .Returns(new HashSet<string> { "billing.manage" });
 
         await _sut.HandleAsync(context);
 
@@ -163,8 +182,12 @@ public class PermissionAuthorizationHandlerTests
     {
         var adminId = Guid.NewGuid();
         var context = BuildPlatformScopedContext("billing.manage", adminId);
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string> { "billing.manage" });
-        _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string> { "billing.manage" });
+        _permissionCache
+            .GetPermissionsAsync(adminId)
+            .Returns(new HashSet<string> { "billing.manage" });
+        _permissionCache
+            .GetPlatformOnlyPermissionCodesAsync()
+            .Returns(new HashSet<string> { "billing.manage" });
 
         await _sut.HandleAsync(context);
 

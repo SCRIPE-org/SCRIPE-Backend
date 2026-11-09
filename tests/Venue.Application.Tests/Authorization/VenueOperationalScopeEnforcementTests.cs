@@ -45,14 +45,17 @@ public sealed class VenueOperationalScopeEnforcementTests
     private readonly Guid _profileBId = Guid.NewGuid();
     private readonly Guid _profileCId = Guid.NewGuid();
 
-    private readonly ISchedulableResourceRepository _repo = Substitute.For<ISchedulableResourceRepository>();
+    private readonly ISchedulableResourceRepository _repo =
+        Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IFacilityResourceProfileReader _profileReader = Substitute.For<IFacilityResourceProfileReader>();
-    private readonly IOperationalScopeAccessResolver _scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly IFacilityResourceProfileReader _profileReader =
+        Substitute.For<IFacilityResourceProfileReader>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
 
     private readonly VenueOperationalScopeGuard _guard;
     private readonly GetSchedulableResourceByIdQueryHandler _readHandler;
@@ -86,7 +89,7 @@ public sealed class VenueOperationalScopeEnforcementTests
             TenantId = _tenantId,
             Name = "Resource A",
             FacilityResourceProfileId = _profileAId,
-            IsDeleted = false
+            IsDeleted = false,
         };
         _resB = new SchedulableResource
         {
@@ -94,7 +97,7 @@ public sealed class VenueOperationalScopeEnforcementTests
             TenantId = _tenantId,
             Name = "Resource B",
             FacilityResourceProfileId = _profileBId,
-            IsDeleted = false
+            IsDeleted = false,
         };
         _resC = new SchedulableResource
         {
@@ -102,7 +105,7 @@ public sealed class VenueOperationalScopeEnforcementTests
             TenantId = _tenantId,
             Name = "Resource C (Unauthorized)",
             FacilityResourceProfileId = _profileCId,
-            IsDeleted = false
+            IsDeleted = false,
         };
 
         _repo.GetByIdAsync(_resAId, Arg.Any<CancellationToken>()).Returns(_resA);
@@ -110,35 +113,109 @@ public sealed class VenueOperationalScopeEnforcementTests
         _repo.GetByIdAsync(_resCId, Arg.Any<CancellationToken>()).Returns(_resC);
 
         // Facility profile reader returns Site1/Facility1 for A and B; Site2/Facility2 for C
-        _profileReader.GetByIdAsync(_tenantId, _profileAId, Arg.Any<CancellationToken>())
-            .Returns(Result<FacilityResourceProfileSummary>.Success(
-                new FacilityResourceProfileSummary(_profileAId, _tenantId, "Profile A", true, true, 1, _facility1Id, _site1Id)));
+        _profileReader
+            .GetByIdAsync(_tenantId, _profileAId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result<FacilityResourceProfileSummary>.Success(
+                    new FacilityResourceProfileSummary(
+                        _profileAId,
+                        _tenantId,
+                        "Profile A",
+                        true,
+                        true,
+                        1,
+                        _facility1Id,
+                        _site1Id
+                    )
+                )
+            );
 
-        _profileReader.GetByIdAsync(_tenantId, _profileBId, Arg.Any<CancellationToken>())
-            .Returns(Result<FacilityResourceProfileSummary>.Success(
-                new FacilityResourceProfileSummary(_profileBId, _tenantId, "Profile B", true, true, 1, _facility1Id, _site1Id)));
+        _profileReader
+            .GetByIdAsync(_tenantId, _profileBId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result<FacilityResourceProfileSummary>.Success(
+                    new FacilityResourceProfileSummary(
+                        _profileBId,
+                        _tenantId,
+                        "Profile B",
+                        true,
+                        true,
+                        1,
+                        _facility1Id,
+                        _site1Id
+                    )
+                )
+            );
 
-        _profileReader.GetByIdAsync(_tenantId, _profileCId, Arg.Any<CancellationToken>())
-            .Returns(Result<FacilityResourceProfileSummary>.Success(
-                new FacilityResourceProfileSummary(_profileCId, _tenantId, "Profile C", true, true, 1, _facility2Id, _site2Id)));
+        _profileReader
+            .GetByIdAsync(_tenantId, _profileCId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result<FacilityResourceProfileSummary>.Success(
+                    new FacilityResourceProfileSummary(
+                        _profileCId,
+                        _tenantId,
+                        "Profile C",
+                        true,
+                        true,
+                        1,
+                        _facility2Id,
+                        _site2Id
+                    )
+                )
+            );
 
         // Scope Resolver: Grant allows Site1/Facility1 (covering A & B), denies Site2/Facility2 (C)
-        _scopeResolver.CanAccessAsync(
-            _tenantId,
-            Arg.Is<OperationalScopeTarget>(t => t.SiteId == _site1Id && t.FacilityId == _facility1Id),
-            Arg.Any<CancellationToken>()).Returns(true);
+        _scopeResolver
+            .CanAccessAsync(
+                _tenantId,
+                Arg.Is<OperationalScopeTarget>(t =>
+                    t.SiteId == _site1Id && t.FacilityId == _facility1Id
+                ),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
-        _scopeResolver.CanAccessAsync(
-            _tenantId,
-            Arg.Is<OperationalScopeTarget>(t => t.SiteId == _site2Id && t.FacilityId == _facility2Id),
-            Arg.Any<CancellationToken>()).Returns(false);
+        _scopeResolver
+            .CanAccessAsync(
+                _tenantId,
+                Arg.Is<OperationalScopeTarget>(t =>
+                    t.SiteId == _site2Id && t.FacilityId == _facility2Id
+                ),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
 
         _guard = new VenueOperationalScopeGuard(_currentUser, _profileReader, _scopeResolver, _l);
 
-        _readHandler = new GetSchedulableResourceByIdQueryHandler(_repo, _idEncryption, _mapper, _l, _guard);
-        _updateHandler = new UpdateSchedulableResourceCommandHandler(_repo, _idEncryption, _unitOfWork, _l, _guard);
-        _deleteHandler = new DeleteSchedulableResourceCommandHandler(_repo, _idEncryption, _unitOfWork, _l, _guard);
-        _listHandler = new GetSchedulableResourcesQueryHandler(_repo, _idEncryption, _mapper, _l, _scopeResolver, _currentUser);
+        _readHandler = new GetSchedulableResourceByIdQueryHandler(
+            _repo,
+            _idEncryption,
+            _mapper,
+            _l,
+            _guard
+        );
+        _updateHandler = new UpdateSchedulableResourceCommandHandler(
+            _repo,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _guard
+        );
+        _deleteHandler = new DeleteSchedulableResourceCommandHandler(
+            _repo,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _guard
+        );
+        _listHandler = new GetSchedulableResourcesQueryHandler(
+            _repo,
+            _idEncryption,
+            _mapper,
+            _l,
+            _scopeResolver,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -149,16 +226,33 @@ public sealed class VenueOperationalScopeEnforcementTests
         [
             (_site1Id, _facility1Id, _resAId),
             (_site1Id, _facility1Id, _resBId),
-            (_site2Id, _facility2Id, _resCId)
+            (_site2Id, _facility2Id, _resCId),
         ];
         _repo.GetAllTargetsAsync(_tenantId, Arg.Any<CancellationToken>()).Returns(allTargets);
 
         // Scope Resolver resolves accessible IDs from candidate scope targets
-        _scopeResolver.GetAccessibleResourceIdsAsync(_tenantId, Arg.Any<IReadOnlyCollection<OperationalScopeTarget>>(), Arg.Any<CancellationToken>())
+        _scopeResolver
+            .GetAccessibleResourceIdsAsync(
+                _tenantId,
+                Arg.Any<IReadOnlyCollection<OperationalScopeTarget>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((IReadOnlyCollection<Guid>)[_resAId, _resBId]);
 
-        _repo.GetPagedAsync(1, 100, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Is<IReadOnlyCollection<Guid>?>(ids =>
-                ids != null && ids.Contains(_resAId) && ids.Contains(_resBId) && !ids.Contains(_resCId)), Arg.Any<CancellationToken>())
+        _repo
+            .GetPagedAsync(
+                1,
+                100,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Is<IReadOnlyCollection<Guid>?>(ids =>
+                    ids != null
+                    && ids.Contains(_resAId)
+                    && ids.Contains(_resBId)
+                    && !ids.Contains(_resCId)
+                ),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<SchedulableResource>)[_resA, _resB], 2));
 
         var query = new GetSchedulableResourcesQuery(1, 100);
@@ -166,33 +260,90 @@ public sealed class VenueOperationalScopeEnforcementTests
         var result = await _listHandler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _repo.Received(1).GetPagedAsync(
-            1, 100, null,
-            Arg.Any<IReadOnlyCollection<Guid>?>(),
-            Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids != null && ids.Contains(_resAId) && ids.Contains(_resBId) && !ids.Contains(_resCId)),
-            Arg.Any<CancellationToken>());
+        await _repo
+            .Received(1)
+            .GetPagedAsync(
+                1,
+                100,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Is<IReadOnlyCollection<Guid>?>(ids =>
+                    ids != null
+                    && ids.Contains(_resAId)
+                    && ids.Contains(_resBId)
+                    && !ids.Contains(_resCId)
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task DirectRead_AllowsAuthorizedResourcesAAndB_DeniesUnauthorizedResourceCWithIndistinguishableNotFound()
     {
-        _mapper.Map<SchedulableResourceResponse>(_resA).Returns(new SchedulableResourceResponse(
-            EncResA, "prof-a", "Resource A", null, null, false, "Court", 1, null, PublicationStatus.Draft, null, null, "ready", DateTime.UtcNow, null));
-        _mapper.Map<SchedulableResourceResponse>(_resB).Returns(new SchedulableResourceResponse(
-            EncResB, "prof-b", "Resource B", null, null, false, "Court", 1, null, PublicationStatus.Draft, null, null, "ready", DateTime.UtcNow, null));
+        _mapper
+            .Map<SchedulableResourceResponse>(_resA)
+            .Returns(
+                new SchedulableResourceResponse(
+                    EncResA,
+                    "prof-a",
+                    "Resource A",
+                    null,
+                    null,
+                    false,
+                    "Court",
+                    1,
+                    null,
+                    PublicationStatus.Draft,
+                    null,
+                    null,
+                    "ready",
+                    DateTime.UtcNow,
+                    null
+                )
+            );
+        _mapper
+            .Map<SchedulableResourceResponse>(_resB)
+            .Returns(
+                new SchedulableResourceResponse(
+                    EncResB,
+                    "prof-b",
+                    "Resource B",
+                    null,
+                    null,
+                    false,
+                    "Court",
+                    1,
+                    null,
+                    PublicationStatus.Draft,
+                    null,
+                    null,
+                    "ready",
+                    DateTime.UtcNow,
+                    null
+                )
+            );
 
         // Read Resource A (Authorized) -> Success
-        var resultA = await _readHandler.Handle(new GetSchedulableResourceByIdQuery(EncResA), CancellationToken.None);
+        var resultA = await _readHandler.Handle(
+            new GetSchedulableResourceByIdQuery(EncResA),
+            CancellationToken.None
+        );
         resultA.IsSuccess.Should().BeTrue();
         resultA.Value.Name.Should().Be("Resource A");
 
         // Read Resource B (Authorized) -> Success
-        var resultB = await _readHandler.Handle(new GetSchedulableResourceByIdQuery(EncResB), CancellationToken.None);
+        var resultB = await _readHandler.Handle(
+            new GetSchedulableResourceByIdQuery(EncResB),
+            CancellationToken.None
+        );
         resultB.IsSuccess.Should().BeTrue();
         resultB.Value.Name.Should().Be("Resource B");
 
         // Read Resource C (Unauthorized) -> Fails with NotFound (no metadata leakage)
-        var resultC = await _readHandler.Handle(new GetSchedulableResourceByIdQuery(EncResC), CancellationToken.None);
+        var resultC = await _readHandler.Handle(
+            new GetSchedulableResourceByIdQuery(EncResC),
+            CancellationToken.None
+        );
         resultC.IsSuccess.Should().BeFalse();
         resultC.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
@@ -201,7 +352,16 @@ public sealed class VenueOperationalScopeEnforcementTests
     public async Task DirectWrite_AllowsAuthorizedResourceA_DeniesUnauthorizedResourceCWithoutMutation()
     {
         var updateA = new UpdateSchedulableResourceCommand(
-            EncResA, "Updated A", "Desc", null, false, "Court", 1, ResourceAllocationMode.SingleUnit, 1);
+            EncResA,
+            "Updated A",
+            "Desc",
+            null,
+            false,
+            "Court",
+            1,
+            ResourceAllocationMode.SingleUnit,
+            1
+        );
 
         var resultA = await _updateHandler.Handle(updateA, CancellationToken.None);
         resultA.IsSuccess.Should().BeTrue();
@@ -211,7 +371,16 @@ public sealed class VenueOperationalScopeEnforcementTests
 
         // Direct write on Resource C (Unauthorized) -> Fails with NotFound
         var updateC = new UpdateSchedulableResourceCommand(
-            EncResC, "Updated C (Attacked)", "Desc", null, false, "Court", 1, ResourceAllocationMode.SingleUnit, 1);
+            EncResC,
+            "Updated C (Attacked)",
+            "Desc",
+            null,
+            false,
+            "Court",
+            1,
+            ResourceAllocationMode.SingleUnit,
+            1
+        );
 
         var resultC = await _updateHandler.Handle(updateC, CancellationToken.None);
         resultC.IsSuccess.Should().BeFalse();
@@ -239,13 +408,27 @@ public sealed class VenueOperationalScopeEnforcementTests
     [Fact]
     public async Task IdTampering_FailsImmediatelyWithInvalidId_BeforeRepositoryOrScopeResolution()
     {
-        var readTampered = await _readHandler.Handle(new GetSchedulableResourceByIdQuery(TamperedEncId), CancellationToken.None);
+        var readTampered = await _readHandler.Handle(
+            new GetSchedulableResourceByIdQuery(TamperedEncId),
+            CancellationToken.None
+        );
         readTampered.IsSuccess.Should().BeFalse();
         readTampered.Error.Code.Should().Be(ErrorCodes.InvalidId);
 
         var updateTampered = await _updateHandler.Handle(
-            new UpdateSchedulableResourceCommand(TamperedEncId, "Hacked", null, null, false, "Court", 1, ResourceAllocationMode.SingleUnit, 1),
-            CancellationToken.None);
+            new UpdateSchedulableResourceCommand(
+                TamperedEncId,
+                "Hacked",
+                null,
+                null,
+                false,
+                "Court",
+                1,
+                ResourceAllocationMode.SingleUnit,
+                1
+            ),
+            CancellationToken.None
+        );
         updateTampered.IsSuccess.Should().BeFalse();
         updateTampered.Error.Code.Should().Be(ErrorCodes.InvalidId);
 
@@ -257,27 +440,68 @@ public sealed class VenueOperationalScopeEnforcementTests
     public async Task AccessRevocation_WhenGrantRevoked_ImmediatelyCutsOffAccessToResourceB()
     {
         // 1. Initially Resource B is authorized
-        _mapper.Map<SchedulableResourceResponse>(_resB).Returns(new SchedulableResourceResponse(
-            EncResB, "prof-b", "Resource B", null, null, false, "Court", 1, null, PublicationStatus.Draft, null, null, "ready", DateTime.UtcNow, null));
+        _mapper
+            .Map<SchedulableResourceResponse>(_resB)
+            .Returns(
+                new SchedulableResourceResponse(
+                    EncResB,
+                    "prof-b",
+                    "Resource B",
+                    null,
+                    null,
+                    false,
+                    "Court",
+                    1,
+                    null,
+                    PublicationStatus.Draft,
+                    null,
+                    null,
+                    "ready",
+                    DateTime.UtcNow,
+                    null
+                )
+            );
 
-        var initialRead = await _readHandler.Handle(new GetSchedulableResourceByIdQuery(EncResB), CancellationToken.None);
+        var initialRead = await _readHandler.Handle(
+            new GetSchedulableResourceByIdQuery(EncResB),
+            CancellationToken.None
+        );
         initialRead.IsSuccess.Should().BeTrue();
 
         // 2. Lifecycle event: Scope grant is revoked or expired for Site1/Facility1
-        _scopeResolver.CanAccessAsync(
-            _tenantId,
-            Arg.Is<OperationalScopeTarget>(t => t.SiteId == _site1Id && t.FacilityId == _facility1Id),
-            Arg.Any<CancellationToken>()).Returns(false);
+        _scopeResolver
+            .CanAccessAsync(
+                _tenantId,
+                Arg.Is<OperationalScopeTarget>(t =>
+                    t.SiteId == _site1Id && t.FacilityId == _facility1Id
+                ),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
 
         // 3. Subsequent Direct Read on Resource B -> Immediately denied with NotFound
-        var revokedRead = await _readHandler.Handle(new GetSchedulableResourceByIdQuery(EncResB), CancellationToken.None);
+        var revokedRead = await _readHandler.Handle(
+            new GetSchedulableResourceByIdQuery(EncResB),
+            CancellationToken.None
+        );
         revokedRead.IsSuccess.Should().BeFalse();
         revokedRead.Error.Code.Should().Be(ErrorCodes.NotFound);
 
         // 4. Subsequent Direct Write on Resource B -> Immediately denied with NotFound
         var revokedWrite = await _updateHandler.Handle(
-            new UpdateSchedulableResourceCommand(EncResB, "Mutate after revoke", null, null, false, "Court", 1, ResourceAllocationMode.SingleUnit, 1),
-            CancellationToken.None);
+            new UpdateSchedulableResourceCommand(
+                EncResB,
+                "Mutate after revoke",
+                null,
+                null,
+                false,
+                "Court",
+                1,
+                ResourceAllocationMode.SingleUnit,
+                1
+            ),
+            CancellationToken.None
+        );
         revokedWrite.IsSuccess.Should().BeFalse();
         revokedWrite.Error.Code.Should().Be(ErrorCodes.NotFound);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());

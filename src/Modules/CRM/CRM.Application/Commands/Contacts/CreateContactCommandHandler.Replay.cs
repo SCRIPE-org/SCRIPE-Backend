@@ -1,10 +1,10 @@
-using CRM.Application.Mapping;
-using CRM.Domain.Enums;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Contacts;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 
 namespace CRM.Application.Commands.Contacts;
 
@@ -18,12 +18,20 @@ public sealed partial class CreateContactCommandHandler
         CreateContactCommand request,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (receipt.TargetEntityId.HasValue)
         {
-            var existingContact = await _contactRepository.GetByIdAsync(receipt.TargetEntityId.Value, ct);
-            if (existingContact is null || existingContact.TenantId != tenantId || existingContact.IsDeleted)
+            var existingContact = await _contactRepository.GetByIdAsync(
+                receipt.TargetEntityId.Value,
+                ct
+            );
+            if (
+                existingContact is null
+                || existingContact.TenantId != tenantId
+                || existingContact.IsDeleted
+            )
             {
                 return Error.NotFound("CRM_CONTACT_NOT_FOUND", "Contact not found.");
             }
@@ -37,7 +45,8 @@ public sealed partial class CreateContactCommandHandler
                     Array.Empty<Guid>(),
                     DateTime.UtcNow,
                     CRM.Domain.Enums.CrmGrantEntityType.Contact,
-                    ct);
+                    ct
+                );
                 if (!canView)
                 {
                     return Error.NotFound("CRM_CONTACT_NOT_FOUND", "Contact not found.");
@@ -48,7 +57,9 @@ public sealed partial class CreateContactCommandHandler
             return await MapContactToDtoAsync(existingContact, null, request, isReplay: true, ct);
         }
 
-        var snapshot = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmContactDto>(receipt.ResponsePayloadJson);
+        var snapshot = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmContactDto>(
+            receipt.ResponsePayloadJson
+        );
         if (snapshot is not null)
         {
             await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
@@ -63,7 +74,8 @@ public sealed partial class CreateContactCommandHandler
         CrmAccountPartyRef? linkedAccountRef,
         CreateContactCommand request,
         bool isReplay,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         CrmPartyMaskedSummaryDto? personSummary = null;
         CrmPartyMaskedSummaryDto? accountSummary = null;
@@ -72,13 +84,30 @@ public sealed partial class CreateContactCommandHandler
         try
         {
             personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
-            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(contact.PersonPartyId, ct);
-            email = contactPoints.FirstOrDefault(cp => cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase))?.Value ?? email;
-            phone = contactPoints.FirstOrDefault(cp => cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase))?.Value ?? phone;
+            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
+                contact.PersonPartyId,
+                ct
+            );
+            email =
+                contactPoints
+                    .FirstOrDefault(cp =>
+                        cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase)
+                    )
+                    ?.Value
+                ?? email;
+            phone =
+                contactPoints
+                    .FirstOrDefault(cp =>
+                        cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase)
+                    )
+                    ?.Value
+                ?? phone;
 
             if (contact.PrimaryAccountId.HasValue)
             {
-                var acc = linkedAccountRef ?? await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
+                var acc =
+                    linkedAccountRef
+                    ?? await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
                 if (acc != null)
                 {
                     accountSummary = await _partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
@@ -97,9 +126,18 @@ public sealed partial class CreateContactCommandHandler
                 request.FullNameEn.Trim(),
                 request.FullNameAr?.Trim(),
                 "Person",
-                true);
+                true
+            );
         }
 
-        return CrmContactDtoMapper.MapToDto(contact, _idEncryption, personSummary, accountSummary, email, phone, isReplay);
+        return CrmContactDtoMapper.MapToDto(
+            contact,
+            _idEncryption,
+            personSummary,
+            accountSummary,
+            email,
+            phone,
+            isReplay
+        );
     }
 }

@@ -1,20 +1,18 @@
-using Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
-using Entitlements.Application.Commands.TenantFeatureDefinitions.DeleteTenantFeatureDefinition;
-using Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
-using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitions;
-using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
-using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitionById;
-using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitions;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-
+using Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
+using Entitlements.Application.Commands.TenantFeatureDefinitions.DeleteTenantFeatureDefinition;
+using Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
 using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitions;
+using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
+using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitionById;
+using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -40,7 +38,10 @@ public class TenantFeatureDefinitionsController : ControllerBase
     private readonly IIdEncryptionService _enc;
 
     public TenantFeatureDefinitionsController(
-        ISender mediator, ICurrentUser currentUser, IIdEncryptionService enc)
+        ISender mediator,
+        ICurrentUser currentUser,
+        IIdEncryptionService enc
+    )
     {
         _mediator = mediator;
         _currentUser = currentUser;
@@ -49,7 +50,8 @@ public class TenantFeatureDefinitionsController : ControllerBase
 
     private string GetEncryptedTenantId()
     {
-        var tenantId = _currentUser.EffectiveTenantId
+        var tenantId =
+            _currentUser.EffectiveTenantId
             ?? throw new UnauthorizedAccessException("No tenant context available.");
         return _enc.Encrypt(tenantId);
     }
@@ -57,14 +59,26 @@ public class TenantFeatureDefinitionsController : ControllerBase
     /// <summary>Get paginated feature definitions.</summary>
     [HttpGet]
     [PermissionRequired("tenant_feature_definitions.view")]
-    [ProducesResponseType(typeof(PagedResult<TenantFeatureDefinitionListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<TenantFeatureDefinitionListResponse>),
+        StatusCodes.Status200OK
+    )]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetAll(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
-        [FromQuery] string? search = null, [FromQuery] string? category = null,
-        CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? category = null,
+        CancellationToken ct = default
+    )
     {
-        var query = new GetTenantFeatureDefinitionsQuery(GetEncryptedTenantId(), page, Math.Min(pageSize, 100), search, category);
+        var query = new GetTenantFeatureDefinitionsQuery(
+            GetEncryptedTenantId(),
+            page,
+            Math.Min(pageSize, 100),
+            search,
+            category
+        );
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -87,7 +101,10 @@ public class TenantFeatureDefinitionsController : ControllerBase
     /// </summary>
     [HttpGet("active/grouped")]
     [PermissionRequired("tenant_feature_definitions.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>),
+        StatusCodes.Status200OK
+    )]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetActiveGrouped(CancellationToken ct = default)
     {
@@ -116,19 +133,30 @@ public class TenantFeatureDefinitionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(
-        [FromBody] CreateTenantFeatureDefinitionRequest request, CancellationToken ct = default)
+        [FromBody] CreateTenantFeatureDefinitionRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateTenantFeatureDefinitionCommand(
-            GetEncryptedTenantId(), request.Key,
-            request.DisplayNameEn, request.DisplayNameAr,
-            request.ValueType, request.DefaultValue,
-            request.Category, request.Description, request.SortOrder);
+            GetEncryptedTenantId(),
+            request.Key,
+            request.DisplayNameEn,
+            request.DisplayNameAr,
+            request.ValueType,
+            request.DefaultValue,
+            request.Category,
+            request.Description,
+            request.SortOrder
+        );
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return Created($"/api/v1/tenant-feature-definitions/{result.Value}", new { id = result.Value });
+        return Created(
+            $"/api/v1/tenant-feature-definitions/{result.Value}",
+            new { id = result.Value }
+        );
     }
 
     /// <summary>Update a feature definition.</summary>
@@ -139,14 +167,24 @@ public class TenantFeatureDefinitionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(
-        string id, [FromBody] UpdateTenantFeatureDefinitionRequest request, CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateTenantFeatureDefinitionRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateTenantFeatureDefinitionCommand(
-            id, GetEncryptedTenantId(), request.Key,
-            request.DisplayNameEn, request.DisplayNameAr,
-            request.ValueType, request.DefaultValue,
-            request.Category, request.Description,
-            request.SortOrder, request.IsActive);
+            id,
+            GetEncryptedTenantId(),
+            request.Key,
+            request.DisplayNameEn,
+            request.DisplayNameAr,
+            request.ValueType,
+            request.DefaultValue,
+            request.Category,
+            request.Description,
+            request.SortOrder,
+            request.IsActive
+        );
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

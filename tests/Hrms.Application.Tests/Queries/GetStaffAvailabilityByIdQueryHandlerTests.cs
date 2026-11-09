@@ -1,13 +1,13 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Queries;
 using Hrms.Application.DTOs;
+using Hrms.Application.Queries;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Queries;
 
@@ -15,7 +15,8 @@ using Entity = Hrms.Domain.Entities.StaffAvailability;
 
 public sealed class GetStaffAvailabilityByIdQueryHandlerTests
 {
-    private readonly IStaffAvailabilityRepository _repository = Substitute.For<IStaffAvailabilityRepository>();
+    private readonly IStaffAvailabilityRepository _repository =
+        Substitute.For<IStaffAvailabilityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -23,7 +24,12 @@ public sealed class GetStaffAvailabilityByIdQueryHandlerTests
 
     public GetStaffAvailabilityByIdQueryHandlerTests()
     {
-        _handler = new GetStaffAvailabilityByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetStaffAvailabilityByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _mapper,
+            _l
+        );
     }
 
     [Fact]
@@ -41,7 +47,15 @@ public sealed class GetStaffAvailabilityByIdQueryHandlerTests
             IsAvailable = true,
         };
         var response = new StaffAvailabilityResponse(
-            "enc-id", "stf_1", 1, "16:00", "20:00", true, DateTime.UtcNow, null);
+            "enc-id",
+            "stf_1",
+            1,
+            "16:00",
+            "20:00",
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);

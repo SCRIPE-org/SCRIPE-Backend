@@ -23,7 +23,8 @@ public class ComplianceStartupSeeder(
 
     public async Task SeedAsync(IServiceProvider sp, CancellationToken ct = default)
     {
-        if (ct.IsCancellationRequested) return;
+        if (ct.IsCancellationRequested)
+            return;
 
         using var scope = sp.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
@@ -40,10 +41,14 @@ public class ComplianceStartupSeeder(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Warning: Failed to apply pending Compliance migrations automatically. Proceeding with seeding...");
+            logger.LogWarning(
+                ex,
+                "Warning: Failed to apply pending Compliance migrations automatically. Proceeding with seeding..."
+            );
         }
 
-        if (ct.IsCancellationRequested) return;
+        if (ct.IsCancellationRequested)
+            return;
 
         logger.LogInformation("Seeding foundational Compliance metadata...");
         try
@@ -61,7 +66,9 @@ public class ComplianceStartupSeeder(
     {
         await SeedAsync(sp, ct);
         var devSeeder = sp.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(s =>
+                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
+            );
         if (devSeeder != null)
         {
             await devSeeder.SeedDevAsync(sp, ct);
@@ -75,12 +82,14 @@ public class ComplianceStartupSeeder(
             arg => arg.StartsWith("--seed", System.StringComparison.OrdinalIgnoreCase)
         );
 
-        var isSeedingEnabled = configuration.GetValue<bool>("SeedDatabase:Enabled", true)
-            || isCliSeedMode;
+        var isSeedingEnabled =
+            configuration.GetValue<bool>("SeedDatabase:Enabled", true) || isCliSeedMode;
 
         if (!isSeedingEnabled)
         {
-            logger.LogInformation("Database seeding is disabled in configuration. Skipping Compliance data seed.");
+            logger.LogInformation(
+                "Database seeding is disabled in configuration. Skipping Compliance data seed."
+            );
             return;
         }
 

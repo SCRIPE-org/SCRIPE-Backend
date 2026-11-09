@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.SignupContent.UpdateSignupTrustMark;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -27,15 +27,20 @@ namespace Entitlements.Application.Tests;
 /// </summary>
 public sealed class UpdateSignupTrustMarkFieldRestrictionTests
 {
-    private readonly ISignupTrustMarkRepository _repo = Substitute.For<ISignupTrustMarkRepository>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly ISignupTrustMarkRepository _repo =
+        Substitute.For<ISignupTrustMarkRepository>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateSignupTrustMarkCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateSignupTrustMarkCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateSignupTrustMarkCommand,
+        Result
+    > _behavior;
     private readonly SignupTrustMark _mark;
 
     private static readonly Guid MarkId = Guid.NewGuid();
@@ -79,16 +84,7 @@ public sealed class UpdateSignupTrustMarkFieldRestrictionTests
     private static UpdateSignupTrustMarkCommand BuildCommand(
         string labelEn = "New Label En",
         string labelAr = "New Label Ar"
-    ) =>
-        new(
-            EncodedMarkId,
-            nameof(TrustMarkKind.Compliance),
-            labelEn,
-            labelAr,
-            null,
-            null,
-            false
-        );
+    ) => new(EncodedMarkId, nameof(TrustMarkKind.Compliance), labelEn, labelAr, null, null, false);
 
     private Task<Result> RunThroughBehavior(UpdateSignupTrustMarkCommand command) =>
         _behavior.Handle(
@@ -167,7 +163,11 @@ public sealed class UpdateSignupTrustMarkFieldRestrictionTests
     {
         _restrictedFieldsResolver
             .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "Email" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "Email" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         SetRestrictedFields(); // nothing restricted for "signupcontent"
 
         var command = BuildCommand(labelEn: "New Label En");

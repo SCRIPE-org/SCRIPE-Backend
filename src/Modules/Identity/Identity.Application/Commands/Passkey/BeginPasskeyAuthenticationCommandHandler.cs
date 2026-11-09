@@ -1,6 +1,6 @@
-using Core.Application.Localization;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -32,7 +32,8 @@ public sealed class BeginPasskeyAuthenticationHandler
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,
         ILogger<BeginPasskeyAuthenticationHandler> logger,
-        IMemoryCache? cache = null)
+        IMemoryCache? cache = null
+    )
     {
         _adminRepository = adminRepository;
         _passkeyRepository = passkeyRepository;
@@ -45,7 +46,8 @@ public sealed class BeginPasskeyAuthenticationHandler
 
     public async Task<Result<PasskeyAuthenticationOptions>> Handle(
         BeginPasskeyAuthenticationCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         IReadOnlyList<(byte[] credentialId, string? transports)>? allowedCredentials = null;
         Guid? adminId = null;
@@ -54,11 +56,17 @@ public sealed class BeginPasskeyAuthenticationHandler
         if (!string.IsNullOrWhiteSpace(request.Identifier))
         {
             Guid? tenantId = null;
-            if (!string.IsNullOrEmpty(request.TenantId) && Guid.TryParse(request.TenantId, out var parsed))
+            if (
+                !string.IsNullOrEmpty(request.TenantId)
+                && Guid.TryParse(request.TenantId, out var parsed)
+            )
                 tenantId = parsed;
 
             var admin = await _adminRepository.GetByIdentifierForLoginAsync(
-                request.Identifier, tenantId, ct);
+                request.Identifier,
+                tenantId,
+                ct
+            );
 
             if (admin is not null)
             {
@@ -66,10 +74,9 @@ public sealed class BeginPasskeyAuthenticationHandler
                 var passkeys = await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct);
                 if (passkeys.Count > 0)
                 {
-                    allowedCredentials = passkeys.Select(p => (
-                        Convert.FromBase64String(p.CredentialId),
-                        p.Transports
-                    )).ToList();
+                    allowedCredentials = passkeys
+                        .Select(p => (Convert.FromBase64String(p.CredentialId), p.Transports))
+                        .ToList();
                 }
             }
             // Don't reveal that admin wasn't found — continue with empty allow list
@@ -77,14 +84,21 @@ public sealed class BeginPasskeyAuthenticationHandler
         // If no identifier, this is a discoverable credential flow (truly passwordless)
 
         // Generate assertion options
-        var (options, challengeBytes) = await _webAuthnService.BeginAuthenticationAsync(allowedCredentials);
+        var (options, challengeBytes) = await _webAuthnService.BeginAuthenticationAsync(
+            allowedCredentials
+        );
 
         var stdBase64 = Convert.ToBase64String(challengeBytes);
         var b64Url = stdBase64.TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
         if (_cache != null)
         {
-            var cached = new CachedWebAuthnChallenge(adminId, challengeBytes, "authentication", DateTime.UtcNow.AddMinutes(5));
+            var cached = new CachedWebAuthnChallenge(
+                adminId,
+                challengeBytes,
+                "authentication",
+                DateTime.UtcNow.AddMinutes(5)
+            );
             _cache.Set($"passkey_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
             _cache.Set($"passkey_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
             _cache.Set($"passkey_assertion_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
@@ -106,14 +120,21 @@ public sealed class BeginPasskeyAuthenticationHandler
 
         _logger.LogInformation(
             "Passkey authentication begun, discoverable: {IsDiscoverable}",
-            string.IsNullOrWhiteSpace(request.Identifier));
+            string.IsNullOrWhiteSpace(request.Identifier)
+        );
 
         // Map to DTO
-        var allowCreds = allowedCredentials?.Select(ac => new AllowCredential(
-            Convert.ToBase64String(ac.credentialId),
-            "public-key",
-            ac.transports?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
-        )).ToList();
+        var allowCreds = allowedCredentials
+            ?.Select(ac => new AllowCredential(
+                Convert.ToBase64String(ac.credentialId),
+                "public-key",
+                ac.transports?.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                    .ToList()
+            ))
+            .ToList();
 
         return new PasskeyAuthenticationOptions(
             Challenge: Convert.ToBase64String(challengeBytes),

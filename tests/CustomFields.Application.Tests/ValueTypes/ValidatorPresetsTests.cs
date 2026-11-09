@@ -49,12 +49,18 @@ public sealed class ValidatorPresetsTests
     // custom-field save. This class deliberately never uses it, on any pattern.
     [Fact]
     public void SwiftBicPattern_DoesNotUseNonBacktracking() =>
-        ValidatorPresets.SwiftBicPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+        ValidatorPresets
+            .SwiftBicPattern.Options.HasFlag(RegexOptions.NonBacktracking)
+            .Should()
+            .BeFalse();
 
     [Fact]
     public void SwiftBicPattern_UsesTheHouseOptionSet() =>
-        ValidatorPresets.SwiftBicPattern.Options.Should().Be(
-            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
+        ValidatorPresets
+            .SwiftBicPattern.Options.Should()
+            .Be(
+                RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture
+            );
 
     [Theory]
     [InlineData("DEUTDEFF")] // 8 chars: institution(4) + country(2) + location(2)
@@ -87,12 +93,18 @@ public sealed class ValidatorPresetsTests
 
     [Fact]
     public void IbanPattern_DoesNotUseNonBacktracking() =>
-        ValidatorPresets.IbanPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+        ValidatorPresets
+            .IbanPattern.Options.HasFlag(RegexOptions.NonBacktracking)
+            .Should()
+            .BeFalse();
 
     [Fact]
     public void IbanPattern_UsesTheHouseOptionSet() =>
-        ValidatorPresets.IbanPattern.Options.Should().Be(
-            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
+        ValidatorPresets
+            .IbanPattern.Options.Should()
+            .Be(
+                RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture
+            );
 
     [Fact]
     public void IbanMaxLength_MatchesTheIso13616Ceiling() =>
@@ -158,12 +170,18 @@ public sealed class ValidatorPresetsTests
 
     [Fact]
     public void ImeiPattern_DoesNotUseNonBacktracking() =>
-        ValidatorPresets.ImeiPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+        ValidatorPresets
+            .ImeiPattern.Options.HasFlag(RegexOptions.NonBacktracking)
+            .Should()
+            .BeFalse();
 
     [Fact]
     public void ImeiPattern_UsesTheHouseOptionSet() =>
-        ValidatorPresets.ImeiPattern.Options.Should().Be(
-            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
+        ValidatorPresets
+            .ImeiPattern.Options.Should()
+            .Be(
+                RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture
+            );
 
     [Fact]
     public void ImeiMaxLength_MatchesTheThreeGppFixedLength() =>
@@ -211,13 +229,20 @@ public sealed class ValidatorPresetsTests
     [Fact]
     public void VehiclePlatePattern_HasTheTimeoutWiredAtConstruction()
     {
-        ValidatorPresets.VehiclePlatePattern.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
-        ValidatorPresets.VehiclePlatePattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+        ValidatorPresets
+            .VehiclePlatePattern.MatchTimeout.Should()
+            .Be(ValidatorPresets.MatchTimeout);
+        ValidatorPresets
+            .VehiclePlatePattern.MatchTimeout.Should()
+            .NotBe(Regex.InfiniteMatchTimeout);
     }
 
     [Fact]
     public void VehiclePlatePattern_DoesNotUseNonBacktracking() =>
-        ValidatorPresets.VehiclePlatePattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+        ValidatorPresets
+            .VehiclePlatePattern.Options.HasFlag(RegexOptions.NonBacktracking)
+            .Should()
+            .BeFalse();
 
     [Fact]
     public void VehiclePlateMaxLength_MatchesR11sStatedCeiling() =>
@@ -248,13 +273,20 @@ public sealed class ValidatorPresetsTests
     [Fact]
     public void EgyptianNationalIdPattern_HasTheTimeoutWiredAtConstruction()
     {
-        ValidatorPresets.EgyptianNationalIdPattern.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
-        ValidatorPresets.EgyptianNationalIdPattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+        ValidatorPresets
+            .EgyptianNationalIdPattern.MatchTimeout.Should()
+            .Be(ValidatorPresets.MatchTimeout);
+        ValidatorPresets
+            .EgyptianNationalIdPattern.MatchTimeout.Should()
+            .NotBe(Regex.InfiniteMatchTimeout);
     }
 
     [Fact]
     public void EgyptianNationalIdPattern_DoesNotUseNonBacktracking() =>
-        ValidatorPresets.EgyptianNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+        ValidatorPresets
+            .EgyptianNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking)
+            .Should()
+            .BeFalse();
 
     [Fact]
     public void EgyptianNationalIdMaxLength_MatchesTheFixedFormatLength() =>
@@ -287,13 +319,20 @@ public sealed class ValidatorPresetsTests
     [Fact]
     public void SaudiNationalIdPattern_HasTheTimeoutWiredAtConstruction()
     {
-        ValidatorPresets.SaudiNationalIdPattern.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
-        ValidatorPresets.SaudiNationalIdPattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+        ValidatorPresets
+            .SaudiNationalIdPattern.MatchTimeout.Should()
+            .Be(ValidatorPresets.MatchTimeout);
+        ValidatorPresets
+            .SaudiNationalIdPattern.MatchTimeout.Should()
+            .NotBe(Regex.InfiniteMatchTimeout);
     }
 
     [Fact]
     public void SaudiNationalIdPattern_DoesNotUseNonBacktracking() =>
-        ValidatorPresets.SaudiNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+        ValidatorPresets
+            .SaudiNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking)
+            .Should()
+            .BeFalse();
 
     [Fact]
     public void SaudiNationalIdMaxLength_MatchesTheFixedFormatLength() =>
@@ -352,13 +391,20 @@ public sealed class ValidatorPresetsTests
     [Fact]
     public void EmiratiNationalIdPattern_HasTheTimeoutWiredAtConstruction()
     {
-        ValidatorPresets.EmiratiNationalIdPattern.MatchTimeout.Should().Be(ValidatorPresets.MatchTimeout);
-        ValidatorPresets.EmiratiNationalIdPattern.MatchTimeout.Should().NotBe(Regex.InfiniteMatchTimeout);
+        ValidatorPresets
+            .EmiratiNationalIdPattern.MatchTimeout.Should()
+            .Be(ValidatorPresets.MatchTimeout);
+        ValidatorPresets
+            .EmiratiNationalIdPattern.MatchTimeout.Should()
+            .NotBe(Regex.InfiniteMatchTimeout);
     }
 
     [Fact]
     public void EmiratiNationalIdPattern_DoesNotUseNonBacktracking() =>
-        ValidatorPresets.EmiratiNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking).Should().BeFalse();
+        ValidatorPresets
+            .EmiratiNationalIdPattern.Options.HasFlag(RegexOptions.NonBacktracking)
+            .Should()
+            .BeFalse();
 
     [Fact]
     public void EmiratiNationalIdMaxLength_MatchesTheHyphenatedDisplayLength() =>
@@ -515,12 +561,15 @@ public sealed class ValidatorPresetsTests
 
     [Fact]
     public void SupportedPostalCodeCountries_MatchesRulingR9sSevenCountries() =>
-        ValidatorPresets.SupportedPostalCodeCountries.Should().Equal(
-            "EG", "SA", "US", "GB", "DE", "FR", "CA");
+        ValidatorPresets
+            .SupportedPostalCodeCountries.Should()
+            .Equal("EG", "SA", "US", "GB", "DE", "FR", "CA");
 
     [Fact]
     public void SupportedPostalCodeCountriesDisplay_IsACommaJoinedList() =>
-        ValidatorPresets.SupportedPostalCodeCountriesDisplay.Should().Be("EG, SA, US, GB, DE, FR, CA");
+        ValidatorPresets
+            .SupportedPostalCodeCountriesDisplay.Should()
+            .Be("EG, SA, US, GB, DE, FR, CA");
 
     // AE was dropped from the country registry entirely (not merely
     // unsupported the way an arbitrary unrecognized code like "XX" is) --
@@ -550,7 +599,9 @@ public sealed class ValidatorPresetsTests
 
     [Theory]
     [MemberData(nameof(AllSupportedPostalCodeCountries))]
-    public void PostalCodePattern_HasTheTimeoutWiredAtConstruction_AndDoesNotUseNonBacktracking(string country)
+    public void PostalCodePattern_HasTheTimeoutWiredAtConstruction_AndDoesNotUseNonBacktracking(
+        string country
+    )
     {
         ValidatorPresets.TryGetPostalCodePattern(country, out var pattern).Should().BeTrue();
 
@@ -573,7 +624,10 @@ public sealed class ValidatorPresetsTests
     [InlineData("DE", "10115")] // Berlin
     [InlineData("FR", "75001")] // Paris
     [InlineData("CA", "K1A 0B1")] // Ottawa
-    public void TryGetPostalCodePattern_AcceptsAValidExamplePerCountry(string country, string postalCode)
+    public void TryGetPostalCodePattern_AcceptsAValidExamplePerCountry(
+        string country,
+        string postalCode
+    )
     {
         ValidatorPresets.TryGetPostalCodePattern(country, out var pattern).Should().BeTrue();
         pattern!.IsMatch(postalCode).Should().BeTrue();
@@ -587,7 +641,10 @@ public sealed class ValidatorPresetsTests
     [InlineData("DE", "1234")] // 4 digits, one short of the fixed 5
     [InlineData("FR", "ABCDE")] // letters where only digits are allowed
     [InlineData("CA", "D1A 1A1")] // 'D' is excluded from every position (OCR-confusable with '0')
-    public void TryGetPostalCodePattern_RejectsAnInvalidExamplePerCountry(string country, string postalCode)
+    public void TryGetPostalCodePattern_RejectsAnInvalidExamplePerCountry(
+        string country,
+        string postalCode
+    )
     {
         ValidatorPresets.TryGetPostalCodePattern(country, out var pattern).Should().BeTrue();
         pattern!.IsMatch(postalCode).Should().BeFalse();
@@ -612,8 +669,14 @@ public sealed class ValidatorPresetsTests
     [Fact]
     public void TryGetPostalCodePattern_NormalizesCase_LowercaseCountryCodeResolvesTheSamePattern()
     {
-        var lowercaseFound = ValidatorPresets.TryGetPostalCodePattern("eg", out var lowercasePattern);
-        var uppercaseFound = ValidatorPresets.TryGetPostalCodePattern("EG", out var uppercasePattern);
+        var lowercaseFound = ValidatorPresets.TryGetPostalCodePattern(
+            "eg",
+            out var lowercasePattern
+        );
+        var uppercaseFound = ValidatorPresets.TryGetPostalCodePattern(
+            "EG",
+            out var uppercasePattern
+        );
 
         lowercaseFound.Should().BeTrue();
         uppercaseFound.Should().BeTrue();
@@ -633,7 +696,8 @@ public sealed class ValidatorPresetsTests
     [InlineData("")]
     [InlineData(null)]
     public void TryGetPostalCodePattern_ReturnsFalse_ForAnUnsupportedOrMalformedCountry_WithoutThrowing(
-        string? country)
+        string? country
+    )
     {
         var act = () => ValidatorPresets.TryGetPostalCodePattern(country, out _);
 

@@ -1,6 +1,6 @@
+using CRM.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
@@ -21,34 +21,30 @@ public class CrmSalesActivityConfiguration : IEntityTypeConfiguration<CrmSalesAc
         builder.HasIndex(e => new { e.TenantId, e.OpportunityId });
         builder.HasIndex(e => new { e.TenantId, e.OccurredAtUtc });
 
-        builder.Property(e => e.Summary)
-            .IsRequired()
-            .HasMaxLength(500);
+        builder.Property(e => e.Summary).IsRequired().HasMaxLength(500);
 
-        builder.Property(e => e.BodyText)
-            .HasMaxLength(4000);
+        builder.Property(e => e.BodyText).HasMaxLength(4000);
 
-        builder.Property(e => e.MetadataJson)
-            .HasMaxLength(4000);
+        builder.Property(e => e.MetadataJson).HasMaxLength(4000);
 
-        builder.Property(e => e.ActorDisplaySnapshot)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(e => e.ActorDisplaySnapshot).IsRequired().HasMaxLength(200);
 
-        builder.Property(e => e.ActivityKind)
-            .IsRequired();
+        builder.Property(e => e.ActivityKind).IsRequired();
 
-        builder.HasOne(e => e.Lead)
+        builder
+            .HasOne(e => e.Lead)
             .WithMany()
             .HasForeignKey(e => e.LeadId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(e => e.Account)
+        builder
+            .HasOne(e => e.Account)
             .WithMany()
             .HasForeignKey(e => e.AccountId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(e => e.Opportunity)
+        builder
+            .HasOne(e => e.Opportunity)
             .WithMany()
             .HasForeignKey(e => e.OpportunityId)
             .OnDelete(DeleteBehavior.Restrict);

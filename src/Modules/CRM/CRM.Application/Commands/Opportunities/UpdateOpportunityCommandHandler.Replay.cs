@@ -1,8 +1,8 @@
-using CRM.Application.Mapping;
 using System.Text.Json;
 using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -13,7 +13,10 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class UpdateOpportunityCommandHandler
 {
-    private static HashSet<string> CollectTraversedExitFields(CrmPipeline pipeline, CrmPipelineStage? currentStage)
+    private static HashSet<string> CollectTraversedExitFields(
+        CrmPipeline pipeline,
+        CrmPipelineStage? currentStage
+    )
     {
         var traversedExitFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (currentStage == null)
@@ -21,13 +24,17 @@ public sealed partial class UpdateOpportunityCommandHandler
             return traversedExitFields;
         }
 
-        var priorStages = pipeline.Stages
-            .Where(s => s.SortOrder < currentStage.SortOrder && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson));
+        var priorStages = pipeline.Stages.Where(s =>
+            s.SortOrder < currentStage.SortOrder
+            && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson)
+        );
         foreach (var priorStage in priorStages)
         {
             try
             {
-                var fields = JsonSerializer.Deserialize<List<string>>(priorStage.RequiredExitFieldsJson!);
+                var fields = JsonSerializer.Deserialize<List<string>>(
+                    priorStage.RequiredExitFieldsJson!
+                );
                 if (fields != null)
                 {
                     foreach (var f in fields)
@@ -54,7 +61,8 @@ public sealed partial class UpdateOpportunityCommandHandler
         Guid opportunityId,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
         {
@@ -74,7 +82,8 @@ public sealed partial class UpdateOpportunityCommandHandler
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Opportunity,
-            ct);
+            ct
+        );
 
         if (!canViewCached)
         {
@@ -82,8 +91,16 @@ public sealed partial class UpdateOpportunityCommandHandler
         }
 
         await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        return CrmOpportunityDtoMapper.MapToDto(cached, replayRestricted, _idEncryption, isReplay: true);
+        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        return CrmOpportunityDtoMapper.MapToDto(
+            cached,
+            replayRestricted,
+            _idEncryption,
+            isReplay: true
+        );
     }
 
     private Error? ValidateStageLockedFields(
@@ -92,7 +109,8 @@ public sealed partial class UpdateOpportunityCommandHandler
         CrmPipelineStage? currentStage,
         UpdateOpportunityCommand request,
         Guid? newAccountId,
-        Guid? newPartyId)
+        Guid? newPartyId
+    )
     {
         if (currentStage is null)
         {
@@ -102,10 +120,12 @@ public sealed partial class UpdateOpportunityCommandHandler
         var spec = CRM.Application.Mapping.WorkflowPipelineMapper.BuildSpec(
             pipeline,
             pipeline.Stages.OrderBy(s => s.SortOrder).ToList(),
-            out _);
+            out _
+        );
 
         var stageSpec = spec.Stages.FirstOrDefault(s =>
-            string.Equals(s.StageKey, currentStage.StageKey, StringComparison.OrdinalIgnoreCase));
+            string.Equals(s.StageKey, currentStage.StageKey, StringComparison.OrdinalIgnoreCase)
+        );
 
         string? lockedFieldsRaw = null;
         stageSpec?.Properties?.TryGetValue("lockedFields", out lockedFieldsRaw);
@@ -125,7 +145,8 @@ public sealed partial class UpdateOpportunityCommandHandler
                 {
                     foreach (var item in arr)
                     {
-                        if (!string.IsNullOrWhiteSpace(item)) lockedSet.Add(item.Trim());
+                        if (!string.IsNullOrWhiteSpace(item))
+                            lockedSet.Add(item.Trim());
                     }
                 }
             }
@@ -137,7 +158,12 @@ public sealed partial class UpdateOpportunityCommandHandler
 
         if (lockedSet.Count == 0)
         {
-            foreach (var item in lockedFieldsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (
+                var item in lockedFieldsRaw.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+            )
             {
                 lockedSet.Add(item.Trim('[', ']', '"', ' '));
             }
@@ -148,52 +174,97 @@ public sealed partial class UpdateOpportunityCommandHandler
             return null;
         }
 
-        var canBypassLock = _currentUser.IsSystemProtectedAdmin ||
-                            _currentUser.HasPermission("crm.opportunities.stage.override") ||
-                            _currentUser.HasRole("pipe_role:finance_gatekeeper") ||
-                            _currentUser.HasRole("finance_gatekeeper") ||
-                            (_currentUser.Roles?.Any(r =>
-                                string.Equals(r, "pipe_role:finance_gatekeeper", StringComparison.OrdinalIgnoreCase) ||
-                                string.Equals(r, "finance_gatekeeper", StringComparison.OrdinalIgnoreCase)) ?? false);
+        var canBypassLock =
+            _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("crm.opportunities.stage.override")
+            || _currentUser.HasRole("pipe_role:finance_gatekeeper")
+            || _currentUser.HasRole("finance_gatekeeper")
+            || (
+                _currentUser.Roles?.Any(r =>
+                    string.Equals(
+                        r,
+                        "pipe_role:finance_gatekeeper",
+                        StringComparison.OrdinalIgnoreCase
+                    ) || string.Equals(r, "finance_gatekeeper", StringComparison.OrdinalIgnoreCase)
+                )
+                ?? false
+            );
 
         if (canBypassLock)
         {
             return null;
         }
 
-        if (lockedSet.Contains("title") && !string.Equals(request.Title.Trim(), opportunity.Title, StringComparison.Ordinal))
+        if (
+            lockedSet.Contains("title")
+            && !string.Equals(request.Title.Trim(), opportunity.Title, StringComparison.Ordinal)
+        )
         {
-            return Error.Forbidden("CRM_STAGE_FIELD_LOCKED", $"Field 'title' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override.");
+            return Error.Forbidden(
+                "CRM_STAGE_FIELD_LOCKED",
+                $"Field 'title' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
+            );
         }
 
-        if (lockedSet.Contains("estimatedAmount") && request.EstimatedAmount != opportunity.EstimatedAmount)
+        if (
+            lockedSet.Contains("estimatedAmount")
+            && request.EstimatedAmount != opportunity.EstimatedAmount
+        )
         {
-            return Error.Forbidden("CRM_STAGE_FIELD_LOCKED", $"Field 'estimatedAmount' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override.");
+            return Error.Forbidden(
+                "CRM_STAGE_FIELD_LOCKED",
+                $"Field 'estimatedAmount' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
+            );
         }
 
-        if (lockedSet.Contains("currencyCode") && !string.Equals(request.CurrencyCode.Trim(), opportunity.CurrencyCode, StringComparison.OrdinalIgnoreCase))
+        if (
+            lockedSet.Contains("currencyCode")
+            && !string.Equals(
+                request.CurrencyCode.Trim(),
+                opportunity.CurrencyCode,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
-            return Error.Forbidden("CRM_STAGE_FIELD_LOCKED", $"Field 'currencyCode' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override.");
+            return Error.Forbidden(
+                "CRM_STAGE_FIELD_LOCKED",
+                $"Field 'currencyCode' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
+            );
         }
 
-        if (lockedSet.Contains("targetCloseDate") && request.TargetCloseDate != opportunity.TargetCloseDate)
+        if (
+            lockedSet.Contains("targetCloseDate")
+            && request.TargetCloseDate != opportunity.TargetCloseDate
+        )
         {
-            return Error.Forbidden("CRM_STAGE_FIELD_LOCKED", $"Field 'targetCloseDate' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override.");
+            return Error.Forbidden(
+                "CRM_STAGE_FIELD_LOCKED",
+                $"Field 'targetCloseDate' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
+            );
         }
 
         if (lockedSet.Contains("dealKind") && request.DealKind != opportunity.DealKind)
         {
-            return Error.Forbidden("CRM_STAGE_FIELD_LOCKED", $"Field 'dealKind' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override.");
+            return Error.Forbidden(
+                "CRM_STAGE_FIELD_LOCKED",
+                $"Field 'dealKind' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
+            );
         }
 
         if (lockedSet.Contains("accountId") && newAccountId != opportunity.AccountId)
         {
-            return Error.Forbidden("CRM_STAGE_FIELD_LOCKED", $"Field 'accountId' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override.");
+            return Error.Forbidden(
+                "CRM_STAGE_FIELD_LOCKED",
+                $"Field 'accountId' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
+            );
         }
 
         if (lockedSet.Contains("partyId") && newPartyId != opportunity.PartyId)
         {
-            return Error.Forbidden("CRM_STAGE_FIELD_LOCKED", $"Field 'partyId' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override.");
+            return Error.Forbidden(
+                "CRM_STAGE_FIELD_LOCKED",
+                $"Field 'partyId' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
+            );
         }
 
         return null;
@@ -210,7 +281,7 @@ public sealed partial class UpdateOpportunityCommandHandler
             request.TargetCloseDate,
             DealKind = request.DealKind.ToString(),
             request.AccountId,
-            request.PartyId
+            request.PartyId,
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);

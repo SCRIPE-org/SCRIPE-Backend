@@ -59,27 +59,73 @@ public sealed record TenantResourceUsageCounts(
 public interface ISovereignAccountRepository
 {
     // Security Profile
-    Task<AdminSecurityProfile> GetOrCreateSecurityProfileAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default);
-    Task<AdminSecurityProfile?> GetSecurityProfileReadOnlyAsync(Guid adminId, CancellationToken ct = default);
+    Task<AdminSecurityProfile> GetOrCreateSecurityProfileAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+    Task<AdminSecurityProfile?> GetSecurityProfileReadOnlyAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
 
     // Preferences
-    Task<AdminPreference> GetOrCreatePreferenceAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default);
+    Task<AdminPreference> GetOrCreatePreferenceAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
     Task<AdminPreference?> GetPreferenceReadOnlyAsync(Guid adminId, CancellationToken ct = default);
 
     // Delegations
-    Task<IReadOnlyList<AdminDelegation>> GetDelegationsAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default);
-    Task<AdminDelegation> AddDelegationAsync(AdminDelegation delegation, CancellationToken ct = default);
-    Task<bool> RevokeDelegationAsync(Guid adminId, Guid delegationId, CancellationToken ct = default);
+    Task<IReadOnlyList<AdminDelegation>> GetDelegationsAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+    Task<AdminDelegation> AddDelegationAsync(
+        AdminDelegation delegation,
+        CancellationToken ct = default
+    );
+    Task<bool> RevokeDelegationAsync(
+        Guid adminId,
+        Guid delegationId,
+        CancellationToken ct = default
+    );
 
     // Personal Access Tokens (PATs)
-    Task<IReadOnlyList<PersonalAccessToken>> GetPersonalAccessTokensAsync(Guid adminId, CancellationToken ct = default);
-    Task<PersonalAccessToken> AddPersonalAccessTokenAsync(PersonalAccessToken pat, CancellationToken ct = default);
-    Task<bool> RevokePersonalAccessTokenAsync(Guid adminId, Guid patId, CancellationToken ct = default);
+    Task<IReadOnlyList<PersonalAccessToken>> GetPersonalAccessTokensAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
+    Task<PersonalAccessToken> AddPersonalAccessTokenAsync(
+        PersonalAccessToken pat,
+        CancellationToken ct = default
+    );
+    Task<bool> RevokePersonalAccessTokenAsync(
+        Guid adminId,
+        Guid patId,
+        CancellationToken ct = default
+    );
 
     // Cross-Entity Read Projections
-    Task<IReadOnlyList<AdminClubMembershipReadModel>> GetClubMembershipsAsync(Guid adminId, CancellationToken ct = default);
-    Task<IReadOnlyList<TenantRolePersonaReadModel>> GetTenantRolePersonasAsync(Guid? tenantId, CancellationToken ct = default);
-    Task<IReadOnlyList<AdminIdentityProviderLinkReadModel>> GetIdentityProvidersWithLinksAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default);
-    Task<TenantResourceUsageCounts> GetResourceUsageCountsAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default);
+    Task<IReadOnlyList<AdminClubMembershipReadModel>> GetClubMembershipsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
+    Task<IReadOnlyList<TenantRolePersonaReadModel>> GetTenantRolePersonasAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+    Task<IReadOnlyList<AdminIdentityProviderLinkReadModel>> GetIdentityProvidersWithLinksAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+    Task<TenantResourceUsageCounts> GetResourceUsageCountsAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
     Task<string?> ResolveAdminDisplayNameAsync(Guid adminId, CancellationToken ct = default);
 }

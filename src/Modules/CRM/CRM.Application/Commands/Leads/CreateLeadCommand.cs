@@ -1,7 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using CRM.Application.DTOs.Leads;
 using Core.Application.Idempotency;
+using CRM.Application.DTOs.Leads;
 
 namespace CRM.Application.Commands.Leads;
 
@@ -31,8 +31,14 @@ public sealed record CreateLeadCommand(
     string? OwnerUserId = null,
     string? OwnerTeamId = null,
     string? IdempotencyKey = null
-) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand{
-    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+)
+    : ICommand<CrmLeadDto>,
+        IRequireFeature,
+        IHasRestrictableFields,
+        Core.Application.Idempotency.IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } =
+        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public bool RequiresIdempotencyKey => true;
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.leads";

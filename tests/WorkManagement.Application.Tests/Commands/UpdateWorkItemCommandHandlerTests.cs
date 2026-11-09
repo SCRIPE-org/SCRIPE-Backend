@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using WorkManagement.Application.Abstractions;
 using WorkManagement.Application.Commands;
 using WorkManagement.Domain.Enums;
 using WorkManagement.Domain.Interfaces;
-using WorkManagement.Application.Abstractions;
 
 namespace WorkManagement.Application.Tests.Commands;
 
@@ -16,7 +16,8 @@ public sealed class UpdateWorkItemCommandHandlerTests
 {
     private readonly IWorkItemRepository _repository = Substitute.For<IWorkItemRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IWorkManagementUnitOfWork _unitOfWork = Substitute.For<IWorkManagementUnitOfWork>();
+    private readonly IWorkManagementUnitOfWork _unitOfWork =
+        Substitute.For<IWorkManagementUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -26,14 +27,30 @@ public sealed class UpdateWorkItemCommandHandlerTests
     public UpdateWorkItemCommandHandlerTests()
     {
         _handler = new UpdateWorkItemCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader, _currentUser, _l);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _currentUser,
+            _l
+        );
     }
 
     private static UpdateWorkItemCommand Command(
         WorkItemStatus status = WorkItemStatus.InProgress,
-        Guid? assignedToId = null) =>
-        new("encrypted-id", "Updated title", "Updated desc", status,
-            WorkItemPriority.High, null, assignedToId, true);
+        Guid? assignedToId = null
+    ) =>
+        new(
+            "encrypted-id",
+            "Updated title",
+            "Updated desc",
+            status,
+            WorkItemPriority.High,
+            null,
+            assignedToId,
+            true
+        );
 
     [Fact]
     public async Task Handle_ShouldUpdate_WhenSuccessful()
@@ -126,7 +143,9 @@ public sealed class UpdateWorkItemCommandHandlerTests
     {
         var decryptedGuid = Guid.NewGuid();
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
@@ -183,7 +202,8 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
-        _adminReader.GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         var result = await _handler.Handle(Command(assignedToId: adminId), CancellationToken.None);
@@ -211,13 +231,18 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
-        _adminReader.GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader.GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var result = await _handler.Handle(Command(assignedToId: foreignId), CancellationToken.None);
+        var result = await _handler.Handle(
+            Command(assignedToId: foreignId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);

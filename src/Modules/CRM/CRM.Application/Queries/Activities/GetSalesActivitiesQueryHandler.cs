@@ -1,10 +1,10 @@
-using CRM.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
-using CRM.Application.DTOs.Activities;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.DTOs.Activities;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -14,7 +14,8 @@ namespace CRM.Application.Queries.Activities;
 /// <summary>
 /// Handles <see cref="GetSalesActivitiesQuery"/> with parent D4 visibility verification and FLS masking.
 /// </summary>
-public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesActivitiesQuery, Result<PagedResult<SalesActivityDto>>>
+public sealed class GetSalesActivitiesQueryHandler
+    : IRequestHandler<GetSalesActivitiesQuery, Result<PagedResult<SalesActivityDto>>>
 {
     private readonly ICrmSalesActivityRepository _activityRepository;
     private readonly ICrmLeadRepository _leadRepository;
@@ -35,7 +36,8 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
         ICrmFollowUpTaskService followUpTaskService,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _activityRepository = activityRepository;
         _leadRepository = leadRepository;
@@ -48,26 +50,40 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PagedResult<SalesActivityDto>>> Handle(GetSalesActivitiesQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<SalesActivityDto>>> Handle(
+        GetSalesActivitiesQuery request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         // At least one parent filter is strictly required per §9.1
-        if (string.IsNullOrWhiteSpace(request.LeadId) &&
-            string.IsNullOrWhiteSpace(request.AccountId) &&
-            string.IsNullOrWhiteSpace(request.OpportunityId))
+        if (
+            string.IsNullOrWhiteSpace(request.LeadId)
+            && string.IsNullOrWhiteSpace(request.AccountId)
+            && string.IsNullOrWhiteSpace(request.OpportunityId)
+        )
         {
-            return Error.Validation("CRM_ACTIVITIES_PARENT_REQUIRED", "At least one parent filter (leadId, accountId, or opportunityId) must be supplied.");
+            return Error.Validation(
+                "CRM_ACTIVITIES_PARENT_REQUIRED",
+                "At least one parent filter (leadId, accountId, or opportunityId) must be supplied."
+            );
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
@@ -76,7 +92,8 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
             callerUserId.Value,
             DateTime.UtcNow,
             null,
-            ct);
+            ct
+        );
 
         Guid? parentLeadId = null;
         Guid? parentAccountId = null;
@@ -97,9 +114,20 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
                 return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
             }
 
-            if (!_visibilityPolicy.IsVisible(lead, tenantId.Value, callerUserId.Value, callerTeamIds, activeGrants))
+            if (
+                !_visibilityPolicy.IsVisible(
+                    lead,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    callerTeamIds,
+                    activeGrants
+                )
+            )
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist or is out of scope.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified lead does not exist or is out of scope."
+                );
             }
 
             parentLeadId = lead.Id;
@@ -111,18 +139,35 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
             var decAccountId = _idEncryption.TryDecrypt(request.AccountId);
             if (!decAccountId.HasValue || decAccountId.Value == Guid.Empty)
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified account does not exist."
+                );
             }
 
             var account = await _accountRepository.GetByIdAsync(decAccountId.Value, ct);
             if (account == null || account.TenantId != tenantId.Value || account.IsDeleted)
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified account does not exist."
+                );
             }
 
-            if (!_visibilityPolicy.IsVisible(account, tenantId.Value, callerUserId.Value, callerTeamIds, activeGrants))
+            if (
+                !_visibilityPolicy.IsVisible(
+                    account,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    callerTeamIds,
+                    activeGrants
+                )
+            )
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist or is out of scope.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified account does not exist or is out of scope."
+                );
             }
 
             parentAccountId = account.Id;
@@ -134,18 +179,35 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
             var decOppId = _idEncryption.TryDecrypt(request.OpportunityId);
             if (!decOppId.HasValue || decOppId.Value == Guid.Empty)
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified opportunity does not exist."
+                );
             }
 
             var opp = await _opportunityRepository.GetByIdAsync(decOppId.Value, ct);
             if (opp == null || opp.TenantId != tenantId.Value || opp.IsDeleted)
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified opportunity does not exist."
+                );
             }
 
-            if (!_visibilityPolicy.IsVisible(opp, tenantId.Value, callerUserId.Value, callerTeamIds, activeGrants))
+            if (
+                !_visibilityPolicy.IsVisible(
+                    opp,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    callerTeamIds,
+                    activeGrants
+                )
+            )
             {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist or is out of scope.");
+                return Error.NotFound(
+                    "CRM_RECORD_NOT_FOUND",
+                    "The specified opportunity does not exist or is out of scope."
+                );
             }
 
             parentOpportunityId = opp.Id;
@@ -162,7 +224,8 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
             accountId: parentAccountId,
             opportunityId: parentOpportunityId,
             activityKind: request.ActivityKind,
-            ct: ct);
+            ct: ct
+        );
 
         // Fetch live WorkItem statuses for follow-up activities
         var workItemIds = activities
@@ -181,48 +244,69 @@ public sealed class GetSalesActivitiesQueryHandler : IRequestHandler<GetSalesAct
             }
         }
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.activities", ct);
-        var isPiiRestricted = restrictedFields.Contains("containsPii", StringComparer.OrdinalIgnoreCase) ||
-                              restrictedFields.Contains("bodyText", StringComparer.OrdinalIgnoreCase);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.activities",
+            ct
+        );
+        var isPiiRestricted =
+            restrictedFields.Contains("containsPii", StringComparer.OrdinalIgnoreCase)
+            || restrictedFields.Contains("bodyText", StringComparer.OrdinalIgnoreCase);
 
-        var dtos = activities.Select(a =>
-        {
-            var maskedKeys = new List<string>();
-            string? bodyText = a.BodyText;
-
-            if (a.ContainsPii && isPiiRestricted)
+        var dtos = activities
+            .Select(a =>
             {
-                bodyText = null;
-                maskedKeys.Add("bodyText");
-            }
+                var maskedKeys = new List<string>();
+                string? bodyText = a.BodyText;
 
-            string? workItemStatus = null;
-            if (a.WorkItemRefId.HasValue && workItemStatuses.TryGetValue(a.WorkItemRefId.Value, out var s))
-            {
-                workItemStatus = s;
-            }
+                if (a.ContainsPii && isPiiRestricted)
+                {
+                    bodyText = null;
+                    maskedKeys.Add("bodyText");
+                }
 
-            var isComm = a.ActivityKind == SalesActivityKind.CommunicationSent || a.CommunicationRefId.HasValue;
+                string? workItemStatus = null;
+                if (
+                    a.WorkItemRefId.HasValue
+                    && workItemStatuses.TryGetValue(a.WorkItemRefId.Value, out var s)
+                )
+                {
+                    workItemStatus = s;
+                }
 
-            return new SalesActivityDto(
-                ActivityId: _idEncryption.Encrypt(a.Id),
-                LeadId: a.LeadId.HasValue ? _idEncryption.Encrypt(a.LeadId.Value) : null,
-                AccountId: a.AccountId.HasValue ? _idEncryption.Encrypt(a.AccountId.Value) : null,
-                OpportunityId: a.OpportunityId.HasValue ? _idEncryption.Encrypt(a.OpportunityId.Value) : null,
-                PartyId: a.PartyId.HasValue ? _idEncryption.Encrypt(a.PartyId.Value) : null,
-                ActivityKind: a.ActivityKind,
-                Summary: a.Summary,
-                BodyText: bodyText,
-                WorkItemRefId: a.WorkItemRefId.HasValue ? _idEncryption.Encrypt(a.WorkItemRefId.Value) : null,
-                WorkItemStatus: workItemStatus,
-                CommunicationRefId: isComm ? _idEncryption.Encrypt(a.CommunicationRefId ?? a.Id) : null,
-                CommunicationDeliveryStatus: isComm ? "Sent" : null,
-                ActorUserId: a.ActorUserId.HasValue ? _idEncryption.Encrypt(a.ActorUserId.Value) : null,
-                ActorDisplaySnapshot: a.ActorDisplaySnapshot,
-                OccurredAtUtc: a.OccurredAtUtc,
-                MaskedFieldKeys: maskedKeys
-            );
-        }).ToList();
+                var isComm =
+                    a.ActivityKind == SalesActivityKind.CommunicationSent
+                    || a.CommunicationRefId.HasValue;
+
+                return new SalesActivityDto(
+                    ActivityId: _idEncryption.Encrypt(a.Id),
+                    LeadId: a.LeadId.HasValue ? _idEncryption.Encrypt(a.LeadId.Value) : null,
+                    AccountId: a.AccountId.HasValue
+                        ? _idEncryption.Encrypt(a.AccountId.Value)
+                        : null,
+                    OpportunityId: a.OpportunityId.HasValue
+                        ? _idEncryption.Encrypt(a.OpportunityId.Value)
+                        : null,
+                    PartyId: a.PartyId.HasValue ? _idEncryption.Encrypt(a.PartyId.Value) : null,
+                    ActivityKind: a.ActivityKind,
+                    Summary: a.Summary,
+                    BodyText: bodyText,
+                    WorkItemRefId: a.WorkItemRefId.HasValue
+                        ? _idEncryption.Encrypt(a.WorkItemRefId.Value)
+                        : null,
+                    WorkItemStatus: workItemStatus,
+                    CommunicationRefId: isComm
+                        ? _idEncryption.Encrypt(a.CommunicationRefId ?? a.Id)
+                        : null,
+                    CommunicationDeliveryStatus: isComm ? "Sent" : null,
+                    ActorUserId: a.ActorUserId.HasValue
+                        ? _idEncryption.Encrypt(a.ActorUserId.Value)
+                        : null,
+                    ActorDisplaySnapshot: a.ActorDisplaySnapshot,
+                    OccurredAtUtc: a.OccurredAtUtc,
+                    MaskedFieldKeys: maskedKeys
+                );
+            })
+            .ToList();
 
         return new PagedResult<SalesActivityDto>(dtos, totalCount, page, pageSize);
     }

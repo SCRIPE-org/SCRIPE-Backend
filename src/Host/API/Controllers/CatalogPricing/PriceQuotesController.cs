@@ -31,20 +31,29 @@ public sealed class PriceQuotesController(ISender mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Calculate(
         [FromBody] CalculatePriceQuoteRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(new CalculatePriceQuoteCommand(
-            request.OfferingId,
-            request.SchedulableResourceId,
-            request.PartyId,
-            request.Quantity,
-            request.RequestedStartUtc,
-            request.RequestedEndUtc,
-            request.CurrencyCode,
-            request.ExpiresAtUtc), ct);
+        var result = await mediator.Send(
+            new CalculatePriceQuoteCommand(
+                request.OfferingId,
+                request.SchedulableResourceId,
+                request.PartyId,
+                request.Quantity,
+                request.RequestedStartUtc,
+                request.RequestedEndUtc,
+                request.CurrencyCode,
+                request.ExpiresAtUtc
+            ),
+            ct
+        );
 
         return result.IsSuccess
-            ? this.ToIdempotentCreatedResult($"/api/v1/catalog-pricing/price-quotes/{result.Value.Id}", result.Value, result.Value.WasIdempotentReplay)
+            ? this.ToIdempotentCreatedResult(
+                $"/api/v1/catalog-pricing/price-quotes/{result.Value.Id}",
+                result.Value,
+                result.Value.WasIdempotentReplay
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -58,12 +67,13 @@ public sealed class PriceQuotesController(ISender mediator) : ControllerBase
     public async Task<IActionResult> Override(
         string priceQuoteId,
         [FromBody] OverridePriceQuoteRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(new OverridePriceQuoteCommand(
-            priceQuoteId,
-            request.AdjustmentAmount,
-            request.Reason), ct);
+        var result = await mediator.Send(
+            new OverridePriceQuoteCommand(priceQuoteId, request.AdjustmentAmount, request.Reason),
+            ct
+        );
         return result.IsSuccess
             ? this.ToIdempotentOkResult(result.Value, result.Value.WasIdempotentReplay)
             : this.ErrorResult(result.Error);

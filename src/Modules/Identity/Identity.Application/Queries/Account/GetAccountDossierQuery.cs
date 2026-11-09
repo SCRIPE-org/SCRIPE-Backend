@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/dossier (Page 1: Personal Profile & Dynamic Custom Fields).
 /// </summary>
 public sealed record GetAccountDossierQuery() : IQuery<Result<AccountDossierDto>>;
-
-
-

@@ -1,8 +1,8 @@
-﻿using Core.Application.Common;
+﻿using Analytics.Application.DTOs;
+using Analytics.Domain.Interfaces;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Analytics.Application.DTOs;
-using Analytics.Domain.Interfaces;
+using Core.Application.Common;
 
 namespace Analytics.Application.Queries;
 
@@ -24,12 +24,22 @@ public sealed class GetAnalyticsEventsQueryHandler
 
     public async Task<Result<PagedResult<AnalyticsEventResponse>>> Handle(
         GetAnalyticsEventsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page, request.PageSize, request.EventName, ct);
+            request.Page,
+            request.PageSize,
+            request.EventName,
+            ct
+        );
 
         var dtos = _mapper.Map<List<AnalyticsEventResponse>>(items);
-        return new PagedResult<AnalyticsEventResponse>(dtos, totalCount, request.Page, request.PageSize);
+        return new PagedResult<AnalyticsEventResponse>(
+            dtos,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 }

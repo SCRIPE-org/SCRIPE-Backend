@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -17,16 +17,18 @@ public class ResourceRentalOfferingRepositoryTests
         var offeringId = Guid.NewGuid();
         var resourceId = Guid.NewGuid();
 
-        await repo.AddAsync(new ResourceRentalOffering
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            OfferingId = offeringId,
-            ResourceId = resourceId,
-            MinDurationMinutes = 30,
-            MaxDurationMinutes = 180,
-            IncrementMinutes = 30,
-        });
+        await repo.AddAsync(
+            new ResourceRentalOffering
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                OfferingId = offeringId,
+                ResourceId = resourceId,
+                MinDurationMinutes = 30,
+                MaxDurationMinutes = 180,
+                IncrementMinutes = 30,
+            }
+        );
         await context.SaveChangesAsync();
 
         var found = await repo.GetByOfferingIdAsync(offeringId);
@@ -52,8 +54,24 @@ public class ResourceRentalOfferingRepositoryTests
         var repo = new ResourceRentalOfferingRepository(context);
         var sharedResourceId = Guid.NewGuid();
 
-        await repo.AddAsync(new ResourceRentalOffering { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = Guid.NewGuid(), ResourceId = sharedResourceId });
-        await repo.AddAsync(new ResourceRentalOffering { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = Guid.NewGuid(), ResourceId = Guid.NewGuid() });
+        await repo.AddAsync(
+            new ResourceRentalOffering
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                OfferingId = Guid.NewGuid(),
+                ResourceId = sharedResourceId,
+            }
+        );
+        await repo.AddAsync(
+            new ResourceRentalOffering
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                OfferingId = Guid.NewGuid(),
+                ResourceId = Guid.NewGuid(),
+            }
+        );
         await context.SaveChangesAsync();
 
         var results = await repo.GetByResourceIdAsync(sharedResourceId);
@@ -83,12 +101,21 @@ public class ResourceRentalOfferingRepositoryTests
         var found = await repo.GetByResourceIdForUpdateAsync(resourceId);
 
         found.Should().ContainSingle();
-        context.Entry(found[0]).State.Should().Be(Microsoft.EntityFrameworkCore.EntityState.Unchanged);
+        context
+            .Entry(found[0])
+            .State.Should()
+            .Be(Microsoft.EntityFrameworkCore.EntityState.Unchanged);
         context.Entry(found[0]).Property(item => item.Version).OriginalValue.Should().Be(1);
 
         found[0].Version++;
 
-        context.Entry(found[0]).Property(item => item.Version).OriginalValue.Should().Be(1,
-            "the database predicate must compare against the persisted version, not the incremented value");
+        context
+            .Entry(found[0])
+            .Property(item => item.Version)
+            .OriginalValue.Should()
+            .Be(
+                1,
+                "the database predicate must compare against the persisted version, not the incremented value"
+            );
     }
 }

@@ -1,12 +1,11 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Venue.Application.DTOs;
 using Venue.Domain.Interfaces;
-using Core.Application.Authorization;
-
 
 namespace Venue.Application.Queries;
 
@@ -32,7 +31,8 @@ public sealed class GetReservationsQueryHandler
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
         IOperationalScopeAccessResolver scopeGuard,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -45,7 +45,8 @@ public sealed class GetReservationsQueryHandler
 
     public async Task<Result<PagedResult<ReservationListResponse>>> Handle(
         GetReservationsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? resourceId = null;
         if (!string.IsNullOrWhiteSpace(request.ResourceId))
@@ -55,7 +56,8 @@ public sealed class GetReservationsQueryHandler
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+                );
             }
             resourceId = decrypted.Value;
         }
@@ -74,7 +76,8 @@ public sealed class GetReservationsQueryHandler
                 {
                     return Error.Validation(
                         ErrorCodes.InvalidFormat,
-                        _l["entity.invalidId", new { entity = _l.Entity("party") }]);
+                        _l["entity.invalidId", new { entity = _l.Entity("party") }]
+                    );
                 }
             }
             else
@@ -88,22 +91,29 @@ public sealed class GetReservationsQueryHandler
         if (tenantId != Guid.Empty)
         {
             var targets = await _resources.GetAllTargetsAsync(tenantId, ct);
-            var scopeTargets = targets.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
-            allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(tenantId, scopeTargets, ct);
+            var scopeTargets = targets
+                .Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId))
+                .ToList();
+            allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(
+                tenantId,
+                scopeTargets,
+                ct
+            );
         }
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (items, totalCount) = await _repository.GetPagedAsync(page, pageSize, resourceId, allowedIds, customerPartyId, ct);
+        var (items, totalCount) = await _repository.GetPagedAsync(
+            page,
+            pageSize,
+            resourceId,
+            allowedIds,
+            customerPartyId,
+            ct
+        );
 
         var dtos = _mapper.Map<List<ReservationListResponse>>(items);
-        return new PagedResult<ReservationListResponse>(
-            dtos,
-            totalCount,
-            page,
-            pageSize);
+        return new PagedResult<ReservationListResponse>(dtos, totalCount, page, pageSize);
     }
 }
-
-

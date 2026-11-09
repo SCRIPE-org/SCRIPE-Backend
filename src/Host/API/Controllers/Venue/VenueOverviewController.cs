@@ -37,7 +37,8 @@ public sealed class VenueOverviewController : ControllerBase
     public async Task<IActionResult> GetOverview(
         [FromQuery] string? facilityId,
         [FromQuery] string? date,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetVenueOverviewQuery(facilityId, date), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

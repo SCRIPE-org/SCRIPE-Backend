@@ -57,7 +57,9 @@ public class Bcp47CatalogTests
     [InlineData("mo", "ro")]
     [InlineData("bh", "bho")]
     public void DeprecatedSubtagsAreExcludedWhileTheirReplacementsAreNot(
-        string deprecated, string replacement)
+        string deprecated,
+        string replacement
+    )
     {
         Bcp47.IsRegisteredLanguage(deprecated).Should().BeFalse();
         // "bho" is three letters, so it is legitimately outside this catalog -- the assertion is that

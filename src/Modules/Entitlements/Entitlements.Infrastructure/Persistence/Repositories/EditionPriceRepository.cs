@@ -1,4 +1,3 @@
-
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -77,8 +76,7 @@ public class EditionPriceRepository : IEditionPriceRepository
     {
         // L-08 fix: Soft-delete instead of hard delete to maintain audit trail
         var prices = await _context
-            .EditionPrices
-            .Where(new EditionPriceByEditionSpec(editionId))
+            .EditionPrices.Where(new EditionPriceByEditionSpec(editionId))
             .Where(p => !p.IsDeleted)
             .ToListAsync(ct);
 

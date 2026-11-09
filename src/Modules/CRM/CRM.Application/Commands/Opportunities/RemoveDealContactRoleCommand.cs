@@ -20,6 +20,7 @@ public sealed record RemoveDealContactRoleCommand(
     IReadOnlyCollection<Guid>? CallerTeamIds = null
 ) : ICommand<bool>, IRequireFeature, IIdempotentCommand
 {
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
 }

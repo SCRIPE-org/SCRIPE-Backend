@@ -87,4 +87,3 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         context.Succeed(requirement);
     }
 }
-

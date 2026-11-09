@@ -13,9 +13,12 @@ public sealed record PlatformHealthResponse
     public RuntimeVitalsDto Runtime { get; init; } = default!;
     public InfrastructureHealthDto Infrastructure { get; init; } = default!;
     public IReadOnlyList<ModuleHealthDto> Modules { get; init; } = Array.Empty<ModuleHealthDto>();
-    public IReadOnlyList<HealthCheckItemDto> Checks { get; init; } = Array.Empty<HealthCheckItemDto>();
-    public IReadOnlyList<ExternalDependencyDto> ExternalDependencies { get; init; } = Array.Empty<ExternalDependencyDto>();
-    public IReadOnlyList<HealthIncidentDto> Incidents { get; init; } = Array.Empty<HealthIncidentDto>();
+    public IReadOnlyList<HealthCheckItemDto> Checks { get; init; } =
+        Array.Empty<HealthCheckItemDto>();
+    public IReadOnlyList<ExternalDependencyDto> ExternalDependencies { get; init; } =
+        Array.Empty<ExternalDependencyDto>();
+    public IReadOnlyList<HealthIncidentDto> Incidents { get; init; } =
+        Array.Empty<HealthIncidentDto>();
 }
 
 /// <summary>

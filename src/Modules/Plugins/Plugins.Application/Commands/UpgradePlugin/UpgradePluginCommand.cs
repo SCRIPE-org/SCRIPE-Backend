@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.UpgradePlugin;
@@ -7,7 +7,11 @@ namespace Plugins.Application.Commands.UpgradePlugin;
 /// <summary>Command to upgrade a plugin installation to a specific newer version.
 /// Requires the Plugins.MarketplaceInstall feature to be enabled for the tenant.
 /// </summary>
-public sealed record UpgradePluginCommand(Guid InstallationId, Guid TenantId, Guid NewVersionId) : ICommand, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
+public sealed record UpgradePluginCommand(Guid InstallationId, Guid TenantId, Guid NewVersionId)
+    : ICommand,
+        IRequireFeature,
+        IHasRestrictableFields,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Plugins.MarketplaceInstall";

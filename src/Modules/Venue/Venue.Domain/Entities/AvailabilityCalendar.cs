@@ -34,7 +34,8 @@ public class AvailabilityCalendar : AuditableEntity<Guid>, ITenantAwareEntity
     /// </summary>
     public long Version { get; set; } = 1;
 
-    public virtual ICollection<AvailabilityWindow> Windows { get; set; } = new List<AvailabilityWindow>();
+    public virtual ICollection<AvailabilityWindow> Windows { get; set; } =
+        new List<AvailabilityWindow>();
 
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];

@@ -8,7 +8,9 @@ namespace CatalogPricing.Application.Queries;
 /// <summary>
 /// Represents the GetTaxCategoriesQuery type.
 /// </summary>
-public sealed record GetTaxCategoriesQuery : IQuery<Result<IReadOnlyList<TaxCategoryResponse>>>, IRequireFeature
+public sealed record GetTaxCategoriesQuery
+    : IQuery<Result<IReadOnlyList<TaxCategoryResponse>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

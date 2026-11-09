@@ -23,12 +23,12 @@ public interface IPartyKernelUnitOfWork : IUnitOfWork
 public enum PartyCreateSaveOutcome
 {
     Saved = 0,
-    QuotaChangedConcurrently = 1
+    QuotaChangedConcurrently = 1,
 }
 
 /// <summary>Provider-neutral outcome for an optimistic concurrency race on a Party identity aggregate.</summary>
 public enum PartyUpdateSaveOutcome
 {
     Saved = 0,
-    ConcurrencyConflict = 1
+    ConcurrencyConflict = 1,
 }

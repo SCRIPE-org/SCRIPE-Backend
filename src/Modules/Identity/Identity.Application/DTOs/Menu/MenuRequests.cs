@@ -6,9 +6,9 @@ namespace Identity.Application.DTOs.Menu;
 /// Request DTO for creating a menu item.
 /// </summary>
 public sealed record CreateMenuItemRequest(
-    [Required][MaxLength(100)] string Slug,
-    [Required][MaxLength(200)] string NameEn,
-    [Required][MaxLength(200)] string NameAr,
+    [Required] [MaxLength(100)] string Slug,
+    [Required] [MaxLength(200)] string NameEn,
+    [Required] [MaxLength(200)] string NameAr,
     [MaxLength(500)] string? Href,
     [MaxLength(100)] string? Icon,
     int Order,
@@ -24,9 +24,9 @@ public sealed record CreateMenuItemRequest(
 /// Request DTO for updating a menu item.
 /// </summary>
 public sealed record UpdateMenuItemRequest(
-    [Required][MaxLength(100)] string Slug,
-    [Required][MaxLength(200)] string NameEn,
-    [Required][MaxLength(200)] string NameAr,
+    [Required] [MaxLength(100)] string Slug,
+    [Required] [MaxLength(200)] string NameEn,
+    [Required] [MaxLength(200)] string NameAr,
     [MaxLength(500)] string? Href,
     [MaxLength(100)] string? Icon,
     int Order,
@@ -38,7 +38,9 @@ public sealed record UpdateMenuItemRequest(
     string? WorkspaceId = null,
     bool RequiresTenantContext = false
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>
 /// Request DTO for reordering menu items (drag-drop).

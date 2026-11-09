@@ -20,7 +20,8 @@ public sealed class PartyKernelAuditRedactionRelationalTests
         const string updatedValue = "+1-202-555-0142";
         using var serviceProvider = new ServiceCollection().BuildServiceProvider();
         var interceptor = new AuditableEntityInterceptor(
-            serviceProvider.GetRequiredService<IServiceScopeFactory>());
+            serviceProvider.GetRequiredService<IServiceScopeFactory>()
+        );
 
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -43,7 +44,10 @@ public sealed class PartyKernelAuditRedactionRelationalTests
         await context.SaveChangesAsync();
 
         var createMessage = Assert.Single(await context.OutboxMessages.ToListAsync());
-        var createEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(createMessage.Content, JsonOptions);
+        var createEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+            createMessage.Content,
+            JsonOptions
+        );
         Assert.NotNull(createEvent);
         AssertPayloadRedacted(createEvent.AuditLog.NewValues!, originalValue);
 
@@ -54,7 +58,10 @@ public sealed class PartyKernelAuditRedactionRelationalTests
         await context.SaveChangesAsync();
 
         var updateMessage = Assert.Single(await context.OutboxMessages.ToListAsync());
-        var updateEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(updateMessage.Content, JsonOptions);
+        var updateEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+            updateMessage.Content,
+            JsonOptions
+        );
         Assert.NotNull(updateEvent);
         AssertPayloadRedacted(updateEvent.AuditLog.OldValues!, originalValue);
         AssertPayloadRedacted(updateEvent.AuditLog.NewValues!, updatedValue);
@@ -66,14 +73,28 @@ public sealed class PartyKernelAuditRedactionRelationalTests
         await context.SaveChangesAsync();
 
         var deleteMessage = Assert.Single(await context.OutboxMessages.ToListAsync());
-        var deleteEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(deleteMessage.Content, JsonOptions);
+        var deleteEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+            deleteMessage.Content,
+            JsonOptions
+        );
         Assert.NotNull(deleteEvent);
         AssertPayloadRedacted(deleteEvent.AuditLog.OldValues!, updatedValue);
-        Assert.Contains("\"Value\":\"[REDACTED]\"", deleteEvent.AuditLog.OldValues!, StringComparison.Ordinal);
-        Assert.DoesNotContain(updatedValue, deleteEvent.AuditLog.OldValues!, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"Value\":\"[REDACTED]\"",
+            deleteEvent.AuditLog.OldValues!,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain(
+            updatedValue,
+            deleteEvent.AuditLog.OldValues!,
+            StringComparison.Ordinal
+        );
     }
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
 
     [Fact]
     public void PartyKernel_person_organization_and_contact_values_are_marked_for_audit_redaction()
@@ -96,8 +117,10 @@ public sealed class PartyKernelAuditRedactionRelationalTests
     {
         var property = typeof(T).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), inherit: true),
-            $"{typeof(T).Name}.{propertyName} must not be copied into the audit log in plaintext.");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), inherit: true),
+            $"{typeof(T).Name}.{propertyName} must not be copied into the audit log in plaintext."
+        );
     }
 
     private static void AssertPayloadRedacted(string payload, string rawValue)
@@ -107,7 +130,8 @@ public sealed class PartyKernelAuditRedactionRelationalTests
         Assert.Equal("[REDACTED]", json.RootElement.GetProperty("Value").GetString());
     }
 
-    private sealed class AuditProbeDbContext(DbContextOptions<AuditProbeDbContext> options) : DbContext(options)
+    private sealed class AuditProbeDbContext(DbContextOptions<AuditProbeDbContext> options)
+        : DbContext(options)
     {
         public DbSet<ContactPoint> ContactPoints => Set<ContactPoint>();
         public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

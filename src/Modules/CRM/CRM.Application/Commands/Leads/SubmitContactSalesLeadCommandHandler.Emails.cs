@@ -17,13 +17,18 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         CrmLead lead,
         string displayEditionName,
         SubmitContactSalesLeadCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await SendProspectConfirmationAsync(lead, displayEditionName, ct);
         await SendSalesTeamAlertAsync(lead, displayEditionName, request, ct);
     }
 
-    private async Task SendProspectConfirmationAsync(CrmLead lead, string displayEditionName, CancellationToken ct)
+    private async Task SendProspectConfirmationAsync(
+        CrmLead lead,
+        string displayEditionName,
+        CancellationToken ct
+    )
     {
         try
         {
@@ -33,14 +38,24 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
                 lead.ContactName ?? lead.CompanyName ?? "Valued Partner",
                 lead.CompanyName ?? "your organization",
                 displayEditionName,
-                logoUrl);
+                logoUrl
+            );
 
-            await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(lead.Email!, subject, body, ct);
-            _logger.LogInformation("Sent prospect confirmation email for CRM lead {LeadId}", lead.Id);
+            await _emailSender
+                .ForRole(EmailSenderRole.Sales)
+                .SendEmailAsync(lead.Email!, subject, body, ct);
+            _logger.LogInformation(
+                "Sent prospect confirmation email for CRM lead {LeadId}",
+                lead.Id
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to send prospect confirmation email for CRM lead {LeadId}", lead.Id);
+            _logger.LogWarning(
+                ex,
+                "Failed to send prospect confirmation email for CRM lead {LeadId}",
+                lead.Id
+            );
         }
     }
 
@@ -48,28 +63,43 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         CrmLead lead,
         string displayEditionName,
         SubmitContactSalesLeadCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         try
         {
             var salesEmail = _configuration["Leads:SalesNotificationEmail"];
             if (string.IsNullOrWhiteSpace(salesEmail))
             {
-                _logger.LogDebug("Leads:SalesNotificationEmail not configured; skipping sales team alert.");
+                _logger.LogDebug(
+                    "Leads:SalesNotificationEmail not configured; skipping sales team alert."
+                );
                 return;
             }
 
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
             var leadsUrl = _urlResolver.GetPlatformUrl("crm/leads");
             var subject = $"New CRM Lead: {lead.CompanyName} ({lead.ContactName})";
-            var body = BuildSalesTeamAlertEmail(lead, displayEditionName, leadsUrl, logoUrl, request);
+            var body = BuildSalesTeamAlertEmail(
+                lead,
+                displayEditionName,
+                leadsUrl,
+                logoUrl,
+                request
+            );
 
-            await _emailSender.ForRole(EmailSenderRole.Sales).SendEmailAsync(salesEmail, subject, body, ct);
+            await _emailSender
+                .ForRole(EmailSenderRole.Sales)
+                .SendEmailAsync(salesEmail, subject, body, ct);
             _logger.LogInformation("Sent sales team alert for CRM lead {LeadId}", lead.Id);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to send sales team alert for CRM lead {LeadId}", lead.Id);
+            _logger.LogWarning(
+                ex,
+                "Failed to send sales team alert for CRM lead {LeadId}",
+                lead.Id
+            );
         }
     }
 
@@ -77,7 +107,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         string contactName,
         string companyName,
         string? editionKey,
-        string? logoUrl)
+        string? logoUrl
+    )
     {
         var safeName = Html(contactName);
         var safeCompany = Html(companyName);
@@ -88,14 +119,19 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
 
         var content = string.Concat(
             P($"Hi {Strong(safeName)},"),
-            P($"Thank you for reaching out. We received your request for {planText} on behalf of {Strong(safeCompany)}."),
+            P(
+                $"Thank you for reaching out. We received your request for {planText} on behalf of {Strong(safeCompany)}."
+            ),
             Steps(
                 ("Review", "Our sales team will review your request and company context."),
                 ("Follow-up", "We will reach out within one business day."),
-                ("Demo", $"We will tailor the conversation around {safeCompany}'s priorities.")),
+                ("Demo", $"We will tailor the conversation around {safeCompany}'s priorities.")
+            ),
             Callout(
                 "You can reply to this email if there is anything urgent to add.",
-                EmailTone.Info));
+                EmailTone.Info
+            )
+        );
 
         return Page(
             "Request received",
@@ -103,7 +139,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             content,
             logoUrl,
             footerNote: "SCRIPE Enterprise Sales",
-            preheader: $"We received {safeCompany}'s SCRIPE request.");
+            preheader: $"We received {safeCompany}'s SCRIPE request."
+        );
     }
 
     private static string BuildSalesTeamAlertEmail(
@@ -111,29 +148,36 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         string displayEditionName,
         string leadsUrl,
         string? logoUrl,
-        SubmitContactSalesLeadCommand request)
+        SubmitContactSalesLeadCommand request
+    )
     {
         var safeName = Html(lead.ContactName);
         var safeCompany = Html(lead.CompanyName);
         var safeEmail = Html(lead.Email);
         var safeEdition = Html(
-            string.IsNullOrWhiteSpace(lead.SourceReference) ? "Not specified" : displayEditionName);
+            string.IsNullOrWhiteSpace(lead.SourceReference) ? "Not specified" : displayEditionName
+        );
         var safeTeam = Html(
-            string.IsNullOrWhiteSpace(request.TeamSize) ? "Not specified" : request.TeamSize);
+            string.IsNullOrWhiteSpace(request.TeamSize) ? "Not specified" : request.TeamSize
+        );
         var safePriority = Html(
-            string.IsNullOrWhiteSpace(request.PrimaryPriority) ? "Not specified" : request.PrimaryPriority);
+            string.IsNullOrWhiteSpace(request.PrimaryPriority)
+                ? "Not specified"
+                : request.PrimaryPriority
+        );
         var safeBusiness = Html(
-            string.IsNullOrWhiteSpace(request.BusinessType) ? "Not specified" : request.BusinessType);
-        var safePhone = Html(
-            string.IsNullOrWhiteSpace(lead.Phone) ? "Not provided" : lead.Phone);
+            string.IsNullOrWhiteSpace(request.BusinessType) ? "Not specified" : request.BusinessType
+        );
+        var safePhone = Html(string.IsNullOrWhiteSpace(lead.Phone) ? "Not provided" : lead.Phone);
         var safeSubmittedAt = Html(DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm 'UTC'"));
 
         var messageDisplay = "No message provided";
         if (!string.IsNullOrWhiteSpace(request.Message))
         {
-            var raw = request.Message.Length > MaxMessageLength
-                ? request.Message[..MaxMessageLength] + "..."
-                : request.Message;
+            var raw =
+                request.Message.Length > MaxMessageLength
+                    ? request.Message[..MaxMessageLength] + "..."
+                    : request.Message;
             messageDisplay = Html(raw);
         }
 
@@ -146,16 +190,19 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             Row("Team size", safeTeam),
             Row("Business type", safeBusiness),
             Row("Priority", safePriority),
-            Row("Submitted", safeSubmittedAt));
+            Row("Submitted", safeSubmittedAt)
+        );
 
         var content = string.Concat(
             P("A new contact-sales lead was submitted from the SCRIPE website."),
             Card(rows, "Lead details"),
             Callout(
                 $"<strong>Message from prospect:</strong><br />{messageDisplay}",
-                EmailTone.Warning),
+                EmailTone.Warning
+            ),
             Button(leadsUrl, "Open CRM Leads"),
-            Muted("Follow up within one business day for best conversion rates."));
+            Muted("Follow up within one business day for best conversion rates.")
+        );
 
         return Page(
             "New sales lead",
@@ -163,7 +210,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             content,
             logoUrl,
             footerNote: "Internal SCRIPE sales alert.",
-            preheader: $"New CRM lead: {safeCompany} ({safeName}).");
+            preheader: $"New CRM lead: {safeCompany} ({safeName})."
+        );
     }
 
     private static string Html(string? value) =>

@@ -1,9 +1,9 @@
-using CRM.Application.Abstractions;
-using CRM.Domain.Entities;
-using CRM.Domain.Enums;
 using Core.Application.Abstractions;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Services;
+using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using NSubstitute;
 using Xunit;
@@ -13,11 +13,15 @@ namespace CRM.Application.Tests;
 public class CrmEntityExistenceCheckerTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
+    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy =
+        Substitute.For<ICrmRecordVisibilityPolicy>();
     private readonly ICrmLeadRepository _leadRepository = Substitute.For<ICrmLeadRepository>();
-    private readonly ICrmOpportunityRepository _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
-    private readonly ICrmAccountPartyRefRepository _accountRepository = Substitute.For<ICrmAccountPartyRefRepository>();
-    private readonly ICrmContactPartyRefRepository _contactRepository = Substitute.For<ICrmContactPartyRefRepository>();
+    private readonly ICrmOpportunityRepository _opportunityRepository =
+        Substitute.For<ICrmOpportunityRepository>();
+    private readonly ICrmAccountPartyRefRepository _accountRepository =
+        Substitute.For<ICrmAccountPartyRefRepository>();
+    private readonly ICrmContactPartyRefRepository _contactRepository =
+        Substitute.For<ICrmContactPartyRefRepository>();
     private readonly CrmEntityExistenceChecker _checker;
 
     public CrmEntityExistenceCheckerTests()
@@ -30,27 +34,29 @@ public class CrmEntityExistenceCheckerTests
             _leadRepository,
             _opportunityRepository,
             _accountRepository,
-            _contactRepository);
+            _contactRepository
+        );
     }
 
     [Fact]
     public void HandledKeys_ShouldContainExactlyFourCrmEntityTypes()
     {
         // Assert
-        _checker.HandledKeys.Should().BeEquivalentTo(new[]
-        {
-            "crm.lead",
-            "crm.account",
-            "crm.contact",
-            "crm.opportunity"
-        });
+        _checker
+            .HandledKeys.Should()
+            .BeEquivalentTo(new[] { "crm.lead", "crm.account", "crm.contact", "crm.opportunity" });
     }
 
     [Fact]
     public async Task ExistsAsync_ShouldReturnFalse_ForUnknownEntityTypeKey()
     {
         // Act
-        var result = await _checker.ExistsAsync("unknown.entity", Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None);
+        var result = await _checker.ExistsAsync(
+            "unknown.entity",
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            CancellationToken.None
+        );
 
         // Assert
         result.Should().BeFalse();
@@ -63,7 +69,12 @@ public class CrmEntityExistenceCheckerTests
         _currentUser.TenantId.Returns((Guid?)null);
 
         // Act
-        var result = await _checker.ExistsAsync("crm.lead", Guid.NewGuid(), null, CancellationToken.None);
+        var result = await _checker.ExistsAsync(
+            "crm.lead",
+            Guid.NewGuid(),
+            null,
+            CancellationToken.None
+        );
 
         // Assert: Fail closed when tenant context is missing
         result.Should().BeFalse();
@@ -73,7 +84,12 @@ public class CrmEntityExistenceCheckerTests
     public async Task ExistsAsync_ShouldReturnFalse_WhenTenantIdIsEmptyGuid()
     {
         // Act
-        var result = await _checker.ExistsAsync("crm.lead", Guid.NewGuid(), Guid.Empty, CancellationToken.None);
+        var result = await _checker.ExistsAsync(
+            "crm.lead",
+            Guid.NewGuid(),
+            Guid.Empty,
+            CancellationToken.None
+        );
 
         // Assert
         result.Should().BeFalse();
@@ -83,7 +99,12 @@ public class CrmEntityExistenceCheckerTests
     public async Task ExistsBatchAsync_ShouldReturnEmptySet_WhenInputIdsEmpty()
     {
         // Act
-        var result = await _checker.ExistsBatchAsync("crm.lead", [], Guid.NewGuid(), CancellationToken.None);
+        var result = await _checker.ExistsBatchAsync(
+            "crm.lead",
+            [],
+            Guid.NewGuid(),
+            CancellationToken.None
+        );
 
         // Assert
         result.Should().BeEmpty();
@@ -97,18 +118,25 @@ public class CrmEntityExistenceCheckerTests
         var leadId = Guid.NewGuid();
         var lead = new CRM.Domain.Entities.CrmLead { Id = leadId, TenantId = tenantId };
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _visibilityPolicy.CanViewRecordAsync(
-            lead,
-            tenantId,
-            _currentUser.Id!.Value,
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<DateTime>(),
-            CRM.Domain.Enums.CrmGrantEntityType.Lead,
-            Arg.Any<CancellationToken>()
-        ).Returns(true);
+        _visibilityPolicy
+            .CanViewRecordAsync(
+                lead,
+                tenantId,
+                _currentUser.Id!.Value,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                CRM.Domain.Enums.CrmGrantEntityType.Lead,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         // Act
-        var result = await _checker.ExistsAsync("crm.lead", leadId, tenantId, CancellationToken.None);
+        var result = await _checker.ExistsAsync(
+            "crm.lead",
+            leadId,
+            tenantId,
+            CancellationToken.None
+        );
 
         // Assert
         result.Should().BeTrue();
@@ -120,10 +148,17 @@ public class CrmEntityExistenceCheckerTests
         // Arrange
         var tenantId = _currentUser.TenantId!.Value;
         var leadId = Guid.NewGuid();
-        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns((CRM.Domain.Entities.CrmLead?)null);
+        _leadRepository
+            .GetByIdAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns((CRM.Domain.Entities.CrmLead?)null);
 
         // Act
-        var result = await _checker.ExistsAsync("crm.lead", leadId, tenantId, CancellationToken.None);
+        var result = await _checker.ExistsAsync(
+            "crm.lead",
+            leadId,
+            tenantId,
+            CancellationToken.None
+        );
 
         // Assert
         result.Should().BeFalse();
@@ -137,18 +172,25 @@ public class CrmEntityExistenceCheckerTests
         var leadId = Guid.NewGuid();
         var lead = new CRM.Domain.Entities.CrmLead { Id = leadId, TenantId = tenantId };
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _visibilityPolicy.CanViewRecordAsync(
-            lead,
-            tenantId,
-            _currentUser.Id!.Value,
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<DateTime>(),
-            CRM.Domain.Enums.CrmGrantEntityType.Lead,
-            Arg.Any<CancellationToken>()
-        ).Returns(false);
+        _visibilityPolicy
+            .CanViewRecordAsync(
+                lead,
+                tenantId,
+                _currentUser.Id!.Value,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                CRM.Domain.Enums.CrmGrantEntityType.Lead,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
 
         // Act
-        var result = await _checker.ExistsAsync("crm.lead", leadId, tenantId, CancellationToken.None);
+        var result = await _checker.ExistsAsync(
+            "crm.lead",
+            leadId,
+            tenantId,
+            CancellationToken.None
+        );
 
         // Assert
         result.Should().BeFalse();

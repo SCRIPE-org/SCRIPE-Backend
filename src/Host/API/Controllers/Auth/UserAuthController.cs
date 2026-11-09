@@ -1,6 +1,6 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -11,7 +11,6 @@ using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.DTOs.User;
 using global::Identity.Application.Queries.Auth;
 using global::Identity.Application.Queries.User;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -53,9 +52,7 @@ public class UserAuthController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -81,9 +78,7 @@ public class UserAuthController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -304,11 +299,8 @@ public class UserAuthController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
-
 
     /// <summary>
     /// User logout (invalidate refresh token)
@@ -344,9 +336,7 @@ public class UserAuthController : ControllerBase
         var command = new EnableUser2FACommand(id);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -386,9 +376,7 @@ public class UserAuthController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -484,7 +472,10 @@ public class UserAuthController : ControllerBase
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
-        var result = await _mediator.Send(new UnlinkUserExternalAccountCommand(id, externalLoginId), ct);
+        var result = await _mediator.Send(
+            new UnlinkUserExternalAccountCommand(id, externalLoginId),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 

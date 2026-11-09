@@ -5,7 +5,8 @@ namespace Identity.Application.Queries.Theme;
 /// <summary>
 /// Validator for ToggleThemeFavoriteCommand.
 /// </summary>
-public sealed class ToggleThemeFavoriteCommandValidator : AbstractValidator<ToggleThemeFavoriteCommand>
+public sealed class ToggleThemeFavoriteCommandValidator
+    : AbstractValidator<ToggleThemeFavoriteCommand>
 {
     public ToggleThemeFavoriteCommandValidator()
     {

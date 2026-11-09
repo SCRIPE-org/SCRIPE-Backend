@@ -55,7 +55,6 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
-
             // ── Contact Relationships (Party Relationships) ──
             new(
                 Resource: "party-relationships",
@@ -97,7 +96,6 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
-
             // ── Contact Methods (Contact Points) ──
             new(
                 Resource: "contact-points",
@@ -139,7 +137,6 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
-
             // ── Duplicate Review Candidates (Merge Candidates) ──
             new(
                 Resource: "merge-candidates",
@@ -180,6 +177,6 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameAr: "حذف مرشحي التكرار",
                 Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
-            )
+            ),
         };
 }

@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
-using Entitlements.Application.Queries.Connect;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
+using Entitlements.Application.Queries.Connect;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
 
@@ -9,5 +9,4 @@ namespace Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
 /// <summary>
 /// Represents the GetCommissionDashboardQuery type.
 /// </summary>
-public sealed record GetCommissionDashboardQuery()
-    : IQuery<Result<CommissionDashboardResponse>>;
+public sealed record GetCommissionDashboardQuery() : IQuery<Result<CommissionDashboardResponse>>;

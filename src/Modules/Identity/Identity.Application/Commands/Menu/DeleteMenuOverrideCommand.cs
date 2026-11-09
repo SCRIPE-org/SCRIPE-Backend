@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 
@@ -13,7 +13,8 @@ namespace Identity.Application.Commands.Menu;
 public sealed record DeleteMenuOverrideCommand(Guid Id)
     : ICommand,
         IInvalidatesCache,
-        IRequireFeature, IIdempotentCommand
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["MenuItems:"];

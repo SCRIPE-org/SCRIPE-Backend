@@ -23,16 +23,58 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
     private readonly string _platformDomain;
 
     // Default reserved subdomains (overridable via config)
-    private static readonly HashSet<string> DefaultReservedSubdomains = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> DefaultReservedSubdomains = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        "www", "api", "admin", "app", "mail", "support", "help", "docs",
-        "status", "blog", "cdn", "ftp", "staging", "dev", "test", "demo",
-        "login", "auth", "dashboard", "billing", "payments", "graphql",
-        "ws", "socket", "webhook", "internal", "system", "platform",
-        "hub", "portal", "store", "shop", "checkout", "account",
-        "security", "oauth", "sso", "saml", "oidc", "connect",
-        "signup", "register", "onboarding", "welcome", "getting-started",
-        "scripe", "scripeapp", "scripe-app"
+        "www",
+        "api",
+        "admin",
+        "app",
+        "mail",
+        "support",
+        "help",
+        "docs",
+        "status",
+        "blog",
+        "cdn",
+        "ftp",
+        "staging",
+        "dev",
+        "test",
+        "demo",
+        "login",
+        "auth",
+        "dashboard",
+        "billing",
+        "payments",
+        "graphql",
+        "ws",
+        "socket",
+        "webhook",
+        "internal",
+        "system",
+        "platform",
+        "hub",
+        "portal",
+        "store",
+        "shop",
+        "checkout",
+        "account",
+        "security",
+        "oauth",
+        "sso",
+        "saml",
+        "oidc",
+        "connect",
+        "signup",
+        "register",
+        "onboarding",
+        "welcome",
+        "getting-started",
+        "scripe",
+        "scripeapp",
+        "scripe-app",
     };
 
     public CheckSubdomainAvailabilityQueryHandler(
@@ -40,7 +82,8 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
         ITenantRepository tenantRepository,
         IConfiguration configuration,
         ILogger<CheckSubdomainAvailabilityQueryHandler> logger,
-        IOptions<TenancySettings> tenancySettings)
+        IOptions<TenancySettings> tenancySettings
+    )
     {
         _tenantDomainRepository = tenantDomainRepository;
         _tenantRepository = tenantRepository;
@@ -51,7 +94,8 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
 
     public async Task<SubdomainCheckResult> Handle(
         CheckSubdomainAvailabilityQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var subdomain = request.Subdomain.Trim().ToLowerInvariant();
 
@@ -61,7 +105,8 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
             return new SubdomainCheckResult(
                 Available: false,
                 Suggestion: null,
-                Reason: "invalid_format");
+                Reason: "invalid_format"
+            );
         }
 
         // 2. Check reserved words
@@ -72,12 +117,15 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
             return new SubdomainCheckResult(
                 Available: false,
                 Suggestion: suggestion,
-                Reason: "reserved");
+                Reason: "reserved"
+            );
         }
 
         // 3. Check existing tenant domains
         var domainExists = await _tenantDomainRepository.DomainExistsAsync(
-            $"{subdomain}.{_platformDomain}", ct: ct);
+            $"{subdomain}.{_platformDomain}",
+            ct: ct
+        );
 
         if (domainExists)
         {
@@ -85,7 +133,8 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
             return new SubdomainCheckResult(
                 Available: false,
                 Suggestion: suggestion,
-                Reason: "taken");
+                Reason: "taken"
+            );
         }
 
         // 4. Check existing tenant codes
@@ -96,7 +145,8 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
             return new SubdomainCheckResult(
                 Available: false,
                 Suggestion: suggestion,
-                Reason: "taken");
+                Reason: "taken"
+            );
         }
 
         return new SubdomainCheckResult(Available: true, Suggestion: null, Reason: null);
@@ -104,9 +154,7 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
 
     private HashSet<string> GetReservedSubdomains()
     {
-        var configReserved = _configuration
-            .GetSection("Signup:ReservedSubdomains")
-            .Get<string[]>();
+        var configReserved = _configuration.GetSection("Signup:ReservedSubdomains").Get<string[]>();
 
         if (configReserved is { Length: > 0 })
         {
@@ -127,10 +175,13 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
         foreach (var suffix in suffixes)
         {
             var candidate = subdomain + suffix;
-            if (candidate.Length > 30) continue;
+            if (candidate.Length > 30)
+                continue;
 
             var domainExists = await _tenantDomainRepository.DomainExistsAsync(
-                $"{candidate}.{_platformDomain}", ct: ct);
+                $"{candidate}.{_platformDomain}",
+                ct: ct
+            );
             var tenantExists = await _tenantRepository.CodeExistsAsync(candidate, ct: ct);
             var reserved = GetReservedSubdomains().Contains(candidate);
 

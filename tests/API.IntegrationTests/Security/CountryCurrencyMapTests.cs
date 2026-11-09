@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Helpers;
 using Core.Domain.Enums;
-using AwesomeAssertions;
 
 namespace API.IntegrationTests.Security;
 
@@ -25,7 +25,7 @@ public class CountryCurrencyMapTests
     }
 
     [Theory]
-    [InlineData("ZZ")]  // unknown ISO code
+    [InlineData("ZZ")] // unknown ISO code
     [InlineData("")]
     [InlineData(null)]
     public void Resolve_UnknownOrNull_DefaultsToUsd(string? country)

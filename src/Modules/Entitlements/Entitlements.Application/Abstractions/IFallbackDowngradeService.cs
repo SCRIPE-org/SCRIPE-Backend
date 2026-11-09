@@ -1,7 +1,7 @@
-using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
-using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 using Core.Application.Common;
 using Core.Domain.Enums;
+using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Abstractions;
@@ -9,7 +9,7 @@ namespace Entitlements.Application.Abstractions;
 /// <summary>
 /// Encapsulates the "Downgrade to Fallback Edition" workflow used by both
 /// SuspendSubscriptionCommandHandler and CancelSubscriptionCommandHandler.
-/// 
+///
 /// When a paid subscription is suspended or canceled and the current edition
 /// has a FallbackEditionId configured, this service:
 ///   1. Cancels the current subscription (with optional refund)
@@ -38,5 +38,6 @@ public interface IFallbackDowngradeService
         RefundType refundType,
         decimal? customRefundAmount,
         string? reason,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 }

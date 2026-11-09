@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for ChangeReservationResourceCommand.
 /// </summary>
-public sealed class ChangeReservationResourceCommandValidator : AbstractValidator<ChangeReservationResourceCommand>
+public sealed class ChangeReservationResourceCommandValidator
+    : AbstractValidator<ChangeReservationResourceCommand>
 {
     public ChangeReservationResourceCommandValidator()
     {

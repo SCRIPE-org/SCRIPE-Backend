@@ -14,7 +14,3 @@ public sealed record CreateAccountGovernanceActionCommand(
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-
-
-

@@ -49,7 +49,8 @@ public sealed class ExchangeGuestSessionCommandHandler
         IVenueUnitOfWork unitOfWork,
         ILogger<ExchangeGuestSessionCommandHandler> logger,
         ILocalizer localizer,
-        Microsoft.AspNetCore.Http.IHttpContextAccessor? httpContextAccessor = null)
+        Microsoft.AspNetCore.Http.IHttpContextAccessor? httpContextAccessor = null
+    )
     {
         _accessRepository = accessRepository;
         _reservationRepository = reservationRepository;
@@ -69,14 +70,17 @@ public sealed class ExchangeGuestSessionCommandHandler
 
     public async Task<Result<ExchangeGuestSessionResponse>> Handle(
         ExchangeGuestSessionCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(request.Token))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
-        var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Token.Trim())));
+        var tokenHash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(request.Token.Trim()))
+        );
         var access = await _accessRepository.GetByTokenHashAsync(tokenHash, ct);
         var nowUtc = DateTime.UtcNow;
 
@@ -89,7 +93,10 @@ public sealed class ExchangeGuestSessionCommandHandler
         var tenantId = access.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            _logger.LogWarning("Guest access denied: missing tenant context on GuestAccessId {GuestAccessId}.", access.Id);
+            _logger.LogWarning(
+                "Guest access denied: missing tenant context on GuestAccessId {GuestAccessId}.",
+                access.Id
+            );
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
@@ -100,12 +107,18 @@ public sealed class ExchangeGuestSessionCommandHandler
         }
 
         // Verify commercial feature entitlement for this tenant
-        var isFeatureEnabled = await _featureChecker.IsEnabledAsync(tenantId.Value, "Venue.GuestExperience.Enabled", ct);
+        var isFeatureEnabled = await _featureChecker.IsEnabledAsync(
+            tenantId.Value,
+            "Venue.GuestExperience.Enabled",
+            ct
+        );
         if (!isFeatureEnabled)
         {
             _logger.LogWarning(
                 "Guest access denied: tenant {TenantId} is not entitled to Venue.GuestExperience (GuestAccessId {GuestAccessId}).",
-                tenantId.Value, access.Id);
+                tenantId.Value,
+                access.Id
+            );
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
@@ -114,7 +127,10 @@ public sealed class ExchangeGuestSessionCommandHandler
         {
             _logger.LogWarning(
                 "Guest access denied: reservation {ReservationId} not found in tenant {TenantId} (GuestAccessId {GuestAccessId}).",
-                access.ReservationId, tenantId.Value, access.Id);
+                access.ReservationId,
+                tenantId.Value,
+                access.Id
+            );
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
@@ -124,20 +140,27 @@ public sealed class ExchangeGuestSessionCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
-        var profileSummaryResult = await _profileReader.GetByIdAsync(tenantId.Value, resource.FacilityResourceProfileId, ct);
+        var profileSummaryResult = await _profileReader.GetByIdAsync(
+            tenantId.Value,
+            resource.FacilityResourceProfileId,
+            ct
+        );
         var facility = profileSummaryResult.IsSuccess
             ? await _facilityRepository.GetByIdAsync(profileSummaryResult.Value.FacilityId, ct)
             : null;
-        var venueProfile = facility != null
-            ? await _venueProfileRepository.GetByIdAsync(facility.VenueProfileId, ct)
-            : null;
+        var venueProfile =
+            facility != null
+                ? await _venueProfileRepository.GetByIdAsync(facility.VenueProfileId, ct)
+                : null;
 
         // Verify operational configuration
         if (venueProfile is null || !venueProfile.EnableGuestExperience)
         {
             _logger.LogWarning(
                 "Guest access denied: venue {VenueId} has guest experience disabled (GuestAccessId {GuestAccessId}).",
-                venueProfile?.Id, access.Id);
+                venueProfile?.Id,
+                access.Id
+            );
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
@@ -146,10 +169,18 @@ public sealed class ExchangeGuestSessionCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Fetch display names and financial summary without leaking internal IDs
-        var partyResult = await _partyReader.GetByIdAsync(tenantId.Value, reservation.CustomerPartyId, ct);
+        var partyResult = await _partyReader.GetByIdAsync(
+            tenantId.Value,
+            reservation.CustomerPartyId,
+            ct
+        );
         var customerName = partyResult.IsSuccess ? partyResult.Value.DisplayName : null;
 
-        var financeResult = await _financeReader.GetSummaryByReservationIdAsync(tenantId.Value, reservation.Id, ct);
+        var financeResult = await _financeReader.GetSummaryByReservationIdAsync(
+            tenantId.Value,
+            reservation.Id,
+            ct
+        );
         GuestFinancialSummaryResponse? financialSummary = null;
         if (financeResult.IsSuccess && financeResult.Value is not null)
         {
@@ -160,10 +191,14 @@ public sealed class ExchangeGuestSessionCommandHandler
                 f.TotalAmount,
                 f.PaidAmount,
                 f.OutstandingAmount,
-                f.Status);
+                f.Status
+            );
         }
 
-        var canCancel = access.CanPerform("Cancel") && venueProfile.ExposeCancellationToGuests && reservation.CanTransitionTo(ReservationStatus.Cancelled);
+        var canCancel =
+            access.CanPerform("Cancel")
+            && venueProfile.ExposeCancellationToGuests
+            && reservation.CanTransitionTo(ReservationStatus.Cancelled);
         var allowedActions = canCancel ? new[] { "View", "Cancel" } : new[] { "View" };
 
         var reservationView = new GuestReservationResponse(
@@ -180,20 +215,28 @@ public sealed class ExchangeGuestSessionCommandHandler
             FinancialSummary: financialSummary,
             AllowedActions: allowedActions,
             CanCancel: canCancel,
-            Instructions: venueProfile.Description);
+            Instructions: venueProfile.Description
+        );
 
         // Issue 1-hour session token
-        var sessionExpiresAt = nowUtc.AddHours(1) < access.ExpiresAtUtc ? nowUtc.AddHours(1) : access.ExpiresAtUtc;
-        var sessionToken = _sessionService.CreateSessionToken(access.Id, tenantId.Value, reservation.Id, sessionExpiresAt);
+        var sessionExpiresAt =
+            nowUtc.AddHours(1) < access.ExpiresAtUtc ? nowUtc.AddHours(1) : access.ExpiresAtUtc;
+        var sessionToken = _sessionService.CreateSessionToken(
+            access.Id,
+            tenantId.Value,
+            reservation.Id,
+            sessionExpiresAt
+        );
 
         _logger.LogInformation(
             "Guest session successfully exchanged for GuestAccessId {GuestAccessId}, ReservationId {ReservationId}.",
-            access.Id, reservation.Id);
+            access.Id,
+            reservation.Id
+        );
 
-        return Result.Success(new ExchangeGuestSessionResponse(
-            sessionToken,
-            sessionExpiresAt,
-            reservationView));
+        return Result.Success(
+            new ExchangeGuestSessionResponse(sessionToken, sessionExpiresAt, reservationView)
+        );
     }
 }
 
@@ -233,7 +276,8 @@ public sealed class CancelGuestReservationCommandHandler
         IQuotaCounterService quota,
         IVenueUnitOfWork unitOfWork,
         ILogger<CancelGuestReservationCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _accessRepository = accessRepository;
         _reservationRepository = reservationRepository;
@@ -254,17 +298,24 @@ public sealed class CancelGuestReservationCommandHandler
 
     public async Task<Result<CancelGuestReservationResponse>> Handle(
         CancelGuestReservationCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var session = request.Session;
         var nowUtc = DateTime.UtcNow;
 
         var access = await _accessRepository.GetByIdAsync(session.GuestAccessId, ct);
-        if (access is null || !access.IsValid(nowUtc) || access.TenantId != session.TenantId || access.ReservationId != session.ReservationId)
+        if (
+            access is null
+            || !access.IsValid(nowUtc)
+            || access.TenantId != session.TenantId
+            || access.ReservationId != session.ReservationId
+        )
         {
             _logger.LogWarning(
                 "Guest cancellation rejected: GuestAccessId {GuestAccessId} is invalid or expired.",
-                session.GuestAccessId);
+                session.GuestAccessId
+            );
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
@@ -272,18 +323,27 @@ public sealed class CancelGuestReservationCommandHandler
         {
             _logger.LogWarning(
                 "Guest cancellation rejected: GuestAccessId {GuestAccessId} credential does not grant Cancel action.",
-                access.Id);
+                access.Id
+            );
             return Error.Forbidden(ErrorCodes.Forbidden, _l["guest.cancellationDisabled"]);
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(session.ReservationId, ct);
-        if (reservation is null || reservation.TenantId != session.TenantId || reservation.IsDeleted)
+        if (
+            reservation is null
+            || reservation.TenantId != session.TenantId
+            || reservation.IsDeleted
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
         var reason = NormalizeCancellationReason(request.Reason);
-        var requestFingerprint = ComputeCancellationFingerprint(session.TenantId, reservation.Id, reason);
+        var requestFingerprint = ComputeCancellationFingerprint(
+            session.TenantId,
+            reservation.Id,
+            reason
+        );
 
         // Current guest access is checked before replay, then the ambient tenant filter scopes the
         // receipt lookup. Bind the replayed response to this reservation so a key reused for a
@@ -292,16 +352,28 @@ public sealed class CancelGuestReservationCommandHandler
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
             var existingRecord = await _idempotencyRepository.GetAsync(
-                OperationName, request.IdempotencyKey, ct);
+                OperationName,
+                request.IdempotencyKey,
+                ct
+            );
             if (existingRecord is not null)
             {
                 var receipt = DeserializeGuestCancellationReceipt(existingRecord);
-                if (receipt is null ||
-                    receipt.Response is null ||
-                    receipt.Response.ReservationNumber != reservation.ReservationNumber ||
-                    !string.Equals(receipt.RequestFingerprint, requestFingerprint, StringComparison.Ordinal))
+                if (
+                    receipt is null
+                    || receipt.Response is null
+                    || receipt.Response.ReservationNumber != reservation.ReservationNumber
+                    || !string.Equals(
+                        receipt.RequestFingerprint,
+                        requestFingerprint,
+                        StringComparison.Ordinal
+                    )
+                )
                 {
-                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.changeOperationConcurrent"]);
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        _l["booking.changeOperationConcurrent"]
+                    );
                 }
 
                 return Result.Replay(receipt.Response);
@@ -314,20 +386,31 @@ public sealed class CancelGuestReservationCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
-        var profileSummaryResult = await _profileReader.GetByIdAsync(session.TenantId, resource.FacilityResourceProfileId, ct);
+        var profileSummaryResult = await _profileReader.GetByIdAsync(
+            session.TenantId,
+            resource.FacilityResourceProfileId,
+            ct
+        );
         var facility = profileSummaryResult.IsSuccess
             ? await _facilityRepository.GetByIdAsync(profileSummaryResult.Value.FacilityId, ct)
             : null;
-        var venueProfile = facility != null
-            ? await _venueProfileRepository.GetByIdAsync(facility.VenueProfileId, ct)
-            : null;
+        var venueProfile =
+            facility != null
+                ? await _venueProfileRepository.GetByIdAsync(facility.VenueProfileId, ct)
+                : null;
 
         // Channel exposure check
-        if (venueProfile is null || !venueProfile.EnableGuestExperience || !venueProfile.ExposeCancellationToGuests)
+        if (
+            venueProfile is null
+            || !venueProfile.EnableGuestExperience
+            || !venueProfile.ExposeCancellationToGuests
+        )
         {
             _logger.LogWarning(
                 "Guest cancellation denied: channel exposure disabled for venue {VenueId} (GuestAccessId {GuestAccessId}).",
-                venueProfile?.Id, access.Id);
+                venueProfile?.Id,
+                access.Id
+            );
             return Error.Forbidden(ErrorCodes.Forbidden, _l["guest.cancellationDisabled"]);
         }
 
@@ -335,17 +418,25 @@ public sealed class CancelGuestReservationCommandHandler
         var source = reservation.Status;
         if (source == ReservationStatus.Cancelled)
         {
-            return Result.Success(new CancelGuestReservationResponse(
-                reservation.ReservationNumber,
-                ReservationStatus.Cancelled.ToString()));
+            return Result.Success(
+                new CancelGuestReservationResponse(
+                    reservation.ReservationNumber,
+                    ReservationStatus.Cancelled.ToString()
+                )
+            );
         }
 
         if (!reservation.CanTransitionTo(ReservationStatus.Cancelled))
         {
             _logger.LogWarning(
                 "Guest cancellation conflict: reservation {ReservationId} status {Status} cannot transition to Cancelled.",
-                reservation.Id, source);
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.notEligibleForCancellation"]);
+                reservation.Id,
+                source
+            );
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                _l["booking.notEligibleForCancellation"]
+            );
         }
 
         BookingHold? activeHold = null;
@@ -355,77 +446,132 @@ public sealed class CancelGuestReservationCommandHandler
         }
 
         var correlationId = Guid.NewGuid();
-        return await _unitOfWork.ExecuteInTransactionAsync(async txCt =>
-        {
-            if (activeHold is not null &&
-                await _holds.TryReleaseAsync(session.TenantId, activeHold.Id, txCt) == 0)
+        return await _unitOfWork.ExecuteInTransactionAsync(
+            async txCt =>
             {
-                return Result.Failure<CancelGuestReservationResponse>(
-                    Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["booking.changeOperationConcurrent"]));
-            }
-
-            if (await _reservationRepository.TryTransitionStatusAsync(
-                    reservation.Id, source, ReservationStatus.Cancelled, txCt) == 0)
-            {
-                return Result.Failure<CancelGuestReservationResponse>(
-                    Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["booking.changeOperationConcurrent"]));
-            }
-
-            reservation.TransitionTo(ReservationStatus.Cancelled);
-
-            if (source is ReservationStatus.Held or ReservationStatus.Confirmed)
-            {
-                if (!await ReleaseCapacityBucketsAsync(session.TenantId, reservation, correlationId, txCt))
+                if (
+                    activeHold is not null
+                    && await _holds.TryReleaseAsync(session.TenantId, activeHold.Id, txCt) == 0
+                )
                 {
                     return Result.Failure<CancelGuestReservationResponse>(
-                        Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["booking.changeOperationConcurrent"]));
+                        Error.Conflict(
+                            ErrorCodes.ConcurrencyConflict,
+                            _l["booking.changeOperationConcurrent"]
+                        )
+                    );
                 }
-            }
 
-            // Record BookingStatusHistory with explicit non-Identity Guest actor (Correction 5)
-            var reasonText = $"[Guest Portal] {reason}";
-
-            await _historyRepository.AddAsync(new BookingStatusHistory
-            {
-                Id = Guid.NewGuid(),
-                TenantId = session.TenantId,
-                ReservationId = reservation.Id,
-                FromStatus = source,
-                ToStatus = ReservationStatus.Cancelled,
-                TransitionCode = "T13",
-                ActorId = null, // Strictly null for non-Identity actors
-                ActorType = "Guest",
-                GuestAccessId = access.Id,
-                Reason = reasonText,
-                CorrelationId = correlationId,
-            }, txCt);
-
-            var result = Result.Success(new CancelGuestReservationResponse(
-                reservation.ReservationNumber,
-                ReservationStatus.Cancelled.ToString()));
-
-            if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
-            {
-                await _idempotencyRepository.AddAsync(
-                    CreateGuestCancellationReceipt(session.TenantId, request.IdempotencyKey, result.Value, requestFingerprint),
-                    txCt);
-            }
-
-            if (activeHold is not null)
-            {
-                try { await _quota.ReleaseReservationAsync(session.TenantId, QuotaResourceTypes.Reservation, txCt); }
-                catch (Exception ex)
+                if (
+                    await _reservationRepository.TryTransitionStatusAsync(
+                        reservation.Id,
+                        source,
+                        ReservationStatus.Cancelled,
+                        txCt
+                    ) == 0
+                )
                 {
-                    _logger.LogError(ex, "Quota release failed after guest cancellation for tenant {TenantId}.", session.TenantId);
+                    return Result.Failure<CancelGuestReservationResponse>(
+                        Error.Conflict(
+                            ErrorCodes.ConcurrencyConflict,
+                            _l["booking.changeOperationConcurrent"]
+                        )
+                    );
                 }
-            }
 
-            _logger.LogInformation(
-                "Guest cancellation succeeded for ReservationId {ReservationId} by GuestAccessId {GuestAccessId}.",
-                reservation.Id, access.Id);
+                reservation.TransitionTo(ReservationStatus.Cancelled);
 
-            return result;
-        }, ct);
+                if (source is ReservationStatus.Held or ReservationStatus.Confirmed)
+                {
+                    if (
+                        !await ReleaseCapacityBucketsAsync(
+                            session.TenantId,
+                            reservation,
+                            correlationId,
+                            txCt
+                        )
+                    )
+                    {
+                        return Result.Failure<CancelGuestReservationResponse>(
+                            Error.Conflict(
+                                ErrorCodes.ConcurrencyConflict,
+                                _l["booking.changeOperationConcurrent"]
+                            )
+                        );
+                    }
+                }
+
+                // Record BookingStatusHistory with explicit non-Identity Guest actor (Correction 5)
+                var reasonText = $"[Guest Portal] {reason}";
+
+                await _historyRepository.AddAsync(
+                    new BookingStatusHistory
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = session.TenantId,
+                        ReservationId = reservation.Id,
+                        FromStatus = source,
+                        ToStatus = ReservationStatus.Cancelled,
+                        TransitionCode = "T13",
+                        ActorId = null, // Strictly null for non-Identity actors
+                        ActorType = "Guest",
+                        GuestAccessId = access.Id,
+                        Reason = reasonText,
+                        CorrelationId = correlationId,
+                    },
+                    txCt
+                );
+
+                var result = Result.Success(
+                    new CancelGuestReservationResponse(
+                        reservation.ReservationNumber,
+                        ReservationStatus.Cancelled.ToString()
+                    )
+                );
+
+                if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+                {
+                    await _idempotencyRepository.AddAsync(
+                        CreateGuestCancellationReceipt(
+                            session.TenantId,
+                            request.IdempotencyKey,
+                            result.Value,
+                            requestFingerprint
+                        ),
+                        txCt
+                    );
+                }
+
+                if (activeHold is not null)
+                {
+                    try
+                    {
+                        await _quota.ReleaseReservationAsync(
+                            session.TenantId,
+                            QuotaResourceTypes.Reservation,
+                            txCt
+                        );
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(
+                            ex,
+                            "Quota release failed after guest cancellation for tenant {TenantId}.",
+                            session.TenantId
+                        );
+                    }
+                }
+
+                _logger.LogInformation(
+                    "Guest cancellation succeeded for ReservationId {ReservationId} by GuestAccessId {GuestAccessId}.",
+                    reservation.Id,
+                    access.Id
+                );
+
+                return result;
+            },
+            ct
+        );
     }
 
     private static string NormalizeCancellationReason(string? reason) =>
@@ -433,15 +579,21 @@ public sealed class CancelGuestReservationCommandHandler
             ? "Cancellation initiated by customer via secure link."
             : reason.Trim();
 
-    private static string ComputeCancellationFingerprint(Guid tenantId, Guid reservationId, string reason)
+    private static string ComputeCancellationFingerprint(
+        Guid tenantId,
+        Guid reservationId,
+        string reason
+    )
     {
-        var canonicalPayload = JsonSerializer.Serialize(new
-        {
-            Version = 1,
-            TenantId = tenantId,
-            ReservationId = reservationId,
-            Reason = reason,
-        });
+        var canonicalPayload = JsonSerializer.Serialize(
+            new
+            {
+                Version = 1,
+                TenantId = tenantId,
+                ReservationId = reservationId,
+                Reason = reason,
+            }
+        );
 
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonicalPayload)));
     }
@@ -450,7 +602,8 @@ public sealed class CancelGuestReservationCommandHandler
         Guid tenantId,
         string key,
         CancelGuestReservationResponse response,
-        string requestFingerprint)
+        string requestFingerprint
+    )
     {
         var receipt = new GuestCancellationReceiptV1(requestFingerprint, response);
         return new BookingIdempotencyRecord
@@ -465,11 +618,15 @@ public sealed class CancelGuestReservationCommandHandler
         };
     }
 
-    private static GuestCancellationReceiptV1? DeserializeGuestCancellationReceipt(BookingIdempotencyRecord record)
+    private static GuestCancellationReceiptV1? DeserializeGuestCancellationReceipt(
+        BookingIdempotencyRecord record
+    )
     {
-        if (!record.IsSuccess ||
-            record.ValueTypeName != ReceiptValueTypeName ||
-            string.IsNullOrWhiteSpace(record.ValueJson))
+        if (
+            !record.IsSuccess
+            || record.ValueTypeName != ReceiptValueTypeName
+            || string.IsNullOrWhiteSpace(record.ValueJson)
+        )
         {
             return null;
         }
@@ -486,13 +643,20 @@ public sealed class CancelGuestReservationCommandHandler
 
     private sealed record GuestCancellationReceiptV1(
         string RequestFingerprint,
-        CancelGuestReservationResponse Response);
+        CancelGuestReservationResponse Response
+    );
 
-    private async Task<bool> ReleaseCapacityBucketsAsync(Guid tenantId, Reservation reservation, Guid correlationId, CancellationToken ct)
+    private async Task<bool> ReleaseCapacityBucketsAsync(
+        Guid tenantId,
+        Reservation reservation,
+        Guid correlationId,
+        CancellationToken ct
+    )
     {
         var interval = new Core.Domain.Primitives.TimeInterval(
             DateTime.SpecifyKind(reservation.RequestedStartUtc, DateTimeKind.Utc),
-            DateTime.SpecifyKind(reservation.RequestedEndUtc, DateTimeKind.Utc));
+            DateTime.SpecifyKind(reservation.RequestedEndUtc, DateTimeKind.Utc)
+        );
 
         var allocationKeys = ConflictEvaluator.DeriveLockOrder([reservation.ResourceId], interval);
 
@@ -502,7 +666,8 @@ public sealed class CancelGuestReservationCommandHandler
                 tenantId,
                 key.ResourceId,
                 key.BucketStartUtc,
-                ct);
+                ct
+            );
 
             if (bucket is null || bucket.ConsumedQuantity < reservation.Quantity)
             {
@@ -515,23 +680,27 @@ public sealed class CancelGuestReservationCommandHandler
                 key.BucketStartUtc,
                 bucket.ConsumedQuantity - reservation.Quantity,
                 bucket.Version,
-                ct);
+                ct
+            );
 
             if (updated != 1)
             {
                 return false;
             }
 
-            await _ledgerRepository.AddAsync(new CapacityLedgerEntry
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                ResourceId = reservation.ResourceId,
-                ReservationId = reservation.Id,
-                BucketStartUtc = key.BucketStartUtc,
-                DeltaQuantity = -reservation.Quantity,
-                Reason = CapacityLedgerEntryReason.ReservationCancelled,
-            }, ct);
+            await _ledgerRepository.AddAsync(
+                new CapacityLedgerEntry
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ResourceId = reservation.ResourceId,
+                    ReservationId = reservation.Id,
+                    BucketStartUtc = key.BucketStartUtc,
+                    DeltaQuantity = -reservation.Quantity,
+                    Reason = CapacityLedgerEntryReason.ReservationCancelled,
+                },
+                ct
+            );
         }
 
         return true;
@@ -568,7 +737,8 @@ public sealed class GenerateGuestAccessCommandHandler
         IConfiguration configuration,
         IVenueUnitOfWork unitOfWork,
         ILogger<GenerateGuestAccessCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _accessRepository = accessRepository;
         _reservationRepository = reservationRepository;
@@ -587,15 +757,23 @@ public sealed class GenerateGuestAccessCommandHandler
 
     public async Task<Result<GenerateGuestAccessResponse>> Handle(
         GenerateGuestAccessCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.tenantContextRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                _l["auth.tenantContextRequired"]
+            );
         }
 
-        var isFeatureEnabled = await _featureChecker.IsEnabledAsync(tenantId.Value, "Venue.GuestExperience.Enabled", ct);
+        var isFeatureEnabled = await _featureChecker.IsEnabledAsync(
+            tenantId.Value,
+            "Venue.GuestExperience.Enabled",
+            ct
+        );
         if (!isFeatureEnabled)
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["guest.featureNotLicensed"]);
@@ -604,7 +782,10 @@ public sealed class GenerateGuestAccessCommandHandler
         var reservationId = _idEncryption.TryDecrypt(request.EncryptedReservationId);
         if (!reservationId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("reservation") }]
+            );
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
@@ -619,9 +800,18 @@ public sealed class GenerateGuestAccessCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
-        var profileSummaryResult = await _profileReader.GetByIdAsync(tenantId.Value, resource.FacilityResourceProfileId, ct);
-        var facility = profileSummaryResult.IsSuccess ? await _facilityRepository.GetByIdAsync(profileSummaryResult.Value.FacilityId, ct) : null;
-        var venueProfile = facility != null ? await _venueProfileRepository.GetByIdAsync(facility.VenueProfileId, ct) : null;
+        var profileSummaryResult = await _profileReader.GetByIdAsync(
+            tenantId.Value,
+            resource.FacilityResourceProfileId,
+            ct
+        );
+        var facility = profileSummaryResult.IsSuccess
+            ? await _facilityRepository.GetByIdAsync(profileSummaryResult.Value.FacilityId, ct)
+            : null;
+        var venueProfile =
+            facility != null
+                ? await _venueProfileRepository.GetByIdAsync(facility.VenueProfileId, ct)
+                : null;
 
         if (venueProfile is null || !venueProfile.EnableGuestExperience)
         {
@@ -631,7 +821,11 @@ public sealed class GenerateGuestAccessCommandHandler
         var nowUtc = DateTime.UtcNow;
 
         // Revoke any existing active access credential
-        var existingActive = await _accessRepository.GetActiveByReservationIdAsync(tenantId.Value, reservation.Id, ct);
+        var existingActive = await _accessRepository.GetActiveByReservationIdAsync(
+            tenantId.Value,
+            reservation.Id,
+            ct
+        );
         if (existingActive is not null)
         {
             existingActive.Revoke("Regenerated by operator", nowUtc);
@@ -639,7 +833,11 @@ public sealed class GenerateGuestAccessCommandHandler
 
         // Generate 32 bytes cryptographically secure random token (256 bits entropy)
         var rawBytes = RandomNumberGenerator.GetBytes(32);
-        var rawToken = Convert.ToBase64String(rawBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        var rawToken = Convert
+            .ToBase64String(rawBytes)
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
         var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
 
         // Secure system TTL policy: link remains valid through reservation end + 24 hours grace.
@@ -651,8 +849,9 @@ public sealed class GenerateGuestAccessCommandHandler
             expiresAtUtc = nowUtc.AddDays(365);
         }
 
-        var canGrantCancel = _currentUser.HasPermission("reservations.cancel") ||
-                             _currentUser.HasPermissionForTenant("reservations.cancel", tenantId.Value);
+        var canGrantCancel =
+            _currentUser.HasPermission("reservations.cancel")
+            || _currentUser.HasPermissionForTenant("reservations.cancel", tenantId.Value);
         var allowedActions = canGrantCancel ? "View,Cancel" : "View";
 
         var access = new GuestReservationAccess
@@ -670,7 +869,10 @@ public sealed class GenerateGuestAccessCommandHandler
 
         _logger.LogInformation(
             "Guest access link generated for ReservationId {ReservationId}, TenantId {TenantId} (GuestAccessId {GuestAccessId}).",
-            reservation.Id, tenantId.Value, access.Id);
+            reservation.Id,
+            tenantId.Value,
+            access.Id
+        );
 
         var clientBaseUrl = _configuration["App:ClientUrl"] ?? "http://localhost:3000";
         // Fragment URL ensures token is NEVER sent in HTTP request path or logged by proxies (Correction 1)
@@ -698,7 +900,8 @@ public sealed class RevokeGuestAccessCommandHandler
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILogger<RevokeGuestAccessCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _accessRepository = accessRepository;
         _reservationRepository = reservationRepository;
@@ -709,23 +912,31 @@ public sealed class RevokeGuestAccessCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result<bool>> Handle(
-        RevokeGuestAccessCommand request,
-        CancellationToken ct)
+    public async Task<Result<bool>> Handle(RevokeGuestAccessCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.tenantContextRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                _l["auth.tenantContextRequired"]
+            );
         }
 
         var reservationId = _idEncryption.TryDecrypt(request.EncryptedReservationId);
         if (!reservationId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("reservation") }]
+            );
         }
 
-        var activeAccess = await _accessRepository.GetActiveByReservationIdAsync(tenantId.Value, reservationId.Value, ct);
+        var activeAccess = await _accessRepository.GetActiveByReservationIdAsync(
+            tenantId.Value,
+            reservationId.Value,
+            ct
+        );
         if (activeAccess is null)
         {
             return Result.Success(true);
@@ -736,7 +947,9 @@ public sealed class RevokeGuestAccessCommandHandler
 
         _logger.LogInformation(
             "Guest access revoked for ReservationId {ReservationId} (GuestAccessId {GuestAccessId}).",
-            reservationId.Value, activeAccess.Id);
+            reservationId.Value,
+            activeAccess.Id
+        );
 
         return Result.Success(true);
     }
@@ -762,7 +975,8 @@ public sealed class SendGuestLinkCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILogger<SendGuestLinkCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _mediator = mediator;
         _reservationRepository = reservationRepository;
@@ -776,18 +990,25 @@ public sealed class SendGuestLinkCommandHandler
 
     public async Task<Result<SendGuestLinkResponse>> Handle(
         SendGuestLinkCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.tenantContextRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                _l["auth.tenantContextRequired"]
+            );
         }
 
         var reservationId = _idEncryption.TryDecrypt(request.EncryptedReservationId);
         if (!reservationId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("reservation") }]
+            );
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
@@ -797,7 +1018,10 @@ public sealed class SendGuestLinkCommandHandler
         }
 
         // Generate guest link
-        var linkResult = await _mediator.Send(new GenerateGuestAccessCommand(request.EncryptedReservationId), ct);
+        var linkResult = await _mediator.Send(
+            new GenerateGuestAccessCommand(request.EncryptedReservationId),
+            ct
+        );
         if (!linkResult.IsSuccess)
         {
             return Result.Failure<SendGuestLinkResponse>(linkResult.Error);
@@ -810,7 +1034,8 @@ public sealed class SendGuestLinkCommandHandler
         }
 
         var subject = $"Your Reservation Details - {reservation.ReservationNumber}";
-        var body = $@"Hello,
+        var body =
+            $@"Hello,
 
 Here is your secure link to view your reservation {reservation.ReservationNumber}:
 
@@ -823,23 +1048,28 @@ Thank you!";
 
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Ops).SendEmailAsync(
-                recipientEmail,
-                subject,
-                body,
-                ct);
+            await _emailSender
+                .ForRole(EmailSenderRole.Ops)
+                .SendEmailAsync(recipientEmail, subject, body, ct);
 
             _logger.LogInformation(
                 "Guest reservation link sent to recipient for ReservationId {ReservationId}.",
-                reservation.Id);
+                reservation.Id
+            );
 
             return Result.Success(new SendGuestLinkResponse(Sent: true, Recipient: recipientEmail));
         }
         catch (Exception ex)
         {
             // Non-fatal communication failure: must not rollback or fail reservation state (Section 10 & Correction 1)
-            _logger.LogWarning(ex, "Failed to send guest link email for ReservationId {ReservationId}.", reservation.Id);
-            return Result.Success(new SendGuestLinkResponse(Sent: false, Recipient: recipientEmail));
+            _logger.LogWarning(
+                ex,
+                "Failed to send guest link email for ReservationId {ReservationId}.",
+                reservation.Id
+            );
+            return Result.Success(
+                new SendGuestLinkResponse(Sent: false, Recipient: recipientEmail)
+            );
         }
     }
 }

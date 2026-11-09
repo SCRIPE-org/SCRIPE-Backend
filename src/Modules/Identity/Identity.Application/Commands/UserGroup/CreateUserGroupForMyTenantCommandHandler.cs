@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CREATE FOR MY TENANT
@@ -80,44 +79,57 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
             .ToList();
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-            _roleRepository, _adminRepository, _currentUser, roleIds, tenantId, _l, ct);
+            _roleRepository,
+            _adminRepository,
+            _currentUser,
+            roleIds,
+            tenantId,
+            _l,
+            ct
+        );
         if (roleValidation.IsFailure)
             return roleValidation.Error;
 
         // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
-        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
-        {
-            // Only enforce quota for tenant-scoped groups
-            if (tenantId.HasValue)
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
+            async (cancellationToken) =>
             {
-                var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, cancellationToken);
-                if (quotaResult.IsFailure)
+                // Only enforce quota for tenant-scoped groups
+                if (tenantId.HasValue)
                 {
-                    return Error.Validation(quotaResult.Error.Message);
+                    var quotaResult = await _quotaService.CanCreateUserGroupAsync(
+                        tenantId.Value,
+                        cancellationToken
+                    );
+                    if (quotaResult.IsFailure)
+                    {
+                        return Error.Validation(quotaResult.Error.Message);
+                    }
                 }
-            }
 
-            var group = new Identity.Domain.Entities.UserGroup
-            {
-                Id = Guid.NewGuid(),
-                NameEn = request.NameEn,
-                NameAr = request.NameAr,
-                Code = request.Code,
-                DescriptionEn = request.DescriptionEn,
-                DescriptionAr = request.DescriptionAr,
-                TenantId = tenantId,
-                IsActive = true,
-            };
+                var group = new Identity.Domain.Entities.UserGroup
+                {
+                    Id = Guid.NewGuid(),
+                    NameEn = request.NameEn,
+                    NameAr = request.NameAr,
+                    Code = request.Code,
+                    DescriptionEn = request.DescriptionEn,
+                    DescriptionAr = request.DescriptionAr,
+                    TenantId = tenantId,
+                    IsActive = true,
+                };
 
-            await _repo.AddAsync(group, cancellationToken);
+                await _repo.AddAsync(group, cancellationToken);
 
-            if (roleIds.Count > 0)
-                await _repo.SetRolesAsync(group.Id, roleIds, cancellationToken);
+                if (roleIds.Count > 0)
+                    await _repo.SetRolesAsync(group.Id, roleIds, cancellationToken);
 
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return _idEncryption.Encrypt(group.Id);
-        }, ct);
+                return _idEncryption.Encrypt(group.Id);
+            },
+            ct
+        );
 
         if (txResult.IsFailure)
             return txResult;

@@ -18,7 +18,8 @@ public sealed class GetUserGroupByIdQueryHandlerTests
     public async Task Handle_DeniesNonProtectedCallerForSystemGroupDetails()
     {
         var repository = Substitute.For<IUserGroupRepository>();
-        repository.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>())
+        repository
+            .GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>())
             .Returns(CreateSystemGroup());
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("group").Returns(GroupId);
@@ -26,9 +27,16 @@ public sealed class GetUserGroupByIdQueryHandlerTests
         currentUser.HasPermissionForTenant("user_groups.view", (Guid?)null).Returns(false);
 
         var handler = new GetUserGroupByIdQueryHandler(
-            repository, encryption, currentUser, CreateLocalizer());
+            repository,
+            encryption,
+            currentUser,
+            CreateLocalizer()
+        );
 
-        var result = await handler.Handle(new GetUserGroupByIdQuery("group"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetUserGroupByIdQuery("group"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
     }
@@ -37,7 +45,8 @@ public sealed class GetUserGroupByIdQueryHandlerTests
     public async Task Handle_AllowsProtectedCallerForSystemGroupDetails()
     {
         var repository = Substitute.For<IUserGroupRepository>();
-        repository.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>())
+        repository
+            .GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>())
             .Returns(CreateSystemGroup());
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("group").Returns(GroupId);
@@ -45,21 +54,29 @@ public sealed class GetUserGroupByIdQueryHandlerTests
         currentUser.HasPermissionForTenant("user_groups.view", (Guid?)null).Returns(true);
 
         var handler = new GetUserGroupByIdQueryHandler(
-            repository, encryption, currentUser, CreateLocalizer());
+            repository,
+            encryption,
+            currentUser,
+            CreateLocalizer()
+        );
 
-        var result = await handler.Handle(new GetUserGroupByIdQuery("group"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetUserGroupByIdQuery("group"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
     }
 
-    private static UserGroup CreateSystemGroup() => new()
-    {
-        Id = GroupId,
-        NameEn = "System group",
-        NameAr = "System group",
-        Code = "SYSTEM_GROUP",
-        TenantId = null,
-    };
+    private static UserGroup CreateSystemGroup() =>
+        new()
+        {
+            Id = GroupId,
+            NameEn = "System group",
+            NameAr = "System group",
+            Code = "SYSTEM_GROUP",
+            TenantId = null,
+        };
 
     private static ILocalizer CreateLocalizer()
     {

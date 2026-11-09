@@ -11,8 +11,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.EnsureSchema(
-                name: "partykernel");
+            migrationBuilder.EnsureSchema(name: "partykernel");
 
             migrationBuilder.CreateTable(
                 name: "InboxMessages",
@@ -20,13 +19,18 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     EventId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    HandlerName = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    HandlerName = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
+                    ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_InboxMessages", x => new { x.EventId, x.HandlerName });
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "OutboxMessages",
@@ -34,17 +38,22 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Type = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    Type = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     Content = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     OccurredOn = table.Column<DateTime>(type: "datetime2", nullable: false),
                     ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     RetryCount = table.Column<int>(type: "int", nullable: false),
-                    Error = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Error = table.Column<string>(type: "nvarchar(max)", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_OutboxMessages", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "Parties",
@@ -54,24 +63,37 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     Type = table.Column<int>(type: "int", nullable: false),
-                    DisplayName = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
+                    DisplayName = table.Column<string>(
+                        type: "nvarchar(300)",
+                        maxLength: 300,
+                        nullable: false
+                    ),
                     LinkedAdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     LinkedUserId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "varbinary(16)", maxLength: 16, nullable: true),
+                    RowVersion = table.Column<byte[]>(
+                        type: "varbinary(16)",
+                        maxLength: 16,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Parties", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PartyTenantUsages",
@@ -86,17 +108,22 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_PartyTenantUsages", x => x.Id);
                     table.CheckConstraint("CK_party_tenant_usages_used_nonnegative", "used >= 0");
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "ContactPoints",
@@ -107,17 +134,25 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     PartyId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     Type = table.Column<int>(type: "int", nullable: false),
-                    Value = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
+                    Value = table.Column<string>(
+                        type: "nvarchar(300)",
+                        maxLength: 300,
+                        nullable: false
+                    ),
                     IsPrimary = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -128,8 +163,10 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "MergeCandidates",
@@ -139,19 +176,35 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     PrimaryPartyId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    DuplicatePartyId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    DuplicatePartyId = table.Column<Guid>(
+                        type: "uniqueidentifier",
+                        nullable: false
+                    ),
                     Status = table.Column<int>(type: "int", nullable: false),
-                    MatchScore = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    Reason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    MatchScore = table.Column<decimal>(
+                        type: "decimal(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    Reason = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -162,15 +215,18 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Restrict
+                    );
                     table.ForeignKey(
                         name: "FK_MergeCandidates_Parties_PrimaryPartyId",
                         column: x => x.PrimaryPartyId,
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PartyOrganizationCreateReceipts",
@@ -179,18 +235,30 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    KeyHash = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
-                    RequestHash = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
+                    KeyHash = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    RequestHash = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
                     PartyId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -201,8 +269,10 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PartyOrganizations",
@@ -212,17 +282,29 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     PartyId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    LegalName = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
-                    TaxId = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    LegalName = table.Column<string>(
+                        type: "nvarchar(300)",
+                        maxLength: 300,
+                        nullable: false
+                    ),
+                    TaxId = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -233,8 +315,10 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PartyPeople",
@@ -244,23 +328,51 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     PartyId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    FullName = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
-                    GivenName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: true),
-                    MiddleNames = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
-                    FamilyName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: true),
-                    FirstName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: true),
-                    LastName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: true),
+                    FullName = table.Column<string>(
+                        type: "nvarchar(300)",
+                        maxLength: 300,
+                        nullable: true
+                    ),
+                    GivenName = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: true
+                    ),
+                    MiddleNames = table.Column<string>(
+                        type: "nvarchar(300)",
+                        maxLength: 300,
+                        nullable: true
+                    ),
+                    FamilyName = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: true
+                    ),
+                    FirstName = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: true
+                    ),
+                    LastName = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: true
+                    ),
                     DateOfBirth = table.Column<DateTime>(type: "datetime2", nullable: true),
                     IsMinor = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -271,8 +383,10 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PartyPersonCreateReceipts",
@@ -281,18 +395,30 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    KeyHash = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
-                    RequestHash = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
+                    KeyHash = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    RequestHash = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
                     PartyId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -303,8 +429,10 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PartyRelationships",
@@ -322,11 +450,15 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -337,15 +469,18 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Restrict
+                    );
                     table.ForeignKey(
                         name: "FK_PartyRelationships_Parties_TargetPartyId",
                         column: x => x.TargetPartyId,
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PartyRoles",
@@ -362,11 +497,15 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -377,8 +516,10 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "Parties",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "ContactPointCreateReceipts",
@@ -387,18 +528,30 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    KeyHash = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
-                    RequestHash = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
+                    KeyHash = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    RequestHash = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
                     ContactPointId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -409,217 +562,220 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         principalSchema: "partykernel",
                         principalTable: "ContactPoints",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ContactPointCreateReceipts_ContactPointId",
                 schema: "partykernel",
                 table: "ContactPointCreateReceipts",
                 column: "ContactPointId",
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ContactPointCreateReceipts_TenantId_KeyHash",
                 schema: "partykernel",
                 table: "ContactPointCreateReceipts",
                 columns: new[] { "TenantId", "KeyHash" },
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ContactPoints_PartyId",
                 schema: "partykernel",
                 table: "ContactPoints",
-                column: "PartyId");
+                column: "PartyId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ContactPoints_TenantId",
                 schema: "partykernel",
                 table: "ContactPoints",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_partykernel_InboxMessages_ProcessedOn",
                 schema: "partykernel",
                 table: "InboxMessages",
-                column: "ProcessedOn");
+                column: "ProcessedOn"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MergeCandidates_DuplicatePartyId",
                 schema: "partykernel",
                 table: "MergeCandidates",
-                column: "DuplicatePartyId");
+                column: "DuplicatePartyId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MergeCandidates_PrimaryPartyId",
                 schema: "partykernel",
                 table: "MergeCandidates",
-                column: "PrimaryPartyId");
+                column: "PrimaryPartyId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MergeCandidates_TenantId",
                 schema: "partykernel",
                 table: "MergeCandidates",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_partykernel_OutboxMessages_ProcessedOn",
                 schema: "partykernel",
                 table: "OutboxMessages",
-                column: "ProcessedOn");
+                column: "ProcessedOn"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_Parties_TenantId",
                 schema: "partykernel",
                 table: "Parties",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyOrganizationCreateReceipts_PartyId",
                 schema: "partykernel",
                 table: "PartyOrganizationCreateReceipts",
                 column: "PartyId",
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyOrganizationCreateReceipts_TenantId_KeyHash",
                 schema: "partykernel",
                 table: "PartyOrganizationCreateReceipts",
                 columns: new[] { "TenantId", "KeyHash" },
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyOrganizations_PartyId",
                 schema: "partykernel",
                 table: "PartyOrganizations",
                 column: "PartyId",
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyOrganizations_TenantId",
                 schema: "partykernel",
                 table: "PartyOrganizations",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyPeople_PartyId",
                 schema: "partykernel",
                 table: "PartyPeople",
                 column: "PartyId",
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyPeople_TenantId",
                 schema: "partykernel",
                 table: "PartyPeople",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyPersonCreateReceipts_PartyId",
                 schema: "partykernel",
                 table: "PartyPersonCreateReceipts",
                 column: "PartyId",
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyPersonCreateReceipts_TenantId_KeyHash",
                 schema: "partykernel",
                 table: "PartyPersonCreateReceipts",
                 columns: new[] { "TenantId", "KeyHash" },
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyRelationships_SourcePartyId",
                 schema: "partykernel",
                 table: "PartyRelationships",
-                column: "SourcePartyId");
+                column: "SourcePartyId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyRelationships_TargetPartyId",
                 schema: "partykernel",
                 table: "PartyRelationships",
-                column: "TargetPartyId");
+                column: "TargetPartyId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyRelationships_TenantId",
                 schema: "partykernel",
                 table: "PartyRelationships",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyRoles_PartyId",
                 schema: "partykernel",
                 table: "PartyRoles",
-                column: "PartyId");
+                column: "PartyId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyRoles_TenantId",
                 schema: "partykernel",
                 table: "PartyRoles",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PartyTenantUsages_TenantId",
                 schema: "partykernel",
                 table: "PartyTenantUsages",
                 column: "TenantId",
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "ContactPointCreateReceipts",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "ContactPointCreateReceipts", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "InboxMessages",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "InboxMessages", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "MergeCandidates",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "MergeCandidates", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "OutboxMessages",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "OutboxMessages", schema: "partykernel");
 
             migrationBuilder.DropTable(
                 name: "PartyOrganizationCreateReceipts",
-                schema: "partykernel");
+                schema: "partykernel"
+            );
 
-            migrationBuilder.DropTable(
-                name: "PartyOrganizations",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "PartyOrganizations", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "PartyPeople",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "PartyPeople", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "PartyPersonCreateReceipts",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "PartyPersonCreateReceipts", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "PartyRelationships",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "PartyRelationships", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "PartyRoles",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "PartyRoles", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "PartyTenantUsages",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "PartyTenantUsages", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "ContactPoints",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "ContactPoints", schema: "partykernel");
 
-            migrationBuilder.DropTable(
-                name: "Parties",
-                schema: "partykernel");
+            migrationBuilder.DropTable(name: "Parties", schema: "partykernel");
         }
     }
 }

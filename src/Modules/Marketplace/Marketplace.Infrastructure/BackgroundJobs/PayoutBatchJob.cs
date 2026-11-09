@@ -41,33 +41,41 @@ public class PayoutBatchJob(
         await using var @lock = await distributedLock.TryAcquireAsync(
             "marketplace:payout-batch-job",
             TimeSpan.FromMinutes(30),
-            ct);
+            ct
+        );
         if (@lock is null)
         {
             logger.LogWarning(
-                "PayoutBatchJob: Could not acquire distributed lock. Another instance is already running. Skipping.");
+                "PayoutBatchJob: Could not acquire distributed lock. Another instance is already running. Skipping."
+            );
             return;
         }
 
         var now = DateTime.UtcNow;
-        var periodStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-1);
+        var periodStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(
+            -1
+        );
         var nextPeriodStart = periodStart.AddMonths(1);
         var periodEnd = nextPeriodStart.AddTicks(-1);
 
         logger.LogInformation(
             "Starting payout batch for period {PeriodStart:yyyy-MM-dd} to {PeriodEnd:yyyy-MM-dd}",
-            periodStart, periodEnd);
+            periodStart,
+            periodEnd
+        );
 
         // IgnoreQueryFilters: this job runs with no HttpContext, so MarketplaceDbContext's
         // tenant global filter would otherwise only match TenantId == null purchases —
         // silently excluding every real tenant's revenue from the monthly payout calculation.
         // Get developers who have purchases in the period but no payout yet
-        var developerRevenue = await context.AppPurchases
-            .IgnoreQueryFilters()
-            .Where(p => !p.IsDeleted
+        var developerRevenue = await context
+            .AppPurchases.IgnoreQueryFilters()
+            .Where(p =>
+                !p.IsDeleted
                 && p.Status == "Completed"
                 && p.PurchaseDate >= periodStart
-                && p.PurchaseDate < nextPeriodStart)
+                && p.PurchaseDate < nextPeriodStart
+            )
             .GroupBy(p => new { p.AppListing!.DeveloperProfileId, p.Currency })
             .Select(g => new
             {
@@ -78,14 +86,21 @@ public class PayoutBatchJob(
             .ToListAsync(ct);
 
         // Same IgnoreQueryFilters rationale as above: no ambient tenant in this job.
-        var developerTenants = await context.DeveloperProfiles
-            .IgnoreQueryFilters()
-            .Where(d => developerRevenue.Select(r => r.DeveloperProfileId).Distinct().Contains(d.Id))
-            .Select(d => new { d.Id, d.TenantId, d.CommissionRateOverride })
+        var developerTenants = await context
+            .DeveloperProfiles.IgnoreQueryFilters()
+            .Where(d =>
+                developerRevenue.Select(r => r.DeveloperProfileId).Distinct().Contains(d.Id)
+            )
+            .Select(d => new
+            {
+                d.Id,
+                d.TenantId,
+                d.CommissionRateOverride,
+            })
             .ToDictionaryAsync(d => d.Id, ct);
 
-        var existingPayouts = await context.DeveloperPayouts
-            .Where(p => p.PeriodStart == periodStart && p.PeriodEnd == periodEnd)
+        var existingPayouts = await context
+            .DeveloperPayouts.Where(p => p.PeriodStart == periodStart && p.PeriodEnd == periodEnd)
             .Select(p => new { p.DeveloperProfileId, p.Currency })
             .ToListAsync(ct);
         var existingPayoutKeys = existingPayouts
@@ -93,8 +108,10 @@ public class PayoutBatchJob(
             .ToHashSet();
 
         var newPayouts = developerRevenue
-            .Where(r => !existingPayoutKeys.Contains((r.DeveloperProfileId, r.Currency))
-                && r.TotalAmount > 0)
+            .Where(r =>
+                !existingPayoutKeys.Contains((r.DeveloperProfileId, r.Currency))
+                && r.TotalAmount > 0
+            )
             .ToList();
 
         decimal totalNet = 0;
@@ -106,28 +123,34 @@ public class PayoutBatchJob(
             {
                 logger.LogWarning(
                     "Skipping payout for DeveloperProfileId {DeveloperProfileId}: profile not found.",
-                    revenue.DeveloperProfileId);
+                    revenue.DeveloperProfileId
+                );
                 continue;
             }
 
             var rate = await rateResolver.ResolveRateAsync(
-                developer.TenantId, developer.CommissionRateOverride, ct);
+                developer.TenantId,
+                developer.CommissionRateOverride,
+                ct
+            );
             var (commissionAmount, netAmount) = CommissionMath.Split(revenue.TotalAmount, rate);
             totalNet += netAmount;
 
-            context.DeveloperPayouts.Add(new Marketplace.Domain.Entities.DeveloperPayout
-            {
-                Id = Guid.NewGuid(),
-                DeveloperProfileId = revenue.DeveloperProfileId,
-                GrossAmount = revenue.TotalAmount,
-                CommissionRate = rate,
-                CommissionAmount = commissionAmount,
-                Amount = netAmount,
-                Currency = revenue.Currency,
-                PeriodStart = periodStart,
-                PeriodEnd = periodEnd,
-                Status = PayoutStatus.Pending,
-            });
+            context.DeveloperPayouts.Add(
+                new Marketplace.Domain.Entities.DeveloperPayout
+                {
+                    Id = Guid.NewGuid(),
+                    DeveloperProfileId = revenue.DeveloperProfileId,
+                    GrossAmount = revenue.TotalAmount,
+                    CommissionRate = rate,
+                    CommissionAmount = commissionAmount,
+                    Amount = netAmount,
+                    Currency = revenue.Currency,
+                    PeriodStart = periodStart,
+                    PeriodEnd = periodEnd,
+                    Status = PayoutStatus.Pending,
+                }
+            );
         }
 
         if (newPayouts.Count > 0)
@@ -135,11 +158,17 @@ public class PayoutBatchJob(
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
                 "Created {Count} payout records totaling {Total:C} net for period {Period:yyyy-MM}",
-                newPayouts.Count, totalNet, periodStart);
+                newPayouts.Count,
+                totalNet,
+                periodStart
+            );
         }
         else
         {
-            logger.LogInformation("No new payouts to create for period {Period:yyyy-MM}", periodStart);
+            logger.LogInformation(
+                "No new payouts to create for period {Period:yyyy-MM}",
+                periodStart
+            );
         }
     }
 }

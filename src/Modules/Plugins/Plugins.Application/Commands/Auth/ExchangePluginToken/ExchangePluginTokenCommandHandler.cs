@@ -1,10 +1,10 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Interfaces;
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Plugins.Application.Commands.Auth.ExchangePluginToken;
 
@@ -22,17 +22,24 @@ public sealed class ExchangePluginTokenCommandHandler
     public ExchangePluginTokenCommandHandler(
         IPluginApiKeyRepository apiKeyRepository,
         IPluginTokenService pluginTokenService,
-        IPluginsUnitOfWork unitOfWork)
+        IPluginsUnitOfWork unitOfWork
+    )
     {
         _apiKeyRepository = apiKeyRepository;
         _pluginTokenService = pluginTokenService;
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result<TokenExchangeResult>> Handle(ExchangePluginTokenCommand request, CancellationToken ct)
+    public async Task<Result<TokenExchangeResult>> Handle(
+        ExchangePluginTokenCommand request,
+        CancellationToken ct
+    )
     {
         var apiKey = await _apiKeyRepository.GetActiveByHashAsync(
-            ComputeHash(request.ApiKey), request.InstallationId, ct);
+            ComputeHash(request.ApiKey),
+            request.InstallationId,
+            ct
+        );
 
         if (apiKey is null || !apiKey.IsActive)
             return Error.Unauthorized("Invalid or expired plugin API key.");

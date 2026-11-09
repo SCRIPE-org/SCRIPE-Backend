@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Marketplace.Application.Services;
 using Marketplace.Domain.Entities;
 using Marketplace.Domain.Interfaces;
@@ -31,12 +31,22 @@ public sealed class MarketplaceCommissionRateResolverTests
     [Fact]
     public async Task ResolveRateAsync_ShouldReturnDeveloperOverride_WhenSet_RegardlessOfEditionOrPlatformDefault()
     {
-        _featureChecker.GetLimitAsync(_tenantId, "Marketplace.CommissionRatePercent", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                _tenantId,
+                "Marketplace.CommissionRatePercent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(0);
-        _settingsRepo.GetAsync(Arg.Any<CancellationToken>())
+        _settingsRepo
+            .GetAsync(Arg.Any<CancellationToken>())
             .Returns(new MarketplaceCommissionSettings { GlobalCommissionRate = 0.20m });
 
-        var rate = await _resolver.ResolveRateAsync(_tenantId, developerOverride: 0.05m, CancellationToken.None);
+        var rate = await _resolver.ResolveRateAsync(
+            _tenantId,
+            developerOverride: 0.05m,
+            CancellationToken.None
+        );
 
         rate.Should().Be(0.05m);
     }
@@ -44,10 +54,19 @@ public sealed class MarketplaceCommissionRateResolverTests
     [Fact]
     public async Task ResolveRateAsync_ShouldReturnEditionRate_WhenNoOverride_AndEditionSetsOne()
     {
-        _featureChecker.GetLimitAsync(_tenantId, "Marketplace.CommissionRatePercent", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                _tenantId,
+                "Marketplace.CommissionRatePercent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(10);
 
-        var rate = await _resolver.ResolveRateAsync(_tenantId, developerOverride: null, CancellationToken.None);
+        var rate = await _resolver.ResolveRateAsync(
+            _tenantId,
+            developerOverride: null,
+            CancellationToken.None
+        );
 
         rate.Should().Be(0.10m);
         await _settingsRepo.DidNotReceive().GetAsync(Arg.Any<CancellationToken>());
@@ -56,12 +75,22 @@ public sealed class MarketplaceCommissionRateResolverTests
     [Fact]
     public async Task ResolveRateAsync_ShouldReturnPlatformDefault_WhenNoOverride_AndEditionDoesNotSetOne()
     {
-        _featureChecker.GetLimitAsync(_tenantId, "Marketplace.CommissionRatePercent", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                _tenantId,
+                "Marketplace.CommissionRatePercent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
-        _settingsRepo.GetAsync(Arg.Any<CancellationToken>())
+        _settingsRepo
+            .GetAsync(Arg.Any<CancellationToken>())
             .Returns(new MarketplaceCommissionSettings { GlobalCommissionRate = 0.20m });
 
-        var rate = await _resolver.ResolveRateAsync(_tenantId, developerOverride: null, CancellationToken.None);
+        var rate = await _resolver.ResolveRateAsync(
+            _tenantId,
+            developerOverride: null,
+            CancellationToken.None
+        );
 
         rate.Should().Be(0.20m);
     }
@@ -69,12 +98,22 @@ public sealed class MarketplaceCommissionRateResolverTests
     [Fact]
     public async Task ResolveRateAsync_ShouldReturnHardcodedFallback_WhenSettingsSingletonIsMissing()
     {
-        _featureChecker.GetLimitAsync(_tenantId, "Marketplace.CommissionRatePercent", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                _tenantId,
+                "Marketplace.CommissionRatePercent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
-        _settingsRepo.GetAsync(Arg.Any<CancellationToken>())
+        _settingsRepo
+            .GetAsync(Arg.Any<CancellationToken>())
             .Returns((MarketplaceCommissionSettings?)null);
 
-        var rate = await _resolver.ResolveRateAsync(_tenantId, developerOverride: null, CancellationToken.None);
+        var rate = await _resolver.ResolveRateAsync(
+            _tenantId,
+            developerOverride: null,
+            CancellationToken.None
+        );
 
         rate.Should().Be(0.20m);
     }
@@ -82,10 +121,19 @@ public sealed class MarketplaceCommissionRateResolverTests
     [Fact]
     public async Task ResolveRateAsync_ShouldClampEditionRate_ToValidPercentRange()
     {
-        _featureChecker.GetLimitAsync(_tenantId, "Marketplace.CommissionRatePercent", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                _tenantId,
+                "Marketplace.CommissionRatePercent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(150);
 
-        var rate = await _resolver.ResolveRateAsync(_tenantId, developerOverride: null, CancellationToken.None);
+        var rate = await _resolver.ResolveRateAsync(
+            _tenantId,
+            developerOverride: null,
+            CancellationToken.None
+        );
 
         rate.Should().Be(1.00m);
     }

@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/plan (Page 6: Organization Plan, Entitlements & Quotas).
 /// </summary>
 public sealed record GetAccountPlanQuery() : IQuery<Result<AccountPlanDto>>;
-
-
-

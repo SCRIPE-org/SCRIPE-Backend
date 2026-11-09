@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
-using Identity.Application.DTOs.Auth;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
 

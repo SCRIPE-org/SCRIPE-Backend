@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.UserSubscriptions.GetMyUserSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.UserSubscriptions.GetMyUserSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -54,7 +54,8 @@ public sealed class GetMyUserSubscriptionQueryHandler
         // This gives the user immediate visibility after checkout while waiting for webhook
         sub ??= await _subs.GetPendingForUserAsync(userId, tenantId, ct);
 
-        if (sub == null) return (UserSubscriptionResponse?)null;
+        if (sub == null)
+            return (UserSubscriptionResponse?)null;
 
         // Resolve user display name
         var userBasicInfo = await _userInfo.GetByIdAsync(sub.UserId, ct);

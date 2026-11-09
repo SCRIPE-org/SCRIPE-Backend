@@ -1,15 +1,15 @@
 ﻿// FILE-EXCEPTION: file length
-using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.Subscriptions;
-using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -91,8 +91,12 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         var decryptedNewEditionId = _idEncryption.TryDecrypt(request.NewEditionId);
 
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-            decryptedNewEditionId is null || decryptedNewEditionId == Guid.Empty)
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedNewEditionId is null
+            || decryptedNewEditionId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
         var tenantId = decryptedTenantId.Value;
         var newEditionId = decryptedNewEditionId.Value;
@@ -161,7 +165,9 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             pendingPayment.EndDate = DateTime.UtcNow;
             _logger.LogWarning(
                 "GAP-M7: Canceled PendingPayment subscription {SubId} for tenant {TenantId} due to edition change.",
-                pendingPayment.Id, tenantId);
+                pendingPayment.Id,
+                tenantId
+            );
         }
 
         // ─── Trial-once-per-edition validation ───
@@ -222,24 +228,35 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             //              custom sales deals for features shared by both editions.
             // NEW behavior: Only delete overrides for features that don't carry over.
             //              Overrides for features in BOTH editions are preserved.
-            var oldEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(currentBase.EditionId, ct);
+            var oldEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(
+                currentBase.EditionId,
+                ct
+            );
             var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEditionId, ct);
 
-            var oldFeatureIds = oldEditionWithFeatures?.Features
-                .Where(f => !f.IsDeleted)
-                .Select(f => f.FeatureId)
-                .ToHashSet() ?? new HashSet<Guid>();
+            var oldFeatureIds =
+                oldEditionWithFeatures
+                    ?.Features.Where(f => !f.IsDeleted)
+                    .Select(f => f.FeatureId)
+                    .ToHashSet()
+                ?? new HashSet<Guid>();
 
-            var newFeatureIds = newEditionWithFeatures?.Features
-                .Where(f => !f.IsDeleted)
-                .Select(f => f.FeatureId)
-                .ToHashSet() ?? new HashSet<Guid>();
+            var newFeatureIds =
+                newEditionWithFeatures
+                    ?.Features.Where(f => !f.IsDeleted)
+                    .Select(f => f.FeatureId)
+                    .ToHashSet()
+                ?? new HashSet<Guid>();
 
             // Only clean overrides for features in OLD edition NOT in NEW edition
             var featureIdsToClean = oldFeatureIds.Except(newFeatureIds).ToHashSet();
 
             if (featureIdsToClean.Count > 0)
-                await _overrideRepo.SoftDeleteByTenantAndFeaturesAsync(tenantId, featureIdsToClean, ct);
+                await _overrideRepo.SoftDeleteByTenantAndFeaturesAsync(
+                    tenantId,
+                    featureIdsToClean,
+                    ct
+                );
             // Overrides for shared features are preserved ✅
             // ────────────────────────────────────────────────────────────────────
 
@@ -419,7 +436,10 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
                 calculatedEndDate.HasValue && newEdition.GracePeriodDays > 0
                     ? calculatedEndDate.Value.AddDays(newEdition.GracePeriodDays)
                     : null,
-            IsActive = finalType == SubscriptionType.Trial || pricing.TotalAmount <= 0 || request.SkipPayment,
+            IsActive =
+                finalType == SubscriptionType.Trial
+                || pricing.TotalAmount <= 0
+                || request.SkipPayment,
             // Ã¢â€â‚¬Ã¢â€â‚¬ Pricing fields Ã¢â€â‚¬Ã¢â€â‚¬
             Currency = pricing.Currency,
             BaseAmount = pricing.BaseAmount,

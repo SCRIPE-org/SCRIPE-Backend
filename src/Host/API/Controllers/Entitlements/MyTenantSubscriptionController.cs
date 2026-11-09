@@ -1,10 +1,9 @@
-using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -38,9 +37,7 @@ public class MyTenantSubscriptionController : ControllerBase
     [ProducesResponseType(typeof(SubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetMyTenantSubscription(
-        CancellationToken ct = default
-    )
+    public async Task<IActionResult> GetMyTenantSubscription(CancellationToken ct = default)
     {
         var query = new GetMyTenantSubscriptionQuery();
         var result = await _mediator.Send(query, ct);

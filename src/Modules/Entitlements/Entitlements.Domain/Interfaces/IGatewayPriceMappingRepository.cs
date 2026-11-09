@@ -14,10 +14,17 @@ public interface IGatewayPriceMappingRepository
     /// Get an active mapping for a specific EditionPrice + Gateway combination.
     /// Returns null if no active mapping exists (caller must create and cache).
     /// </summary>
-    Task<GatewayPriceMapping?> GetActiveAsync(Guid editionPriceId, PaymentGatewayType gateway, CancellationToken ct = default);
+    Task<GatewayPriceMapping?> GetActiveAsync(
+        Guid editionPriceId,
+        PaymentGatewayType gateway,
+        CancellationToken ct = default
+    );
 
     /// <summary>Get all active mappings for a gateway (for admin/audit view).</summary>
-    Task<IReadOnlyList<GatewayPriceMapping>> GetAllByGatewayAsync(PaymentGatewayType gateway, CancellationToken ct = default);
+    Task<IReadOnlyList<GatewayPriceMapping>> GetAllByGatewayAsync(
+        PaymentGatewayType gateway,
+        CancellationToken ct = default
+    );
 
     Task AddAsync(GatewayPriceMapping mapping, CancellationToken ct = default);
     void Update(GatewayPriceMapping mapping);

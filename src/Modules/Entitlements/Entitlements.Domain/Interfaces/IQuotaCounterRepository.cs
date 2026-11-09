@@ -93,7 +93,8 @@ public interface IQuotaCounterRepository
         int max,
         Guid? poolRootTenantId,
         int poolMax,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// VEN-11B.1. Overwrites this counter's usage with authoritative counts for
@@ -129,5 +130,6 @@ public interface IQuotaCounterRepository
         int used,
         int reserved,
         DateTime periodStartUtc,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

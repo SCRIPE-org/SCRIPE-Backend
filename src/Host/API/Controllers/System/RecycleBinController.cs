@@ -1,14 +1,14 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.RecycleBin;
 using global::Identity.Application.Queries.RecycleBin;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -37,9 +37,7 @@ public class RecycleBinController : ControllerBase
     public async Task<IActionResult> GetDeletedItems(CancellationToken ct)
     {
         var result = await _mediator.Send(new GetDeletedItemsQuery(), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>

@@ -5,13 +5,12 @@ namespace CRM.Application.Commands.Leads;
 /// <summary>
 /// FluentValidation validator for <see cref="ConvertLeadToOpportunityCommand"/>.
 /// </summary>
-public sealed class ConvertLeadToOpportunityCommandValidator : AbstractValidator<ConvertLeadToOpportunityCommand>
+public sealed class ConvertLeadToOpportunityCommandValidator
+    : AbstractValidator<ConvertLeadToOpportunityCommand>
 {
     public ConvertLeadToOpportunityCommandValidator()
     {
-        RuleFor(x => x.LeadId)
-            .NotEmpty()
-            .WithMessage("Lead ID is required.");
+        RuleFor(x => x.LeadId).NotEmpty().WithMessage("Lead ID is required.");
 
         RuleFor(x => x.OpportunityTitle)
             .NotEmpty()

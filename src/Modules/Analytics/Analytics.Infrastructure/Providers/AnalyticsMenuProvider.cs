@@ -30,16 +30,17 @@ public sealed class AnalyticsMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Analytics";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "admin",
-        NameEn: "Administration",
-        NameAr: "الإدارة",
-        Icon: "ShieldCheck",
-        SortOrder: 1,
-        ColorHue: 270,
-        ColorChroma: 0.22,
-        HomeRoute: "/overview"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "admin",
+            NameEn: "Administration",
+            NameAr: "الإدارة",
+            Icon: "ShieldCheck",
+            SortOrder: 1,
+            ColorHue: 270,
+            ColorChroma: 0.22,
+            HomeRoute: "/overview"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -57,10 +58,15 @@ public sealed class AnalyticsMenuProvider : IModuleMenuProvider
                 FeatureFlag: "Analytics.Access",
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "analytics-events", NameEn: "Event Stream",
+                    new(
+                        Slug: "analytics-events",
+                        NameEn: "Event Stream",
                         NameAr: "تدفق الأحداث",
-                        Route: "/analytics/events", Icon: "Activity", SortOrder: 1,
-                        Resource: "analytics-events"),
+                        Route: "/analytics/events",
+                        Icon: "Activity",
+                        SortOrder: 1,
+                        Resource: "analytics-events"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

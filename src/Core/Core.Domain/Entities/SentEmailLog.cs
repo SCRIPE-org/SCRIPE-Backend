@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using Core.Domain.Primitives;
 using Core.Domain.Enums;
+using Core.Domain.Primitives;
 
 namespace Core.Domain.Entities;
 

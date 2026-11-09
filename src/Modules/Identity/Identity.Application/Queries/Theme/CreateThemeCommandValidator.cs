@@ -19,7 +19,9 @@ public sealed class CreateThemeCommandValidator : AbstractValidator<CreateThemeC
         RuleFor(v => v.TargetIndustry).MaximumLength(200).When(v => v.TargetIndustry != null);
         RuleFor(v => v.Tags).NotEmpty().When(v => v.Tags != null);
         RuleFor(v => v.PreviewImageUrl).MaximumLength(200).When(v => v.PreviewImageUrl != null);
-        RuleFor(v => v.PreviewDarkImageUrl).MaximumLength(200).When(v => v.PreviewDarkImageUrl != null);
+        RuleFor(v => v.PreviewDarkImageUrl)
+            .MaximumLength(200)
+            .When(v => v.PreviewDarkImageUrl != null);
         RuleFor(v => v.ThumbnailImageUrl).MaximumLength(200).When(v => v.ThumbnailImageUrl != null);
         RuleFor(v => v.Screenshots).NotEmpty().When(v => v.Screenshots != null);
         RuleFor(v => v.AccentColor).MaximumLength(200).When(v => v.AccentColor != null);

@@ -23,11 +23,14 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
     {
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable)!;
         var databaseName = new NpgsqlConnectionStringBuilder(connectionString).Database;
-        if (string.IsNullOrWhiteSpace(databaseName) ||
-            !databaseName.StartsWith("SCRIPE_PARTY_E2E_", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(databaseName)
+            || !databaseName.StartsWith("SCRIPE_PARTY_E2E_", StringComparison.OrdinalIgnoreCase)
+        )
         {
             throw new InvalidOperationException(
-                "PartyKernel PostgreSQL acceptance tests must target an isolated SCRIPE_PARTY_E2E_ database.");
+                "PartyKernel PostgreSQL acceptance tests must target an isolated SCRIPE_PARTY_E2E_ database."
+            );
         }
 
         var ownerTenantId = Guid.NewGuid();
@@ -39,13 +42,15 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
             ContactPointType.Email,
             "contact.point.pg.acceptance@example.test",
             true,
-            "contact-point-postgres-retry");
+            "contact-point-postgres-retry"
+        );
         var phoneCommand = new CreateContactPointCommand(
             partyId,
             ContactPointType.Phone,
             "+1-202-555-0185",
             false,
-            "contact-point-postgres-phone");
+            "contact-point-postgres-phone"
+        );
 
         try
         {
@@ -59,7 +64,8 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
             // the same tenant/key/payload; one commit wins and the other must replay that ID.
             var createResults = await Task.WhenAll(
                 CreateAsync(connectionString, ownerTenantId, command),
-                CreateAsync(connectionString, ownerTenantId, command));
+                CreateAsync(connectionString, ownerTenantId, command)
+            );
             var firstId = createResults[0];
 
             Assert.Equal(firstId, createResults[1]);
@@ -83,16 +89,28 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
                 Assert.Equal(ContactPointType.Phone, phone.Type);
                 Assert.Equal("+1-202-555-0185", phone.Value);
                 Assert.False(phone.IsPrimary);
-                Assert.Equal(2, await ownerRead.ContactPoints.IgnoreQueryFilters()
-                    .CountAsync(item => item.TenantId == ownerTenantId));
-                Assert.Equal(2, await ownerRead.ContactPointCreateReceipts.IgnoreQueryFilters()
-                    .CountAsync(receipt => receipt.TenantId == ownerTenantId));
+                Assert.Equal(
+                    2,
+                    await ownerRead
+                        .ContactPoints.IgnoreQueryFilters()
+                        .CountAsync(item => item.TenantId == ownerTenantId)
+                );
+                Assert.Equal(
+                    2,
+                    await ownerRead
+                        .ContactPointCreateReceipts.IgnoreQueryFilters()
+                        .CountAsync(receipt => receipt.TenantId == ownerTenantId)
+                );
             }
 
             await using (var foreignRead = CreateContext(connectionString, Guid.NewGuid()))
             {
-                Assert.Null(await new ContactPointRepository(foreignRead).GetByIdReadOnlyAsync(firstId));
-                Assert.Null(await new ContactPointRepository(foreignRead).GetByIdReadOnlyAsync(phoneId));
+                Assert.Null(
+                    await new ContactPointRepository(foreignRead).GetByIdReadOnlyAsync(firstId)
+                );
+                Assert.Null(
+                    await new ContactPointRepository(foreignRead).GetByIdReadOnlyAsync(phoneId)
+                );
             }
 
             await using (var seed = CreateContext(connectionString, rollbackTenantId))
@@ -101,29 +119,47 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
                 await seed.SaveChangesAsync();
             }
 
-            await using (var failingContext = CreateContext(
-                connectionString,
-                rollbackTenantId,
-                new FailReceiptInsertInterceptor(rollbackTenantId)))
+            await using (
+                var failingContext = CreateContext(
+                    connectionString,
+                    rollbackTenantId,
+                    new FailReceiptInsertInterceptor(rollbackTenantId)
+                )
+            )
             {
                 var handler = CreateHandler(failingContext, rollbackTenantId);
-                await Assert.ThrowsAsync<DbUpdateException>(() => handler.Handle(
-                    new CreateContactPointCommand(
-                        rollbackPartyId,
-                        ContactPointType.Phone,
-                        "+1-202-555-0186",
-                        false,
-                        "contact-point-postgres-rollback"),
-                    CancellationToken.None));
+                await Assert.ThrowsAsync<DbUpdateException>(() =>
+                    handler.Handle(
+                        new CreateContactPointCommand(
+                            rollbackPartyId,
+                            ContactPointType.Phone,
+                            "+1-202-555-0186",
+                            false,
+                            "contact-point-postgres-rollback"
+                        ),
+                        CancellationToken.None
+                    )
+                );
             }
 
             await using var rollbackRead = CreateContext(connectionString, rollbackTenantId);
-            Assert.Equal(0, await rollbackRead.ContactPoints.IgnoreQueryFilters()
-                .CountAsync(item => item.TenantId == rollbackTenantId));
-            Assert.Equal(0, await rollbackRead.ContactPointCreateReceipts.IgnoreQueryFilters()
-                .CountAsync(receipt => receipt.TenantId == rollbackTenantId));
-            Assert.NotNull(await rollbackRead.Parties.IgnoreQueryFilters()
-                .SingleOrDefaultAsync(party => party.Id == rollbackPartyId));
+            Assert.Equal(
+                0,
+                await rollbackRead
+                    .ContactPoints.IgnoreQueryFilters()
+                    .CountAsync(item => item.TenantId == rollbackTenantId)
+            );
+            Assert.Equal(
+                0,
+                await rollbackRead
+                    .ContactPointCreateReceipts.IgnoreQueryFilters()
+                    .CountAsync(receipt => receipt.TenantId == rollbackTenantId)
+            );
+            Assert.NotNull(
+                await rollbackRead
+                    .Parties.IgnoreQueryFilters()
+                    .SingleOrDefaultAsync(party => party.Id == rollbackPartyId)
+            );
         }
         finally
         {
@@ -135,7 +171,8 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
     private static async Task<Guid> CreateAsync(
         string connectionString,
         Guid tenantId,
-        CreateContactPointCommand command)
+        CreateContactPointCommand command
+    )
     {
         await using var context = CreateContext(connectionString, tenantId);
         var result = await CreateHandler(context, tenantId).Handle(command, CancellationToken.None);
@@ -145,7 +182,8 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
 
     private static CreateContactPointCommandHandler CreateHandler(
         PostgreSqlPartyKernelDbContext context,
-        Guid tenantId)
+        Guid tenantId
+    )
     {
         var currentUser = CreateCurrentUser(tenantId);
         var unitOfWork = new PartyKernelUnitOfWork(context);
@@ -155,16 +193,20 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
             new PartyRepository(context),
             unitOfWork,
             Substitute.For<ILocalizer>(),
-            currentUser);
+            currentUser
+        );
     }
 
     private static PostgreSqlPartyKernelDbContext CreateContext(
         string connectionString,
         Guid tenantId,
-        IInterceptor? interceptor = null)
+        IInterceptor? interceptor = null
+    )
     {
-        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
-            .UseNpgsql(connectionString);
+        var optionsBuilder =
+            new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>().UseNpgsql(
+                connectionString
+            );
         if (interceptor is not null)
         {
             optionsBuilder.AddInterceptors(interceptor);
@@ -178,7 +220,8 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
         return new PostgreSqlPartyKernelDbContext(
             optionsBuilder.Options,
             options,
-            CreateCurrentUser(tenantId));
+            CreateCurrentUser(tenantId)
+        );
     }
 
     private static ICurrentUser CreateCurrentUser(Guid tenantId)
@@ -189,25 +232,29 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
         return currentUser;
     }
 
-    private static Party CreateParty(Guid tenantId, Guid partyId) => new()
-    {
-        Id = partyId,
-        TenantId = tenantId,
-        Type = PartyType.Person,
-        DisplayName = "ContactPoint PostgreSQL acceptance fixture",
-    };
+    private static Party CreateParty(Guid tenantId, Guid partyId) =>
+        new()
+        {
+            Id = partyId,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "ContactPoint PostgreSQL acceptance fixture",
+        };
 
     private static async Task CleanupTenantAsync(string connectionString, Guid tenantId)
     {
         await using var context = CreateContext(connectionString, tenantId);
         await using var transaction = await context.Database.BeginTransactionAsync();
-        await context.ContactPointCreateReceipts.IgnoreQueryFilters()
+        await context
+            .ContactPointCreateReceipts.IgnoreQueryFilters()
             .Where(receipt => receipt.TenantId == tenantId)
             .ExecuteDeleteAsync();
-        await context.ContactPoints.IgnoreQueryFilters()
+        await context
+            .ContactPoints.IgnoreQueryFilters()
             .Where(item => item.TenantId == tenantId)
             .ExecuteDeleteAsync();
-        await context.Parties.IgnoreQueryFilters()
+        await context
+            .Parties.IgnoreQueryFilters()
             .Where(party => party.TenantId == tenantId)
             .ExecuteDeleteAsync();
         await transaction.CommitAsync();
@@ -218,15 +265,20 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
-            eventData.Context!.Set<ContactPointCreateReceipt>().Add(new ContactPointCreateReceipt
-            {
-                TenantId = tenantId,
-                KeyHash = new string('F', 64),
-                RequestHash = new string('E', 64),
-                ContactPointId = Guid.NewGuid(),
-            });
+            eventData
+                .Context!.Set<ContactPointCreateReceipt>()
+                .Add(
+                    new ContactPointCreateReceipt
+                    {
+                        TenantId = tenantId,
+                        KeyHash = new string('F', 64),
+                        RequestHash = new string('E', 64),
+                        ContactPointId = Guid.NewGuid(),
+                    }
+                );
             return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
     }
@@ -236,10 +288,16 @@ public sealed class PostgreSqlFactAttribute : FactAttribute
 {
     public PostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
-            CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable)))
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable(
+                    CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable
+                )
+            )
+        )
         {
-            Skip = $"Set {CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable} to run the isolated PostgreSQL acceptance test.";
+            Skip =
+                $"Set {CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable} to run the isolated PostgreSQL acceptance test.";
         }
     }
 }

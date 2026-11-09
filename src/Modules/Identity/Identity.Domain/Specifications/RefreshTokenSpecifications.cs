@@ -16,8 +16,7 @@ public sealed class RefreshTokenByTokenSpec : Specification<RefreshToken>
 
     public RefreshTokenByTokenSpec(string token) => _token = token;
 
-    public override Expression<Func<RefreshToken, bool>> ToExpression() =>
-        rt => rt.Token == _token;
+    public override Expression<Func<RefreshToken, bool>> ToExpression() => rt => rt.Token == _token;
 }
 
 /// <summary>

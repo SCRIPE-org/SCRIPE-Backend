@@ -23,9 +23,17 @@ public sealed class BlackoutsController(ISender mediator) : ControllerBase
 {
     [HttpGet]
     [PermissionRequired("blackouts.view")]
-    public async Task<IActionResult> Get(string resourceId, int page = 1, int pageSize = 20, CancellationToken ct = default)
+    public async Task<IActionResult> Get(
+        string resourceId,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(new GetBlackoutsQuery(resourceId, page, Math.Min(pageSize, 100)), ct);
+        var result = await mediator.Send(
+            new GetBlackoutsQuery(resourceId, page, Math.Min(pageSize, 100)),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -39,23 +47,57 @@ public sealed class BlackoutsController(ISender mediator) : ControllerBase
 
     [HttpPost]
     [PermissionRequired("blackouts.create")]
-    public async Task<IActionResult> Create([FromBody] CreateResourceBlockRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateResourceBlockRequest request,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(new CreateBlackoutCommand(request.ResourceId, request.TimeZoneId, request.StartLocal, request.EndLocal, request.HardBlock, request.Reason), ct);
-        return result.IsSuccess ? Created($"/api/v1/blackouts/{result.Value}", new { id = result.Value }) : this.ErrorResult(result.Error);
+        var result = await mediator.Send(
+            new CreateBlackoutCommand(
+                request.ResourceId,
+                request.TimeZoneId,
+                request.StartLocal,
+                request.EndLocal,
+                request.HardBlock,
+                request.Reason
+            ),
+            ct
+        );
+        return result.IsSuccess
+            ? Created($"/api/v1/blackouts/{result.Value}", new { id = result.Value })
+            : this.ErrorResult(result.Error);
     }
 
     [HttpPut("{id}")]
     [PermissionRequired("blackouts.update")]
-    public async Task<IActionResult> Update(string id, [FromBody] UpdateResourceBlockRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> Update(
+        string id,
+        [FromBody] UpdateResourceBlockRequest request,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(new UpdateBlackoutCommand(id, request.TimeZoneId, request.StartLocal, request.EndLocal, request.HardBlock, request.Reason, request.ExpectedVersion), ct);
+        var result = await mediator.Send(
+            new UpdateBlackoutCommand(
+                id,
+                request.TimeZoneId,
+                request.StartLocal,
+                request.EndLocal,
+                request.HardBlock,
+                request.Reason,
+                request.ExpectedVersion
+            ),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     [HttpDelete("{id}")]
     [PermissionRequired("blackouts.delete")]
-    public async Task<IActionResult> Delete(string id, [FromQuery] long expectedVersion, CancellationToken ct = default)
+    public async Task<IActionResult> Delete(
+        string id,
+        [FromQuery] long expectedVersion,
+        CancellationToken ct = default
+    )
     {
         var result = await mediator.Send(new DeleteBlackoutCommand(id, expectedVersion), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

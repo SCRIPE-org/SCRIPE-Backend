@@ -1,10 +1,10 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
 using Entitlements.Application.Abstractions;
-using AwesomeAssertions;
 using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Application.Commands.Connect.CreateConnectAccount;
@@ -28,16 +28,11 @@ namespace Entitlements.Application.Tests;
 public sealed class EntitlementsBillingConnectMalformedIdTests
 {
     private readonly IIdEncryptionService _realIdEncryption = new IdEncryptionService(
-        Options.Create(new IdEncryptionOptions()));
+        Options.Create(new IdEncryptionOptions())
+    );
 
     public static TheoryData<string> BadIds() =>
-        new()
-        {
-            "not-a-valid-encrypted-payload!!",
-            "undefined",
-            "",
-            "AAAA",
-        };
+        new() { "not-a-valid-encrypted-payload!!", "undefined", "", "AAAA" };
 
     private static ILocalizer Localizer()
     {
@@ -56,7 +51,8 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             Substitute.For<ISubscriptionRepository>(),
             Substitute.For<ISubscriptionPricingService>(),
             _realIdEncryption,
-            Localizer());
+            Localizer()
+        );
         var command = new CreatePaymentLinkCommand(badId, "enc-edition-id", "Monthly", null);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -76,7 +72,8 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             Substitute.For<ISubscriptionRepository>(),
             Substitute.For<ISubscriptionPricingService>(),
             _realIdEncryption,
-            Localizer());
+            Localizer()
+        );
         var validTenantId = _realIdEncryption.Encrypt(Guid.NewGuid());
         var command = new CreatePaymentLinkCommand(validTenantId, badId, "Monthly", null);
 
@@ -100,7 +97,8 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             Substitute.For<AstraFlow.Mediator.ISender>(),
             Substitute.For<ITenantUrlResolver>(),
             Substitute.For<ILogger<SendInvoiceEmailCommandHandler>>(),
-            Substitute.For<Core.Application.Authorization.IPermissionChecker>());
+            Substitute.For<Core.Application.Authorization.IPermissionChecker>()
+        );
         var command = new SendInvoiceEmailCommand(badId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -120,7 +118,8 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             _realIdEncryption,
             Substitute.For<IEntitlementsUnitOfWork>(),
             Localizer(),
-            Substitute.For<ILogger<CreateConnectAccountCommandHandler>>());
+            Substitute.For<ILogger<CreateConnectAccountCommandHandler>>()
+        );
         var command = new CreateConnectAccountCommand(badId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -139,7 +138,8 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             _realIdEncryption,
             Substitute.For<IEntitlementsUnitOfWork>(),
             Localizer(),
-            Substitute.For<ILogger<RefreshOnboardingLinkCommandHandler>>());
+            Substitute.For<ILogger<RefreshOnboardingLinkCommandHandler>>()
+        );
         var command = new RefreshOnboardingLinkCommand(badId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -162,7 +162,8 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             Substitute.For<IEntitlementsUnitOfWork>(),
             Localizer(),
             Substitute.For<ITenantInfoResolver>(),
-            Substitute.For<ILogger<SyncMyAccountCommandHandler>>());
+            Substitute.For<ILogger<SyncMyAccountCommandHandler>>()
+        );
         var command = new SyncMyAccountCommand(badId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -180,7 +181,8 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             _realIdEncryption,
             Substitute.For<IEntitlementsUnitOfWork>(),
             Localizer(),
-            Substitute.For<ILogger<UpdateTenantCommissionRateCommandHandler>>());
+            Substitute.For<ILogger<UpdateTenantCommissionRateCommandHandler>>()
+        );
         var command = new UpdateTenantCommissionRateCommand(badId, 0.1m);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);

@@ -101,9 +101,10 @@ public sealed class EntityLookupScope
         if (tenantIds.Count == 0)
         {
             throw new ArgumentException(
-                "An entity-lookup scope cannot be bounded to zero tenants. A caller whose effective " +
-                "scope grants no tenant must be refused by the registry, not handed an empty page.",
-                nameof(tenantIds));
+                "An entity-lookup scope cannot be bounded to zero tenants. A caller whose effective "
+                    + "scope grants no tenant must be refused by the registry, not handed an empty page.",
+                nameof(tenantIds)
+            );
         }
 
         return new EntityLookupScope(tenantIds);

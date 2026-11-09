@@ -14,7 +14,7 @@ public sealed class AvailabilityCalendarMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, AvailabilityCalendarResponse>(),
-        ObjectMappingPair.Create<Entity, AvailabilityCalendarListResponse>()
+        ObjectMappingPair.Create<Entity, AvailabilityCalendarListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -27,7 +27,9 @@ public sealed class AvailabilityCalendarMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -45,20 +47,22 @@ public sealed class AvailabilityCalendarMappingRule : IDeclaredObjectMappingRule
                 entity.EffectiveFrom,
                 entity.EffectiveTo,
                 entity.Status,
-                entity.CreatedAt);
+                entity.CreatedAt
+            );
         }
 
         if (destinationType == typeof(AvailabilityCalendarResponse))
         {
-            var windows = entity.Windows
-                .OrderBy(w => w.DayOfWeek)
+            var windows = entity
+                .Windows.OrderBy(w => w.DayOfWeek)
                 .ThenBy(w => w.StartLocal)
                 .Select(w => new AvailabilityWindowResponse(
                     _ids.Encrypt(w.Id),
                     w.DayOfWeek,
                     w.StartLocal,
                     w.EndLocal,
-                    w.CapacityOverride))
+                    w.CapacityOverride
+                ))
                 .ToList();
 
             return new AvailabilityCalendarResponse(
@@ -71,10 +75,12 @@ public sealed class AvailabilityCalendarMappingRule : IDeclaredObjectMappingRule
                 windows,
                 entity.Version,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No AvailabilityCalendar mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No AvailabilityCalendar mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

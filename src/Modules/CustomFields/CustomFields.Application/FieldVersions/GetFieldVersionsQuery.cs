@@ -88,7 +88,8 @@ public sealed record FieldVersionSummary(
     DateTime? EffectiveFromUtc,
     DateTime? EffectiveToUtc,
     DateTime? PublishedAtUtc,
-    string? BoundOptionSetVersionId);
+    string? BoundOptionSetVersionId
+);
 
 /// <summary>
 /// The chain plus the two facts a caller would otherwise have to derive by scanning it — which is the
@@ -99,7 +100,8 @@ public sealed record FieldVersionsResponse(
     string FieldId,
     IReadOnlyList<FieldVersionSummary> Versions,
     bool HasDraft,
-    int? PublishedVersionNumber);
+    int? PublishedVersionNumber
+);
 
 /// <summary>
 /// Represents the GetFieldVersionsQueryHandler type.
@@ -124,7 +126,8 @@ public sealed class GetFieldVersionsQueryHandler
         IFieldVisibilityRuleRepository rules,
         IIdEncryptionService enc,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _definitions = definitions;
@@ -137,7 +140,9 @@ public sealed class GetFieldVersionsQueryHandler
     }
 
     public async Task<Result<FieldVersionsResponse>> Handle(
-        GetFieldVersionsQuery request, CancellationToken ct)
+        GetFieldVersionsQuery request,
+        CancellationToken ct
+    )
     {
         var fieldId = _enc.TryDecrypt(request.FieldId);
         if (fieldId is null || fieldId == Guid.Empty)
@@ -169,28 +174,36 @@ public sealed class GetFieldVersionsQueryHandler
         }
 
         var twins = await _definitions.FindAsync(
-            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key, ct);
+            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
+            ct
+        );
         var twin = twins.FirstOrDefault();
         if (twin is null)
         {
             // Not a 404 and not an error: a field with no definition twin has no version chain, which is
             // an empty chain rather than a missing resource. The create handler refuses with a conflict
             // on the same condition because it is being asked to extend a chain; a reader is not.
-            return Result.Success(new FieldVersionsResponse(
-                FieldId: request.FieldId,
-                Versions: [],
-                HasDraft: false,
-                PublishedVersionNumber: null));
+            return Result.Success(
+                new FieldVersionsResponse(
+                    FieldId: request.FieldId,
+                    Versions: [],
+                    HasDraft: false,
+                    PublishedVersionNumber: null
+                )
+            );
         }
 
         var versions = await _versions.GetByDefinitionIdsAsync([twin.Id], ct);
         if (versions.Count == 0)
         {
-            return Result.Success(new FieldVersionsResponse(
-                FieldId: request.FieldId,
-                Versions: [],
-                HasDraft: false,
-                PublishedVersionNumber: null));
+            return Result.Success(
+                new FieldVersionsResponse(
+                    FieldId: request.FieldId,
+                    Versions: [],
+                    HasDraft: false,
+                    PublishedVersionNumber: null
+                )
+            );
         }
 
         var versionIds = versions.Select(v => v.Id).ToList();
@@ -224,7 +237,8 @@ public sealed class GetFieldVersionsQueryHandler
                 PublishedAtUtc: v.PublishedAtUtc,
                 BoundOptionSetVersionId: v.OptionSetVersionId.HasValue
                     ? _enc.Encrypt(v.OptionSetVersionId.Value)
-                    : null))
+                    : null
+            ))
             .ToList();
 
         // Computed from the same predicates the handlers use, not from the projected list, so these two
@@ -235,10 +249,13 @@ public sealed class GetFieldVersionsQueryHandler
             .OrderByDescending(v => v.VersionNumber)
             .FirstOrDefault();
 
-        return Result.Success(new FieldVersionsResponse(
-            FieldId: request.FieldId,
-            Versions: summaries,
-            HasDraft: hasDraft,
-            PublishedVersionNumber: published?.VersionNumber));
+        return Result.Success(
+            new FieldVersionsResponse(
+                FieldId: request.FieldId,
+                Versions: summaries,
+                HasDraft: hasDraft,
+                PublishedVersionNumber: published?.VersionNumber
+            )
+        );
     }
 }

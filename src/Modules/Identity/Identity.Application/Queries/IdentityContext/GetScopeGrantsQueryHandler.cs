@@ -21,7 +21,8 @@ public sealed class GetScopeGrantsQueryHandler
         IScopeGrantRepository scopeGrants,
         IPermissionRepository permissions,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _scopeGrants = scopeGrants;
         _permissions = permissions;
@@ -30,7 +31,9 @@ public sealed class GetScopeGrantsQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<ScopeGrantResponse>>> Handle(
-        GetScopeGrantsQuery request, CancellationToken ct)
+        GetScopeGrantsQuery request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.Id.HasValue)
         {
@@ -44,8 +47,9 @@ public sealed class GetScopeGrantsQueryHandler
         }
 
         var permissionIds = grants.Select(g => g.PermissionId).Distinct().ToList();
-        var permissions = (await _permissions.GetByIdsAsync(permissionIds, ct))
-            .ToDictionary(p => p.Id);
+        var permissions = (await _permissions.GetByIdsAsync(permissionIds, ct)).ToDictionary(p =>
+            p.Id
+        );
 
         return grants
             .Select(g =>
@@ -59,7 +63,8 @@ public sealed class GetScopeGrantsQueryHandler
                     g.Reason,
                     g.GrantedAt,
                     g.ExpiresAt,
-                    g.IsRevoked);
+                    g.IsRevoked
+                );
             })
             .ToList();
     }

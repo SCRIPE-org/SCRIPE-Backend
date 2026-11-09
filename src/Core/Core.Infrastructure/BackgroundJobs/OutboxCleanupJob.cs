@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +23,8 @@ public partial class OutboxCleanupJob : IAutoRegisteredJob
     public OutboxCleanupJob(
         IServiceScopeFactory scopeFactory,
         OutboxContextRegistry registry,
-        ILogger<OutboxCleanupJob> logger)
+        ILogger<OutboxCleanupJob> logger
+    )
     {
         _scopeFactory = scopeFactory;
         _registry = registry;
@@ -53,8 +53,8 @@ public partial class OutboxCleanupJob : IAutoRegisteredJob
         var cutoff = DateTime.UtcNow.AddDays(-RetentionDays);
 
         int outboxDeleted = 0;
-        var outboxIds = await dbContext.OutboxMessages
-            .Where(m => m.ProcessedOn != null && m.ProcessedOn < cutoff)
+        var outboxIds = await dbContext
+            .OutboxMessages.Where(m => m.ProcessedOn != null && m.ProcessedOn < cutoff)
             .Select(m => m.Id)
             .ToListAsync(ct);
 
@@ -68,14 +68,16 @@ public partial class OutboxCleanupJob : IAutoRegisteredJob
         }
 
         int inboxDeleted = 0;
-        var inboxKeys = await dbContext.InboxMessages
-            .Where(m => m.ProcessedOn < cutoff)
+        var inboxKeys = await dbContext
+            .InboxMessages.Where(m => m.ProcessedOn < cutoff)
             .Select(m => new { m.EventId, m.HandlerName })
             .ToListAsync(ct);
 
         foreach (var chunk in inboxKeys.Chunk(1000))
         {
-            var entities = chunk.Select(k => new InboxMessage { EventId = k.EventId, HandlerName = k.HandlerName }).ToList();
+            var entities = chunk
+                .Select(k => new InboxMessage { EventId = k.EventId, HandlerName = k.HandlerName })
+                .ToList();
             dbContext.InboxMessages.AttachRange(entities);
             dbContext.InboxMessages.RemoveRange(entities);
             inboxDeleted += await dbContext.SaveChangesAsync(ct);
@@ -84,17 +86,42 @@ public partial class OutboxCleanupJob : IAutoRegisteredJob
 
         if (outboxDeleted > 0 || inboxDeleted > 0)
         {
-            LogCleanComplete(_logger, JobId, outboxDeleted, inboxDeleted, RetentionDays, contextType.Name);
+            LogCleanComplete(
+                _logger,
+                JobId,
+                outboxDeleted,
+                inboxDeleted,
+                RetentionDays,
+                contextType.Name
+            );
         }
     }
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "[{JobId}] Error cleaning outbox for context {ContextType}")]
-    private static partial void LogCleanError(ILogger logger, Exception ex, string jobId, string contextType);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "[{JobId}] Error cleaning outbox for context {ContextType}"
+    )]
+    private static partial void LogCleanError(
+        ILogger logger,
+        Exception ex,
+        string jobId,
+        string contextType
+    );
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Deleted {Outbox} outbox + {Inbox} inbox messages older than {Days} days from {Context}")]
-    private static partial void LogCleanComplete(ILogger logger, string jobId, int outbox, int inbox, int days, string context);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[{JobId}] Deleted {Outbox} outbox + {Inbox} inbox messages older than {Days} days from {Context}"
+    )]
+    private static partial void LogCleanComplete(
+        ILogger logger,
+        string jobId,
+        int outbox,
+        int inbox,
+        int days,
+        string context
+    );
 
     #endregion
 }

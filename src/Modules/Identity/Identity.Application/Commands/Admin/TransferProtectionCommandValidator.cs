@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Validator for TransferProtectionCommand.
 /// </summary>
-public sealed class TransferProtectionCommandValidator : AbstractValidator<TransferProtectionCommand>
+public sealed class TransferProtectionCommandValidator
+    : AbstractValidator<TransferProtectionCommand>
 {
     public TransferProtectionCommandValidator()
     {

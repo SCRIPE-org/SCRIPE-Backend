@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Core.Infrastructure.Hubs;
 using Microsoft.AspNetCore.Builder;
@@ -22,9 +21,7 @@ public static class SignalRConfiguration
         services.AddSingleton<IAuditHubSubscriptionRegistry>(sp =>
             sp.GetRequiredService<AuditHubSubscriptionRegistry>()
         );
-        services.AddHostedService(sp =>
-            sp.GetRequiredService<AuditHubSubscriptionRegistry>()
-        );
+        services.AddHostedService(sp => sp.GetRequiredService<AuditHubSubscriptionRegistry>());
 
         services.AddSignalR(options =>
         {
@@ -49,12 +46,15 @@ public static class SignalRConfiguration
     /// </summary>
     public static IEndpointRouteBuilder MapSignalRHubs(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapHub<AuditHub>("/hubs/audit", options =>
-        {
-            // Permission invalidation also removes tracked AuditHub groups. Closing at token
-            // expiry remains the backstop for the authenticated principal on long-lived sockets.
-            options.CloseOnAuthenticationExpiration = true;
-        });
+        endpoints.MapHub<AuditHub>(
+            "/hubs/audit",
+            options =>
+            {
+                // Permission invalidation also removes tracked AuditHub groups. Closing at token
+                // expiry remains the backstop for the authenticated principal on long-lived sockets.
+                options.CloseOnAuthenticationExpiration = true;
+            }
+        );
         endpoints.MapHub<NotificationHub>("/hubs/notifications");
 
         // Future hubs can be added here:

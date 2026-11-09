@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetSitesQueryHandler
     private readonly ISiteRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetSitesQueryHandler(
-        ISiteRepository repository,
-        IMapper mapper)
+    public GetSitesQueryHandler(ISiteRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,19 +24,17 @@ public sealed class GetSitesQueryHandler
 
     public async Task<Result<PagedResult<SiteListResponse>>> Handle(
         GetSitesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<SiteListResponse>>(items);
-        return new PagedResult<SiteListResponse>(
-            dtos,
-            totalCount,
-            request.Page,
-            request.PageSize);
+        return new PagedResult<SiteListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }

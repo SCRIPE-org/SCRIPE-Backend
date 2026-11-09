@@ -9,7 +9,8 @@ public sealed record GuestSessionData(
     Guid GuestAccessId,
     Guid TenantId,
     Guid ReservationId,
-    DateTime ExpiresAtUtc);
+    DateTime ExpiresAtUtc
+);
 
 /// <summary>
 /// Sovereign service for generating and validating cryptographically authenticated,
@@ -28,9 +29,15 @@ public sealed class GuestSessionTokenService
     /// <summary>
     /// Issues an encrypted, tamper-proof session token for a validated guest access grant.
     /// </summary>
-    public string CreateSessionToken(Guid guestAccessId, Guid tenantId, Guid reservationId, DateTime expiresAtUtc)
+    public string CreateSessionToken(
+        Guid guestAccessId,
+        Guid tenantId,
+        Guid reservationId,
+        DateTime expiresAtUtc
+    )
     {
-        var raw = $"{PayloadPrefix}{guestAccessId:D}|{tenantId:D}|{reservationId:D}|{expiresAtUtc:O}";
+        var raw =
+            $"{PayloadPrefix}{guestAccessId:D}|{tenantId:D}|{reservationId:D}|{expiresAtUtc:O}";
         return _idEncryption.EncryptString(raw);
     }
 
@@ -53,10 +60,17 @@ public sealed class GuestSessionTokenService
             if (parts.Length != 4)
                 return null;
 
-            if (!Guid.TryParse(parts[0], out var guestAccessId) ||
-                !Guid.TryParse(parts[1], out var tenantId) ||
-                !Guid.TryParse(parts[2], out var reservationId) ||
-                !DateTime.TryParse(parts[3], null, System.Globalization.DateTimeStyles.RoundtripKind, out var expiresAtUtc))
+            if (
+                !Guid.TryParse(parts[0], out var guestAccessId)
+                || !Guid.TryParse(parts[1], out var tenantId)
+                || !Guid.TryParse(parts[2], out var reservationId)
+                || !DateTime.TryParse(
+                    parts[3],
+                    null,
+                    System.Globalization.DateTimeStyles.RoundtripKind,
+                    out var expiresAtUtc
+                )
+            )
             {
                 return null;
             }

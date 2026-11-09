@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Commands.UserGroup;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -37,15 +37,31 @@ public sealed class SetGroupRolesCommandHandlerTests
 
         _idEncryption.TryDecrypt("group-id").Returns(GroupId);
         _idEncryption.TryDecrypt("role-id").Returns(RoleId);
-        _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>())
-            .Returns(new UserGroup { Id = GroupId, TenantId = TenantId, NameEn = "G", NameAr = "G" });
+        _repo
+            .GetByIdAsync(GroupId, Arg.Any<CancellationToken>())
+            .Returns(
+                new UserGroup
+                {
+                    Id = GroupId,
+                    TenantId = TenantId,
+                    NameEn = "G",
+                    NameAr = "G",
+                }
+            );
         // Default: caller bypasses the new RoleAssignabilityGuard priority/permission-escalation
         // check so pre-existing tests below (which predate that check) keep testing only what
         // they were written to test. Tests that target the new escalation checks override this.
         _currentUser.IsSystemProtectedAdmin.Returns(true);
         _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
 
-        _handler = new SetGroupRolesCommandHandler(_repo, _roleRepository, _adminRepository, _currentUser, _idEncryption, _l);
+        _handler = new SetGroupRolesCommandHandler(
+            _repo,
+            _roleRepository,
+            _adminRepository,
+            _currentUser,
+            _idEncryption,
+            _l
+        );
     }
 
     private static SetGroupRolesCommand BuildCommand() => new("group-id", ["role-id"]);
@@ -53,65 +69,141 @@ public sealed class SetGroupRolesCommandHandlerTests
     [Fact]
     public async Task Handle_SameTenantRole_RolesSet()
     {
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Role> { new() { Id = RoleId, Code = "TENANT_ROLE", TenantId = TenantId } });
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = RoleId,
+                        Code = "TENANT_ROLE",
+                        TenantId = TenantId,
+                    },
+                }
+            );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _repo.Received(1).SetRolesAsync(GroupId, Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(RoleId)), Arg.Any<CancellationToken>());
+        await _repo
+            .Received(1)
+            .SetRolesAsync(
+                GroupId,
+                Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(RoleId)),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task Handle_NonProtectedCallerCannotChangeRolesOnSystemGroup()
     {
-        _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>())
-            .Returns(new UserGroup { Id = GroupId, TenantId = null, NameEn = "System", NameAr = "System" });
+        _repo
+            .GetByIdAsync(GroupId, Arg.Any<CancellationToken>())
+            .Returns(
+                new UserGroup
+                {
+                    Id = GroupId,
+                    TenantId = null,
+                    NameEn = "System",
+                    NameAr = "System",
+                }
+            );
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.HasPermissionForTenant("user_groups.update", (Guid?)null).Returns(false);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await _repo.DidNotReceive().SetRolesAsync(
-            Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        await _repo
+            .DidNotReceive()
+            .SetRolesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task Handle_SystemSuperAdminRole_Rejected_RolesNotSet()
     {
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Role> { new() { Id = RoleId, Code = "SYSTEM_SUPER_ADMIN", TenantId = null } });
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = RoleId,
+                        Code = "SYSTEM_SUPER_ADMIN",
+                        TenantId = null,
+                    },
+                }
+            );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse("SYSTEM_SUPER_ADMIN must never be linkable via group management");
-        await _repo.DidNotReceive().SetRolesAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        result
+            .IsSuccess.Should()
+            .BeFalse("SYSTEM_SUPER_ADMIN must never be linkable via group management");
+        await _repo
+            .DidNotReceive()
+            .SetRolesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task Handle_ForeignTenantRole_Rejected()
     {
         var foreignTenantId = Guid.NewGuid();
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Role> { new() { Id = RoleId, Code = "TENANT_ROLE", TenantId = foreignTenantId } });
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = RoleId,
+                        Code = "TENANT_ROLE",
+                        TenantId = foreignTenantId,
+                    },
+                }
+            );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse("a role belonging to a different tenant must not be linkable");
-        await _repo.DidNotReceive().SetRolesAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        result
+            .IsSuccess.Should()
+            .BeFalse("a role belonging to a different tenant must not be linkable");
+        await _repo
+            .DidNotReceive()
+            .SetRolesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task Handle_NonexistentRole_Rejected()
     {
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<Role>());
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await _repo.DidNotReceive().SetRolesAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        await _repo
+            .DidNotReceive()
+            .SetRolesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -124,34 +216,64 @@ public sealed class SetGroupRolesCommandHandlerTests
     {
         var callerAdminId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Role> { new() { Id = RoleId, Code = "TENANT_ROLE", TenantId = TenantId, Priority = 10 } });
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = RoleId,
+                        Code = "TENANT_ROLE",
+                        TenantId = TenantId,
+                        Priority = 10,
+                    },
+                }
+            );
 
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.Id.Returns(callerAdminId);
-        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin
-            {
-                Id = callerAdminId,
-                Username = "caller",
-                Email = "caller@example.test",
-                AdminRoles =
-                [
-                    new AdminRole
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = callerAdminId,
-                        RoleId = callerRoleId,
-                        Role = new Role { Id = callerRoleId, Code = "CALLER_ROLE", Priority = 10 },
-                        IsActive = true,
-                    },
-                ],
-            });
+        _adminRepository
+            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = callerAdminId,
+                    Username = "caller",
+                    Email = "caller@example.test",
+                    AdminRoles =
+                    [
+                        new AdminRole
+                        {
+                            Id = Guid.NewGuid(),
+                            AdminId = callerAdminId,
+                            RoleId = callerRoleId,
+                            Role = new Role
+                            {
+                                Id = callerRoleId,
+                                Code = "CALLER_ROLE",
+                                Priority = 10,
+                            },
+                            IsActive = true,
+                        },
+                    ],
+                }
+            );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse("a caller cannot link a role whose priority is equal to their own best priority");
-        await _repo.DidNotReceive().SetRolesAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        result
+            .IsSuccess.Should()
+            .BeFalse(
+                "a caller cannot link a role whose priority is equal to their own best priority"
+            );
+        await _repo
+            .DidNotReceive()
+            .SetRolesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -164,49 +286,91 @@ public sealed class SetGroupRolesCommandHandlerTests
     {
         var callerAdminId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Role> { new() { Id = RoleId, Code = "TENANT_ROLE", TenantId = TenantId, Priority = 20 } });
-        _roleRepository.GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role
-            {
-                Id = RoleId,
-                Code = "TENANT_ROLE",
-                TenantId = TenantId,
-                Priority = 20,
-                RolePermissions = [new RolePermission { Permission = new Permission { Resource = "admins", Action = "create" } }],
-            });
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = RoleId,
+                        Code = "TENANT_ROLE",
+                        TenantId = TenantId,
+                        Priority = 20,
+                    },
+                }
+            );
+        _roleRepository
+            .GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    Code = "TENANT_ROLE",
+                    TenantId = TenantId,
+                    Priority = 20,
+                    RolePermissions =
+                    [
+                        new RolePermission
+                        {
+                            Permission = new Permission { Resource = "admins", Action = "create" },
+                        },
+                    ],
+                }
+            );
 
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.Id.Returns(callerAdminId);
-        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin
-            {
-                Id = callerAdminId,
-                Username = "caller",
-                Email = "caller@example.test",
-                AdminRoles =
-                [
-                    new AdminRole
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = callerAdminId,
-                        RoleId = callerRoleId,
-                        Role = new Role
+        _adminRepository
+            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = callerAdminId,
+                    Username = "caller",
+                    Email = "caller@example.test",
+                    AdminRoles =
+                    [
+                        new AdminRole
                         {
-                            Id = callerRoleId,
-                            Code = "CALLER_ROLE",
-                            Priority = 5,
-                            RolePermissions = [new RolePermission { Permission = new Permission { Resource = "user_groups", Action = "view" } }],
+                            Id = Guid.NewGuid(),
+                            AdminId = callerAdminId,
+                            RoleId = callerRoleId,
+                            Role = new Role
+                            {
+                                Id = callerRoleId,
+                                Code = "CALLER_ROLE",
+                                Priority = 5,
+                                RolePermissions =
+                                [
+                                    new RolePermission
+                                    {
+                                        Permission = new Permission
+                                        {
+                                            Resource = "user_groups",
+                                            Action = "view",
+                                        },
+                                    },
+                                ],
+                            },
+                            IsActive = true,
                         },
-                        IsActive = true,
-                    },
-                ],
-            });
+                    ],
+                }
+            );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse("a caller cannot link a role bearing a permission they do not already hold");
-        await _repo.DidNotReceive().SetRolesAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        result
+            .IsSuccess.Should()
+            .BeFalse("a caller cannot link a role bearing a permission they do not already hold");
+        await _repo
+            .DidNotReceive()
+            .SetRolesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -218,49 +382,89 @@ public sealed class SetGroupRolesCommandHandlerTests
     {
         var callerAdminId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Role> { new() { Id = RoleId, Code = "TENANT_ROLE", TenantId = TenantId, Priority = 20 } });
-        _roleRepository.GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
-            .Returns(new Role
-            {
-                Id = RoleId,
-                Code = "TENANT_ROLE",
-                TenantId = TenantId,
-                Priority = 20,
-                RolePermissions = [new RolePermission { Permission = new Permission { Resource = "admins", Action = "create" } }],
-            });
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = RoleId,
+                        Code = "TENANT_ROLE",
+                        TenantId = TenantId,
+                        Priority = 20,
+                    },
+                }
+            );
+        _roleRepository
+            .GetWithPermissionsAsync(RoleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = RoleId,
+                    Code = "TENANT_ROLE",
+                    TenantId = TenantId,
+                    Priority = 20,
+                    RolePermissions =
+                    [
+                        new RolePermission
+                        {
+                            Permission = new Permission { Resource = "admins", Action = "create" },
+                        },
+                    ],
+                }
+            );
 
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.Id.Returns(callerAdminId);
-        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin
-            {
-                Id = callerAdminId,
-                Username = "caller",
-                Email = "caller@example.test",
-                AdminRoles =
-                [
-                    new AdminRole
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = callerAdminId,
-                        RoleId = callerRoleId,
-                        Role = new Role
+        _adminRepository
+            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = callerAdminId,
+                    Username = "caller",
+                    Email = "caller@example.test",
+                    AdminRoles =
+                    [
+                        new AdminRole
                         {
-                            Id = callerRoleId,
-                            Code = "CALLER_ROLE",
-                            Priority = 5,
-                            RolePermissions = [new RolePermission { Permission = new Permission { Resource = "admins", Action = "create" } }],
+                            Id = Guid.NewGuid(),
+                            AdminId = callerAdminId,
+                            RoleId = callerRoleId,
+                            Role = new Role
+                            {
+                                Id = callerRoleId,
+                                Code = "CALLER_ROLE",
+                                Priority = 5,
+                                RolePermissions =
+                                [
+                                    new RolePermission
+                                    {
+                                        Permission = new Permission
+                                        {
+                                            Resource = "admins",
+                                            Action = "create",
+                                        },
+                                    },
+                                ],
+                            },
+                            IsActive = true,
                         },
-                        IsActive = true,
-                    },
-                ],
-            });
+                    ],
+                }
+            );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _repo.Received(1).SetRolesAsync(GroupId, Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(RoleId)), Arg.Any<CancellationToken>());
+        await _repo
+            .Received(1)
+            .SetRolesAsync(
+                GroupId,
+                Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(RoleId)),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -272,19 +476,49 @@ public sealed class SetGroupRolesCommandHandlerTests
     {
         var callerAdminId = Guid.NewGuid();
         // A very high-privilege role -- would fail the priority check below if not bypassed.
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Role> { new() { Id = RoleId, Code = "TENANT_ROLE", TenantId = TenantId, Priority = 0 } });
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = RoleId,
+                        Code = "TENANT_ROLE",
+                        TenantId = TenantId,
+                        Priority = 0,
+                    },
+                }
+            );
 
         _currentUser.IsSystemProtectedAdmin.Returns(true);
         _currentUser.Id.Returns(callerAdminId);
         // Caller has NO roles/permissions of their own -- would fail if not bypassed.
-        _adminRepository.GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = callerAdminId, Username = "caller", Email = "caller@example.test" });
+        _adminRepository
+            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = callerAdminId,
+                    Username = "caller",
+                    Email = "caller@example.test",
+                }
+            );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue("System Protected Admin bypasses the priority/permission escalation checks");
-        await _repo.Received(1).SetRolesAsync(GroupId, Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(RoleId)), Arg.Any<CancellationToken>());
-        await _roleRepository.DidNotReceive().GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        result
+            .IsSuccess.Should()
+            .BeTrue("System Protected Admin bypasses the priority/permission escalation checks");
+        await _repo
+            .Received(1)
+            .SetRolesAsync(
+                GroupId,
+                Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(RoleId)),
+                Arg.Any<CancellationToken>()
+            );
+        await _roleRepository
+            .DidNotReceive()
+            .GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

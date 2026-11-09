@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Interfaces;
@@ -44,7 +44,10 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateStaffMemberCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateStaffMemberCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateStaffMemberCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -71,7 +74,13 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
 
         _handler = new UpdateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader, _localizer);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _localizer
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateStaffMemberCommand, Result>(
             _restrictedFieldsResolver,
@@ -101,7 +110,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         SetRestrictedFields("staff-members"); // nothing restricted for "staff-members"
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "new@academy.eg", "Head Coach", true);
+            EncryptedId,
+            null,
+            "Layla",
+            "Haddad",
+            "new@academy.eg",
+            "Head Coach",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -117,7 +133,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         SetRestrictedFields("staff-members", "Email");
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "attacker@academy.eg", "Head Coach", true);
+            EncryptedId,
+            null,
+            "Layla",
+            "Haddad",
+            "attacker@academy.eg",
+            "Head Coach",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -143,7 +166,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "new@academy.eg", "Head Coach", true);
+            EncryptedId,
+            null,
+            "Layla",
+            "Haddad",
+            "new@academy.eg",
+            "Head Coach",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -165,7 +195,14 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         SetRestrictedFields("staff-members", "Email");
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", null, "Head Coach", true); // Email omitted
+            EncryptedId,
+            null,
+            "Layla",
+            "Haddad",
+            null,
+            "Head Coach",
+            true
+        ); // Email omitted
 
         var result = await RunThroughBehavior(command);
 

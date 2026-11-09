@@ -22,7 +22,11 @@ public sealed class UserReader : IUserReader
         _repository = repository;
     }
 
-    public async Task<Result<UserSummary>> GetByIdAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
+    public async Task<Result<UserSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid userId,
+        CancellationToken ct = default
+    )
     {
         var user = await _repository.GetByIdAsync(userId, ct);
 

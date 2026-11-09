@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for ReplaceAvailabilityCalendarCommand.
 /// </summary>
-public sealed class ReplaceAvailabilityCalendarCommandValidator : AbstractValidator<ReplaceAvailabilityCalendarCommand>
+public sealed class ReplaceAvailabilityCalendarCommandValidator
+    : AbstractValidator<ReplaceAvailabilityCalendarCommand>
 {
     public ReplaceAvailabilityCalendarCommandValidator()
     {

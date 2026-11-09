@@ -13,7 +13,7 @@ public sealed class PartyPersonMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, PartyPersonResponse>(),
-        ObjectMappingPair.Create<Entity, PartyPersonListResponse>()
+        ObjectMappingPair.Create<Entity, PartyPersonListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class PartyPersonMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -68,10 +70,12 @@ public sealed class PartyPersonMappingRule : IDeclaredObjectMappingRule
                 entity.GivenName,
                 entity.MiddleNames,
                 entity.FamilyName,
-                _ids.Encrypt(entity.PartyId));
+                _ids.Encrypt(entity.PartyId)
+            );
         }
 
         throw new InvalidOperationException(
-            $"No PartyPerson mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No PartyPerson mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

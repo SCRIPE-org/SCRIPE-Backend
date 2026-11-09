@@ -1,13 +1,13 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Features.Notification.Commands;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using AwesomeAssertions;
 using Xunit;
 
 namespace Communication.Application.Tests;
@@ -19,9 +19,12 @@ namespace Communication.Application.Tests;
 /// </summary>
 public sealed class SendNotificationCommandHandlerTests
 {
-    private readonly INotificationService _notificationService = Substitute.For<INotificationService>();
+    private readonly INotificationService _notificationService =
+        Substitute.For<INotificationService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly ILogger<SendNotificationCommandHandler> _logger = Substitute.For<ILogger<SendNotificationCommandHandler>>();
+    private readonly ILogger<SendNotificationCommandHandler> _logger = Substitute.For<
+        ILogger<SendNotificationCommandHandler>
+    >();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private SendNotificationCommandHandler CreateHandler() =>
@@ -46,17 +49,20 @@ public sealed class SendNotificationCommandHandlerTests
 
         await CreateHandler().Handle(command, CancellationToken.None);
 
-        await _notificationService.Received(1).SendAsync(
-            "Title",
-            "Body",
-            NotificationType.Info,
-            NotificationTarget.Tenant,
-            null,
-            ownTenantId, // clamped, never the client-supplied tenant
-            NotificationCategory.General,
-            null,
-            null,
-            Arg.Any<CancellationToken>());
+        await _notificationService
+            .Received(1)
+            .SendAsync(
+                "Title",
+                "Body",
+                NotificationType.Info,
+                NotificationTarget.Tenant,
+                null,
+                ownTenantId, // clamped, never the client-supplied tenant
+                NotificationCategory.General,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -76,17 +82,20 @@ public sealed class SendNotificationCommandHandlerTests
 
         await CreateHandler().Handle(command, CancellationToken.None);
 
-        await _notificationService.Received(1).SendAsync(
-            "Title",
-            "Body",
-            NotificationType.Info,
-            NotificationTarget.Tenant,
-            null,
-            targetTenantId, // protected system admin may target any tenant
-            NotificationCategory.General,
-            null,
-            null,
-            Arg.Any<CancellationToken>());
+        await _notificationService
+            .Received(1)
+            .SendAsync(
+                "Title",
+                "Body",
+                NotificationType.Info,
+                NotificationTarget.Tenant,
+                null,
+                targetTenantId, // protected system admin may target any tenant
+                NotificationCategory.General,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -102,15 +111,26 @@ public sealed class SendNotificationCommandHandlerTests
             "Body",
             NotificationTarget.Tenant,
             UserId: null,
-            TenantId: targetTenantId);
+            TenantId: targetTenantId
+        );
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
-        await _notificationService.DidNotReceive().SendAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(),
-            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _notificationService
+            .DidNotReceive()
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<NotificationType>(),
+                Arg.Any<NotificationTarget>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<NotificationCategory>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -124,15 +144,26 @@ public sealed class SendNotificationCommandHandlerTests
             "Body",
             NotificationTarget.Broadcast,
             UserId: null,
-            TenantId: null);
+            TenantId: null
+        );
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
-        await _notificationService.DidNotReceive().SendAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(),
-            Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _notificationService
+            .DidNotReceive()
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<NotificationType>(),
+                Arg.Any<NotificationTarget>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<NotificationCategory>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -146,13 +177,25 @@ public sealed class SendNotificationCommandHandlerTests
             "Body",
             NotificationTarget.Broadcast,
             UserId: null,
-            TenantId: null);
+            TenantId: null
+        );
 
         var result = await CreateHandler().Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _notificationService.Received(1).SendAsync(
-            "Title", "Body", NotificationType.Info, NotificationTarget.Broadcast, null, null,
-            NotificationCategory.General, null, null, Arg.Any<CancellationToken>());
+        await _notificationService
+            .Received(1)
+            .SendAsync(
+                "Title",
+                "Body",
+                NotificationType.Info,
+                NotificationTarget.Broadcast,
+                null,
+                null,
+                NotificationCategory.General,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 }

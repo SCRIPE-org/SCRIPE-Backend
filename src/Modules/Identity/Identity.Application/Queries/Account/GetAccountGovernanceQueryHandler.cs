@@ -84,8 +84,7 @@ public sealed class GetAccountGovernanceQueryHandler
                 var resource = parts[0];
                 var action = parts.Length > 1 ? parts[1] : "access";
                 var module = ClassifyB2BModule(resource);
-                var provenance =
-                    $"{editionLabel} → {scopeLabel} → {primaryRoleName} → {code}";
+                var provenance = $"{editionLabel} → {scopeLabel} → {primaryRoleName} → {code}";
                 return new AccountEffectivePermissionDto(
                     code,
                     module,
@@ -116,21 +115,17 @@ public sealed class GetAccountGovernanceQueryHandler
             var grantorName =
                 await _sovereignRepository.ResolveAdminDisplayNameAsync(d.PrincipalAdminId, ct)
                 ?? "Grantor Admin";
-            var delegateName =
-                !string.IsNullOrWhiteSpace(d.DelegateDisplayName)
-                    ? d.DelegateDisplayName
-                    : (
-                        await _sovereignRepository.ResolveAdminDisplayNameAsync(
-                            d.DelegateAdminId,
-                            ct
-                        ) ?? "Delegate Admin"
-                    );
+            var delegateName = !string.IsNullOrWhiteSpace(d.DelegateDisplayName)
+                ? d.DelegateDisplayName
+                : (
+                    await _sovereignRepository.ResolveAdminDisplayNameAsync(d.DelegateAdminId, ct)
+                    ?? "Delegate Admin"
+                );
 
             List<string> perms = [];
             try
             {
-                perms =
-                    JsonSerializer.Deserialize<List<string>>(d.GrantedScopesJson) ?? [];
+                perms = JsonSerializer.Deserialize<List<string>>(d.GrantedScopesJson) ?? [];
             }
             catch (JsonException) { }
 
@@ -164,7 +159,11 @@ public sealed class GetAccountGovernanceQueryHandler
                 allowedBranches.Add(m.TenantName);
         }
         if (allowedBranches.Count == 0)
-            allowedBranches.Add(admin.TenantId == null ? "All Platform Branches (Unrestricted)" : "Primary Organization HQ");
+            allowedBranches.Add(
+                admin.TenantId == null
+                    ? "All Platform Branches (Unrestricted)"
+                    : "Primary Organization HQ"
+            );
 
         var isVacationDelegationEnabled = false;
         if (_featureChecker is not null && admin.TenantId.HasValue)
@@ -180,7 +179,8 @@ public sealed class GetAccountGovernanceQueryHandler
             admin.IsSuperAdmin,
             admin.IsProtected,
             isVacationDelegationEnabled,
-            mapped.TenantName ?? (admin.TenantId == null ? "SCRIPE Platform Root" : "Enterprise Organization"),
+            mapped.TenantName
+                ?? (admin.TenantId == null ? "SCRIPE Platform Root" : "Enterprise Organization"),
             mapped.ActiveBranchName,
             allowedBranches,
             mapped.Roles,
@@ -194,17 +194,52 @@ public sealed class GetAccountGovernanceQueryHandler
     private static string ClassifyB2BModule(string resource)
     {
         var r = resource.ToLowerInvariant();
-        if (r.Contains("crm") || r.Contains("lead") || r.Contains("opportunit") || r.Contains("pipeline") || r.Contains("deal") || r.Contains("contact") || r.Contains("account"))
+        if (
+            r.Contains("crm")
+            || r.Contains("lead")
+            || r.Contains("opportunit")
+            || r.Contains("pipeline")
+            || r.Contains("deal")
+            || r.Contains("contact")
+            || r.Contains("account")
+        )
             return "CRM";
-        if (r.Contains("hr") || r.Contains("staff") || r.Contains("payroll") || r.Contains("attendance") || r.Contains("department") || r.Contains("employee"))
+        if (
+            r.Contains("hr")
+            || r.Contains("staff")
+            || r.Contains("payroll")
+            || r.Contains("attendance")
+            || r.Contains("department")
+            || r.Contains("employee")
+        )
             return "HRMS";
-        if (r.Contains("venue") || r.Contains("court") || r.Contains("facility") || r.Contains("booking") || r.Contains("maintenance") || r.Contains("pricing"))
+        if (
+            r.Contains("venue")
+            || r.Contains("court")
+            || r.Contains("facility")
+            || r.Contains("booking")
+            || r.Contains("maintenance")
+            || r.Contains("pricing")
+        )
             return "Venue";
-        if (r.Contains("academy") || r.Contains("program") || r.Contains("roster") || r.Contains("term") || r.Contains("enrollment") || r.Contains("athlete"))
+        if (
+            r.Contains("academy")
+            || r.Contains("program")
+            || r.Contains("roster")
+            || r.Contains("term")
+            || r.Contains("enrollment")
+            || r.Contains("athlete")
+        )
             return "Academy";
         if (r.Contains("custom") || r.Contains("field") || r.Contains("schema"))
             return "CustomFields";
-        if (r.Contains("notification") || r.Contains("email") || r.Contains("announcement") || r.Contains("template") || r.Contains("comm"))
+        if (
+            r.Contains("notification")
+            || r.Contains("email")
+            || r.Contains("announcement")
+            || r.Contains("template")
+            || r.Contains("comm")
+        )
             return "Communication";
         return "Identity";
     }

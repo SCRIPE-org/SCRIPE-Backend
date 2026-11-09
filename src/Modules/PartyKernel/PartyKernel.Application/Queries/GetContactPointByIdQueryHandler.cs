@@ -1,8 +1,8 @@
-using Core.Application.Common;
-using Core.Application.Abstractions;
-using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
@@ -26,7 +26,8 @@ public sealed class GetContactPointByIdQueryHandler
         IMapper mapper,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -37,7 +38,8 @@ public sealed class GetContactPointByIdQueryHandler
 
     public async Task<Result<ContactPointResponse>> Handle(
         GetContactPointByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
         {
@@ -51,9 +53,15 @@ public sealed class GetContactPointByIdQueryHandler
         }
 
         var response = _mapper.Map<ContactPointResponse>(entity);
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("contact-points", ct);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "contact-points",
+            ct
+        );
         return restrictedFields.Contains(nameof(ContactPoint.Value))
-            ? response with { Value = null }
+            ? response with
+            {
+                Value = null,
+            }
             : response;
     }
 }

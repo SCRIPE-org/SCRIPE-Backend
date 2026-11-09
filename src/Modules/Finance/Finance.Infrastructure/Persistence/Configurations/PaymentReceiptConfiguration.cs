@@ -17,7 +17,10 @@ public sealed class PaymentReceiptConfiguration : IEntityTypeConfiguration<Payme
         builder.Property(entity => entity.AcknowledgementNotes).HasMaxLength(500);
         builder.HasIndex(entity => new { entity.TenantId, entity.ReceiptNumber }).IsUnique();
         builder.HasIndex(entity => new { entity.TenantId, entity.IdempotencyKey }).IsUnique();
-        builder.HasOne<RecordedPayment>().WithMany().HasForeignKey(entity => entity.RecordedPaymentId)
+        builder
+            .HasOne<RecordedPayment>()
+            .WithMany()
+            .HasForeignKey(entity => entity.RecordedPaymentId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(entity => new { entity.TenantId, entity.RecordedPaymentId });
     }

@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -55,6 +55,11 @@ public sealed class GetMyTenantRolesQueryHandler
         );
 
         var dtos = _mapper.Map<List<RoleListItemResponse>>(items);
-        return new PagedResult<RoleListItemResponse>(dtos, totalCount, request.Page, request.PageSize);
+        return new PagedResult<RoleListItemResponse>(
+            dtos,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 }

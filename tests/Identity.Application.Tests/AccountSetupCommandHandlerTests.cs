@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Domain.Entities;
@@ -17,7 +17,8 @@ public sealed class AccountSetupCommandHandlerTests
 {
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
-    private readonly ITenantPasswordValidator _passwordValidator = Substitute.For<ITenantPasswordValidator>();
+    private readonly ITenantPasswordValidator _passwordValidator =
+        Substitute.For<ITenantPasswordValidator>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
 
@@ -47,13 +48,15 @@ public sealed class AccountSetupCommandHandlerTests
         _validateHandler = new ValidateSetupTokenQueryHandler(
             _adminRepository,
             _passwordValidator,
-            _idEncryption);
+            _idEncryption
+        );
 
         _activateHandler = new ActivateAccountCommandHandler(
             _adminRepository,
             _passwordHasher,
             _passwordValidator,
-            _unitOfWork);
+            _unitOfWork
+        );
     }
 
     [Fact]
@@ -71,13 +74,17 @@ public sealed class AccountSetupCommandHandlerTests
             ProfileImageUrl = "https://example.com/avatar.png",
             IsAccountActivated = false,
             AccountSetupTokenHash = _tokenHash,
-            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(24)
+            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(24),
         };
 
-        _adminRepository.GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
             .Returns(admin);
 
-        var result = await _validateHandler.Handle(new ValidateSetupTokenQuery(RawToken), CancellationToken.None);
+        var result = await _validateHandler.Handle(
+            new ValidateSetupTokenQuery(RawToken),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsValid.Should().BeTrue();
@@ -102,13 +109,17 @@ public sealed class AccountSetupCommandHandlerTests
             Email = "john@example.com",
             IsAccountActivated = false,
             AccountSetupTokenHash = _tokenHash,
-            AccountSetupTokenExpiry = DateTime.UtcNow.AddMinutes(-5)
+            AccountSetupTokenExpiry = DateTime.UtcNow.AddMinutes(-5),
         };
 
-        _adminRepository.GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
             .Returns(admin);
 
-        var result = await _validateHandler.Handle(new ValidateSetupTokenQuery(RawToken), CancellationToken.None);
+        var result = await _validateHandler.Handle(
+            new ValidateSetupTokenQuery(RawToken),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsValid.Should().BeFalse();
@@ -127,10 +138,11 @@ public sealed class AccountSetupCommandHandlerTests
             LastName = "Name",
             IsAccountActivated = false,
             AccountSetupTokenHash = _tokenHash,
-            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2)
+            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
         };
 
-        _adminRepository.GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
             .Returns(admin);
 
         var command = new ActivateAccountCommand(
@@ -164,11 +176,7 @@ public sealed class AccountSetupCommandHandlerTests
     [Fact]
     public async Task ActivateAccount_WhenPasswordsDoNotMatch_ReturnsError()
     {
-        var command = new ActivateAccountCommand(
-            RawToken,
-            "P@ssword123!",
-            "DifferentPassword!"
-        );
+        var command = new ActivateAccountCommand(RawToken, "P@ssword123!", "DifferentPassword!");
 
         var result = await _activateHandler.Handle(command, CancellationToken.None);
 
@@ -188,22 +196,25 @@ public sealed class AccountSetupCommandHandlerTests
             Email = "john@example.com",
             IsAccountActivated = false,
             AccountSetupTokenHash = _tokenHash,
-            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2)
+            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
         };
 
-        _adminRepository.GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
             .Returns(admin);
 
         var imageService = Substitute.For<IImageService>();
         var mediaRegistrar = Substitute.For<IMediaFileRegistrar>();
-        imageService.ProcessAndSaveAsync(
+        imageService
+            .ProcessAndSaveAsync(
                 Arg.Any<Stream>(),
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<int>(),
                 Arg.Any<long>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns("/FileHost/admins-images/johndoe.webp?v=123");
 
         var handlerWithImages = new ActivateAccountCommandHandler(
@@ -212,10 +223,12 @@ public sealed class AccountSetupCommandHandlerTests
             _passwordValidator,
             _unitOfWork,
             imageService: imageService,
-            mediaFileRegistrar: mediaRegistrar);
+            mediaFileRegistrar: mediaRegistrar
+        );
 
         // Small 1x1 png base64
-        var base64Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        var base64Png =
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
         var command = new ActivateAccountCommand(
             RawToken,
@@ -231,18 +244,27 @@ public sealed class AccountSetupCommandHandlerTests
         result.Value.Success.Should().BeTrue();
         admin.ProfileImageUrl.Should().Be("/FileHost/admins-images/johndoe.webp?v=123");
 
-        await imageService.Received(1).ProcessAndSaveAsync(
-            Arg.Any<Stream>(),
-            "johndoe.png",
-            "johndoe",
-            "profile-image",
-            256,
-            2 * 1024 * 1024,
-            Arg.Any<CancellationToken>());
+        await imageService
+            .Received(1)
+            .ProcessAndSaveAsync(
+                Arg.Any<Stream>(),
+                "johndoe.png",
+                "johndoe",
+                "profile-image",
+                256,
+                2 * 1024 * 1024,
+                Arg.Any<CancellationToken>()
+            );
 
-        await mediaRegistrar.Received(1).RegisterAsync(
-            Arg.Is<MediaFileRegistration>(r => r.Name == "johndoe" && r.StoragePath == "/FileHost/admins-images/johndoe.webp?v=123"),
-            Arg.Any<CancellationToken>());
+        await mediaRegistrar
+            .Received(1)
+            .RegisterAsync(
+                Arg.Is<MediaFileRegistration>(r =>
+                    r.Name == "johndoe"
+                    && r.StoragePath == "/FileHost/admins-images/johndoe.webp?v=123"
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -256,10 +278,11 @@ public sealed class AccountSetupCommandHandlerTests
             Email = "john@example.com",
             IsAccountActivated = false,
             AccountSetupTokenHash = _tokenHash,
-            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2)
+            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
         };
 
-        _adminRepository.GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
             .Returns(admin);
 
         // Handler without image service
@@ -267,7 +290,8 @@ public sealed class AccountSetupCommandHandlerTests
             _adminRepository,
             _passwordHasher,
             _passwordValidator,
-            _unitOfWork);
+            _unitOfWork
+        );
 
         var longString = new string('a', 600);
 

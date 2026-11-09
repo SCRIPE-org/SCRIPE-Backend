@@ -1,5 +1,4 @@
-﻿
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -25,25 +24,54 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         _logger = logger;
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in TryReserveSlotAsync for {TenantId}/{ResourceType}. Refusing the reservation (fail-closed).")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in TryReserveSlotAsync for {TenantId}/{ResourceType}. Refusing the reservation (fail-closed)."
+    )]
     private partial void LogTryReserveSlotError(Exception ex, Guid tenantId, string resourceType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ConfirmReservationAsync for {TenantId}/{ResourceType}")]
-    private partial void LogConfirmReservationError(Exception ex, Guid tenantId, string resourceType);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in ConfirmReservationAsync for {TenantId}/{ResourceType}"
+    )]
+    private partial void LogConfirmReservationError(
+        Exception ex,
+        Guid tenantId,
+        string resourceType
+    );
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ReleaseReservationAsync for {TenantId}/{ResourceType}")]
-    private partial void LogReleaseReservationError(Exception ex, Guid tenantId, string resourceType);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in ReleaseReservationAsync for {TenantId}/{ResourceType}"
+    )]
+    private partial void LogReleaseReservationError(
+        Exception ex,
+        Guid tenantId,
+        string resourceType
+    );
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in IncrementUsedAsync for {TenantId}/{ResourceType}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in IncrementUsedAsync for {TenantId}/{ResourceType}"
+    )]
     private partial void LogIncrementUsedError(Exception ex, Guid tenantId, string resourceType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in DecrementUsedAsync for {TenantId}/{ResourceType}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in DecrementUsedAsync for {TenantId}/{ResourceType}"
+    )]
     private partial void LogDecrementUsedError(Exception ex, Guid tenantId, string resourceType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in GetPoolStatusAsync for {TenantId}/{ResourceType}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in GetPoolStatusAsync for {TenantId}/{ResourceType}"
+    )]
     private partial void LogGetPoolStatusError(Exception ex, Guid tenantId, string resourceType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ReconcileAsync for {TenantId}/{ResourceType}. The counter remains as it was; the next sweep will retry.")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in ReconcileAsync for {TenantId}/{ResourceType}. The counter remains as it was; the next sweep will retry."
+    )]
     private partial void LogReconcileError(Exception ex, Guid tenantId, string resourceType);
 
     public async Task<bool> TryReserveSlotAsync(
@@ -161,7 +189,14 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         {
             using var scope = _serviceProvider.CreateScope();
             var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
-            return await repo.ReconcileAsync(tenantId, resourceType, used, reserved, periodStartUtc, ct) > 0;
+            return await repo.ReconcileAsync(
+                    tenantId,
+                    resourceType,
+                    used,
+                    reserved,
+                    periodStartUtc,
+                    ct
+                ) > 0;
         }
         catch (Exception ex)
         {

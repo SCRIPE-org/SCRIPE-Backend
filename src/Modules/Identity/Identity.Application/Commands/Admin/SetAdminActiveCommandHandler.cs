@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -41,7 +41,10 @@ public sealed class SetAdminActiveCommandHandler : IRequestHandler<SetAdminActiv
         _l = localizer;
     }
 
-    public async Task<Result> Handle(SetAdminActiveCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        SetAdminActiveCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
         if (idDecrypted is null || idDecrypted == Guid.Empty)

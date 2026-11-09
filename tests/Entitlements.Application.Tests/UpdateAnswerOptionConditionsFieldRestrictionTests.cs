@@ -1,13 +1,13 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -30,7 +30,8 @@ public sealed class UpdateAnswerOptionConditionsFieldRestrictionTests
 {
     private readonly IOnboardingAnswerOptionRepository _optionRepo =
         Substitute.For<IOnboardingAnswerOptionRepository>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -56,14 +57,16 @@ public sealed class UpdateAnswerOptionConditionsFieldRestrictionTests
             LabelEn = "Just me",
             LabelAr = "أنا فقط",
         };
-        _option.Conditions.Add(new OnboardingAnswerOptionCondition
-        {
-            Id = Guid.NewGuid(),
-            AnswerOptionId = OptionId,
-            DependsOnQuestionKey = "original_key",
-            MatchValues = ["original_value"],
-            MatchMode = ConditionMatchMode.AnyOf,
-        });
+        _option.Conditions.Add(
+            new OnboardingAnswerOptionCondition
+            {
+                Id = Guid.NewGuid(),
+                AnswerOptionId = OptionId,
+                DependsOnQuestionKey = "original_key",
+                MatchValues = ["original_value"],
+                MatchMode = ConditionMatchMode.AnyOf,
+            }
+        );
 
         _optionRepo.GetWithConditionsAsync(OptionId, Arg.Any<CancellationToken>()).Returns(_option);
 
@@ -88,18 +91,18 @@ public sealed class UpdateAnswerOptionConditionsFieldRestrictionTests
     )
     {
         var set = new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
-        resolver.GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>()).Returns(Task.FromResult(set));
+        resolver
+            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(set));
     }
 
-    private FieldRestrictionEnforcementBehavior<UpdateAnswerOptionConditionsCommand, Result> BuildBehavior(
-        IRestrictedFieldsResolver resolver
-    ) => new(resolver, _localizer);
+    private FieldRestrictionEnforcementBehavior<
+        UpdateAnswerOptionConditionsCommand,
+        Result
+    > BuildBehavior(IRestrictedFieldsResolver resolver) => new(resolver, _localizer);
 
     private static UpdateAnswerOptionConditionsCommand BuildCommand() =>
-        new(
-            EncodedOptionId,
-            [new AnswerOptionConditionDto("new_key", ["new_value"], "AnyOf")]
-        );
+        new(EncodedOptionId, [new AnswerOptionConditionDto("new_key", ["new_value"], "AnyOf")]);
 
     [Fact]
     public void Command_ImplementsBlanketRestrictedWrite_ForOnboardingQuestionsResource()
@@ -115,7 +118,9 @@ public sealed class UpdateAnswerOptionConditionsFieldRestrictionTests
     [Fact]
     public async Task Handle_NothingRestrictedOnOnboardingQuestions_ReplacesConditions()
     {
-        var resolver = BuildResolver(/* nothing restricted */);
+        var resolver =
+            BuildResolver( /* nothing restricted */
+            );
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand();
 

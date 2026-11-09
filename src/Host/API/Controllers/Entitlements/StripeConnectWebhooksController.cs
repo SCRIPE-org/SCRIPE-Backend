@@ -1,18 +1,17 @@
-using Asp.Versioning;
-using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 using API.Extensions;
-using Core.Infrastructure.Architecture;
-
+using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
 /// Stripe Connect webhook endpoint — receives Connect-specific events.
-/// 
+///
 /// SECURITY (OWASP / ASVS / PCI DSS):
 /// - NO [Authorize] — Stripe sends anonymous POSTs (by design)
 /// - HMAC-SHA256 signature verification via IStripeConnectService.VerifyAndParseWebhook()
@@ -28,7 +27,7 @@ namespace API.Controllers;
 /// - OWASP A07: Security misconfiguration — HMAC verification
 /// - ASVS V13.2: RESTful web service — structured error responses
 /// - PCI DSS Req 6.5.10: Protect against known vulnerabilities
-/// 
+///
 /// IMPORTANT: Must return 200 quickly — Stripe retries on non-2xx.
 /// </summary>
 [ApiController]
@@ -42,7 +41,10 @@ public class StripeConnectWebhooksController : ControllerBase
     private readonly ISender _mediator;
     private readonly ILogger<StripeConnectWebhooksController> _logger;
 
-    public StripeConnectWebhooksController(ISender mediator, ILogger<StripeConnectWebhooksController> logger)
+    public StripeConnectWebhooksController(
+        ISender mediator,
+        ILogger<StripeConnectWebhooksController> logger
+    )
     {
         _mediator = mediator;
         _logger = logger;
@@ -72,7 +74,8 @@ public class StripeConnectWebhooksController : ControllerBase
         }
 
         var result = await _mediator.Send(
-            new ProcessConnectWebhookCommand(payload, signatureHeader));
+            new ProcessConnectWebhookCommand(payload, signatureHeader)
+        );
 
         if (result.IsSuccess)
         {
@@ -81,7 +84,8 @@ public class StripeConnectWebhooksController : ControllerBase
 
         _logger.LogWarning(
             "Connect webhook processing failed from {SourceIp}: {Error}",
-            sourceIp, result.Error.Message
+            sourceIp,
+            result.Error.Message
         );
 
         // ProcessConnectWebhookCommandHandler's only failure path is a typed Error.Validation

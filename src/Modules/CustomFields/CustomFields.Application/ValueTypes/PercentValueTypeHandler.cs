@@ -69,12 +69,14 @@ public sealed class PercentValueTypeHandler : IValueTypeHandler
     /// family; badge variants are not required to be unique (DateTime reused
     /// Date's "warning", MultiSelect reused Select's "default").
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.percent",
-        BadgeVariant: "info",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "number");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.percent",
+            BadgeVariant: "info",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "number"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -94,15 +96,24 @@ public sealed class PercentValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.percentExpected", new { key = definition.Key }]);
+                _l["customFields.values.percentExpected", new { key = definition.Key }]
+            );
         }
 
         if (number < MinPercent || number > MaxPercent)
         {
             return Error.Validation(
                 ErrorCodes.Range,
-                _l["customFields.values.percentOutOfRange",
-                    new { key = definition.Key, min = MinPercent, max = MaxPercent }]);
+                _l[
+                    "customFields.values.percentOutOfRange",
+                    new
+                    {
+                        key = definition.Key,
+                        min = MinPercent,
+                        max = MaxPercent,
+                    }
+                ]
+            );
         }
 
         return (object?)number;
@@ -138,12 +149,27 @@ public sealed class PercentValueTypeHandler : IValueTypeHandler
     {
         switch (scalar)
         {
-            case decimal d: value = d; return true;
-            case double db: value = (decimal)db; return true;
-            case int i: value = i; return true;
-            case string s when decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed):
-                value = parsed; return true;
-            default: value = default; return false;
+            case decimal d:
+                value = d;
+                return true;
+            case double db:
+                value = (decimal)db;
+                return true;
+            case int i:
+                value = i;
+                return true;
+            case string s
+                when decimal.TryParse(
+                    s,
+                    NumberStyles.Any,
+                    CultureInfo.InvariantCulture,
+                    out var parsed
+                ):
+                value = parsed;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 }

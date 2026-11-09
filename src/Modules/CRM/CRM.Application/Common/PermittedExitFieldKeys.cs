@@ -37,7 +37,7 @@ public static class PermittedExitFieldKeys
         LeadPhoneOrEmail,
         LeadSource,
         LeadBantNotes,
-        LeadAccountOrContact
+        LeadAccountOrContact,
     };
 
     private static readonly string[] PermittedPrefixes =
@@ -47,7 +47,7 @@ public static class PermittedExitFieldKeys
         "action:",
         "restrict:",
         "input:",
-        "validate:"
+        "validate:",
     };
 
     public static bool IsValid(string? key) => IsPermitted(key);
@@ -70,7 +70,7 @@ public static class PermittedExitFieldKeys
             {
                 var suffix = key.Substring(prefix.Length);
                 return suffix.Length is >= 1 and <= 64
-                       && suffix.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.');
+                    && suffix.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.');
             }
         }
 

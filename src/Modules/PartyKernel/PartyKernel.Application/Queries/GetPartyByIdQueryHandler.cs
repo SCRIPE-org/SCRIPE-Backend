@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Interfaces;
 
@@ -21,22 +21,22 @@ public sealed class GetPartyByIdQueryHandler
     public GetPartyByIdQueryHandler(
         IPartyRepository repository,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _mapper = mapper;
         _l = localizer;
     }
 
-    public async Task<Result<PartyResponse>> Handle(
-        GetPartyByIdQuery request,
-        CancellationToken ct)
+    public async Task<Result<PartyResponse>> Handle(GetPartyByIdQuery request, CancellationToken ct)
     {
         if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("party") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+            );
         }
         var id = request.Id;
 

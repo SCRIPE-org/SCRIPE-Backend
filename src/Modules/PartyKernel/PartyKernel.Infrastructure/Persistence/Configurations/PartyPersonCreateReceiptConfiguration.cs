@@ -4,7 +4,8 @@ using PartyKernel.Domain.Entities;
 
 namespace PartyKernel.Infrastructure.Persistence.Configurations;
 
-public sealed class PartyPersonCreateReceiptConfiguration : IEntityTypeConfiguration<PartyPersonCreateReceipt>
+public sealed class PartyPersonCreateReceiptConfiguration
+    : IEntityTypeConfiguration<PartyPersonCreateReceipt>
 {
     public void Configure(EntityTypeBuilder<PartyPersonCreateReceipt> builder)
     {
@@ -15,7 +16,8 @@ public sealed class PartyPersonCreateReceiptConfiguration : IEntityTypeConfigura
         builder.Property(x => x.PartyId).IsRequired();
         builder.HasIndex(x => new { x.TenantId, x.KeyHash }).IsUnique();
         builder.HasIndex(x => x.PartyId).IsUnique();
-        builder.HasOne<Party>()
+        builder
+            .HasOne<Party>()
             .WithMany()
             .HasForeignKey(x => x.PartyId)
             .OnDelete(DeleteBehavior.Cascade);

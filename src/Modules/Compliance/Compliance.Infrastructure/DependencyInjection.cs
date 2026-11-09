@@ -1,20 +1,20 @@
-using Core.Domain.Abstractions;
-using Core.Infrastructure;
-using Core.Infrastructure.Architecture;
-using Core.Infrastructure.BackgroundJobs;
-using Core.Infrastructure.Database;
-using Core.Infrastructure.Persistence;
 using Compliance.Application;
 using Compliance.Application.Abstractions;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.BackgroundJobs;
 using Compliance.Infrastructure.Persistence;
 using Compliance.Infrastructure.Persistence.Repositories;
+using Compliance.Infrastructure.Providers;
+using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
+using Core.Infrastructure;
+using Core.Infrastructure.Architecture;
+using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Compliance.Infrastructure.Providers;
-using Core.Application.Abstractions.Seeding;
 
 namespace Compliance.Infrastructure;
 
@@ -30,7 +30,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddComplianceModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services
         services.AddComplianceApplication();
@@ -67,28 +68,32 @@ public static class DependencyInjection
         // Register soft-delete cleanup background job
         services.AddScoped<ComplianceSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<ComplianceSoftDeleteCleanupJob>());
+            sp.GetRequiredService<ComplianceSoftDeleteCleanupJob>()
+        );
 
         // Register domain-specific background jobs
         services.AddScoped<DsrExecutionJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<DsrExecutionJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<DsrExecutionJob>());
         services.AddScoped<DsrEscalationJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<DsrEscalationJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<DsrEscalationJob>());
         services.AddScoped<DsrExportCleanupJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<DsrExportCleanupJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<DsrExportCleanupJob>());
         services.AddScoped<RetentionEnforcementJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<RetentionEnforcementJob>());
+            sp.GetRequiredService<RetentionEnforcementJob>()
+        );
         services.AddScoped<ConsentExpiryJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<ConsentExpiryJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<ConsentExpiryJob>());
 
         // Register user data anonymization and provision services
-        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider, ComplianceUserDataProvider>();
-        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataAnonymizer, ComplianceUserDataAnonymizer>();
+        services.AddScoped<
+            Core.Application.Abstractions.Compliance.IUserDataProvider,
+            ComplianceUserDataProvider
+        >();
+        services.AddScoped<
+            Core.Application.Abstractions.Compliance.IUserDataAnonymizer,
+            ComplianceUserDataAnonymizer
+        >();
 
         // Register module-level permission, menu, and feature providers (discovered by DatabaseSeeder / FeatureSeeder)
         services.AddSingleton<IModulePermissionProvider, CompliancePermissionProvider>();
@@ -100,8 +105,12 @@ public static class DependencyInjection
 
         // Register startup seeder (applies migrations and seeds metadata)
         services.AddSingleton<ComplianceStartupSeeder>();
-        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<ComplianceStartupSeeder>());
-        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<ComplianceStartupSeeder>());
+        services.AddSingleton<IModuleSeeder>(sp =>
+            sp.GetRequiredService<ComplianceStartupSeeder>()
+        );
+        services.AddSingleton<IHostedService>(sp =>
+            sp.GetRequiredService<ComplianceStartupSeeder>()
+        );
         services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.ComplianceDevDataSeeder>();
 
         return services;

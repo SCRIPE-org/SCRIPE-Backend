@@ -1,9 +1,9 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Venue.Infrastructure.CrossModule;
 
@@ -25,7 +25,8 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
         IFacilityResourceProfileRepository profiles,
         IFacilityRepository facilities,
         IVenueProfileRepository venueProfiles,
-        VenueDbContext context)
+        VenueDbContext context
+    )
     {
         _profiles = profiles;
         _facilities = facilities;
@@ -34,14 +35,20 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
     }
 
     public async Task<Result<FacilityResourceProfileSummary>> GetByIdAsync(
-        Guid tenantId, Guid facilityResourceProfileId, CancellationToken ct = default)
+        Guid tenantId,
+        Guid facilityResourceProfileId,
+        CancellationToken ct = default
+    )
     {
         var profile = await _profiles.GetByIdAsync(facilityResourceProfileId, ct);
 
         // Identical outcome for "does not exist" and "exists in a different tenant".
         if (profile is null || profile.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "The referenced resource profile was not found.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "The referenced resource profile was not found."
+            );
         }
 
         var isReady = profile.IsActive;
@@ -73,13 +80,17 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
             HasOperatingPolicy: profile.OperatingPolicy is not null,
             UsageTypeCount: profile.UsageTypes.Count,
             FacilityId: facility?.Id ?? default,
-            SiteId: siteId);
+            SiteId: siteId
+        );
     }
 
-    public async Task<IReadOnlyList<FacilityResourceProfileScopeTarget>> GetOperationalScopeTargetsAsync(
+    public async Task<
+        IReadOnlyList<FacilityResourceProfileScopeTarget>
+    > GetOperationalScopeTargetsAsync(
         Guid tenantId,
         IReadOnlyCollection<Guid> facilityResourceProfileIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var ids = facilityResourceProfileIds.Where(id => id != Guid.Empty).Distinct().ToArray();
         if (ids.Length == 0)
@@ -92,16 +103,20 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
         // a missing Facility/Venue while enabling a consumer to scope-filter before pagination.
         return await (
             from profile in _context.FacilityResourceProfiles.AsNoTracking()
-            join facility in _context.Facilities.AsNoTracking() on profile.FacilityId equals facility.Id
-            join venue in _context.VenueProfiles.AsNoTracking() on facility.VenueProfileId equals venue.Id
-            where ids.Contains(profile.Id)
-                  && profile.TenantId == tenantId
-                  && facility.TenantId == tenantId
-                  && venue.TenantId == tenantId
+            join facility in _context.Facilities.AsNoTracking()
+                on profile.FacilityId equals facility.Id
+            join venue in _context.VenueProfiles.AsNoTracking()
+                on facility.VenueProfileId equals venue.Id
+            where
+                ids.Contains(profile.Id)
+                && profile.TenantId == tenantId
+                && facility.TenantId == tenantId
+                && venue.TenantId == tenantId
             select new FacilityResourceProfileScopeTarget(
                 profile.Id,
                 facility.Id,
-                facility.IsActive && venue.IsActive ? venue.SiteId : Guid.Empty))
-            .ToListAsync(ct);
+                facility.IsActive && venue.IsActive ? venue.SiteId : Guid.Empty
+            )
+        ).ToListAsync(ct);
     }
 }

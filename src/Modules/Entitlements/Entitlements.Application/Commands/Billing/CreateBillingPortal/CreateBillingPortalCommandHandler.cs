@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.Billing.CreateBillingPortal;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
+using Entitlements.Application.Commands.Billing.CreateBillingPortal;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -26,7 +26,8 @@ public sealed class CreateBillingPortalCommandHandler
         IPaymentGatewayResolver gatewayResolver,
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
-        ILogger<CreateBillingPortalCommandHandler> logger)
+        ILogger<CreateBillingPortalCommandHandler> logger
+    )
     {
         _gatewayResolver = gatewayResolver;
         _subscriptionRepo = subscriptionRepo;
@@ -36,46 +37,62 @@ public sealed class CreateBillingPortalCommandHandler
 
     public async Task<Result<BillingPortalResponse>> Handle(
         CreateBillingPortalCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantId == null)
             return Result.Failure<BillingPortalResponse>(
-                Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
+                Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID")
+            );
 
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId.Value, ct);
         if (subscription == null)
         {
             return Result.Failure<BillingPortalResponse>(
-                Error.NotFound("Billing.NoActiveSubscription",
-                    "No active subscription found for this tenant."));
+                Error.NotFound(
+                    "Billing.NoActiveSubscription",
+                    "No active subscription found for this tenant."
+                )
+            );
         }
 
         if (string.IsNullOrEmpty(subscription.GatewayCustomerId))
         {
             return Result.Failure<BillingPortalResponse>(
-                Error.Validation("Billing.NoGatewayCustomer",
-                    "No gateway customer ID found. Complete a checkout session first."));
+                Error.Validation(
+                    "Billing.NoGatewayCustomer",
+                    "No gateway customer ID found. Complete a checkout session first."
+                )
+            );
         }
 
         // Only Stripe supports hosted billing portals
         if (subscription.PaymentGateway != PaymentGatewayType.Stripe)
         {
             return Result.Failure<BillingPortalResponse>(
-                Error.Validation("Billing.PortalNotSupported",
-                    $"Billing portal is not supported for {subscription.PaymentGateway}. " +
-                    $"Only Stripe subscriptions have a self-service billing portal."));
+                Error.Validation(
+                    "Billing.PortalNotSupported",
+                    $"Billing portal is not supported for {subscription.PaymentGateway}. "
+                        + $"Only Stripe subscriptions have a self-service billing portal."
+                )
+            );
         }
 
         var gateway = _gatewayResolver.Resolve(subscription.PaymentGateway);
         var result = await gateway.CreatePortalSessionAsync(
-            subscription.GatewayCustomerId, request.ReturnUrl, ct);
+            subscription.GatewayCustomerId,
+            request.ReturnUrl,
+            ct
+        );
 
         _logger.LogInformation(
             "Billing portal session created for Tenant {TenantId}, Customer {CustomerId}, Gateway {Gateway}",
-            tenantId.Value, subscription.GatewayCustomerId, subscription.PaymentGateway);
+            tenantId.Value,
+            subscription.GatewayCustomerId,
+            subscription.PaymentGateway
+        );
 
-        return Result.Success<BillingPortalResponse>(
-            new BillingPortalResponse(result.Url));
+        return Result.Success<BillingPortalResponse>(new BillingPortalResponse(result.Url));
     }
 }

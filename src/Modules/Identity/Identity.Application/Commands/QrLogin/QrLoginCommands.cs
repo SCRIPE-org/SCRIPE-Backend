@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
-using Identity.Application.DTOs.Auth;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.QrLogin;
 
@@ -9,11 +9,9 @@ namespace Identity.Application.Commands.QrLogin;
 /// No auth required — this is the initiating device (e.g., desktop browser).
 /// Session expires in 5 minutes.
 /// </summary>
-public sealed record CreateQrSessionCommand(
-    string? TenantId,
-    string? IpAddress,
-    string? UserAgent
-) : ICommand<QrSessionCreatedResponse>, IIdempotentCommand
+public sealed record CreateQrSessionCommand(string? TenantId, string? IpAddress, string? UserAgent)
+    : ICommand<QrSessionCreatedResponse>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -24,7 +22,8 @@ public sealed record CreateQrSessionCommand(
 /// When status = "approved", returns the JWT tokens (single-use delivery).
 /// </summary>
 public sealed record CheckQrSessionStatusQuery(string SessionId)
-    : ICommand<QrSessionStatusResponse>, IIdempotentCommand
+    : ICommand<QrSessionStatusResponse>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

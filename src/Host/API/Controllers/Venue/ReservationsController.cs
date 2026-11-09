@@ -1,15 +1,15 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -42,11 +42,12 @@ public class ReservationsController : ControllerBase
     [PermissionRequired("reservations.view")]
     [ProducesResponseType(typeof(PagedResult<ReservationListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetReservations(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? resourceId = null,
-                [FromQuery] string? customerPartyId = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? resourceId = null,
+        [FromQuery] string? customerPartyId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -54,9 +55,7 @@ public class ReservationsController : ControllerBase
         var query = new GetReservationsQuery(page, pageSize, resourceId, customerPartyId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -71,9 +70,7 @@ public class ReservationsController : ControllerBase
         var query = new GetReservationByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -101,8 +98,9 @@ public class ReservationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateBookingDraft(
-          [FromBody] CreateBookingDraftRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateBookingDraftRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateBookingDraftCommand(
             request.ResourceId,
@@ -119,7 +117,8 @@ public class ReservationsController : ControllerBase
         return this.ToIdempotentCreatedResult(
             result,
             result.IsSuccess ? $"/api/v1/reservations/{result.Value}" : string.Empty,
-            result.IsSuccess ? new { id = result.Value } : null);
+            result.IsSuccess ? new { id = result.Value } : null
+        );
     }
 
     /// <summary>
@@ -136,9 +135,10 @@ public class ReservationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ConfirmReservation(
-          string id,
-          [FromBody] ConfirmReservationRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] ConfirmReservationRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new ConfirmReservationCommand(id, request.PriceQuoteId);
 
@@ -158,10 +158,10 @@ public class ReservationsController : ControllerBase
     public async Task<IActionResult> CheckInReservation(
         string id,
         [FromBody] ReservationLifecycleActionRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new CheckInReservationCommand(id), ct);
+        var result = await _mediator.Send(new CheckInReservationCommand(id), ct);
 
         return this.ToIdempotentOkResult(result);
     }
@@ -177,10 +177,10 @@ public class ReservationsController : ControllerBase
     public async Task<IActionResult> CompleteReservation(
         string id,
         [FromBody] ReservationLifecycleActionRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new CompleteReservationCommand(id), ct);
+        var result = await _mediator.Send(new CompleteReservationCommand(id), ct);
 
         return this.ToIdempotentOkResult(result);
     }
@@ -199,10 +199,10 @@ public class ReservationsController : ControllerBase
     public async Task<IActionResult> MarkReservationNoShow(
         string id,
         [FromBody] MarkReservationNoShowRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new MarkReservationNoShowCommand(id, request.Reason), ct);
+        var result = await _mediator.Send(new MarkReservationNoShowCommand(id, request.Reason), ct);
 
         return this.ToIdempotentOkResult(result);
     }
@@ -212,8 +212,11 @@ public class ReservationsController : ControllerBase
     [HttpPost("{id}/cancel")]
     [PermissionRequired("reservations.cancel")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CancelReservation(string id, [FromBody] CancelReservationRequest request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> CancelReservation(
+        string id,
+        [FromBody] CancelReservationRequest request,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new CancelReservationCommand(id, request.Reason), ct);
         return this.ToIdempotentOkResult(result);
@@ -223,11 +226,22 @@ public class ReservationsController : ControllerBase
     [HttpPost("{id}/reschedule")]
     [PermissionRequired("reservations.reschedule")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RescheduleReservation(string id, [FromBody] RescheduleReservationRequest request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> RescheduleReservation(
+        string id,
+        [FromBody] RescheduleReservationRequest request,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new RescheduleReservationCommand(
-            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.PriceQuoteId), ct);
+        var result = await _mediator.Send(
+            new RescheduleReservationCommand(
+                id,
+                request.ResourceId,
+                request.RequestedStartUtc,
+                request.RequestedEndUtc,
+                request.PriceQuoteId
+            ),
+            ct
+        );
         return this.ToIdempotentOkResult(result);
     }
 
@@ -235,11 +249,22 @@ public class ReservationsController : ControllerBase
     [HttpPost("{id}/change-resource")]
     [PermissionRequired("reservations.change-resource")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ChangeReservationResource(string id, [FromBody] ChangeReservationResourceRequest request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> ChangeReservationResource(
+        string id,
+        [FromBody] ChangeReservationResourceRequest request,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new ChangeReservationResourceCommand(
-            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.PriceQuoteId), ct);
+        var result = await _mediator.Send(
+            new ChangeReservationResourceCommand(
+                id,
+                request.TargetResourceId,
+                request.RequestedStartUtc,
+                request.RequestedEndUtc,
+                request.PriceQuoteId
+            ),
+            ct
+        );
         return this.ToIdempotentOkResult(result);
     }
 
@@ -267,7 +292,11 @@ public class ReservationsController : ControllerBase
     [HttpDelete("{id}/guest-access")]
     [PermissionRequired("reservations.cancel")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RevokeGuestAccess(string id, [FromQuery] string? reason = null, CancellationToken ct = default)
+    public async Task<IActionResult> RevokeGuestAccess(
+        string id,
+        [FromQuery] string? reason = null,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RevokeGuestAccessCommand(id, reason), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -277,9 +306,16 @@ public class ReservationsController : ControllerBase
     [HttpPost("{id}/send-guest-link")]
     [PermissionRequired("reservations.view")]
     [ProducesResponseType(typeof(SendGuestLinkResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> SendGuestLink(string id, [FromBody] SendGuestLinkRequest? request, CancellationToken ct = default)
+    public async Task<IActionResult> SendGuestLink(
+        string id,
+        [FromBody] SendGuestLinkRequest? request,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new SendGuestLinkCommand(id, request?.RecipientEmail), ct);
+        var result = await _mediator.Send(
+            new SendGuestLinkCommand(id, request?.RecipientEmail),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

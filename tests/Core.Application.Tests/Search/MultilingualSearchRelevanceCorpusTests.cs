@@ -12,9 +12,24 @@ public sealed class MultilingualSearchRelevanceCorpusTests
     private static readonly SearchCase[] Cases =
     [
         new("English exact", "cairo", "cairo", MultilingualSearchMatchKind.Exact),
-        new("English token-boundary prefix", "cairo", "cairo sports branch", MultilingualSearchMatchKind.Prefix),
-        new("English reordered tokens", "sports cairo", "cairo sports branch", MultilingualSearchMatchKind.Token),
-        new("English one-edit typo", "cairp", "cairo sports branch", MultilingualSearchMatchKind.Fuzzy),
+        new(
+            "English token-boundary prefix",
+            "cairo",
+            "cairo sports branch",
+            MultilingualSearchMatchKind.Prefix
+        ),
+        new(
+            "English reordered tokens",
+            "sports cairo",
+            "cairo sports branch",
+            MultilingualSearchMatchKind.Token
+        ),
+        new(
+            "English one-edit typo",
+            "cairp",
+            "cairo sports branch",
+            MultilingualSearchMatchKind.Fuzzy
+        ),
         new("Arabic diacritics", "اَلْقَاهِرَة", "القاهرة", MultilingualSearchMatchKind.Exact),
         new("Arabic one-edit typo", "القاهزة", "القاهرة", MultilingualSearchMatchKind.Fuzzy),
         new("Reject short English near-match", "new", "few", null),
@@ -30,10 +45,12 @@ public sealed class MultilingualSearchRelevanceCorpusTests
         {
             Assert.True(
                 MultilingualSearchNormalizer.TryNormalize(testCase.Query, out var query),
-                $"Query normalization failed for '{testCase.Label}'.");
+                $"Query normalization failed for '{testCase.Label}'."
+            );
             Assert.True(
                 MultilingualSearchNormalizer.TryNormalize(testCase.Candidate, out var candidate),
-                $"Candidate normalization failed for '{testCase.Label}'.");
+                $"Candidate normalization failed for '{testCase.Label}'."
+            );
 
             var accepted = MultilingualSearchMatcher.TryMatch(query, candidate, out var match);
 
@@ -61,7 +78,9 @@ public sealed class MultilingualSearchRelevanceCorpusTests
         var rankedKinds = candidates
             .Select(candidateText =>
             {
-                Assert.True(MultilingualSearchNormalizer.TryNormalize(candidateText, out var candidate));
+                Assert.True(
+                    MultilingualSearchNormalizer.TryNormalize(candidateText, out var candidate)
+                );
                 Assert.True(MultilingualSearchMatcher.TryMatch(query, candidate, out var match));
                 return match.Kind;
             })
@@ -75,12 +94,14 @@ public sealed class MultilingualSearchRelevanceCorpusTests
                 MultilingualSearchMatchKind.Token,
                 MultilingualSearchMatchKind.Fuzzy,
             ],
-            rankedKinds);
+            rankedKinds
+        );
     }
 
     private sealed record SearchCase(
         string Label,
         string Query,
         string Candidate,
-        MultilingualSearchMatchKind? ExpectedMatchKind);
+        MultilingualSearchMatchKind? ExpectedMatchKind
+    );
 }

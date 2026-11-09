@@ -1,7 +1,7 @@
-﻿using Venue.Infrastructure.Persistence;
-using Core.Infrastructure.Persistence;
-using Venue.Domain.Interfaces;
+﻿using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Venue.Domain.Interfaces;
+using Venue.Infrastructure.Persistence;
 
 namespace Venue.Infrastructure.Persistence.Repositories;
 
@@ -10,25 +10,43 @@ using Entity = Venue.Domain.Entities.ResourceCapacityBucket;
 /// <summary>
 /// ResourceCapacityBucket repository implementation — the D-24 compare-and-swap accessor.
 /// </summary>
-public class ResourceCapacityBucketRepository : Repository<Entity, Guid>, IResourceCapacityBucketRepository
+public class ResourceCapacityBucketRepository
+    : Repository<Entity, Guid>,
+        IResourceCapacityBucketRepository
 {
     public ResourceCapacityBucketRepository(VenueDbContext context)
         : base(context) { }
 
     public async Task<Entity?> GetExistingAsync(
-        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default) =>
-        await AsNoTracking().FirstOrDefaultAsync(
-            b =>
-                b.TenantId == tenantId &&
-                b.ResourceId == resourceId &&
-                b.BucketStartUtc == bucketStartUtc,
-            ct);
+        Guid tenantId,
+        Guid resourceId,
+        DateTime bucketStartUtc,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
+            .FirstOrDefaultAsync(
+                b =>
+                    b.TenantId == tenantId
+                    && b.ResourceId == resourceId
+                    && b.BucketStartUtc == bucketStartUtc,
+                ct
+            );
 
     public async Task<Entity> GetOrCreateAsync(
-        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default)
+        Guid tenantId,
+        Guid resourceId,
+        DateTime bucketStartUtc,
+        CancellationToken ct = default
+    )
     {
-        var existing = await AsNoTracking().FirstOrDefaultAsync(
-            b => b.TenantId == tenantId && b.ResourceId == resourceId && b.BucketStartUtc == bucketStartUtc, ct);
+        var existing = await AsNoTracking()
+            .FirstOrDefaultAsync(
+                b =>
+                    b.TenantId == tenantId
+                    && b.ResourceId == resourceId
+                    && b.BucketStartUtc == bucketStartUtc,
+                ct
+            );
         if (existing is not null)
         {
             return existing;
@@ -71,14 +89,21 @@ public class ResourceCapacityBucketRepository : Repository<Entity, Guid>, IResou
             // Only recover when this insert was among the failed entries and another context
             // committed the same natural bucket key. This stays provider-neutral: the unique
             // index arbitrates the race, and the exact persisted key proves the winner.
-            var failedBucketInsert = saveException.Entries.Any(entry => ReferenceEquals(entry.Entity, created));
+            var failedBucketInsert = saveException.Entries.Any(entry =>
+                ReferenceEquals(entry.Entity, created)
+            );
             if (!failedBucketInsert)
                 throw;
 
             Context.Entry(created).State = EntityState.Detached;
-            var winner = await AsNoTracking().FirstOrDefaultAsync(
-                b => b.TenantId == tenantId && b.ResourceId == resourceId && b.BucketStartUtc == bucketStartUtc,
-                ct);
+            var winner = await AsNoTracking()
+                .FirstOrDefaultAsync(
+                    b =>
+                        b.TenantId == tenantId
+                        && b.ResourceId == resourceId
+                        && b.BucketStartUtc == bucketStartUtc,
+                    ct
+                );
             if (winner is null || winner.Id == created.Id)
                 throw;
 
@@ -95,27 +120,42 @@ public class ResourceCapacityBucketRepository : Repository<Entity, Guid>, IResou
         DateTime bucketStartUtc,
         int newConsumedQuantity,
         int observedVersion,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         await DbSet
             .Where(b =>
-                b.TenantId == tenantId &&
-                b.ResourceId == resourceId &&
-                b.BucketStartUtc == bucketStartUtc &&
-                b.Version == observedVersion)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(b => b.ConsumedQuantity, newConsumedQuantity)
-                .SetProperty(b => b.Version, b => b.Version + 1)
-                .SetProperty(b => b.UpdatedAtUtc, DateTime.UtcNow), ct);
+                b.TenantId == tenantId
+                && b.ResourceId == resourceId
+                && b.BucketStartUtc == bucketStartUtc
+                && b.Version == observedVersion
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(b => b.ConsumedQuantity, newConsumedQuantity)
+                        .SetProperty(b => b.Version, b => b.Version + 1)
+                        .SetProperty(b => b.UpdatedAtUtc, DateTime.UtcNow),
+                ct
+            );
 
     // IgnoreQueryFilters below: the hold-expiry background job runs with no ambient tenant, so the
     // ordinary ambient-filtered accessors above would silently see nothing for a real tenant — R-04
     // / SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
 
     public async Task<Entity?> GetExistingIgnoreFiltersAsync(
-        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default) =>
+        Guid tenantId,
+        Guid resourceId,
+        DateTime bucketStartUtc,
+        CancellationToken ct = default
+    ) =>
         await AsNoTrackingIgnoreFilters()
-            .FirstOrDefaultAsync(b =>
-                b.TenantId == tenantId && b.ResourceId == resourceId && b.BucketStartUtc == bucketStartUtc, ct);
+            .FirstOrDefaultAsync(
+                b =>
+                    b.TenantId == tenantId
+                    && b.ResourceId == resourceId
+                    && b.BucketStartUtc == bucketStartUtc,
+                ct
+            );
 
     public async Task<int> TryApplyDeltaIgnoreFiltersAsync(
         Guid tenantId,
@@ -123,15 +163,21 @@ public class ResourceCapacityBucketRepository : Repository<Entity, Guid>, IResou
         DateTime bucketStartUtc,
         int newConsumedQuantity,
         int observedVersion,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         await AsQueryableIgnoreFilters()
             .Where(b =>
-                b.TenantId == tenantId &&
-                b.ResourceId == resourceId &&
-                b.BucketStartUtc == bucketStartUtc &&
-                b.Version == observedVersion)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(b => b.ConsumedQuantity, newConsumedQuantity)
-                .SetProperty(b => b.Version, b => b.Version + 1)
-                .SetProperty(b => b.UpdatedAtUtc, DateTime.UtcNow), ct);
+                b.TenantId == tenantId
+                && b.ResourceId == resourceId
+                && b.BucketStartUtc == bucketStartUtc
+                && b.Version == observedVersion
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(b => b.ConsumedQuantity, newConsumedQuantity)
+                        .SetProperty(b => b.Version, b => b.Version + 1)
+                        .SetProperty(b => b.UpdatedAtUtc, DateTime.UtcNow),
+                ct
+            );
 }

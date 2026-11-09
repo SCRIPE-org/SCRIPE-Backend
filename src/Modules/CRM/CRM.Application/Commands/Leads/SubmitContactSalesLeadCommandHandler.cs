@@ -1,10 +1,10 @@
-using CRM.Application.DTOs.Leads;
 using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CRM.Application.Abstractions;
+using CRM.Application.DTOs.Leads;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -49,7 +49,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         IConfiguration configuration,
         ILocalizer localizer,
         ITenantInfoResolver tenantInfoResolver,
-        ILogger<SubmitContactSalesLeadCommandHandler> logger)
+        ILogger<SubmitContactSalesLeadCommandHandler> logger
+    )
     {
         _leadRepository = leadRepository;
         _activityRepository = activityRepository;
@@ -68,7 +69,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
     /// </summary>
     public async Task<Result<SubmitContactSalesLeadResult>> Handle(
         SubmitContactSalesLeadCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var company = request.CompanyName.Trim();
@@ -77,32 +79,57 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         var tenantByCode = await _tenantInfoResolver.GetByCodeAsync(subdomainCode, ct);
         if (tenantByCode != null)
         {
-            _logger.LogInformation("Contact-sales tenant check matched workspace with code {TenantCode} for company {Company}", subdomainCode, company);
+            _logger.LogInformation(
+                "Contact-sales tenant check matched workspace with code {TenantCode} for company {Company}",
+                subdomainCode,
+                company
+            );
             return Error.Conflict("workspace_exists", _localizer["error.workspaceExists"]);
         }
 
         var tenantsByName = await _tenantInfoResolver.SearchAsync(company, maxResults: 10, ct);
-        var tenantByName = tenantsByName.FirstOrDefault(t => string.Equals(t.Name, company, StringComparison.OrdinalIgnoreCase));
+        var tenantByName = tenantsByName.FirstOrDefault(t =>
+            string.Equals(t.Name, company, StringComparison.OrdinalIgnoreCase)
+        );
         if (tenantByName != null)
         {
-            _logger.LogInformation("Contact-sales tenant check matched workspace with name {TenantName} for company {Company}", tenantByName.Name, company);
+            _logger.LogInformation(
+                "Contact-sales tenant check matched workspace with name {TenantName} for company {Company}",
+                tenantByName.Name,
+                company
+            );
             return Error.Conflict("workspace_exists", _localizer["error.workspaceExists"]);
         }
 
-        var activeLead = await _leadRepository.FindActiveLeadByCompanyOrEmailAsync(company, email, ct);
+        var activeLead = await _leadRepository.FindActiveLeadByCompanyOrEmailAsync(
+            company,
+            email,
+            ct
+        );
         if (activeLead != null)
         {
             if (string.Equals(activeLead.Email, email, StringComparison.OrdinalIgnoreCase))
             {
                 if (activeLead.CreatedAt >= DateTime.UtcNow.AddDays(-7))
                 {
-                    _logger.LogInformation("Contact-sales deduplication matched active lead {LeadId} within 7 days for {Email} / {Company}", activeLead.Id, email, company);
+                    _logger.LogInformation(
+                        "Contact-sales deduplication matched active lead {LeadId} within 7 days for {Email} / {Company}",
+                        activeLead.Id,
+                        email,
+                        company
+                    );
                     return new SubmitContactSalesLeadResult(
                         LeadId: _idEncryption.Encrypt(activeLead.Id),
-                        IsDuplicate: true);
+                        IsDuplicate: true
+                    );
                 }
 
-                _logger.LogInformation("Contact-sales active lead check matched duplicate email {Email} and company {Company} for lead {LeadId}", email, company, activeLead.Id);
+                _logger.LogInformation(
+                    "Contact-sales active lead check matched duplicate email {Email} and company {Company} for lead {LeadId}",
+                    email,
+                    company,
+                    activeLead.Id
+                );
                 return Error.Conflict("duplicate_lead", _localizer["error.duplicateLead"]);
             }
         }
@@ -112,16 +139,21 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         {
             _logger.LogWarning(
                 "Contact-sales daily cap exceeded ({Count}/{Cap}); rejecting new lead submission",
-                countToday, DailyLeadCap);
+                countToday,
+                DailyLeadCap
+            );
 
             return Error.Problem(
                 "daily_cap_exceeded",
-                "The system has reached its maximum lead intake for today. Please try again tomorrow.");
+                "The system has reached its maximum lead intake for today. Please try again tomorrow."
+            );
         }
 
-        var hqTenantId = Guid.TryParse(_configuration["CRM:HqTenantId"], out var parsedHq) && parsedHq != Guid.Empty
-            ? parsedHq
-            : DefaultHqTenantId;
+        var hqTenantId =
+            Guid.TryParse(_configuration["CRM:HqTenantId"], out var parsedHq)
+            && parsedHq != Guid.Empty
+                ? parsedHq
+                : DefaultHqTenantId;
 
         var sb = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(request.Message))
@@ -164,7 +196,7 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             Source = "Website",
             SourceCode = "Website",
             SourceReference = request.EditionKey?.Trim(),
-            Currency = "USD"
+            Currency = "USD",
         };
 
         await _leadRepository.AddAsync(lead, ct);
@@ -175,10 +207,11 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             TenantId = hqTenantId,
             LeadId = lead.Id,
             ActivityKind = SalesActivityKind.Note,
-            Summary = $"Contact Sales lead submitted from website by {lead.ContactName} ({lead.CompanyName})",
+            Summary =
+                $"Contact Sales lead submitted from website by {lead.ContactName} ({lead.CompanyName})",
             BodyText = combinedNotes,
             ActorDisplaySnapshot = "Website Prospect",
-            OccurredAtUtc = DateTime.UtcNow
+            OccurredAtUtc = DateTime.UtcNow,
         };
 
         await _activityRepository.AddAsync(activity, ct);
@@ -186,12 +219,16 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
 
         _logger.LogInformation(
             "Contact-sales CRM lead submitted. LeadId={LeadId}, Email hash={EmailHash}, Company={Company}",
-            lead.Id, email.GetHashCode(), company);
+            lead.Id,
+            email.GetHashCode(),
+            company
+        );
 
         await SendLeadEmailsAsync(lead, displayEditionName, request, ct);
 
         return new SubmitContactSalesLeadResult(
             LeadId: _idEncryption.Encrypt(lead.Id),
-            IsDuplicate: false);
+            IsDuplicate: false
+        );
     }
 }

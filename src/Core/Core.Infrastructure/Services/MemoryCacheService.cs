@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
-using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -21,8 +21,10 @@ public sealed class MemoryCacheService : ICacheService
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
 
     // Keep the atomic-add lock set bounded while allowing unrelated keys to proceed concurrently.
-    private static readonly object[] AtomicAddLockStripes =
-        Enumerable.Range(0, 256).Select(static _ => new object()).ToArray();
+    private static readonly object[] AtomicAddLockStripes = Enumerable
+        .Range(0, 256)
+        .Select(static _ => new object())
+        .ToArray();
 
     // P3.8: Max tracked keys — prevents unbounded growth in long-running processes
     private const int MaxTrackedKeys = 10_000;
@@ -63,7 +65,8 @@ public sealed class MemoryCacheService : ICacheService
     {
         ct.ThrowIfCancellationRequested();
         var stripe = AtomicAddLockStripes[
-            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length];
+            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length
+        ];
 
         lock (stripe)
         {
@@ -76,10 +79,17 @@ public sealed class MemoryCacheService : ICacheService
         }
     }
 
-    public Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default)
+    public Task<long> SetMaxAsync(
+        string key,
+        long value,
+        TimeSpan? expiration = null,
+        CancellationToken ct = default
+    )
     {
         ct.ThrowIfCancellationRequested();
-        var stripe = AtomicAddLockStripes[(StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length];
+        var stripe = AtomicAddLockStripes[
+            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length
+        ];
         lock (stripe)
         {
             ct.ThrowIfCancellationRequested();

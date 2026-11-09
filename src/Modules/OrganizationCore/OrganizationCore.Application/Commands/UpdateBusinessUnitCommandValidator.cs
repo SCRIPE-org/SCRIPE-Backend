@@ -5,7 +5,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Validator for UpdateBusinessUnitCommand.
 /// </summary>
-public sealed class UpdateBusinessUnitCommandValidator : AbstractValidator<UpdateBusinessUnitCommand>
+public sealed class UpdateBusinessUnitCommandValidator
+    : AbstractValidator<UpdateBusinessUnitCommand>
 {
     public UpdateBusinessUnitCommandValidator()
     {

@@ -1,25 +1,23 @@
-using CRM.Application.Commands.Leads;
-using CRM.Application.DTOs.Leads;
-using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
-using Asp.Versioning;
 using API.Extensions;
 using API.Filters;
+using API.Handlers;
 using API.Middleware;
+using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
-using API.Handlers;
-
+using Core.Infrastructure.Architecture;
+using CRM.Application.Commands.Leads;
+using CRM.Application.DTOs.Leads;
+using Entitlements.Application.Queries.Editions.GetSignupRecommendation;
 using Identity.Application.Commands.Signup;
 using Identity.Application.DTOs.Auth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Core.Infrastructure.Architecture;
 
 namespace API.Controllers;
-
 
 /// <summary>
 /// Self-service tenant signup endpoints.
@@ -59,10 +57,15 @@ public class SelfServiceSignupController : ControllerBase
     }
 
     private string? GetClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
+
     private string? GetCfCountryHeader() => Request.Headers["CF-IPCountry"].FirstOrDefault();
+
     private string? GetXCountryCodeHeader() => Request.Headers["X-Country-Code"].FirstOrDefault();
-    private string? GetDebugCountryHeaderOrQuery() => Request.Query["debugCountry"].FirstOrDefault()
-                                                      ?? Request.Headers["X-Debug-Country"].FirstOrDefault();
+
+    private string? GetDebugCountryHeaderOrQuery() =>
+        Request.Query["debugCountry"].FirstOrDefault()
+        ?? Request.Headers["X-Debug-Country"].FirstOrDefault();
+
     private bool IsCloudflareOriginVerified() => HttpContext.IsCloudflareOriginVerified();
 
     // ── Pricing context ────────────────────────────────────────────────────────
@@ -106,17 +109,21 @@ public class SelfServiceSignupController : ControllerBase
     public async Task<IActionResult> GetCategories(
         [FromQuery] string? currency = null,
         [FromQuery] string lang = "en",
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var categories = await _mediator.Send(new GetPublicCategoriesQuery(
-            Currency: currency,
-            Lang: lang,
-            IpAddress: GetClientIp(),
-            CfCountryHeader: GetCfCountryHeader(),
-            XCountryCodeHeader: GetXCountryCodeHeader(),
-            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
-            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
-        ), ct);
+        var categories = await _mediator.Send(
+            new GetPublicCategoriesQuery(
+                Currency: currency,
+                Lang: lang,
+                IpAddress: GetClientIp(),
+                CfCountryHeader: GetCfCountryHeader(),
+                XCountryCodeHeader: GetXCountryCodeHeader(),
+                DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+                IsCloudflareOriginVerified: IsCloudflareOriginVerified()
+            ),
+            ct
+        );
         return Ok(categories);
     }
 
@@ -133,18 +140,22 @@ public class SelfServiceSignupController : ControllerBase
         [FromQuery] string? categoryId = null,
         [FromQuery] string? currency = null,
         [FromQuery] string lang = "en",
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var editions = await _mediator.Send(new GetPublicEditionsQuery(
-            CategoryId: categoryId,
-            Currency: currency,
-            Lang: lang,
-            IpAddress: GetClientIp(),
-            CfCountryHeader: GetCfCountryHeader(),
-            XCountryCodeHeader: GetXCountryCodeHeader(),
-            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
-            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
-        ), ct);
+        var editions = await _mediator.Send(
+            new GetPublicEditionsQuery(
+                CategoryId: categoryId,
+                Currency: currency,
+                Lang: lang,
+                IpAddress: GetClientIp(),
+                CfCountryHeader: GetCfCountryHeader(),
+                XCountryCodeHeader: GetXCountryCodeHeader(),
+                DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+                IsCloudflareOriginVerified: IsCloudflareOriginVerified()
+            ),
+            ct
+        );
         return Ok(editions);
     }
 
@@ -159,11 +170,10 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> SendOtp(
         [FromBody] SendSignupOtpRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(
-            new SendSignupOtpCommand(body.Email),
-            ct);
+        var result = await _mediator.Send(new SendSignupOtpCommand(body.Email), ct);
 
         // Always 200 — enumeration-safe
         return Ok(result.Value);
@@ -178,11 +188,10 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(typeof(SignupOtpVerificationResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> VerifyOtp(
         [FromBody] VerifySignupOtpRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(
-            new VerifySignupOtpCommand(body.Email, body.Code),
-            ct);
+        var result = await _mediator.Send(new VerifySignupOtpCommand(body.Email, body.Code), ct);
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -200,11 +209,10 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(typeof(SubdomainCheckResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> CheckSubdomain(
         [FromQuery] string subdomain,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(
-            new CheckSubdomainAvailabilityQuery(subdomain),
-            ct);
+        var result = await _mediator.Send(new CheckSubdomainAvailabilityQuery(subdomain), ct);
 
         return Ok(result);
     }
@@ -234,17 +242,21 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Register(
         [FromBody] SelfServiceSignupRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(new RegisterSelfServiceSagaCommand(
-            Request: body,
-            IpAddress: GetClientIp(),
-            UserAgent: Request.Headers.UserAgent.ToString(),
-            CfCountryHeader: GetCfCountryHeader(),
-            XCountryCodeHeader: GetXCountryCodeHeader(),
-            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
-            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
-        ), ct);
+        var result = await _mediator.Send(
+            new RegisterSelfServiceSagaCommand(
+                Request: body,
+                IpAddress: GetClientIp(),
+                UserAgent: Request.Headers.UserAgent.ToString(),
+                CfCountryHeader: GetCfCountryHeader(),
+                XCountryCodeHeader: GetXCountryCodeHeader(),
+                DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+                IsCloudflareOriginVerified: IsCloudflareOriginVerified()
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
         {
@@ -261,7 +273,10 @@ public class SelfServiceSignupController : ControllerBase
             // edition.checkoutMode at plan-selection time, never from this endpoint's rejection.
             if (result.Error.Code == "checkout_init_failed")
             {
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "checkout_init_failed", message = result.Error.Message });
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new { error = "checkout_init_failed", message = result.Error.Message }
+                );
             }
             return this.ErrorResult(result.Error);
         }
@@ -280,9 +295,7 @@ public class SelfServiceSignupController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("signup-status")]
     [ProducesResponseType(typeof(SignupStatusResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetStatus(
-        [FromQuery] string @ref,
-        CancellationToken ct)
+    public async Task<IActionResult> GetStatus([FromQuery] string @ref, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(@ref))
             return this.BadRequestError("ref_required");
@@ -304,12 +317,18 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CompleteSession(
         [FromBody] CompleteSignupSessionRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var result = await _mediator.Send(
-            new ConsumeSignupSessionCommand(body.SignupRef, Request.Headers.UserAgent.ToString(), ip),
-            ct);
+            new ConsumeSignupSessionCommand(
+                body.SignupRef,
+                Request.Headers.UserAgent.ToString(),
+                ip
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
         {
@@ -332,7 +351,8 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Abandon(
         [FromBody] AbandonSignupSessionRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(new AbandonSignupSessionCommand(body.SignupRef), ct);
         if (!result.IsSuccess)
@@ -357,7 +377,8 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Resume(
         [FromBody] ResumeSignupSessionRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(body.ResumeToken))
             return this.BadRequestError("ref_required");
@@ -393,19 +414,23 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> ChangePlan(
         [FromBody] ChangePlanRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(new ChangePlanSagaCommand(
-            SignupRef: body.SignupRef,
-            NewEditionId: body.NewEditionId,
-            BillingCycle: body.BillingCycle,
-            SubmittedCurrency: body.Currency,
-            IpAddress: GetClientIp(),
-            CfCountryHeader: GetCfCountryHeader(),
-            XCountryCodeHeader: GetXCountryCodeHeader(),
-            DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
-            IsCloudflareOriginVerified: IsCloudflareOriginVerified()
-        ), ct);
+        var result = await _mediator.Send(
+            new ChangePlanSagaCommand(
+                SignupRef: body.SignupRef,
+                NewEditionId: body.NewEditionId,
+                BillingCycle: body.BillingCycle,
+                SubmittedCurrency: body.Currency,
+                IpAddress: GetClientIp(),
+                CfCountryHeader: GetCfCountryHeader(),
+                XCountryCodeHeader: GetXCountryCodeHeader(),
+                DebugCountryHeaderOrQuery: GetDebugCountryHeaderOrQuery(),
+                IsCloudflareOriginVerified: IsCloudflareOriginVerified()
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
         {
@@ -413,7 +438,10 @@ public class SelfServiceSignupController : ControllerBase
             // shared Error/ErrorType model has no slot for (ErrorType.Failure maps to 500).
             if (result.Error.Code == "checkout_init_failed")
             {
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "checkout_init_failed", message = result.Error.Message });
+                return StatusCode(
+                    StatusCodes.Status503ServiceUnavailable,
+                    new { error = "checkout_init_failed", message = result.Error.Message }
+                );
             }
             return this.ErrorResult(result.Error);
         }
@@ -437,7 +465,8 @@ public class SelfServiceSignupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ContactSales(
         [FromBody] ContactSalesRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(
             new SubmitContactSalesLeadCommand(
@@ -450,7 +479,9 @@ public class SelfServiceSignupController : ControllerBase
                 BusinessType: body.BusinessType,
                 TeamSize: body.TeamSize,
                 PrimaryPriority: body.PrimaryPriority
-            ), ct);
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
         {
@@ -492,11 +523,13 @@ public class SelfServiceSignupController : ControllerBase
         [FromQuery] string? priorities = null,
         [FromQuery] string currency = "USD",
         [FromQuery] string lang = "en",
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
             new GetSignupRecommendationQuery(vertical, teamSize, priorities, currency, lang),
-            ct);
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);

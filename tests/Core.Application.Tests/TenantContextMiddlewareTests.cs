@@ -1,8 +1,8 @@
 using API.Middleware;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Constants;
 using Core.Infrastructure.Services;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -31,8 +31,9 @@ namespace Core.Application.Tests;
 public sealed class TenantContextMiddlewareTests
 {
     private const string HeaderName = "X-Tenant-Context";
-    private readonly IIdEncryptionService _realIdEncryption =
-        new IdEncryptionService(Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions()));
+    private readonly IIdEncryptionService _realIdEncryption = new IdEncryptionService(
+        Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions())
+    );
 
     private static ICurrentUser DrillDownCapableUser(Guid callerTenantId)
     {
@@ -66,15 +67,27 @@ public sealed class TenantContextMiddlewareTests
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
         var next = Substitute.For<Func<HttpContext, Task>>();
         RequestDelegate nextDelegate = ctx => next(ctx);
-        var middleware = new TenantContextMiddleware(nextDelegate, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            nextDelegate,
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext();
         context.Request.Headers[HeaderName] = badHeader;
         context.Response.Body = new MemoryStream();
 
-        var act = async () => await middleware.InvokeAsync(context, currentUser, _realIdEncryption, tenantHierarchy, Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>());
-        await act.Should().NotThrowAsync(
-            "a malformed tenant-context header must be rejected with a typed 403, not an uncontrolled 500");
+        var act = async () =>
+            await middleware.InvokeAsync(
+                context,
+                currentUser,
+                _realIdEncryption,
+                tenantHierarchy,
+                Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>()
+            );
+        await act.Should()
+            .NotThrowAsync(
+                "a malformed tenant-context header must be rejected with a typed 403, not an uncontrolled 500"
+            );
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await next.DidNotReceive().Invoke(Arg.Any<HttpContext>());
@@ -84,20 +97,33 @@ public sealed class TenantContextMiddlewareTests
     public async Task InvokeAsync_IdEncryptedUnderRotatedKey_Returns403_NotThrow()
     {
         var rotatedKeyEncryption = new IdEncryptionService(
-            Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions { Key = "a-completely-different-recovery-test-key-0001" }));
+            Microsoft.Extensions.Options.Options.Create(
+                new IdEncryptionOptions { Key = "a-completely-different-recovery-test-key-0001" }
+            )
+        );
         var staleHeader = rotatedKeyEncryption.Encrypt(Guid.NewGuid());
 
         var currentUser = DrillDownCapableUser(Guid.NewGuid());
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
         var next = Substitute.For<Func<HttpContext, Task>>();
         RequestDelegate nextDelegate = ctx => next(ctx);
-        var middleware = new TenantContextMiddleware(nextDelegate, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            nextDelegate,
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext();
         context.Request.Headers[HeaderName] = staleHeader;
         context.Response.Body = new MemoryStream();
 
-        var act = async () => await middleware.InvokeAsync(context, currentUser, _realIdEncryption, tenantHierarchy, Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>());
+        var act = async () =>
+            await middleware.InvokeAsync(
+                context,
+                currentUser,
+                _realIdEncryption,
+                tenantHierarchy,
+                Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>()
+            );
         await act.Should().NotThrowAsync();
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
@@ -113,17 +139,27 @@ public sealed class TenantContextMiddlewareTests
 
         var currentUser = DrillDownCapableUser(callerTenantId);
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
-        tenantHierarchy.IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>())
+        tenantHierarchy
+            .IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(true);
         var next = Substitute.For<Func<HttpContext, Task>>();
         RequestDelegate nextDelegate = ctx => next(ctx);
-        var middleware = new TenantContextMiddleware(nextDelegate, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            nextDelegate,
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext();
         context.Request.Headers[HeaderName] = validHeader;
         context.Response.Body = new MemoryStream();
 
-        await middleware.InvokeAsync(context, currentUser, _realIdEncryption, tenantHierarchy, Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>());
+        await middleware.InvokeAsync(
+            context,
+            currentUser,
+            _realIdEncryption,
+            tenantHierarchy,
+            Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>()
+        );
 
         await next.Received(1).Invoke(context);
         context.Items[TenantContextRequestItemKeys.ValidatedTenantId].Should().Be(targetTenantId);
@@ -138,17 +174,27 @@ public sealed class TenantContextMiddlewareTests
 
         var currentUser = DrillDownCapableUser(callerTenantId);
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
-        tenantHierarchy.IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>())
+        tenantHierarchy
+            .IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(false);
         var next = Substitute.For<Func<HttpContext, Task>>();
         RequestDelegate nextDelegate = ctx => next(ctx);
-        var middleware = new TenantContextMiddleware(nextDelegate, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            nextDelegate,
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext();
         context.Request.Headers[HeaderName] = validHeader;
         context.Response.Body = new MemoryStream();
 
-        await middleware.InvokeAsync(context, currentUser, _realIdEncryption, tenantHierarchy, Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>());
+        await middleware.InvokeAsync(
+            context,
+            currentUser,
+            _realIdEncryption,
+            tenantHierarchy,
+            Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>()
+        );
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await next.DidNotReceive().Invoke(Arg.Any<HttpContext>());
@@ -169,13 +215,22 @@ public sealed class TenantContextMiddlewareTests
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
         var next = Substitute.For<Func<HttpContext, Task>>();
         RequestDelegate nextDelegate = ctx => next(ctx);
-        var middleware = new TenantContextMiddleware(nextDelegate, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            nextDelegate,
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext();
         context.Request.Headers[HeaderName] = validHeader;
         context.Response.Body = new MemoryStream();
 
-        await middleware.InvokeAsync(context, currentUser, _realIdEncryption, tenantHierarchy, Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>());
+        await middleware.InvokeAsync(
+            context,
+            currentUser,
+            _realIdEncryption,
+            tenantHierarchy,
+            Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>()
+        );
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await next.DidNotReceive().Invoke(Arg.Any<HttpContext>());
@@ -194,18 +249,32 @@ public sealed class TenantContextMiddlewareTests
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
         var next = Substitute.For<Func<HttpContext, Task>>();
         RequestDelegate nextDelegate = ctx => next(ctx);
-        var middleware = new TenantContextMiddleware(nextDelegate, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            nextDelegate,
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext();
         context.Request.Headers[HeaderName] = validHeader;
         context.Response.Body = new MemoryStream();
 
-        await middleware.InvokeAsync(context, currentUser, _realIdEncryption, tenantHierarchy, Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>());
+        await middleware.InvokeAsync(
+            context,
+            currentUser,
+            _realIdEncryption,
+            tenantHierarchy,
+            Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>()
+        );
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await next.DidNotReceive().Invoke(Arg.Any<HttpContext>());
-        await tenantHierarchy.DidNotReceive().IsDescendantOrSameAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await tenantHierarchy
+            .DidNotReceive()
+            .IsDescendantOrSameAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -220,21 +289,38 @@ public sealed class TenantContextMiddlewareTests
         currentUser.IsSystemProtectedAdmin.Returns(true);
         currentUser.Id.Returns(adminId);
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
-        var grantVerifier = Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>();
-        grantVerifier.HasActiveGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var grantVerifier =
+            Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>();
+        grantVerifier
+            .HasActiveGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
         var next = Substitute.For<Func<HttpContext, Task>>();
         RequestDelegate nextDelegate = ctx => next(ctx);
-        var middleware = new TenantContextMiddleware(nextDelegate, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            nextDelegate,
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext();
         context.Request.Headers[HeaderName] = validHeader;
         context.Response.Body = new MemoryStream();
 
-        await middleware.InvokeAsync(context, currentUser, _realIdEncryption, tenantHierarchy, grantVerifier);
+        await middleware.InvokeAsync(
+            context,
+            currentUser,
+            _realIdEncryption,
+            tenantHierarchy,
+            grantVerifier
+        );
 
         await next.Received(1).Invoke(context);
         context.Items[TenantContextRequestItemKeys.ValidatedTenantId].Should().Be(targetTenantId);
-        await tenantHierarchy.DidNotReceive().IsDescendantOrSameAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await tenantHierarchy
+            .DidNotReceive()
+            .IsDescendantOrSameAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

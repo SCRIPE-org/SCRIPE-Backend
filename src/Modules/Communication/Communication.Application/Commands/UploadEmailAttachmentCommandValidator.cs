@@ -5,7 +5,8 @@ namespace Communication.Application.Commands;
 /// <summary>
 /// Validator for UploadEmailAttachmentCommand.
 /// </summary>
-public sealed class UploadEmailAttachmentCommandValidator : AbstractValidator<UploadEmailAttachmentCommand>
+public sealed class UploadEmailAttachmentCommandValidator
+    : AbstractValidator<UploadEmailAttachmentCommand>
 {
     public UploadEmailAttachmentCommandValidator()
     {

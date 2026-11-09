@@ -14,16 +14,27 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     public string ModuleName => "Identity";
 
     public async Task<RestrictionResult> RestrictUserDataAsync(
-        Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    )
     {
         try
         {
             if (subjectType == SubjectType.Admin)
-                await context.Admins.Where(a => a.Id == subjectId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsProcessingRestricted, true), ct);
+                await context
+                    .Admins.Where(a => a.Id == subjectId)
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(a => a.IsProcessingRestricted, true),
+                        ct
+                    );
             else
-                await context.Users.Where(u => u.Id == subjectId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsProcessingRestricted, true), ct);
+                await context
+                    .Users.Where(u => u.Id == subjectId)
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(u => u.IsProcessingRestricted, true),
+                        ct
+                    );
 
             return new RestrictionResult(ModuleName, Success: true);
         }
@@ -34,16 +45,27 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     }
 
     public async Task<RestrictionResult> UnrestrictUserDataAsync(
-        Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    )
     {
         try
         {
             if (subjectType == SubjectType.Admin)
-                await context.Admins.Where(a => a.Id == subjectId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsProcessingRestricted, false), ct);
+                await context
+                    .Admins.Where(a => a.Id == subjectId)
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(a => a.IsProcessingRestricted, false),
+                        ct
+                    );
             else
-                await context.Users.Where(u => u.Id == subjectId)
-                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsProcessingRestricted, false), ct);
+                await context
+                    .Users.Where(u => u.Id == subjectId)
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(u => u.IsProcessingRestricted, false),
+                        ct
+                    );
 
             return new RestrictionResult(ModuleName, Success: true);
         }

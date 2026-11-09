@@ -22,7 +22,10 @@ namespace CustomFields.Application.Commands;
 /// non-deleted lookup on the next run.
 /// </summary>
 public sealed record SweepOrphanedFieldDefinitionTwinsCommand
-    : ICommand<OrphanSweepResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<OrphanSweepResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";

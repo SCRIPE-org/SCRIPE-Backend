@@ -1,10 +1,9 @@
-
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
-using AstraFlow.Mediator;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -24,7 +23,7 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 ///   40–79:  Moderate (yellow)
 ///   0–39:   At-Risk (red) → triggers notification if score dropped below 40
 ///
-/// Schedule: 4:00 AM UTC daily — after AnalyticsSnapshotJob (3:00 AM) 
+/// Schedule: 4:00 AM UTC daily — after AnalyticsSnapshotJob (3:00 AM)
 /// so fresh snapshot data is available.
 /// </summary>
 public sealed class TenantHealthScoreJob : IAutoRegisteredJob
@@ -34,7 +33,8 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
 
     public TenantHealthScoreJob(
         IServiceProvider serviceProvider,
-        ILogger<TenantHealthScoreJob> logger)
+        ILogger<TenantHealthScoreJob> logger
+    )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -63,25 +63,36 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
             // Get all tracked tenants
             var tenantIds = await snapshotRepo.GetTrackedTenantIdsAsync(ct);
 
-            _logger.LogInformation("[{JobId}] Computing health scores for {Count} tenants.", JobId, tenantIds.Count);
+            _logger.LogInformation(
+                "[{JobId}] Computing health scores for {Count} tenants.",
+                JobId,
+                tenantIds.Count
+            );
 
             foreach (var tenantId in tenantIds)
             {
                 try
                 {
                     // Get the latest snapshot (written by AnalyticsSnapshotJob at 3 AM)
-                    var snapshot = await db.AnalyticsSnapshots
-                        .IgnoreQueryFilters()
-                        .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Month == currentMonthStart, ct);
+                    var snapshot = await db
+                        .AnalyticsSnapshots.IgnoreQueryFilters()
+                        .FirstOrDefaultAsync(
+                            s => s.TenantId == tenantId && s.Month == currentMonthStart,
+                            ct
+                        );
 
-                    if (snapshot == null) continue;
+                    if (snapshot == null)
+                        continue;
 
                     // Get previous month snapshot for trend comparison
                     var prevMonth = currentMonthStart.AddMonths(-1);
-                    var prevSnapshot = await db.AnalyticsSnapshots
-                        .IgnoreQueryFilters()
+                    var prevSnapshot = await db
+                        .AnalyticsSnapshots.IgnoreQueryFilters()
                         .AsNoTracking()
-                        .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Month == prevMonth, ct);
+                        .FirstOrDefaultAsync(
+                            s => s.TenantId == tenantId && s.Month == prevMonth,
+                            ct
+                        );
 
                     // ── Payment Score (40%) ──
                     var paymentScore = ComputePaymentScore(snapshot, prevSnapshot);
@@ -94,9 +105,9 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
 
                     // Composite score
                     var healthScore = Math.Round(
-                        paymentScore * 0.40m +
-                        activityScore * 0.30m +
-                        growthScore * 0.30m, 2);
+                        paymentScore * 0.40m + activityScore * 0.30m + growthScore * 0.30m,
+                        2
+                    );
 
                     healthScore = Math.Clamp(healthScore, 0m, 100m);
 
@@ -105,8 +116,11 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
                     snapshot.HealthScore = healthScore;
 
                     // At-risk detection: score dropped below 40 and notification not yet sent
-                    if (healthScore < 40m && !snapshot.AtRiskNotified &&
-                        (prevSnapshot == null || prevSnapshot.HealthScore >= 40m))
+                    if (
+                        healthScore < 40m
+                        && !snapshot.AtRiskNotified
+                        && (prevSnapshot == null || prevSnapshot.HealthScore >= 40m)
+                    )
                     {
                         snapshot.AtRiskNotified = true;
                         atRiskCount++;
@@ -114,14 +128,23 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
                         // Dispatch domain event for notification
                         try
                         {
-                            await mediator.Publish(new TenantAtRiskEvent(
-                                tenantId, healthScore, snapshot.PreviousHealthScore), ct);
+                            await mediator.Publish(
+                                new TenantAtRiskEvent(
+                                    tenantId,
+                                    healthScore,
+                                    snapshot.PreviousHealthScore
+                                ),
+                                ct
+                            );
                         }
                         catch (Exception ex)
                         {
-                            _logger.LogError(ex,
+                            _logger.LogError(
+                                ex,
                                 "[{JobId}] Failed to send at-risk notification for tenant {TenantId}.",
-                                JobId, tenantId);
+                                JobId,
+                                tenantId
+                            );
                         }
                     }
 
@@ -130,9 +153,12 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
                 catch (Exception ex)
                 {
                     errorCount++;
-                    _logger.LogError(ex,
+                    _logger.LogError(
+                        ex,
                         "[{JobId}] Failed to compute health score for tenant {TenantId}.",
-                        JobId, tenantId);
+                        JobId,
+                        tenantId
+                    );
                 }
             }
 
@@ -140,11 +166,19 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
 
             _logger.LogInformation(
                 "[{JobId}] Health score job completed. Updated={Updated}, AtRisk={AtRisk}, Errors={Errors}.",
-                JobId, updatedCount, atRiskCount, errorCount);
+                JobId,
+                updatedCount,
+                atRiskCount,
+                errorCount
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[{JobId}] Health score job failed with unhandled exception.", JobId);
+            _logger.LogError(
+                ex,
+                "[{JobId}] Health score job failed with unhandled exception.",
+                JobId
+            );
         }
     }
 
@@ -154,7 +188,8 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
     /// </summary>
     private static decimal ComputePaymentScore(
         Entitlements.Domain.Entities.AnalyticsSnapshot current,
-        Entitlements.Domain.Entities.AnalyticsSnapshot? previous)
+        Entitlements.Domain.Entities.AnalyticsSnapshot? previous
+    )
     {
         var score = 100m;
 
@@ -165,13 +200,17 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
         if (previous != null && previous.MrrEnd > 0)
         {
             var mrrChange = (current.MrrEnd - previous.MrrEnd) / previous.MrrEnd * 100;
-            if (mrrChange < -10) score -= 20m; // Declining >10%
-            else if (mrrChange < 0) score -= 10m; // Slight decline
-            else if (mrrChange > 5) score += 10m; // Growing >5%
+            if (mrrChange < -10)
+                score -= 20m; // Declining >10%
+            else if (mrrChange < 0)
+                score -= 10m; // Slight decline
+            else if (mrrChange > 5)
+                score += 10m; // Growing >5%
         }
 
         // No active subscriptions = critical
-        if (current.ActiveSubscriptions == 0) score = 0m;
+        if (current.ActiveSubscriptions == 0)
+            score = 0m;
 
         return Math.Clamp(score, 0m, 100m);
     }
@@ -180,13 +219,16 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
     /// Activity Score (0–100): Login frequency + active user engagement ratio.
     /// </summary>
     private static decimal ComputeActivityScore(
-        Entitlements.Domain.Entities.AnalyticsSnapshot current)
+        Entitlements.Domain.Entities.AnalyticsSnapshot current
+    )
     {
         var score = 50m; // Baseline
 
         // Admin login bonus (at least 1 login = +20)
-        if (current.AdminLoginCount > 0) score += 20m;
-        if (current.AdminLoginCount > 5) score += 10m;
+        if (current.AdminLoginCount > 0)
+            score += 20m;
+        if (current.AdminLoginCount > 5)
+            score += 10m;
 
         // Active user ratio
         if (current.TotalUserCount > 0)
@@ -196,8 +238,10 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
         }
 
         // API usage signal
-        if (current.ApiCallCount > 10) score += 5m;
-        if (current.ApiCallCount > 100) score += 5m;
+        if (current.ApiCallCount > 10)
+            score += 5m;
+        if (current.ApiCallCount > 100)
+            score += 5m;
 
         // Zero activity = low score
         if (current.AdminLoginCount == 0 && current.UserLoginCount == 0)
@@ -211,27 +255,35 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
     /// </summary>
     private static decimal ComputeGrowthScore(
         Entitlements.Domain.Entities.AnalyticsSnapshot current,
-        Entitlements.Domain.Entities.AnalyticsSnapshot? previous)
+        Entitlements.Domain.Entities.AnalyticsSnapshot? previous
+    )
     {
         var score = 50m; // Baseline
 
         // New subscriptions bonus
-        if (current.NewSubscriptions > 0) score += 20m;
-        if (current.NewSubscriptions > 3) score += 10m;
+        if (current.NewSubscriptions > 0)
+            score += 20m;
+        if (current.NewSubscriptions > 3)
+            score += 10m;
 
         // MRR expansion
-        if (current.MrrExpansion > 0) score += 15m;
+        if (current.MrrExpansion > 0)
+            score += 15m;
 
         // Trial conversions
-        if (current.TrialConversions > 0) score += 10m;
+        if (current.TrialConversions > 0)
+            score += 10m;
 
         // Net sub growth (new - churned)
         var netGrowth = current.NewSubscriptions - current.ChurnedSubscriptions;
-        if (netGrowth < 0) score -= 20m;
-        else if (netGrowth > 0) score += 10m;
+        if (netGrowth < 0)
+            score -= 20m;
+        else if (netGrowth > 0)
+            score += 10m;
 
         // Contraction penalty
-        if (current.MrrContraction > 0) score -= 15m;
+        if (current.MrrContraction > 0)
+            score -= 15m;
 
         return Math.Clamp(score, 0m, 100m);
     }
@@ -241,8 +293,5 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
 /// Domain event raised when a tenant's health score drops below 40 (At-Risk threshold).
 /// Handled by notification system to alert platform admins via SignalR and Email.
 /// </summary>
-public record TenantAtRiskEvent(
-    Guid TenantId,
-    decimal CurrentScore,
-    decimal PreviousScore
-) : INotification;
+public record TenantAtRiskEvent(Guid TenantId, decimal CurrentScore, decimal PreviousScore)
+    : INotification;

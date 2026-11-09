@@ -54,10 +54,13 @@ public class PlatformOptionSetSeederTests
         sets.Should().OnlyContain(s => s.TenantId == null);
         // The one fact TenantId cannot express: platform-owned but not editable, by anyone.
         sets.Should().OnlyContain(s => s.IsSystemManaged);
-        sets.Select(s => s.StableKey).Should().BeEquivalentTo(
-            PlatformOptionSetCatalog.CountriesStableKey,
-            PlatformOptionSetCatalog.CurrenciesStableKey,
-            PlatformOptionSetCatalog.LanguagesStableKey);
+        sets.Select(s => s.StableKey)
+            .Should()
+            .BeEquivalentTo(
+                PlatformOptionSetCatalog.CountriesStableKey,
+                PlatformOptionSetCatalog.CurrenciesStableKey,
+                PlatformOptionSetCatalog.LanguagesStableKey
+            );
     }
 
     [Fact]
@@ -114,7 +117,10 @@ public class PlatformOptionSetSeederTests
 
         var languages = await ItemsOfAsync(context, PlatformOptionSetCatalog.LanguagesStableKey);
         languages.Should().HaveCount(Bcp47.AllLanguages.Count);
-        languages.Select(i => i.Key).Should().BeEquivalentTo(Bcp47.AllLanguages.Select(l => l.Subtag));
+        languages
+            .Select(i => i.Key)
+            .Should()
+            .BeEquivalentTo(Bcp47.AllLanguages.Select(l => l.Subtag));
     }
 
     [Fact]
@@ -183,8 +189,10 @@ public class PlatformOptionSetSeederTests
         await using var context = Platform(db);
         var items = await context.OptionSetItems.ToListAsync();
 
-        items.GroupBy(i => new { i.OptionSetVersionId, i.Key })
-            .Should().OnlyContain(g => g.Count() == 1);
+        items
+            .GroupBy(i => new { i.OptionSetVersionId, i.Key })
+            .Should()
+            .OnlyContain(g => g.Count() == 1);
     }
 
     // ── Re-running ──────────────────────────────────────────────────────────────────────────────
@@ -213,16 +221,20 @@ public class PlatformOptionSetSeederTests
         Guid versionIdBefore;
         await using (var before = Platform(db))
         {
-            stampsBefore = await before.OptionSetItems
-                .ToDictionaryAsync(i => i.Id, i => i.ConcurrencyStamp);
+            stampsBefore = await before.OptionSetItems.ToDictionaryAsync(
+                i => i.Id,
+                i => i.ConcurrencyStamp
+            );
             versionIdBefore = (await before.OptionSetVersions.FirstAsync()).Id;
         }
 
         await RunAsync(db);
 
         await using var after = Platform(db);
-        var stampsAfter = await after.OptionSetItems
-            .ToDictionaryAsync(i => i.Id, i => i.ConcurrencyStamp);
+        var stampsAfter = await after.OptionSetItems.ToDictionaryAsync(
+            i => i.Id,
+            i => i.ConcurrencyStamp
+        );
 
         stampsAfter.Should().BeEquivalentTo(stampsBefore);
         (await after.OptionSetVersions.CountAsync()).Should().Be(3);
@@ -267,8 +279,10 @@ public class PlatformOptionSetSeederTests
 
         var results = await RunAsync(db);
 
-        results.Single(r => r.StableKey == PlatformOptionSetCatalog.CountriesStableKey)
-            .Updated.Should().Be(1);
+        results
+            .Single(r => r.StableKey == PlatformOptionSetCatalog.CountriesStableKey)
+            .Updated.Should()
+            .Be(1);
 
         await using var context = Platform(db);
         var restored = await FirstCountryItemAsync(context, "EG");
@@ -306,8 +320,10 @@ public class PlatformOptionSetSeederTests
 
         var results = await RunAsync(db);
 
-        results.Single(r => r.StableKey == PlatformOptionSetCatalog.CountriesStableKey)
-            .Deactivated.Should().Be(1);
+        results
+            .Single(r => r.StableKey == PlatformOptionSetCatalog.CountriesStableKey)
+            .Deactivated.Should()
+            .Be(1);
 
         await using var context = Platform(db);
         var stayed = await context.OptionSetItems.SingleAsync(i => i.Id == strayId);
@@ -341,8 +357,10 @@ public class PlatformOptionSetSeederTests
 
         var results = await RunAsync(db);
 
-        results.Single(r => r.StableKey == PlatformOptionSetCatalog.CountriesStableKey)
-            .Updated.Should().Be(1);
+        results
+            .Single(r => r.StableKey == PlatformOptionSetCatalog.CountriesStableKey)
+            .Updated.Should()
+            .Be(1);
 
         await using var context = Platform(db);
         var items = await ItemsOfAsync(context, PlatformOptionSetCatalog.CountriesStableKey);
@@ -414,8 +432,9 @@ public class PlatformOptionSetSeederTests
         }
 
         var results = await RunAsync(db);
-        var countries = results.Single(
-            r => r.StableKey == PlatformOptionSetCatalog.CountriesStableKey);
+        var countries = results.Single(r =>
+            r.StableKey == PlatformOptionSetCatalog.CountriesStableKey
+        );
 
         countries.SetCreated.Should().BeFalse();
         countries.VersionCreated.Should().BeFalse();
@@ -426,7 +445,9 @@ public class PlatformOptionSetSeederTests
         // Three versions total -- one per set, the country set's being the pre-existing one. Topped
         // up in place, so anything already bound to it follows the correction instead of staying
         // pinned to a superseded list.
-        (await context.OptionSetVersions.CountAsync()).Should().Be(3);
+        (await context.OptionSetVersions.CountAsync())
+            .Should()
+            .Be(3);
 
         var items = await ItemsOfAsync(context, PlatformOptionSetCatalog.CountriesStableKey);
         items.Should().HaveCount(Iso3166.All.Count);
@@ -459,7 +480,8 @@ public class PlatformOptionSetSeederTests
 
         await using var context = Platform(db);
         (await SetAsync(context, PlatformOptionSetCatalog.CountriesStableKey))
-            .IsSystemManaged.Should().BeTrue();
+            .IsSystemManaged.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -483,8 +505,8 @@ public class PlatformOptionSetSeederTests
         await RunAsync(db);
 
         await using var context = Platform(db);
-        var sets = await context.OptionSets
-            .Where(s => s.StableKey == PlatformOptionSetCatalog.CountriesStableKey)
+        var sets = await context
+            .OptionSets.Where(s => s.StableKey == PlatformOptionSetCatalog.CountriesStableKey)
             .ToListAsync();
 
         sets.Should().ContainSingle();
@@ -503,16 +525,18 @@ public class PlatformOptionSetSeederTests
         await using (var edit = Platform(db))
         {
             var set = await SetAsync(edit, PlatformOptionSetCatalog.CountriesStableKey);
-            edit.OptionSetVersions.Add(new OptionSetVersion
-            {
-                Id = Guid.NewGuid(),
-                TenantId = null,
-                OptionSetId = set.Id,
-                VersionNumber = 2,
-                Status = FieldVersionStatus.Published,
-                PublishedAtUtc = SeededAt,
-                ConcurrencyStamp = Guid.NewGuid(),
-            });
+            edit.OptionSetVersions.Add(
+                new OptionSetVersion
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = null,
+                    OptionSetId = set.Id,
+                    VersionNumber = 2,
+                    Status = FieldVersionStatus.Published,
+                    PublishedAtUtc = SeededAt,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
             await edit.SaveChangesAsync();
         }
 
@@ -520,8 +544,8 @@ public class PlatformOptionSetSeederTests
 
         await using var context = Platform(db);
         var countries = await SetAsync(context, PlatformOptionSetCatalog.CountriesStableKey);
-        var versions = await context.OptionSetVersions
-            .Where(v => v.OptionSetId == countries.Id)
+        var versions = await context
+            .OptionSetVersions.Where(v => v.OptionSetId == countries.Id)
             .ToListAsync();
 
         versions.Where(v => v.Status == FieldVersionStatus.Published).Should().ContainSingle();
@@ -532,31 +556,41 @@ public class PlatformOptionSetSeederTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────
 
-    private static async Task<OptionSet> SetAsync(CustomFieldsDbContext context, string stableKey) =>
-        await context.OptionSets.SingleAsync(s => s.StableKey == stableKey);
+    private static async Task<OptionSet> SetAsync(
+        CustomFieldsDbContext context,
+        string stableKey
+    ) => await context.OptionSets.SingleAsync(s => s.StableKey == stableKey);
 
     private static async Task<OptionSetVersion> VersionOfAsync(
-        CustomFieldsDbContext context, string stableKey)
+        CustomFieldsDbContext context,
+        string stableKey
+    )
     {
         var set = await SetAsync(context, stableKey);
-        return await context.OptionSetVersions
-            .SingleAsync(v => v.OptionSetId == set.Id && v.Status == FieldVersionStatus.Published);
+        return await context.OptionSetVersions.SingleAsync(v =>
+            v.OptionSetId == set.Id && v.Status == FieldVersionStatus.Published
+        );
     }
 
     private static async Task<List<OptionSetItem>> ItemsOfAsync(
-        CustomFieldsDbContext context, string stableKey)
+        CustomFieldsDbContext context,
+        string stableKey
+    )
     {
         var version = await VersionOfAsync(context, stableKey);
-        return await context.OptionSetItems
-            .Where(i => i.OptionSetVersionId == version.Id && !i.IsDeleted)
+        return await context
+            .OptionSetItems.Where(i => i.OptionSetVersionId == version.Id && !i.IsDeleted)
             .ToListAsync();
     }
 
     private static async Task<OptionSetItem> FirstCountryItemAsync(
-        CustomFieldsDbContext context, string key)
+        CustomFieldsDbContext context,
+        string key
+    )
     {
         var version = await VersionOfAsync(context, PlatformOptionSetCatalog.CountriesStableKey);
-        return await context.OptionSetItems
-            .SingleAsync(i => i.OptionSetVersionId == version.Id && i.Key == key);
+        return await context.OptionSetItems.SingleAsync(i =>
+            i.OptionSetVersionId == version.Id && i.Key == key
+        );
     }
 }

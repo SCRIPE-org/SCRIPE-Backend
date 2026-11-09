@@ -52,7 +52,8 @@ public class PipelinesController : ControllerBase
     [PermissionRequired("crm.pipelines.manage")]
     public async Task<IActionResult> CreatePipeline(
         [FromBody] CreatePipelineRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreatePipelineCommand(
             NameEn: request.NameEn,
@@ -76,7 +77,8 @@ public class PipelinesController : ControllerBase
     public async Task<IActionResult> UpdatePipelineById(
         [FromRoute] string id,
         [FromBody] UpdatePipelineByIdRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdatePipelineCommand(
             PipelineIdOrCode: id,
@@ -100,7 +102,8 @@ public class PipelinesController : ControllerBase
     [PermissionRequired("crm.pipelines.manage")]
     public async Task<IActionResult> ActivatePipeline(
         [FromRoute] string id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ActivatePipelineCommand(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -113,10 +116,13 @@ public class PipelinesController : ControllerBase
     [PermissionRequired("crm.pipelines.manage")]
     public async Task<IActionResult> DeletePipeline(
         [FromRoute] string id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new DeletePipelineCommand(id), ct);
-        return result.IsSuccess ? Ok(new { deleted = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { deleted = result.Value })
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -128,11 +134,13 @@ public class PipelinesController : ControllerBase
         [FromRoute] string id,
         [FromRoute] string stageKey,
         [FromBody] ReplacePipelineStageRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
             new ReplacePipelineStageCommand(id, stageKey, request.ReplacementStageKey),
-            ct);
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -155,7 +163,8 @@ public class PipelinesController : ControllerBase
     [PermissionRequired("crm.pipelines.manage")]
     public async Task<IActionResult> UpdateDefaultPipeline(
         [FromBody] UpdateDefaultPipelineRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateDefaultPipelineCommand(
             NameEn: request.NameEn,
@@ -170,4 +179,3 @@ public class PipelinesController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 }
-

@@ -18,4 +18,3 @@ public sealed record VenueProfileResponse(
     bool ExposeCancellationToGuests = false,
     byte[]? RowVersion = null
 );
-

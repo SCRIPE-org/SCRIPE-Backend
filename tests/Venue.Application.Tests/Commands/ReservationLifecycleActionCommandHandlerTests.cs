@@ -56,25 +56,44 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Status.Should().Be(nameof(ReservationStatus.CheckedIn));
-        await fixture.Reservations.Received(1).TryTransitionStatusAsync(
-            fixture.ReservationId,
-            ReservationStatus.Confirmed,
-            ReservationStatus.CheckedIn,
-            Arg.Any<CancellationToken>());
-        await fixture.History.Received(1).AddAsync(
-            Arg.Is<BookingStatusHistory>(history =>
-                history.TenantId == fixture.TenantId &&
-                history.ReservationId == fixture.ReservationId &&
-                history.FromStatus == ReservationStatus.Confirmed &&
-                history.ToStatus == ReservationStatus.CheckedIn &&
-                history.TransitionCode == "T09" &&
-                history.Reason == null &&
-                history.ActorId == fixture.ActorId),
-            Arg.Any<CancellationToken>());
-        await fixture.Ledger.DidNotReceive().GetAllocationEntriesByReservationIdAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await fixture.Buckets.DidNotReceive().TryApplyDeltaAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.Received(1)
+            .TryTransitionStatusAsync(
+                fixture.ReservationId,
+                ReservationStatus.Confirmed,
+                ReservationStatus.CheckedIn,
+                Arg.Any<CancellationToken>()
+            );
+        await fixture
+            .History.Received(1)
+            .AddAsync(
+                Arg.Is<BookingStatusHistory>(history =>
+                    history.TenantId == fixture.TenantId
+                    && history.ReservationId == fixture.ReservationId
+                    && history.FromStatus == ReservationStatus.Confirmed
+                    && history.ToStatus == ReservationStatus.CheckedIn
+                    && history.TransitionCode == "T09"
+                    && history.Reason == null
+                    && history.ActorId == fixture.ActorId
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        await fixture
+            .Ledger.DidNotReceive()
+            .GetAllocationEntriesByReservationIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
+        await fixture
+            .Buckets.DidNotReceive()
+            .TryApplyDeltaAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
         await fixture.UnitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
     }
 
@@ -87,17 +106,21 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Status.Should().Be(nameof(ReservationStatus.Completed));
-        await fixture.Reservations.Received(1).TryTransitionStatusAsync(
-            fixture.ReservationId,
-            ReservationStatus.CheckedIn,
-            ReservationStatus.Completed,
-            Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.Received(1)
+            .TryTransitionStatusAsync(
+                fixture.ReservationId,
+                ReservationStatus.CheckedIn,
+                ReservationStatus.Completed,
+                Arg.Any<CancellationToken>()
+            );
         await fixture.AssertSingleTerminalReleaseAsync(
             CapacityLedgerEntryReason.ReservationCompleted,
             "T10",
             ReservationStatus.CheckedIn,
             ReservationStatus.Completed,
-            expectedReason: null);
+            expectedReason: null
+        );
     }
 
     [Fact]
@@ -109,17 +132,21 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Status.Should().Be(nameof(ReservationStatus.NoShow));
-        await fixture.Reservations.Received(1).TryTransitionStatusAsync(
-            fixture.ReservationId,
-            ReservationStatus.Confirmed,
-            ReservationStatus.NoShow,
-            Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.Received(1)
+            .TryTransitionStatusAsync(
+                fixture.ReservationId,
+                ReservationStatus.Confirmed,
+                ReservationStatus.NoShow,
+                Arg.Any<CancellationToken>()
+            );
         await fixture.AssertSingleTerminalReleaseAsync(
             CapacityLedgerEntryReason.ReservationMarkedNoShow,
             "T12",
             ReservationStatus.Confirmed,
             ReservationStatus.NoShow,
-            NoShowReason);
+            NoShowReason
+        );
     }
 
     [Theory]
@@ -133,11 +160,20 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
-        await fixture.Reservations.DidNotReceive().TryTransitionStatusAsync(
-            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().BeginTransactionAsync(Arg.Any<CancellationToken>());
-        await fixture.History.DidNotReceive().AddAsync(
-            Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.DidNotReceive()
+            .TryTransitionStatusAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
+        await fixture
+            .UnitOfWork.DidNotReceive()
+            .BeginTransactionAsync(Arg.Any<CancellationToken>());
+        await fixture
+            .History.DidNotReceive()
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -149,9 +185,17 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.MaxLength);
-        await fixture.Reservations.DidNotReceive().TryTransitionStatusAsync(
-            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().BeginTransactionAsync(Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.DidNotReceive()
+            .TryTransitionStatusAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
+        await fixture
+            .UnitOfWork.DidNotReceive()
+            .BeginTransactionAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -162,9 +206,12 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         var result = await fixture.HandleAsync(Operation.NoShow, reason: $"  {NoShowReason}  ");
 
         result.IsSuccess.Should().BeTrue();
-        await fixture.History.Received(1).AddAsync(
-            Arg.Is<BookingStatusHistory>(history => history.Reason == NoShowReason),
-            Arg.Any<CancellationToken>());
+        await fixture
+            .History.Received(1)
+            .AddAsync(
+                Arg.Is<BookingStatusHistory>(history => history.Reason == NoShowReason),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -178,7 +225,8 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
     [InlineData(Operation.NoShow, ReservationStatus.NoShow)]
     public async Task Action_RejectsAnInvalidSourceState_WithoutSideEffects(
         Operation operation,
-        ReservationStatus source)
+        ReservationStatus source
+    )
     {
         var fixture = new Fixture(source);
 
@@ -186,12 +234,20 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        await fixture.Reservations.DidNotReceive().TryTransitionStatusAsync(
-            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
-        await fixture.History.DidNotReceive().AddAsync(
-            Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
-        await fixture.Ledger.DidNotReceive().AddAsync(
-            Arg.Any<CapacityLedgerEntry>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.DidNotReceive()
+            .TryTransitionStatusAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
+        await fixture
+            .History.DidNotReceive()
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Ledger.DidNotReceive()
+            .AddAsync(Arg.Any<CapacityLedgerEntry>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -207,8 +263,14 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await fixture.Reservations.DidNotReceive().TryTransitionStatusAsync(
-            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.DidNotReceive()
+            .TryTransitionStatusAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -224,8 +286,14 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await fixture.Reservations.DidNotReceive().TryTransitionStatusAsync(
-            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.DidNotReceive()
+            .TryTransitionStatusAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -235,29 +303,40 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
     public async Task Action_CannotObserveAnotherTenantsReservation(Operation operation)
     {
         var fixture = new Fixture(SourceFor(operation));
-        fixture.Reservations.GetByIdAsync(fixture.ReservationId, Arg.Any<CancellationToken>())
+        fixture
+            .Reservations.GetByIdAsync(fixture.ReservationId, Arg.Any<CancellationToken>())
             .Returns((Reservation?)null);
 
         var result = await fixture.HandleAsync(operation);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await fixture.Reservations.DidNotReceive().TryTransitionStatusAsync(
-            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.DidNotReceive()
+            .TryTransitionStatusAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
     [InlineData(Operation.CheckIn)]
     [InlineData(Operation.Complete)]
     [InlineData(Operation.NoShow)]
-    public async Task Action_WhenReservationCasLoses_ReturnsConflictAndWritesNothing(Operation operation)
+    public async Task Action_WhenReservationCasLoses_ReturnsConflictAndWritesNothing(
+        Operation operation
+    )
     {
         var fixture = new Fixture(SourceFor(operation));
-        fixture.Reservations.TryTransitionStatusAsync(
+        fixture
+            .Reservations.TryTransitionStatusAsync(
                 fixture.ReservationId,
                 SourceFor(operation),
                 TargetFor(operation),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(0);
 
         var result = await fixture.HandleAsync(operation);
@@ -265,49 +344,70 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         await fixture.UnitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());
-        await fixture.History.DidNotReceive().AddAsync(
-            Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
-        await fixture.Ledger.DidNotReceive().AddAsync(
-            Arg.Any<CapacityLedgerEntry>(), Arg.Any<CancellationToken>());
-        await fixture.Idempotency.DidNotReceive().AddAsync(
-            Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>());
+        await fixture
+            .UnitOfWork.DidNotReceive()
+            .CommitTransactionAsync(Arg.Any<CancellationToken>());
+        await fixture
+            .History.DidNotReceive()
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Ledger.DidNotReceive()
+            .AddAsync(Arg.Any<CapacityLedgerEntry>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Idempotency.DidNotReceive()
+            .AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [InlineData(Operation.CheckIn)]
     [InlineData(Operation.Complete)]
     [InlineData(Operation.NoShow)]
-    public async Task RepeatedAction_WithTheSameIdempotencyKey_ReplaysWithoutDuplicateEffects(Operation operation)
+    public async Task RepeatedAction_WithTheSameIdempotencyKey_ReplaysWithoutDuplicateEffects(
+        Operation operation
+    )
     {
         var fixture = new Fixture(SourceFor(operation));
         BookingIdempotencyRecord? persisted = null;
         await fixture.Idempotency.AddAsync(
             Arg.Do<BookingIdempotencyRecord>(record => persisted = record),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>()
+        );
 
         var first = await fixture.HandleAsync(operation);
         persisted.Should().NotBeNull();
-        fixture.Idempotency.GetAsync(OperationName(operation), IdempotencyKey, Arg.Any<CancellationToken>())
+        fixture
+            .Idempotency.GetAsync(
+                OperationName(operation),
+                IdempotencyKey,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(persisted);
 
         var replay = await fixture.HandleAsync(operation);
 
         replay.Should().BeEquivalentTo(first);
-        await fixture.Reservations.Received(1).TryTransitionStatusAsync(
-            fixture.ReservationId,
-            SourceFor(operation),
-            TargetFor(operation),
-            Arg.Any<CancellationToken>());
-        await fixture.History.Received(1).AddAsync(
-            Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
-        await fixture.Idempotency.Received(1).AddAsync(
-            Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.Received(1)
+            .TryTransitionStatusAsync(
+                fixture.ReservationId,
+                SourceFor(operation),
+                TargetFor(operation),
+                Arg.Any<CancellationToken>()
+            );
+        await fixture
+            .History.Received(1)
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Idempotency.Received(1)
+            .AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>());
         if (operation != Operation.CheckIn)
         {
-            await fixture.Ledger.Received(2).AddAsync(
-                Arg.Is<CapacityLedgerEntry>(entry => entry.DeltaQuantity == -Fixture.Quantity),
-                Arg.Any<CancellationToken>());
+            await fixture
+                .Ledger.Received(2)
+                .AddAsync(
+                    Arg.Is<CapacityLedgerEntry>(entry => entry.DeltaQuantity == -Fixture.Quantity),
+                    Arg.Any<CancellationToken>()
+                );
         }
     }
 
@@ -316,7 +416,8 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
     {
         var fixture = new Fixture(ReservationStatus.Confirmed);
         BookingIdempotencyRecord? persisted = null;
-        fixture.Idempotency.AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>())
+        fixture
+            .Idempotency.AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 persisted = call.Arg<BookingIdempotencyRecord>();
@@ -325,7 +426,12 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
 
         var first = await fixture.HandleAsync(Operation.NoShow, NoShowReason);
         persisted.Should().NotBeNull();
-        fixture.Idempotency.GetAsync(OperationName(Operation.NoShow), IdempotencyKey, Arg.Any<CancellationToken>())
+        fixture
+            .Idempotency.GetAsync(
+                OperationName(Operation.NoShow),
+                IdempotencyKey,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(persisted);
 
         var retry = await fixture.HandleAsync(Operation.NoShow, "A different reason");
@@ -333,94 +439,137 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         first.IsSuccess.Should().BeTrue();
         retry.IsSuccess.Should().BeFalse();
         retry.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        await fixture.Reservations.Received(1).TryTransitionStatusAsync(
-            fixture.ReservationId,
-            ReservationStatus.Confirmed,
-            ReservationStatus.NoShow,
-            Arg.Any<CancellationToken>());
-        await fixture.History.Received(1).AddAsync(
-            Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.Received(1)
+            .TryTransitionStatusAsync(
+                fixture.ReservationId,
+                ReservationStatus.Confirmed,
+                ReservationStatus.NoShow,
+                Arg.Any<CancellationToken>()
+            );
+        await fixture
+            .History.Received(1)
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [InlineData(Operation.CheckIn)]
     [InlineData(Operation.Complete)]
     [InlineData(Operation.NoShow)]
-    public async Task RepeatedAction_DeniesCachedReplay_WhenCurrentScopeWasRevoked(Operation operation)
+    public async Task RepeatedAction_DeniesCachedReplay_WhenCurrentScopeWasRevoked(
+        Operation operation
+    )
     {
         var fixture = new Fixture(SourceFor(operation), allowScope: false);
         var cached = BookingIdempotencyRecordMapper.ToRecord(
             fixture.TenantId,
             OperationName(operation),
             IdempotencyKey,
-            Result.Success(new ReservationLifecycleActionResult(
-                EncryptedReservationId,
-                TargetFor(operation).ToString())));
-        fixture.Idempotency.GetAsync(OperationName(operation), IdempotencyKey, Arg.Any<CancellationToken>())
+            Result.Success(
+                new ReservationLifecycleActionResult(
+                    EncryptedReservationId,
+                    TargetFor(operation).ToString()
+                )
+            )
+        );
+        fixture
+            .Idempotency.GetAsync(
+                OperationName(operation),
+                IdempotencyKey,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(cached);
 
         var result = await fixture.HandleAsync(operation);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await fixture.Idempotency.DidNotReceive().GetAsync(
-            OperationName(operation), IdempotencyKey, Arg.Any<CancellationToken>());
-        await fixture.Reservations.DidNotReceive().TryTransitionStatusAsync(
-            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+        await fixture
+            .Idempotency.DidNotReceive()
+            .GetAsync(OperationName(operation), IdempotencyKey, Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.DidNotReceive()
+            .TryTransitionStatusAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task PostCasFailure_RollsBackInsteadOfCommittingPartialHistory()
     {
         var fixture = new Fixture(ReservationStatus.Confirmed);
-        fixture.History.AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>())
+        fixture
+            .History.AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>())
             .Throws(new InvalidOperationException("history store unavailable"));
 
         var act = () => fixture.HandleAsync(Operation.CheckIn);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
-        await fixture.Reservations.Received(1).TryTransitionStatusAsync(
-            fixture.ReservationId,
-            ReservationStatus.Confirmed,
-            ReservationStatus.CheckedIn,
-            Arg.Any<CancellationToken>());
+        await fixture
+            .Reservations.Received(1)
+            .TryTransitionStatusAsync(
+                fixture.ReservationId,
+                ReservationStatus.Confirmed,
+                ReservationStatus.CheckedIn,
+                Arg.Any<CancellationToken>()
+            );
         await fixture.UnitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
-        await fixture.UnitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());
-        await fixture.Idempotency.DidNotReceive().AddAsync(
-            Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>());
+        await fixture
+            .UnitOfWork.DidNotReceive()
+            .CommitTransactionAsync(Arg.Any<CancellationToken>());
+        await fixture
+            .Idempotency.DidNotReceive()
+            .AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>());
     }
 
-    private static object CreateCommand(Operation operation) => operation switch
-    {
-        Operation.CheckIn => new CheckInReservationCommand(EncryptedReservationId, IdempotencyKey),
-        Operation.Complete => new CompleteReservationCommand(EncryptedReservationId, IdempotencyKey),
-        Operation.NoShow => new MarkReservationNoShowCommand(EncryptedReservationId, IdempotencyKey, NoShowReason),
-        _ => throw new ArgumentOutOfRangeException(nameof(operation)),
-    };
+    private static object CreateCommand(Operation operation) =>
+        operation switch
+        {
+            Operation.CheckIn => new CheckInReservationCommand(
+                EncryptedReservationId,
+                IdempotencyKey
+            ),
+            Operation.Complete => new CompleteReservationCommand(
+                EncryptedReservationId,
+                IdempotencyKey
+            ),
+            Operation.NoShow => new MarkReservationNoShowCommand(
+                EncryptedReservationId,
+                IdempotencyKey,
+                NoShowReason
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+        };
 
-    private static ReservationStatus SourceFor(Operation operation) => operation switch
-    {
-        Operation.CheckIn => ReservationStatus.Confirmed,
-        Operation.Complete => ReservationStatus.CheckedIn,
-        Operation.NoShow => ReservationStatus.Confirmed,
-        _ => throw new ArgumentOutOfRangeException(nameof(operation)),
-    };
+    private static ReservationStatus SourceFor(Operation operation) =>
+        operation switch
+        {
+            Operation.CheckIn => ReservationStatus.Confirmed,
+            Operation.Complete => ReservationStatus.CheckedIn,
+            Operation.NoShow => ReservationStatus.Confirmed,
+            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+        };
 
-    private static ReservationStatus TargetFor(Operation operation) => operation switch
-    {
-        Operation.CheckIn => ReservationStatus.CheckedIn,
-        Operation.Complete => ReservationStatus.Completed,
-        Operation.NoShow => ReservationStatus.NoShow,
-        _ => throw new ArgumentOutOfRangeException(nameof(operation)),
-    };
+    private static ReservationStatus TargetFor(Operation operation) =>
+        operation switch
+        {
+            Operation.CheckIn => ReservationStatus.CheckedIn,
+            Operation.Complete => ReservationStatus.Completed,
+            Operation.NoShow => ReservationStatus.NoShow,
+            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+        };
 
-    private static string OperationName(Operation operation) => operation switch
-    {
-        Operation.CheckIn => "ResourceSchedulingBooking.CheckInReservation",
-        Operation.Complete => "ResourceSchedulingBooking.CompleteReservation",
-        Operation.NoShow => "ResourceSchedulingBooking.MarkReservationNoShow",
-        _ => throw new ArgumentOutOfRangeException(nameof(operation)),
-    };
+    private static string OperationName(Operation operation) =>
+        operation switch
+        {
+            Operation.CheckIn => "ResourceSchedulingBooking.CheckInReservation",
+            Operation.Complete => "ResourceSchedulingBooking.CompleteReservation",
+            Operation.NoShow => "ResourceSchedulingBooking.MarkReservationNoShow",
+            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+        };
 
     private sealed class Fixture
     {
@@ -430,21 +579,29 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
         public readonly Guid ResourceId = Guid.NewGuid();
         public const int Quantity = 2;
 
-        public IReservationRepository Reservations { get; } = Substitute.For<IReservationRepository>();
-        public IBookingIdempotencyRecordRepository Idempotency { get; } = Substitute.For<IBookingIdempotencyRecordRepository>();
-        public IBookingStatusHistoryRepository History { get; } = Substitute.For<IBookingStatusHistoryRepository>();
-        public ICapacityLedgerEntryRepository Ledger { get; } = Substitute.For<ICapacityLedgerEntryRepository>();
-        public IResourceCapacityBucketRepository Buckets { get; } = Substitute.For<IResourceCapacityBucketRepository>();
+        public IReservationRepository Reservations { get; } =
+            Substitute.For<IReservationRepository>();
+        public IBookingIdempotencyRecordRepository Idempotency { get; } =
+            Substitute.For<IBookingIdempotencyRecordRepository>();
+        public IBookingStatusHistoryRepository History { get; } =
+            Substitute.For<IBookingStatusHistoryRepository>();
+        public ICapacityLedgerEntryRepository Ledger { get; } =
+            Substitute.For<ICapacityLedgerEntryRepository>();
+        public IResourceCapacityBucketRepository Buckets { get; } =
+            Substitute.For<IResourceCapacityBucketRepository>();
         public IIdEncryptionService IdEncryption { get; } = Substitute.For<IIdEncryptionService>();
         public IVenueUnitOfWork UnitOfWork { get; } = Substitute.For<IVenueUnitOfWork>();
         public ILocalizer Localizer { get; } = Substitute.For<ILocalizer>();
         public ICurrentUser CurrentUser { get; } = Substitute.For<ICurrentUser>();
-        public ISchedulableResourceRepository Resources { get; } = Substitute.For<ISchedulableResourceRepository>();
+        public ISchedulableResourceRepository Resources { get; } =
+            Substitute.For<ISchedulableResourceRepository>();
         public VenueOperationalScopeGuard Scope { get; }
 
         public Fixture(ReservationStatus source, bool allowScope = true)
         {
-            Scope = allowScope ? VenueOperationalScopeGuardTestDouble.Allow() : VenueOperationalScopeGuardTestDouble.Deny();
+            Scope = allowScope
+                ? VenueOperationalScopeGuardTestDouble.Allow()
+                : VenueOperationalScopeGuardTestDouble.Deny();
             CurrentUser.EffectiveTenantId.Returns(TenantId);
             CurrentUser.Id.Returns(ActorId);
             CurrentUser.HasPermission(Arg.Any<string>()).Returns(true);
@@ -453,17 +610,29 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
             Localizer[Arg.Any<string>()].Returns("localized message");
             Localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
 
-            Reservations.GetByIdAsync(ReservationId, Arg.Any<CancellationToken>())
+            Reservations
+                .GetByIdAsync(ReservationId, Arg.Any<CancellationToken>())
                 .Returns(CreateReservation(source));
-            Resources.GetByIdAsync(ResourceId, Arg.Any<CancellationToken>())
-                .Returns(new SchedulableResource { Id = ResourceId, TenantId = TenantId, Name = "Court 1" });
-            Reservations.TryTransitionStatusAsync(
+            Resources
+                .GetByIdAsync(ResourceId, Arg.Any<CancellationToken>())
+                .Returns(
+                    new SchedulableResource
+                    {
+                        Id = ResourceId,
+                        TenantId = TenantId,
+                        Name = "Court 1",
+                    }
+                );
+            Reservations
+                .TryTransitionStatusAsync(
                     ReservationId,
                     Arg.Any<ReservationStatus>(),
                     Arg.Any<ReservationStatus>(),
-                    Arg.Any<CancellationToken>())
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(1);
-            Idempotency.GetAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Idempotency
+                .GetAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns((BookingIdempotencyRecord?)null);
 
             var acquisition = new CapacityLedgerEntry
@@ -476,9 +645,19 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
                 DeltaQuantity = Quantity,
                 Reason = CapacityLedgerEntryReason.HoldCreated,
             };
-            Ledger.GetAllocationEntriesByReservationIdAsync(ReservationId, Arg.Any<CancellationToken>())
+            Ledger
+                .GetAllocationEntriesByReservationIdAsync(
+                    ReservationId,
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(new[] { acquisition });
-            Buckets.GetExistingAsync(TenantId, ResourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            Buckets
+                .GetExistingAsync(
+                    TenantId,
+                    ResourceId,
+                    Arg.Any<DateTime>(),
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(call => new ResourceCapacityBucket
                 {
                     Id = Guid.NewGuid(),
@@ -488,31 +667,77 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
                     ConsumedQuantity = Quantity,
                     Version = 7,
                 });
-            Buckets.TryApplyDeltaAsync(
-                    TenantId, ResourceId, Arg.Any<DateTime>(), 0, 7, Arg.Any<CancellationToken>())
+            Buckets
+                .TryApplyDeltaAsync(
+                    TenantId,
+                    ResourceId,
+                    Arg.Any<DateTime>(),
+                    0,
+                    7,
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(1);
         }
 
         public Task<Result<ReservationLifecycleActionResult>> HandleAsync(
             Operation operation,
             string reason = NoShowReason,
-            CancellationToken ct = default) => operation switch
+            CancellationToken ct = default
+        ) =>
+            operation switch
             {
                 Operation.CheckIn => new CheckInReservationCommandHandler(
-                        Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                        Localizer, CurrentUser, Substitute.For<ILogger<CheckInReservationCommandHandler>>(),
-                        Resources, Scope)
-                    .Handle(new CheckInReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
+                    Reservations,
+                    Idempotency,
+                    History,
+                    Ledger,
+                    Buckets,
+                    IdEncryption,
+                    UnitOfWork,
+                    Localizer,
+                    CurrentUser,
+                    Substitute.For<ILogger<CheckInReservationCommandHandler>>(),
+                    Resources,
+                    Scope
+                ).Handle(new CheckInReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
                 Operation.Complete => new CompleteReservationCommandHandler(
-                        Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                        Localizer, CurrentUser, Substitute.For<ILogger<CompleteReservationCommandHandler>>(),
-                        Resources, Scope)
-                    .Handle(new CompleteReservationCommand(EncryptedReservationId, IdempotencyKey), ct),
+                    Reservations,
+                    Idempotency,
+                    History,
+                    Ledger,
+                    Buckets,
+                    IdEncryption,
+                    UnitOfWork,
+                    Localizer,
+                    CurrentUser,
+                    Substitute.For<ILogger<CompleteReservationCommandHandler>>(),
+                    Resources,
+                    Scope
+                ).Handle(
+                    new CompleteReservationCommand(EncryptedReservationId, IdempotencyKey),
+                    ct
+                ),
                 Operation.NoShow => new MarkReservationNoShowCommandHandler(
-                        Reservations, Idempotency, History, Ledger, Buckets, IdEncryption, UnitOfWork,
-                        Localizer, CurrentUser, Substitute.For<ILogger<MarkReservationNoShowCommandHandler>>(),
-                        Resources, Scope)
-                    .Handle(new MarkReservationNoShowCommand(EncryptedReservationId, IdempotencyKey, reason), ct),
+                    Reservations,
+                    Idempotency,
+                    History,
+                    Ledger,
+                    Buckets,
+                    IdEncryption,
+                    UnitOfWork,
+                    Localizer,
+                    CurrentUser,
+                    Substitute.For<ILogger<MarkReservationNoShowCommandHandler>>(),
+                    Resources,
+                    Scope
+                ).Handle(
+                    new MarkReservationNoShowCommand(
+                        EncryptedReservationId,
+                        IdempotencyKey,
+                        reason
+                    ),
+                    ct
+                ),
                 _ => throw new ArgumentOutOfRangeException(nameof(operation)),
             };
 
@@ -521,28 +746,45 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
             string transitionCode,
             ReservationStatus from,
             ReservationStatus to,
-            string? expectedReason)
+            string? expectedReason
+        )
         {
-            await Buckets.Received(2).TryApplyDeltaAsync(
-                TenantId, ResourceId, Arg.Any<DateTime>(), 0, 7, Arg.Any<CancellationToken>());
-            await Ledger.Received(2).AddAsync(
-                Arg.Is<CapacityLedgerEntry>(entry =>
-                    entry.TenantId == TenantId &&
-                    entry.ResourceId == ResourceId &&
-                    entry.ReservationId == ReservationId &&
-                    entry.DeltaQuantity == -Quantity &&
-                    entry.Reason == releaseReason),
-                Arg.Any<CancellationToken>());
-            await History.Received(1).AddAsync(
-                Arg.Is<BookingStatusHistory>(history =>
-                    history.TenantId == TenantId &&
-                    history.ReservationId == ReservationId &&
-                    history.FromStatus == from &&
-                    history.ToStatus == to &&
-                    history.TransitionCode == transitionCode &&
-                    history.Reason == expectedReason &&
-                    history.ActorId == ActorId),
-                Arg.Any<CancellationToken>());
+            await Buckets
+                .Received(2)
+                .TryApplyDeltaAsync(
+                    TenantId,
+                    ResourceId,
+                    Arg.Any<DateTime>(),
+                    0,
+                    7,
+                    Arg.Any<CancellationToken>()
+                );
+            await Ledger
+                .Received(2)
+                .AddAsync(
+                    Arg.Is<CapacityLedgerEntry>(entry =>
+                        entry.TenantId == TenantId
+                        && entry.ResourceId == ResourceId
+                        && entry.ReservationId == ReservationId
+                        && entry.DeltaQuantity == -Quantity
+                        && entry.Reason == releaseReason
+                    ),
+                    Arg.Any<CancellationToken>()
+                );
+            await History
+                .Received(1)
+                .AddAsync(
+                    Arg.Is<BookingStatusHistory>(history =>
+                        history.TenantId == TenantId
+                        && history.ReservationId == ReservationId
+                        && history.FromStatus == from
+                        && history.ToStatus == to
+                        && history.TransitionCode == transitionCode
+                        && history.Reason == expectedReason
+                        && history.ActorId == ActorId
+                    ),
+                    Arg.Any<CancellationToken>()
+                );
             await UnitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
         }
 
@@ -562,15 +804,41 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
                 PayerPartyId = Guid.NewGuid(),
             };
 
-            foreach (var step in status switch
-            {
-                ReservationStatus.Draft => Array.Empty<ReservationStatus>(),
-                ReservationStatus.Confirmed => [ReservationStatus.Held, ReservationStatus.Confirmed],
-                ReservationStatus.CheckedIn => [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.CheckedIn],
-                ReservationStatus.Completed => [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.CheckedIn, ReservationStatus.Completed],
-                ReservationStatus.NoShow => [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.NoShow],
-                _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Test path not configured."),
-            })
+            foreach (
+                var step in status switch
+                {
+                    ReservationStatus.Draft => Array.Empty<ReservationStatus>(),
+                    ReservationStatus.Confirmed =>
+                    [
+                        ReservationStatus.Held,
+                        ReservationStatus.Confirmed,
+                    ],
+                    ReservationStatus.CheckedIn =>
+                    [
+                        ReservationStatus.Held,
+                        ReservationStatus.Confirmed,
+                        ReservationStatus.CheckedIn,
+                    ],
+                    ReservationStatus.Completed =>
+                    [
+                        ReservationStatus.Held,
+                        ReservationStatus.Confirmed,
+                        ReservationStatus.CheckedIn,
+                        ReservationStatus.Completed,
+                    ],
+                    ReservationStatus.NoShow =>
+                    [
+                        ReservationStatus.Held,
+                        ReservationStatus.Confirmed,
+                        ReservationStatus.NoShow,
+                    ],
+                    _ => throw new ArgumentOutOfRangeException(
+                        nameof(status),
+                        status,
+                        "Test path not configured."
+                    ),
+                }
+            )
             {
                 reservation.TransitionTo(step);
             }

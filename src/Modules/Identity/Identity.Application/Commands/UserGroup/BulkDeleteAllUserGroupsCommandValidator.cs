@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Validator for BulkDeleteAllUserGroupsCommand.
 /// </summary>
-public sealed class BulkDeleteAllUserGroupsCommandValidator : AbstractValidator<BulkDeleteAllUserGroupsCommand>
+public sealed class BulkDeleteAllUserGroupsCommandValidator
+    : AbstractValidator<BulkDeleteAllUserGroupsCommand>
 {
     public BulkDeleteAllUserGroupsCommandValidator()
     {

@@ -7,6 +7,7 @@ using Identity.Application.Queries.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
+
 namespace Identity.Application.Tests.Queries.Tenant;
 
 using Tenant = Identity.Domain.Entities.Tenant;
@@ -19,12 +20,34 @@ public sealed class ScopedTenantDetailQueryHandlerTests
     [Fact]
     public async Task GetTenantById_UsesTenantDetailsPermissionScopeForAccessibleChild()
     {
-        var tenant = new Tenant { Id = ChildTenantId, Name = "Child", Code = "CHILD" };
+        var tenant = new Tenant
+        {
+            Id = ChildTenantId,
+            Name = "Child",
+            Code = "CHILD",
+        };
         var tenantResponse = new TenantResponse(
-            "encrypted-child", "Child", "CHILD", null, null, 1, null, null,
-            true, false, null, null, DateTime.UtcNow, 0, 0, null, null);
+            "encrypted-child",
+            "Child",
+            "CHILD",
+            null,
+            null,
+            1,
+            null,
+            null,
+            true,
+            false,
+            null,
+            null,
+            DateTime.UtcNow,
+            0,
+            0,
+            null,
+            null
+        );
         var tenants = Substitute.For<ITenantRepository>();
-        tenants.GetByIdAsync(ChildTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+        tenants
+            .GetByIdAsync(ChildTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("encrypted-child").Returns(ChildTenantId);
@@ -35,9 +58,11 @@ public sealed class ScopedTenantDetailQueryHandlerTests
         currentUser.CanAccessTenant(ChildTenantId).Returns(true);
         currentUser.TenantId.Returns(HomeTenantId);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("tenants.view_details", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.view_details", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([HomeTenantId, ChildTenantId]));
-        dataScope.GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([HomeTenantId]));
 
         var handler = new GetTenantByIdQueryHandler(
@@ -47,27 +72,55 @@ public sealed class ScopedTenantDetailQueryHandlerTests
             dataScope,
             currentUser,
             Substitute.For<ILocalizer>(),
-            new NoOpSubscriptionPricingSummary());
+            new NoOpSubscriptionPricingSummary()
+        );
 
-        var result = await handler.Handle(new GetTenantByIdQuery("encrypted-child"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetTenantByIdQuery("encrypted-child"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(tenantResponse);
-        await dataScope.Received(1).GetAccessibleTenantIdsAsync(
-            "tenants.view_details", Arg.Any<CancellationToken>());
-        await dataScope.DidNotReceive().GetAccessibleTenantIdsAsync(
-            "tenants.view", Arg.Any<CancellationToken>());
+        await dataScope
+            .Received(1)
+            .GetAccessibleTenantIdsAsync("tenants.view_details", Arg.Any<CancellationToken>());
+        await dataScope
+            .DidNotReceive()
+            .GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task GetTenantById_AllowsOwnTenantWithSelfPermissionAndOwnScope()
     {
-        var tenant = new Tenant { Id = HomeTenantId, Name = "Home", Code = "HOME" };
+        var tenant = new Tenant
+        {
+            Id = HomeTenantId,
+            Name = "Home",
+            Code = "HOME",
+        };
         var tenantResponse = new TenantResponse(
-            "encrypted-home", "Home", "HOME", null, null, 0, null, null,
-            true, false, null, null, DateTime.UtcNow, 0, 0, null, null);
+            "encrypted-home",
+            "Home",
+            "HOME",
+            null,
+            null,
+            0,
+            null,
+            null,
+            true,
+            false,
+            null,
+            null,
+            DateTime.UtcNow,
+            0,
+            0,
+            null,
+            null
+        );
         var tenants = Substitute.For<ITenantRepository>();
-        tenants.GetByIdAsync(HomeTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+        tenants
+            .GetByIdAsync(HomeTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("encrypted-home").Returns(HomeTenantId);
@@ -77,7 +130,8 @@ public sealed class ScopedTenantDetailQueryHandlerTests
         currentUser.HasPermission("tenants.view_self").Returns(true);
         currentUser.TenantId.Returns(HomeTenantId);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("tenants.view_self", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.view_self", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([HomeTenantId]));
 
         var handler = new GetTenantByIdQueryHandler(
@@ -87,21 +141,34 @@ public sealed class ScopedTenantDetailQueryHandlerTests
             dataScope,
             currentUser,
             Substitute.For<ILocalizer>(),
-            new NoOpSubscriptionPricingSummary());
+            new NoOpSubscriptionPricingSummary()
+        );
 
-        var result = await handler.Handle(new GetTenantByIdQuery("encrypted-home"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetTenantByIdQuery("encrypted-home"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await dataScope.Received(1).GetAccessibleTenantIdsAsync(
-            "tenants.view_self", Arg.Any<CancellationToken>());
+        await dataScope
+            .Received(1)
+            .GetAccessibleTenantIdsAsync("tenants.view_self", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task GetTenantStats_UsesTenantDetailsPermissionScopeForAccessibleChild()
     {
         var tenants = Substitute.For<ITenantRepository>();
-        tenants.GetByIdAsync(ChildTenantId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = ChildTenantId, Name = "Child", Code = "CHILD" });
+        tenants
+            .GetByIdAsync(ChildTenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = ChildTenantId,
+                    Name = "Child",
+                    Code = "CHILD",
+                }
+            );
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("encrypted-child").Returns(ChildTenantId);
         var admins = Substitute.For<IAdminRepository>();
@@ -111,9 +178,11 @@ public sealed class ScopedTenantDetailQueryHandlerTests
         currentUser.CanAccessTenant(ChildTenantId).Returns(true);
         currentUser.TenantId.Returns(HomeTenantId);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("tenants.view_details", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.view_details", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([HomeTenantId, ChildTenantId]));
-        dataScope.GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([HomeTenantId]));
 
         var handler = new GetTenantStatsQueryHandler(
@@ -124,30 +193,45 @@ public sealed class ScopedTenantDetailQueryHandlerTests
             dataScope,
             currentUser,
             Substitute.For<ILocalizer>(),
-            new NoOpSubscriptionPricingSummary());
+            new NoOpSubscriptionPricingSummary()
+        );
 
-        var result = await handler.Handle(new GetTenantStatsQuery("encrypted-child"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetTenantStatsQuery("encrypted-child"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await dataScope.Received(1).GetAccessibleTenantIdsAsync(
-            "tenants.view_details", Arg.Any<CancellationToken>());
-        await dataScope.DidNotReceive().GetAccessibleTenantIdsAsync(
-            "tenants.view", Arg.Any<CancellationToken>());
+        await dataScope
+            .Received(1)
+            .GetAccessibleTenantIdsAsync("tenants.view_details", Arg.Any<CancellationToken>());
+        await dataScope
+            .DidNotReceive()
+            .GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task GetTenantStats_AllowsOwnTenantWithDashboardPermissionAndOwnScope()
     {
         var tenants = Substitute.For<ITenantRepository>();
-        tenants.GetByIdAsync(HomeTenantId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = HomeTenantId, Name = "Home", Code = "HOME" });
+        tenants
+            .GetByIdAsync(HomeTenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = HomeTenantId,
+                    Name = "Home",
+                    Code = "HOME",
+                }
+            );
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("encrypted-home").Returns(HomeTenantId);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("dashboard.view").Returns(true);
         currentUser.TenantId.Returns(HomeTenantId);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("dashboard.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("dashboard.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([HomeTenantId]));
 
         var handler = new GetTenantStatsQueryHandler(
@@ -158,13 +242,18 @@ public sealed class ScopedTenantDetailQueryHandlerTests
             dataScope,
             currentUser,
             Substitute.For<ILocalizer>(),
-            new NoOpSubscriptionPricingSummary());
+            new NoOpSubscriptionPricingSummary()
+        );
 
-        var result = await handler.Handle(new GetTenantStatsQuery("encrypted-home"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetTenantStatsQuery("encrypted-home"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await dataScope.Received(1).GetAccessibleTenantIdsAsync(
-            "dashboard.view", Arg.Any<CancellationToken>());
+        await dataScope
+            .Received(1)
+            .GetAccessibleTenantIdsAsync("dashboard.view", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -172,12 +261,21 @@ public sealed class ScopedTenantDetailQueryHandlerTests
     {
         var currentUser = Substitute.For<ICurrentUser>();
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("tenants.view_details", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.view_details", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
         var tenants = Substitute.For<ITenantRepository>();
-        tenants.GetByIdAsync(ChildTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = ChildTenantId, Name = "Child", Code = "CHILD" });
+        tenants
+            .GetByIdAsync(ChildTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = ChildTenantId,
+                    Name = "Child",
+                    Code = "CHILD",
+                }
+            );
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("encrypted-child").Returns(ChildTenantId);
 
@@ -188,12 +286,17 @@ public sealed class ScopedTenantDetailQueryHandlerTests
             dataScope,
             currentUser,
             Substitute.For<ILocalizer>(),
-            new NoOpSubscriptionPricingSummary());
+            new NoOpSubscriptionPricingSummary()
+        );
 
-        var result = await handler.Handle(new GetTenantByIdQuery("encrypted-child"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetTenantByIdQuery("encrypted-child"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await tenants.DidNotReceive().GetByIdAsync(
-            ChildTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>());
+        await tenants
+            .DidNotReceive()
+            .GetByIdAsync(ChildTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>());
     }
 }

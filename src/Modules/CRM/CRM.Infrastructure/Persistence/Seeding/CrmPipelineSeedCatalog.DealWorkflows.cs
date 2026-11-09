@@ -18,8 +18,9 @@ public static partial class CrmPipelineSeedCatalog
         return list;
     }
 
-    private static IReadOnlyList<CrmPipeline> BuildDealWorkflowCatalog(Guid? tenantId) => new List<CrmPipeline>
-    {
+    private static IReadOnlyList<CrmPipeline> BuildDealWorkflowCatalog(Guid? tenantId) =>
+        new List<CrmPipeline>
+        {
             CreateSeed(
                 tenantId,
                 "deal.fast_track",
@@ -68,7 +69,9 @@ public static partial class CrmPipelineSeedCatalog
                     ),
                 }
             ),
-            CreateSeed(tenantId, "deal.sports_sponsorship",
+            CreateSeed(
+                tenantId,
+                "deal.sports_sponsorship",
                 "deal",
                 false,
                 "Sports Brand Sponsorship & Naming Rights",
@@ -148,7 +151,9 @@ public static partial class CrmPipelineSeedCatalog
                     ),
                 }
             ),
-            CreateSeed(tenantId, "deal.academy_enrollment",
+            CreateSeed(
+                tenantId,
+                "deal.academy_enrollment",
                 "deal",
                 false,
                 "Academy Seasonal Enrollment & Athlete Intake",
@@ -228,7 +233,9 @@ public static partial class CrmPipelineSeedCatalog
                     ),
                 }
             ),
-            CreateSeed(tenantId, "deal.venue_block_booking",
+            CreateSeed(
+                tenantId,
+                "deal.venue_block_booking",
                 "deal",
                 false,
                 "Corporate Venue & Stadium Block Booking",
@@ -291,5 +298,5 @@ public static partial class CrmPipelineSeedCatalog
                     ),
                 }
             ),
-    };
+        };
 }

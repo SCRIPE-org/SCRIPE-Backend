@@ -27,10 +27,8 @@ namespace API.UnitTests.Idempotency;
 /// </summary>
 public class UnifiedIdempotencyPipelineTests
 {
-    private sealed record SampleMutatingCommand(
-        string Name,
-        decimal Amount
-    ) : ICommand<Result<Guid>>;
+    private sealed record SampleMutatingCommand(string Name, decimal Amount)
+        : ICommand<Result<Guid>>;
 
     private sealed class SampleHydratedCommand : ICommand<Result<Guid>>, IIdempotentCommand
     {
@@ -56,7 +54,8 @@ public class UnifiedIdempotencyPipelineTests
             string key,
             T value,
             TimeSpan? expiration = null,
-            CancellationToken ct = default)
+            CancellationToken ct = default
+        )
             where T : class
         {
             _store[key] = value;
@@ -67,7 +66,8 @@ public class UnifiedIdempotencyPipelineTests
             string key,
             T value,
             TimeSpan? expiration = null,
-            CancellationToken ct = default)
+            CancellationToken ct = default
+        )
             where T : class
         {
             if (_store.ContainsKey(key))
@@ -77,7 +77,12 @@ public class UnifiedIdempotencyPipelineTests
             return Task.FromResult(true);
         }
 
-        public Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default)
+        public Task<long> SetMaxAsync(
+            string key,
+            long value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
         {
             _store[key] = value;
             return Task.FromResult(value);
@@ -98,20 +103,23 @@ public class UnifiedIdempotencyPipelineTests
 
         public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default)
         {
-            var keys = _store.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+            var keys = _store
+                .Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal))
+                .ToList();
             foreach (var key in keys)
                 _store.Remove(key);
             return Task.CompletedTask;
         }
 
-        public Task<bool> ExistsAsync(string key, CancellationToken ct = default)
-            => Task.FromResult(_store.ContainsKey(key));
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(_store.ContainsKey(key));
 
         public async Task<T> GetOrCreateAsync<T>(
             string key,
             Func<Task<T>> factory,
             TimeSpan? expiration = null,
-            CancellationToken ct = default)
+            CancellationToken ct = default
+        )
             where T : class
         {
             var existing = await GetAsync<T>(key, ct);
@@ -138,21 +146,29 @@ public class UnifiedIdempotencyPipelineTests
         public Guid? ContextTenantId => null;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => [];
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields => new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes => new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields =>
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes =>
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "UnitTest";
+
         public bool HasPermission(string permission) => true;
+
         public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
+
         public bool CanAccessTenant(Guid? targetTenantId) => true;
+
         public bool HasRole(string role) => true;
+
         public string? GetClaim(string claimType) => null;
     }
 
     private static IServiceProvider CreateBehaviorServiceProvider(
         IIdempotencyContext idempotencyContext,
         ICacheService cacheService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         var services = new ServiceCollection();
         services.AddSingleton(idempotencyContext);
@@ -183,7 +199,11 @@ public class UnifiedIdempotencyPipelineTests
         await middleware.InvokeAsync(context, idempotencyContext);
 
         context.Items[IdempotencyConstants.HttpContextReplayedItem].Should().Be(true);
-        context.Response.Headers[IdempotencyConstants.ReplayedHeaderName].ToString().Should().Be("true");
+        context
+            .Response.Headers[IdempotencyConstants.ReplayedHeaderName]
+            .ToString()
+            .Should()
+            .Be("true");
     }
 
     [Fact]
@@ -195,19 +215,29 @@ public class UnifiedIdempotencyPipelineTests
 
         var httpContext = new DefaultHttpContext();
         var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
-        var createdResult = new CreatedAtActionResult("GetById", "Leads", new { id = "enc_1" }, new { id = "enc_1" });
+        var createdResult = new CreatedAtActionResult(
+            "GetById",
+            "Leads",
+            new { id = "enc_1" },
+            new { id = "enc_1" }
+        );
         var resultExecutingContext = new ResultExecutingContext(
             actionContext,
             new List<IFilterMetadata>(),
             createdResult,
-            controller: new object());
+            controller: new object()
+        );
 
         var filter = new IdempotencyResultFilter(idempotencyContext);
         filter.OnResultExecuting(resultExecutingContext);
 
         var normalized = resultExecutingContext.Result.Should().BeOfType<OkObjectResult>().Subject;
         normalized.StatusCode.Should().Be(StatusCodes.Status200OK);
-        httpContext.Response.Headers[IdempotencyConstants.ReplayedHeaderName].ToString().Should().Be("true");
+        httpContext
+            .Response.Headers[IdempotencyConstants.ReplayedHeaderName]
+            .ToString()
+            .Should()
+            .Be("true");
     }
 
     [Fact]
@@ -220,13 +250,19 @@ public class UnifiedIdempotencyPipelineTests
 
         var behavior = new IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>(
             CreateBehaviorServiceProvider(idempotencyContext, cache, currentUser),
-            NullLogger<IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>>.Instance);
+            NullLogger<IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>>.Instance
+        );
 
         var createdEntityId = Guid.NewGuid();
         var handlerExecutionCount = 0;
 
         // 1. First execution with ambient Idempotency-Key (command.IdempotencyKey is null before behavior runs)
-        var firstCommand = new SampleHydratedCommand { Name = "Al-Ahly Pitch Booking", Amount = 1500m, IdempotencyKey = null };
+        var firstCommand = new SampleHydratedCommand
+        {
+            Name = "Al-Ahly Pitch Booking",
+            Amount = 1500m,
+            IdempotencyKey = null,
+        };
         var firstResult = await behavior.Handle(
             firstCommand,
             () =>
@@ -234,7 +270,8 @@ public class UnifiedIdempotencyPipelineTests
                 handlerExecutionCount++;
                 return Task.FromResult(Result.Success(createdEntityId));
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         firstCommand.IdempotencyKey.Should().Be("idem-behavior-key-001");
         firstResult.IsSuccess.Should().BeTrue();
@@ -248,9 +285,15 @@ public class UnifiedIdempotencyPipelineTests
         secondIdempotencyContext.SetIdempotencyKey("idem-behavior-key-001");
         var secondBehavior = new IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>(
             CreateBehaviorServiceProvider(secondIdempotencyContext, cache, currentUser),
-            NullLogger<IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>>.Instance);
+            NullLogger<IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>>.Instance
+        );
 
-        var replayCommand = new SampleHydratedCommand { Name = "Al-Ahly Pitch Booking", Amount = 1500m, IdempotencyKey = null };
+        var replayCommand = new SampleHydratedCommand
+        {
+            Name = "Al-Ahly Pitch Booking",
+            Amount = 1500m,
+            IdempotencyKey = null,
+        };
         var replayResult = await secondBehavior.Handle(
             replayCommand,
             () =>
@@ -258,7 +301,8 @@ public class UnifiedIdempotencyPipelineTests
                 handlerExecutionCount++;
                 return Task.FromResult(Result.Success(Guid.NewGuid()));
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         replayResult.IsSuccess.Should().BeTrue();
         replayResult.Value.Should().Be(createdEntityId);
@@ -271,9 +315,15 @@ public class UnifiedIdempotencyPipelineTests
         thirdIdempotencyContext.SetIdempotencyKey("idem-behavior-key-001");
         var thirdBehavior = new IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>(
             CreateBehaviorServiceProvider(thirdIdempotencyContext, cache, currentUser),
-            NullLogger<IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>>.Instance);
+            NullLogger<IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>>.Instance
+        );
 
-        var mutatedCommand = new SampleHydratedCommand { Name = "Al-Ahly Pitch Booking", Amount = 9999m, IdempotencyKey = null };
+        var mutatedCommand = new SampleHydratedCommand
+        {
+            Name = "Al-Ahly Pitch Booking",
+            Amount = 9999m,
+            IdempotencyKey = null,
+        };
         var conflictResult = await thirdBehavior.Handle(
             mutatedCommand,
             () =>
@@ -281,7 +331,8 @@ public class UnifiedIdempotencyPipelineTests
                 handlerExecutionCount++;
                 return Task.FromResult(Result.Success(Guid.NewGuid()));
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         conflictResult.IsFailure.Should().BeTrue();
         conflictResult.Error.Type.Should().Be(ErrorType.Conflict);
@@ -289,11 +340,14 @@ public class UnifiedIdempotencyPipelineTests
         handlerExecutionCount.Should().Be(1);
     }
 
-    private sealed class SampleValidatedCommandValidator : FluentValidation.AbstractValidator<SampleHydratedCommand>
+    private sealed class SampleValidatedCommandValidator
+        : FluentValidation.AbstractValidator<SampleHydratedCommand>
     {
         public SampleValidatedCommandValidator()
         {
-            RuleFor(x => x.IdempotencyKey).NotEmpty().MaximumLength(IdempotencyConstants.MaxKeyLength);
+            RuleFor(x => x.IdempotencyKey)
+                .NotEmpty()
+                .MaximumLength(IdempotencyConstants.MaxKeyLength);
             RuleFor(x => x.Name).NotEmpty();
         }
     }
@@ -309,17 +363,26 @@ public class UnifiedIdempotencyPipelineTests
         var sp = CreateBehaviorServiceProvider(idempotencyContext, cache, currentUser);
         var validators = new FluentValidation.IValidator<SampleHydratedCommand>[]
         {
-            new SampleValidatedCommandValidator()
+            new SampleValidatedCommandValidator(),
         };
 
-        var validationBehavior = new ValidationBehavior<SampleHydratedCommand, Result<Guid>>(validators, sp);
-        var command = new SampleHydratedCommand { Name = "Clean Controller Action", Amount = 250m, IdempotencyKey = null };
+        var validationBehavior = new ValidationBehavior<SampleHydratedCommand, Result<Guid>>(
+            validators,
+            sp
+        );
+        var command = new SampleHydratedCommand
+        {
+            Name = "Clean Controller Action",
+            Amount = 250m,
+            IdempotencyKey = null,
+        };
 
         var expectedId = Guid.NewGuid();
         var result = await validationBehavior.Handle(
             command,
             () => Task.FromResult(Result.Success(expectedId)),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(expectedId);
@@ -337,7 +400,8 @@ public class UnifiedIdempotencyPipelineTests
         var sp = CreateBehaviorServiceProvider(idempotencyContext, cache, currentUser);
         var behavior = new IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>(
             sp,
-            NullLogger<IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>>.Instance);
+            NullLogger<IdempotencyBehavior<SampleHydratedCommand, Result<Guid>>>.Instance
+        );
 
         var tcs = new TaskCompletionSource<Result<Guid>>();
         var cmd1 = new SampleHydratedCommand { Name = "Concurrent Op", Amount = 500m };
@@ -350,7 +414,8 @@ public class UnifiedIdempotencyPipelineTests
         var concurrentResult = await behavior.Handle(
             cmd2,
             () => Task.FromResult(Result.Success(Guid.NewGuid())),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         concurrentResult.IsFailure.Should().BeTrue();
         concurrentResult.Error.Type.Should().Be(ErrorType.Conflict);
@@ -368,7 +433,8 @@ public class UnifiedIdempotencyPipelineTests
         string Name,
         decimal Amount,
         string? IdempotencyKey,
-        string? ExpectedRowVersion);
+        string? ExpectedRowVersion
+    );
 
     [Fact]
     public void IdempotencyFingerprint_ComputeFromJson_ExcludesIdempotencyKeyAndExpectedRowVersion()
@@ -395,10 +461,13 @@ public class UnifiedIdempotencyPipelineTests
         {
             Name = "Precedence Test",
             Amount = 100m,
-            IdempotencyKey = "  body-fallback-key  "
+            IdempotencyKey = "  body-fallback-key  ",
         };
 
-        var resolved = IdempotencyKeyHydrator<SampleHydratedCommand>.SynchronizeAndResolveKey(cmdWithBodyKey, ctxWithHeader);
+        var resolved = IdempotencyKeyHydrator<SampleHydratedCommand>.SynchronizeAndResolveKey(
+            cmdWithBodyKey,
+            ctxWithHeader
+        );
         resolved.Should().Be("canonical-header-key");
         cmdWithBodyKey.IdempotencyKey.Should().Be("canonical-header-key");
 
@@ -408,10 +477,13 @@ public class UnifiedIdempotencyPipelineTests
         {
             Name = "Trim Test",
             Amount = 100m,
-            IdempotencyKey = "  padded-body-key  "
+            IdempotencyKey = "  padded-body-key  ",
         };
 
-        var trimmed = IdempotencyKeyHydrator<SampleHydratedCommand>.SynchronizeAndResolveKey(cmdWithPaddedKey, emptyCtx);
+        var trimmed = IdempotencyKeyHydrator<SampleHydratedCommand>.SynchronizeAndResolveKey(
+            cmdWithPaddedKey,
+            emptyCtx
+        );
         trimmed.Should().Be("padded-body-key");
         cmdWithPaddedKey.IdempotencyKey.Should().Be("padded-body-key");
         emptyCtx.IdempotencyKey.Should().Be("padded-body-key");
@@ -429,22 +501,36 @@ public class UnifiedIdempotencyPipelineTests
 
         foreach (var controller in controllerTypes)
         {
-            foreach (var method in controller.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly))
+            foreach (
+                var method in controller.GetMethods(
+                    System.Reflection.BindingFlags.Public
+                        | System.Reflection.BindingFlags.Instance
+                        | System.Reflection.BindingFlags.DeclaredOnly
+                )
+            )
             {
                 foreach (var param in method.GetParameters())
                 {
-                    var fromHeader = (FromHeaderAttribute?)Attribute.GetCustomAttribute(param, typeof(FromHeaderAttribute));
+                    var fromHeader = (FromHeaderAttribute?)
+                        Attribute.GetCustomAttribute(param, typeof(FromHeaderAttribute));
                     var headerName = fromHeader?.Name ?? param.Name ?? string.Empty;
-                    if (fromHeader is not null && headerName.Contains("idempotency", StringComparison.OrdinalIgnoreCase))
+                    if (
+                        fromHeader is not null
+                        && headerName.Contains("idempotency", StringComparison.OrdinalIgnoreCase)
+                    )
                     {
-                        offendingParameters.Add($"{controller.FullName}.{method.Name}({param.Name})");
+                        offendingParameters.Add(
+                            $"{controller.FullName}.{method.Name}({param.Name})"
+                        );
                     }
                 }
             }
         }
 
-        offendingParameters.Should().BeEmpty("all idempotency headers must be extracted centrally by IdempotencyMiddleware rather than controller [FromHeader] parameters");
+        offendingParameters
+            .Should()
+            .BeEmpty(
+                "all idempotency headers must be extracted centrally by IdempotencyMiddleware rather than controller [FromHeader] parameters"
+            );
     }
 }
-
-

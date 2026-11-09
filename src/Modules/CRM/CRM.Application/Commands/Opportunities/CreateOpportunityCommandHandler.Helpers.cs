@@ -1,8 +1,8 @@
-using CRM.Application.Mapping;
 using System.Text.Json;
 using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -17,44 +17,93 @@ public sealed partial class CreateOpportunityCommandHandler
         CreateOpportunityCommand request,
         CrmPipeline pipeline,
         int targetSortOrder,
-        Guid? partyId)
+        Guid? partyId
+    )
     {
-        var priorStages = pipeline.Stages
-            .Where(s => s.SortOrder < targetSortOrder && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson))
+        var priorStages = pipeline
+            .Stages.Where(s =>
+                s.SortOrder < targetSortOrder
+                && !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson)
+            )
             .OrderBy(s => s.SortOrder);
 
         foreach (var priorStage in priorStages)
         {
             try
             {
-                var exitFields = JsonSerializer.Deserialize<List<string>>(priorStage.RequiredExitFieldsJson!);
+                var exitFields = JsonSerializer.Deserialize<List<string>>(
+                    priorStage.RequiredExitFieldsJson!
+                );
                 if (exitFields is { Count: > 0 })
                 {
                     foreach (var field in exitFields)
                     {
-                        if (string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase) && !partyId.HasValue)
+                        if (
+                            string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
+                            && !partyId.HasValue
+                        )
                         {
-                            return Error.Validation("CRM_OPPORTUNITY_PARTY_REQUIRED", $"A verified Account or Contact must be linked before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                                $"A verified Account or Contact must be linked before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
 
-                        if (string.Equals(field, "estimatedAmount", StringComparison.OrdinalIgnoreCase) && request.EstimatedAmount <= 0m)
+                        if (
+                            string.Equals(
+                                field,
+                                "estimatedAmount",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            && request.EstimatedAmount <= 0m
+                        )
                         {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Estimated Deal Amount is required before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                $"Estimated Deal Amount is required before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
 
-                        if (string.Equals(field, "targetCloseDate", StringComparison.OrdinalIgnoreCase) && !request.TargetCloseDate.HasValue)
+                        if (
+                            string.Equals(
+                                field,
+                                "targetCloseDate",
+                                StringComparison.OrdinalIgnoreCase
+                            ) && !request.TargetCloseDate.HasValue
+                        )
                         {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Target Close Date is required before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                $"Target Close Date is required before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
 
-                        if (string.Equals(field, "primaryContactRole", StringComparison.OrdinalIgnoreCase))
+                        if (
+                            string.Equals(
+                                field,
+                                "primaryContactRole",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Primary Contact Role is required before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                $"Primary Contact Role is required before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
 
-                        if (string.Equals(field, "solutionFitConfirmed", StringComparison.OrdinalIgnoreCase))
+                        if (
+                            string.Equals(
+                                field,
+                                "solutionFitConfirmed",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
-                            return Error.Validation("CRM_STAGE_EXIT_FIELD_REQUIRED", $"Solution Fit Confirmed is required before exiting stage '{priorStage.LabelEn}'.");
+                            return Error.Validation(
+                                "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                $"Solution Fit Confirmed is required before exiting stage '{priorStage.LabelEn}'."
+                            );
                         }
                     }
                 }
@@ -68,7 +117,12 @@ public sealed partial class CreateOpportunityCommandHandler
         return Result.Success();
     }
 
-    private async Task EnsureOpportunityPartyCorrelationAsync(Guid tenantId, Guid opportunityId, Guid? partyId, CancellationToken ct)
+    private async Task EnsureOpportunityPartyCorrelationAsync(
+        Guid tenantId,
+        Guid opportunityId,
+        Guid? partyId,
+        CancellationToken ct
+    )
     {
         if (!partyId.HasValue)
         {
@@ -80,20 +134,24 @@ public sealed partial class CreateOpportunityCommandHandler
             opportunityId,
             partyId.Value,
             "OpportunityPartyLink",
-            ct);
+            ct
+        );
 
         if (!hasOppCorrelation)
         {
-            await _correlationRepository.AddAsync(new CrmPartyOperationCorrelation
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                CrmEntityType = "crm.opportunity",
-                CrmEntityId = opportunityId,
-                PartyId = partyId.Value,
-                CorrelationKind = "OpportunityPartyLink",
-                CorrelatedAtUtc = DateTime.UtcNow
-            }, ct);
+            await _correlationRepository.AddAsync(
+                new CrmPartyOperationCorrelation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    CrmEntityType = "crm.opportunity",
+                    CrmEntityId = opportunityId,
+                    PartyId = partyId.Value,
+                    CorrelationKind = "OpportunityPartyLink",
+                    CorrelatedAtUtc = DateTime.UtcNow,
+                },
+                ct
+            );
         }
     }
 
@@ -102,7 +160,8 @@ public sealed partial class CreateOpportunityCommandHandler
         string payloadHash,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
         {
@@ -114,8 +173,15 @@ public sealed partial class CreateOpportunityCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
-        var cachedOpportunity = await _opportunityRepository.GetByIdAsync(existingReceipt.TargetEntityId.Value, ct);
-        if (cachedOpportunity == null || cachedOpportunity.IsDeleted || cachedOpportunity.TenantId != tenantId)
+        var cachedOpportunity = await _opportunityRepository.GetByIdAsync(
+            existingReceipt.TargetEntityId.Value,
+            ct
+        );
+        if (
+            cachedOpportunity == null
+            || cachedOpportunity.IsDeleted
+            || cachedOpportunity.TenantId != tenantId
+        )
         {
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
@@ -127,7 +193,8 @@ public sealed partial class CreateOpportunityCommandHandler
             Array.Empty<Guid>(),
             DateTime.UtcNow,
             CrmGrantEntityType.Opportunity,
-            ct);
+            ct
+        );
 
         if (!canViewCached)
         {
@@ -135,8 +202,16 @@ public sealed partial class CreateOpportunityCommandHandler
         }
 
         await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        return CrmOpportunityDtoMapper.MapToDto(cachedOpportunity, replayRestricted, _idEncryption, isReplay: true);
+        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        return CrmOpportunityDtoMapper.MapToDto(
+            cachedOpportunity,
+            replayRestricted,
+            _idEncryption,
+            isReplay: true
+        );
     }
 
     private static string ComputePayloadHash(CreateOpportunityCommand request)
@@ -155,7 +230,7 @@ public sealed partial class CreateOpportunityCommandHandler
             request.OwnerUserId,
             request.OwnerTeamId,
             DirectCreateSource = request.DirectCreateSource?.Trim(),
-            DirectCreateRationale = request.DirectCreateRationale?.Trim()
+            DirectCreateRationale = request.DirectCreateRationale?.Trim(),
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);

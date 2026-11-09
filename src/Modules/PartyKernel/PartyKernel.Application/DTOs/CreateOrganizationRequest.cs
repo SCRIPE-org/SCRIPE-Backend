@@ -17,4 +17,3 @@ public sealed class CreateOrganizationRequest
     [MaxLength(100)]
     public string? TaxId { get; set; }
 }
-

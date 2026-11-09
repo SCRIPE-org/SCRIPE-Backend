@@ -1,11 +1,11 @@
-﻿using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
-using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
+using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -56,9 +56,12 @@ public sealed class RemoveFeatureOverrideCommandHandler
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         var decryptedFeatureId = _idEncryption.TryDecrypt(request.FeatureId);
 
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-
-            decryptedFeatureId is null || decryptedFeatureId == Guid.Empty)
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedFeatureId is null
+            || decryptedFeatureId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or feature ID.");
 
         var tenantId = decryptedTenantId.Value;
@@ -66,7 +69,10 @@ public sealed class RemoveFeatureOverrideCommandHandler
         var featureId = decryptedFeatureId.Value;
 
         var existing = await _overrideRepo.GetByTenantAndFeatureAsync(
-            tenantId, featureId, false, ct
+            tenantId,
+            featureId,
+            false,
+            ct
         );
         if (existing == null)
             return Error.NotFound(ErrorCodes.NotFound, "Override not found.");

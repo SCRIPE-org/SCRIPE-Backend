@@ -26,20 +26,33 @@ public sealed class PerModuleIdempotencyTests
     {
         private readonly Dictionary<string, object> _store = new(StringComparer.Ordinal);
 
-        public Task<T?> GetAsync<T>(string key, CancellationToken ct = default) where T : class
+        public Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
+            where T : class
         {
             if (_store.TryGetValue(key, out var val) && val is T typed)
                 return Task.FromResult<T?>(typed);
             return Task.FromResult<T?>(default);
         }
 
-        public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default) where T : class
+        public Task SetAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
         {
             _store[key] = value;
             return Task.CompletedTask;
         }
 
-        public Task<bool> TryAddAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default) where T : class
+        public Task<bool> TryAddAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
         {
             if (_store.ContainsKey(key))
                 return Task.FromResult(false);
@@ -47,16 +60,35 @@ public sealed class PerModuleIdempotencyTests
             return Task.FromResult(true);
         }
 
-        public Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default) => Task.FromResult(value);
-        public Task<long?> GetLongAsync(string key, CancellationToken ct = default) => Task.FromResult<long?>(null);
+        public Task<long> SetMaxAsync(
+            string key,
+            long value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        ) => Task.FromResult(value);
+
+        public Task<long?> GetLongAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult<long?>(null);
+
         public Task RemoveAsync(string key, CancellationToken ct = default)
         {
             _store.Remove(key);
             return Task.CompletedTask;
         }
-        public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<T> GetOrCreateAsync<T>(string key, Func<Task<T>> factory, TimeSpan? expiration = null, CancellationToken ct = default) where T : class => factory();
-        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) => Task.FromResult(_store.ContainsKey(key));
+
+        public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        public Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class => factory();
+
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(_store.ContainsKey(key));
     }
 
     private sealed class StubCurrentUser : ICurrentUser
@@ -74,18 +106,29 @@ public sealed class PerModuleIdempotencyTests
         public Guid? ContextTenantId => null;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => [];
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields => new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes => new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields =>
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes =>
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "PerModuleUnitTest";
+
         public bool HasPermission(string permission) => true;
+
         public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => true;
+
         public bool CanAccessTenant(Guid? targetTenantId) => true;
+
         public bool HasRole(string role) => true;
+
         public string? GetClaim(string claimType) => null;
     }
 
-    private static IServiceProvider CreateServiceProvider(IIdempotencyContext ctx, ICacheService cache, ICurrentUser user)
+    private static IServiceProvider CreateServiceProvider(
+        IIdempotencyContext ctx,
+        ICacheService cache,
+        ICurrentUser user
+    )
     {
         var services = new ServiceCollection();
         services.AddSingleton(ctx);
@@ -112,14 +155,18 @@ public sealed class PerModuleIdempotencyTests
     }
 
     private sealed record ModuleDeleteCommand(string ModuleName, string EntityName, Guid TargetId)
-        : ICommand<Result>, IIdempotentCommand
+        : ICommand<Result>,
+            IIdempotentCommand
     {
         public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
         public bool UsesModuleReceiptStore => false;
     }
 
-    private sealed record ModuleSecretLoginCommand(string ModuleName, string Identifier, string Secret)
-        : ICommand<Result<string>>, IIdempotentCommand, IContainsSecretsInResponse
+    private sealed record ModuleSecretLoginCommand(
+        string ModuleName,
+        string Identifier,
+        string Secret
+    ) : ICommand<Result<string>>, IIdempotentCommand, IContainsSecretsInResponse
     {
         public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
         public bool UsesModuleReceiptStore => false;
@@ -149,12 +196,15 @@ public sealed class PerModuleIdempotencyTests
         { "PartyKernel", "Party" },
         { "Plugins", "PluginRegistration" },
         { "Venue", "Court" },
-        { "WorkManagement", "WorkItem" }
+        { "WorkManagement", "WorkItem" },
     };
 
     [Theory]
     [MemberData(nameof(AllPlatformModules))]
-    public async Task PerModule_DuplicateKey_WithIdenticalPayload_Returns_CachedReplay_WithoutReExecuting(string module, string entity)
+    public async Task PerModule_DuplicateKey_WithIdenticalPayload_Returns_CachedReplay_WithoutReExecuting(
+        string module,
+        string entity
+    )
     {
         var cache = new InMemoryCacheService();
         var user = new StubCurrentUser();
@@ -164,18 +214,23 @@ public sealed class PerModuleIdempotencyTests
 
         var behavior = new IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>(
             CreateServiceProvider(idempotencyContext, cache, user),
-            NullLogger<IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>>.Instance);
+            NullLogger<IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>>.Instance
+        );
 
         var createdId = Guid.NewGuid();
         var executionCount = 0;
 
         // First call
         var firstCommand = new ModuleCreateCommand(module, entity, $"{entity} Original Payload");
-        var firstResult = await behavior.Handle(firstCommand, () =>
-        {
-            executionCount++;
-            return Task.FromResult(Result<Guid>.Success(createdId));
-        }, CancellationToken.None);
+        var firstResult = await behavior.Handle(
+            firstCommand,
+            () =>
+            {
+                executionCount++;
+                return Task.FromResult(Result<Guid>.Success(createdId));
+            },
+            CancellationToken.None
+        );
 
         firstResult.IsSuccess.Should().BeTrue();
         firstResult.Value.Should().Be(createdId);
@@ -187,14 +242,19 @@ public sealed class PerModuleIdempotencyTests
         secondContext.SetIdempotencyKey(testKey);
         var secondBehavior = new IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>(
             CreateServiceProvider(secondContext, cache, user),
-            NullLogger<IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>>.Instance);
+            NullLogger<IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>>.Instance
+        );
 
         var secondCommand = new ModuleCreateCommand(module, entity, $"{entity} Original Payload");
-        var secondResult = await secondBehavior.Handle(secondCommand, () =>
-        {
-            executionCount++;
-            return Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
-        }, CancellationToken.None);
+        var secondResult = await secondBehavior.Handle(
+            secondCommand,
+            () =>
+            {
+                executionCount++;
+                return Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+            },
+            CancellationToken.None
+        );
 
         // Verification: side effect was NOT re-executed
         executionCount.Should().Be(1);
@@ -206,7 +266,10 @@ public sealed class PerModuleIdempotencyTests
 
     [Theory]
     [MemberData(nameof(AllPlatformModules))]
-    public async Task PerModule_DuplicateKey_WithModifiedPayload_Returns_409Conflict(string module, string entity)
+    public async Task PerModule_DuplicateKey_WithModifiedPayload_Returns_409Conflict(
+        string module,
+        string entity
+    )
     {
         var cache = new InMemoryCacheService();
         var user = new StubCurrentUser();
@@ -216,17 +279,22 @@ public sealed class PerModuleIdempotencyTests
 
         var behavior = new IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>(
             CreateServiceProvider(idempotencyContext, cache, user),
-            NullLogger<IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>>.Instance);
+            NullLogger<IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>>.Instance
+        );
 
         var executionCount = 0;
 
         // First call
         var firstCommand = new ModuleCreateCommand(module, entity, $"{entity} Original Payload");
-        var firstResult = await behavior.Handle(firstCommand, () =>
-        {
-            executionCount++;
-            return Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
-        }, CancellationToken.None);
+        var firstResult = await behavior.Handle(
+            firstCommand,
+            () =>
+            {
+                executionCount++;
+                return Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+            },
+            CancellationToken.None
+        );
 
         firstResult.IsSuccess.Should().BeTrue();
         executionCount.Should().Be(1);
@@ -236,14 +304,23 @@ public sealed class PerModuleIdempotencyTests
         secondContext.SetIdempotencyKey(testKey);
         var secondBehavior = new IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>(
             CreateServiceProvider(secondContext, cache, user),
-            NullLogger<IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>>.Instance);
+            NullLogger<IdempotencyBehavior<ModuleCreateCommand, Result<Guid>>>.Instance
+        );
 
-        var modifiedCommand = new ModuleCreateCommand(module, entity, $"{entity} TAMPERED / MODIFIED Payload");
-        var secondResult = await secondBehavior.Handle(modifiedCommand, () =>
-        {
-            executionCount++;
-            return Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
-        }, CancellationToken.None);
+        var modifiedCommand = new ModuleCreateCommand(
+            module,
+            entity,
+            $"{entity} TAMPERED / MODIFIED Payload"
+        );
+        var secondResult = await secondBehavior.Handle(
+            modifiedCommand,
+            () =>
+            {
+                executionCount++;
+                return Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+            },
+            CancellationToken.None
+        );
 
         // Verification: handler not re-executed, 409 conflict returned
         executionCount.Should().Be(1);
@@ -258,7 +335,10 @@ public sealed class PerModuleIdempotencyTests
 
     [Theory]
     [MemberData(nameof(AllPlatformModules))]
-    public async Task DeleteCommand_Retried_WithSameIdempotencyKey_Returns_CachedSuccess_RatherThanNotFound(string module, string entity)
+    public async Task DeleteCommand_Retried_WithSameIdempotencyKey_Returns_CachedSuccess_RatherThanNotFound(
+        string module,
+        string entity
+    )
     {
         var cache = new InMemoryCacheService();
         var user = new StubCurrentUser();
@@ -268,18 +348,23 @@ public sealed class PerModuleIdempotencyTests
 
         var behavior = new IdempotencyBehavior<ModuleDeleteCommand, Result>(
             CreateServiceProvider(idempotencyContext, cache, user),
-            NullLogger<IdempotencyBehavior<ModuleDeleteCommand, Result>>.Instance);
+            NullLogger<IdempotencyBehavior<ModuleDeleteCommand, Result>>.Instance
+        );
 
         var targetId = Guid.NewGuid();
         var deleteExecutionCount = 0;
 
         // First call: deletes entity
         var deleteCommand = new ModuleDeleteCommand(module, entity, targetId);
-        var firstResult = await behavior.Handle(deleteCommand, () =>
-        {
-            deleteExecutionCount++;
-            return Task.FromResult(Result.Success());
-        }, CancellationToken.None);
+        var firstResult = await behavior.Handle(
+            deleteCommand,
+            () =>
+            {
+                deleteExecutionCount++;
+                return Task.FromResult(Result.Success());
+            },
+            CancellationToken.None
+        );
 
         firstResult.IsSuccess.Should().BeTrue();
         deleteExecutionCount.Should().Be(1);
@@ -291,15 +376,27 @@ public sealed class PerModuleIdempotencyTests
         secondContext.SetIdempotencyKey(testKey);
         var secondBehavior = new IdempotencyBehavior<ModuleDeleteCommand, Result>(
             CreateServiceProvider(secondContext, cache, user),
-            NullLogger<IdempotencyBehavior<ModuleDeleteCommand, Result>>.Instance);
+            NullLogger<IdempotencyBehavior<ModuleDeleteCommand, Result>>.Instance
+        );
 
         var retryDeleteCommand = new ModuleDeleteCommand(module, entity, targetId);
-        var secondResult = await secondBehavior.Handle(retryDeleteCommand, () =>
-        {
-            deleteExecutionCount++;
-            // If the handler had been executed again against a deleted target, it would have returned NotFound:
-            return Task.FromResult(Result.Failure(Error.NotFound("entity.not_found", $"{entity} with ID {targetId} not found.")));
-        }, CancellationToken.None);
+        var secondResult = await secondBehavior.Handle(
+            retryDeleteCommand,
+            () =>
+            {
+                deleteExecutionCount++;
+                // If the handler had been executed again against a deleted target, it would have returned NotFound:
+                return Task.FromResult(
+                    Result.Failure(
+                        Error.NotFound(
+                            "entity.not_found",
+                            $"{entity} with ID {targetId} not found."
+                        )
+                    )
+                );
+            },
+            CancellationToken.None
+        );
 
         // Verification: handler was NOT called again; cached success replayed
         deleteExecutionCount.Should().Be(1);
@@ -323,18 +420,27 @@ public sealed class PerModuleIdempotencyTests
 
         var behavior = new IdempotencyBehavior<ModuleSecretLoginCommand, Result<string>>(
             CreateServiceProvider(idempotencyContext, cache, user),
-            NullLogger<IdempotencyBehavior<ModuleSecretLoginCommand, Result<string>>>.Instance);
+            NullLogger<IdempotencyBehavior<ModuleSecretLoginCommand, Result<string>>>.Instance
+        );
 
         var executionCount = 0;
         var originalAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.super_secret_jwt_token";
 
         // First call: executes login handler, returns token
-        var firstCommand = new ModuleSecretLoginCommand("Identity", "admin@scripe.io", "Password123!");
-        var firstResult = await behavior.Handle(firstCommand, () =>
-        {
-            executionCount++;
-            return Task.FromResult(Result<string>.Success(originalAccessToken));
-        }, CancellationToken.None);
+        var firstCommand = new ModuleSecretLoginCommand(
+            "Identity",
+            "admin@scripe.io",
+            "Password123!"
+        );
+        var firstResult = await behavior.Handle(
+            firstCommand,
+            () =>
+            {
+                executionCount++;
+                return Task.FromResult(Result<string>.Success(originalAccessToken));
+            },
+            CancellationToken.None
+        );
 
         firstResult.IsSuccess.Should().BeTrue();
         firstResult.Value.Should().Be(originalAccessToken);
@@ -351,14 +457,25 @@ public sealed class PerModuleIdempotencyTests
         secondContext.SetIdempotencyKey(testKey);
         var secondBehavior = new IdempotencyBehavior<ModuleSecretLoginCommand, Result<string>>(
             CreateServiceProvider(secondContext, cache, user),
-            NullLogger<IdempotencyBehavior<ModuleSecretLoginCommand, Result<string>>>.Instance);
+            NullLogger<IdempotencyBehavior<ModuleSecretLoginCommand, Result<string>>>.Instance
+        );
 
-        var secondCommand = new ModuleSecretLoginCommand("Identity", "admin@scripe.io", "Password123!");
-        var secondResult = await secondBehavior.Handle(secondCommand, () =>
-        {
-            executionCount++;
-            return Task.FromResult(Result<string>.Success("new_reissued_token_SHOULD_NEVER_BE_CREATED"));
-        }, CancellationToken.None);
+        var secondCommand = new ModuleSecretLoginCommand(
+            "Identity",
+            "admin@scripe.io",
+            "Password123!"
+        );
+        var secondResult = await secondBehavior.Handle(
+            secondCommand,
+            () =>
+            {
+                executionCount++;
+                return Task.FromResult(
+                    Result<string>.Success("new_reissued_token_SHOULD_NEVER_BE_CREATED")
+                );
+            },
+            CancellationToken.None
+        );
 
         // Verification: side effect was NOT re-executed
         executionCount.Should().Be(1);

@@ -20,7 +20,8 @@ public sealed class AdminRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.CanAccessTenant(tenantId).Returns(true);
 
-        AdminMutationScopeGuard.CanMutateRoleTenant(currentUser, tenantId, [tenantId])
+        AdminMutationScopeGuard
+            .CanMutateRoleTenant(currentUser, tenantId, [tenantId])
             .Should()
             .BeTrue();
     }
@@ -32,9 +33,7 @@ public sealed class AdminRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.CanAccessTenant(tenantId).Returns(false);
 
-        AdminMutationScopeGuard.CanMutateRoleTenant(currentUser, tenantId, null)
-            .Should()
-            .BeFalse();
+        AdminMutationScopeGuard.CanMutateRoleTenant(currentUser, tenantId, null).Should().BeFalse();
     }
 
     [Fact]
@@ -45,11 +44,8 @@ public sealed class AdminRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.CanAccessTenant(foreignTenant).Returns(true);
 
-        AdminMutationScopeGuard.CanMutateRoleTenant(
-            currentUser,
-            foreignTenant,
-            [accessibleTenant]
-        )
+        AdminMutationScopeGuard
+            .CanMutateRoleTenant(currentUser, foreignTenant, [accessibleTenant])
             .Should()
             .BeFalse();
     }
@@ -60,9 +56,7 @@ public sealed class AdminRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.CanAccessTenant((Guid?)null).Returns(false);
 
-        AdminMutationScopeGuard.CanMutateRoleTenant(currentUser, null, null)
-            .Should()
-            .BeFalse();
+        AdminMutationScopeGuard.CanMutateRoleTenant(currentUser, null, null).Should().BeFalse();
     }
 
     [Fact]
@@ -104,10 +98,12 @@ public sealed class AdminRoleMutationScopeGuardTests
         roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
         roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
         var tenantRepository = Substitute.For<ITenantRepository>();
-        tenantRepository.GetByIdAsync(tenantB, Arg.Any<CancellationToken>())
+        tenantRepository
+            .GetByIdAsync(tenantB, Arg.Any<CancellationToken>())
             .Returns(new Tenant { Id = tenantB });
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantA]));
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var encryption = Substitute.For<IIdEncryptionService>();

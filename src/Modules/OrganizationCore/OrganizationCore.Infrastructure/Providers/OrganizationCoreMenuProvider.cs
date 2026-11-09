@@ -35,23 +35,23 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "OrganizationCore";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "organization-core",
-        NameEn: "Organization",
-        NameAr: "الهيكل التنظيمي",
-        Icon: "LayoutGrid",
-        SortOrder: 10,
-        ColorHue: 236,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "OrganizationCore.Access"
-    // HomeRoute intentionally omitted (defaults to null) — see class doc above.
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "organization-core",
+            NameEn: "Organization",
+            NameAr: "الهيكل التنظيمي",
+            Icon: "LayoutGrid",
+            SortOrder: 10,
+            ColorHue: 236,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "OrganizationCore.Access"
+        // HomeRoute intentionally omitted (defaults to null) — see class doc above.
+        );
 
     // No menu items declared — see class doc above. All 6 entities' routes
     // (legal-entities/business-units/branches/sites/departments/teams) have
     // no matching frontend page yet.
-    public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
-        Array.Empty<MenuItemDefinition>();
+    public IReadOnlyList<MenuItemDefinition> GetMenuItems() => Array.Empty<MenuItemDefinition>();
 }

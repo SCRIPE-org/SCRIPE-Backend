@@ -1,12 +1,11 @@
-
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Events;
 using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -20,9 +19,7 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<EditionRolloutJob> _logger;
 
-    public EditionRolloutJob(
-        IServiceProvider serviceProvider,
-        ILogger<EditionRolloutJob> logger)
+    public EditionRolloutJob(IServiceProvider serviceProvider, ILogger<EditionRolloutJob> logger)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;

@@ -1,15 +1,15 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -43,10 +43,11 @@ public class BookingHoldsController : ControllerBase
     [PermissionRequired("booking-holds.view")]
     [ProducesResponseType(typeof(PagedResult<BookingHoldListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBookingHolds(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? reservationId = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? reservationId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -54,9 +55,7 @@ public class BookingHoldsController : ControllerBase
         var query = new GetBookingHoldsQuery(page, pageSize, reservationId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -71,9 +70,7 @@ public class BookingHoldsController : ControllerBase
         var query = new GetBookingHoldByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -89,8 +86,9 @@ public class BookingHoldsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateHold(
-          [FromBody] CreateHoldRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateHoldRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateHoldCommand(request.ReservationId);
 
@@ -98,6 +96,7 @@ public class BookingHoldsController : ControllerBase
 
         return this.ToIdempotentCreatedResult(
             result,
-            result.IsSuccess ? $"/api/v1/booking-holds/{result.Value.BookingHoldId}" : string.Empty);
+            result.IsSuccess ? $"/api/v1/booking-holds/{result.Value.BookingHoldId}" : string.Empty
+        );
     }
 }

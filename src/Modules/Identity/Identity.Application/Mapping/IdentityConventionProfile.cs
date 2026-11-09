@@ -1,5 +1,5 @@
 using AstraFlow.Mapper.Conventions;
-using Core.Application.Abstractions;
+using Core.Application.Mapping.Resolvers;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
@@ -52,11 +52,11 @@ namespace Identity.Application.Mapping;
 /// </summary>
 public sealed class IdentityConventionProfile : ConventionMappingProfile
 {
-    public IdentityConventionProfile(IIdEncryptionService idEncryption)
+    public IdentityConventionProfile()
     {
         // ── User → UserListResponse ──────────────────────────────────────────────
         CreateMap<User, UserListResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.Username, m => m.Required())
             .ForMember(d => d.FirstName, m => m.Required())
             .ForMember(d => d.LastName, m => m.Required())
@@ -65,7 +65,7 @@ public sealed class IdentityConventionProfile : ConventionMappingProfile
 
         // ── User → UserResponse (full detail) ───────────────────────────────────
         CreateMap<User, UserResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.Username, m => m.Required())
             .ForMember(d => d.FirstName, m => m.Required())
             .ForMember(d => d.LastName, m => m.Required())
@@ -86,7 +86,7 @@ public sealed class IdentityConventionProfile : ConventionMappingProfile
 
         // ── Permission → PermissionResponse ────────────────────────────────────
         CreateMap<Permission, PermissionResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.Resource, m => m.Required())
             .ForMember(d => d.Action, m => m.Required())
             .ForMember(d => d.Code, m => m.MapFrom(s => $"{s.Resource}.{s.Action}"))
@@ -101,7 +101,7 @@ public sealed class IdentityConventionProfile : ConventionMappingProfile
         // ── Permission → PermissionListResponse ─────────────────────────────────
         // Note: field is PermissionCode (not Code) in PermissionListResponse
         CreateMap<Permission, PermissionListResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.PermissionCode, m => m.MapFrom(s => $"{s.Resource}.{s.Action}"))
             .ForMember(d => d.DescriptionEn, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.DescriptionAr, m => m.NullSubstitute(string.Empty))
@@ -109,37 +109,54 @@ public sealed class IdentityConventionProfile : ConventionMappingProfile
 
         // ── Role → RoleListResponse ─────────────────────────────────────────────
         CreateMap<Role, RoleListResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.NameEn, m => m.Required())
             .ForMember(d => d.Code, m => m.Required())
-            .ForMember(d => d.TenantName, m => m.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null))
+            .ForMember(
+                d => d.TenantName,
+                m => m.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null)
+            )
             .ForMember(d => d.IsSystem, m => m.Required())
             .ForMember(d => d.PermissionCount, m => m.MapFrom(s => s.RolePermissions.Count));
 
         // ── Role → RoleListItemResponse ─────────────────────────────────────────
         // Note: GroupNamesEn/Ar (not UserGroupNamesEn/Ar) in RoleListItemResponse
         CreateMap<Role, RoleListItemResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.NameEn, m => m.Required())
             .ForMember(d => d.NameAr, m => m.Required())
             .ForMember(d => d.Code, m => m.Required())
             .ForMember(d => d.DescriptionEn, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.DescriptionAr, m => m.NullSubstitute(string.Empty))
-            .ForMember(d => d.TenantId, m => m.ConvertUsing<Guid?>(s => s.TenantId, id => id.HasValue ? idEncryption.Encrypt(id.Value) : null))
-            .ForMember(d => d.TenantName, m => m.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null))
+            .ForMember(
+                d => d.TenantId,
+                m => m.ConvertUsing(s => s.TenantId, SecureIdEncryptResolver.EncryptNullable)
+            )
+            .ForMember(
+                d => d.TenantName,
+                m => m.MapFrom(s => s.Tenant != null ? s.Tenant.Name : null)
+            )
             .ForMember(d => d.IsSystem, m => m.Required())
             .ForMember(d => d.Priority, m => m.Required())
             .ForMember(d => d.IsActive, m => m.Required())
             .ForMember(d => d.CreatedAt, m => m.Required())
-            .ForMember(d => d.GroupNamesEn, m => m.MapFrom(s =>
-                s.UserGroupRoles
-                    .Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
-                    .Select(ugr => ugr.UserGroup!.NameEn)
-                    .ToList()))
-            .ForMember(d => d.GroupNamesAr, m => m.MapFrom(s =>
-                s.UserGroupRoles
-                    .Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
-                    .Select(ugr => ugr.UserGroup!.NameAr)
-                    .ToList()));
+            .ForMember(
+                d => d.GroupNamesEn,
+                m =>
+                    m.MapFrom(s =>
+                        s.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
+                            .Select(ugr => ugr.UserGroup!.NameEn)
+                            .ToList()
+                    )
+            )
+            .ForMember(
+                d => d.GroupNamesAr,
+                m =>
+                    m.MapFrom(s =>
+                        s.UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
+                            .Select(ugr => ugr.UserGroup!.NameAr)
+                            .ToList()
+                    )
+            );
     }
 }

@@ -1,9 +1,9 @@
 using AstraFlow.Mapper;
 using AwesomeAssertions;
-using NSubstitute;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Mapping;
 using CustomFields.Domain.Entities;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Mapping;
 
@@ -75,7 +75,9 @@ public sealed class FieldGroupMappingRuleTests
             LabelEn = "Tenant-owned",
         };
 
-        var result = _mapper.Map<List<FieldGroupResponse>>(new List<FieldGroup> { globalGroup, tenantGroup });
+        var result = _mapper.Map<List<FieldGroupResponse>>(
+            new List<FieldGroup> { globalGroup, tenantGroup }
+        );
 
         result.Should().HaveCount(2);
         result[0].Id.Should().Be($"enc-{globalGroup.Id}");

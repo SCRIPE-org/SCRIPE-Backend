@@ -1,9 +1,9 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 using CustomFields.Application.DTOs;
 using CustomFields.Domain.Enums;
-using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -112,7 +112,7 @@ public sealed record UpdateCustomFieldCommand(
     byte[]? RowVersion = null
 ) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
-        public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -147,7 +147,10 @@ public sealed record UpdateCustomFieldCommand(
 /// Represents the DeleteCustomFieldCommand type.
 /// </summary>
 public sealed record DeleteCustomFieldCommand(string Id, bool Force = false)
-    : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";

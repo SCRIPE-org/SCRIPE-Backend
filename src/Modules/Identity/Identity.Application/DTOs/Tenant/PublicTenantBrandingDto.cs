@@ -21,17 +21,17 @@ public record PublicTenantBrandingDto(
     string? LoginTextOverridesJson = null,
     string? CustomFeaturesJson = null,
     string? SlotConfigJson = null,
-    string? DashboardThemeJson = null,    // tenant display defaults (theme, language, sidebar)
-                                          // Admin override control — determines which dashboard settings individual admins can customize
+    string? DashboardThemeJson = null, // tenant display defaults (theme, language, sidebar)
+    // Admin override control — determines which dashboard settings individual admins can customize
     bool AllowAdminThemeOverride = true,
     string? AllowedAdminSettingsJson = null,
-    string? AuthPagesBrandingJson = null,  // per-auth-page overrides (register, forgot-password, etc.)
+    string? AuthPagesBrandingJson = null, // per-auth-page overrides (register, forgot-password, etc.)
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
     bool IsSafeMode = false,
-    string? Status = null,          // "suspended" | "canceled" | null (active)
-    string? StatusReason = null,    // suspension/cancellation reason
-                                    // Versioning
+    string? Status = null, // "suspended" | "canceled" | null (active)
+    string? StatusReason = null, // suspension/cancellation reason
+    // Versioning
     string? DraftBrandingJson = null,
     int SettingsVersion = 0,
     /// <summary>

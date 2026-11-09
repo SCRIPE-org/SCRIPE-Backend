@@ -19,7 +19,9 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("PluginsDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("PluginsDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PluginsDbContext>();
 
@@ -43,7 +45,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                 FrontendUrl = (string?)null,
                 WebhookUrl = (string?)null,
                 ManifestJson = "{\"id\":\"scripe.match-analyzer\",\"version\":\"1.0.0\",\"tier\":\"Tier1\",\"permissions\":[\"tactics.read\",\"venue.read\"]}",
-                IconUrl = (string?)"https://cdn.scripe.io/plugins/match-analyzer/icon.png"
+                IconUrl = (string?)"https://cdn.scripe.io/plugins/match-analyzer/icon.png",
             },
             new
             {
@@ -62,13 +64,15 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                 FrontendUrl = (string?)"https://tactics-board-ai.scripe.io/embed",
                 WebhookUrl = (string?)"https://tactics-board-ai.scripe.io/api/webhooks",
                 ManifestJson = "{\"id\":\"scripe.tactics-board-pro\",\"version\":\"1.0.0\",\"tier\":\"Tier2\",\"permissions\":[\"tactics.manage\"]}",
-                IconUrl = (string?)"https://cdn.scripe.io/plugins/tactics-board/icon.png"
-            }
+                IconUrl = (string?)"https://cdn.scripe.io/plugins/tactics-board/icon.png",
+            },
         };
 
         foreach (var pd in pluginDefs)
         {
-            var existing = await context.PluginDefinitions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Key == pd.Key, ct);
+            var existing = await context
+                .PluginDefinitions.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.Key == pd.Key, ct);
             if (existing == null)
             {
                 var def = new PluginDefinition
@@ -90,15 +94,19 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                     WebhookUrl = pd.WebhookUrl,
                     ManifestJson = pd.ManifestJson,
                     IconUrl = pd.IconUrl,
-                    CreatedAt = DateTime.UtcNow.AddDays(-60)
+                    CreatedAt = DateTime.UtcNow.AddDays(-60),
                 };
                 await context.PluginDefinitions.AddAsync(def, ct);
                 await context.SaveChangesAsync(ct);
             }
         }
 
-        var matchAnalyzerDef = await context.PluginDefinitions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Key == "scripe.match-analyzer", ct);
-        var tacticsBoardDef = await context.PluginDefinitions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Key == "scripe.tactics-board-pro", ct);
+        var matchAnalyzerDef = await context
+            .PluginDefinitions.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.Key == "scripe.match-analyzer", ct);
+        var tacticsBoardDef = await context
+            .PluginDefinitions.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.Key == "scripe.tactics-board-pro", ct);
 
         // ── 2. Plugin Versions ──
         if (matchAnalyzerDef != null && tacticsBoardDef != null)
@@ -113,7 +121,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                     ReleaseNotesAr = "الإصدار الثابت الأول لمحلل الخريطة الحرارية للمباريات",
                     ManifestJson = "{\"id\":\"scripe.match-analyzer\",\"version\":\"1.0.0\",\"tier\":\"Tier1\"}",
                     IsLatest = true,
-                    ReleasedAt = DateTime.UtcNow.AddDays(-45)
+                    ReleasedAt = DateTime.UtcNow.AddDays(-45),
                 },
                 new
                 {
@@ -123,13 +131,20 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                     ReleaseNotesAr = "الإطلاق الأولي للوحة تكتيكات الكرات الثابتة ثلاثية الأبعاد",
                     ManifestJson = "{\"id\":\"scripe.tactics-board-pro\",\"version\":\"1.0.0\",\"tier\":\"Tier2\"}",
                     IsLatest = true,
-                    ReleasedAt = DateTime.UtcNow.AddDays(-50)
-                }
+                    ReleasedAt = DateTime.UtcNow.AddDays(-50),
+                },
             };
 
             foreach (var pv in versions)
             {
-                var existing = await context.PluginVersions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginDefinitionId == pv.PluginDefinitionId && x.Version == pv.Version, ct);
+                var existing = await context
+                    .PluginVersions.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.PluginDefinitionId == pv.PluginDefinitionId
+                            && x.Version == pv.Version,
+                        ct
+                    );
                 if (existing == null)
                 {
                     var ver = new PluginVersion
@@ -142,15 +157,25 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                         ManifestJson = pv.ManifestJson,
                         IsLatest = pv.IsLatest,
                         ReleasedAt = pv.ReleasedAt,
-                        CreatedAt = pv.ReleasedAt
+                        CreatedAt = pv.ReleasedAt,
                     };
                     await context.PluginVersions.AddAsync(ver, ct);
                     await context.SaveChangesAsync(ct);
                 }
             }
 
-            var matchAnalyzerVer = await context.PluginVersions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginDefinitionId == matchAnalyzerDef.Id && x.Version == "1.0.0", ct);
-            var tacticsBoardVer = await context.PluginVersions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginDefinitionId == tacticsBoardDef.Id && x.Version == "1.0.0", ct);
+            var matchAnalyzerVer = await context
+                .PluginVersions.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    x => x.PluginDefinitionId == matchAnalyzerDef.Id && x.Version == "1.0.0",
+                    ct
+                );
+            var tacticsBoardVer = await context
+                .PluginVersions.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    x => x.PluginDefinitionId == tacticsBoardDef.Id && x.Version == "1.0.0",
+                    ct
+                );
 
             // ── 3. Plugin Installations ──
             if (matchAnalyzerVer != null && tacticsBoardVer != null)
@@ -167,7 +192,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                         InstalledByUserId = DevSeedConstants.AhlySuperAdminId,
                         HealthCheckPassing = true,
                         LastHealthCheckAt = (DateTime?)DateTime.UtcNow.AddHours(-1),
-                        SettingsJson = "{\"trackingFrequency\":\"10Hz\",\"pitchOverlay\":\"NaturalTurf\"}"
+                        SettingsJson = "{\"trackingFrequency\":\"10Hz\",\"pitchOverlay\":\"NaturalTurf\"}",
                     },
                     new
                     {
@@ -179,13 +204,20 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                         InstalledByUserId = DevSeedConstants.FalconSuperAdminId,
                         HealthCheckPassing = true,
                         LastHealthCheckAt = (DateTime?)DateTime.UtcNow.AddHours(-2),
-                        SettingsJson = "{\"courtView\":\"Panoramic\",\"exportFormat\":\"PDF\"}"
-                    }
+                        SettingsJson = "{\"courtView\":\"Panoramic\",\"exportFormat\":\"PDF\"}",
+                    },
                 };
 
                 foreach (var pi in installations)
                 {
-                    var existing = await context.PluginInstallations.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginDefinitionId == pi.PluginDefinitionId && x.TenantId == pi.TenantId, ct);
+                    var existing = await context
+                        .PluginInstallations.IgnoreQueryFilters()
+                        .FirstOrDefaultAsync(
+                            x =>
+                                x.PluginDefinitionId == pi.PluginDefinitionId
+                                && x.TenantId == pi.TenantId,
+                            ct
+                        );
                     if (existing == null)
                     {
                         var inst = new PluginInstallation
@@ -200,15 +232,29 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             HealthCheckPassing = pi.HealthCheckPassing,
                             LastHealthCheckAt = pi.LastHealthCheckAt,
                             SettingsJson = pi.SettingsJson,
-                            CreatedAt = pi.InstalledAt
+                            CreatedAt = pi.InstalledAt,
                         };
                         await context.PluginInstallations.AddAsync(inst, ct);
                         await context.SaveChangesAsync(ct);
                     }
                 }
 
-                var ahlyInst = await context.PluginInstallations.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginDefinitionId == matchAnalyzerDef.Id && x.TenantId == DevSeedConstants.AhlyTenantId, ct);
-                var falconInst = await context.PluginInstallations.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginDefinitionId == tacticsBoardDef.Id && x.TenantId == DevSeedConstants.FalconTenantId, ct);
+                var ahlyInst = await context
+                    .PluginInstallations.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.PluginDefinitionId == matchAnalyzerDef.Id
+                            && x.TenantId == DevSeedConstants.AhlyTenantId,
+                        ct
+                    );
+                var falconInst = await context
+                    .PluginInstallations.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.PluginDefinitionId == tacticsBoardDef.Id
+                            && x.TenantId == DevSeedConstants.FalconTenantId,
+                        ct
+                    );
 
                 if (ahlyInst != null && falconInst != null)
                 {
@@ -220,27 +266,34 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             PluginInstallationId = ahlyInst.Id,
                             TenantId = DevSeedConstants.AhlyTenantId,
                             Permission = "tactics.read",
-                            GrantedByUserId = DevSeedConstants.AhlySuperAdminId
+                            GrantedByUserId = DevSeedConstants.AhlySuperAdminId,
                         },
                         new
                         {
                             PluginInstallationId = ahlyInst.Id,
                             TenantId = DevSeedConstants.AhlyTenantId,
                             Permission = "venue.read",
-                            GrantedByUserId = DevSeedConstants.AhlySuperAdminId
+                            GrantedByUserId = DevSeedConstants.AhlySuperAdminId,
                         },
                         new
                         {
                             PluginInstallationId = falconInst.Id,
                             TenantId = DevSeedConstants.FalconTenantId,
                             Permission = "tactics.manage",
-                            GrantedByUserId = DevSeedConstants.FalconSuperAdminId
-                        }
+                            GrantedByUserId = DevSeedConstants.FalconSuperAdminId,
+                        },
                     };
 
                     foreach (var g in grants)
                     {
-                        var existing = await context.PluginPermissionGrants.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginInstallationId == g.PluginInstallationId && x.Permission == g.Permission, ct);
+                        var existing = await context
+                            .PluginPermissionGrants.IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(
+                                x =>
+                                    x.PluginInstallationId == g.PluginInstallationId
+                                    && x.Permission == g.Permission,
+                                ct
+                            );
                         if (existing == null)
                         {
                             var grant = new PluginPermissionGrant
@@ -250,7 +303,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                                 TenantId = g.TenantId,
                                 Permission = g.Permission,
                                 GrantedByUserId = g.GrantedByUserId,
-                                CreatedAt = DateTime.UtcNow.AddDays(-15)
+                                CreatedAt = DateTime.UtcNow.AddDays(-15),
                             };
                             await context.PluginPermissionGrants.AddAsync(grant, ct);
                             await context.SaveChangesAsync(ct);
@@ -268,7 +321,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             KeyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                             IsActive = true,
                             ExpiresAt = (DateTime?)DateTime.UtcNow.AddYears(1),
-                            LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-30)
+                            LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-30),
                         },
                         new
                         {
@@ -278,13 +331,20 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             KeyHash = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
                             IsActive = true,
                             ExpiresAt = (DateTime?)DateTime.UtcNow.AddYears(1),
-                            LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-12)
-                        }
+                            LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-12),
+                        },
                     };
 
                     foreach (var k in apiKeys)
                     {
-                        var existing = await context.PluginApiKeys.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginInstallationId == k.PluginInstallationId && x.KeyPrefix == k.KeyPrefix, ct);
+                        var existing = await context
+                            .PluginApiKeys.IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(
+                                x =>
+                                    x.PluginInstallationId == k.PluginInstallationId
+                                    && x.KeyPrefix == k.KeyPrefix,
+                                ct
+                            );
                         if (existing == null)
                         {
                             var apiKey = new PluginApiKey
@@ -297,7 +357,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                                 IsActive = k.IsActive,
                                 ExpiresAt = k.ExpiresAt,
                                 LastUsedAt = k.LastUsedAt,
-                                CreatedAt = DateTime.UtcNow.AddDays(-15)
+                                CreatedAt = DateTime.UtcNow.AddDays(-15),
                             };
                             await context.PluginApiKeys.AddAsync(apiKey, ct);
                             await context.SaveChangesAsync(ct);
@@ -314,7 +374,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             Namespace = "analytics.config",
                             Key = "heatmap_palette",
                             ValueJson = "{\"palette\":\"turbo\",\"blurRadius\":15,\"intensity\":0.85,\"resolution\":\"high\"}",
-                            ValueSizeBytes = 82L
+                            ValueSizeBytes = 82L,
                         },
                         new
                         {
@@ -323,13 +383,21 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             Namespace = "tactics.drawings",
                             Key = "default_preset",
                             ValueJson = "{\"formation\":\"4-3-3\",\"lineThickness\":2,\"arrowStyle\":\"curved\",\"colorScheme\":\"contrast\"}",
-                            ValueSizeBytes = 94L
-                        }
+                            ValueSizeBytes = 94L,
+                        },
                     };
 
                     foreach (var ds in dataStores)
                     {
-                        var existing = await context.PluginDataStores.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginInstallationId == ds.PluginInstallationId && x.Namespace == ds.Namespace && x.Key == ds.Key, ct);
+                        var existing = await context
+                            .PluginDataStores.IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(
+                                x =>
+                                    x.PluginInstallationId == ds.PluginInstallationId
+                                    && x.Namespace == ds.Namespace
+                                    && x.Key == ds.Key,
+                                ct
+                            );
                         if (existing == null)
                         {
                             var dataStore = new PluginDataStore
@@ -341,7 +409,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                                 Key = ds.Key,
                                 ValueJson = ds.ValueJson,
                                 ValueSizeBytes = ds.ValueSizeBytes,
-                                CreatedAt = DateTime.UtcNow.AddDays(-14)
+                                CreatedAt = DateTime.UtcNow.AddDays(-14),
                             };
                             await context.PluginDataStores.AddAsync(dataStore, ct);
                             await context.SaveChangesAsync(ct);
@@ -357,7 +425,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             TenantId = DevSeedConstants.AhlyTenantId,
                             EventType = "match.finished",
                             CallbackUrl = "https://match-analyzer.scripe.io/webhooks/matches",
-                            IsActive = true
+                            IsActive = true,
                         },
                         new
                         {
@@ -365,13 +433,20 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             TenantId = DevSeedConstants.FalconTenantId,
                             EventType = "session.tactics_saved",
                             CallbackUrl = "https://tactics-board-ai.scripe.io/api/webhooks/tactics",
-                            IsActive = true
-                        }
+                            IsActive = true,
+                        },
                     };
 
                     foreach (var wh in webhooks)
                     {
-                        var existing = await context.PluginWebhookSubscriptions.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginInstallationId == wh.PluginInstallationId && x.EventType == wh.EventType, ct);
+                        var existing = await context
+                            .PluginWebhookSubscriptions.IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(
+                                x =>
+                                    x.PluginInstallationId == wh.PluginInstallationId
+                                    && x.EventType == wh.EventType,
+                                ct
+                            );
                         if (existing == null)
                         {
                             var sub = new PluginWebhookSubscription
@@ -382,7 +457,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                                 EventType = wh.EventType,
                                 CallbackUrl = wh.CallbackUrl,
                                 IsActive = wh.IsActive,
-                                CreatedAt = DateTime.UtcNow.AddDays(-14)
+                                CreatedAt = DateTime.UtcNow.AddDays(-14),
                             };
                             await context.PluginWebhookSubscriptions.AddAsync(sub, ct);
                             await context.SaveChangesAsync(ct);
@@ -402,7 +477,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             DurationMs = 85,
                             IsSuccess = true,
                             ErrorMessage = (string?)null,
-                            ExecutedAt = DateTime.UtcNow.AddHours(-3)
+                            ExecutedAt = DateTime.UtcNow.AddHours(-3),
                         },
                         new
                         {
@@ -414,7 +489,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             DurationMs = 142,
                             IsSuccess = true,
                             ErrorMessage = (string?)null,
-                            ExecutedAt = DateTime.UtcNow.AddHours(-1)
+                            ExecutedAt = DateTime.UtcNow.AddHours(-1),
                         },
                         new
                         {
@@ -426,7 +501,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             DurationMs = 210,
                             IsSuccess = true,
                             ErrorMessage = (string?)null,
-                            ExecutedAt = DateTime.UtcNow.AddHours(-4)
+                            ExecutedAt = DateTime.UtcNow.AddHours(-4),
                         },
                         new
                         {
@@ -438,13 +513,21 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             DurationMs = 95,
                             IsSuccess = true,
                             ErrorMessage = (string?)null,
-                            ExecutedAt = DateTime.UtcNow.AddMinutes(-40)
-                        }
+                            ExecutedAt = DateTime.UtcNow.AddMinutes(-40),
+                        },
                     };
 
                     foreach (var l in logs)
                     {
-                        var existing = await context.PluginExecutionLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.PluginInstallationId == l.PluginInstallationId && x.Endpoint == l.Endpoint && x.ExecutedAt == l.ExecutedAt, ct);
+                        var existing = await context
+                            .PluginExecutionLogs.IgnoreQueryFilters()
+                            .FirstOrDefaultAsync(
+                                x =>
+                                    x.PluginInstallationId == l.PluginInstallationId
+                                    && x.Endpoint == l.Endpoint
+                                    && x.ExecutedAt == l.ExecutedAt,
+                                ct
+                            );
                         if (existing == null)
                         {
                             var execLog = new PluginExecutionLog
@@ -459,7 +542,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                                 IsSuccess = l.IsSuccess,
                                 ErrorMessage = l.ErrorMessage,
                                 ExecutedAt = l.ExecutedAt,
-                                CreatedAt = l.ExecutedAt
+                                CreatedAt = l.ExecutedAt,
                             };
                             await context.PluginExecutionLogs.AddAsync(execLog, ct);
                             await context.SaveChangesAsync(ct);

@@ -1,6 +1,6 @@
+using CRM.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
@@ -22,44 +22,32 @@ public class CrmPipelineConfiguration : IEntityTypeConfiguration<CrmPipeline>
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => new { e.TenantId, e.Key }).IsUnique();
 
-        builder.Property(e => e.Key)
-            .IsRequired()
-            .HasMaxLength(64);
+        builder.Property(e => e.Key).IsRequired().HasMaxLength(64);
 
-        builder.Property(e => e.NameEn)
-            .IsRequired()
-            .HasMaxLength(120);
+        builder.Property(e => e.NameEn).IsRequired().HasMaxLength(120);
 
-        builder.Property(e => e.NameAr)
-            .HasMaxLength(120);
+        builder.Property(e => e.NameAr).HasMaxLength(120);
 
-        builder.Property(e => e.EntityType)
-            .IsRequired()
-            .HasMaxLength(32)
-            .HasDefaultValue("deal");
+        builder.Property(e => e.EntityType).IsRequired().HasMaxLength(32).HasDefaultValue("deal");
 
-        builder.Property(e => e.IsDefault)
-            .HasDefaultValue(true);
+        builder.Property(e => e.IsDefault).HasDefaultValue(true);
 
-        builder.Property(e => e.PropertiesJson)
-            .HasMaxLength(16000);
+        builder.Property(e => e.PropertiesJson).HasMaxLength(16000);
 
-        builder.Property(e => e.TransitionsJson)
-            .HasMaxLength(64000);
+        builder.Property(e => e.TransitionsJson).HasMaxLength(64000);
 
-        builder.Property(e => e.RowVersion)
-            .HasMaxLength(16)
-            .IsConcurrencyToken();
+        builder.Property(e => e.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
-        builder.Property(e => e.Version)
-            .HasDefaultValue(1);
+        builder.Property(e => e.Version).HasDefaultValue(1);
 
-        builder.HasMany(e => e.Stages)
+        builder
+            .HasMany(e => e.Stages)
             .WithOne(e => e.Pipeline)
             .HasForeignKey(e => e.PipelineId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasMany(e => e.Transitions)
+        builder
+            .HasMany(e => e.Transitions)
             .WithOne(e => e.Pipeline)
             .HasForeignKey(e => e.PipelineId)
             .OnDelete(DeleteBehavior.Cascade);

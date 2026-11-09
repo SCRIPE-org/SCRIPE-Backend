@@ -3,8 +3,8 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
-using Venue.Application.DTOs;
 using Venue.Application.Authorization;
+using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
@@ -42,7 +42,8 @@ public sealed class GetOperationsCalendarQueryHandler
         IAvailabilityCalendarRepository? calendars = null,
         IBlackoutRepository? blackouts = null,
         IMaintenanceBlockRepository? maintenance = null,
-        IAvailabilityExceptionRepository? exceptions = null)
+        IAvailabilityExceptionRepository? exceptions = null
+    )
     {
         _reservations = reservations;
         _ids = ids;
@@ -59,15 +60,19 @@ public sealed class GetOperationsCalendarQueryHandler
 
     public async Task<Result<OperationsCalendarResponse>> Handle(
         GetOperationsCalendarQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_currentUser.EffectiveTenantId.HasValue)
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["operationsCalendar.tenantRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                _l["operationsCalendar.tenantRequired"]
+            );
         if (!request.DateLocal.HasValue)
             return Error.Validation(ErrorCodes.Required, _l["operationsCalendar.dateRequired"]);
 
-        var publicResourceIds = request.ResourceIds
-            .Where(id => !string.IsNullOrWhiteSpace(id))
+        var publicResourceIds = request
+            .ResourceIds.Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         if (publicResourceIds.Length is < 1 or > MaxResources)
@@ -78,7 +83,10 @@ public sealed class GetOperationsCalendarQueryHandler
         {
             var resourceId = _ids.TryDecrypt(publicId);
             if (!resourceId.HasValue || resourceId.Value == Guid.Empty)
-                return Error.Validation(ErrorCodes.InvalidFormat, _l["operationsCalendar.resourceInvalid"]);
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["operationsCalendar.resourceInvalid"]
+                );
             resourceIds.Add(resourceId.Value);
         }
 
@@ -93,8 +101,11 @@ public sealed class GetOperationsCalendarQueryHandler
             {
                 resource = await _resources.GetByIdAsync(resourceId, ct);
             }
-            if (resource is not null && !resource.IsDeleted
-                && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+            if (
+                resource is not null
+                && !resource.IsDeleted
+                && (await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess
+            )
             {
                 authorizedResources.Add((resourceId, resource));
             }
@@ -103,31 +114,48 @@ public sealed class GetOperationsCalendarQueryHandler
         var authorizedResourceIds = authorizedResources.Select(r => r.Id).ToList();
 
         var zoneResult = TimeZoneContext.Create(request.TimeZoneId);
-        if (!zoneResult.IsSuccess) return zoneResult.Error;
+        if (!zoneResult.IsSuccess)
+            return zoneResult.Error;
         var fromResult = zoneResult.Value.ToUtcStartOfLocalDate(request.DateLocal.Value);
-        if (!fromResult.IsSuccess) return fromResult.Error;
+        if (!fromResult.IsSuccess)
+            return fromResult.Error;
         var toResult = zoneResult.Value.ToUtcStartOfLocalDate(request.DateLocal.Value.AddDays(1));
-        if (!toResult.IsSuccess) return toResult.Error;
+        if (!toResult.IsSuccess)
+            return toResult.Error;
 
         var asOfUtc = _clock.UtcNow;
         var page = await _reservations.GetOperationsCalendarAllocationsAsync(
-            authorizedResourceIds, fromResult.Value, toResult.Value, asOfUtc, MaxBlocks, ct);
-        var blocks = page.Items.Select(item => new OperationsCalendarBlockResponse(
-            _ids.Encrypt(item.Reservation.Id),
-            item.Reservation.ReservationNumber,
-            _ids.Encrypt(item.Reservation.ResourceId),
-            item.Reservation.Status,
-            item.Reservation.RequestedStartUtc,
-            item.Reservation.RequestedEndUtc,
-            item.Reservation.Quantity,
-            _ids.Encrypt(item.Reservation.CustomerPartyId),
-            item.HoldExpiresAtUtc)).ToList();
+            authorizedResourceIds,
+            fromResult.Value,
+            toResult.Value,
+            asOfUtc,
+            MaxBlocks,
+            ct
+        );
+        var blocks = page
+            .Items.Select(item => new OperationsCalendarBlockResponse(
+                _ids.Encrypt(item.Reservation.Id),
+                item.Reservation.ReservationNumber,
+                _ids.Encrypt(item.Reservation.ResourceId),
+                item.Reservation.Status,
+                item.Reservation.RequestedStartUtc,
+                item.Reservation.RequestedEndUtc,
+                item.Reservation.Quantity,
+                _ids.Encrypt(item.Reservation.CustomerPartyId),
+                item.HoldExpiresAtUtc
+            ))
+            .ToList();
 
         // Batch-load active calendars for authorized resources (O(1) database queries)
-        IReadOnlyDictionary<Guid, AvailabilityCalendar> calendarByResource = new Dictionary<Guid, AvailabilityCalendar>();
+        IReadOnlyDictionary<Guid, AvailabilityCalendar> calendarByResource =
+            new Dictionary<Guid, AvailabilityCalendar>();
         if (_calendars is not null && authorizedResourceIds.Count > 0)
         {
-            var activeCalendars = await _calendars.GetActiveForResourcesAsync(authorizedResourceIds, fromResult.Value, ct);
+            var activeCalendars = await _calendars.GetActiveForResourcesAsync(
+                authorizedResourceIds,
+                fromResult.Value,
+                ct
+            );
             calendarByResource = activeCalendars
                 .GroupBy(c => c.ResourceId)
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.EffectiveFrom).First());
@@ -139,46 +167,72 @@ public sealed class GetOperationsCalendarQueryHandler
         {
             if (_blackouts is not null)
             {
-                var blackouts = await _blackouts.GetOverlappingForResourcesAsync(authorizedResourceIds, fromResult.Value, toResult.Value, ct);
+                var blackouts = await _blackouts.GetOverlappingForResourcesAsync(
+                    authorizedResourceIds,
+                    fromResult.Value,
+                    toResult.Value,
+                    ct
+                );
                 foreach (var b in blackouts)
                 {
-                    closures.Add(new OperationsCalendarClosureResponse(
-                        _ids.Encrypt(b.ResourceId),
-                        "Blackout",
-                        b.StartUtc,
-                        b.EndUtc,
-                        b.Reason,
-                        b.HardBlock));
+                    closures.Add(
+                        new OperationsCalendarClosureResponse(
+                            _ids.Encrypt(b.ResourceId),
+                            "Blackout",
+                            b.StartUtc,
+                            b.EndUtc,
+                            b.Reason,
+                            b.HardBlock
+                        )
+                    );
                 }
             }
 
             if (_maintenance is not null)
             {
-                var maintenanceList = await _maintenance.GetOverlappingForResourcesAsync(authorizedResourceIds, fromResult.Value, toResult.Value, ct);
+                var maintenanceList = await _maintenance.GetOverlappingForResourcesAsync(
+                    authorizedResourceIds,
+                    fromResult.Value,
+                    toResult.Value,
+                    ct
+                );
                 foreach (var m in maintenanceList)
                 {
-                    closures.Add(new OperationsCalendarClosureResponse(
-                        _ids.Encrypt(m.ResourceId),
-                        "Maintenance",
-                        m.StartUtc,
-                        m.EndUtc,
-                        m.Reason,
-                        m.HardBlock));
+                    closures.Add(
+                        new OperationsCalendarClosureResponse(
+                            _ids.Encrypt(m.ResourceId),
+                            "Maintenance",
+                            m.StartUtc,
+                            m.EndUtc,
+                            m.Reason,
+                            m.HardBlock
+                        )
+                    );
                 }
             }
 
             if (_exceptions is not null)
             {
-                var exceptions = await _exceptions.GetOverlappingForResourcesAsync(authorizedResourceIds, fromResult.Value, toResult.Value, ct);
-                foreach (var ex in exceptions.Where(e => e.Mode == AvailabilityExceptionMode.Closed))
+                var exceptions = await _exceptions.GetOverlappingForResourcesAsync(
+                    authorizedResourceIds,
+                    fromResult.Value,
+                    toResult.Value,
+                    ct
+                );
+                foreach (
+                    var ex in exceptions.Where(e => e.Mode == AvailabilityExceptionMode.Closed)
+                )
                 {
-                    closures.Add(new OperationsCalendarClosureResponse(
-                        _ids.Encrypt(ex.ResourceId),
-                        "ExceptionClosed",
-                        ex.StartUtc,
-                        ex.EndUtc,
-                        ex.Reason,
-                        false));
+                    closures.Add(
+                        new OperationsCalendarClosureResponse(
+                            _ids.Encrypt(ex.ResourceId),
+                            "ExceptionClosed",
+                            ex.StartUtc,
+                            ex.EndUtc,
+                            ex.Reason,
+                            false
+                        )
+                    );
                 }
             }
         }
@@ -194,7 +248,8 @@ public sealed class GetOperationsCalendarQueryHandler
                     r.SlotPolicy.SlotDurationMinutes,
                     r.SlotPolicy.StartIncrementMinutes,
                     r.SlotPolicy.TimeZoneId,
-                    r.SlotPolicy.AllowMultiSlot);
+                    r.SlotPolicy.AllowMultiSlot
+                );
             }
 
             var workingWindows = new List<OperationsCalendarWorkingWindowResponse>();
@@ -202,30 +257,39 @@ public sealed class GetOperationsCalendarQueryHandler
             {
                 foreach (var w in cal.Windows)
                 {
-                    workingWindows.Add(new OperationsCalendarWorkingWindowResponse(
-                        w.DayOfWeek,
-                        w.StartLocal,
-                        w.EndLocal,
-                        w.CapacityOverride));
+                    workingWindows.Add(
+                        new OperationsCalendarWorkingWindowResponse(
+                            w.DayOfWeek,
+                            w.StartLocal,
+                            w.EndLocal,
+                            w.CapacityOverride
+                        )
+                    );
                 }
             }
 
-            resourceProjections.Add(new OperationsCalendarResourceProjection(
-                _ids.Encrypt(resId),
-                r.Name,
-                slotPolicyDto,
-                workingWindows));
+            resourceProjections.Add(
+                new OperationsCalendarResourceProjection(
+                    _ids.Encrypt(resId),
+                    r.Name,
+                    slotPolicyDto,
+                    workingWindows
+                )
+            );
         }
 
-        return Result.Success(new OperationsCalendarResponse(
-            request.DateLocal.Value,
-            request.TimeZoneId,
-            fromResult.Value,
-            toResult.Value,
-            asOfUtc,
-            page.IsTruncated,
-            blocks,
-            resourceProjections,
-            closures));
+        return Result.Success(
+            new OperationsCalendarResponse(
+                request.DateLocal.Value,
+                request.TimeZoneId,
+                fromResult.Value,
+                toResult.Value,
+                asOfUtc,
+                page.IsTruncated,
+                blocks,
+                resourceProjections,
+                closures
+            )
+        );
     }
 }

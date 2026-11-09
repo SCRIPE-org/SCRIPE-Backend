@@ -22,7 +22,8 @@ public sealed record CreateWorkItemCommand(
     string? IdempotencyKey = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "WorkManagement.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkItems:"];
 }
@@ -39,9 +40,13 @@ public sealed record UpdateWorkItemCommand(
     WorkItemPriority Priority,
     DateTime? DueAt,
     Guid? AssignedToId,
-    bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+    bool IsActive,
+    string? IdempotencyKey = null
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -62,7 +67,11 @@ public sealed record UpdateWorkItemCommand(
 /// <summary>
 /// Delete a work item (soft delete).
 /// </summary>
-public sealed record DeleteWorkItemCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteWorkItemCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "WorkManagement.Enabled";

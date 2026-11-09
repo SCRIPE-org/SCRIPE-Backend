@@ -1,6 +1,4 @@
-﻿
-
-namespace Entitlements.Application.DTOs;
+﻿namespace Entitlements.Application.DTOs;
 
 /// <summary>Response for creating a Stripe Checkout Session.</summary>
 /// <summary>
@@ -66,8 +64,4 @@ public record PaymentLinkResponse(string Url, string LinkId);
 /// <summary>
 /// Represents the CreatePaymentLinkRequest type.
 /// </summary>
-public record CreatePaymentLinkRequest(
-    string EditionId,
-    string SubscriptionType,
-    string? Currency
-);
+public record CreatePaymentLinkRequest(string EditionId, string SubscriptionType, string? Currency);

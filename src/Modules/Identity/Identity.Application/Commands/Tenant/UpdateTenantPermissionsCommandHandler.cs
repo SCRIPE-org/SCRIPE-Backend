@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Events;
@@ -67,12 +67,16 @@ public sealed class UpdateTenantPermissionsCommandHandler
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantIdDecrypted is null)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
         var tenantId = tenantIdDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.update")
-            || !_currentUser.CanAccessTenant(tenantId))
+        if (
+            !_currentUser.HasPermission("tenants.update") || !_currentUser.CanAccessTenant(tenantId)
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
@@ -109,7 +113,8 @@ public sealed class UpdateTenantPermissionsCommandHandler
             // crashing the whole request -- it can only narrow what gets
             // assigned, never assign something unintended.
             var permIdDecrypted = _idEncryption.TryDecrypt(encryptedId);
-            if (permIdDecrypted is null) continue;
+            if (permIdDecrypted is null)
+                continue;
             if (seenPermissionIds.Add(permIdDecrypted.Value))
             {
                 requestedPermissionIds.Add(permIdDecrypted.Value);

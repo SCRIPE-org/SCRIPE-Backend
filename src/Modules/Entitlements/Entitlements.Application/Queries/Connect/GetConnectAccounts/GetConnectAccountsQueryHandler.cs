@@ -1,9 +1,8 @@
-using Entitlements.Application.Queries.Connect;
-using Entitlements.Application.Queries.Connect.GetConnectAccounts;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
-
+using Entitlements.Application.Queries.Connect;
+using Entitlements.Application.Queries.Connect.GetConnectAccounts;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -41,14 +40,20 @@ public sealed class GetConnectAccountsQueryHandler
         var pageSize = Math.Min(request.PageSize, 100);
 
         ConnectOnboardingStatus? statusFilter = null;
-        if (!string.IsNullOrEmpty(request.Status) &&
-            Enum.TryParse<ConnectOnboardingStatus>(request.Status, true, out var parsed))
+        if (
+            !string.IsNullOrEmpty(request.Status)
+            && Enum.TryParse<ConnectOnboardingStatus>(request.Status, true, out var parsed)
+        )
         {
             statusFilter = parsed;
         }
 
         var (items, totalCount) = await _accountRepo.GetPagedAsync(
-            request.Page, pageSize, request.Search, statusFilter, ct
+            request.Page,
+            pageSize,
+            request.Search,
+            statusFilter,
+            ct
         );
 
         // Commission rate from DB singleton — single source of truth
@@ -58,26 +63,33 @@ public sealed class GetConnectAccountsQueryHandler
         var tenantIds = items.Select(x => x.TenantId).Distinct().ToList();
         var tenantDict = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
 
-        var responses = items.Select(a =>
-        {
-            tenantDict.TryGetValue(a.TenantId, out var tenantInfo);
-            var tenantName = tenantInfo?.Name ?? "Unknown Tenant";
+        var responses = items
+            .Select(a =>
+            {
+                tenantDict.TryGetValue(a.TenantId, out var tenantInfo);
+                var tenantName = tenantInfo?.Name ?? "Unknown Tenant";
 
-            return new ConnectAccountListResponse(
-                Id: _idEncryption.Encrypt(a.Id),
-                TenantId: _idEncryption.Encrypt(a.TenantId),
-                TenantName: tenantName,
-                StripeAccountId: a.StripeAccountId,
-                OnboardingStatus: a.OnboardingStatus.ToString(),
-                ChargesEnabled: a.ChargesEnabled,
-                PayoutsEnabled: a.PayoutsEnabled,
-                Country: a.Country,
-                EffectiveCommissionRate: a.CommissionRate ?? defaultRate,
-                TotalPayoutsAmount: a.TotalPayoutsAmount,
-                CreatedAt: a.CreatedAt
-            );
-        }).ToList();
+                return new ConnectAccountListResponse(
+                    Id: _idEncryption.Encrypt(a.Id),
+                    TenantId: _idEncryption.Encrypt(a.TenantId),
+                    TenantName: tenantName,
+                    StripeAccountId: a.StripeAccountId,
+                    OnboardingStatus: a.OnboardingStatus.ToString(),
+                    ChargesEnabled: a.ChargesEnabled,
+                    PayoutsEnabled: a.PayoutsEnabled,
+                    Country: a.Country,
+                    EffectiveCommissionRate: a.CommissionRate ?? defaultRate,
+                    TotalPayoutsAmount: a.TotalPayoutsAmount,
+                    CreatedAt: a.CreatedAt
+                );
+            })
+            .ToList();
 
-        return new PagedResult<ConnectAccountListResponse>(responses, totalCount, request.Page, pageSize);
+        return new PagedResult<ConnectAccountListResponse>(
+            responses,
+            totalCount,
+            request.Page,
+            pageSize
+        );
     }
 }

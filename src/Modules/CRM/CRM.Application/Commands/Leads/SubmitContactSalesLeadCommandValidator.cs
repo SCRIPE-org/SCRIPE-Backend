@@ -5,9 +5,12 @@ namespace CRM.Application.Commands.Leads;
 /// <summary>
 /// Validator for SubmitContactSalesLeadCommand.
 /// </summary>
-public sealed class SubmitContactSalesLeadCommandValidator : AbstractValidator<SubmitContactSalesLeadCommand>
+public sealed class SubmitContactSalesLeadCommandValidator
+    : AbstractValidator<SubmitContactSalesLeadCommand>
 {
-    private static readonly HashSet<string> DisposableEmailDomains = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> DisposableEmailDomains = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "10minutemail.com",
         "guerrillamail.com",

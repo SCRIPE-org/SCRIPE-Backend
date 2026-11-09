@@ -98,7 +98,6 @@ public class TenantSubscription : AuditableEntity<Guid>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? NegotiatedAmount { get; set; }
 
-
     /// <summary>ID of the promotion applied at subscription time (null = no promotion).</summary>
     public Guid? AppliedPromotionId { get; set; }
 
@@ -164,7 +163,6 @@ public class TenantSubscription : AuditableEntity<Guid>
     /// <summary>Reason for the refund (mirrors cancel/suspend reason).</summary>
     [MaxLength(500)]
     public string? RefundReason { get; set; }
-
 
     // ── Navigation ──
     public virtual Edition Edition { get; set; } = null!;

@@ -1,6 +1,6 @@
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
@@ -8,15 +8,15 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Media.Application;
 using Media.Application.Abstractions;
+using Media.Domain.Entities;
 using Media.Domain.Interfaces;
 using Media.Infrastructure.BackgroundJobs;
-using Media.Infrastructure.Providers;
 using Media.Infrastructure.Persistence;
 using Media.Infrastructure.Persistence.Repositories;
+using Media.Infrastructure.Providers;
 using Media.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Media.Domain.Entities;
 
 namespace Media.Infrastructure;
 
@@ -32,7 +32,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddMediaModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddMediaApplication();
@@ -57,12 +58,16 @@ public static class DependencyInjection
 
         // Register repositories
         services.AddScoped<IMediasRepository, MediasRepository>();
-        services.AddScoped<IRepository<MediaFile, Guid>>(sp =>
-            new Repository<MediaFile, Guid>(sp.GetRequiredService<MediaDbContext>()));
-        services.AddScoped<IRepository<MediaFolder, Guid>>(sp =>
-            new Repository<MediaFolder, Guid>(sp.GetRequiredService<MediaDbContext>()));
-        services.AddScoped<IRepository<MediaAccessGrant, Guid>>(sp =>
-            new Repository<MediaAccessGrant, Guid>(sp.GetRequiredService<MediaDbContext>()));
+        services.AddScoped<IRepository<MediaFile, Guid>>(sp => new Repository<MediaFile, Guid>(
+            sp.GetRequiredService<MediaDbContext>()
+        ));
+        services.AddScoped<IRepository<MediaFolder, Guid>>(sp => new Repository<MediaFolder, Guid>(
+            sp.GetRequiredService<MediaDbContext>()
+        ));
+        services.AddScoped<IRepository<MediaAccessGrant, Guid>>(sp => new Repository<
+            MediaAccessGrant,
+            Guid
+        >(sp.GetRequiredService<MediaDbContext>()));
 
         // Cross-module port (Core.Application.Abstractions) — lets other modules
         // (Identity, Communication, Host/API) register a file they saved via
@@ -80,7 +85,8 @@ public static class DependencyInjection
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<MediaSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<MediaSoftDeleteCleanupJob>());
+            sp.GetRequiredService<MediaSoftDeleteCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new MediaModuleRegistration());

@@ -28,13 +28,14 @@ public sealed class MediaEntityExistenceChecker(
     IRepository<MediaFile, Guid> mediaFiles
 ) : IEntityExistenceChecker
 {
-    public IReadOnlyList<string> HandledKeys { get; } =
-    [
-        "media.medias",
-        "media.file",
-    ];
+    public IReadOnlyList<string> HandledKeys { get; } = ["media.medias", "media.file"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
@@ -45,7 +46,11 @@ public sealed class MediaEntityExistenceChecker(
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -55,9 +60,11 @@ public sealed class MediaEntityExistenceChecker(
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
             "media.medias" => (await medias.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
             "media.file" => (await mediaFiles.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 

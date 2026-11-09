@@ -1,8 +1,8 @@
+using System.Threading;
+using System.Threading.Tasks;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 

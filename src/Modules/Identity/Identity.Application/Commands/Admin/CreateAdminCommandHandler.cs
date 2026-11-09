@@ -1,10 +1,10 @@
 // FILE-EXCEPTION: file length
 using System.Security.Cryptography;
 using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
@@ -178,7 +178,14 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
             // brand-new admin, or link a role belonging to a different tenant than this new
             // admin's own request.TenantId.
             var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-                _roleRepository, _adminRepository, _currentUser, roleIds, request.TenantId, _l, ct);
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                roleIds,
+                request.TenantId,
+                _l,
+                ct
+            );
             if (roleValidation.IsFailure)
                 return roleValidation.Error;
         }
@@ -203,8 +210,15 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
             // brand-new admin to an existing, more-privileged group must be gated by the same
             // priority/permission-subset check as a direct role assignment.
             var groupValidation = await RoleAssignabilityGuard.ValidateUserGroupIdsAsync(
-                _userGroupRepository, _roleRepository, _adminRepository, _currentUser, groupIds,
-                request.TenantId, _l, ct);
+                _userGroupRepository,
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                groupIds,
+                request.TenantId,
+                _l,
+                ct
+            );
             if (groupValidation.IsFailure)
                 return groupValidation.Error;
         }
@@ -234,7 +248,11 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
 
         if (!string.IsNullOrWhiteSpace(request.Email))
         {
-            var existingByEmail = await _adminRepository.GetByEmailAsync(request.Email, request.TenantId, ct);
+            var existingByEmail = await _adminRepository.GetByEmailAsync(
+                request.Email,
+                request.TenantId,
+                ct
+            );
             if (existingByEmail != null && existingByEmail.TenantId == request.TenantId)
             {
                 return Error.Conflict(
@@ -248,111 +266,114 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
         Identity.Domain.Entities.Admin admin = null!;
         string? rawSetupToken = null;
 
-        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
-        {
-            // 2. Re-check admin quota inside the transaction
-            if (request.TenantId.HasValue)
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
+            async (cancellationToken) =>
             {
-                var quotaResult = await _quotaService.CanCreateAdminAsync(
-                    request.TenantId.Value,
-                    cancellationToken
-                );
-                if (quotaResult.IsFailure)
+                // 2. Re-check admin quota inside the transaction
+                if (request.TenantId.HasValue)
                 {
-                    return Error.Validation(quotaResult.Error.Message);
+                    var quotaResult = await _quotaService.CanCreateAdminAsync(
+                        request.TenantId.Value,
+                        cancellationToken
+                    );
+                    if (quotaResult.IsFailure)
+                    {
+                        return Error.Validation(quotaResult.Error.Message);
+                    }
                 }
-            }
 
-            // ===== CREATE ADMIN =====
+                // ===== CREATE ADMIN =====
 
-            // Determine password hash and activation state based on mode
-            string passwordHash;
-            bool isAccountActivated;
-            bool mustChangePassword;
-            string? setupTokenHash = null;
-            DateTime? setupTokenExpiry = null;
+                // Determine password hash and activation state based on mode
+                string passwordHash;
+                bool isAccountActivated;
+                bool mustChangePassword;
+                string? setupTokenHash = null;
+                DateTime? setupTokenExpiry = null;
 
-            if (request.SendSetupEmail)
-            {
-                // === EMAIL INVITATION MODE ===
-                // Generate unknowable password (blocks login until account setup)
-                var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
-                passwordHash = _passwordHasher.Hash(randomPassword);
-                isAccountActivated = false;
-                mustChangePassword = false; // They'll set their own password via setup link
+                if (request.SendSetupEmail)
+                {
+                    // === EMAIL INVITATION MODE ===
+                    // Generate unknowable password (blocks login until account setup)
+                    var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+                    passwordHash = _passwordHasher.Hash(randomPassword);
+                    isAccountActivated = false;
+                    mustChangePassword = false; // They'll set their own password via setup link
 
-                // Generate setup token
-                rawSetupToken = GenerateSecureToken();
-                setupTokenHash = HashToken(rawSetupToken);
-                setupTokenExpiry = DateTime.UtcNow.AddHours(24);
-            }
-            else
-            {
-                // === MANUAL PASSWORD MODE ===
-                passwordHash = _passwordHasher.Hash(request.Password!);
-                isAccountActivated = true;
-                mustChangePassword = request.MustChangePassword;
-            }
+                    // Generate setup token
+                    rawSetupToken = GenerateSecureToken();
+                    setupTokenHash = HashToken(rawSetupToken);
+                    setupTokenExpiry = DateTime.UtcNow.AddHours(24);
+                }
+                else
+                {
+                    // === MANUAL PASSWORD MODE ===
+                    passwordHash = _passwordHasher.Hash(request.Password!);
+                    isAccountActivated = true;
+                    mustChangePassword = request.MustChangePassword;
+                }
 
-            admin = new Identity.Domain.Entities.Admin
-            {
-                Id = Guid.NewGuid(),
-                Username = username, // Already prefixed with tenant code
-                PasswordHash = passwordHash,
-                FirstName = request.FirstName,
-                LastName = request.LastName,
-                PhoneNumber = request.PhoneNumber,
-                Email = request.Email ?? string.Empty,
-                Notes = request.Notes,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-                TenantId = request.TenantId,
-                IsSuperAdmin = request.TenantId == null, // System admin if no tenant
-                PasswordLastChanged = request.SendSetupEmail ? null : DateTime.UtcNow,
-                IsAccountActivated = isAccountActivated,
-                MustChangePassword = mustChangePassword,
-                AccountSetupTokenHash = setupTokenHash,
-                AccountSetupTokenExpiry = setupTokenExpiry,
-            };
+                admin = new Identity.Domain.Entities.Admin
+                {
+                    Id = Guid.NewGuid(),
+                    Username = username, // Already prefixed with tenant code
+                    PasswordHash = passwordHash,
+                    FirstName = request.FirstName,
+                    LastName = request.LastName,
+                    PhoneNumber = request.PhoneNumber,
+                    Email = request.Email ?? string.Empty,
+                    Notes = request.Notes,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                    TenantId = request.TenantId,
+                    IsSuperAdmin = request.TenantId == null, // System admin if no tenant
+                    PasswordLastChanged = request.SendSetupEmail ? null : DateTime.UtcNow,
+                    IsAccountActivated = isAccountActivated,
+                    MustChangePassword = mustChangePassword,
+                    AccountSetupTokenHash = setupTokenHash,
+                    AccountSetupTokenExpiry = setupTokenExpiry,
+                };
 
-            // ===== ASSIGN ALL ROLES =====
+                // ===== ASSIGN ALL ROLES =====
 
-            foreach (var roleId in roleIds)
-            {
-                admin.AdminRoles.Add(
-                    new AdminRole
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = admin.Id,
-                        RoleId = roleId,
-                        TenantId = request.TenantId, // Critical: scopes the role to the tenant
-                        InheritToChildren = true,
-                        IsActive = true,
-                        CreatedAt = DateTime.UtcNow,
-                    }
-                );
-            }
+                foreach (var roleId in roleIds)
+                {
+                    admin.AdminRoles.Add(
+                        new AdminRole
+                        {
+                            Id = Guid.NewGuid(),
+                            AdminId = admin.Id,
+                            RoleId = roleId,
+                            TenantId = request.TenantId, // Critical: scopes the role to the tenant
+                            InheritToChildren = true,
+                            IsActive = true,
+                            CreatedAt = DateTime.UtcNow,
+                        }
+                    );
+                }
 
-            // ===== ASSIGN ALL GROUPS =====
-            foreach (var groupId in groupIds)
-            {
-                admin.AdminUserGroups.Add(
-                    new AdminUserGroup
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = admin.Id,
-                        UserGroupId = groupId,
-                        IsActive = true,
-                        CreatedAt = DateTime.UtcNow,
-                    }
-                );
-            }
+                // ===== ASSIGN ALL GROUPS =====
+                foreach (var groupId in groupIds)
+                {
+                    admin.AdminUserGroups.Add(
+                        new AdminUserGroup
+                        {
+                            Id = Guid.NewGuid(),
+                            AdminId = admin.Id,
+                            UserGroupId = groupId,
+                            IsActive = true,
+                            CreatedAt = DateTime.UtcNow,
+                        }
+                    );
+                }
 
-            await _adminRepository.AddAsync(admin, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _adminRepository.AddAsync(admin, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return _idEncryption.Encrypt(admin.Id);
-        }, ct);
+                return _idEncryption.Encrypt(admin.Id);
+            },
+            ct
+        );
 
         if (txResult.IsFailure)
             return txResult;
@@ -362,56 +383,76 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
             await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
 
         // ===== SEND SETUP EMAIL (fire-and-forget, after commit) =====
-        if (request.SendSetupEmail && rawSetupToken != null && !string.IsNullOrWhiteSpace(request.Email))
+        if (
+            request.SendSetupEmail
+            && rawSetupToken != null
+            && !string.IsNullOrWhiteSpace(request.Email)
+        )
         {
-            _ = Task.Run(async () =>
-            {
-                try
+            _ = Task.Run(
+                async () =>
                 {
-                    var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
-                    string accountSetupUrl;
-
-                    if (resolvedTenant != null)
+                    try
                     {
-                        // Tenant admin — use tenant-specific URL
-                        accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
-                            resolvedTenant.Id, resolvedTenant.Code, setupPath, CancellationToken.None);
-                    }
-                    else
-                    {
-                        // System admin — use platform root URL
-                        accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
-                    }
+                        var setupPath =
+                            $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
+                        string accountSetupUrl;
 
-                    _logger.LogInformation(
-                        "[DEV] Account setup URL for admin {AdminId} ({Username}): {SetupUrl}",
-                        admin.Id, username, accountSetupUrl);
-
-                    var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";
-                    await _emailSender.ForRole(EmailSenderRole.Support).SendTemplatedEmailAsync(
-                        request.Email.Trim().ToLowerInvariant(),
-                        "AccountSetup",
-                        new Dictionary<string, string>
+                        if (resolvedTenant != null)
                         {
-                            { "TenantName", tenantName },
-                            { "Username", username },
-                            { "SetupUrl", accountSetupUrl },
-                            { "ExpiryHours", "24" },
-                        },
-                        CancellationToken.None
-                    );
+                            // Tenant admin — use tenant-specific URL
+                            accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
+                                resolvedTenant.Id,
+                                resolvedTenant.Code,
+                                setupPath,
+                                CancellationToken.None
+                            );
+                        }
+                        else
+                        {
+                            // System admin — use platform root URL
+                            accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
+                        }
 
-                    _logger.LogInformation(
-                        "Sent account setup email for admin {AdminId}",
-                        admin.Id);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex,
-                        "Failed to send account setup email for admin {AdminId}",
-                        admin.Id);
-                }
-            }, CancellationToken.None);
+                        _logger.LogInformation(
+                            "[DEV] Account setup URL for admin {AdminId} ({Username}): {SetupUrl}",
+                            admin.Id,
+                            username,
+                            accountSetupUrl
+                        );
+
+                        var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";
+                        await _emailSender
+                            .ForRole(EmailSenderRole.Support)
+                            .SendTemplatedEmailAsync(
+                                request.Email.Trim().ToLowerInvariant(),
+                                "AccountSetup",
+                                new Dictionary<string, string>
+                                {
+                                    { "TenantName", tenantName },
+                                    { "Username", username },
+                                    { "SetupUrl", accountSetupUrl },
+                                    { "ExpiryHours", "24" },
+                                },
+                                CancellationToken.None
+                            );
+
+                        _logger.LogInformation(
+                            "Sent account setup email for admin {AdminId}",
+                            admin.Id
+                        );
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(
+                            ex,
+                            "Failed to send account setup email for admin {AdminId}",
+                            admin.Id
+                        );
+                    }
+                },
+                CancellationToken.None
+            );
         }
 
         return txResult;
@@ -420,10 +461,7 @@ public sealed class CreateAdminCommandHandler : IRequestHandler<CreateAdminComma
     private static string GenerateSecureToken()
     {
         var bytes = RandomNumberGenerator.GetBytes(32);
-        return Convert.ToBase64String(bytes)
-            .Replace('+', '-')
-            .Replace('/', '_')
-            .TrimEnd('=');
+        return Convert.ToBase64String(bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     }
 
     private static string HashToken(string token)

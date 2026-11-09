@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using Analytics.Application.DTOs;
+using AstraFlow.Mapper;
 
 namespace Analytics.Application.Mapping;
 
@@ -12,7 +12,7 @@ public sealed class AnalyticsEventMappingRule : IDeclaredObjectMappingRule
 {
     private static readonly ObjectMappingPair[] MappingPairs =
     [
-        ObjectMappingPair.Create<Entity, AnalyticsEventResponse>()
+        ObjectMappingPair.Create<Entity, AnalyticsEventResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -25,7 +25,9 @@ public sealed class AnalyticsEventMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -48,10 +50,12 @@ public sealed class AnalyticsEventMappingRule : IDeclaredObjectMappingRule
                 entity.Value,
                 entity.Unit,
                 entity.OccurredAt,
-                entity.CreatedAt);
+                entity.CreatedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No AnalyticsEvent mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No AnalyticsEvent mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

@@ -14,13 +14,18 @@ namespace Finance.Application.Tests.Queries;
 public sealed class FinanceAnalyticsQueryHandlersTests
 {
     private readonly Guid _tenantId = Guid.NewGuid();
-    private readonly IFinanceAnalyticsRepository _analytics = Substitute.For<IFinanceAnalyticsRepository>();
-    private readonly ICustomerInvoiceRepository _invoices = Substitute.For<ICustomerInvoiceRepository>();
-    private readonly IRecordedPaymentRepository _payments = Substitute.For<IRecordedPaymentRepository>();
+    private readonly IFinanceAnalyticsRepository _analytics =
+        Substitute.For<IFinanceAnalyticsRepository>();
+    private readonly ICustomerInvoiceRepository _invoices =
+        Substitute.For<ICustomerInvoiceRepository>();
+    private readonly IRecordedPaymentRepository _payments =
+        Substitute.For<IRecordedPaymentRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IFacilityResourceProfileReader _profiles = Substitute.For<IFacilityResourceProfileReader>();
-    private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly IFacilityResourceProfileReader _profiles =
+        Substitute.For<IFacilityResourceProfileReader>();
+    private readonly IOperationalScopeAccessResolver _scope =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly FinanceOperationalScopeGuard _scopeGuard;
 
@@ -34,9 +39,11 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         _ids.Encrypt(Arg.Any<Guid>()).Returns(c => $"enc-{c.Arg<Guid>()}");
         _ids.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
 
-        _invoices.GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
+        _invoices
+            .GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
-        _payments.GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
+        _payments
+            .GetDistinctFacilityResourceProfileIdsAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
 
         _l[Arg.Any<string>()].Returns("localized");
@@ -47,7 +54,14 @@ public sealed class FinanceAnalyticsQueryHandlersTests
     public async Task GetSummary_WhenCallerHasNoTenant_FailsUnauthorized()
     {
         _currentUser.EffectiveTenantId.Returns((Guid?)null);
-        var handler = new GetVenueMoneySummaryQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
+        var handler = new GetVenueMoneySummaryQueryHandler(
+            _analytics,
+            _invoices,
+            _scopeGuard,
+            _currentUser,
+            _ids,
+            _l
+        );
 
         var result = await handler.Handle(new GetVenueMoneySummaryQuery(), CancellationToken.None);
 
@@ -62,7 +76,14 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         _currentUser.HasPermission("finance.payments.view").Returns(false);
         _currentUser.HasPermission("booking.view").Returns(true);
 
-        var handler = new GetVenueMoneySummaryQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
+        var handler = new GetVenueMoneySummaryQueryHandler(
+            _analytics,
+            _invoices,
+            _scopeGuard,
+            _currentUser,
+            _ids,
+            _l
+        );
 
         var result = await handler.Handle(new GetVenueMoneySummaryQuery(), CancellationToken.None);
 
@@ -76,15 +97,30 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         _currentUser.HasPermission("finance.receivables.view").Returns(true);
         _currentUser.HasPermission("finance.payments.view").Returns(false);
 
-        var handler = new GetVenueMoneySummaryQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
+        var handler = new GetVenueMoneySummaryQueryHandler(
+            _analytics,
+            _invoices,
+            _scopeGuard,
+            _currentUser,
+            _ids,
+            _l
+        );
 
         var result = await handler.Handle(new GetVenueMoneySummaryQuery(), CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.Forbidden, result.Error.Code);
-        await _analytics.DidNotReceive().GetSummaryAsync(
-            Arg.Any<Guid>(), Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<Guid?>(),
-            Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+        await _analytics
+            .DidNotReceive()
+            .GetSummaryAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -93,30 +129,68 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         _currentUser.HasPermission("finance.receivables.view").Returns(false);
         _currentUser.HasPermission("finance.payments.view").Returns(true);
 
-        var handler = new GetVenueMoneySummaryQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
+        var handler = new GetVenueMoneySummaryQueryHandler(
+            _analytics,
+            _invoices,
+            _scopeGuard,
+            _currentUser,
+            _ids,
+            _l
+        );
 
         var result = await handler.Handle(new GetVenueMoneySummaryQuery(), CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.Forbidden, result.Error.Code);
-        await _analytics.DidNotReceive().GetSummaryAsync(
-            Arg.Any<Guid>(), Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<Guid?>(),
-            Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+        await _analytics
+            .DidNotReceive()
+            .GetSummaryAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task GetSummary_WhenCallerHasBothFinancePermissions_Succeeds()
     {
         var expectedItem = new VenueMoneySummaryItem(
-            CurrencyCode: "EGP", CommercialValue: 5000m, Collected: 3500m, CollectedToday: 1200m,
-            Outstanding: 1500m, Refunds: 200m, NetCollected: 3300m, OpenReceivablesCount: 3,
-            PaymentsCount: 5, UnallocatedPaymentsCount: 1, UnallocatedPaymentsAmount: 500m);
-        _analytics.GetSummaryAsync(
-            _tenantId, Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<Guid?>(),
-            Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+            CurrencyCode: "EGP",
+            CommercialValue: 5000m,
+            Collected: 3500m,
+            CollectedToday: 1200m,
+            Outstanding: 1500m,
+            Refunds: 200m,
+            NetCollected: 3300m,
+            OpenReceivablesCount: 3,
+            PaymentsCount: 5,
+            UnallocatedPaymentsCount: 1,
+            UnallocatedPaymentsAmount: 500m
+        );
+        _analytics
+            .GetSummaryAsync(
+                _tenantId,
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { expectedItem });
 
-        var handler = new GetVenueMoneySummaryQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
+        var handler = new GetVenueMoneySummaryQueryHandler(
+            _analytics,
+            _invoices,
+            _scopeGuard,
+            _currentUser,
+            _ids,
+            _l
+        );
 
         var result = await handler.Handle(new GetVenueMoneySummaryQuery(), CancellationToken.None);
 
@@ -134,16 +208,35 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         var buckets = new List<VenueMoneyTrendBucket>
         {
             new("2026-10-01", new DateTime(2026, 10, 1), 1000m, 800m, 0m, 800m, "EGP"),
-            new("2026-10-02", new DateTime(2026, 10, 2), 1500m, 1200m, 100m, 1100m, "EGP")
+            new("2026-10-02", new DateTime(2026, 10, 2), 1500m, 1200m, 100m, 1100m, "EGP"),
         };
 
-        _analytics.GetTrendAsync(
-            _tenantId, Arg.Any<DateTime>(), Arg.Any<DateTime>(), "day", Arg.Any<string?>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _analytics
+            .GetTrendAsync(
+                _tenantId,
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                "day",
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(buckets);
 
-        var handler = new GetVenueMoneyTrendQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
+        var handler = new GetVenueMoneyTrendQueryHandler(
+            _analytics,
+            _invoices,
+            _scopeGuard,
+            _currentUser,
+            _ids,
+            _l
+        );
 
-        var result = await handler.Handle(new GetVenueMoneyTrendQuery(Interval: "day"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetVenueMoneyTrendQuery(Interval: "day"),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal(2, result.Value.Buckets.Count);
@@ -157,16 +250,33 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         var rawGuid = Guid.NewGuid();
         var rawItems = new List<VenueMoneyResourcePerformance>
         {
-            new(rawGuid.ToString(), 3000m, 2500m, 500m, 4, 3, "EGP")
+            new(rawGuid.ToString(), 3000m, 2500m, 500m, 4, 3, "EGP"),
         };
 
-        _analytics.GetByResourceAsync(
-            _tenantId, Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _analytics
+            .GetByResourceAsync(
+                _tenantId,
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(rawItems);
 
-        var handler = new GetVenueMoneyByResourceQueryHandler(_analytics, _invoices, _scopeGuard, _currentUser, _ids, _l);
+        var handler = new GetVenueMoneyByResourceQueryHandler(
+            _analytics,
+            _invoices,
+            _scopeGuard,
+            _currentUser,
+            _ids,
+            _l
+        );
 
-        var result = await handler.Handle(new GetVenueMoneyByResourceQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetVenueMoneyByResourceQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Single(result.Value.Items);
@@ -180,16 +290,34 @@ public sealed class FinanceAnalyticsQueryHandlersTests
         var items = new List<VenueMoneyPaymentMethodItem>
         {
             new("Cash", 2000m, 4, 66.7m, "EGP"),
-            new("Card", 1000m, 2, 33.3m, "EGP")
+            new("Card", 1000m, 2, 33.3m, "EGP"),
         };
 
-        _analytics.GetPaymentMethodsAsync(
-            _tenantId, Arg.Any<DateTime?>(), Arg.Any<DateTime?>(), Arg.Any<string?>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _analytics
+            .GetPaymentMethodsAsync(
+                _tenantId,
+                Arg.Any<DateTime?>(),
+                Arg.Any<DateTime?>(),
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(items);
 
-        var handler = new GetVenueMoneyPaymentMethodsQueryHandler(_analytics, _payments, _scopeGuard, _currentUser, _ids, _l);
+        var handler = new GetVenueMoneyPaymentMethodsQueryHandler(
+            _analytics,
+            _payments,
+            _scopeGuard,
+            _currentUser,
+            _ids,
+            _l
+        );
 
-        var result = await handler.Handle(new GetVenueMoneyPaymentMethodsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetVenueMoneyPaymentMethodsQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal(2, result.Value.Items.Count);

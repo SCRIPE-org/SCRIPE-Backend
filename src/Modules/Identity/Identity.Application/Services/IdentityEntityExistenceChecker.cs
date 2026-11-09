@@ -14,9 +14,14 @@ public sealed class IdentityEntityExistenceChecker(
 ) : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } =
-        ["identity.user", "identity.user-group", "identity.theme", "identity.admin"];
+    ["identity.user", "identity.user-group", "identity.theme", "identity.admin"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
@@ -41,7 +46,11 @@ public sealed class IdentityEntityExistenceChecker(
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -51,9 +60,11 @@ public sealed class IdentityEntityExistenceChecker(
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
             "identity.user" => (await users.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
             "identity.user-group" => (await userGroups.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
             // ILoginThemeRepository does not derive from IRepository<TEntity,TId> (it's a
             // hand-rolled marketplace-query interface), so it has no FindAsync to translate
             // into a single WHERE Id IN (...) query -- fall back to a SEQUENTIAL per-id
@@ -61,8 +72,16 @@ public sealed class IdentityEntityExistenceChecker(
             // ones, so it does not reproduce the "second operation on this context instance"
             // bug this method exists to fix; it is just not a single-query batch like the
             // other arms above.
-            "identity.theme" => await FindExistingSequentiallyAsync(entityIds, themes.GetByIdAsync, ct),
-            "identity.admin" => await admins.GetExistingIdsIgnoreFiltersAsync(entityIds, tenantId, ct),
+            "identity.theme" => await FindExistingSequentiallyAsync(
+                entityIds,
+                themes.GetByIdAsync,
+                ct
+            ),
+            "identity.admin" => await admins.GetExistingIdsIgnoreFiltersAsync(
+                entityIds,
+                tenantId,
+                ct
+            ),
             _ => [],
         };
 
@@ -72,7 +91,8 @@ public sealed class IdentityEntityExistenceChecker(
     private static async Task<List<Guid>> FindExistingSequentiallyAsync<T>(
         IReadOnlyCollection<Guid> entityIds,
         Func<Guid, CancellationToken, Task<T?>> getByIdAsync,
-        CancellationToken ct)
+        CancellationToken ct
+    )
         where T : class
     {
         var found = new List<Guid>(entityIds.Count);

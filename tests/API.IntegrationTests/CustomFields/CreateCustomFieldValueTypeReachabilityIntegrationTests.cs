@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -8,18 +9,17 @@ using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
-using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Xunit;
 using TestCommon.Authorization;
+using Xunit;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -68,9 +68,8 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
         }
         """;
 
-    public CreateCustomFieldValueTypeReachabilityIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public CreateCustomFieldValueTypeReachabilityIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public void Deserialize_ShouldAcceptOutOfRangeNumericValueType_ThroughTheRealProductionJsonOptions()
@@ -78,7 +77,9 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
         var jsonOptions = Factory.Services.GetRequiredService<IOptions<JsonOptions>>().Value;
 
         var request = JsonSerializer.Deserialize<CreateCustomFieldRequest>(
-            OutOfRangeValueTypeJson, jsonOptions.JsonSerializerOptions);
+            OutOfRangeValueTypeJson,
+            jsonOptions.JsonSerializerOptions
+        );
 
         request.Should().NotBeNull();
         request!.ValueType.Should().Be((CustomFieldValueType)999);
@@ -90,7 +91,9 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
     {
         var jsonOptions = Factory.Services.GetRequiredService<IOptions<JsonOptions>>().Value;
         var request = JsonSerializer.Deserialize<CreateCustomFieldRequest>(
-            OutOfRangeValueTypeJson, jsonOptions.JsonSerializerOptions)!;
+            OutOfRangeValueTypeJson,
+            jsonOptions.JsonSerializerOptions
+        )!;
 
         var tenantId = Guid.NewGuid();
         var currentUser = ReachabilityUser(tenantId);
@@ -101,9 +104,18 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
         // Same bridging CustomFieldsController.CreateCustomField does from the DTO to
         // the command -- not hand-picking only the fields this scenario cares about.
         var command = new CreateCustomFieldCommand(
-            request.EntityTypeKey, request.Key, request.LabelEn, request.LabelAr,
-            request.PlaceholderEn, request.PlaceholderAr, request.ValueType, request.IsRequired,
-            request.Options, request.SortOrder, request.IsGlobal);
+            request.EntityTypeKey,
+            request.Key,
+            request.LabelEn,
+            request.LabelAr,
+            request.PlaceholderEn,
+            request.PlaceholderAr,
+            request.ValueType,
+            request.IsRequired,
+            request.Options,
+            request.SortOrder,
+            request.IsGlobal
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -111,12 +123,19 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
 
         var repository = new CustomFieldRepository(context);
-        var persisted = await repository.KeyExistsAsync(EntityTypeKey, "bogus_field", null, CancellationToken.None);
+        var persisted = await repository.KeyExistsAsync(
+            EntityTypeKey,
+            "bogus_field",
+            null,
+            CancellationToken.None
+        );
         persisted.Should().BeFalse();
     }
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
@@ -133,20 +152,23 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
             registry,
             new FieldGroupRepository(context),
             new FakeFieldRestrictionQuery(),
-            new NonScopeIntegrationTestPolicy(currentUser));
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+            }
+        );
     }
 
     /// <summary>
@@ -156,7 +178,8 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
     /// The value-type check this file exists to prove also runs ahead of that gate.
     /// </summary>
     private static FakeCurrentUser ReachabilityUser(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("value-type-reachability-integration-test")
             .ForTenant(tenantId);
 
@@ -168,8 +191,13 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            ReachabilityUser(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            ReachabilityUser(tenantId)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -182,38 +210,64 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 
     private sealed class FakeIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString();
+
         public Guid Decrypt(string encryptedId) => Guid.Parse(encryptedId);
-        public Guid? TryDecrypt(string encryptedId) => Guid.TryParse(encryptedId, out var id) ? id : null;
+
+        public Guid? TryDecrypt(string encryptedId) =>
+            Guid.TryParse(encryptedId, out var id) ? id : null;
 
         public string EncryptInt(int id) => id.ToString();
+
         public int DecryptInt(string encryptedId) => int.Parse(encryptedId);
+
         public string EncryptString(string plainText) => plainText;
+
         public string DecryptString(string encryptedText) => encryptedText;
     }
 
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson =
-            new(EntityTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        private static readonly EntityTypeItem PartyPerson = new(
+            EntityTypeKey,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
 
         public void Register(
-            string key, string owningModule, string displayNameEn, string displayNameAr,
-            string permissionResource, bool hasFrontendScreen = true)
+            string key,
+            string owningModule,
+            string displayNameEn,
+            string displayNameAr,
+            string permissionResource,
+            bool hasFrontendScreen = true
+        )
         {
             // No-op: this fake's one entry is fixed at construction.
         }
@@ -233,17 +287,24 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
         // construct a command with IsRequired: true -- those must keep succeeding,
         // which "nothing is restricted anywhere" is the correct default for.
         public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
-            string permissionResource, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+            string permissionResource,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     private sealed class FakeFeatureChecker : IFeatureChecker
     {
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);

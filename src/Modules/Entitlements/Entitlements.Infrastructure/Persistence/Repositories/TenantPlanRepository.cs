@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -34,10 +33,10 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
             // L-10: Use EF.Functions.Like for index-friendly, cross-DB case-insensitive search
             var pattern = $"%{search}%";
             query = query.Where(p =>
-                EF.Functions.Like(p.Name, pattern) ||
-                (p.Description != null && EF.Functions.Like(p.Description, pattern)) ||
-                (p.DisplayNameEn != null && EF.Functions.Like(p.DisplayNameEn, pattern)) ||
-                (p.DisplayNameAr != null && EF.Functions.Like(p.DisplayNameAr, pattern))
+                EF.Functions.Like(p.Name, pattern)
+                || (p.Description != null && EF.Functions.Like(p.Description, pattern))
+                || (p.DisplayNameEn != null && EF.Functions.Like(p.DisplayNameEn, pattern))
+                || (p.DisplayNameAr != null && EF.Functions.Like(p.DisplayNameAr, pattern))
             );
         }
 
@@ -65,7 +64,10 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
             .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted, ct);
     }
 
-    public async Task<Entity?> GetWithFeaturesAndPricesAsync(Guid id, CancellationToken ct = default)
+    public async Task<Entity?> GetWithFeaturesAndPricesAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
     {
         return await DbSet
             .Include(p => p.Features)
@@ -84,19 +86,29 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
             .Include(p => p.Features)
                 .ThenInclude(f => f.TenantFeatureDefinition)
             .Include(p => p.Prices)
-            .Where(p => p.TenantId == tenantId && p.IsActive && p.IsPublic && !p.IsDeleted
-                        && p.Status == PlanStatus.Published)
+            .Where(p =>
+                p.TenantId == tenantId
+                && p.IsActive
+                && p.IsPublic
+                && !p.IsDeleted
+                && p.Status == PlanStatus.Published
+            )
             .OrderBy(p => p.SortOrder)
             .ToListAsync(ct);
     }
 
     public async Task<int> CountActiveSubscribersAsync(Guid planId, CancellationToken ct = default)
     {
-        return await Context.Set<UserSubscription>()
-            .CountAsync(s =>
-                s.TenantPlanId == planId &&
-                !s.IsDeleted &&
-                (s.Status == UserSubscriptionStatus.Active || s.Status == UserSubscriptionStatus.Trial),
+        return await Context
+            .Set<UserSubscription>()
+            .CountAsync(
+                s =>
+                    s.TenantPlanId == planId
+                    && !s.IsDeleted
+                    && (
+                        s.Status == UserSubscriptionStatus.Active
+                        || s.Status == UserSubscriptionStatus.Trial
+                    ),
                 ct
             );
     }
@@ -112,10 +124,11 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
         // has no filter either, so it applies to soft-deleted rows too — matching here avoids
         // a DbUpdateException on insert when a name collides with a soft-deleted plan.
         return await AsNoTracking()
-            .AnyAsync(p =>
-                p.TenantId == tenantId &&
-                p.Name == name &&
-                (!excludeId.HasValue || p.Id != excludeId.Value),
+            .AnyAsync(
+                p =>
+                    p.TenantId == tenantId
+                    && p.Name == name
+                    && (!excludeId.HasValue || p.Id != excludeId.Value),
                 ct
             );
     }
@@ -123,7 +136,8 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
     /// <inheritdoc />
     public async Task SoftDeleteFeaturesAsync(Guid planId, CancellationToken ct = default)
     {
-        var features = await Context.Set<TenantPlanFeature>()
+        var features = await Context
+            .Set<TenantPlanFeature>()
             .Where(f => f.TenantPlanId == planId && !f.IsDeleted)
             .ToListAsync(ct);
 
@@ -137,7 +151,8 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
     /// <inheritdoc />
     public async Task SoftDeletePricesAsync(Guid planId, CancellationToken ct = default)
     {
-        var prices = await Context.Set<TenantPlanPrice>()
+        var prices = await Context
+            .Set<TenantPlanPrice>()
             .Where(p => p.TenantPlanId == planId && !p.IsDeleted)
             .ToListAsync(ct);
 
@@ -163,8 +178,11 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
     /// <inheritdoc />
     public async Task ArchivePublishedVersionsAsync(Guid planId, CancellationToken ct = default)
     {
-        var publishedVersions = await Context.Set<TenantPlanVersion>()
-            .Where(v => v.TenantPlanId == planId && !v.IsDeleted && v.Status == PlanVersionStatus.Published)
+        var publishedVersions = await Context
+            .Set<TenantPlanVersion>()
+            .Where(v =>
+                v.TenantPlanId == planId && !v.IsDeleted && v.Status == PlanVersionStatus.Published
+            )
             .ToListAsync(ct);
 
         foreach (var version in publishedVersions)
@@ -181,27 +199,41 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<TenantPlanFeature>> GetFeaturesForSnapshotAsync(Guid planId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<TenantPlanFeature>> GetFeaturesForSnapshotAsync(
+        Guid planId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<TenantPlanFeature>()
+        return await Context
+            .Set<TenantPlanFeature>()
             .AsNoTracking()
             .Where(f => f.TenantPlanId == planId && !f.IsDeleted)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<TenantPlanPrice>> GetPricesForSnapshotAsync(Guid planId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<TenantPlanPrice>> GetPricesForSnapshotAsync(
+        Guid planId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<TenantPlanPrice>()
+        return await Context
+            .Set<TenantPlanPrice>()
             .AsNoTracking()
             .Where(p => p.TenantPlanId == planId && !p.IsDeleted)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task<Entity?> GetByNameAndTenantAsync(string name, Guid tenantId, CancellationToken ct = default)
+    public async Task<Entity?> GetByNameAndTenantAsync(
+        string name,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
-        return await DbSet
-            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Name == name && !p.IsDeleted, ct);
+        return await DbSet.FirstOrDefaultAsync(
+            p => p.TenantId == tenantId && p.Name == name && !p.IsDeleted,
+            ct
+        );
     }
 }

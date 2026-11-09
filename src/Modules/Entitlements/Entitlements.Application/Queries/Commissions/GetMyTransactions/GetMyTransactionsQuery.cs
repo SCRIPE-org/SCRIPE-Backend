@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
 using Entitlements.Application.Queries.Commissions.GetMyTransactions;
 using Entitlements.Application.Queries.Connect;
-using Core.Application.Common;
-using AstraFlow.Mediator;
 
 namespace Entitlements.Application.Queries.Commissions.GetMyTransactions;
 

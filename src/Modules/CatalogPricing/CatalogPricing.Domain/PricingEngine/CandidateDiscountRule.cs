@@ -61,28 +61,40 @@ public sealed record CandidateDiscountRule
         bool conditionsMatched,
         DateTime effectiveFromUtc,
         DateTime? effectiveToUtc = null,
-        string? currencyCode = null)
+        string? currencyCode = null
+    )
     {
         if (value < 0)
-            throw new ArgumentOutOfRangeException(nameof(value), "Discount value must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(value),
+                "Discount value must not be negative."
+            );
 
         switch (calculationType)
         {
             case DiscountCalculationType.PercentageOff:
                 if (value > 1)
-                    throw new ArgumentOutOfRangeException(nameof(value), "A percentage-off discount value must be between 0 and 1.");
+                    throw new ArgumentOutOfRangeException(
+                        nameof(value),
+                        "A percentage-off discount value must be between 0 and 1."
+                    );
                 if (currencyCode is not null)
                     throw new ArgumentException(
                         "A percentage-off discount is currency-agnostic and must not carry a currency code.",
-                        nameof(currencyCode));
+                        nameof(currencyCode)
+                    );
                 break;
 
             case DiscountCalculationType.AmountOff:
                 if (currencyCode is null)
                     throw new ArgumentException(
                         "An amount-off discount must specify the currency its Value is denominated in.",
-                        nameof(currencyCode));
-                currencyCode = CurrencyPrecision.ValidateCurrencyCode(currencyCode, nameof(currencyCode));
+                        nameof(currencyCode)
+                    );
+                currencyCode = CurrencyPrecision.ValidateCurrencyCode(
+                    currencyCode,
+                    nameof(currencyCode)
+                );
                 break;
 
             default:

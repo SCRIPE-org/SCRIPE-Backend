@@ -54,8 +54,11 @@ public interface IAuditService
     /// <param name="ct">Cancellation token for persistence.</param>
     /// <returns>A task that completes after the central audit write is durable.</returns>
     Task WriteCommittedEntityChangeAsync(AuditLog auditLog, CancellationToken ct = default) =>
-        Task.FromException(new NotSupportedException(
-            "This audit service does not support committed entity audit delivery."));
+        Task.FromException(
+            new NotSupportedException(
+                "This audit service does not support committed entity audit delivery."
+            )
+        );
 
     /// <summary>
     /// Log a security event (access denied, account locked, etc.)

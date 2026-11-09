@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
@@ -57,7 +56,8 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<TenantPlan> TenantPlans => Set<TenantPlan>();
     public DbSet<TenantPlanFeature> TenantPlanFeatures => Set<TenantPlanFeature>();
     public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
-    public DbSet<TenantFeatureDefinition> TenantFeatureDefinitions => Set<TenantFeatureDefinition>();
+    public DbSet<TenantFeatureDefinition> TenantFeatureDefinitions =>
+        Set<TenantFeatureDefinition>();
     public DbSet<TenantPlanPrice> TenantPlanPrices => Set<TenantPlanPrice>();
     public DbSet<TenantPlanVersion> TenantPlanVersions => Set<TenantPlanVersion>();
     public DbSet<TenantPlanPromotion> TenantPlanPromotions => Set<TenantPlanPromotion>();
@@ -70,12 +70,14 @@ public abstract class EntitlementsDbContext : BaseDbContext
 
     // ── Revenue Analytics ──
     public DbSet<AnalyticsSnapshot> AnalyticsSnapshots => Set<AnalyticsSnapshot>();
-    public DbSet<AnalyticsReportPreference> AnalyticsReportPreferences => Set<AnalyticsReportPreference>();
+    public DbSet<AnalyticsReportPreference> AnalyticsReportPreferences =>
+        Set<AnalyticsReportPreference>();
 
     // ── Post-Billing Commission System (PayPal/Paymob Tier 2) ──
     public DbSet<CommissionLedgerEntry> CommissionLedgerEntries => Set<CommissionLedgerEntry>();
     public DbSet<CommissionInvoice> CommissionInvoices => Set<CommissionInvoice>();
-    public DbSet<CommissionChargeAttempt> CommissionChargeAttempts => Set<CommissionChargeAttempt>();
+    public DbSet<CommissionChargeAttempt> CommissionChargeAttempts =>
+        Set<CommissionChargeAttempt>();
     public DbSet<GatewayPriceMapping> GatewayPriceMappings => Set<GatewayPriceMapping>();
 
     // ── Onboarding Engine ──
@@ -96,7 +98,8 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<StripeEventLog> StripeEventLogs => Set<StripeEventLog>();
     public DbSet<PaymobEventLog> PaymobEventLogs => Set<PaymobEventLog>();
     public DbSet<PendingSignupSession> PendingSignupSessions => Set<PendingSignupSession>();
-    public DbSet<RecurringBillingAttempt> RecurringBillingAttempts => Set<RecurringBillingAttempt>();
+    public DbSet<RecurringBillingAttempt> RecurringBillingAttempts =>
+        Set<RecurringBillingAttempt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -142,7 +145,10 @@ public abstract class EntitlementsDbContext : BaseDbContext
         entity.ToTable(t =>
         {
             t.HasCheckConstraint("CK_QuotaCounters_Used_NonNegative", $"{Quote(used)} >= 0");
-            t.HasCheckConstraint("CK_QuotaCounters_Reserved_NonNegative", $"{Quote(reserved)} >= 0");
+            t.HasCheckConstraint(
+                "CK_QuotaCounters_Reserved_NonNegative",
+                $"{Quote(reserved)} >= 0"
+            );
         });
     }
 
@@ -169,21 +175,25 @@ public abstract class EntitlementsDbContext : BaseDbContext
     {
         if (Provider == DatabaseProvider.SqlServer)
         {
-            modelBuilder.Entity<GatewayPriceMapping>()
+            modelBuilder
+                .Entity<GatewayPriceMapping>()
                 .HasIndex(m => new { m.EditionPriceId, m.Gateway })
                 .HasFilter("\"IsActive\" = 1");
 
-            modelBuilder.Entity<TenantPaymentGateway>()
+            modelBuilder
+                .Entity<TenantPaymentGateway>()
                 .HasIndex(e => new { e.TenantId, e.Gateway })
                 .HasFilter("\"IsDeleted\" = 0");
         }
         else if (Provider == DatabaseProvider.PostgreSql)
         {
-            modelBuilder.Entity<GatewayPriceMapping>()
+            modelBuilder
+                .Entity<GatewayPriceMapping>()
                 .HasIndex(m => new { m.EditionPriceId, m.Gateway })
                 .HasFilter("\"is_active\" = true");
 
-            modelBuilder.Entity<TenantPaymentGateway>()
+            modelBuilder
+                .Entity<TenantPaymentGateway>()
                 .HasIndex(e => new { e.TenantId, e.Gateway })
                 .HasFilter("\"is_deleted\" = false");
         }

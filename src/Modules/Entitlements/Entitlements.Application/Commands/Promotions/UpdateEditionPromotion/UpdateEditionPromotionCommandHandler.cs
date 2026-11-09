@@ -1,11 +1,11 @@
-using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
-using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
+using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -80,14 +80,19 @@ public sealed class UpdateEditionPromotionCommandHandler
             promo.Type,
             promo.DiscountCurrency,
             promo.ApplicableCycle,
-            promo.DurationType);
+            promo.DurationType
+        );
 
         if (newSyncStatus == PromoSyncStatus.NotSyncable)
         {
             // Became ineligible (or was already ineligible — record the reason)
             promo.SyncStatus = PromoSyncStatus.NotSyncable;
             promo.SyncError = CreateEditionPromotionCommandHandler.BuildNotSyncableReason(
-                edition, promo.Type, promo.DiscountCurrency, promo.ApplicableCycle);
+                edition,
+                promo.Type,
+                promo.DiscountCurrency,
+                promo.ApplicableCycle
+            );
         }
         else
         {
@@ -96,8 +101,10 @@ public sealed class UpdateEditionPromotionCommandHandler
             //   - Was Synced but is being re-activated (IsActive toggled back on)
             //   - Attributes relevant to Stripe changed (MaxRedemptions, ValidUntil)
             var wasNotSyncable = promo.SyncStatus == PromoSyncStatus.NotSyncable;
-            var wasReactivated = request.IsActive == true && promo.SyncStatus == PromoSyncStatus.Synced;
-            var stripeRelevantFieldChanged = request.MaxRedemptions.HasValue || request.ValidUntil.HasValue;
+            var wasReactivated =
+                request.IsActive == true && promo.SyncStatus == PromoSyncStatus.Synced;
+            var stripeRelevantFieldChanged =
+                request.MaxRedemptions.HasValue || request.ValidUntil.HasValue;
 
             if (wasNotSyncable || wasReactivated || stripeRelevantFieldChanged)
             {

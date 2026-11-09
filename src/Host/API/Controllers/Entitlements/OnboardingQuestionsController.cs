@@ -1,20 +1,20 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands.Onboarding.Questions.CreateOnboardingQuestion;
-using Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQuestion;
-using Entitlements.Application.Commands.Onboarding.Questions.DeleteOnboardingQuestion;
 using Entitlements.Application.Commands.Onboarding.CreateAnswerOption;
-using Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 using Entitlements.Application.Commands.Onboarding.DeleteAnswerOption;
+using Entitlements.Application.Commands.Onboarding.Questions.CreateOnboardingQuestion;
+using Entitlements.Application.Commands.Onboarding.Questions.DeleteOnboardingQuestion;
+using Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQuestion;
 using Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
+using Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 using Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditions;
 using Entitlements.Application.DTOs.Onboarding;
-using Entitlements.Application.Queries.Onboarding.Questions.GetOnboardingQuestions;
 using Entitlements.Application.Queries.Onboarding.Questions.GetOnboardingQuestionById;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Onboarding.Questions.GetOnboardingQuestions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -40,18 +40,24 @@ public class OnboardingQuestionsController : ControllerBase
     /// <summary>Get paginated list of onboarding questions.</summary>
     [HttpGet]
     [PermissionRequired("onboarding_questions.view")]
-    [ProducesResponseType(typeof(PagedResult<AdminOnboardingQuestionListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<AdminOnboardingQuestionListResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetQuestions(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? categoryId = null,
         [FromQuery] bool includeInactive = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
-            new GetOnboardingQuestionsQuery(page, pageSize, search, categoryId, includeInactive), ct);
+            new GetOnboardingQuestionsQuery(page, pageSize, search, categoryId, includeInactive),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -63,9 +69,7 @@ public class OnboardingQuestionsController : ControllerBase
     public async Task<IActionResult> GetQuestionById(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetOnboardingQuestionByIdQuery(id), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new onboarding question with answer options.</summary>
@@ -76,7 +80,8 @@ public class OnboardingQuestionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateQuestion(
         [FromBody] CreateOnboardingQuestionCommand command,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
@@ -94,13 +99,12 @@ public class OnboardingQuestionsController : ControllerBase
     public async Task<IActionResult> UpdateQuestion(
         string id,
         [FromBody] UpdateOnboardingQuestionCommand command,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var commandWithId = command with { Id = id };
         var result = await _mediator.Send(commandWithId, ct);
-        return result.IsSuccess
-            ? NoContent()
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Soft-delete an onboarding question (blocked for system questions).</summary>
@@ -112,9 +116,7 @@ public class OnboardingQuestionsController : ControllerBase
     public async Task<IActionResult> DeleteQuestion(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new DeleteOnboardingQuestionCommand(id), ct);
-        return result.IsSuccess
-            ? NoContent()
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     // ── Answer Options ────────────────────────────────────────────────────────
@@ -122,14 +124,15 @@ public class OnboardingQuestionsController : ControllerBase
     /// <summary>Get all answer options under a question.</summary>
     [HttpGet("{questionId}/options")]
     [PermissionRequired("onboarding_questions.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<AdminAnswerOptionResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<AdminAnswerOptionResponse>),
+        StatusCodes.Status200OK
+    )]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetOptions(string questionId, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetOnboardingQuestionByIdQuery(questionId), ct);
-        return result.IsSuccess
-            ? Ok(result.Value.Options)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value.Options) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Create a new answer option under a question.</summary>
@@ -142,25 +145,31 @@ public class OnboardingQuestionsController : ControllerBase
     public async Task<IActionResult> CreateOption(
         string questionId,
         [FromBody] CreateAnswerOptionRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new CreateAnswerOptionCommand(
-            QuestionId: questionId,
-            Value: body.Value,
-            LabelEn: body.LabelEn,
-            LabelAr: body.LabelAr,
-            SublabelEn: body.SublabelEn,
-            SublabelAr: body.SublabelAr,
-            IconKey: body.IconKey,
-            SignalWeight: body.SignalWeight,
-            RelevanceBoost: body.RelevanceBoost
-        ), ct);
+        var result = await _mediator.Send(
+            new CreateAnswerOptionCommand(
+                QuestionId: questionId,
+                Value: body.Value,
+                LabelEn: body.LabelEn,
+                LabelAr: body.LabelAr,
+                SublabelEn: body.SublabelEn,
+                SublabelAr: body.SublabelAr,
+                IconKey: body.IconKey,
+                SignalWeight: body.SignalWeight,
+                RelevanceBoost: body.RelevanceBoost
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return Created($"/api/v1/onboarding/questions/{questionId}/options/{result.Value}",
-            new { id = result.Value });
+        return Created(
+            $"/api/v1/onboarding/questions/{questionId}/options/{result.Value}",
+            new { id = result.Value }
+        );
     }
 
     /// <summary>Update an answer option.</summary>
@@ -174,20 +183,24 @@ public class OnboardingQuestionsController : ControllerBase
         string questionId,
         string optionId,
         [FromBody] UpdateAnswerOptionRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new UpdateAnswerOptionCommand(
-            QuestionId: questionId,
-            OptionId: optionId,
-            Value: body.Value,
-            LabelEn: body.LabelEn,
-            LabelAr: body.LabelAr,
-            SublabelEn: body.SublabelEn,
-            SublabelAr: body.SublabelAr,
-            IconKey: body.IconKey,
-            SignalWeight: body.SignalWeight,
-            RelevanceBoost: body.RelevanceBoost
-        ), ct);
+        var result = await _mediator.Send(
+            new UpdateAnswerOptionCommand(
+                QuestionId: questionId,
+                OptionId: optionId,
+                Value: body.Value,
+                LabelEn: body.LabelEn,
+                LabelAr: body.LabelAr,
+                SublabelEn: body.SublabelEn,
+                SublabelAr: body.SublabelAr,
+                IconKey: body.IconKey,
+                SignalWeight: body.SignalWeight,
+                RelevanceBoost: body.RelevanceBoost
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -205,12 +218,11 @@ public class OnboardingQuestionsController : ControllerBase
     public async Task<IActionResult> DeleteOption(
         string questionId,
         string optionId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new DeleteAnswerOptionCommand(questionId, optionId), ct);
-        return result.IsSuccess
-            ? NoContent()
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Reorder answer options within a question.</summary>
@@ -223,10 +235,13 @@ public class OnboardingQuestionsController : ControllerBase
     public async Task<IActionResult> ReorderOptions(
         string questionId,
         [FromBody] ReorderOptionsRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new ReorderAnswerOptionsCommand(questionId, body.OrderedOptionIds), ct);
+            new ReorderAnswerOptionsCommand(questionId, body.OrderedOptionIds),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -239,19 +254,21 @@ public class OnboardingQuestionsController : ControllerBase
     public async Task<IActionResult> UpdateOptionConditions(
         string optionId,
         [FromBody] UpdateConditionsRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var conditions = new List<AnswerOptionConditionDto>();
         foreach (var c in body.Conditions)
         {
-            conditions.Add(new AnswerOptionConditionDto(c.DependsOnQuestionKey, c.MatchValues, c.MatchMode));
+            conditions.Add(
+                new AnswerOptionConditionDto(c.DependsOnQuestionKey, c.MatchValues, c.MatchMode)
+            );
         }
 
         var result = await _mediator.Send(
-            new UpdateAnswerOptionConditionsCommand(
-                OptionId: optionId,
-                Conditions: conditions
-            ), ct);
+            new UpdateAnswerOptionConditionsCommand(OptionId: optionId, Conditions: conditions),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);

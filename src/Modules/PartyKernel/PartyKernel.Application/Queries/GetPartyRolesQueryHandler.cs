@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetPartyRolesQueryHandler
     private readonly IPartyRoleRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetPartyRolesQueryHandler(
-        IPartyRoleRepository repository,
-        IMapper mapper)
+    public GetPartyRolesQueryHandler(IPartyRoleRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,7 +24,8 @@ public sealed class GetPartyRolesQueryHandler
 
     public async Task<Result<PagedResult<PartyRoleListResponse>>> Handle(
         GetPartyRolesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = request.PartyId.HasValue
             ? await _repository.GetPagedAsync(
@@ -34,18 +33,16 @@ public sealed class GetPartyRolesQueryHandler
                 request.PageSize,
                 request.Search,
                 request.PartyId,
-                ct)
-            : await _repository.GetPagedAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                ct);
+                ct
+            )
+            : await _repository.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
 
         var dtos = _mapper.Map<List<PartyRoleListResponse>>(items);
         return new PagedResult<PartyRoleListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

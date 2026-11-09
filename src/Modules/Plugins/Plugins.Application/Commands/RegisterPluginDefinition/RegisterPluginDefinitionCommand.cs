@@ -1,7 +1,7 @@
-using Core.Application.Common;
-using Plugins.Domain.Enums;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Application.Idempotency;
+using Plugins.Domain.Enums;
 
 namespace Plugins.Application.Commands.RegisterPluginDefinition;
 

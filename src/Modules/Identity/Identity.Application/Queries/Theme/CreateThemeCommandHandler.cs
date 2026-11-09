@@ -1,14 +1,13 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Theme;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // COMMAND HANDLERS
@@ -26,28 +25,50 @@ public sealed class CreateThemeCommandHandler
 
     public CreateThemeCommandHandler(
         ILoginThemeRepository themeRepo,
-        IIdentityUnitOfWork unitOfWork)
+        IIdentityUnitOfWork unitOfWork
+    )
     {
         _themeRepo = themeRepo;
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result<ThemeDetailDto>> Handle(CreateThemeCommand request, CancellationToken ct)
+    public async Task<Result<ThemeDetailDto>> Handle(
+        CreateThemeCommand request,
+        CancellationToken ct
+    )
     {
         // Server-side validation: slug uniqueness
         if (await _themeRepo.SlugExistsAsync(request.Slug, ct: ct))
-            return Result.Failure<ThemeDetailDto>(Error.Conflict("Theme.SlugExists",
-                $"A theme with slug '{request.Slug}' already exists"));
+            return Result.Failure<ThemeDetailDto>(
+                Error.Conflict(
+                    "Theme.SlugExists",
+                    $"A theme with slug '{request.Slug}' already exists"
+                )
+            );
 
         // Server-side validation: slug format
         if (!IsValidSlug(request.Slug))
-            return Result.Failure<ThemeDetailDto>(Error.Validation("Theme.InvalidSlug",
-                "Slug must be lowercase, alphanumeric with hyphens only"));
+            return Result.Failure<ThemeDetailDto>(
+                Error.Validation(
+                    "Theme.InvalidSlug",
+                    "Slug must be lowercase, alphanumeric with hyphens only"
+                )
+            );
 
         // Server-side validation: pricing type enum
-        if (!Enum.TryParse<Identity.Domain.Enums.ThemePricingType>(request.PricingType, true, out var pricingType))
-            return Result.Failure<ThemeDetailDto>(Error.Validation("Theme.InvalidPricingType",
-                $"Invalid pricing type '{request.PricingType}'. Valid values: Free, EditionGated, StandaloneOnly"));
+        if (
+            !Enum.TryParse<Identity.Domain.Enums.ThemePricingType>(
+                request.PricingType,
+                true,
+                out var pricingType
+            )
+        )
+            return Result.Failure<ThemeDetailDto>(
+                Error.Validation(
+                    "Theme.InvalidPricingType",
+                    $"Invalid pricing type '{request.PricingType}'. Valid values: Free, EditionGated, StandaloneOnly"
+                )
+            );
 
         var theme = new LoginTheme
         {
@@ -64,7 +85,8 @@ public sealed class CreateThemeCommandHandler
             PreviewImageUrl = request.PreviewImageUrl,
             PreviewDarkImageUrl = request.PreviewDarkImageUrl,
             ThumbnailImageUrl = request.ThumbnailImageUrl,
-            ScreenshotsJson = request.Screenshots != null ? JsonSerializer.Serialize(request.Screenshots) : null,
+            ScreenshotsJson =
+                request.Screenshots != null ? JsonSerializer.Serialize(request.Screenshots) : null,
             AccentColor = request.AccentColor,
             ThemeDataJson = request.ThemeDataJson,
             ThemeSchemaVersion = request.ThemeSchemaVersion,
@@ -90,46 +112,48 @@ public sealed class CreateThemeCommandHandler
         await _themeRepo.AddAsync(theme, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return Result.Success(new ThemeDetailDto
-        {
-            Id = theme.Id.ToString(),
-            Slug = theme.Slug,
-            Name = theme.Name,
-            Description = theme.Description,
-            LongDescription = theme.LongDescription,
-            Category = theme.Category,
-            TargetIndustry = theme.TargetIndustry,
-            ThumbnailImageUrl = theme.ThumbnailImageUrl,
-            AccentColor = theme.AccentColor,
-            Tags = request.Tags,
-            IsFree = theme.IsFree,
-            PricingType = theme.PricingType.ToString(),
-            MinTierLevel = theme.MinTierLevel,
-            IsAlsoBuyable = theme.IsAlsoBuyable,
-            Price = theme.Price,
-            PriceCurrency = theme.PriceCurrency,
-            IsSystem = theme.IsSystem,
-            IsFeatured = theme.IsFeatured,
-            IsNew = theme.IsNew,
-            HasDarkMode = theme.HasDarkMode,
-            HasAccessibilityPreset = theme.HasAccessibilityPreset,
-            HasContentBlocks = theme.HasContentBlocks,
-            UsageCount = 0,
-            LikeCount = 0,
-            AuthorName = theme.AuthorName,
-            Version = theme.Version,
-            PublishedAt = theme.PublishedAt,
-            PreviewImageUrl = theme.PreviewImageUrl,
-            PreviewDarkImageUrl = theme.PreviewDarkImageUrl,
-            Screenshots = request.Screenshots,
-            CompatibleLayouts = theme.CompatibleLayouts,
-            ThemeDataJson = theme.ThemeDataJson,
-            ThemeSchemaVersion = theme.ThemeSchemaVersion,
-            DisplayOrder = theme.DisplayOrder,
-            IsFavorited = false,
-            IsApplied = false,
-            IsAvailable = true,
-        });
+        return Result.Success(
+            new ThemeDetailDto
+            {
+                Id = theme.Id.ToString(),
+                Slug = theme.Slug,
+                Name = theme.Name,
+                Description = theme.Description,
+                LongDescription = theme.LongDescription,
+                Category = theme.Category,
+                TargetIndustry = theme.TargetIndustry,
+                ThumbnailImageUrl = theme.ThumbnailImageUrl,
+                AccentColor = theme.AccentColor,
+                Tags = request.Tags,
+                IsFree = theme.IsFree,
+                PricingType = theme.PricingType.ToString(),
+                MinTierLevel = theme.MinTierLevel,
+                IsAlsoBuyable = theme.IsAlsoBuyable,
+                Price = theme.Price,
+                PriceCurrency = theme.PriceCurrency,
+                IsSystem = theme.IsSystem,
+                IsFeatured = theme.IsFeatured,
+                IsNew = theme.IsNew,
+                HasDarkMode = theme.HasDarkMode,
+                HasAccessibilityPreset = theme.HasAccessibilityPreset,
+                HasContentBlocks = theme.HasContentBlocks,
+                UsageCount = 0,
+                LikeCount = 0,
+                AuthorName = theme.AuthorName,
+                Version = theme.Version,
+                PublishedAt = theme.PublishedAt,
+                PreviewImageUrl = theme.PreviewImageUrl,
+                PreviewDarkImageUrl = theme.PreviewDarkImageUrl,
+                Screenshots = request.Screenshots,
+                CompatibleLayouts = theme.CompatibleLayouts,
+                ThemeDataJson = theme.ThemeDataJson,
+                ThemeSchemaVersion = theme.ThemeSchemaVersion,
+                DisplayOrder = theme.DisplayOrder,
+                IsFavorited = false,
+                IsApplied = false,
+                IsAvailable = true,
+            }
+        );
     }
 
     private static bool IsValidSlug(string slug) =>

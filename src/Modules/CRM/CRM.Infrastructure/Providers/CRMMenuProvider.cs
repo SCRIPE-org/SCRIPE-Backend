@@ -21,19 +21,20 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
     /// <summary>
     /// Dedicated primary rail workspace definition for CRM operations (SortOrder 10, Hue 249).
     /// </summary>
-    public WorkspaceDefinition Workspace => new(
-        Key: "crm",
-        NameEn: "CRM",
-        NameAr: "إدارة علاقات العملاء",
-        Icon: "LayoutGrid",
-        SortOrder: 10,
-        ColorHue: 249,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "CRM.Enabled",
-        HomeRoute: "/crm"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "crm",
+            NameEn: "CRM",
+            NameAr: "إدارة علاقات العملاء",
+            Icon: "LayoutGrid",
+            SortOrder: 10,
+            ColorHue: 249,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "CRM.Enabled",
+            HomeRoute: "/crm"
+        );
 
     /// <summary>
     /// Returns the hierarchical secondary-rail menu items for CRM operations.

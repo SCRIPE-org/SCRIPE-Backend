@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
 using Integrations.Domain.Entities;
 using Integrations.Domain.Interfaces;
-using Integrations.Application.Abstractions;
+using NSubstitute;
 
 namespace Integrations.Application.Tests.Commands;
 
@@ -16,7 +16,8 @@ public sealed class UpdateIntegrationCommandHandlerTests
 {
     private readonly IIntegrationRepository _repository = Substitute.For<IIntegrationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
+    private readonly IIntegrationsUnitOfWork _unitOfWork =
+        Substitute.For<IIntegrationsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdateIntegrationCommandHandler _handler;
 
@@ -29,13 +30,22 @@ public sealed class UpdateIntegrationCommandHandlerTests
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
         // Arrange
-        var command = new UpdateIntegrationCommand("encrypted-id", "Updated Name", "Updated Description", true);
+        var command = new UpdateIntegrationCommand(
+            "encrypted-id",
+            "Updated Name",
+            "Updated Description",
+            true
+        );
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _repository.NameExistsAsync(command.Name, decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
+        _repository
+            .NameExistsAsync(command.Name, decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -53,7 +63,12 @@ public sealed class UpdateIntegrationCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new UpdateIntegrationCommand("invalid-id", "Updated Name", "Updated Description", true);
+        var command = new UpdateIntegrationCommand(
+            "invalid-id",
+            "Updated Name",
+            "Updated Description",
+            true
+        );
         _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
@@ -70,11 +85,18 @@ public sealed class UpdateIntegrationCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new UpdateIntegrationCommand("encrypted-id", "Updated Name", "Updated Description", true);
+        var command = new UpdateIntegrationCommand(
+            "encrypted-id",
+            "Updated Name",
+            "Updated Description",
+            true
+        );
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act
@@ -91,13 +113,22 @@ public sealed class UpdateIntegrationCommandHandlerTests
     public async Task Handle_ShouldReturnConflict_WhenNameAlreadyExists()
     {
         // Arrange
-        var command = new UpdateIntegrationCommand("encrypted-id", "Duplicate Name", "Updated Description", true);
+        var command = new UpdateIntegrationCommand(
+            "encrypted-id",
+            "Duplicate Name",
+            "Updated Description",
+            true
+        );
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name" };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _repository.NameExistsAsync(command.Name, decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
+        _repository
+            .NameExistsAsync(command.Name, decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
 
         // Act

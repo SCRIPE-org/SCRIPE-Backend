@@ -1,9 +1,9 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
 using Integrations.Domain.Entities;
-using Core.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Queries;
@@ -11,7 +11,11 @@ namespace Integrations.Application.Queries;
 /// <summary>
 /// Represents the ChartGranularity type.
 /// </summary>
-public enum ChartGranularity { Hourly, Daily }
+public enum ChartGranularity
+{
+    Hourly,
+    Daily,
+}
 
 /// <summary>
 /// Represents the GetApiKeyChartDataQuery type.
@@ -23,7 +27,7 @@ public record GetApiKeyChartDataQuery(
     DateTime StartDate,
     DateTime EndDate,
     string? EndpointFilter = null,
-    string? StatusCodeGroup = null    // "2xx", "3xx", "4xx", "5xx"
+    string? StatusCodeGroup = null // "2xx", "3xx", "4xx", "5xx"
 ) : IQuery<Result<IReadOnlyList<ApiKeyChartDataPoint>>>;
 
 /// <summary>
@@ -41,7 +45,8 @@ public sealed class GetApiKeyChartDataQueryHandler
         IRepository<ApiKey, Guid> keyRepo,
         IRepository<ApiKeyUsageLog, Guid> logRepo,
         IRepository<ApiKeyDailyStats, Guid> statsRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _keyRepo = keyRepo;
         _logRepo = logRepo;
@@ -50,39 +55,56 @@ public sealed class GetApiKeyChartDataQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<ApiKeyChartDataPoint>>> Handle(
-        GetApiKeyChartDataQuery request, CancellationToken ct)
+        GetApiKeyChartDataQuery request,
+        CancellationToken ct
+    )
     {
         var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
         if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
-            return Result.Failure<IReadOnlyList<ApiKeyChartDataPoint>>(Error.NotFound("API key not found."));
+            return Result.Failure<IReadOnlyList<ApiKeyChartDataPoint>>(
+                Error.NotFound("API key not found.")
+            );
         var keyId = decryptedKeyId.Value;
 
         var key = await _keyRepo.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
-            return Result.Failure<IReadOnlyList<ApiKeyChartDataPoint>>(Error.NotFound("API key not found."));
+            return Result.Failure<IReadOnlyList<ApiKeyChartDataPoint>>(
+                Error.NotFound("API key not found.")
+            );
 
         if (request.Granularity == ChartGranularity.Hourly)
         {
             // Read from ApiKeyUsageLogs and group by hour
-            var logs = await _logRepo.AsQueryable()
-                .Where(l => l.ApiKeyId == keyId
-                         && l.RequestedAt >= request.StartDate
-                         && l.RequestedAt <= request.EndDate)
+            var logs = await _logRepo
+                .AsQueryable()
+                .Where(l =>
+                    l.ApiKeyId == keyId
+                    && l.RequestedAt >= request.StartDate
+                    && l.RequestedAt <= request.EndDate
+                )
                 .AsNoTracking()
                 .ToListAsync(ct);
 
             var filtered = FilterLogs(logs, request.EndpointFilter, request.StatusCodeGroup);
 
             var points = filtered
-                .GroupBy(l => new DateTime(l.RequestedAt.Year, l.RequestedAt.Month,
-                                           l.RequestedAt.Day, l.RequestedAt.Hour, 0, 0, DateTimeKind.Utc))
+                .GroupBy(l => new DateTime(
+                    l.RequestedAt.Year,
+                    l.RequestedAt.Month,
+                    l.RequestedAt.Day,
+                    l.RequestedAt.Hour,
+                    0,
+                    0,
+                    DateTimeKind.Utc
+                ))
                 .OrderBy(g => g.Key)
                 .Select(g => new ApiKeyChartDataPoint(
                     g.Key,
                     g.LongCount(),
                     g.LongCount(l => l.StatusCode >= 200 && l.StatusCode < 300),
                     g.LongCount(l => l.StatusCode >= 400),
-                    g.Any() ? g.Average(l => l.ResponseTimeMs) : 0))
+                    g.Any() ? g.Average(l => l.ResponseTimeMs) : 0
+                ))
                 .ToList();
 
             return Result.Success<IReadOnlyList<ApiKeyChartDataPoint>>(points);
@@ -93,10 +115,9 @@ public sealed class GetApiKeyChartDataQueryHandler
             var startDate = DateOnly.FromDateTime(request.StartDate);
             var endDate = DateOnly.FromDateTime(request.EndDate);
 
-            var stats = await _statsRepo.AsQueryable()
-                .Where(s => s.ApiKeyId == keyId
-                         && s.Date >= startDate
-                         && s.Date <= endDate)
+            var stats = await _statsRepo
+                .AsQueryable()
+                .Where(s => s.ApiKeyId == keyId && s.Date >= startDate && s.Date <= endDate)
                 .AsNoTracking()
                 .OrderBy(s => s.Date)
                 .ToListAsync(ct);
@@ -107,7 +128,8 @@ public sealed class GetApiKeyChartDataQueryHandler
                     s.TotalHits,
                     s.SuccessHits,
                     s.FailureHits,
-                    s.AvgResponseTimeMs))
+                    s.AvgResponseTimeMs
+                ))
                 .ToList();
 
             return Result.Success<IReadOnlyList<ApiKeyChartDataPoint>>(points);
@@ -115,10 +137,15 @@ public sealed class GetApiKeyChartDataQueryHandler
     }
 
     private static IEnumerable<ApiKeyUsageLog> FilterLogs(
-        IEnumerable<ApiKeyUsageLog> logs, string? endpoint, string? statusGroup)
+        IEnumerable<ApiKeyUsageLog> logs,
+        string? endpoint,
+        string? statusGroup
+    )
     {
         if (!string.IsNullOrWhiteSpace(endpoint))
-            logs = logs.Where(l => l.Endpoint.Contains(endpoint, StringComparison.OrdinalIgnoreCase));
+            logs = logs.Where(l =>
+                l.Endpoint.Contains(endpoint, StringComparison.OrdinalIgnoreCase)
+            );
 
         if (!string.IsNullOrWhiteSpace(statusGroup))
         {
@@ -128,7 +155,7 @@ public sealed class GetApiKeyChartDataQueryHandler
                 "3xx" => logs.Where(l => l.StatusCode >= 300 && l.StatusCode < 400),
                 "4xx" => logs.Where(l => l.StatusCode >= 400 && l.StatusCode < 500),
                 "5xx" => logs.Where(l => l.StatusCode >= 500),
-                _ => logs
+                _ => logs,
             };
         }
 

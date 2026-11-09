@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.GrantPluginPermission;
 
@@ -22,8 +22,9 @@ public sealed class GrantPluginPermissionCommandHandler(
         if (installation.TenantId != request.TenantId)
             return Result.Failure(Error.Forbidden("Access denied"));
 
-        var alreadyGranted = installation.PermissionGrants
-            .Any(g => g.Permission == request.Permission);
+        var alreadyGranted = installation.PermissionGrants.Any(g =>
+            g.Permission == request.Permission
+        );
 
         if (alreadyGranted)
             return Result.Success();

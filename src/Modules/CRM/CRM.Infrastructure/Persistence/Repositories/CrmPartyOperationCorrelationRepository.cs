@@ -1,7 +1,7 @@
-using CRM.Infrastructure.Persistence;
 using Core.Infrastructure.Persistence;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
+using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence.Repositories;

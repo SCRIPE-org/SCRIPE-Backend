@@ -43,7 +43,8 @@ public sealed class UploadsControllerOwnerPairTests
     private readonly IMediaFileRegistrar _registrar = Substitute.For<IMediaFileRegistrar>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
-    private readonly IEntityExistenceRegistry _existence = Substitute.For<IEntityExistenceRegistry>();
+    private readonly IEntityExistenceRegistry _existence =
+        Substitute.For<IEntityExistenceRegistry>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly UploadsController _controller;
@@ -59,25 +60,36 @@ public sealed class UploadsControllerOwnerPairTests
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.HasPermission($"{OwnerPermissionResource}.update").Returns(true);
 
-        _entityTypes.Get(Arg.Is<string>(k => string.Equals(k, OwnerTypeKey, StringComparison.OrdinalIgnoreCase)))
-            .Returns(new EntityTypeItem(
-                OwnerTypeKey,
-                "Hrms",
-                "Staff Member",
-                "عضو الفريق",
-                OwnerPermissionResource));
+        _entityTypes
+            .Get(
+                Arg.Is<string>(k =>
+                    string.Equals(k, OwnerTypeKey, StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            .Returns(
+                new EntityTypeItem(
+                    OwnerTypeKey,
+                    "Hrms",
+                    "Staff Member",
+                    "عضو الفريق",
+                    OwnerPermissionResource
+                )
+            );
 
         _idEncryption.TryDecrypt(EncryptedOwnerId).Returns(_ownerId);
-        _existence.ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>())
+        _existence
+            .ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         _fileService.GenerateUniqueFileName(Arg.Any<string>()).Returns("waiver_abc.png");
-        _fileService.SaveFileAsync(
+        _fileService
+            .SaveFileAsync(
                 Arg.Any<Stream>(),
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(SavedUrl);
 
         _controller = new UploadsController(
@@ -88,7 +100,8 @@ public sealed class UploadsControllerOwnerPairTests
             _entityTypes,
             _existence,
             _idEncryption,
-            _localizer);
+            _localizer
+        );
     }
 
     private static IFormFile PngFile()
@@ -114,7 +127,8 @@ public sealed class UploadsControllerOwnerPairTests
     /// <summary>Captures the single registration the action makes, or null if it made none.</summary>
     private MediaFileRegistration? CapturedRegistration()
     {
-        var calls = _registrar.ReceivedCalls()
+        var calls = _registrar
+            .ReceivedCalls()
             .Where(c => c.GetMethodInfo().Name == nameof(IMediaFileRegistrar.RegisterAsync))
             .ToList();
         return calls.Count == 0 ? null : (MediaFileRegistration?)calls[^1].GetArguments()[0];
@@ -122,15 +136,18 @@ public sealed class UploadsControllerOwnerPairTests
 
     private async Task AssertNothingWasStoredAsync()
     {
-        await _fileService.DidNotReceive().SaveFileAsync(
-            Arg.Any<Stream>(),
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>());
-        await _registrar.DidNotReceive().RegisterAsync(
-            Arg.Any<MediaFileRegistration>(),
-            Arg.Any<CancellationToken>());
+        await _fileService
+            .DidNotReceive()
+            .SaveFileAsync(
+                Arg.Any<Stream>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _registrar
+            .DidNotReceive()
+            .RegisterAsync(Arg.Any<MediaFileRegistration>(), Arg.Any<CancellationToken>());
     }
 
     private static ErrorResponse ErrorBodyOf(IActionResult result, int expectedStatus)
@@ -153,11 +170,19 @@ public sealed class UploadsControllerOwnerPairTests
     [Fact]
     public async Task UploadImage_WithNoOwnerFields_RegistersWithNoOwnerAndRunsNoGate()
     {
-        var result = await _controller.UploadImage(PngFile(), new MediaUploadOwnerForm(), CancellationToken.None);
+        var result = await _controller.UploadImage(
+            PngFile(),
+            new MediaUploadOwnerForm(),
+            CancellationToken.None
+        );
 
-        result.Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<MediaUploadResult>()
-            .Which.Url.Should().Be(SavedUrl);
+        result
+            .Should()
+            .BeOfType<OkObjectResult>()
+            .Which.Value.Should()
+            .BeOfType<MediaUploadResult>()
+            .Which.Url.Should()
+            .Be(SavedUrl);
 
         var registration = CapturedRegistration();
         registration.Should().NotBeNull();
@@ -166,7 +191,8 @@ public sealed class UploadsControllerOwnerPairTests
 
         _entityTypes.DidNotReceiveWithAnyArgs().Get(default!);
         _idEncryption.DidNotReceiveWithAnyArgs().TryDecrypt(default!);
-        await _existence.DidNotReceiveWithAnyArgs()
+        await _existence
+            .DidNotReceiveWithAnyArgs()
             .ExistsAsync(default!, default, default, default);
         _currentUser.DidNotReceiveWithAnyArgs().HasPermission(default!);
     }
@@ -234,8 +260,9 @@ public sealed class UploadsControllerOwnerPairTests
         registration.Owner.EntityId.Should().Be(_ownerId);
 
         // Existence was checked against the trusted tenant context, not anything from the body.
-        await _existence.Received(1).ExistsAsync(
-            OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>());
+        await _existence
+            .Received(1)
+            .ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>());
     }
 
     /// <summary>The video endpoint takes the same pair on the same terms.</summary>
@@ -276,7 +303,8 @@ public sealed class UploadsControllerOwnerPairTests
         var result = await _controller.UploadImage(PngFile(), owner, CancellationToken.None);
 
         ErrorBodyOf(result, StatusCodes.Status422UnprocessableEntity)
-            .ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
+            .ErrorCode.Should()
+            .Be(ErrorCodes.InvalidFormat);
         await AssertNothingWasStoredAsync();
     }
 
@@ -300,11 +328,13 @@ public sealed class UploadsControllerOwnerPairTests
         var result = await _controller.UploadImage(PngFile(), owner, CancellationToken.None);
 
         ErrorBodyOf(result, StatusCodes.Status404NotFound)
-            .ErrorCode.Should().Be(ErrorCodes.InvalidId);
+            .ErrorCode.Should()
+            .Be(ErrorCodes.InvalidId);
         await AssertNothingWasStoredAsync();
 
         // Never reached the existence check with a garbage id.
-        await _existence.DidNotReceiveWithAnyArgs()
+        await _existence
+            .DidNotReceiveWithAnyArgs()
             .ExistsAsync(default!, default, default, default);
     }
 
@@ -326,7 +356,8 @@ public sealed class UploadsControllerOwnerPairTests
         var result = await _controller.UploadImage(PngFile(), owner, CancellationToken.None);
 
         ErrorBodyOf(result, StatusCodes.Status404NotFound)
-            .ErrorCode.Should().Be(ErrorCodes.InvalidId);
+            .ErrorCode.Should()
+            .Be(ErrorCodes.InvalidId);
         await AssertNothingWasStoredAsync();
     }
 
@@ -343,7 +374,8 @@ public sealed class UploadsControllerOwnerPairTests
     [Fact]
     public async Task UploadImage_WhenTheRecordDoesNotExistForThisCaller_IsRefusedBeforeAnythingIsStored()
     {
-        _existence.ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>())
+        _existence
+            .ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>())
             .Returns(false);
         var owner = new MediaUploadOwnerForm
         {
@@ -354,7 +386,8 @@ public sealed class UploadsControllerOwnerPairTests
         var result = await _controller.UploadImage(PngFile(), owner, CancellationToken.None);
 
         ErrorBodyOf(result, StatusCodes.Status404NotFound)
-            .ErrorCode.Should().Be(ErrorCodes.NotFound);
+            .ErrorCode.Should()
+            .Be(ErrorCodes.NotFound);
         await AssertNothingWasStoredAsync();
     }
 
@@ -381,7 +414,8 @@ public sealed class UploadsControllerOwnerPairTests
         var result = await _controller.UploadImage(PngFile(), owner, CancellationToken.None);
 
         ErrorBodyOf(result, StatusCodes.Status403Forbidden)
-            .ErrorCode.Should().Be(ErrorCodes.Forbidden);
+            .ErrorCode.Should()
+            .Be(ErrorCodes.Forbidden);
         await AssertNothingWasStoredAsync();
 
         // Refused before the id was even decrypted: an unauthorized caller learns nothing
@@ -407,7 +441,10 @@ public sealed class UploadsControllerOwnerPairTests
     [InlineData(null, EncryptedOwnerId)]
     [InlineData(OwnerTypeKey, "")]
     [InlineData("  ", EncryptedOwnerId)]
-    public async Task UploadImage_WithAHalfSuppliedOwnerPair_IsRefusedWith400(string? key, string? id)
+    public async Task UploadImage_WithAHalfSuppliedOwnerPair_IsRefusedWith400(
+        string? key,
+        string? id
+    )
     {
         var owner = new MediaUploadOwnerForm { OwnerEntityTypeKey = key, OwnerEntityId = id };
 
@@ -448,8 +485,12 @@ public sealed class UploadsControllerOwnerPairTests
 
         var result = await _controller.UploadImage(file, owner, CancellationToken.None);
 
-        result.Should().BeOfType<BadRequestObjectResult>()
-            .Which.Value!.ToString().Should().Contain("not allowed");
+        result
+            .Should()
+            .BeOfType<BadRequestObjectResult>()
+            .Which.Value!.ToString()
+            .Should()
+            .Contain("not allowed");
         await AssertNothingWasStoredAsync();
     }
 }

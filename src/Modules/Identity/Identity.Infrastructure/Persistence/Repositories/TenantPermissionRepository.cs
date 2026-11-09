@@ -27,8 +27,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         // during system-level operations (e.g. admin creating a new tenant where
         // CurrentTenantId is null but we need to query the new tenant's permissions).
         return await _context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
             .Include(tp => tp.Permission)
             .Where(tp => !tp.IsDeleted)
@@ -44,8 +43,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         // Must bypass tenant isolation filter — called from TenantPermissionManager
         // during system-level subscription sync operations.
         return await _context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(tp => !tp.IsDeleted)
             .Where(new TenantPermissionByTenantSpec(tenantId))
@@ -101,10 +99,12 @@ public class TenantPermissionRepository : ITenantPermissionRepository
     {
         // Must bypass tenant isolation filter — may be called from system-level operations.
         return await _context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
-            .AnyAsync(tp => tp.TenantId == tenantId && tp.PermissionId == permissionId && !tp.IsDeleted, ct);
+            .AnyAsync(
+                tp => tp.TenantId == tenantId && tp.PermissionId == permissionId && !tp.IsDeleted,
+                ct
+            );
     }
 
     /// <summary>
@@ -151,10 +151,11 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             return [];
 
         return await _context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .Where(tp =>
-                !tp.IsDeleted && tenantIdList.Contains(tp.TenantId) && permIdList.Contains(tp.PermissionId)
+                !tp.IsDeleted
+                && tenantIdList.Contains(tp.TenantId)
+                && permIdList.Contains(tp.PermissionId)
             )
             .Select(tp => tp.TenantId)
             .Distinct()

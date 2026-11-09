@@ -13,13 +13,19 @@ public sealed class CommissionMathTests
     [InlineData(1000, 1, 1000, 0)]
     [InlineData(99.99, 0.20, 20.00, 79.99)]
     public void Split_ShouldComputeCommissionAndNet_ThatSumBackToGross(
-        decimal gross, decimal rate, decimal expectedCommission, decimal expectedNet)
+        decimal gross,
+        decimal rate,
+        decimal expectedCommission,
+        decimal expectedNet
+    )
     {
         var (commission, net) = CommissionMath.Split(gross, rate);
 
         commission.Should().Be(expectedCommission);
         net.Should().Be(expectedNet);
-        (commission + net).Should().Be(gross, "commission and net must always reconcile back to gross exactly");
+        (commission + net)
+            .Should()
+            .Be(gross, "commission and net must always reconcile back to gross exactly");
     }
 
     [Fact]

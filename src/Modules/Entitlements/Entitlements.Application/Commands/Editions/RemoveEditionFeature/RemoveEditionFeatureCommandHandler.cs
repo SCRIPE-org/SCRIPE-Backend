@@ -1,10 +1,10 @@
-using Entitlements.Application.Commands.Editions.RemoveEditionFeature;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Editions.RemoveEditionFeature;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Editions.RemoveEditionFeature;
@@ -31,7 +31,8 @@ public sealed class RemoveEditionFeatureCommandHandler
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _editionRepo = editionRepo;
         _featureRepo = featureRepo;
@@ -46,17 +47,25 @@ public sealed class RemoveEditionFeatureCommandHandler
     /// </summary>
     public async Task<Result> Handle(
         RemoveEditionFeatureCommand request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
         var decryptedFeatureId = _idEncryption.TryDecrypt(request.FeatureId);
-        if (decryptedEditionId is null || decryptedEditionId == Guid.Empty ||
-            decryptedFeatureId is null || decryptedFeatureId == Guid.Empty)
+        if (
+            decryptedEditionId is null
+            || decryptedEditionId == Guid.Empty
+            || decryptedFeatureId is null
+            || decryptedFeatureId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid edition or feature ID.");
         var editionId = decryptedEditionId.Value;
         var featureId = decryptedFeatureId.Value;
 
-        var featureExists = await _featureRepo.ExistsAsync(f => f.Id == featureId, cancellationToken);
+        var featureExists = await _featureRepo.ExistsAsync(
+            f => f.Id == featureId,
+            cancellationToken
+        );
         if (!featureExists)
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("feature"));
 
@@ -65,7 +74,8 @@ public sealed class RemoveEditionFeatureCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("edition"));
 
         var editionFeature = edition.Features.FirstOrDefault(ef =>
-            ef.FeatureId == featureId && !ef.IsDeleted);
+            ef.FeatureId == featureId && !ef.IsDeleted
+        );
 
         if (editionFeature is null)
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("edition feature"));

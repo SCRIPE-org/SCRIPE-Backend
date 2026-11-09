@@ -15,8 +15,9 @@ public sealed class PartyRelationshipMappingRuleTests
     {
         var codec = Substitute.For<ISecureIdCodec>();
         codec.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc-{call.Arg<Guid>()}");
-        var mapper = new AstraFlowObjectMapper(
-        [new PartyRelationshipMappingRule(new SecureIdMapper(codec))]);
+        var mapper = new AstraFlowObjectMapper([
+            new PartyRelationshipMappingRule(new SecureIdMapper(codec)),
+        ]);
         var relation = new PartyRelationship
         {
             Id = Guid.NewGuid(),
@@ -24,7 +25,7 @@ public sealed class PartyRelationshipMappingRuleTests
             TargetPartyId = Guid.NewGuid(),
             RelationshipType = PartyRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow,
-            CreatedAt = DateTime.UtcNow.AddMinutes(-5)
+            CreatedAt = DateTime.UtcNow.AddMinutes(-5),
         };
 
         var detail = mapper.Map<PartyRelationshipResponse>(relation);

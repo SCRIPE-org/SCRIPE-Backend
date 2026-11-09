@@ -17,7 +17,12 @@ public class CrmPipelineRuleConfiguration : IEntityTypeConfiguration<CrmPipeline
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId);
-        builder.HasIndex(e => new { e.TransitionId, e.Category, e.SortOrder });
+        builder.HasIndex(e => new
+        {
+            e.TransitionId,
+            e.Category,
+            e.SortOrder,
+        });
 
         builder.Property(e => e.Category).IsRequired().HasMaxLength(32);
         builder.Property(e => e.RuleTypeKey).IsRequired().HasMaxLength(100);

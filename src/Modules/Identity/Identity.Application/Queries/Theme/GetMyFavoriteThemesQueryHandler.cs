@@ -1,14 +1,13 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Theme;
-
 
 /// <summary>
 /// Get admin's favorited themes.
@@ -23,7 +22,8 @@ public sealed class GetMyFavoriteThemesQueryHandler
     public GetMyFavoriteThemesQueryHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _themeRepo = themeRepo;
         _currentUser = currentUser;
@@ -32,10 +32,15 @@ public sealed class GetMyFavoriteThemesQueryHandler
 
     public async Task<Result<PagedResult<ThemeCardDto>>> Handle(
         GetMyFavoriteThemesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _themeRepo.GetFavoriteThemesPagedAsync(
-            _currentUser.Id!.Value, request.Page, request.PageSize, ct);
+            _currentUser.Id!.Value,
+            request.Page,
+            request.PageSize,
+            ct
+        );
 
         var currentSlug = _currentUser.TenantId.HasValue
             ? await _themeRepo.GetCurrentThemeSlugAsync(_currentUser.TenantId.Value, ct)
@@ -47,17 +52,34 @@ public sealed class GetMyFavoriteThemesQueryHandler
 
         if (_currentUser.TenantId.HasValue)
         {
-            tierLevel = await _featureChecker.GetTenantTierLevelAsync(_currentUser.TenantId.Value, ct);
-            purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(_currentUser.TenantId.Value, ct);
+            tierLevel = await _featureChecker.GetTenantTierLevelAsync(
+                _currentUser.TenantId.Value,
+                ct
+            );
+            purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(
+                _currentUser.TenantId.Value,
+                ct
+            );
         }
 
         var favSet = new HashSet<Guid>(items.Select(t => t.Id));
-        var cards = items.Select(t =>
-        {
-            var card = GetThemeMarketplaceQueryHandler.MapToCard(t, favSet, currentSlug, tierLevel, purchasedIds, isSystemAdmin);
-            return card with { IsFavorited = true }; // Override — these are favorites by definition
-        }).ToList();
+        var cards = items
+            .Select(t =>
+            {
+                var card = GetThemeMarketplaceQueryHandler.MapToCard(
+                    t,
+                    favSet,
+                    currentSlug,
+                    tierLevel,
+                    purchasedIds,
+                    isSystemAdmin
+                );
+                return card with { IsFavorited = true }; // Override — these are favorites by definition
+            })
+            .ToList();
 
-        return Result.Success(new PagedResult<ThemeCardDto>(cards, totalCount, request.Page, request.PageSize));
+        return Result.Success(
+            new PagedResult<ThemeCardDto>(cards, totalCount, request.Page, request.PageSize)
+        );
     }
 }

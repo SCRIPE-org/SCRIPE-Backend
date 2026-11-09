@@ -33,19 +33,25 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         string expectedEmail,
         int purpose,
         DateTime at,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var changed = await Context.Set<OtpCode>()
-            .Where(otp => otp.Id == otpId
+        var changed = await Context
+            .Set<OtpCode>()
+            .Where(otp =>
+                otp.Id == otpId
                 && otp.Code == expectedCode
                 && otp.Email == expectedEmail
                 && otp.Purpose == purpose
                 && !otp.IsDeleted
                 && !otp.IsUsed
                 && otp.ExpiresAt > at
-                && otp.Attempts < otp.MaxAttempts)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(otp => otp.Attempts, otp => otp.Attempts + 1), ct);
+                && otp.Attempts < otp.MaxAttempts
+            )
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(otp => otp.Attempts, otp => otp.Attempts + 1),
+                ct
+            );
 
         if (changed != 1)
             return null;
@@ -68,19 +74,22 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         string expectedEmail,
         int purpose,
         DateTime at,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var changed = await Context.Set<OtpCode>()
-            .Where(otp => otp.Id == otpId
+        var changed = await Context
+            .Set<OtpCode>()
+            .Where(otp =>
+                otp.Id == otpId
                 && otp.Code == expectedCode
                 && otp.Email == expectedEmail
                 && otp.Purpose == purpose
                 && !otp.IsDeleted
                 && !otp.IsUsed
                 && otp.ExpiresAt > at
-                && otp.Attempts < otp.MaxAttempts)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(otp => otp.IsUsed, true), ct);
+                && otp.Attempts < otp.MaxAttempts
+            )
+            .ExecuteUpdateAsync(setters => setters.SetProperty(otp => otp.IsUsed, true), ct);
 
         if (changed != 1)
             return false;
@@ -98,7 +107,8 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 
     private async Task<OtpCode?> LoadForAuditAsync(Guid otpId, CancellationToken ct)
     {
-        var tracked = Context.ChangeTracker.Entries<OtpCode>()
+        var tracked = Context
+            .ChangeTracker.Entries<OtpCode>()
             .FirstOrDefault(entry => entry.Entity.Id == otpId);
         if (tracked is not null)
         {
@@ -106,7 +116,8 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
             return tracked.State == EntityState.Detached ? null : tracked.Entity;
         }
 
-        return await Context.Set<OtpCode>()
+        return await Context
+            .Set<OtpCode>()
             .Where(otp => otp.Id == otpId && !otp.IsDeleted)
             .SingleOrDefaultAsync(ct);
     }
@@ -138,9 +149,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 
     public async Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
-        var codes = await AsQueryable()
-            .Where(new OtpUnusedByUserSpec(userId))
-            .ToListAsync(ct);
+        var codes = await AsQueryable().Where(new OtpUnusedByUserSpec(userId)).ToListAsync(ct);
 
         foreach (var code in codes)
         {
@@ -150,9 +159,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 
     public async Task InvalidateAllForAdminAsync(Guid adminId, CancellationToken ct = default)
     {
-        var codes = await AsQueryable()
-            .Where(new OtpUnusedByAdminSpec(adminId))
-            .ToListAsync(ct);
+        var codes = await AsQueryable().Where(new OtpUnusedByAdminSpec(adminId)).ToListAsync(ct);
 
         foreach (var code in codes)
         {
@@ -163,9 +170,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
         var cutoff = DateTime.UtcNow.AddDays(-7);
-        var expired = await AsQueryable()
-            .Where(new OtpExpiredBeforeSpec(cutoff))
-            .ToListAsync(ct);
+        var expired = await AsQueryable().Where(new OtpExpiredBeforeSpec(cutoff)).ToListAsync(ct);
 
         DeleteRange(expired);
     }

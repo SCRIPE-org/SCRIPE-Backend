@@ -2,7 +2,7 @@ namespace Identity.Infrastructure.Settings;
 
 /// <summary>
 /// Reserved subdomain list for tenant signup protection.
-/// 
+///
 /// Prevents tenants from registering subdomains that could be confused
 /// with system or infrastructure endpoints (e.g., api.scripe.app,
 /// admin.scripe.app). These subdomains are permanently reserved and
@@ -27,7 +27,6 @@ public static class ReservedSubdomains
         "portal",
         "panel",
         "manage",
-
         // ── Auth ─────────────────────────────────────────────────
         "login",
         "signin",
@@ -39,7 +38,6 @@ public static class ReservedSubdomains
         "account",
         "accounts",
         "identity",
-
         // ── Email / Communications ───────────────────────────────
         "mail",
         "email",
@@ -51,7 +49,6 @@ public static class ReservedSubdomains
         "noreply",
         "notifications",
         "notify",
-
         // ── Infrastructure / DevOps ──────────────────────────────
         "cdn",
         "assets",
@@ -67,7 +64,6 @@ public static class ReservedSubdomains
         "monitoring",
         "logs",
         "metrics",
-
         // ── Networking ───────────────────────────────────────────
         "dns",
         "ns",
@@ -77,7 +73,6 @@ public static class ReservedSubdomains
         "ftp",
         "vpn",
         "proxy",
-
         // ── Development ──────────────────────────────────────────
         "dev",
         "staging",
@@ -88,7 +83,6 @@ public static class ReservedSubdomains
         "beta",
         "alpha",
         "canary",
-
         // ── Business ─────────────────────────────────────────────
         "support",
         "help",
@@ -106,7 +100,6 @@ public static class ReservedSubdomains
         "shop",
         "store",
         "marketplace",
-
         // ── Security ─────────────────────────────────────────────
         "security",
         "abuse",
@@ -116,7 +109,6 @@ public static class ReservedSubdomains
         "webmaster",
         "hostmaster",
         "root",
-
         // ── API versioning ───────────────────────────────────────
         "v1",
         "v2",
@@ -126,7 +118,6 @@ public static class ReservedSubdomains
         "websocket",
         "ws",
         "wss",
-
         // ── Brand protection ─────────────────────────────────────
         "scripe",
         "platform",

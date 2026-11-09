@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
-using AwesomeAssertions;
 using Xunit;
 
 namespace CustomFields.Application.Tests.Domain;
@@ -18,7 +18,9 @@ public class OptionSetEntityShapeTests
         // The safe default for a row a migration backfills. A set wrongly marked system-managed
         // becomes uneditable with no route back through the API; one wrongly left editable is merely
         // as editable as every set that exists today.
-        new OptionSet().IsSystemManaged.Should().BeFalse();
+        new OptionSet()
+            .IsSystemManaged.Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -41,7 +43,9 @@ public class OptionSetEntityShapeTests
     public void An_option_set_version_starts_as_a_draft()
     {
         // A version that defaulted to Published would be bindable before anyone reviewed its items.
-        new OptionSetVersion().Status.Should().Be(FieldVersionStatus.Draft);
+        new OptionSetVersion()
+            .Status.Should()
+            .Be(FieldVersionStatus.Draft);
     }
 
     [Fact]
@@ -56,11 +60,15 @@ public class OptionSetEntityShapeTests
         // Decision: reuse FieldVersionStatus and FieldOptionStatus rather than minting parallel
         // enums, so this module keeps one version vocabulary and one option vocabulary. A future
         // OptionSetVersionStatus/OptionSetItemStatus would be the drift this asserts against.
-        typeof(OptionSetVersion).GetProperty("Status")!.PropertyType
-            .Should().Be(typeof(FieldVersionStatus));
+        typeof(OptionSetVersion)
+            .GetProperty("Status")!
+            .PropertyType.Should()
+            .Be(typeof(FieldVersionStatus));
 
-        typeof(OptionSetItem).GetProperty("Status")!.PropertyType
-            .Should().Be(typeof(FieldOptionStatus));
+        typeof(OptionSetItem)
+            .GetProperty("Status")!
+            .PropertyType.Should()
+            .Be(typeof(FieldOptionStatus));
     }
 
     [Fact]
@@ -68,7 +76,9 @@ public class OptionSetEntityShapeTests
     {
         // A stamp left at Guid.Empty until first save makes the first optimistic-concurrency check
         // vacuous, since two concurrent creates would both present Guid.Empty.
-        new OptionSet().ConcurrencyStamp.Should().NotBe(Guid.Empty);
+        new OptionSet()
+            .ConcurrencyStamp.Should()
+            .NotBe(Guid.Empty);
         new OptionSetVersion().ConcurrencyStamp.Should().NotBe(Guid.Empty);
         new OptionSetItem().ConcurrencyStamp.Should().NotBe(Guid.Empty);
     }
@@ -79,11 +89,15 @@ public class OptionSetEntityShapeTests
         // BaseDbContext.ApplyTenantFilters keys on the PRESENCE of a Guid/Guid? TenantId property,
         // not on the interface -- so the property is what actually matters and is asserted first.
         // The interface is asserted too, because it is what a reader looks for.
-        foreach (var t in new[] { typeof(OptionSet), typeof(OptionSetVersion), typeof(OptionSetItem) })
+        foreach (
+            var t in new[] { typeof(OptionSet), typeof(OptionSetVersion), typeof(OptionSetItem) }
+        )
         {
             t.GetProperty("TenantId")!.PropertyType.Should().Be(typeof(Guid?), t.Name);
-            typeof(Core.Domain.Abstractions.ITenantAwareEntity).IsAssignableFrom(t)
-                .Should().BeTrue(t.Name);
+            typeof(Core.Domain.Abstractions.ITenantAwareEntity)
+                .IsAssignableFrom(t)
+                .Should()
+                .BeTrue(t.Name);
         }
     }
 }

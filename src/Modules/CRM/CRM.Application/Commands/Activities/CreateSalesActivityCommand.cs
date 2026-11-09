@@ -25,7 +25,8 @@ public sealed record CreateSalesActivityCommand(
     /// <summary>
     /// Idempotency key resolved from the request or ambient HTTP header.
     /// </summary>
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey, allowNonceFallback: true);
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey, allowNonceFallback: true);
 
     /// <summary>
     /// Allows fallback nonce generation when no explicit idempotency key is provided.

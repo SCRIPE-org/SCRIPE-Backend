@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -49,7 +49,9 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
                 Arg.Any<IEnumerable<Guid>?>(),
                 Arg.Any<string?>(),
                 Arg.Any<bool?>(),
-                Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.SequenceEqual(new[] { tenantId })),
+                Arg.Is<IReadOnlyList<Guid>?>(ids =>
+                    ids != null && ids.SequenceEqual(new[] { tenantId })
+                ),
                 Arg.Any<CancellationToken>()
             );
         await dataScopeService

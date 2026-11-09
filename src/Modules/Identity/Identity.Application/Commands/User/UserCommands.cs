@@ -1,6 +1,6 @@
-using Core.Application.Caching;
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 
@@ -45,10 +45,14 @@ public sealed record DeleteUserCommand(string Id) : ICommand, IWebhookEmitter, I
 /// Command payload record used to execute state changes for set user active command.
 /// Contains fields such as Id, ResolveWebhookEventType, Id, RequiredFeatureName.
 /// </summary>
-public sealed record SetUserActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic, IIdempotentCommand
+public sealed record SetUserActiveCommand(string Id, bool IsActive)
+    : ICommand,
+        IWebhookEmitterDynamic,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     public string ResolveWebhookEventType() => IsActive ? "user.unblocked" : "user.blocked";
 }
 

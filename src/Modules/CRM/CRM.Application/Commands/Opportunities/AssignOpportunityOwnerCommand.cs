@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
-using CRM.Application.DTOs.Opportunities;
 using Core.Application.Idempotency;
+using CRM.Application.DTOs.Opportunities;
 
 namespace CRM.Application.Commands.Opportunities;
 
@@ -14,8 +14,14 @@ public sealed record AssignOpportunityOwnerCommand(
     string? AssignmentReason = null,
     string ExpectedRowVersion = "",
     string IdempotencyKey = ""
-) : ICommand<CrmOpportunityDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand{
-    public string IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+)
+    : ICommand<CrmOpportunityDto>,
+        IRequireFeature,
+        IHasRestrictableFields,
+        Core.Application.Idempotency.IIdempotentCommand
+{
+    public string IdempotencyKey { get; init; } =
+        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.opportunities";
 }

@@ -9,7 +9,6 @@ namespace Integrations.Infrastructure.Persistence;
 /// </summary>
 public sealed class IntegrationsUnitOfWork : UnitOfWork, IIntegrationsUnitOfWork
 {
-    public IntegrationsUnitOfWork(IntegrationsDbContext context) : base(context)
-    {
-    }
+    public IntegrationsUnitOfWork(IntegrationsDbContext context)
+        : base(context) { }
 }

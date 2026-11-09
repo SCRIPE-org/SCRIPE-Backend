@@ -1,7 +1,7 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.UpdatePluginSettings;
@@ -10,7 +10,11 @@ namespace Plugins.Application.Commands.UpdatePluginSettings;
 /// <summary>
 /// Represents the UpdatePluginSettingsCommand type.
 /// </summary>
-public sealed record UpdatePluginSettingsCommand(Guid InstallationId, Guid TenantId, string SettingsJson) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
+public sealed record UpdatePluginSettingsCommand(
+    Guid InstallationId,
+    Guid TenantId,
+    string SettingsJson
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }

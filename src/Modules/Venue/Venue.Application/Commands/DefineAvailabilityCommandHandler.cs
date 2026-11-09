@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Application.Validation;
@@ -16,7 +16,8 @@ using Entity = Venue.Domain.Entities.AvailabilityCalendar;
 /// <summary>
 /// Represents the DefineAvailabilityCommandHandler type.
 /// </summary>
-public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAvailabilityCommand, Result<string>>
+public sealed class DefineAvailabilityCommandHandler
+    : IRequestHandler<DefineAvailabilityCommand, Result<string>>
 {
     private readonly IAvailabilityCalendarRepository _calendarRepository;
     private readonly ISchedulableResourceRepository _resourceRepository;
@@ -35,7 +36,8 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDistributedLock distributedLock,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _calendarRepository = calendarRepository;
         _resourceRepository = resourceRepository;
@@ -47,7 +49,10 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
         _scope = scope;
     }
 
-    public async Task<Result<string>> Handle(DefineAvailabilityCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        DefineAvailabilityCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -58,7 +63,10 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
         var resourceId = _idEncryption.TryDecrypt(request.ResourceId);
         if (!resourceId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+            );
         }
 
         // Same-module lookup — the tenant global query filter already scopes this to the caller's
@@ -73,16 +81,25 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
             return scopeResult.Error;
 
         var validation = AvailabilityCalendarValidation.Validate(
-            request.TimeZoneId, request.EffectiveFrom, request.EffectiveTo, request.Windows,
-            resource.Capacity?.MaxConcurrentUsage, _l);
-        if (!validation.IsSuccess) return validation.Error;
+            request.TimeZoneId,
+            request.EffectiveFrom,
+            request.EffectiveTo,
+            request.Windows,
+            resource.Capacity?.MaxConcurrentUsage,
+            _l
+        );
+        if (!validation.IsSuccess)
+            return validation.Error;
 
         IAsyncDisposable calendarLock;
         try
         {
             calendarLock = await _distributedLock.AcquireAsync(
                 $"availability-calendar:{tenantId.Value}:{resourceId.Value}",
-                TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(5), ct);
+                TimeSpan.FromSeconds(15),
+                TimeSpan.FromSeconds(5),
+                ct
+            );
         }
         catch (TimeoutException)
         {
@@ -91,11 +108,19 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
 
         await using (calendarLock)
         {
-            if (await _calendarRepository.HasOverlappingActiveCalendarAsync(
-                    resourceId.Value, validation.Value.EffectiveFromUtc,
-                    validation.Value.EffectiveToUtc, ct))
+            if (
+                await _calendarRepository.HasOverlappingActiveCalendarAsync(
+                    resourceId.Value,
+                    validation.Value.EffectiveFromUtc,
+                    validation.Value.EffectiveToUtc,
+                    ct
+                )
+            )
             {
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["availability.calendarOverlap"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["availability.calendarOverlap"]
+                );
             }
 
             var calendar = new Entity
@@ -111,17 +136,19 @@ public sealed class DefineAvailabilityCommandHandler : IRequestHandler<DefineAva
 
             foreach (var window in validation.Value.NormalizedWindows)
             {
-                calendar.Windows.Add(new AvailabilityWindow
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId.Value,
-                    ResourceId = resourceId.Value,
-                    AvailabilityCalendarId = calendar.Id,
-                    DayOfWeek = window.DayOfWeek,
-                    StartLocal = window.StartLocal,
-                    EndLocal = window.EndLocal,
-                    CapacityOverride = window.CapacityOverride,
-                });
+                calendar.Windows.Add(
+                    new AvailabilityWindow
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId.Value,
+                        ResourceId = resourceId.Value,
+                        AvailabilityCalendarId = calendar.Id,
+                        DayOfWeek = window.DayOfWeek,
+                        StartLocal = window.StartLocal,
+                        EndLocal = window.EndLocal,
+                        CapacityOverride = window.CapacityOverride,
+                    }
+                );
             }
 
             await _calendarRepository.AddAsync(calendar, ct);

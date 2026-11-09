@@ -21,6 +21,9 @@ public sealed class CommunicationAuditRedactionMetadataTests
     {
         var property = typeof(T).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), true), $"{typeof(T).Name}.{propertyName}");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), true),
+            $"{typeof(T).Name}.{propertyName}"
+        );
     }
 }

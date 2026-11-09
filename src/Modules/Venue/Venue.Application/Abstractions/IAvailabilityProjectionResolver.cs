@@ -13,5 +13,9 @@ namespace Venue.Application.Abstractions;
 /// </summary>
 public interface IAvailabilityProjectionResolver
 {
-    Task<Result<AvailabilityProjection>> ResolveAsync(Guid resourceId, TimeInterval interval, CancellationToken ct = default);
+    Task<Result<AvailabilityProjection>> ResolveAsync(
+        Guid resourceId,
+        TimeInterval interval,
+        CancellationToken ct = default
+    );
 }

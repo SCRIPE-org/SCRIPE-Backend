@@ -10,5 +10,5 @@ public enum ExpiryBehavior
     Fallback = 0,
 
     /// <summary>Fully suspend tenant on expiry (deactivate admins, lock access).</summary>
-    Suspend = 1
+    Suspend = 1,
 }

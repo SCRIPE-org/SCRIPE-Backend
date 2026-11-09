@@ -1,15 +1,14 @@
-
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Plugins.Application.Commands.PluginDataStore;
-using Core.Application.Common;
 using Plugins.Application.DTOs;
 
 namespace API.Controllers.Plugins;
@@ -23,7 +22,11 @@ namespace API.Controllers.Plugins;
 [Authorize]
 [BelongsToModule("Plugins")]
 [EnableRateLimiting("per-user")]
-public class PluginWebhookController(ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEncryption) : ControllerBase
+public class PluginWebhookController(
+    ISender mediator,
+    ICurrentUser currentUser,
+    IIdEncryptionService idEncryption
+) : ControllerBase
 {
     /// <summary>Subscribe a Tier 2 plugin to a platform event. Tenant resolved from JWT.</summary>
     [HttpPost("subscribe")]
@@ -32,10 +35,15 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Subscribe([FromBody] SubscribeWebhookRequest request, CancellationToken ct)
+    public async Task<IActionResult> Subscribe(
+        [FromBody] SubscribeWebhookRequest request,
+        CancellationToken ct
+    )
     {
         if (currentUser.EffectiveTenantId is null)
-            return this.BadRequestError("A tenant context is required. Please select a tenant first.");
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         if (currentUser.Id is null)
             return this.UnauthorizedError("Caller identity is required.");
         var tenantId = currentUser.EffectiveTenantId.Value;
@@ -43,9 +51,15 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
             return this.BadRequestError("Invalid installation ID.");
         var command = new SubscribePluginWebhookCommand(
-            decryptedInstallationId.Value, tenantId, request.EventType, request.CallbackUrl, currentUser.Id.Value);
+            decryptedInstallationId.Value,
+            tenantId,
+            request.EventType,
+            request.CallbackUrl,
+            currentUser.Id.Value
+        );
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return Created(string.Empty, new { id = idEncryption.Encrypt(result.Value) });
     }
 
@@ -58,16 +72,23 @@ public class PluginWebhookController(ISender mediator, ICurrentUser currentUser,
     public async Task<IActionResult> Unsubscribe(string subscriptionId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
-            return this.BadRequestError("A tenant context is required. Please select a tenant first.");
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         if (currentUser.Id is null)
             return this.UnauthorizedError("Caller identity is required.");
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedSubscriptionId = idEncryption.TryDecrypt(subscriptionId);
         if (decryptedSubscriptionId is null || decryptedSubscriptionId == Guid.Empty)
             return this.BadRequestError("Invalid subscription ID.");
-        var command = new UnsubscribePluginWebhookCommand(decryptedSubscriptionId.Value, tenantId, currentUser.Id.Value);
+        var command = new UnsubscribePluginWebhookCommand(
+            decryptedSubscriptionId.Value,
+            tenantId,
+            currentUser.Id.Value
+        );
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

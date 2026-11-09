@@ -39,7 +39,8 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
 
     private static string PermissionScopesKey(Guid adminId) => $"admin:{adminId}:permission_scopes";
 
-    private static string IsSystemProtectedKey(Guid adminId) => $"admin:{adminId}:is_system_protected";
+    private static string IsSystemProtectedKey(Guid adminId) =>
+        $"admin:{adminId}:is_system_protected";
 
     // Process-wide (not per-admin) — the catalog's PlatformOnly flag set
     private const string PlatformOnlyCodesKey = "catalog:platform_only_permission_codes";
@@ -185,16 +186,14 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
-        if (
-            _cache.TryGetValue(PlatformOnlyCodesKey, out HashSet<string>? cached)
-            && cached != null
-        )
+        if (_cache.TryGetValue(PlatformOnlyCodesKey, out HashSet<string>? cached) && cached != null)
             return cached;
 
         try
         {
             using var scope = _serviceProvider.CreateScope();
-            var permissionRepository = scope.ServiceProvider.GetRequiredService<IPermissionRepository>();
+            var permissionRepository =
+                scope.ServiceProvider.GetRequiredService<IPermissionRepository>();
             var codes = await permissionRepository.GetPlatformOnlyCodesAsync(ct);
 
             var result = new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
@@ -231,7 +230,8 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
                     parentTenantId: null,
                     search: null,
                     accessibleTenantIds: null,
-                    ct: ct);
+                    ct: ct
+                );
                 if (total > 0 && tenants.Count > 0)
                 {
                     var id = tenants[0].Id;

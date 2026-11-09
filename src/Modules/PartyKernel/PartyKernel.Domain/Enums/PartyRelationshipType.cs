@@ -13,5 +13,5 @@ public enum PartyRelationshipType
     BillingContact = 5,
     DecisionMaker = 6,
     Subsidiary = 7,
-    Partner = 8
+    Partner = 8,
 }

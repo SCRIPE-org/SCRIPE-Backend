@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Tenant;
 /// <summary>
 /// Validator for RollbackTenantCreationCommand.
 /// </summary>
-public sealed class RollbackTenantCreationCommandValidator : AbstractValidator<RollbackTenantCreationCommand>
+public sealed class RollbackTenantCreationCommandValidator
+    : AbstractValidator<RollbackTenantCreationCommand>
 {
     public RollbackTenantCreationCommandValidator()
     {

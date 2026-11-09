@@ -43,7 +43,8 @@ public sealed class SignupCheckoutCompletedEventHandler
         IEmailSender emailSender,
         IOptions<TenancySettings> tenancySettings,
         IOptions<SignupSettings> signupSettings,
-        ILogger<SignupCheckoutCompletedEventHandler> logger)
+        ILogger<SignupCheckoutCompletedEventHandler> logger
+    )
     {
         _sessions = sessions;
         _tenantRepository = tenantRepository;
@@ -54,17 +55,19 @@ public sealed class SignupCheckoutCompletedEventHandler
         _logger = logger;
     }
 
-    public async Task Handle(
-        SignupCheckoutCompletedEvent notification,
-        CancellationToken ct)
+    public async Task Handle(SignupCheckoutCompletedEvent notification, CancellationToken ct)
     {
-        var session = await _sessions.GetByCheckoutSessionIdAsync(notification.CheckoutSessionId, ct);
+        var session = await _sessions.GetByCheckoutSessionIdAsync(
+            notification.CheckoutSessionId,
+            ct
+        );
         if (session is null)
         {
             // Not a self-service signup checkout (e.g., an admin payment link) — nothing to do.
             _logger.LogDebug(
                 "SignupCheckoutCompletedEvent: no SignupSession for checkout {CheckoutSessionId} — skipping.",
-                notification.CheckoutSessionId);
+                notification.CheckoutSessionId
+            );
             return;
         }
 
@@ -73,16 +76,24 @@ public sealed class SignupCheckoutCompletedEventHandler
             // Duplicate webhook delivery / sweep overlap — idempotent skip.
             _logger.LogInformation(
                 "SignupCheckoutCompletedEvent: session {SessionId} already {Status} — idempotent skip.",
-                session.Id, session.Status);
+                session.Id,
+                session.Status
+            );
             return;
         }
 
-        if (session.Status is not (SignupSessionStatus.AwaitingPayment or SignupSessionStatus.Pending))
+        if (
+            session.Status
+            is not (SignupSessionStatus.AwaitingPayment or SignupSessionStatus.Pending)
+        )
         {
             _logger.LogWarning(
-                "SignupCheckoutCompletedEvent: session {SessionId} is {Status} — cannot activate. " +
-                "OPS: tenant {TenantId} paid but the session is terminal; investigate.",
-                session.Id, session.Status, notification.TenantId);
+                "SignupCheckoutCompletedEvent: session {SessionId} is {Status} — cannot activate. "
+                    + "OPS: tenant {TenantId} paid but the session is terminal; investigate.",
+                session.Id,
+                session.Status,
+                notification.TenantId
+            );
             return;
         }
 
@@ -92,61 +103,81 @@ public sealed class SignupCheckoutCompletedEventHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "SignupSession {SessionId} → Active for Tenant {TenantId} via checkout {CheckoutSessionId} " +
-            "(trial: {IsTrialing}).",
-            session.Id, notification.TenantId, notification.CheckoutSessionId, notification.IsTrialing);
+            "SignupSession {SessionId} → Active for Tenant {TenantId} via checkout {CheckoutSessionId} "
+                + "(trial: {IsTrialing}).",
+            session.Id,
+            notification.TenantId,
+            notification.CheckoutSessionId,
+            notification.IsTrialing
+        );
 
         // ── 3.11: "payment confirmed — workspace is live" email with the finalize link ──
         var sessionRef = session.Ref;
         var sessionEmail = session.Email;
         var sessionTenantId = session.TenantId;
-        _ = Task.Run(async () =>
-        {
-            try
+        _ = Task.Run(
+            async () =>
             {
-                Tenant? tenant = null;
-                if (sessionTenantId.HasValue)
-                    tenant = await _tenantRepository.GetByIdAsync(sessionTenantId.Value, CancellationToken.None);
-
-                var tenantName = tenant?.Name ?? sessionEmail;
-                var subdomain = tenant?.Code?.ToLowerInvariant() ?? string.Empty;
-                var loginUrl = string.IsNullOrWhiteSpace(subdomain) || string.IsNullOrWhiteSpace(_tenancySettings.PlatformDomain)
-                    ? $"https://app.{_tenancySettings.PlatformDomain ?? "scripe.org"}"
-                    : $"https://{subdomain}.{_tenancySettings.PlatformDomain}";
-
-                var finalizeUrl =
-                    $"{_signupSettings.FrontendBaseUrl.TrimEnd('/')}/signup/finalize?ref={Uri.EscapeDataString(sessionRef)}";
-
-                var data = new Dictionary<string, string>
+                try
                 {
-                    { "AdminName",   sessionEmail.Split('@')[0] },
-                    { "TenantName",  tenantName },
-                    { "EditionName", string.Empty }, // Entitlements owns edition naming; generic label
-                    { "Subdomain",   subdomain },
-                    { "LoginUrl",    loginUrl },
-                    { "FinalizeUrl", finalizeUrl },
-                };
+                    Tenant? tenant = null;
+                    if (sessionTenantId.HasValue)
+                        tenant = await _tenantRepository.GetByIdAsync(
+                            sessionTenantId.Value,
+                            CancellationToken.None
+                        );
 
-                if (notification.IsTrialing && notification.TrialEndsAt.HasValue)
-                    data["TrialEndsOn"] = notification.TrialEndsAt.Value.ToString("MMMM d, yyyy");
+                    var tenantName = tenant?.Name ?? sessionEmail;
+                    var subdomain = tenant?.Code?.ToLowerInvariant() ?? string.Empty;
+                    var loginUrl =
+                        string.IsNullOrWhiteSpace(subdomain)
+                        || string.IsNullOrWhiteSpace(_tenancySettings.PlatformDomain)
+                            ? $"https://app.{_tenancySettings.PlatformDomain ?? "scripe.org"}"
+                            : $"https://{subdomain}.{_tenancySettings.PlatformDomain}";
 
-                await _emailSender.ForRole(EmailSenderRole.Billing).SendTemplatedEmailAsync(
-                    sessionEmail,
-                    "SignupCheckoutCompleted",
-                    data,
-                    CancellationToken.None);
+                    var finalizeUrl =
+                        $"{_signupSettings.FrontendBaseUrl.TrimEnd('/')}/signup/finalize?ref={Uri.EscapeDataString(sessionRef)}";
 
-                _logger.LogInformation(
-                    "SignupCheckoutCompleted email sent to {EmailHash} for Tenant {TenantId}.",
-                    sessionEmail.GetHashCode(), sessionTenantId);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "SignupCheckoutCompletedEventHandler: failed to send welcome email for session {SessionId}.",
-                    session.Id);
-            }
-        }, CancellationToken.None);
+                    var data = new Dictionary<string, string>
+                    {
+                        { "AdminName", sessionEmail.Split('@')[0] },
+                        { "TenantName", tenantName },
+                        { "EditionName", string.Empty }, // Entitlements owns edition naming; generic label
+                        { "Subdomain", subdomain },
+                        { "LoginUrl", loginUrl },
+                        { "FinalizeUrl", finalizeUrl },
+                    };
+
+                    if (notification.IsTrialing && notification.TrialEndsAt.HasValue)
+                        data["TrialEndsOn"] = notification.TrialEndsAt.Value.ToString(
+                            "MMMM d, yyyy"
+                        );
+
+                    await _emailSender
+                        .ForRole(EmailSenderRole.Billing)
+                        .SendTemplatedEmailAsync(
+                            sessionEmail,
+                            "SignupCheckoutCompleted",
+                            data,
+                            CancellationToken.None
+                        );
+
+                    _logger.LogInformation(
+                        "SignupCheckoutCompleted email sent to {EmailHash} for Tenant {TenantId}.",
+                        sessionEmail.GetHashCode(),
+                        sessionTenantId
+                    );
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "SignupCheckoutCompletedEventHandler: failed to send welcome email for session {SessionId}.",
+                        session.Id
+                    );
+                }
+            },
+            CancellationToken.None
+        );
     }
 }

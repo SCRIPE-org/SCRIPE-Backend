@@ -1,11 +1,11 @@
 // FILE-EXCEPTION: file length
 using System.Formats.Cbor;
-using Microsoft.AspNetCore.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -28,12 +28,12 @@ public sealed class WebAuthnOptions
 /// <summary>
 /// WebAuthn/FIDO2 service implementation.
 /// Handles challenge generation and assertion verification for passkey ceremonies.
-/// 
+///
 /// Uses lightweight crypto-only approach:
 /// - Registration: Parses attestation objects and extracts COSE public keys
 /// - Authentication: Verifies assertion signatures using stored public keys
-/// 
-/// This approach avoids the full Fido2NetLib server dependency while still 
+///
+/// This approach avoids the full Fido2NetLib server dependency while still
 /// performing proper WebAuthn-spec compliant verification.
 /// </summary>
 public sealed class Fido2WebAuthnService : IWebAuthnService
@@ -45,7 +45,8 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
     public Fido2WebAuthnService(
         IConfiguration configuration,
         IHttpContextAccessor httpContextAccessor,
-        ILogger<Fido2WebAuthnService> logger)
+        ILogger<Fido2WebAuthnService> logger
+    )
     {
         _options = new WebAuthnOptions();
         configuration.GetSection(WebAuthnOptions.SectionName).Bind(_options);
@@ -65,9 +66,13 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
                 origin = request.Headers["Referer"].ToString();
             }
 
-            if (!string.IsNullOrEmpty(origin) &&
-                (origin.Contains("localhost", StringComparison.OrdinalIgnoreCase) ||
-                 origin.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase)))
+            if (
+                !string.IsNullOrEmpty(origin)
+                && (
+                    origin.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+                    || origin.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
                 if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
                 {
@@ -84,7 +89,8 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         Guid adminId,
         string userName,
         string displayName,
-        IReadOnlyList<byte[]> existingCredentialIds)
+        IReadOnlyList<byte[]> existingCredentialIds
+    )
     {
         // Generate cryptographically random 32-byte challenge
         var challenge = new byte[32];
@@ -96,16 +102,16 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
             RpName: _options.RpName,
             PubKeyCredParams: new List<PublicKeyCredentialParam>
             {
-                new("public-key", -7),   // ES256 (ECDSA with SHA-256)
+                new("public-key", -7), // ES256 (ECDSA with SHA-256)
                 new("public-key", -257), // RS256 (RSASSA-PKCS1 with SHA-256)
-                new("public-key", -8),   // EdDSA
+                new("public-key", -8), // EdDSA
             },
             Timeout: _options.Timeout,
             Attestation: _options.Attestation,
             AuthenticatorSelection: new AuthenticatorSelection(
                 ResidentKey: "preferred",
                 UserVerification: _options.UserVerification,
-                AuthenticatorAttachment: null  // Allow both platform and cross-platform
+                AuthenticatorAttachment: null // Allow both platform and cross-platform
             )
         );
 
@@ -113,11 +119,16 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
     }
 
     /// <inheritdoc />
-    public Task<(byte[] CredentialId, byte[] PublicKey, uint SignCount, bool IsDiscoverable)>
-        CompleteRegistrationAsync(
-            byte[] challenge,
-            string attestationObjectBase64,
-            string clientDataJsonBase64)
+    public Task<(
+        byte[] CredentialId,
+        byte[] PublicKey,
+        uint SignCount,
+        bool IsDiscoverable
+    )> CompleteRegistrationAsync(
+        byte[] challenge,
+        string attestationObjectBase64,
+        string clientDataJsonBase64
+    )
     {
         // Decode and verify clientDataJSON
         var clientDataJsonBytes = Convert.FromBase64String(clientDataJsonBase64);
@@ -141,7 +152,9 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         var (authData, _) = ParseAttestationObject(attestationObjectBytes);
 
         // Parse authenticator data
-        var (rpIdHash, flags, signCount, credentialId, publicKey) = ParseAuthenticatorData(authData);
+        var (rpIdHash, flags, signCount, credentialId, publicKey) = ParseAuthenticatorData(
+            authData
+        );
 
         // Verify RP ID hash
         var expectedRpIdHash = SHA256.HashData(Encoding.UTF8.GetBytes(GetEffectiveRpId()));
@@ -163,14 +176,18 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
 
         _logger.LogInformation(
             "WebAuthn registration completed. CredentialId length: {Length}, SignCount: {SignCount}, UV: {UV}",
-            credentialId.Length, signCount, userVerified);
+            credentialId.Length,
+            signCount,
+            userVerified
+        );
 
         return Task.FromResult((credentialId, publicKey, signCount, isDiscoverable));
     }
 
     /// <inheritdoc />
     public Task<(AuthenticationOptionsDto Options, byte[] Challenge)> BeginAuthenticationAsync(
-        IReadOnlyList<(byte[] CredentialId, string? Transports)>? allowedCredentials)
+        IReadOnlyList<(byte[] CredentialId, string? Transports)>? allowedCredentials
+    )
     {
         var challenge = new byte[32];
         using var rng = RandomNumberGenerator.Create();
@@ -186,15 +203,15 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
     }
 
     /// <inheritdoc />
-    public Task<(byte[] CredentialId, uint NewSignCount, byte[]? UserHandle)>
-        VerifyAssertionAsync(
-            byte[] challenge,
-            byte[] credentialId,
-            byte[] publicKey,
-            uint storedSignCount,
-            string authenticatorDataBase64,
-            string clientDataJsonBase64,
-            string signatureBase64)
+    public Task<(byte[] CredentialId, uint NewSignCount, byte[]? UserHandle)> VerifyAssertionAsync(
+        byte[] challenge,
+        byte[] credentialId,
+        byte[] publicKey,
+        uint storedSignCount,
+        string authenticatorDataBase64,
+        string clientDataJsonBase64,
+        string signatureBase64
+    )
     {
         // Decode clientDataJSON
         var clientDataJsonBytes = Convert.FromBase64String(clientDataJsonBase64);
@@ -223,8 +240,9 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
                 authenticatorData[36],
                 authenticatorData[35],
                 authenticatorData[34],
-                authenticatorData[33]
-            });
+                authenticatorData[33],
+            }
+        );
 
         // Verify RP ID hash
         var expectedRpIdHash = SHA256.HashData(Encoding.UTF8.GetBytes(GetEffectiveRpId()));
@@ -240,7 +258,9 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         {
             _logger.LogWarning(
                 "Possible cloned authenticator detected! Stored: {Stored}, Received: {Received}",
-                storedSignCount, signCount);
+                storedSignCount,
+                signCount
+            );
             throw new InvalidOperationException("Possible cloned authenticator detected");
         }
 
@@ -261,7 +281,9 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
 
         _logger.LogInformation(
             "WebAuthn assertion verified. SignCount: {Old} → {New}",
-            storedSignCount, signCount);
+            storedSignCount,
+            signCount
+        );
 
         return Task.FromResult((credentialId, signCount, userHandle));
     }
@@ -270,12 +292,13 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
     // Internal helpers
     // ═══════════════════════════════════════════════════════════════════════════
 
-    private static string Base64UrlEncode(byte[] data)
-        => Convert.ToBase64String(data).Replace("+", "-").Replace("/", "_").TrimEnd('=');
+    private static string Base64UrlEncode(byte[] data) =>
+        Convert.ToBase64String(data).Replace("+", "-").Replace("/", "_").TrimEnd('=');
 
     private bool IsOriginValid(string? origin)
     {
-        if (string.IsNullOrEmpty(origin)) return false;
+        if (string.IsNullOrEmpty(origin))
+            return false;
         // Allow configured origin and localhost variants for development
         return origin == _options.Origin
             || origin.StartsWith("https://localhost", StringComparison.OrdinalIgnoreCase)
@@ -314,13 +337,19 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         return (authData, fmt);
     }
 
-    private static (byte[] RpIdHash, byte Flags, uint SignCount, byte[] CredentialId, byte[] PublicKey)
-        ParseAuthenticatorData(byte[] authData)
+    private static (
+        byte[] RpIdHash,
+        byte Flags,
+        uint SignCount,
+        byte[] CredentialId,
+        byte[] PublicKey
+    ) ParseAuthenticatorData(byte[] authData)
     {
         var rpIdHash = authData[..32];
         var flags = authData[32];
         var signCount = BitConverter.ToUInt32(
-            new byte[] { authData[36], authData[35], authData[34], authData[33] });
+            new byte[] { authData[36], authData[35], authData[34], authData[33] }
+        );
 
         var offset = 37;
 
@@ -382,10 +411,13 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
                         if (reader.PeekState() == CborReaderState.ByteString)
                         {
                             var bytes = reader.ReadByteString();
-                            if (kty == 2) xCoord = bytes;
-                            else eValue = bytes;
+                            if (kty == 2)
+                                xCoord = bytes;
+                            else
+                                eValue = bytes;
                         }
-                        else reader.SkipValue();
+                        else
+                            reader.SkipValue();
                         break;
                     case -3: // y (EC)
                         yCoord = reader.ReadByteString();
@@ -400,11 +432,13 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
             // ES256 (ECDSA P-256 with SHA-256)
             if (alg == -7 && kty == 2 && xCoord != null && yCoord != null)
             {
-                using var ecdsa = ECDsa.Create(new ECParameters
-                {
-                    Curve = ECCurve.NamedCurves.nistP256,
-                    Q = new ECPoint { X = xCoord, Y = yCoord }
-                });
+                using var ecdsa = ECDsa.Create(
+                    new ECParameters
+                    {
+                        Curve = ECCurve.NamedCurves.nistP256,
+                        Q = new ECPoint { X = xCoord, Y = yCoord },
+                    }
+                );
 
                 // WebAuthn uses DER-encoded signatures
                 return ecdsa.VerifyData(signedData, signature, HashAlgorithmName.SHA256);
@@ -413,14 +447,16 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
             // RS256 (RSA PKCS#1 v1.5 with SHA-256)
             if (alg == -257 && kty == 3 && nValue != null && eValue != null)
             {
-                using var rsa = RSA.Create(new RSAParameters
-                {
-                    Modulus = nValue,
-                    Exponent = eValue
-                });
+                using var rsa = RSA.Create(
+                    new RSAParameters { Modulus = nValue, Exponent = eValue }
+                );
 
-                return rsa.VerifyData(signedData, signature, HashAlgorithmName.SHA256,
-                    RSASignaturePadding.Pkcs1);
+                return rsa.VerifyData(
+                    signedData,
+                    signature,
+                    HashAlgorithmName.SHA256,
+                    RSASignaturePadding.Pkcs1
+                );
             }
 
             _logger.LogWarning("Unsupported COSE algorithm: kty={Kty}, alg={Alg}", kty, alg);

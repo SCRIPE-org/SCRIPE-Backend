@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Identity.Domain.Events;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Events;
 
@@ -25,7 +25,10 @@ public sealed class DeviceRevokedEventHandler : IDomainEventHandler<DeviceRevoke
         _auditHubSubscriptions = auditHubSubscriptions;
     }
 
-    public async Task Handle(DomainEventNotification<DeviceRevokedEvent> notification, CancellationToken ct)
+    public async Task Handle(
+        DomainEventNotification<DeviceRevokedEvent> notification,
+        CancellationToken ct
+    )
     {
         var @event = notification.Event;
         var accountId = @event.AdminId ?? @event.UserId;

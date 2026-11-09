@@ -41,9 +41,8 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     ) => Task.FromResult(new HashSet<string>());
 
-    public Task<Guid?> GetDefaultTenantIdAsync(
-        CancellationToken ct = default
-    ) => Task.FromResult<Guid?>(null);
+    public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
+        Task.FromResult<Guid?>(null);
 
     public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
     {
@@ -76,8 +75,7 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
         IReadOnlyDictionary<string, string>? permissionScopes = null,
         bool isSystemProtectedAdmin = false
-    )
-    { }
+    ) { }
 
     public void InvalidateAdmin(Guid adminId) { }
 

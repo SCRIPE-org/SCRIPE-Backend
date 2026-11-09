@@ -1,10 +1,10 @@
-using CRM.Application.Abstractions;
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -14,7 +14,8 @@ namespace CRM.Application.Queries.Leads;
 /// <summary>
 /// Handler for GetLeadsQuery enforcing D4/B Row-Level Security, FLS masking, and search filtering.
 /// </summary>
-public sealed class GetLeadsQueryHandler : IRequestHandler<GetLeadsQuery, Result<PagedResult<CrmLeadDto>>>
+public sealed class GetLeadsQueryHandler
+    : IRequestHandler<GetLeadsQuery, Result<PagedResult<CrmLeadDto>>>
 {
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
@@ -27,7 +28,8 @@ public sealed class GetLeadsQueryHandler : IRequestHandler<GetLeadsQuery, Result
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _leadRepository = leadRepository;
         _visibilityPolicy = visibilityPolicy;
@@ -36,18 +38,27 @@ public sealed class GetLeadsQueryHandler : IRequestHandler<GetLeadsQuery, Result
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PagedResult<CrmLeadDto>>> Handle(GetLeadsQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<CrmLeadDto>>> Handle(
+        GetLeadsQuery request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
@@ -58,24 +69,31 @@ public sealed class GetLeadsQueryHandler : IRequestHandler<GetLeadsQuery, Result
             callerUserId.Value,
             DateTime.UtcNow,
             CrmGrantEntityType.Lead,
-            ct);
+            ct
+        );
 
         // Build SQL-composable predicate
         var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,
-            activeGrants);
+            activeGrants
+        );
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
         // Resolve FLS for search matching
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-        var includeEmailInSearch = !restrictedFields.Contains("email", StringComparer.OrdinalIgnoreCase) &&
-                                   !restrictedFields.Contains("submissionEmail", StringComparer.OrdinalIgnoreCase);
-        var includePhoneInSearch = !restrictedFields.Contains("phone", StringComparer.OrdinalIgnoreCase) &&
-                                   !restrictedFields.Contains("submissionPhone", StringComparer.OrdinalIgnoreCase);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
+        var includeEmailInSearch =
+            !restrictedFields.Contains("email", StringComparer.OrdinalIgnoreCase)
+            && !restrictedFields.Contains("submissionEmail", StringComparer.OrdinalIgnoreCase);
+        var includePhoneInSearch =
+            !restrictedFields.Contains("phone", StringComparer.OrdinalIgnoreCase)
+            && !restrictedFields.Contains("submissionPhone", StringComparer.OrdinalIgnoreCase);
 
         var (items, totalCount) = await _leadRepository.GetPagedAsync(
             page,
@@ -85,9 +103,14 @@ public sealed class GetLeadsQueryHandler : IRequestHandler<GetLeadsQuery, Result
             request.Status,
             includeEmailInSearch,
             includePhoneInSearch,
-            ct);
+            ct
+        );
 
-        var dtos = items.Select(lead => CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false)).ToList();
+        var dtos = items
+            .Select(lead =>
+                CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false)
+            )
+            .ToList();
 
         return new PagedResult<CrmLeadDto>(dtos, totalCount, page, pageSize);
     }

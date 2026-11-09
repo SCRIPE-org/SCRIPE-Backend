@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.EditionCategories.CreateEditionCateg
 /// <summary>
 /// Validator for CreateEditionCategoryCommand.
 /// </summary>
-public sealed class CreateEditionCategoryCommandValidator : AbstractValidator<CreateEditionCategoryCommand>
+public sealed class CreateEditionCategoryCommandValidator
+    : AbstractValidator<CreateEditionCategoryCommand>
 {
     public CreateEditionCategoryCommandValidator()
     {

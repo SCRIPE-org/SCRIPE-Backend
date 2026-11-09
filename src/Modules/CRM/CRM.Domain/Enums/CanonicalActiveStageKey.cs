@@ -29,6 +29,5 @@ public enum CanonicalActiveStageKey
     /// <summary>
     /// Final terms and commercial contract negotiation stage.
     /// </summary>
-    Negotiation = 50
+    Negotiation = 50,
 }
-

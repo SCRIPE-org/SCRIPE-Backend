@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Commands;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -26,11 +26,23 @@ public sealed class CreateStaffMemberCommandHandlerTests
 
     public CreateStaffMemberCommandHandlerTests()
     {
-        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         _handler = new CreateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader, _l, _currentUser, _featureChecker);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _l,
+            _currentUser,
+            _featureChecker
+        );
     }
 
     [Fact]
@@ -38,7 +50,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
     {
         // Arrange
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        var command = new CreateStaffMemberCommand(null, "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new CreateStaffMemberCommand(
+            null,
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
         // Act
@@ -62,7 +81,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var command = new CreateStaffMemberCommand(null, "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new CreateStaffMemberCommand(
+            null,
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -81,13 +107,21 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
         _idEncryption.TryDecrypt("encrypted-admin-id").Returns(adminId);
-        _adminReader.GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var command = new CreateStaffMemberCommand("encrypted-admin-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new CreateStaffMemberCommand(
+            "encrypted-admin-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -109,15 +143,24 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
         _idEncryption.TryDecrypt("encrypted-user-id").Returns(userId);
-        _adminReader.GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader.GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(new UserSummary(userId, tenantId, "user1", "user1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var command = new CreateStaffMemberCommand("encrypted-user-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new CreateStaffMemberCommand(
+            "encrypted-user-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -137,13 +180,22 @@ public sealed class CreateStaffMemberCommandHandlerTests
         var foreignId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-foreign-id").Returns(foreignId);
-        _adminReader.GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader.GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new CreateStaffMemberCommand("encrypted-foreign-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new CreateStaffMemberCommand(
+            "encrypted-foreign-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -163,7 +215,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
 
-        var command = new CreateStaffMemberCommand("not-a-real-token", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new CreateStaffMemberCommand(
+            "not-a-real-token",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -188,7 +247,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
         var identityUserId = Guid.NewGuid();
         _idEncryption.TryDecrypt("encrypted-identity-id").Returns(identityUserId);
 
-        var command = new CreateStaffMemberCommand("encrypted-identity-id", "Layla", "Haddad", "layla.haddad@academy.eg", "Head Coach", true);
+        var command = new CreateStaffMemberCommand(
+            "encrypted-identity-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            "Head Coach",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

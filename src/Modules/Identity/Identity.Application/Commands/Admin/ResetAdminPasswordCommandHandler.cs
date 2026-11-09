@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -13,7 +13,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for ResetAdminPasswordCommand
 /// </summary>
-public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdminPasswordCommand, Result>
+public sealed class ResetAdminPasswordCommandHandler
+    : IRequestHandler<ResetAdminPasswordCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -39,7 +40,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
-    IAuditHubSubscriptionRegistry auditHubSubscriptions,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<ResetAdminPasswordCommandHandler> logger,
         ILocalizer localizer
@@ -89,8 +90,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         }
 
         // Validate password against tenant policy
-        var tenantId = admin.AdminRoles
-            .FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var tenantId = admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
         var passwordResult = await _passwordValidator.ValidateAsync(
             request.NewPassword,
             tenantId,
@@ -164,15 +164,17 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         // codebase's other password-change paths.
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                admin.Email,
-                "PasswordChanged",
-                new Dictionary<string, string>
-                {
-                    { "UserName", admin.FirstName ?? admin.Username }
-                },
-                ct
-            );
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    admin.Email,
+                    "PasswordChanged",
+                    new Dictionary<string, string>
+                    {
+                        { "UserName", admin.FirstName ?? admin.Username },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {

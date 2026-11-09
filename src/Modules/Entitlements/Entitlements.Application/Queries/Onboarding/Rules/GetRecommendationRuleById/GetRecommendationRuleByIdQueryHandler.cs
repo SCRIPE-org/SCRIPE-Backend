@@ -20,7 +20,8 @@ public sealed class GetRecommendationRuleByIdQueryHandler
     public GetRecommendationRuleByIdQueryHandler(
         IRecommendationRuleRepository rulesRepo,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _rulesRepo = rulesRepo;
         _idEncryption = idEncryption;
@@ -28,14 +29,18 @@ public sealed class GetRecommendationRuleByIdQueryHandler
     }
 
     public async Task<Result<AdminRecommendationRuleResponse>> Handle(
-        GetRecommendationRuleByIdQuery request, CancellationToken ct)
+        GetRecommendationRuleByIdQuery request,
+        CancellationToken ct
+    )
     {
         // 1. Decrypt ID
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("recommendation rule") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("recommendation rule") }]
+            );
         }
         var id = decryptedId.Value;
 

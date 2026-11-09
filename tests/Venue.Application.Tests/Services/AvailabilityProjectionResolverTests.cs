@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Localization;
 using Core.Domain.Primitives;
-using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Venue.Application.Abstractions;
@@ -17,7 +17,8 @@ public sealed class AvailabilityProjectionResolverTests
     private static readonly Guid CalendarId = Guid.NewGuid();
     private static readonly TimeInterval Interval = new(
         new DateTime(2026, 9, 7, 9, 0, 0, DateTimeKind.Utc),
-        new DateTime(2026, 9, 7, 10, 0, 0, DateTimeKind.Utc));
+        new DateTime(2026, 9, 7, 10, 0, 0, DateTimeKind.Utc)
+    );
 
     [Fact]
     public async Task SearchDecisionAndHoldProjection_AgreeForTheSameInputs()
@@ -35,14 +36,22 @@ public sealed class AvailabilityProjectionResolverTests
     public async Task PartialClosure_IsClosedForBothSearchAndHoldProjection()
     {
         var resolver = CreateResolver(out var exceptions, out _, out _, out _);
-        exceptions.GetOverlappingAsync(
-                ResourceId, Interval.StartUtc, Interval.EndUtc, Arg.Any<CancellationToken>())
+        exceptions
+            .GetOverlappingAsync(
+                ResourceId,
+                Interval.StartUtc,
+                Interval.EndUtc,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([
                 new AvailabilityException
                 {
-                    Id = Guid.NewGuid(), ResourceId = ResourceId,
-                    StartUtc = Interval.StartUtc.AddMinutes(30), EndUtc = Interval.EndUtc,
-                    TimeZoneId = "UTC", Mode = AvailabilityExceptionMode.Closed,
+                    Id = Guid.NewGuid(),
+                    ResourceId = ResourceId,
+                    StartUtc = Interval.StartUtc.AddMinutes(30),
+                    EndUtc = Interval.EndUtc,
+                    TimeZoneId = "UTC",
+                    Mode = AvailabilityExceptionMode.Closed,
                     Reason = "partial closure",
                 },
             ]);
@@ -58,20 +67,25 @@ public sealed class AvailabilityProjectionResolverTests
     public async Task MidnightBoundaryBooking_IsOpen_WhenWindowRunsToEndOfDay()
     {
         var resolver = CreateResolver(out _, out _, out _, out var windows);
-        windows.GetByCalendarIdAsync(CalendarId, Arg.Any<CancellationToken>())
+        windows
+            .GetByCalendarIdAsync(CalendarId, Arg.Any<CancellationToken>())
             .Returns([
                 new AvailabilityWindow
                 {
-                    Id = Guid.NewGuid(), ResourceId = ResourceId,
-                    AvailabilityCalendarId = CalendarId, DayOfWeek = DayOfWeek.Monday,
-                    StartLocal = new TimeOnly(0, 0), EndLocal = new TimeOnly(23, 59),
+                    Id = Guid.NewGuid(),
+                    ResourceId = ResourceId,
+                    AvailabilityCalendarId = CalendarId,
+                    DayOfWeek = DayOfWeek.Monday,
+                    StartLocal = new TimeOnly(0, 0),
+                    EndLocal = new TimeOnly(23, 59),
                 },
             ]);
 
         // Interval 23:00 to 00:00 (Tuesday midnight boundary)
         var midnightInterval = new TimeInterval(
             new DateTime(2026, 9, 7, 23, 0, 0, DateTimeKind.Utc),
-            new DateTime(2026, 9, 8, 0, 0, 0, DateTimeKind.Utc));
+            new DateTime(2026, 9, 8, 0, 0, 0, DateTimeKind.Utc)
+        );
 
         var decision = await resolver.ResolveDecisionAsync(ResourceId, midnightInterval);
         var projection = await resolver.ResolveAsync(ResourceId, midnightInterval);
@@ -95,8 +109,10 @@ public sealed class AvailabilityProjectionResolverTests
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
 
-        var searchResolver = scope.ServiceProvider.GetRequiredService<IAvailabilityDecisionResolver>();
-        var holdResolver = scope.ServiceProvider.GetRequiredService<IAvailabilityProjectionResolver>();
+        var searchResolver =
+            scope.ServiceProvider.GetRequiredService<IAvailabilityDecisionResolver>();
+        var holdResolver =
+            scope.ServiceProvider.GetRequiredService<IAvailabilityProjectionResolver>();
 
         searchResolver.Should().BeSameAs(holdResolver);
         searchResolver.Should().BeOfType<AvailabilityProjectionResolver>();
@@ -106,7 +122,8 @@ public sealed class AvailabilityProjectionResolverTests
         out IAvailabilityExceptionRepository exceptions,
         out IBlackoutRepository blackouts,
         out IMaintenanceBlockRepository maintenance,
-        out IAvailabilityWindowRepository windows)
+        out IAvailabilityWindowRepository windows
+    )
     {
         var calendars = Substitute.For<IAvailabilityCalendarRepository>();
         windows = Substitute.For<IAvailabilityWindowRepository>();
@@ -115,37 +132,68 @@ public sealed class AvailabilityProjectionResolverTests
         maintenance = Substitute.For<IMaintenanceBlockRepository>();
         var localizer = Substitute.For<ILocalizer>();
 
-        calendars.GetActiveForResourceAsync(ResourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns(new AvailabilityCalendar
-            {
-                Id = CalendarId,
-                ResourceId = ResourceId,
-                TimeZoneId = "UTC",
-                EffectiveFrom = Interval.StartUtc.AddDays(-1),
-                EffectiveTo = Interval.EndUtc.AddDays(1),
-                Status = AvailabilityCalendarStatus.Active,
-            });
-        windows.GetByCalendarIdAsync(CalendarId, Arg.Any<CancellationToken>())
+        calendars
+            .GetActiveForResourceAsync(
+                ResourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new AvailabilityCalendar
+                {
+                    Id = CalendarId,
+                    ResourceId = ResourceId,
+                    TimeZoneId = "UTC",
+                    EffectiveFrom = Interval.StartUtc.AddDays(-1),
+                    EffectiveTo = Interval.EndUtc.AddDays(1),
+                    Status = AvailabilityCalendarStatus.Active,
+                }
+            );
+        windows
+            .GetByCalendarIdAsync(CalendarId, Arg.Any<CancellationToken>())
             .Returns([
                 new AvailabilityWindow
                 {
-                    Id = Guid.NewGuid(), ResourceId = ResourceId,
-                    AvailabilityCalendarId = CalendarId, DayOfWeek = DayOfWeek.Monday,
-                    StartLocal = new TimeOnly(9, 0), EndLocal = new TimeOnly(17, 0),
+                    Id = Guid.NewGuid(),
+                    ResourceId = ResourceId,
+                    AvailabilityCalendarId = CalendarId,
+                    DayOfWeek = DayOfWeek.Monday,
+                    StartLocal = new TimeOnly(9, 0),
+                    EndLocal = new TimeOnly(17, 0),
                 },
             ]);
-        exceptions.GetOverlappingAsync(
-                ResourceId, Interval.StartUtc, Interval.EndUtc, Arg.Any<CancellationToken>())
+        exceptions
+            .GetOverlappingAsync(
+                ResourceId,
+                Interval.StartUtc,
+                Interval.EndUtc,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([]);
-        blackouts.GetOverlappingAsync(
-                ResourceId, Interval.StartUtc, Interval.EndUtc, Arg.Any<CancellationToken>())
+        blackouts
+            .GetOverlappingAsync(
+                ResourceId,
+                Interval.StartUtc,
+                Interval.EndUtc,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([]);
-        maintenance.GetOverlappingAsync(
-                ResourceId, Interval.StartUtc, Interval.EndUtc, Arg.Any<CancellationToken>())
+        maintenance
+            .GetOverlappingAsync(
+                ResourceId,
+                Interval.StartUtc,
+                Interval.EndUtc,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([]);
 
         return new AvailabilityProjectionResolver(
-            calendars, windows, exceptions, blackouts, maintenance, localizer);
+            calendars,
+            windows,
+            exceptions,
+            blackouts,
+            maintenance,
+            localizer
+        );
     }
 }
-

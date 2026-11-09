@@ -117,7 +117,10 @@ public class TenantQuotaService : ITenantQuotaService
         if (maxUsers == -1)
             return Result.Success();
 
-        var currentCount = await _userRepository.CountAsync(u => u.TenantId == tenantId && !u.IsDeleted, ct);
+        var currentCount = await _userRepository.CountAsync(
+            u => u.TenantId == tenantId && !u.IsDeleted,
+            ct
+        );
         if (currentCount >= maxUsers)
         {
             return Error.Validation(

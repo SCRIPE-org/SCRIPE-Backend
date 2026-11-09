@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using FluentValidation;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Behaviors;
@@ -33,7 +33,8 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Hydrate IdempotencyKey from ambient IIdempotencyContext before running validators
         IdempotencyKeyHydrator<TRequest>.SynchronizeAndResolveKey(
@@ -54,12 +55,10 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
         var context = new ValidationContext<TRequest>(request);
 
         var validationResults = await Task.WhenAll(
-            _validators.Select(v => v.ValidateAsync(context, cancellationToken)));
+            _validators.Select(v => v.ValidateAsync(context, cancellationToken))
+        );
 
-        var failures = validationResults
-            .SelectMany(r => r.Errors)
-            .Where(f => f != null)
-            .ToList();
+        var failures = validationResults.SelectMany(r => r.Errors).Where(f => f != null).ToList();
 
         if (failures.Count != 0)
         {
@@ -74,7 +73,10 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
 
             // For Result<T>, we need to create a failure using reflection or a factory
             var resultType = typeof(TResponse);
-            if (resultType.IsGenericType && resultType.GetGenericTypeDefinition() == typeof(Result<>))
+            if (
+                resultType.IsGenericType
+                && resultType.GetGenericTypeDefinition() == typeof(Result<>)
+            )
             {
                 var valueType = resultType.GetGenericArguments()[0];
                 var failureMethod = typeof(Result)

@@ -1,15 +1,15 @@
-using Microsoft.AspNetCore.RateLimiting;
+using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
-using Identity.Application.Queries.IdentityProvider;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Queries.IdentityProvider;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using API.Extensions;
-using AstraFlow.Mediator;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -41,11 +41,17 @@ public class OidcClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdminProviders(
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
+        [FromQuery]
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? tenantId = null,
         [FromQuery] string mode = "inherit",
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: true, mode), ct);
+        var result = await _mediator.Send(
+            new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: true, mode),
+            ct
+        );
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
         return Ok(result.Value);
@@ -59,11 +65,17 @@ public class OidcClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserProviders(
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? tenantId = null,
+        [FromQuery]
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? tenantId = null,
         [FromQuery] string mode = "inherit",
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: false, mode), ct);
+        var result = await _mediator.Send(
+            new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: false, mode),
+            ct
+        );
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
         return Ok(result.Value);
@@ -77,21 +89,29 @@ public class OidcClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Challenge([FromBody] OidcChallengeRequest request, CancellationToken ct)
+    public async Task<IActionResult> Challenge(
+        [FromBody] OidcChallengeRequest request,
+        CancellationToken ct
+    )
     {
-        var callbackUrl = request.RedirectUri
-            ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+        var callbackUrl =
+            request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
 
-        var result = await _mediator.Send(new InitiateOidcChallengeCommand(request.ProviderId, callbackUrl), ct);
+        var result = await _mediator.Send(
+            new InitiateOidcChallengeCommand(request.ProviderId, callbackUrl),
+            ct
+        );
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return Ok(new
-        {
-            authorizationUrl = result.Value.AuthorizationUrl,
-            codeVerifier = result.Value.CodeVerifier,
-            state = result.Value.State
-        });
+        return Ok(
+            new
+            {
+                authorizationUrl = result.Value.AuthorizationUrl,
+                codeVerifier = result.Value.CodeVerifier,
+                state = result.Value.State,
+            }
+        );
     }
 
     /// <summary>
@@ -103,20 +123,26 @@ public class OidcClientController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Callback([FromBody] OidcCallbackRequest request, CancellationToken ct)
+    public async Task<IActionResult> Callback(
+        [FromBody] OidcCallbackRequest request,
+        CancellationToken ct
+    )
     {
-        var callbackUrl = request.RedirectUri
-            ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+        var callbackUrl =
+            request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
 
-        var result = await _mediator.Send(new ProcessOidcCallbackCommand(
-            request.ProviderId,
-            request.Code,
-            request.CodeVerifier,
-            request.State,
-            callbackUrl,
-            ip
-        ), ct);
+        var result = await _mediator.Send(
+            new ProcessOidcCallbackCommand(
+                request.ProviderId,
+                request.Code,
+                request.CodeVerifier,
+                request.State,
+                callbackUrl,
+                ip
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -124,44 +150,50 @@ public class OidcClientController : ControllerBase
         var authResult = result.Value;
         if (authResult.NoLinkedAccount)
         {
-            return NotFound(new
-            {
-                error = "no_linked_account",
-                message = "No linked account found for this external identity.",
-                providerName = authResult.ProviderName,
-                email = authResult.Email,
-                name = authResult.Name,
-                providerKey = authResult.ProviderKey,
-                identityProviderId = authResult.IdentityProviderId
-            });
+            return NotFound(
+                new
+                {
+                    error = "no_linked_account",
+                    message = "No linked account found for this external identity.",
+                    providerName = authResult.ProviderName,
+                    email = authResult.Email,
+                    name = authResult.Name,
+                    providerKey = authResult.ProviderKey,
+                    identityProviderId = authResult.IdentityProviderId,
+                }
+            );
         }
 
         if (authResult.RequiresWorkspaceSelection)
         {
-            return Ok(new
-            {
-                requiresWorkspaceSelection = true,
-                availableWorkspaces = authResult.AvailableWorkspaces,
-                token = authResult.Token,
-                providerName = authResult.ProviderName,
-                email = authResult.Email,
-                providerKey = authResult.ProviderKey,
-                identityProviderId = authResult.IdentityProviderId
-            });
+            return Ok(
+                new
+                {
+                    requiresWorkspaceSelection = true,
+                    availableWorkspaces = authResult.AvailableWorkspaces,
+                    token = authResult.Token,
+                    providerName = authResult.ProviderName,
+                    email = authResult.Email,
+                    providerKey = authResult.ProviderKey,
+                    identityProviderId = authResult.IdentityProviderId,
+                }
+            );
         }
 
-        return Ok(new
-        {
-            type = authResult.Type,
-            accessToken = authResult.AccessToken,
-            refreshToken = authResult.RefreshToken,
-            expiresAt = authResult.ExpiresAt,
-            providerName = authResult.ProviderName,
-            email = authResult.Email,
-            subscriptionStatus = authResult.SubscriptionStatus,
-            gracePhase = authResult.GracePhase,
-            editionName = authResult.EditionName
-        });
+        return Ok(
+            new
+            {
+                type = authResult.Type,
+                accessToken = authResult.AccessToken,
+                refreshToken = authResult.RefreshToken,
+                expiresAt = authResult.ExpiresAt,
+                providerName = authResult.ProviderName,
+                email = authResult.Email,
+                subscriptionStatus = authResult.SubscriptionStatus,
+                gracePhase = authResult.GracePhase,
+                editionName = authResult.EditionName,
+            }
+        );
     }
 
     /// <summary>
@@ -172,32 +204,36 @@ public class OidcClientController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> CompleteWorkspaceSelection([FromBody] OidcWorkspaceSelectionRequest request, CancellationToken ct)
+    public async Task<IActionResult> CompleteWorkspaceSelection(
+        [FromBody] OidcWorkspaceSelectionRequest request,
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
 
-        var result = await _mediator.Send(new CompleteOidcWorkspaceSelectionCommand(
-            request.Token,
-            request.TenantId,
-            ip
-        ), ct);
+        var result = await _mediator.Send(
+            new CompleteOidcWorkspaceSelectionCommand(request.Token, request.TenantId, ip),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
         var authResult = result.Value;
-        return Ok(new
-        {
-            type = authResult.Type,
-            accessToken = authResult.AccessToken,
-            refreshToken = authResult.RefreshToken,
-            expiresAt = authResult.ExpiresAt,
-            providerName = authResult.ProviderName,
-            email = authResult.Email,
-            subscriptionStatus = authResult.SubscriptionStatus,
-            gracePhase = authResult.GracePhase,
-            editionName = authResult.EditionName
-        });
+        return Ok(
+            new
+            {
+                type = authResult.Type,
+                accessToken = authResult.AccessToken,
+                refreshToken = authResult.RefreshToken,
+                expiresAt = authResult.ExpiresAt,
+                providerName = authResult.ProviderName,
+                email = authResult.Email,
+                subscriptionStatus = authResult.SubscriptionStatus,
+                gracePhase = authResult.GracePhase,
+                editionName = authResult.EditionName,
+            }
+        );
     }
 }
 

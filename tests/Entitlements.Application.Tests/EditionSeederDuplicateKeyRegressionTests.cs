@@ -61,14 +61,12 @@ public sealed class EditionSeederDuplicateKeyRegressionTests
             var openBraceIndex = dictMatch.Index + dictMatch.Length - 1;
             var closeBraceIndex = FindMatchingBrace(source, openBraceIndex);
 
-            var block = source.Substring(
-                openBraceIndex + 1,
-                closeBraceIndex - openBraceIndex - 1
-            );
+            var block = source.Substring(openBraceIndex + 1, closeBraceIndex - openBraceIndex - 1);
             var blockOffset = openBraceIndex + 1;
 
             var methodName =
-                methodMatches.LastOrDefault(m => m.Index < dictMatch.Index).Name ?? "<unknown method>";
+                methodMatches.LastOrDefault(m => m.Index < dictMatch.Index).Name
+                ?? "<unknown method>";
 
             var seen = new Dictionary<string, int>();
             foreach (Match keyMatch in KeyAssignment.Matches(block))

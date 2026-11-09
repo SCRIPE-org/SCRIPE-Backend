@@ -13,7 +13,8 @@ namespace Compliance.Application.Commands.Retention;
 public sealed record DeleteRetentionPolicyCommand(Guid TenantId, Guid PolicyId)
     : ICommand,
         IInvalidatesCache,
-        IRequireFeature, IIdempotentCommand
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["RetentionPolicy:"];

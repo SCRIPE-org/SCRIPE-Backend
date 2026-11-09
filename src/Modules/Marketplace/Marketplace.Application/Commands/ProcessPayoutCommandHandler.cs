@@ -1,9 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Events;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Enums;
 using Marketplace.Domain.Events;
 using Marketplace.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace Marketplace.Application.Commands;
@@ -50,14 +50,25 @@ public sealed class ProcessPayoutCommandHandler(
 
         if (payout.Status != PayoutStatus.Pending)
         {
-            var hint = payout.Status == PayoutStatus.Failed
-                ? " Failed payouts can be retried via the retry payout action."
-                : string.Empty;
-            return Result.Failure<bool>(Error.Validation(
-                $"Payout is not in Pending state (current: {payout.Status}).{hint}"));
+            var hint =
+                payout.Status == PayoutStatus.Failed
+                    ? " Failed payouts can be retried via the retry payout action."
+                    : string.Empty;
+            return Result.Failure<bool>(
+                Error.Validation(
+                    $"Payout is not in Pending state (current: {payout.Status}).{hint}"
+                )
+            );
         }
 
         return await PayoutSettlementExecutor.ClaimAndSettleAsync(
-            payout, request.ExternalReference, payoutRepo, uow, eventPublisher, logger, ct);
+            payout,
+            request.ExternalReference,
+            payoutRepo,
+            uow,
+            eventPublisher,
+            logger,
+            ct
+        );
     }
 }

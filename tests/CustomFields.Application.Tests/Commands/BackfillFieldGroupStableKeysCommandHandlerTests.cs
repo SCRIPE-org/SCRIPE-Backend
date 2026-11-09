@@ -26,7 +26,8 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
 
     private readonly IFieldGroupRepository _groups = Substitute.For<IFieldGroupRepository>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
@@ -37,7 +38,11 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _l[Arg.Any<string>()].Returns(c => c.Arg<string>());
         _sut = new BackfillFieldGroupStableKeysCommandHandler(
-            _groups, _unitOfWork, _currentUser, _l);
+            _groups,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
     }
 
     private static FieldGroup Group(
@@ -45,7 +50,8 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
         Guid? tenantId = null,
         string entityTypeKey = "staff",
         string stableKey = "",
-        int daysOld = 0)
+        int daysOld = 0
+    )
     {
         return new FieldGroup
         {
@@ -60,7 +66,8 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
 
     /// <summary>Ordered the way the repository orders — (CreatedAt, Id) — since that is load-bearing.</summary>
     private void Existing(params FieldGroup[] groups) =>
-        _groups.GetAllIgnoringTenantIncludingDeletedAsync(Arg.Any<CancellationToken>())
+        _groups
+            .GetAllIgnoringTenantIncludingDeletedAsync(Arg.Any<CancellationToken>())
             .Returns(groups.OrderBy(g => g.CreatedAt).ThenBy(g => g.Id).ToArray());
 
     // ── Authority ───────────────────────────────────────────────────────────────────────────────
@@ -270,7 +277,8 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
         Existing(
             Group("A", TenantA, daysOld: 0),
             Group("B", TenantA, daysOld: 1),
-            Group("C", TenantA, stableKey: "c", daysOld: 2));
+            Group("C", TenantA, stableKey: "c", daysOld: 2)
+        );
 
         var result = await _sut.Handle(new BackfillFieldGroupStableKeysCommand(), default);
 

@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
-using Hrms.Application.Abstractions;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ using Entity = Hrms.Domain.Entities.StaffAssignment;
 
 public sealed class DeleteStaffAssignmentCommandHandlerTests
 {
-    private readonly IStaffAssignmentRepository _repository = Substitute.For<IStaffAssignmentRepository>();
+    private readonly IStaffAssignmentRepository _repository =
+        Substitute.For<IStaffAssignmentRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -22,7 +23,12 @@ public sealed class DeleteStaffAssignmentCommandHandlerTests
 
     public DeleteStaffAssignmentCommandHandlerTests()
     {
-        _handler = new DeleteStaffAssignmentCommandHandler(_repository, _idEncryption, _unitOfWork, _l);
+        _handler = new DeleteStaffAssignmentCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _l
+        );
     }
 
     [Fact]
@@ -34,7 +40,9 @@ public sealed class DeleteStaffAssignmentCommandHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -72,7 +80,9 @@ public sealed class DeleteStaffAssignmentCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

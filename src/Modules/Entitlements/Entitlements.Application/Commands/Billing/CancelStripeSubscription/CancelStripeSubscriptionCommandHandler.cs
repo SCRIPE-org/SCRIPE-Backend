@@ -1,11 +1,11 @@
-using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Events;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -37,7 +37,8 @@ public sealed class CancelStripeSubscriptionCommandHandler
         IFeatureCache featureCache,
         IPublisher publisher,
         IEditionRepository editionRepo,
-        ILogger<CancelStripeSubscriptionCommandHandler> logger)
+        ILogger<CancelStripeSubscriptionCommandHandler> logger
+    )
     {
         _gatewayResolver = gatewayResolver;
         _subscriptionRepo = subscriptionRepo;
@@ -49,40 +50,46 @@ public sealed class CancelStripeSubscriptionCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(
-        CancelStripeSubscriptionCommand request,
-        CancellationToken ct)
+    public async Task<Result> Handle(CancelStripeSubscriptionCommand request, CancellationToken ct)
     {
         var tenantId = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantId == null)
-            return Result.Failure(
-                Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
+            return Result.Failure(Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
 
         // Find subscription with a Stripe subscription ID (AsNoTracking — read-only lookup)
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId.Value, ct);
-        var match = allSubs
-            .FirstOrDefault(s =>
-                !string.IsNullOrEmpty(s.GatewaySubscriptionId)
-                && !s.IsDeleted
-                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing));
+        var match = allSubs.FirstOrDefault(s =>
+            !string.IsNullOrEmpty(s.GatewaySubscriptionId)
+            && !s.IsDeleted
+            && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
+        );
 
         if (match == null)
         {
             return Result.Failure(
-                Error.NotFound("Billing.NoStripeSubscription",
-                    "No active Stripe subscription found for this tenant."));
+                Error.NotFound(
+                    "Billing.NoStripeSubscription",
+                    "No active Stripe subscription found for this tenant."
+                )
+            );
         }
 
         // Call the correct payment gateway to cancel
         var gateway = _gatewayResolver.Resolve(match.PaymentGateway);
         var success = await gateway.CancelSubscriptionAsync(
-            match.GatewaySubscriptionId!, request.Immediately, ct);
+            match.GatewaySubscriptionId!,
+            request.Immediately,
+            ct
+        );
 
         if (!success)
         {
             return Result.Failure(
-                Error.Problem("Billing.CancelFailed",
-                    "Failed to cancel Stripe subscription. Check gateway logs."));
+                Error.Problem(
+                    "Billing.CancelFailed",
+                    "Failed to cancel Stripe subscription. Check gateway logs."
+                )
+            );
         }
 
         // If immediate, re-fetch with tracking and update local status
@@ -118,7 +125,10 @@ public sealed class CancelStripeSubscriptionCommandHandler
 
         _logger.LogInformation(
             "Stripe subscription {StripeSubId} canceled for Tenant {TenantId} (immediate: {Immediately})",
-            match.GatewaySubscriptionId, tenantId.Value, request.Immediately);
+            match.GatewaySubscriptionId,
+            tenantId.Value,
+            request.Immediately
+        );
 
         return Result.Success();
     }

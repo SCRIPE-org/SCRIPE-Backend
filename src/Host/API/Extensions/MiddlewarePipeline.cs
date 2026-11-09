@@ -1,4 +1,3 @@
-
 using System.Globalization;
 using API.Middleware;
 using Core.Infrastructure.Observability;
@@ -46,7 +45,10 @@ public static class MiddlewarePipeline
     /// <summary>
     /// Configures all middleware in the correct order. Do NOT reorder without understanding dependencies.
     /// </summary>
-    public static void ConfigureMiddlewarePipeline(this WebApplication app, IConfiguration configuration)
+    public static void ConfigureMiddlewarePipeline(
+        this WebApplication app,
+        IConfiguration configuration
+    )
     {
         // S0.17: Forwarded Headers — MUST be the VERY FIRST middleware
         // Reads X-Forwarded-For from reverse proxies (Render, nginx) to get real client IP
@@ -64,18 +66,24 @@ public static class MiddlewarePipeline
             // GET /diagnostics/astraflow     → full JSON report
             // GET /diagnostics/astraflow/md  → Markdown report (human-readable)
             // Controlled by AstraFlow:Diagnostics:EnableDiagnosticsEndpoint in appsettings.json
-            var diagnosticsOpts = app.Services
-                .GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Diagnostics.ScripeAstraFlowDiagnosticsOptions>>()
+            var diagnosticsOpts = app
+                .Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Diagnostics.ScripeAstraFlowDiagnosticsOptions>>()
                 .Value;
 
             if (diagnosticsOpts.EnableDiagnosticsEndpoint)
             {
-                app.MapGet("/diagnostics/astraflow", (AstraFlow.Diagnostics.IAstraFlowDiagnosticsReporter reporter) =>
-                    Results.Content(reporter.CreateJsonReport(), "application/json"))
+                app.MapGet(
+                        "/diagnostics/astraflow",
+                        (AstraFlow.Diagnostics.IAstraFlowDiagnosticsReporter reporter) =>
+                            Results.Content(reporter.CreateJsonReport(), "application/json")
+                    )
                     .ExcludeFromDescription(); // Hide from Swagger
 
-                app.MapGet("/diagnostics/astraflow/md", (AstraFlow.Diagnostics.IAstraFlowDiagnosticsReporter reporter) =>
-                    Results.Content(reporter.CreateMarkdownReport(), "text/markdown"))
+                app.MapGet(
+                        "/diagnostics/astraflow/md",
+                        (AstraFlow.Diagnostics.IAstraFlowDiagnosticsReporter reporter) =>
+                            Results.Content(reporter.CreateMarkdownReport(), "text/markdown")
+                    )
                     .ExcludeFromDescription();
             }
         }
@@ -123,7 +131,8 @@ public static class MiddlewarePipeline
         }
 
         // Ensure video MIME types are served correctly
-        var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+        var contentTypeProvider =
+            new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
         contentTypeProvider.Mappings[".mp4"] = "video/mp4";
         contentTypeProvider.Mappings[".webm"] = "video/webm";
         contentTypeProvider.Mappings[".ogg"] = "video/ogg";
@@ -168,39 +177,48 @@ public static class MiddlewarePipeline
             context => context.Request.Path.StartsWithSegments("/api/files"),
             branch =>
                 branch
-                    .Use(async (context, next) =>
-                    {
-                        if (HttpMethods.IsOptions(context.Request.Method))
+                    .Use(
+                        async (context, next) =>
                         {
+                            if (HttpMethods.IsOptions(context.Request.Method))
+                            {
+                                await next();
+                                return;
+                            }
+
+                            var isPubliclyServable = Array.Exists(
+                                publiclyServableFilePrefixes,
+                                prefix =>
+                                    context.Request.Path.StartsWithSegments(
+                                        prefix,
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                            );
+
+                            if (!isPubliclyServable)
+                            {
+                                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                                return;
+                            }
+
+                            var authResult = await context.AuthenticateAsync();
+                            if (!authResult.Succeeded)
+                            {
+                                await context.ChallengeAsync();
+                                return;
+                            }
+
+                            context.User = authResult.Principal;
                             await next();
-                            return;
                         }
-
-                        var isPubliclyServable = Array.Exists(
-                            publiclyServableFilePrefixes,
-                            prefix => context.Request.Path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase)
-                        );
-
-                        if (!isPubliclyServable)
-                        {
-                            context.Response.StatusCode = StatusCodes.Status404NotFound;
-                            return;
-                        }
-
-                        var authResult = await context.AuthenticateAsync();
-                        if (!authResult.Succeeded)
-                        {
-                            await context.ChallengeAsync();
-                            return;
-                        }
-
-                        context.User = authResult.Principal;
-                        await next();
-                    })
+                    )
                     .UseStaticFiles(
                         new StaticFileOptions
                         {
-                            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(fileHostPath),
+                            FileProvider =
+                                new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
+                                    fileHostPath
+                                ),
                             RequestPath = "/api/files",
                             ContentTypeProvider = contentTypeProvider,
                             // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
@@ -275,9 +293,9 @@ public static class MiddlewarePipeline
 
         // OpenTelemetry: Prometheus scrape endpoint (Grafana/Prometheus pulls metrics from here)
         // Only map when metrics are enabled — MeterProvider is not registered otherwise
-        var observabilityOptions = configuration
-            .GetSection(ObservabilityOptions.SectionName)
-            .Get<ObservabilityOptions>() ?? new ObservabilityOptions();
+        var observabilityOptions =
+            configuration.GetSection(ObservabilityOptions.SectionName).Get<ObservabilityOptions>()
+            ?? new ObservabilityOptions();
         if (observabilityOptions.EnableMetrics)
         {
             app.MapPrometheusScrapingEndpoint("/metrics");

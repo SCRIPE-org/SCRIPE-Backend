@@ -1,11 +1,11 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using PartyKernel.Application.Queries;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
 
@@ -31,10 +31,20 @@ public sealed class GetPartyPersonByIdQueryHandlerTests
         var query = new GetPartyPersonByIdQuery(Guid.NewGuid());
         var decryptedGuid = query.Id;
         var existingEntity = new Entity { Id = decryptedGuid };
-        var expectedResponse = new PartyPersonResponse("encrypted-id", "encrypted-party-id", "Yusuf", "Karim", new DateTime(2010, 4, 3), true, DateTime.UtcNow, null);
+        var expectedResponse = new PartyPersonResponse(
+            "encrypted-id",
+            "encrypted-party-id",
+            "Yusuf",
+            "Karim",
+            new DateTime(2010, 4, 3),
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
-
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<PartyPersonResponse>(existingEntity).Returns(expectedResponse);
 
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -48,7 +58,6 @@ public sealed class GetPartyPersonByIdQueryHandlerTests
     {
         var query = new GetPartyPersonByIdQuery(Guid.Empty);
 
-
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
@@ -61,8 +70,9 @@ public sealed class GetPartyPersonByIdQueryHandlerTests
         var query = new GetPartyPersonByIdQuery(Guid.NewGuid());
         var decryptedGuid = query.Id;
 
-
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(query, CancellationToken.None);

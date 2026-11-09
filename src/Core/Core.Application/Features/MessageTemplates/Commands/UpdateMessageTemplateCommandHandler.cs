@@ -1,12 +1,11 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Scriban;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
-
 
 /// <summary>
 /// Represents the UpdateMessageTemplateCommandHandler type.
@@ -32,7 +31,10 @@ public sealed class UpdateMessageTemplateCommandHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result> Handle(UpdateMessageTemplateCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        UpdateMessageTemplateCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null)

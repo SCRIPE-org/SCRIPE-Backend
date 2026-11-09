@@ -70,9 +70,11 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null
+        while (
+            dir is not null
             && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
-            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx")))
+            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
+        )
         {
             dir = dir.Parent;
         }
@@ -114,10 +116,14 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
             }
         }
 
-        declared.Should().NotBeEmpty("expected at least one IModulePermissionProvider catalog entry repo-wide");
+        declared
+            .Should()
+            .NotBeEmpty("expected at least one IModulePermissionProvider catalog entry repo-wide");
 
         var enforced = new Dictionary<string, List<string>>(); // "resource.action" -> ["Module/File.cs:line", ...]
-        foreach (var file in Directory.GetFiles(controllersRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.GetFiles(controllersRoot, "*.cs", SearchOption.AllDirectories)
+        )
         {
             if (IsBinOrObj(file))
                 continue;
@@ -149,7 +155,10 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
                 "every permission enforced via [PermissionRequired] must be declared in SOME module's "
                     + "IModulePermissionProvider catalog — otherwise no role can ever be granted it, "
                     + "permanently locking every admin out of that action. Missing: "
-                    + string.Join(", ", missing.Select(k => $"{k} (used at {string.Join(", ", enforced[k])})"))
+                    + string.Join(
+                        ", ",
+                        missing.Select(k => $"{k} (used at {string.Join(", ", enforced[k])})")
+                    )
             );
     }
 

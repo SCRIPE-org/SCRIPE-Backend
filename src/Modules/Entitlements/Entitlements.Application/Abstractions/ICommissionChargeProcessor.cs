@@ -13,7 +13,8 @@ public interface ICommissionChargeProcessor
     /// <returns>Durable processing outcome.</returns>
     Task<CommissionChargeProcessingResult> ProcessAsync(
         Guid invoiceId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
 
 /// <summary>Outcome returned after safely advancing a commission invoice.</summary>
@@ -23,7 +24,8 @@ public interface ICommissionChargeProcessor
 public sealed record CommissionChargeProcessingResult(
     CommissionChargeProcessingStatus Status,
     string? Reason = null,
-    bool StateChanged = false)
+    bool StateChanged = false
+)
 {
     /// <summary>Creates a successful paid outcome.</summary>
     public static CommissionChargeProcessingResult Paid(bool stateChanged = false) =>

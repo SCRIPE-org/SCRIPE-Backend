@@ -17,6 +17,12 @@ public sealed class CrmEntityTypeCatalog : IEntityTypeCatalog
         registry.Register("crm.lead", "CRM", "Lead", "العميل المحتمل", "crm.leads");
         registry.Register("crm.account", "CRM", "Account", "الحساب التجاري", "crm.accounts");
         registry.Register("crm.contact", "CRM", "Contact", "جهة الاتصال", "crm.contacts");
-        registry.Register("crm.opportunity", "CRM", "Opportunity", "الفرصة البيعية", "crm.opportunities");
+        registry.Register(
+            "crm.opportunity",
+            "CRM",
+            "Opportunity",
+            "الفرصة البيعية",
+            "crm.opportunities"
+        );
     }
 }

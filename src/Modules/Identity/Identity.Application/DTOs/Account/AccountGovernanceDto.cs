@@ -41,7 +41,7 @@ public sealed record AccountDelegationItemDto(
     DateTime StartsAtUtc,
     DateTime EndsAtUtc,
     string Status,
-    string?Justification
+    string? Justification
 );
 
 /// <summary>
@@ -65,7 +65,7 @@ public sealed record AccountGovernanceDto(
 /// Request payload for POST /api/v1/account/governance/actions.
 /// </summary>
 public sealed record CreateAccountGovernanceActionRequest(
-    [Required][MaxLength(32)] string ActionType,
+    [Required] [MaxLength(32)] string ActionType,
     [MaxLength(128)] string? TargetDelegateEmailOrId = null,
     IReadOnlyList<string>? Permissions = null,
     DateTime? StartsAtUtc = null,

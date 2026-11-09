@@ -1,9 +1,9 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Authorization;
 
@@ -36,19 +36,23 @@ public sealed class AnalyticsExportAuthorizationRefusalTests
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
-    private readonly IAnalyticsSnapshotRepository _snapshots = Substitute.For<IAnalyticsSnapshotRepository>();
+    private readonly IAnalyticsSnapshotRepository _snapshots =
+        Substitute.For<IAnalyticsSnapshotRepository>();
     private readonly IAnalyticsExportService _exporter = Substitute.For<IAnalyticsExportService>();
 
     [Fact]
-    [AuthorizationRefusal(typeof(ExportAnalyticsCommandHandler),
-        "exporting another tenant's analytics is refused, and masked as NotFound")]
+    [AuthorizationRefusal(
+        typeof(ExportAnalyticsCommandHandler),
+        "exporting another tenant's analytics is refused, and masked as NotFound"
+    )]
     public async Task Export_ShouldRefuse_ForATenantTheCallerCannotAccess()
     {
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.CanAccessTenantAsync(TenantB, Arg.Any<CancellationToken>()).Returns(false);
         permissions.GetCurrentTenantId().Returns(TenantA);
 
-        var result = await BuildHandler(permissions).Handle(CommandFor(TenantB), CancellationToken.None);
+        var result = await BuildHandler(permissions)
+            .Handle(CommandFor(TenantB), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
 
@@ -59,14 +63,22 @@ public sealed class AnalyticsExportAuthorizationRefusalTests
 
         // And nothing was read. A refusal reached after the query would already have pulled another
         // tenant's rows into memory, which no status-code assertion can detect.
-        await _snapshots.DidNotReceive().GetByTenantAsync(
-            Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _snapshots
+            .DidNotReceive()
+            .GetByTenantAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
         _exporter.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(ExportAnalyticsCommandHandler),
-        "the platform-wide analytics export is refused for a tenant-scoped caller")]
+    [AuthorizationRefusal(
+        typeof(ExportAnalyticsCommandHandler),
+        "the platform-wide analytics export is refused for a tenant-scoped caller"
+    )]
     public async Task Export_ShouldRefuse_ThePlatformWideExport_ForATenantScopedCaller()
     {
         // Omitting the tenant id is how the platform-wide export is requested. A tenant-scoped
@@ -75,13 +87,19 @@ public sealed class AnalyticsExportAuthorizationRefusalTests
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.GetCurrentTenantId().Returns(TenantA);
 
-        var result = await BuildHandler(permissions).Handle(CommandFor(null), CancellationToken.None);
+        var result = await BuildHandler(permissions)
+            .Handle(CommandFor(null), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Analytics.PlatformWideForbidden");
 
-        await _snapshots.DidNotReceive().GetPlatformAggregatesAsync(
-            Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _snapshots
+            .DidNotReceive()
+            .GetPlatformAggregatesAsync(
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -97,8 +115,14 @@ public sealed class AnalyticsExportAuthorizationRefusalTests
         // The observable proof that the gate was passed: the handler went on to read the tenant's
         // snapshots. Asserting on the returned bytes instead would be asserting about the export
         // service substitute, not about authorization.
-        await _snapshots.Received(1).GetByTenantAsync(
-            TenantA, Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _snapshots
+            .Received(1)
+            .GetByTenantAsync(
+                TenantA,
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -112,21 +136,28 @@ public sealed class AnalyticsExportAuthorizationRefusalTests
 
         await BuildHandler(permissions).Handle(CommandFor(null), CancellationToken.None);
 
-        await _snapshots.Received(1).GetPlatformAggregatesAsync(
-            Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _snapshots
+            .Received(1)
+            .GetPlatformAggregatesAsync(
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ── Handler construction ────────────────────────────────────────────────────
 
-    private static ExportAnalyticsCommand CommandFor(Guid? tenantId) => new(
-        Format: "csv",
-        From: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        To: new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc),
-        TenantId: tenantId,
-        IncludeMrrMovement: false,
-        IncludeCohort: false,
-        IncludeHealth: false,
-        IncludeForecast: false);
+    private static ExportAnalyticsCommand CommandFor(Guid? tenantId) =>
+        new(
+            Format: "csv",
+            From: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            To: new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc),
+            TenantId: tenantId,
+            IncludeMrrMovement: false,
+            IncludeCohort: false,
+            IncludeHealth: false,
+            IncludeForecast: false
+        );
 
     private ExportAnalyticsCommandHandler BuildHandler(IPermissionChecker permissions) =>
         new(
@@ -137,5 +168,6 @@ public sealed class AnalyticsExportAuthorizationRefusalTests
             // being taken through IPermissionChecker and not incidentally through the user.
             FakeCurrentUser.Authenticated().ForTenant(TenantA),
             Substitute.For<IIdEncryptionService>(),
-            permissions);
+            permissions
+        );
 }

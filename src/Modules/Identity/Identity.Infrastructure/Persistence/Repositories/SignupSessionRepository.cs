@@ -25,18 +25,22 @@ public class SignupSessionRepository : ISignupSessionRepository
         await _db.SignupSessions.AddAsync(session, ct);
     }
 
-    public async Task<SignupSession?> GetByIdAsync(Guid id, CancellationToken ct = default)
-        => await _db.SignupSessions.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == id, ct);
+    public async Task<SignupSession?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        await _db.SignupSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
 
-    public async Task<SignupSession?> GetByRefAsync(string sessionRef, CancellationToken ct = default)
-        => await _db.SignupSessions
-            .FirstOrDefaultAsync(s => s.Ref == sessionRef, ct);
+    public async Task<SignupSession?> GetByRefAsync(
+        string sessionRef,
+        CancellationToken ct = default
+    ) => await _db.SignupSessions.FirstOrDefaultAsync(s => s.Ref == sessionRef, ct);
 
     public async Task<SignupSession?> GetByCheckoutSessionIdAsync(
-        string stripeCheckoutSessionId, CancellationToken ct = default)
-        => await _db.SignupSessions
-            .FirstOrDefaultAsync(s => s.ActiveCheckoutSessionId == stripeCheckoutSessionId, ct);
+        string stripeCheckoutSessionId,
+        CancellationToken ct = default
+    ) =>
+        await _db.SignupSessions.FirstOrDefaultAsync(
+            s => s.ActiveCheckoutSessionId == stripeCheckoutSessionId,
+            ct
+        );
 
     // IgnoreQueryFilters: these three queries back hourly reaper/cleanup jobs that run in a
     // background DI scope with no HttpContext. ICurrentUser.TenantId always resolves to null
@@ -45,27 +49,34 @@ public class SignupSessionRepository : ISignupSessionRepository
     // signup sessions. These sweeps are intentionally system-wide across all tenants.
 
     public async Task<IReadOnlyList<SignupSession>> GetStaleAwaitingPaymentAsync(
-        DateTime olderThan, CancellationToken ct = default)
+        DateTime olderThan,
+        CancellationToken ct = default
+    )
     {
-        return await _db.SignupSessions
-            .IgnoreQueryFilters()
+        return await _db
+            .SignupSessions.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => s.Status == SignupSessionStatus.AwaitingPayment && s.CreatedAt < olderThan)
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<SignupSession>> GetStaleByStatusAsync(
-        SignupSessionStatus status, DateTime olderThan, CancellationToken ct = default)
+        SignupSessionStatus status,
+        DateTime olderThan,
+        CancellationToken ct = default
+    )
     {
-        return await _db.SignupSessions
-            .IgnoreQueryFilters()
+        return await _db
+            .SignupSessions.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => s.Status == status && s.CreatedAt < olderThan)
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<SignupSession>> GetTerminalOlderThanAsync(
-        DateTime olderThan, CancellationToken ct = default)
+        DateTime olderThan,
+        CancellationToken ct = default
+    )
     {
         var terminalStatuses = new[]
         {
@@ -74,8 +85,8 @@ public class SignupSessionRepository : ISignupSessionRepository
             SignupSessionStatus.Abandoned,
         };
 
-        return await _db.SignupSessions
-            .IgnoreQueryFilters()
+        return await _db
+            .SignupSessions.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => terminalStatuses.Contains(s.Status) && s.CreatedAt < olderThan)
             .ToListAsync(ct);
@@ -88,9 +99,7 @@ public class SignupSessionRepository : ISignupSessionRepository
 
     public async Task HardDeleteAsync(Guid id, CancellationToken ct = default)
     {
-        await _db.SignupSessions
-            .Where(s => s.Id == id)
-            .ExecuteDeleteAsync(ct);
+        await _db.SignupSessions.Where(s => s.Id == id).ExecuteDeleteAsync(ct);
     }
 
     /// <summary>
@@ -104,26 +113,32 @@ public class SignupSessionRepository : ISignupSessionRepository
     /// Uses EF Core ExecuteUpdateAsync (EF 7+) which translates to a provider-native single-round-trip UPDATE.
     /// Returns the consumed session if exactly 1 row was affected, null otherwise.
     /// </summary>
-    public async Task<SignupSession?> AtomicConsumeAsync(string sessionRef, CancellationToken ct = default)
+    public async Task<SignupSession?> AtomicConsumeAsync(
+        string sessionRef,
+        CancellationToken ct = default
+    )
     {
         var now = DateTime.UtcNow;
-        var rowsAffected = await _db.SignupSessions
-            .Where(s =>
-                s.Ref == sessionRef &&
-                s.Status == SignupSessionStatus.Active &&
-                s.UsedAt == null &&
-                s.ExpiresAt > now)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.Status, SignupSessionStatus.Consumed)
-                .SetProperty(x => x.UsedAt, now),
-                ct);
+        var rowsAffected = await _db
+            .SignupSessions.Where(s =>
+                s.Ref == sessionRef
+                && s.Status == SignupSessionStatus.Active
+                && s.UsedAt == null
+                && s.ExpiresAt > now
+            )
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(x => x.Status, SignupSessionStatus.Consumed)
+                        .SetProperty(x => x.UsedAt, now),
+                ct
+            );
 
         if (rowsAffected != 1)
             return null;
 
         // Re-fetch the consumed row for the caller to extract TenantId etc.
-        return await _db.SignupSessions
-            .AsNoTracking()
+        return await _db
+            .SignupSessions.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Ref == sessionRef, ct);
     }
 }

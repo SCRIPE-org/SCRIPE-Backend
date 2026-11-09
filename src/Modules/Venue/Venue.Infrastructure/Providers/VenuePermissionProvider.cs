@@ -55,7 +55,6 @@ public sealed class VenuePermissionProvider : IModulePermissionProvider
                 Category: "Venue Management",
                 RequiredModule: "Venue"
             ),
-
             // ── VenueProfile Management ──
             new(
                 Resource: "venue-profiles",
@@ -97,7 +96,6 @@ public sealed class VenuePermissionProvider : IModulePermissionProvider
                 Category: "Venue Management",
                 RequiredModule: "Venue"
             ),
-
             // ── Facility Management ──
             new(
                 Resource: "facilities",
@@ -139,7 +137,6 @@ public sealed class VenuePermissionProvider : IModulePermissionProvider
                 Category: "Venue Management",
                 RequiredModule: "Venue"
             ),
-
             // ── Facility Resource Profiles & Schedulable Resources ──
             new(
                 Resource: "facility-resource-profiles",
@@ -221,7 +218,6 @@ public sealed class VenuePermissionProvider : IModulePermissionProvider
                 Category: "Venue Management",
                 RequiredModule: "Venue"
             ),
-
             // ── Availability & Schedules ──
             new(
                 Resource: "availability-calendars",
@@ -293,7 +289,6 @@ public sealed class VenuePermissionProvider : IModulePermissionProvider
                 Category: "Venue Management",
                 RequiredModule: "Venue"
             ),
-
             // ── Booking Lifecycle (Reservations, Holds, Check-in) ──
             new(
                 Resource: "reservations",
@@ -415,7 +410,6 @@ public sealed class VenuePermissionProvider : IModulePermissionProvider
                 Category: "Venue Management",
                 RequiredModule: "Venue"
             ),
-
             // ── Operational Maintenance & Blackouts ──
             new(
                 Resource: "blackouts",
@@ -497,7 +491,6 @@ public sealed class VenuePermissionProvider : IModulePermissionProvider
                 Category: "Venue Management",
                 RequiredModule: "Venue"
             ),
-
             // ── Booking Requests ──
             new(
                 Resource: "booking-requests",

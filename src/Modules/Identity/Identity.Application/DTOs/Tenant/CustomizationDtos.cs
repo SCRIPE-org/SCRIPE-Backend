@@ -13,6 +13,7 @@ public record SystemSettingsResponse
     public string? DefaultThemeJson { get; init; }
     public string? LayoutCatalogJson { get; init; }
     public string? SlotRegistryJson { get; init; }
+
     // Login branding defaults
     public string? LoginBrandingJson { get; init; }
     public string? SlotConfigJson { get; init; }

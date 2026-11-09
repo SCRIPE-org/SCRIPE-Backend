@@ -13,12 +13,18 @@ public class OracleCRMDbContextFactory : BaseCRMDbContextFactory<OracleCRMDbCont
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
     /// <inheritdoc />
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleCRMDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleCRMDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }

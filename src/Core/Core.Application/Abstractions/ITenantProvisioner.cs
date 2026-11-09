@@ -37,7 +37,8 @@ public interface ITenantProvisioner
         decimal? negotiatedAmount = null,
         string? negotiatedCurrency = null,
         CancellationToken ct = default,
-        bool skipPayment = false);
+        bool skipPayment = false
+    );
 }
 
 /// <summary>Result of a successful tenant provisioning call.</summary>
@@ -47,22 +48,16 @@ public interface ITenantProvisioner
 public sealed record TenantProvisionResult(
     /// <summary>Encrypted tenant ID.</summary>
     string TenantId,
-
     /// <summary>Encrypted admin user ID.</summary>
     string AdminId,
-
     /// <summary>Generated or provided admin username.</summary>
     string AdminUsername,
-
     /// <summary>Admin email address.</summary>
     string AdminEmail,
-
     /// <summary>One-time password-setup URL for the admin.</summary>
     string AccountSetupUrl,
-
     /// <summary>Encrypted subscription ID (null only when edition assignment failed).</summary>
     string? SubscriptionId,
-
     /// <summary>Non-null when edition assignment failed (non-fatal — admin can retry).</summary>
     string? EditionAssignmentError = null
 );

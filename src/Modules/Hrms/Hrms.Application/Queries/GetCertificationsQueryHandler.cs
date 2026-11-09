@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetCertificationsQueryHandler
     private readonly ICertificationRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetCertificationsQueryHandler(
-        ICertificationRepository repository,
-        IMapper mapper)
+    public GetCertificationsQueryHandler(ICertificationRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,7 +24,8 @@ public sealed class GetCertificationsQueryHandler
 
     public async Task<Result<PagedResult<CertificationListResponse>>> Handle(
         GetCertificationsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
@@ -34,13 +33,15 @@ public sealed class GetCertificationsQueryHandler
             request.Search,
             request.SortBy,
             request.SortDirection,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<CertificationListResponse>>(items);
         return new PagedResult<CertificationListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

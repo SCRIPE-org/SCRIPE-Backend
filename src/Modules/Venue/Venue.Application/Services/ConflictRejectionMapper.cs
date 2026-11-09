@@ -16,12 +16,16 @@ public static class ConflictRejectionMapper
     public static Error ToError(ConflictEvaluation evaluation, ILocalizer l) =>
         evaluation.ReasonCode switch
         {
-            ConflictReasonCode.AvailabilityNotOpen =>
-                Error.Conflict(ErrorCodes.OperationConflict, l["booking.availabilityNotOpen"]),
+            ConflictReasonCode.AvailabilityNotOpen => Error.Conflict(
+                ErrorCodes.OperationConflict,
+                l["booking.availabilityNotOpen"]
+            ),
             ConflictReasonCode.ExclusiveOverlap or ConflictReasonCode.SharedCapacityExceeded =>
                 Error.Conflict(ErrorCodes.OperationConflict, l["booking.resourceUnavailable"]),
-            ConflictReasonCode.CapacityPolicyMissing =>
-                Error.Validation(ErrorCodes.ValidationFailed, l["booking.capacityPolicyMissing"]),
+            ConflictReasonCode.CapacityPolicyMissing => Error.Validation(
+                ErrorCodes.ValidationFailed,
+                l["booking.capacityPolicyMissing"]
+            ),
             _ => Error.Conflict(ErrorCodes.OperationConflict, evaluation.Explanation),
         };
 }

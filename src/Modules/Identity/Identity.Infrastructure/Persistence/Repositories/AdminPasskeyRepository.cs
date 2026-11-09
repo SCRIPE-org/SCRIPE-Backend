@@ -10,15 +10,21 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPasskeyRepository
 {
-    public AdminPasskeyRepository(IdentityDbContext context) : base(context) { }
+    public AdminPasskeyRepository(IdentityDbContext context)
+        : base(context) { }
 
-    public async Task<AdminPasskey?> GetByCredentialIdAsync(string credentialId, CancellationToken ct = default)
+    public async Task<AdminPasskey?> GetByCredentialIdAsync(
+        string credentialId,
+        CancellationToken ct = default
+    )
     {
-        return await AsQueryable()
-            .FirstOrDefaultAsync(p => p.CredentialId == credentialId, ct);
+        return await AsQueryable().FirstOrDefaultAsync(p => p.CredentialId == credentialId, ct);
     }
 
-    public async Task<List<AdminPasskey>> GetByAdminIdAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<List<AdminPasskey>> GetByAdminIdAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
             .Where(p => p.AdminId == adminId)
@@ -26,16 +32,19 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
             .ToListAsync(ct);
     }
 
-    public async Task<bool> CredentialExistsAsync(string credentialId, CancellationToken ct = default)
+    public async Task<bool> CredentialExistsAsync(
+        string credentialId,
+        CancellationToken ct = default
+    )
     {
-        return await AsQueryable()
-            .AnyAsync(p => p.CredentialId == credentialId, ct);
+        return await AsQueryable().AnyAsync(p => p.CredentialId == credentialId, ct);
     }
 
-    public async Task<List<AdminPasskey>> GetByAdminUserHandleAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<List<AdminPasskey>> GetByAdminUserHandleAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
-        return await AsQueryable()
-            .Where(p => p.AdminId == adminId && !p.IsDeleted)
-            .ToListAsync(ct);
+        return await AsQueryable().Where(p => p.AdminId == adminId && !p.IsDeleted).ToListAsync(ct);
     }
 }

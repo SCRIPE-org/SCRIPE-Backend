@@ -160,6 +160,12 @@ public partial class Admin
     /// </summary>
     /// <param name="wasSoftDeleted">Indicates whether the deletion is a soft delete.</param>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
-            "identity.admin", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent(
+                "identity.admin",
+                Id,
+                TenantId,
+                wasSoftDeleted
+            )
+        );
 }

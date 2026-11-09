@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
@@ -13,7 +13,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for CreatePartyOrganizationCommand
 /// </summary>
-public sealed class CreatePartyOrganizationCommandHandler : IRequestHandler<CreatePartyOrganizationCommand, Result<Guid>>
+public sealed class CreatePartyOrganizationCommandHandler
+    : IRequestHandler<CreatePartyOrganizationCommand, Result<Guid>>
 {
     private readonly IPartyOrganizationRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -26,7 +27,8 @@ public sealed class CreatePartyOrganizationCommandHandler : IRequestHandler<Crea
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;
@@ -35,7 +37,10 @@ public sealed class CreatePartyOrganizationCommandHandler : IRequestHandler<Crea
         _currentUser = currentUser;
     }
 
-    public async Task<Result<Guid>> Handle(CreatePartyOrganizationCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(
+        CreatePartyOrganizationCommand request,
+        CancellationToken ct
+    )
     {
         // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
         // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
@@ -61,7 +66,8 @@ public sealed class CreatePartyOrganizationCommandHandler : IRequestHandler<Crea
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only a party of type Organization can have a PartyOrganization record.");
+                "Only a party of type Organization can have a PartyOrganization record."
+            );
         }
 
         // Pre-empt the DB's real unique index on PartyId (PartyOrganizationConfiguration.cs)

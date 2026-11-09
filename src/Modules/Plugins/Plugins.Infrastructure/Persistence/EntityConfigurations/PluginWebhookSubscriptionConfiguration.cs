@@ -8,7 +8,8 @@ namespace Plugins.Infrastructure.Persistence.EntityConfigurations;
 /// <summary>
 /// Configuration for the entity in the database.
 /// </summary>
-public class PluginWebhookSubscriptionConfiguration : IEntityTypeConfiguration<PluginWebhookSubscription>
+public class PluginWebhookSubscriptionConfiguration
+    : IEntityTypeConfiguration<PluginWebhookSubscription>
 {
     public void Configure(EntityTypeBuilder<PluginWebhookSubscription> builder)
     {

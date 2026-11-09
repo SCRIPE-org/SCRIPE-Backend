@@ -15,7 +15,7 @@ public sealed class SchedulableResourceSearchSpec : Specification<SchedulableRes
     public SchedulableResourceSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<SchedulableResource, bool>> ToExpression() =>
-          e =>
-          e.Name.ToLower().Contains(_search)
-          || (e.Description != null && e.Description.ToLower().Contains(_search));
+        e =>
+            e.Name.ToLower().Contains(_search)
+            || (e.Description != null && e.Description.ToLower().Contains(_search));
 }

@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for DeleteFieldVisibilityRuleCommand.
 /// </summary>
-public sealed class DeleteFieldVisibilityRuleCommandValidator : AbstractValidator<DeleteFieldVisibilityRuleCommand>
+public sealed class DeleteFieldVisibilityRuleCommandValidator
+    : AbstractValidator<DeleteFieldVisibilityRuleCommand>
 {
     public DeleteFieldVisibilityRuleCommandValidator()
     {

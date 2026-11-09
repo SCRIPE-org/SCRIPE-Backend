@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// <summary>
 /// Validator for ProcessStripeCheckoutCompletedCommand.
 /// </summary>
-public sealed class ProcessStripeCheckoutCompletedCommandValidator : AbstractValidator<ProcessStripeCheckoutCompletedCommand>
+public sealed class ProcessStripeCheckoutCompletedCommandValidator
+    : AbstractValidator<ProcessStripeCheckoutCompletedCommand>
 {
     public ProcessStripeCheckoutCompletedCommandValidator()
     {

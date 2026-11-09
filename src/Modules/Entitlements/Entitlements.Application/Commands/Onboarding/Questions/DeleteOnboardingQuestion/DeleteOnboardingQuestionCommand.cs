@@ -10,7 +10,10 @@ namespace Entitlements.Application.Commands.Onboarding.Questions.DeleteOnboardin
 /// Contains fields such as Id, WebhookEventType.
 /// </summary>
 public sealed record DeleteOnboardingQuestionCommand(string Id)
-    : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
+    : ICommand,
+        IInvalidatesCache,
+        IWebhookEmitter,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["OnboardingQuestions:"];

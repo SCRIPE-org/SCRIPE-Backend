@@ -20,7 +20,8 @@ public class PluginsStartupSeeder(
 
     public async Task SeedAsync(IServiceProvider sp, CancellationToken ct = default)
     {
-        if (ct.IsCancellationRequested) return;
+        if (ct.IsCancellationRequested)
+            return;
 
         using var scope = sp.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<PluginsDbContext>();
@@ -37,7 +38,10 @@ public class PluginsStartupSeeder(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Warning: Failed to apply pending Plugins migrations automatically.");
+            logger.LogWarning(
+                ex,
+                "Warning: Failed to apply pending Plugins migrations automatically."
+            );
         }
     }
 
@@ -45,7 +49,9 @@ public class PluginsStartupSeeder(
     {
         await SeedAsync(sp, ct);
         var devSeeder = sp.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(s =>
+                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
+            );
         if (devSeeder != null)
         {
             await devSeeder.SeedDevAsync(sp, ct);

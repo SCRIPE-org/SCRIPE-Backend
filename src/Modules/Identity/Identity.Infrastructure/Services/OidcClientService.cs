@@ -149,10 +149,12 @@ public sealed class OidcClientService : IOidcClientService
             {
                 decryptedSecret = _idEncryption.DecryptString(idp.ClientSecretEncrypted);
             }
-            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
+            catch (Exception ex)
+                when (ex is System.Security.Cryptography.CryptographicException or FormatException)
             {
                 throw new InvalidOperationException(
-                    "Identity provider client secret could not be decrypted (stale or corrupted configuration)");
+                    "Identity provider client secret could not be decrypted (stale or corrupted configuration)"
+                );
             }
             tokenRequest["client_secret"] = decryptedSecret;
         }
@@ -182,7 +184,9 @@ public sealed class OidcClientService : IOidcClientService
 
         if (string.IsNullOrEmpty(idToken))
         {
-            throw new InvalidOperationException("Token endpoint response did not include an id_token");
+            throw new InvalidOperationException(
+                "Token endpoint response did not include an id_token"
+            );
         }
 
         // Validate the ID token's signature, issuer, and audience against the provider's own
@@ -293,13 +297,10 @@ public sealed class OidcClientService : IOidcClientService
         }
         catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
         {
-            _logger.LogWarning(
-                ex,
-                "ID token validation failed for provider {ProviderId}",
-                idp.Id
-            );
+            _logger.LogWarning(ex, "ID token validation failed for provider {ProviderId}", idp.Id);
             throw new InvalidOperationException(
-                "ID token signature/issuer/audience validation failed", ex
+                "ID token signature/issuer/audience validation failed",
+                ex
             );
         }
 

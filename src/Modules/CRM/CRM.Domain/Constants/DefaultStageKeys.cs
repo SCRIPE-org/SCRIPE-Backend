@@ -1,4 +1,5 @@
 using CRM.Domain.Constants;
+
 namespace CRM.Domain.Constants;
 
 /// <summary>
@@ -30,6 +31,6 @@ public static class DefaultStageKeys
         Qualification,
         SolutionFit,
         Proposal,
-        Negotiation
+        Negotiation,
     };
 }

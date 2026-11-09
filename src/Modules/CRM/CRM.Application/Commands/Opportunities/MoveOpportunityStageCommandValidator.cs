@@ -5,17 +5,14 @@ namespace CRM.Application.Commands.Opportunities;
 /// <summary>
 /// FluentValidation validator for <see cref="MoveOpportunityStageCommand"/>.
 /// </summary>
-public sealed class MoveOpportunityStageCommandValidator : AbstractValidator<MoveOpportunityStageCommand>
+public sealed class MoveOpportunityStageCommandValidator
+    : AbstractValidator<MoveOpportunityStageCommand>
 {
     public MoveOpportunityStageCommandValidator()
     {
-        RuleFor(x => x.OpportunityId)
-            .NotEmpty()
-            .WithMessage("Opportunity ID is required.");
+        RuleFor(x => x.OpportunityId).NotEmpty().WithMessage("Opportunity ID is required.");
 
-        RuleFor(x => x.TargetStageKey)
-            .NotEmpty()
-            .WithMessage("Target stage key is required.");
+        RuleFor(x => x.TargetStageKey).NotEmpty().WithMessage("Target stage key is required.");
 
         RuleFor(x => x.IdempotencyKey)
             .NotEmpty()

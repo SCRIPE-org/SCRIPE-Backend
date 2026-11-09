@@ -1,10 +1,10 @@
-using Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
@@ -22,7 +22,8 @@ public sealed class GetTransactionsByTenantQueryHandler
     public GetTransactionsByTenantQueryHandler(
         IPaymentTransactionRepository transactionRepo,
         IIdEncryptionService idEncryption,
-        IMapper mapper)
+        IMapper mapper
+    )
     {
         _transactionRepo = transactionRepo;
         _idEncryption = idEncryption;
@@ -30,7 +31,9 @@ public sealed class GetTransactionsByTenantQueryHandler
     }
 
     public async Task<Result<PagedResult<PaymentTransactionResponse>>> Handle(
-        GetTransactionsByTenantQuery request, CancellationToken ct)
+        GetTransactionsByTenantQuery request,
+        CancellationToken ct
+    )
     {
         // Decrypt optional tenant ID filter
         Guid? tenantId = null;
@@ -44,12 +47,17 @@ public sealed class GetTransactionsByTenantQueryHandler
         }
 
         var (items, totalCount) = await _transactionRepo.GetPagedByTenantAsync(
-            tenantId, request.Page, request.PageSize, ct);
+            tenantId,
+            request.Page,
+            request.PageSize,
+            ct
+        );
 
         return new PagedResult<PaymentTransactionResponse>(
             _mapper.Map<List<PaymentTransactionResponse>>(items),
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

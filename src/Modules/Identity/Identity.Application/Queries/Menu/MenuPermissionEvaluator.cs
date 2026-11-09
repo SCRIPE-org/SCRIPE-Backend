@@ -15,7 +15,10 @@ public static class MenuPermissionEvaluator
             return false;
 
         // Split alternatives separated by '|' (OR logic)
-        var alternatives = resource.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var alternatives = resource.Split(
+            '|',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
         if (alternatives.Length == 0)
             return true;
 
@@ -31,7 +34,10 @@ public static class MenuPermissionEvaluator
     private static bool EvaluateAlternative(string alternative, ISet<string> permissions)
     {
         // Split conjunctions separated by '&' or '+' (AND logic)
-        var tokens = alternative.Split(['&', '+'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var tokens = alternative.Split(
+            ['&', '+'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
         if (tokens.Length == 0)
             return true;
 
@@ -66,7 +72,12 @@ public static class MenuPermissionEvaluator
         if (string.IsNullOrWhiteSpace(resource))
             return null;
 
-        var firstToken = resource.Split(['|', '&', '+'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        var firstToken = resource
+            .Split(
+                ['|', '&', '+'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
+            .FirstOrDefault();
         if (string.IsNullOrWhiteSpace(firstToken))
             return null;
 
@@ -74,7 +85,17 @@ public static class MenuPermissionEvaluator
         if (lastDotIndex > 0)
         {
             var suffix = firstToken[(lastDotIndex + 1)..];
-            if (suffix is "view" or "read" or "view_self" or "view_details" or "manage" or "create" or "update" or "delete")
+            if (
+                suffix
+                is "view"
+                    or "read"
+                    or "view_self"
+                    or "view_details"
+                    or "manage"
+                    or "create"
+                    or "update"
+                    or "delete"
+            )
                 return firstToken[..lastDotIndex];
         }
 

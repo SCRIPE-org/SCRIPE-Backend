@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -101,7 +101,9 @@ public sealed class GetMyTenantSettingsQueryHandler
 
         return new TenantSettingsResponse
         {
-            VenueOperatorScopeMode = settings?.VenueOperatorScopeMode ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
+            VenueOperatorScopeMode =
+                settings?.VenueOperatorScopeMode
+                ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,
@@ -135,8 +137,10 @@ public sealed class GetMyTenantSettingsQueryHandler
             LoginTextOverridesJson = settings?.LoginTextOverridesJson,
             CustomFeaturesJson = settings?.CustomFeaturesJson,
             SlotConfigJson = settings?.SlotConfigJson ?? systemSettings?.SlotConfigJson,
-            TermsOfServiceUrl = settings?.TermsOfServiceUrl ?? systemSettings?.DefaultTermsOfServiceUrl,
-            PrivacyPolicyUrl = settings?.PrivacyPolicyUrl ?? systemSettings?.DefaultPrivacyPolicyUrl,
+            TermsOfServiceUrl =
+                settings?.TermsOfServiceUrl ?? systemSettings?.DefaultTermsOfServiceUrl,
+            PrivacyPolicyUrl =
+                settings?.PrivacyPolicyUrl ?? systemSettings?.DefaultPrivacyPolicyUrl,
             SettingsVersion = settings?.SettingsVersion ?? 0,
             IsSafeMode = settings?.IsSafeMode ?? false,
         };

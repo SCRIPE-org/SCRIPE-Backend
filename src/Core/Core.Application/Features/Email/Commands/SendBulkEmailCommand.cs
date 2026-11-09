@@ -1,13 +1,13 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Features.Html;
+using Core.Application.Idempotency;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Core.Application.Idempotency;
 
 namespace Core.Application.Features.Email.Commands;
 

@@ -1,4 +1,3 @@
-
 using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 using Entitlements.Domain.Entities;
 

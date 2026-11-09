@@ -1,5 +1,6 @@
 ﻿// FILE-EXCEPTION: file length
 
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Events;
@@ -9,8 +10,6 @@ using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-
-using AstraFlow.Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
@@ -77,9 +76,11 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var dbContext =
                 scope.ServiceProvider.GetRequiredService<Persistence.EntitlementsDbContext>();
             var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
-            var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
+            var contactResolver =
+                scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
             var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
-            var dunningRepo = scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
+            var dunningRepo =
+                scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
 
             // Find all trialing subscriptions that have passed their trial end date
             var trialingSubscriptions = await subscriptionRepo.GetExpiredSubscriptionsAsync(
@@ -135,9 +136,12 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 catch (Exception ex)
                 {
                     // ARCH-03: Per-subscription isolation — log and continue to next
-                    _logger.LogError(ex,
+                    _logger.LogError(
+                        ex,
                         "Reconciliation failed for subscription {SubId} (Tenant: {TenantId}). Skipping.",
-                        sub.Id, sub.TenantId);
+                        sub.Id,
+                        sub.TenantId
+                    );
                 }
             }
 
@@ -176,9 +180,12 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 catch (Exception ex)
                 {
                     // ARCH-03: Per-subscription isolation — log and continue to next
-                    _logger.LogError(ex,
+                    _logger.LogError(
+                        ex,
                         "Reconciliation failed for grace-expired subscription {SubId} (Tenant: {TenantId}). Skipping.",
-                        sub.Id, sub.TenantId);
+                        sub.Id,
+                        sub.TenantId
+                    );
                 }
             }
 
@@ -250,7 +257,9 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
                 await dbContext.SaveChangesAsync(ct);
 
-                var resolvedType = fallbackEdition.IsFree ? SubscriptionType.Free : SubscriptionType.Lifetime;
+                var resolvedType = fallbackEdition.IsFree
+                    ? SubscriptionType.Free
+                    : SubscriptionType.Lifetime;
 
                 // Calculate pricing for fallback edition
                 var fallbackPricing = await pricingService.CalculateAsync(
@@ -353,8 +362,14 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
                 // ── Dunning Stage 4: Send "Account Downgraded" email ──
                 await SendExpiredDunningEmailAsync(
-                    sub, fallbackEdition.DisplayNameEn ?? fallbackEdition.Name,
-                    emailSender, contactResolver, urlResolver, dunningRepo, ct);
+                    sub,
+                    fallbackEdition.DisplayNameEn ?? fallbackEdition.Name,
+                    emailSender,
+                    contactResolver,
+                    urlResolver,
+                    dunningRepo,
+                    ct
+                );
 
                 return true;
             }
@@ -390,8 +405,14 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
         // ── Dunning Stage 4: Send "Account Expired" email ──
         await SendExpiredDunningEmailAsync(
-            sub, null,
-            emailSender, contactResolver, urlResolver, dunningRepo, ct);
+            sub,
+            null,
+            emailSender,
+            contactResolver,
+            urlResolver,
+            dunningRepo,
+            ct
+        );
 
         return false;
     }
@@ -500,20 +521,27 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         ITenantAdminEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         try
         {
             // Dedup: check if we already sent this stage for this subscription
             var alreadySent = await dunningRepo.ExistsAsync(sub.Id, "Expired", ct);
-            if (alreadySent) return;
+            if (alreadySent)
+                return;
 
             var contact = await contactResolver.ResolveAsync(sub.TenantId, ct);
-            if (contact == null) return;
+            if (contact == null)
+                return;
 
             var editionName = sub.Edition?.DisplayNameEn ?? sub.Edition?.Name ?? "Your Plan";
             var billingUrl = await urlResolver.GetTenantUrlAsync(
-                sub.TenantId, contact.TenantCode, "entitlements/billing-hub", ct);
+                sub.TenantId,
+                contact.TenantCode,
+                "entitlements/billing-hub",
+                ct
+            );
 
             var isDowngrade = !string.IsNullOrEmpty(fallbackEditionName);
             var subject = isDowngrade
@@ -521,37 +549,59 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 : $"⛔ Your {editionName} subscription has been suspended";
 
             var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(""));
-            var body = BuildExpiredEmailBody(contact.DisplayName, contact.TenantName, editionName, fallbackEditionName, billingUrl, logoUrl);
+            var body = BuildExpiredEmailBody(
+                contact.DisplayName,
+                contact.TenantName,
+                editionName,
+                fallbackEditionName,
+                billingUrl,
+                logoUrl
+            );
 
-            await emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(contact.Email, subject, body, ct);
+            await emailSender
+                .ForRole(EmailSenderRole.Billing)
+                .SendEmailAsync(contact.Email, subject, body, ct);
 
             // Track notification
-            await dunningRepo.AddAsync(new DunningNotification
-            {
-                Id = Guid.NewGuid(),
-                SubscriptionId = sub.Id,
-                TenantId = sub.TenantId,
-                Stage = "Expired",
-                SentAt = DateTime.UtcNow,
-                SentToEmail = contact.Email
-            }, ct);
+            await dunningRepo.AddAsync(
+                new DunningNotification
+                {
+                    Id = Guid.NewGuid(),
+                    SubscriptionId = sub.Id,
+                    TenantId = sub.TenantId,
+                    Stage = "Expired",
+                    SentAt = DateTime.UtcNow,
+                    SentToEmail = contact.Email,
+                },
+                ct
+            );
 
             _logger.LogInformation(
                 "Sent expired dunning email for Subscription {SubId} (TenantId: {TenantId}, Downgraded: {IsDowngrade})",
-                sub.Id, sub.TenantId, isDowngrade);
+                sub.Id,
+                sub.TenantId,
+                isDowngrade
+            );
         }
         catch (Exception ex)
         {
             // Email failure must NOT break the reconciliation job
-            _logger.LogWarning(ex,
+            _logger.LogWarning(
+                ex,
                 "Failed to send expired dunning email for Subscription {SubId}",
-                sub.Id);
+                sub.Id
+            );
         }
     }
 
     private static string BuildExpiredEmailBody(
-        string adminName, string tenantName, string editionName,
-        string? fallbackEditionName, string billingUrl, string? logoUrl)
+        string adminName,
+        string tenantName,
+        string editionName,
+        string? fallbackEditionName,
+        string billingUrl,
+        string? logoUrl
+    )
     {
         var isDowngrade = !string.IsNullOrEmpty(fallbackEditionName);
         var headerTitle = isDowngrade ? "Plan downgraded 📦" : "Account suspended ⛔";
@@ -563,25 +613,24 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         var actionSection = isDowngrade
             ? Callout(
                 $"Your account has been moved to the <strong>{fallbackEditionName}</strong> plan. Some premium features may no longer be available. You can upgrade at any time to restore full access.",
-                EmailTone.Brand)
+                EmailTone.Brand
+            )
             : Callout(
                 "Your account access has been suspended. Your data is safe, but you will not be able to use premium features until payment is resolved.",
-                EmailTone.Danger);
+                EmailTone.Danger
+            );
 
         var ctaText = isDowngrade ? "Upgrade Your Plan →" : "Reactivate Account →";
 
         var content =
             P($"Hi {Strong(adminName)},")
-            + P($"The grace period for your {Em(editionName)} subscription for {Strong(tenantName)} has ended.")
+            + P(
+                $"The grace period for your {Em(editionName)} subscription for {Strong(tenantName)} has ended."
+            )
             + actionSection
             + Button(billingUrl, ctaText, tone)
             + Muted("Need help? Reply to this email or contact our support team.");
 
-        return Page(
-            headerTitle,
-            headerSubtext,
-            content,
-            logoUrl,
-            preheader: headerSubtext);
+        return Page(headerTitle, headerSubtext, content, logoUrl, preheader: headerSubtext);
     }
 }

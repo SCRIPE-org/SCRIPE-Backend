@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -13,7 +13,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for ChangeAdminPasswordCommand
 /// </summary>
-public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAdminPasswordCommand, Result>
+public sealed class ChangeAdminPasswordCommandHandler
+    : IRequestHandler<ChangeAdminPasswordCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -206,15 +207,17 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         // other password-change paths.
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                admin.Email,
-                "PasswordChanged",
-                new Dictionary<string, string>
-                {
-                    { "UserName", admin.FirstName ?? admin.Username }
-                },
-                ct
-            );
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    admin.Email,
+                    "PasswordChanged",
+                    new Dictionary<string, string>
+                    {
+                        { "UserName", admin.FirstName ?? admin.Username },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {

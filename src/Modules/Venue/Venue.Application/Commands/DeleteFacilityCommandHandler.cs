@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
@@ -25,7 +25,8 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -41,7 +42,8 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("facility") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -57,7 +59,10 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
 
         if (await _repository.HasResourceProfilesAsync(id, ct))
         {
-            return Error.Conflict(ErrorCodes.HasDependentChildren, _l["facility.hasResourceProfiles"]);
+            return Error.Conflict(
+                ErrorCodes.HasDependentChildren,
+                _l["facility.hasResourceProfiles"]
+            );
         }
 
         _repository.Delete(entity);

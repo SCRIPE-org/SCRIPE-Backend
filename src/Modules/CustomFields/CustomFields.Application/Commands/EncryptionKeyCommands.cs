@@ -1,16 +1,16 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using CustomFields.Application.DTOs;
 using Core.Application.Idempotency;
+using CustomFields.Application.DTOs;
 
 namespace CustomFields.Application.Commands;
 
 /// <summary>
 /// Initializes a brand new root encryption key configuration for the tenant.
 /// </summary>
-public sealed record InitializeTenantEncryptionKeyCommand(
-    string? TenantCode = null
-) : ICommand<TenantEncryptionStatusDto>, IIdempotentCommand
+public sealed record InitializeTenantEncryptionKeyCommand(string? TenantCode = null)
+    : ICommand<TenantEncryptionStatusDto>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -52,9 +52,9 @@ public sealed record StartTenantRewrapMigrationCommand(
 /// <summary>
 /// Cancels an active or pending background rewrap migration session.
 /// </summary>
-public sealed record CancelTenantRewrapMigrationCommand(
-    string SessionId
-) : ICommand<bool>, IIdempotentCommand
+public sealed record CancelTenantRewrapMigrationCommand(string SessionId)
+    : ICommand<bool>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -70,4 +70,3 @@ public sealed record StartClusterRewrapMigrationCommand(
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-

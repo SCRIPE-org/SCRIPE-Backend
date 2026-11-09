@@ -11,6 +11,12 @@ public sealed class WorkManagementEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("workmanagement.work-item", "WorkManagement", "Work Item", "بند العمل", "work-items");
+        registry.Register(
+            "workmanagement.work-item",
+            "WorkManagement",
+            "Work Item",
+            "بند العمل",
+            "work-items"
+        );
     }
 }

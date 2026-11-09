@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ public sealed class CreateFieldGroupCommandHandlerTests
 {
     private readonly IFieldGroupRepository _repository = Substitute.For<IFieldGroupRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -23,12 +24,19 @@ public sealed class CreateFieldGroupCommandHandlerTests
     public CreateFieldGroupCommandHandlerTests()
     {
         _handler = new CreateFieldGroupCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _entityTypes, _currentUser, _l);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _entityTypes,
+            _currentUser,
+            _l
+        );
     }
 
     private static CreateFieldGroupCommand ValidCommand(
-        bool isGlobal = false, string stableKey = "contact_details") =>
-        new("party.person", stableKey, "Contact Details", "تفاصيل الاتصال", 0, isGlobal);
+        bool isGlobal = false,
+        string stableKey = "contact_details"
+    ) => new("party.person", stableKey, "Contact Details", "تفاصيل الاتصال", 0, isGlobal);
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_AndStampCurrentTenant_WhenCreatedSuccessfully()
@@ -45,7 +53,10 @@ public sealed class CreateFieldGroupCommandHandlerTests
         _idEncryption.Encrypt(Arg.Do<Guid>(g => encryptedGuidArg = g)).Returns("encrypted-id");
 
         FieldGroup? captured = null;
-        await _repository.AddAsync(Arg.Do<FieldGroup>(g => captured = g), Arg.Any<CancellationToken>());
+        await _repository.AddAsync(
+            Arg.Do<FieldGroup>(g => captured = g),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
@@ -54,7 +65,9 @@ public sealed class CreateFieldGroupCommandHandlerTests
         captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
         captured.LabelEn.Should().Be("Contact Details");
-        encryptedGuidArg.Should().Be(captured.Id, "the returned id must be the CREATED entity's own id");
+        encryptedGuidArg
+            .Should()
+            .Be(captured.Id, "the returned id must be the CREATED entity's own id");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -67,7 +80,9 @@ public sealed class CreateFieldGroupCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        await _repository.DidNotReceive().AddAsync(Arg.Any<FieldGroup>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<FieldGroup>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -81,7 +96,9 @@ public sealed class CreateFieldGroupCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _repository.DidNotReceive().AddAsync(Arg.Any<FieldGroup>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<FieldGroup>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -94,13 +111,17 @@ public sealed class CreateFieldGroupCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         FieldGroup? captured = null;
-        await _repository.AddAsync(Arg.Do<FieldGroup>(g => captured = g), Arg.Any<CancellationToken>());
+        await _repository.AddAsync(
+            Arg.Do<FieldGroup>(g => captured = g),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         captured!.TenantId.Should().BeNull();
     }
+
     // -- Wave 6 row 6.5: the stable-key uniqueness guard -----------------------------------------
 
     [Fact]
@@ -113,14 +134,21 @@ public sealed class CreateFieldGroupCommandHandlerTests
         // export would then contain two rows claiming the same identity.
         _entityTypes.IsRegistered("party.person").Returns(true);
         _repository
-            .StableKeyExistsAsync("party.person", "contact_details", null, Arg.Any<CancellationToken>())
+            .StableKeyExistsAsync(
+                "party.person",
+                "contact_details",
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Conflict);
-        await _repository.DidNotReceive().AddAsync(Arg.Any<FieldGroup>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<FieldGroup>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -131,8 +159,9 @@ public sealed class CreateFieldGroupCommandHandlerTests
         _entityTypes.IsRegistered("party.person").Returns(true);
         await _handler.Handle(ValidCommand(stableKey: "compliance"), CancellationToken.None);
 
-        await _repository.Received(1).StableKeyExistsAsync(
-            "party.person", "compliance", null, Arg.Any<CancellationToken>());
+        await _repository
+            .Received(1)
+            .StableKeyExistsAsync("party.person", "compliance", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -143,13 +172,13 @@ public sealed class CreateFieldGroupCommandHandlerTests
 
         await _handler.Handle(ValidCommand(stableKey: "compliance"), CancellationToken.None);
 
-        var captured = (FieldGroup)_repository
-            .ReceivedCalls()
-            .Where(c => c.GetMethodInfo().Name == nameof(IFieldGroupRepository.AddAsync))
-            .Select(c => c.GetArguments()[0]!)
-            .Single();
+        var captured = (FieldGroup)
+            _repository
+                .ReceivedCalls()
+                .Where(c => c.GetMethodInfo().Name == nameof(IFieldGroupRepository.AddAsync))
+                .Select(c => c.GetArguments()[0]!)
+                .Single();
 
         captured.StableKey.Should().Be("compliance");
     }
-
 }

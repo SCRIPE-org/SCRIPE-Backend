@@ -1,4 +1,3 @@
-using CRM.Application.Commands.Leads;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -7,6 +6,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using CRM.Application.Abstractions;
+using CRM.Application.Commands.Leads;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -44,7 +44,9 @@ public class SubmitContactSalesLeadCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc_{ci.Arg<Guid>()}");
         _emailSender = Substitute.For<IEmailSender>();
         _urlResolver = Substitute.For<ITenantUrlResolver>();
-        _urlResolver.GetPlatformUrl(Arg.Any<string>()).Returns(ci => $"https://scripe.app{ci.Arg<string>()}");
+        _urlResolver
+            .GetPlatformUrl(Arg.Any<string>())
+            .Returns(ci => $"https://scripe.app{ci.Arg<string>()}");
         _configuration = Substitute.For<IConfiguration>();
         _localizer = Substitute.For<ILocalizer>();
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -87,12 +89,15 @@ public class SubmitContactSalesLeadCommandHandlerTests
             PrimaryPriority: "Multi-facility scheduling"
         );
 
-        _leadRepository.FindActiveLeadByCompanyOrEmailAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _leadRepository
+            .FindActiveLeadByCompanyOrEmailAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((CrmLead?)null);
 
-        _leadRepository.CountTodayAsync(Arg.Any<CancellationToken>())
-            .Returns(5);
+        _leadRepository.CountTodayAsync(Arg.Any<CancellationToken>()).Returns(5);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -103,35 +108,41 @@ public class SubmitContactSalesLeadCommandHandlerTests
         result.Value!.IsDuplicate.Should().BeFalse();
         result.Value.LeadId.Should().StartWith("enc_");
 
-        await _leadRepository.Received(1).AddAsync(
-            Arg.Is<CrmLead>(l =>
-                l.TenantId == _hqTenantId &&
-                l.CompanyName == command.CompanyName &&
-                l.ContactName == command.ContactName &&
-                l.Email == command.Email &&
-                l.Source == "Website" &&
-                l.Status == LeadStatus.New
-            ),
-            Arg.Any<CancellationToken>()
-        );
+        await _leadRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmLead>(l =>
+                    l.TenantId == _hqTenantId
+                    && l.CompanyName == command.CompanyName
+                    && l.ContactName == command.ContactName
+                    && l.Email == command.Email
+                    && l.Source == "Website"
+                    && l.Status == LeadStatus.New
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
-        await _activityRepository.Received(1).AddAsync(
-            Arg.Is<CrmSalesActivity>(a =>
-                a.ActivityKind == SalesActivityKind.Note &&
-                a.Summary.Contains("Cairo Sporting Club")
-            ),
-            Arg.Any<CancellationToken>()
-        );
+        await _activityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.ActivityKind == SalesActivityKind.Note
+                    && a.Summary.Contains("Cairo Sporting Club")
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 
         // 2 emails sent: prospect confirmation and sales team notification
-        await _emailSender.Received(2).SendEmailAsync(
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<CancellationToken>()
-        );
+        await _emailSender
+            .Received(2)
+            .SendEmailAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -147,7 +158,7 @@ public class SubmitContactSalesLeadCommandHandlerTests
             ContactName = "Tariq Al-Mansoor",
             Email = "tariq@cairosporting.example",
             Status = LeadStatus.New,
-            CreatedAt = DateTime.UtcNow.AddDays(-2)
+            CreatedAt = DateTime.UtcNow.AddDays(-2),
         };
 
         var command = new SubmitContactSalesLeadCommand(
@@ -159,8 +170,12 @@ public class SubmitContactSalesLeadCommandHandlerTests
             Message: "Follow up inquiry"
         );
 
-        _leadRepository.FindActiveLeadByCompanyOrEmailAsync(
-            command.CompanyName, command.Email, Arg.Any<CancellationToken>())
+        _leadRepository
+            .FindActiveLeadByCompanyOrEmailAsync(
+                command.CompanyName,
+                command.Email,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(existingLead);
 
         // Act
@@ -171,10 +186,9 @@ public class SubmitContactSalesLeadCommandHandlerTests
         result.Value!.IsDuplicate.Should().BeTrue();
         result.Value.LeadId.Should().Be($"enc_{existingLeadId}");
 
-        await _leadRepository.DidNotReceive().AddAsync(
-            Arg.Any<CrmLead>(),
-            Arg.Any<CancellationToken>()
-        );
+        await _leadRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmLead>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -190,12 +204,15 @@ public class SubmitContactSalesLeadCommandHandlerTests
             Message: null
         );
 
-        _leadRepository.FindActiveLeadByCompanyOrEmailAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _leadRepository
+            .FindActiveLeadByCompanyOrEmailAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((CrmLead?)null);
 
-        _leadRepository.CountTodayAsync(Arg.Any<CancellationToken>())
-            .Returns(1000);
+        _leadRepository.CountTodayAsync(Arg.Any<CancellationToken>()).Returns(1000);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

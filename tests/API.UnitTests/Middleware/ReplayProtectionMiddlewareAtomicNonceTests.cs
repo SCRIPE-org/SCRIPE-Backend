@@ -24,8 +24,12 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
                 Interlocked.Increment(ref passedRequests);
                 return Task.CompletedTask;
             },
-            NullLogger<ReplayProtectionMiddleware>.Instance);
-        var context = CreateAuthenticatedMutation(Guid.NewGuid().ToString("D"), long.MaxValue.ToString());
+            NullLogger<ReplayProtectionMiddleware>.Instance
+        );
+        var context = CreateAuthenticatedMutation(
+            Guid.NewGuid().ToString("D"),
+            long.MaxValue.ToString()
+        );
 
         await middleware.InvokeAsync(context, cache);
 
@@ -46,26 +50,35 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
                 Interlocked.Increment(ref passedRequests);
                 return Task.CompletedTask;
             },
-            NullLogger<ReplayProtectionMiddleware>.Instance);
+            NullLogger<ReplayProtectionMiddleware>.Instance
+        );
         var nonce = Guid.NewGuid().ToString("D");
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
 
-        var contexts = Enumerable.Range(0, 32)
+        var contexts = Enumerable
+            .Range(0, 32)
             .Select(_ => CreateAuthenticatedMutation(nonce, timestamp))
             .ToArray();
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var requests = contexts.Select(context => Task.Run(async () =>
-        {
-            await start.Task;
-            await middleware.InvokeAsync(context, cache);
-        })).ToArray();
+        var requests = contexts
+            .Select(context =>
+                Task.Run(async () =>
+                {
+                    await start.Task;
+                    await middleware.InvokeAsync(context, cache);
+                })
+            )
+            .ToArray();
 
         start.SetResult();
         await Task.WhenAll(requests);
 
         Assert.Equal(1, passedRequests);
         Assert.Single(contexts, context => context.Response.StatusCode == StatusCodes.Status200OK);
-        Assert.Equal(31, contexts.Count(context => context.Response.StatusCode == StatusCodes.Status409Conflict));
+        Assert.Equal(
+            31,
+            contexts.Count(context => context.Response.StatusCode == StatusCodes.Status409Conflict)
+        );
     }
 
     [Fact]
@@ -77,9 +90,15 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
         var middleware = new ReplayProtectionMiddleware(_ => Task.CompletedTask, logger);
         var nonce = Guid.NewGuid().ToString("D");
         const string sensitivePathSegment = "5551239876";
-        var first = CreateAuthenticatedMutation(nonce, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+        var first = CreateAuthenticatedMutation(
+            nonce,
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()
+        );
         first.Request.Path = $"/v1/contacts/{sensitivePathSegment}";
-        var replay = CreateAuthenticatedMutation(nonce, first.Request.Headers["X-Request-Timestamp"]!);
+        var replay = CreateAuthenticatedMutation(
+            nonce,
+            first.Request.Headers["X-Request-Timestamp"]!
+        );
         replay.Request.Path = first.Request.Path;
 
         await middleware.InvokeAsync(first, cache);
@@ -87,20 +106,30 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
 
         Assert.Equal(StatusCodes.Status409Conflict, replay.Response.StatusCode);
         Assert.NotEmpty(logger.Messages);
-        Assert.DoesNotContain(logger.Messages, message => message.Contains(nonce, StringComparison.Ordinal));
-        Assert.DoesNotContain(logger.Messages, message => message.Contains(sensitivePathSegment, StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            logger.Messages,
+            message => message.Contains(nonce, StringComparison.Ordinal)
+        );
+        Assert.DoesNotContain(
+            logger.Messages,
+            message => message.Contains(sensitivePathSegment, StringComparison.Ordinal)
+        );
     }
 
     [Fact]
     public async Task Cache_failure_returns_sanitized_unavailable_without_invoking_endpoint()
     {
         var cache = Substitute.For<ICacheService>();
-        cache.TryAddAsync(
+        cache
+            .TryAddAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<TimeSpan?>(),
-                Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<bool>(new InvalidOperationException("synthetic cache details")));
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Task.FromException<bool>(new InvalidOperationException("synthetic cache details"))
+            );
         var passedRequests = 0;
         var middleware = new ReplayProtectionMiddleware(
             _ =>
@@ -108,11 +137,13 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
                 Interlocked.Increment(ref passedRequests);
                 return Task.CompletedTask;
             },
-            NullLogger<ReplayProtectionMiddleware>.Instance);
+            NullLogger<ReplayProtectionMiddleware>.Instance
+        );
         var nonce = Guid.NewGuid().ToString("D");
         var context = CreateAuthenticatedMutation(
             nonce,
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()
+        );
 
         await middleware.InvokeAsync(context, cache);
 
@@ -130,11 +161,13 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         var cache = Substitute.For<ICacheService>();
-        cache.TryAddAsync(
+        cache
+            .TryAddAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<TimeSpan?>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Task.FromCanceled<bool>(cancellation.Token));
         var passedRequests = 0;
         var middleware = new ReplayProtectionMiddleware(
@@ -143,14 +176,17 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
                 Interlocked.Increment(ref passedRequests);
                 return Task.CompletedTask;
             },
-            NullLogger<ReplayProtectionMiddleware>.Instance);
+            NullLogger<ReplayProtectionMiddleware>.Instance
+        );
         var context = CreateAuthenticatedMutation(
             Guid.NewGuid().ToString("D"),
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()
+        );
         context.RequestAborted = cancellation.Token;
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => middleware.InvokeAsync(context, cache));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            middleware.InvokeAsync(context, cache)
+        );
 
         Assert.Equal(0, passedRequests);
     }
@@ -164,7 +200,11 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
         context.Request.Headers["X-Request-Timestamp"] = timestamp;
         context.Request.Headers["X-Request-Nonce"] = nonce;
         context.User = new ClaimsPrincipal(
-            new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())], "test"));
+            new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())],
+                "test"
+            )
+        );
         return context;
     }
 
@@ -179,7 +219,8 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
     {
         public List<string> Messages { get; } = [];
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => NullScope.Instance;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => NullScope.Instance;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
@@ -188,7 +229,8 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             Messages.Add(formatter(state, exception));
         }
@@ -197,6 +239,7 @@ public sealed class ReplayProtectionMiddlewareAtomicNonceTests
     private sealed class NullScope : IDisposable
     {
         public static NullScope Instance { get; } = new();
+
         public void Dispose() { }
     }
 }

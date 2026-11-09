@@ -14,7 +14,7 @@ public sealed class ReservationMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, ReservationResponse>(),
-        ObjectMappingPair.Create<Entity, ReservationListResponse>()
+        ObjectMappingPair.Create<Entity, ReservationListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -27,7 +27,9 @@ public sealed class ReservationMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -46,7 +48,8 @@ public sealed class ReservationMappingRule : IDeclaredObjectMappingRule
                 entity.RequestedStartUtc,
                 entity.RequestedEndUtc,
                 entity.Quantity,
-                entity.CreatedAt);
+                entity.CreatedAt
+            );
         }
 
         if (destinationType == typeof(ReservationResponse))
@@ -64,10 +67,12 @@ public sealed class ReservationMappingRule : IDeclaredObjectMappingRule
                 _ids.Encrypt(entity.PayerPartyId),
                 entity.PriceSnapshotId.HasValue ? _ids.Encrypt(entity.PriceSnapshotId.Value) : null,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No Reservation mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No Reservation mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

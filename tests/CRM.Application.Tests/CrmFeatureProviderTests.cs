@@ -25,8 +25,12 @@ public sealed class CrmFeatureProviderTests
         // Capability Gates
         features.Should().Contain(f => f.Key == "CRM.Enabled" && f.ValueType == "Boolean");
         features.Should().Contain(f => f.Key == "CRM.Pipelines.Custom" && f.ValueType == "Boolean");
-        features.Should().Contain(f => f.Key == "CRM.ManagerGrants.Enabled" && f.ValueType == "Boolean");
-        features.Should().Contain(f => f.Key == "CRM.Activities.Enabled" && f.ValueType == "Boolean");
+        features
+            .Should()
+            .Contain(f => f.Key == "CRM.ManagerGrants.Enabled" && f.ValueType == "Boolean");
+        features
+            .Should()
+            .Contain(f => f.Key == "CRM.Activities.Enabled" && f.ValueType == "Boolean");
 
         // Quotas
         features.Should().Contain(f => f.Key == "CRM.MaxPipelines" && f.ValueType == "Numeric");

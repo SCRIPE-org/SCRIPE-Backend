@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Identity.Application;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -100,6 +100,9 @@ public class IdentityEntityTypeCatalogTests
     public void HandledKeys_MatchesCatalogRegistration()
     {
         var checker = new IdentityEntityExistenceChecker(null!, null!, null!, null!);
-        Assert.Equal(["identity.user", "identity.user-group", "identity.theme", "identity.admin"], checker.HandledKeys);
+        Assert.Equal(
+            ["identity.user", "identity.user-group", "identity.theme", "identity.admin"],
+            checker.HandledKeys
+        );
     }
 }

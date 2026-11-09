@@ -13,7 +13,8 @@ public class GuestReservationAccessConfiguration : IEntityTypeConfiguration<Gues
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.ReservationId).IsRequired();
-        builder.HasOne<Reservation>()
+        builder
+            .HasOne<Reservation>()
             .WithMany()
             .HasForeignKey(e => e.ReservationId)
             .OnDelete(DeleteBehavior.Restrict);

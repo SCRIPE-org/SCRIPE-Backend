@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CREATE
@@ -18,7 +17,8 @@ namespace Identity.Application.Commands.UserGroup;
 /// Executes the business operations for processing the <see cref="CreateUserGroup"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGroupCommand, Result<string>>
+public sealed class CreateUserGroupCommandHandler
+    : IRequestHandler<CreateUserGroupCommand, Result<string>>
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
@@ -70,7 +70,10 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
         // tenant) -- without this check, any admin holding the ordinary user_groups.create
         // permission could create a group under ANY tenant, or a global (TenantId=null) group
         // even without unrestricted scope.
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("user_groups.create", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "user_groups.create",
+            ct
+        );
         if (tenantId.HasValue)
         {
             if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value))
@@ -104,46 +107,59 @@ public sealed class CreateUserGroupCommandHandler : IRequestHandler<CreateUserGr
             .ToList();
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-            _roleRepository, _adminRepository, _currentUser, roleIds, tenantId, _l, ct);
+            _roleRepository,
+            _adminRepository,
+            _currentUser,
+            roleIds,
+            tenantId,
+            _l,
+            ct
+        );
         if (roleValidation.IsFailure)
             return roleValidation.Error;
 
         // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
         Guid groupId = Guid.Empty;
 
-        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
-        {
-            if (tenantId.HasValue)
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
+            async (cancellationToken) =>
             {
-                var quotaResult = await _quotaService.CanCreateUserGroupAsync(tenantId.Value, cancellationToken);
-                if (quotaResult.IsFailure)
+                if (tenantId.HasValue)
                 {
-                    return Error.Validation(quotaResult.Error.Message);
+                    var quotaResult = await _quotaService.CanCreateUserGroupAsync(
+                        tenantId.Value,
+                        cancellationToken
+                    );
+                    if (quotaResult.IsFailure)
+                    {
+                        return Error.Validation(quotaResult.Error.Message);
+                    }
                 }
-            }
 
-            var group = new Identity.Domain.Entities.UserGroup
-            {
-                Id = Guid.NewGuid(),
-                NameEn = request.NameEn,
-                NameAr = request.NameAr,
-                Code = request.Code,
-                DescriptionEn = request.DescriptionEn,
-                DescriptionAr = request.DescriptionAr,
-                TenantId = tenantId,
-                IsActive = true,
-            };
+                var group = new Identity.Domain.Entities.UserGroup
+                {
+                    Id = Guid.NewGuid(),
+                    NameEn = request.NameEn,
+                    NameAr = request.NameAr,
+                    Code = request.Code,
+                    DescriptionEn = request.DescriptionEn,
+                    DescriptionAr = request.DescriptionAr,
+                    TenantId = tenantId,
+                    IsActive = true,
+                };
 
-            await _repo.AddAsync(group, cancellationToken);
+                await _repo.AddAsync(group, cancellationToken);
 
-            if (roleIds.Count > 0)
-                await _repo.SetRolesAsync(group.Id, roleIds, cancellationToken);
+                if (roleIds.Count > 0)
+                    await _repo.SetRolesAsync(group.Id, roleIds, cancellationToken);
 
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            groupId = group.Id;
-            return _idEncryption.Encrypt(group.Id);
-        }, ct);
+                groupId = group.Id;
+                return _idEncryption.Encrypt(group.Id);
+            },
+            ct
+        );
 
         if (txResult.IsFailure)
             return txResult;

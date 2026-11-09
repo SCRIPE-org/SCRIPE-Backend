@@ -19,17 +19,38 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Webhook
         builder.Property(x => x.PreviousSecret).HasMaxLength(128);
         builder.Property(x => x.LastDeliveryStatus).HasMaxLength(200);
 
-        var eventsConverter = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<string[], string>(
-            v => System.Text.Json.JsonSerializer.Serialize(v, (System.Text.Json.JsonSerializerOptions?)null),
-            v => System.Text.Json.JsonSerializer.Deserialize<string[]>(v, (System.Text.Json.JsonSerializerOptions?)null) ?? Array.Empty<string>()
-        );
+        var eventsConverter =
+            new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<
+                string[],
+                string
+            >(
+                v =>
+                    System.Text.Json.JsonSerializer.Serialize(
+                        v,
+                        (System.Text.Json.JsonSerializerOptions?)null
+                    ),
+                v =>
+                    System.Text.Json.JsonSerializer.Deserialize<string[]>(
+                        v,
+                        (System.Text.Json.JsonSerializerOptions?)null
+                    ) ?? Array.Empty<string>()
+            );
 
-        var eventsComparer = new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(
-            (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
-            c => c == null ? 0 : c.Aggregate(0, (a, v) => HashCode.Combine(a, v != null ? v.GetHashCode() : 0)),
-            c => c == null ? Array.Empty<string>() : c.ToArray());
+        var eventsComparer =
+            new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string[]>(
+                (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
+                c =>
+                    c == null
+                        ? 0
+                        : c.Aggregate(
+                            0,
+                            (a, v) => HashCode.Combine(a, v != null ? v.GetHashCode() : 0)
+                        ),
+                c => c == null ? Array.Empty<string>() : c.ToArray()
+            );
 
-        builder.Property(x => x.Events)
+        builder
+            .Property(x => x.Events)
             .HasMaxLength(4000)
             .HasConversion(eventsConverter, eventsComparer);
 

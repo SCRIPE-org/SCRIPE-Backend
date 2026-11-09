@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetDepartmentsQueryHandler
     private readonly IDepartmentRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetDepartmentsQueryHandler(
-        IDepartmentRepository repository,
-        IMapper mapper)
+    public GetDepartmentsQueryHandler(IDepartmentRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,19 +24,22 @@ public sealed class GetDepartmentsQueryHandler
 
     public async Task<Result<PagedResult<DepartmentListResponse>>> Handle(
         GetDepartmentsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<DepartmentListResponse>>(items);
         return new PagedResult<DepartmentListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

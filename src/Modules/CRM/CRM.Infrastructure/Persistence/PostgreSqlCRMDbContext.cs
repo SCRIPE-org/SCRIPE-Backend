@@ -12,8 +12,7 @@ public sealed class PostgreSqlCRMDbContext : CRMDbContext
     public PostgreSqlCRMDbContext(
         DbContextOptions<PostgreSqlCRMDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

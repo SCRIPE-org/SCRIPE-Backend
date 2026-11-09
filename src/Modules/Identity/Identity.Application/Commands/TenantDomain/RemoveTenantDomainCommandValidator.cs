@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.TenantDomain;
 /// <summary>
 /// Validator for RemoveTenantDomainCommand.
 /// </summary>
-public sealed class RemoveTenantDomainCommandValidator : AbstractValidator<RemoveTenantDomainCommand>
+public sealed class RemoveTenantDomainCommandValidator
+    : AbstractValidator<RemoveTenantDomainCommand>
 {
     public RemoveTenantDomainCommandValidator()
     {

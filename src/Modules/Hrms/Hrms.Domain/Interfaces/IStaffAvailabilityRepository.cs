@@ -12,10 +12,11 @@ public interface IStaffAvailabilityRepository : IRepository<StaffAvailability, G
     /// Get paginated list of staffAvailabilities with optional search
     /// </summary>
     Task<(IReadOnlyList<StaffAvailability> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          string? sortBy = null,
-          string? sortDirection = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    );
 }

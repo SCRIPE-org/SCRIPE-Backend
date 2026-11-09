@@ -21,14 +21,19 @@ public sealed class FinanceReservationSummaryReader : IFinanceReservationSummary
     public async Task<Result<FinanceReservationSummary?>> GetSummaryByReservationIdAsync(
         Guid tenantId,
         Guid reservationId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty || reservationId == Guid.Empty)
         {
             return Result.Success<FinanceReservationSummary?>(null);
         }
 
-        var invoice = await _invoiceRepository.GetByReservationIdForTenantAsync(tenantId, reservationId, ct);
+        var invoice = await _invoiceRepository.GetByReservationIdForTenantAsync(
+            tenantId,
+            reservationId,
+            ct
+        );
         if (invoice is null)
         {
             return Result.Success<FinanceReservationSummary?>(null);
@@ -41,7 +46,8 @@ public sealed class FinanceReservationSummaryReader : IFinanceReservationSummary
             TotalAmount: invoice.EffectiveTotalAmount,
             PaidAmount: invoice.PaidAmount,
             OutstandingAmount: invoice.OutstandingAmount,
-            Status: invoice.Status.ToString());
+            Status: invoice.Status.ToString()
+        );
 
         return Result.Success<FinanceReservationSummary?>(summary);
     }

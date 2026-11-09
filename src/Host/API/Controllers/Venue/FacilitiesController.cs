@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,10 +37,11 @@ public class FacilitiesController : ControllerBase
     [HttpGet]
     [PermissionRequired("facilities.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -70,14 +71,15 @@ public class FacilitiesController : ControllerBase
     [HttpPost]
     [PermissionRequired("facilities.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateFacilityRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateFacilityRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateFacilityCommand(
-        request.VenueProfileId,
-        request.Code,
-        request.Name,
-        request.Description
+            request.VenueProfileId,
+            request.Code,
+            request.Name,
+            request.Description
         );
         var result = await _mediator.Send(command, ct);
 
@@ -86,7 +88,11 @@ public class FacilitiesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -95,18 +101,14 @@ public class FacilitiesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("facilities.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateFacilityRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateFacilityRequest request,
+        CancellationToken ct = default
+    )
     {
-        var command = new UpdateFacilityCommand(
-            id,
-            request.Code,
-            request.Name,
-            request.Description
-        )
+        var command = new UpdateFacilityCommand(id, request.Code, request.Name, request.Description)
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 

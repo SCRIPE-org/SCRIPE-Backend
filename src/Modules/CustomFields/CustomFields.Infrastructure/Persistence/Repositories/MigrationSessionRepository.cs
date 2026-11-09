@@ -9,32 +9,50 @@ namespace CustomFields.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Repository implementation for tracking custom field ciphertext rewrap migration sessions.
 /// </summary>
-public class MigrationSessionRepository : Repository<CustomFieldMigrationSession, Guid>, IMigrationSessionRepository
+public class MigrationSessionRepository
+    : Repository<CustomFieldMigrationSession, Guid>,
+        IMigrationSessionRepository
 {
     public MigrationSessionRepository(CustomFieldsDbContext context)
         : base(context) { }
 
-    public async Task<CustomFieldMigrationSession?> GetActiveSessionAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<CustomFieldMigrationSession?> GetActiveSessionAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryableIgnoreFilters()
-            .Where(s => s.TenantId == tenantId && (s.Status == MigrationSessionStatus.Running || s.Status == MigrationSessionStatus.Pending))
+            .Where(s =>
+                s.TenantId == tenantId
+                && (
+                    s.Status == MigrationSessionStatus.Running
+                    || s.Status == MigrationSessionStatus.Pending
+                )
+            )
             .OrderByDescending(s => s.StartedAt ?? s.CreatedAt)
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<CustomFieldMigrationSession?> GetActivePlatformSessionAsync(CancellationToken ct = default)
+    public async Task<CustomFieldMigrationSession?> GetActivePlatformSessionAsync(
+        CancellationToken ct = default
+    )
     {
         return await AsQueryableIgnoreFilters()
-            .Where(s => s.TenantId == null && (s.Status == MigrationSessionStatus.Running || s.Status == MigrationSessionStatus.Pending))
+            .Where(s =>
+                s.TenantId == null
+                && (
+                    s.Status == MigrationSessionStatus.Running
+                    || s.Status == MigrationSessionStatus.Pending
+                )
+            )
             .OrderByDescending(s => s.StartedAt ?? s.CreatedAt)
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<(IReadOnlyList<CustomFieldMigrationSession> Items, int TotalCount)> GetPagedSessionsAsync(
-        Guid? tenantId,
-        int page,
-        int pageSize,
-        CancellationToken ct = default)
+    public async Task<(
+        IReadOnlyList<CustomFieldMigrationSession> Items,
+        int TotalCount
+    )> GetPagedSessionsAsync(Guid? tenantId, int page, int pageSize, CancellationToken ct = default)
     {
         var query = AsQueryableIgnoreFilters();
 

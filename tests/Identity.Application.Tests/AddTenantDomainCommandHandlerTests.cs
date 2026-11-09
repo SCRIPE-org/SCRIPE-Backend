@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.TenantDomain;
 using Identity.Domain.Entities;
@@ -14,7 +14,8 @@ namespace Identity.Application.Tests;
 public sealed class AddTenantDomainCommandHandlerTests
 {
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
-    private readonly ITenantDomainRepository _domainRepo = Substitute.For<ITenantDomainRepository>();
+    private readonly ITenantDomainRepository _domainRepo =
+        Substitute.For<ITenantDomainRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -24,7 +25,7 @@ public sealed class AddTenantDomainCommandHandlerTests
     {
         PlatformDomain = "scripe.org",
         CnameTarget = "admin.scripe.org",
-        TokenPrefix = "scr_"
+        TokenPrefix = "scr_",
     };
 
     private readonly AddTenantDomainCommandHandler _handler;
@@ -42,20 +43,23 @@ public sealed class AddTenantDomainCommandHandlerTests
         _currentUser.TenantId.Returns(_tenantId);
 
         // Default tenant exists
-        _tenantRepo.GetByIdAsync(_tenantId, ct: Arg.Any<CancellationToken>())
+        _tenantRepo
+            .GetByIdAsync(_tenantId, ct: Arg.Any<CancellationToken>())
             .Returns(new Tenant { Id = _tenantId, Name = "Test Tenant" });
 
         // Feature enabled by default
-        _featureChecker.IsEnabledAsync(_tenantId, "Tenancy.CustomDomain.Enabled", Arg.Any<CancellationToken>())
+        _featureChecker
+            .IsEnabledAsync(_tenantId, "Tenancy.CustomDomain.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
 
-        _featureChecker.GetLimitAsync(_tenantId, "Tenancy.MaxCustomDomains", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(_tenantId, "Tenancy.MaxCustomDomains", Arg.Any<CancellationToken>())
             .Returns(10);
 
-        _domainRepo.CountCustomDomainsAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(0);
+        _domainRepo.CountCustomDomainsAsync(_tenantId, Arg.Any<CancellationToken>()).Returns(0);
 
-        _domainRepo.DomainExistsAsync(Arg.Any<string>(), ct: Arg.Any<CancellationToken>())
+        _domainRepo
+            .DomainExistsAsync(Arg.Any<string>(), ct: Arg.Any<CancellationToken>())
             .Returns(false);
 
         _handler = new AddTenantDomainCommandHandler(
@@ -66,7 +70,8 @@ public sealed class AddTenantDomainCommandHandlerTests
             _featureChecker,
             _currentUser,
             _l,
-            Microsoft.Extensions.Options.Options.Create(_settings));
+            Microsoft.Extensions.Options.Options.Create(_settings)
+        );
     }
 
     [Fact]
@@ -75,16 +80,20 @@ public sealed class AddTenantDomainCommandHandlerTests
         // Act: add www.seif.com (the exact issue user experienced)
         var result = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "www.seif.com"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Domain.Should().Be("www.seif.com");
         result.Value.VerificationToken.Should().StartWith("scr_");
 
-        await _domainRepo.Received(1).AddAsync(
-            Arg.Is<TenantDomain>(d => d.Domain == "www.seif.com" && d.TenantId == _tenantId),
-            Arg.Any<CancellationToken>());
+        await _domainRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<TenantDomain>(d => d.Domain == "www.seif.com" && d.TenantId == _tenantId),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -94,7 +103,8 @@ public sealed class AddTenantDomainCommandHandlerTests
         // Act: add apex domain seif.com
         var result = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "seif.com"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -107,7 +117,8 @@ public sealed class AddTenantDomainCommandHandlerTests
         // Act: input with https:// and trailing /
         var result = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "https://portal.seif.com/dashboard/"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -120,12 +131,14 @@ public sealed class AddTenantDomainCommandHandlerTests
         // Act 1: try adding platform domain itself
         var result1 = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "scripe.org"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Act 2: try adding a platform subdomain
         var result2 = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "admin.scripe.org"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Assert
         result1.IsSuccess.Should().BeFalse();
@@ -140,7 +153,8 @@ public sealed class AddTenantDomainCommandHandlerTests
     {
         var result = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "invalid_domain..com"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
@@ -149,12 +163,14 @@ public sealed class AddTenantDomainCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldRejectWhenDomainAlreadyExists()
     {
-        _domainRepo.DomainExistsAsync("alreadytaken.com", ct: Arg.Any<CancellationToken>())
+        _domainRepo
+            .DomainExistsAsync("alreadytaken.com", ct: Arg.Any<CancellationToken>())
             .Returns(true);
 
         var result = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "alreadytaken.com"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
@@ -163,14 +179,15 @@ public sealed class AddTenantDomainCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldRejectWhenQuotaExceeded()
     {
-        _featureChecker.GetLimitAsync(_tenantId, "Tenancy.MaxCustomDomains", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(_tenantId, "Tenancy.MaxCustomDomains", Arg.Any<CancellationToken>())
             .Returns(2);
-        _domainRepo.CountCustomDomainsAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(2);
+        _domainRepo.CountCustomDomainsAsync(_tenantId, Arg.Any<CancellationToken>()).Returns(2);
 
         var result = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "third-domain.com"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
@@ -180,28 +197,43 @@ public sealed class AddTenantDomainCommandHandlerTests
     public async Task Handle_ShouldAllowRedirectDomain_With308PermanentRedirectByDefault()
     {
         var result = await _handler.Handle(
-            new AddTenantDomainCommand("encrypted-tenant-id", "www.seif.com", RedirectTo: "seif.com"),
-            CancellationToken.None);
+            new AddTenantDomainCommand(
+                "encrypted-tenant-id",
+                "www.seif.com",
+                RedirectTo: "seif.com"
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Domain.Should().Be("www.seif.com");
         result.Value.RedirectTo.Should().Be("seif.com");
         result.Value.RedirectStatusCode.Should().Be(308);
 
-        await _domainRepo.Received(1).AddAsync(
-            Arg.Is<TenantDomain>(d =>
-                d.Domain == "www.seif.com" &&
-                d.RedirectTo == "seif.com" &&
-                d.RedirectStatusCode == 308),
-            Arg.Any<CancellationToken>());
+        await _domainRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<TenantDomain>(d =>
+                    d.Domain == "www.seif.com"
+                    && d.RedirectTo == "seif.com"
+                    && d.RedirectStatusCode == 308
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task Handle_ShouldSupportCustomRedirectStatusCode_Like301Or307()
     {
         var result = await _handler.Handle(
-            new AddTenantDomainCommand("encrypted-tenant-id", "www.seif.com", RedirectTo: "seif.com", RedirectStatusCode: 301),
-            CancellationToken.None);
+            new AddTenantDomainCommand(
+                "encrypted-tenant-id",
+                "www.seif.com",
+                RedirectTo: "seif.com",
+                RedirectStatusCode: 301
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.RedirectStatusCode.Should().Be(301);
@@ -212,7 +244,8 @@ public sealed class AddTenantDomainCommandHandlerTests
     {
         var result = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "seif.com", RedirectTo: "seif.com"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
@@ -221,18 +254,26 @@ public sealed class AddTenantDomainCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldRejectCircularRedirect()
     {
-        _domainRepo.GetByDomainAsync("seif.com", Arg.Any<CancellationToken>())
-            .Returns(new TenantDomain
-            {
-                Id = Guid.NewGuid(),
-                Domain = "seif.com",
-                RedirectTo = "www.seif.com",
-                TenantId = _tenantId
-            });
+        _domainRepo
+            .GetByDomainAsync("seif.com", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    Domain = "seif.com",
+                    RedirectTo = "www.seif.com",
+                    TenantId = _tenantId,
+                }
+            );
 
         var result = await _handler.Handle(
-            new AddTenantDomainCommand("encrypted-tenant-id", "www.seif.com", RedirectTo: "seif.com"),
-            CancellationToken.None);
+            new AddTenantDomainCommand(
+                "encrypted-tenant-id",
+                "www.seif.com",
+                RedirectTo: "seif.com"
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
@@ -248,17 +289,20 @@ public sealed class AddTenantDomainCommandHandlerTests
             TenantId = _tenantId,
             IsDeleted = true,
             DeletedAt = DateTime.UtcNow.AddDays(-5),
-            IsVerified = true
+            IsVerified = true,
         };
 
-        _domainRepo.DomainExistsAsync("reclaim.com", ct: Arg.Any<CancellationToken>())
+        _domainRepo
+            .DomainExistsAsync("reclaim.com", ct: Arg.Any<CancellationToken>())
             .Returns(false);
-        _domainRepo.GetAnyByDomainAsync("reclaim.com", Arg.Any<CancellationToken>())
+        _domainRepo
+            .GetAnyByDomainAsync("reclaim.com", Arg.Any<CancellationToken>())
             .Returns(softDeleted);
 
         var result = await _handler.Handle(
             new AddTenantDomainCommand("encrypted-tenant-id", "reclaim.com"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Domain.Should().Be("reclaim.com");

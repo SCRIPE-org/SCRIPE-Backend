@@ -1,7 +1,7 @@
-using Core.Application.Caching;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using Core.Application.Common;
 using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -65,7 +65,10 @@ public sealed record UpdateUserGroupCommand(
 /// <summary>
 /// Delete a user group (soft delete)
 /// </summary>
-public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false) : ICommand, IWebhookEmitter, IIdempotentCommand
+public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false)
+    : ICommand,
+        IWebhookEmitter,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string WebhookEventType => "user_group.deleted";
@@ -75,7 +78,8 @@ public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = fals
 /// Add members (admins) to a user group
 /// </summary>
 public sealed record AddMembersToGroupCommand(string GroupId, IReadOnlyList<string> AdminIds)
-    : ICommand, IIdempotentCommand
+    : ICommand,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -83,7 +87,9 @@ public sealed record AddMembersToGroupCommand(string GroupId, IReadOnlyList<stri
 /// <summary>
 /// Remove a member (admin) from a user group
 /// </summary>
-public sealed record RemoveMemberFromGroupCommand(string GroupId, string AdminId) : ICommand, IIdempotentCommand
+public sealed record RemoveMemberFromGroupCommand(string GroupId, string AdminId)
+    : ICommand,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -91,7 +97,9 @@ public sealed record RemoveMemberFromGroupCommand(string GroupId, string AdminId
 /// <summary>
 /// Set roles for a user group (nuke-and-pave)
 /// </summary>
-public sealed record SetGroupRolesCommand(string GroupId, IReadOnlyList<string> RoleIds) : ICommand, IIdempotentCommand
+public sealed record SetGroupRolesCommand(string GroupId, IReadOnlyList<string> RoleIds)
+    : ICommand,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

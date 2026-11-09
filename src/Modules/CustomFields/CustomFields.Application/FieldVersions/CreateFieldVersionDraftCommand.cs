@@ -2,13 +2,13 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using Core.Application.Idempotency;
 
 namespace CustomFields.Application.FieldVersions;
 
@@ -27,7 +27,10 @@ namespace CustomFields.Application.FieldVersions;
 /// Represents the CreateFieldVersionDraftCommand type.
 /// </summary>
 public sealed record CreateFieldVersionDraftCommand(string FieldId)
-    : ICommand<FieldVersionDraftResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<FieldVersionDraftResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -59,7 +62,8 @@ public sealed record FieldVersionDraftResult(
     int VersionNumber,
     int OptionsCopied,
     int RulesCopied,
-    int TenantsWithRules);
+    int TenantsWithRules
+);
 
 /// <summary>
 /// Clones the published version into a draft.
@@ -113,7 +117,8 @@ public sealed class CreateFieldVersionDraftCommandHandler
         IIdEncryptionService enc,
         ICurrentUser currentUser,
         ILogger<CreateFieldVersionDraftCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _definitions = definitions;
@@ -128,12 +133,16 @@ public sealed class CreateFieldVersionDraftCommandHandler
     }
 
     public async Task<Result<FieldVersionDraftResult>> Handle(
-        CreateFieldVersionDraftCommand request, CancellationToken ct)
+        CreateFieldVersionDraftCommand request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
-                ErrorCodes.Forbidden, "Creating a field version draft requires a Super Admin.");
+                ErrorCodes.Forbidden,
+                "Creating a field version draft requires a Super Admin."
+            );
         }
 
         var fieldId = _enc.TryDecrypt(request.FieldId);
@@ -149,13 +158,16 @@ public sealed class CreateFieldVersionDraftCommandHandler
         }
 
         var twins = await _definitions.FindAsync(
-            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key, ct);
+            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
+            ct
+        );
         var twin = twins.FirstOrDefault();
         if (twin is null)
         {
             return Error.Conflict(
                 ErrorCodes.NotFound,
-                "This field has no definition twin, so it has no version chain to extend.");
+                "This field has no definition twin, so it has no version chain to extend."
+            );
         }
 
         var existing = await _versions.GetByDefinitionIdsAsync([twin.Id], ct);
@@ -167,7 +179,8 @@ public sealed class CreateFieldVersionDraftCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.HasDependentChildren,
-                "A draft already exists for this field. Publish or discard it first.");
+                "A draft already exists for this field. Publish or discard it first."
+            );
         }
 
         var source = existing
@@ -179,7 +192,8 @@ public sealed class CreateFieldVersionDraftCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.NotFound,
-                "This field has no published version to base a draft on.");
+                "This field has no published version to base a draft on."
+            );
         }
 
         var draft = new FieldVersion
@@ -207,38 +221,44 @@ public sealed class CreateFieldVersionDraftCommandHandler
         var sourceOptions = await _options.GetByVersionIdsAsync([source.Id], ct);
         foreach (var option in sourceOptions)
         {
-            await _options.AddAsync(new FieldOption
-            {
-                Id = Guid.NewGuid(),
-                TenantId = option.TenantId,
-                FieldVersionId = draft.Id,
-                OptionSetItemId = option.OptionSetItemId,
-                Key = option.Key,
-                LabelEn = option.LabelEn,
-                LabelAr = option.LabelAr,
-                Color = option.Color,
-                IconKey = option.IconKey,
-                SortOrder = option.SortOrder,
-                Status = option.Status,
-            }, ct);
+            await _options.AddAsync(
+                new FieldOption
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = option.TenantId,
+                    FieldVersionId = draft.Id,
+                    OptionSetItemId = option.OptionSetItemId,
+                    Key = option.Key,
+                    LabelEn = option.LabelEn,
+                    LabelAr = option.LabelAr,
+                    Color = option.Color,
+                    IconKey = option.IconKey,
+                    SortOrder = option.SortOrder,
+                    Status = option.Status,
+                },
+                ct
+            );
         }
 
         // â”€â”€ Visibility rules. CROSS-TENANT, and each clone keeps its SOURCE rule's tenant. â”€â”€
         var sourceRules = await _rules.GetByVersionIdsIgnoringTenantAsync([source.Id], ct);
         foreach (var rule in sourceRules)
         {
-            await _rules.AddAsync(new FieldVisibilityRule
-            {
-                Id = Guid.NewGuid(),
-                // The SOURCE rule's tenant, never _currentUser's. Taking the publisher's tenant would
-                // reassign every other tenant's rules to the publisher, which both loses their
-                // enforcement and applies their configuration to somebody else's records.
-                TenantId = rule.TenantId,
-                FieldVersionId = draft.Id,
-                RuleType = rule.RuleType,
-                ExpressionJson = rule.ExpressionJson,
-                Priority = rule.Priority,
-            }, ct);
+            await _rules.AddAsync(
+                new FieldVisibilityRule
+                {
+                    Id = Guid.NewGuid(),
+                    // The SOURCE rule's tenant, never _currentUser's. Taking the publisher's tenant would
+                    // reassign every other tenant's rules to the publisher, which both loses their
+                    // enforcement and applies their configuration to somebody else's records.
+                    TenantId = rule.TenantId,
+                    FieldVersionId = draft.Id,
+                    RuleType = rule.RuleType,
+                    ExpressionJson = rule.ExpressionJson,
+                    Priority = rule.Priority,
+                },
+                ct
+            );
         }
 
         await _uow.SaveChangesAsync(ct);
@@ -247,15 +267,23 @@ public sealed class CreateFieldVersionDraftCommandHandler
 
         _logger.LogInformation(
             "Draft v{Version} created for field {FieldId} from v{SourceVersion}: "
-            + "{Options} options and {Rules} rules across {Tenants} tenant(s) carried forward.",
-            draft.VersionNumber, field.Id, source.VersionNumber,
-            sourceOptions.Count, sourceRules.Count, tenantsWithRules);
+                + "{Options} options and {Rules} rules across {Tenants} tenant(s) carried forward.",
+            draft.VersionNumber,
+            field.Id,
+            source.VersionNumber,
+            sourceOptions.Count,
+            sourceRules.Count,
+            tenantsWithRules
+        );
 
-        return Result.Success(new FieldVersionDraftResult(
-            DraftVersionId: draft.Id,
-            VersionNumber: draft.VersionNumber,
-            OptionsCopied: sourceOptions.Count,
-            RulesCopied: sourceRules.Count,
-            TenantsWithRules: tenantsWithRules));
+        return Result.Success(
+            new FieldVersionDraftResult(
+                DraftVersionId: draft.Id,
+                VersionNumber: draft.VersionNumber,
+                OptionsCopied: sourceOptions.Count,
+                RulesCopied: sourceRules.Count,
+                TenantsWithRules: tenantsWithRules
+            )
+        );
     }
 }

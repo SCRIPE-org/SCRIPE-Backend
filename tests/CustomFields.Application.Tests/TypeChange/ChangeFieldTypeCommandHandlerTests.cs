@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -6,7 +7,6 @@ using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -51,61 +51,87 @@ public class ChangeFieldTypeCommandHandlerTests
     /// <summary>A unit of work that really commits, so persistence is part of what is asserted.</summary>
     private sealed class RealUnitOfWork(CustomFieldsDbContext db) : ICustomFieldsUnitOfWork
     {
-        public Task<int> SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+        public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
+            db.SaveChangesAsync(ct);
+
         public Task BeginTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task BeginTransactionAsync(System.Data.IsolationLevel level, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task BeginTransactionAsync(
+            System.Data.IsolationLevel level,
+            CancellationToken ct = default
+        ) => Task.CompletedTask;
+
         public Task CommitTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
+
         public Task RollbackTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task ExecuteInTransactionAsync(Func<CancellationToken, Task> op, CancellationToken ct = default) => op(ct);
-        public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> op, CancellationToken ct = default) => op(ct);
+
+        public Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> op,
+            CancellationToken ct = default
+        ) => op(ct);
+
+        public Task<T> ExecuteInTransactionAsync<T>(
+            Func<CancellationToken, Task<T>> op,
+            CancellationToken ct = default
+        ) => op(ct);
+
         public void Dispose() { }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private ChangeFieldTypeCommandHandler Handler() => new(
-        new CustomFieldRepository(_db),
-        new FieldDefinitionRepository(_db),
-        new FieldVersionRepository(_db),
-        new EntityFieldValueRepository(_db),
-        new EntityFieldValueOptionRepository(_db),
-        new FieldValueSnapshotRepository(_db),
-        new RealUnitOfWork(_db),
-        _enc,
-        _currentUser,
-        _clock,
-        NullLogger<ChangeFieldTypeCommandHandler>.Instance,
-        Substitute.For<ILocalizer>());
+    private ChangeFieldTypeCommandHandler Handler() =>
+        new(
+            new CustomFieldRepository(_db),
+            new FieldDefinitionRepository(_db),
+            new FieldVersionRepository(_db),
+            new EntityFieldValueRepository(_db),
+            new EntityFieldValueOptionRepository(_db),
+            new FieldValueSnapshotRepository(_db),
+            new RealUnitOfWork(_db),
+            _enc,
+            _currentUser,
+            _clock,
+            NullLogger<ChangeFieldTypeCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
 
-    private RollbackFieldTypeChangeCommandHandler Rollback() => new(
-        new FieldValueSnapshotRepository(_db),
-        new EntityFieldValueRepository(_db),
-        new CustomFieldRepository(_db),
-        new FieldDefinitionRepository(_db),
-        new FieldVersionRepository(_db),
-        new RealUnitOfWork(_db),
-        _currentUser,
-        NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance);
+    private RollbackFieldTypeChangeCommandHandler Rollback() =>
+        new(
+            new FieldValueSnapshotRepository(_db),
+            new EntityFieldValueRepository(_db),
+            new CustomFieldRepository(_db),
+            new FieldDefinitionRepository(_db),
+            new FieldVersionRepository(_db),
+            new RealUnitOfWork(_db),
+            _currentUser,
+            NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance
+        );
 
     private void SeedField(CustomFieldValueType type)
     {
-        _db.CustomFields.Add(new CustomField
-        {
-            Id = _fieldId,
-            TenantId = TenantId,
-            EntityTypeKey = "party.person",
-            Key = "note",
-            LabelEn = "Note",
-            ValueType = type,
-        });
+        _db.CustomFields.Add(
+            new CustomField
+            {
+                Id = _fieldId,
+                TenantId = TenantId,
+                EntityTypeKey = "party.person",
+                Key = "note",
+                LabelEn = "Note",
+                ValueType = type,
+            }
+        );
 
-        _db.FieldDefinitions.Add(new FieldDefinition
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            EntityTypeKey = "party.person",
-            StableKey = "note",
-            LabelEn = "Note",
-        });
+        _db.FieldDefinitions.Add(
+            new FieldDefinition
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                EntityTypeKey = "party.person",
+                StableKey = "note",
+                LabelEn = "Note",
+            }
+        );
 
         _db.SaveChanges();
     }
@@ -170,8 +196,8 @@ public class ChangeFieldTypeCommandHandlerTests
         // There is no force flag for an impossible conversion, and confirming does not create one.
         SeedField(CustomFieldValueType.Color);
 
-        var result = await Handler().Handle(
-            Change(CustomFieldValueType.Duration, confirm: true), default);
+        var result = await Handler()
+            .Handle(Change(CustomFieldValueType.Duration, confirm: true), default);
 
         result.IsSuccess.Should().BeFalse();
     }
@@ -235,8 +261,9 @@ public class ChangeFieldTypeCommandHandlerTests
 
         result.Value!.Applied.Should().BeTrue();
         result.Value.Converted.Should().Be(0);
-        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
-            .Should().Be(CustomFieldValueType.LongText);
+        (await _db.CustomFields.FindAsync(_fieldId))!
+            .ValueType.Should()
+            .Be(CustomFieldValueType.LongText);
     }
 
     // ── The dry run is the safety property ───────────────────────────────────────────────────
@@ -251,22 +278,28 @@ public class ChangeFieldTypeCommandHandlerTests
         var good = SeedValue(v => v.ValueText = "42");
         var bad = SeedValue(v => v.ValueText = "not a number");
 
-        var result = await Handler().Handle(
-            Change(CustomFieldValueType.Number, confirm: true), default);
+        var result = await Handler()
+            .Handle(Change(CustomFieldValueType.Number, confirm: true), default);
 
         result.IsSuccess.Should().BeTrue("a refusal is a reported outcome, not an error");
         result.Value!.Applied.Should().BeFalse();
         result.Value.TotalRefusals.Should().Be(1);
-        result.Value.Refusals.Should().ContainSingle()
-            .Which.OwnerEntityId.Should().Be(bad.OwnerEntityId);
+        result
+            .Value.Refusals.Should()
+            .ContainSingle()
+            .Which.OwnerEntityId.Should()
+            .Be(bad.OwnerEntityId);
         result.Value.JobRunId.Should().Be(Guid.Empty, "nothing happened, so nothing can be undone");
 
         // Nothing moved, including the row that WOULD have converted.
-        (await _db.EntityFieldValues.FindAsync(good.Id))!.ValueText.Should().Be("42");
+        (await _db.EntityFieldValues.FindAsync(good.Id))!
+            .ValueText.Should()
+            .Be("42");
         (await _db.EntityFieldValues.FindAsync(good.Id))!.ValueNumber.Should().BeNull();
         (await _db.EntityFieldValues.FindAsync(bad.Id))!.ValueText.Should().Be("not a number");
-        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
-            .Should().Be(CustomFieldValueType.Text, "the declared type must not move either");
+        (await _db.CustomFields.FindAsync(_fieldId))!
+            .ValueType.Should()
+            .Be(CustomFieldValueType.Text, "the declared type must not move either");
         _db.FieldValueSnapshots.Should().BeEmpty();
     }
 
@@ -295,8 +328,8 @@ public class ChangeFieldTypeCommandHandlerTests
 
         var result = await Handler().Handle(Change(CustomFieldValueType.LongText), default);
 
-        var snapshots = await _db.FieldValueSnapshots
-            .IgnoreQueryFilters()
+        var snapshots = await _db
+            .FieldValueSnapshots.IgnoreQueryFilters()
             .Where(s => s.JobRunId == result.Value!.JobRunId)
             .ToListAsync();
 
@@ -368,25 +401,32 @@ public class ChangeFieldTypeCommandHandlerTests
         change.IsSuccess.Should().BeTrue();
         change.Value!.Examined.Should().Be(2, "the forward job reads across tenants");
 
-        var undo = await Rollback().Handle(
-            new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
+        var undo = await Rollback()
+            .Handle(new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
 
         undo.IsSuccess.Should().BeTrue();
         undo.Value!.SnapshotsFound.Should().Be(2);
-        undo.Value.Restored.Should().Be(2, "both tenants' rows were converted, so both must come back");
-        undo.Value.ValuesGone.Should().Be(0, "neither row was deleted -- they were merely filtered out");
+        undo.Value.Restored.Should()
+            .Be(2, "both tenants' rows were converted, so both must come back");
+        undo.Value.ValuesGone.Should()
+            .Be(0, "neither row was deleted -- they were merely filtered out");
         undo.Value.TypeReverted.Should().BeTrue();
 
-        var reloadedMine = await _db.EntityFieldValues
-            .IgnoreQueryFilters().FirstAsync(v => v.Id == mine.Id);
-        var reloadedTheirs = await _db.EntityFieldValues
-            .IgnoreQueryFilters().FirstAsync(v => v.Id == theirs.Id);
+        var reloadedMine = await _db
+            .EntityFieldValues.IgnoreQueryFilters()
+            .FirstAsync(v => v.Id == mine.Id);
+        var reloadedTheirs = await _db
+            .EntityFieldValues.IgnoreQueryFilters()
+            .FirstAsync(v => v.Id == theirs.Id);
 
         reloadedMine.ValueText.Should().Be("mine");
         reloadedMine.ValueLongText.Should().BeNull();
         reloadedTheirs.ValueText.Should().Be("theirs");
-        reloadedTheirs.ValueLongText.Should().BeNull(
-            "the other tenant's row must be restored too, not stranded in the converted column");
+        reloadedTheirs
+            .ValueLongText.Should()
+            .BeNull(
+                "the other tenant's row must be restored too, not stranded in the converted column"
+            );
     }
 
     [Fact]
@@ -403,20 +443,24 @@ public class ChangeFieldTypeCommandHandlerTests
         // Hard-delete the row so the rollback genuinely cannot restore it -- "values gone" rather
         // than "values filtered out", which is the case the branch above already covers.
         _db.EntityFieldValues.Remove(
-            await _db.EntityFieldValues.IgnoreQueryFilters().FirstAsync(v => v.Id == only.Id));
+            await _db.EntityFieldValues.IgnoreQueryFilters().FirstAsync(v => v.Id == only.Id)
+        );
         await _db.SaveChangesAsync();
 
-        var undo = await Rollback().Handle(
-            new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
+        var undo = await Rollback()
+            .Handle(new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
 
         undo.IsSuccess.Should().BeTrue();
         undo.Value!.Restored.Should().Be(0);
         undo.Value.ValuesGone.Should().Be(1);
         undo.Value.TypeReverted.Should().BeFalse();
 
-        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
-            .Should().Be(CustomFieldValueType.LongText,
-                "reverting the declared type with no data behind it would strand the field");
+        (await _db.CustomFields.FindAsync(_fieldId))!
+            .ValueType.Should()
+            .Be(
+                CustomFieldValueType.LongText,
+                "reverting the declared type with no data behind it would strand the field"
+            );
     }
 
     [Fact]
@@ -426,11 +470,15 @@ public class ChangeFieldTypeCommandHandlerTests
         SeedValue(v => v.ValueText = "hello");
 
         var change = await Handler().Handle(Change(CustomFieldValueType.LongText), default);
-        await Rollback().Handle(new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
+        await Rollback()
+            .Handle(new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
 
-        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
-            .Should().Be(CustomFieldValueType.Text,
-                "restored values sitting in a column the field no longer claims would be invisible");
+        (await _db.CustomFields.FindAsync(_fieldId))!
+            .ValueType.Should()
+            .Be(
+                CustomFieldValueType.Text,
+                "restored values sitting in a column the field no longer claims would be invisible"
+            );
     }
 
     // ── The declared type, not just the column family, must come back ───────────────────────
@@ -447,12 +495,13 @@ public class ChangeFieldTypeCommandHandlerTests
         var change = await Handler().Handle(Change(CustomFieldValueType.Number), default);
         change.Value!.Applied.Should().BeTrue();
 
-        var undo = await Rollback().Handle(
-            new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
+        var undo = await Rollback()
+            .Handle(new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
 
         undo.Value!.TypeReverted.Should().BeTrue();
-        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
-            .Should().Be(CustomFieldValueType.Percent);
+        (await _db.CustomFields.FindAsync(_fieldId))!
+            .ValueType.Should()
+            .Be(CustomFieldValueType.Percent);
     }
 
     [Fact]
@@ -465,12 +514,13 @@ public class ChangeFieldTypeCommandHandlerTests
         var change = await Handler().Handle(Change(CustomFieldValueType.Number), default);
         change.Value!.Applied.Should().BeTrue();
 
-        var undo = await Rollback().Handle(
-            new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
+        var undo = await Rollback()
+            .Handle(new RollbackFieldTypeChangeCommand(change.Value.JobRunId), default);
 
         undo.Value!.TypeReverted.Should().BeTrue();
-        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
-            .Should().Be(CustomFieldValueType.Rating);
+        (await _db.CustomFields.FindAsync(_fieldId))!
+            .ValueType.Should()
+            .Be(CustomFieldValueType.Rating);
     }
 
     [Fact]
@@ -483,36 +533,42 @@ public class ChangeFieldTypeCommandHandlerTests
         var value = SeedValue(v => v.ValueLongText = "hello");
 
         var runId = Guid.NewGuid();
-        var legacyJson =
-            $"{{\"FieldVersionId\":\"{_versionId}\",\"ValueText\":\"hello\"}}";
-        _db.FieldValueSnapshots.Add(new FieldValueSnapshot
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            JobRunId = runId,
-            EntityFieldValueId = value.Id,
-            FieldDefinitionId = _fieldId,
-            PriorStateJson = legacyJson,
-            CapturedAtUtc = DateTime.UtcNow,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(7),
-        });
+        var legacyJson = $"{{\"FieldVersionId\":\"{_versionId}\",\"ValueText\":\"hello\"}}";
+        _db.FieldValueSnapshots.Add(
+            new FieldValueSnapshot
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                JobRunId = runId,
+                EntityFieldValueId = value.Id,
+                FieldDefinitionId = _fieldId,
+                PriorStateJson = legacyJson,
+                CapturedAtUtc = DateTime.UtcNow,
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(7),
+            }
+        );
         await _db.SaveChangesAsync();
 
         var undo = await Rollback().Handle(new RollbackFieldTypeChangeCommand(runId), default);
 
-        undo.Value!.TypeReverted.Should().BeTrue(
-            "a legacy snapshot with no recorded prior type must still fall back to column-family "
-            + "inference, not fail outright");
-        (await _db.CustomFields.FindAsync(_fieldId))!.ValueType
-            .Should().Be(CustomFieldValueType.Text,
-                "ValueText is the only evidence a legacy snapshot carries of its own type");
+        undo.Value!.TypeReverted.Should()
+            .BeTrue(
+                "a legacy snapshot with no recorded prior type must still fall back to column-family "
+                    + "inference, not fail outright"
+            );
+        (await _db.CustomFields.FindAsync(_fieldId))!
+            .ValueType.Should()
+            .Be(
+                CustomFieldValueType.Text,
+                "ValueText is the only evidence a legacy snapshot carries of its own type"
+            );
     }
 
     [Fact]
     public async Task Rollback_of_an_unknown_run_is_refused()
     {
-        var undo = await Rollback().Handle(
-            new RollbackFieldTypeChangeCommand(Guid.NewGuid()), default);
+        var undo = await Rollback()
+            .Handle(new RollbackFieldTypeChangeCommand(Guid.NewGuid()), default);
 
         undo.IsSuccess.Should().BeFalse();
     }
@@ -522,8 +578,7 @@ public class ChangeFieldTypeCommandHandlerTests
     {
         // Guid.Empty is what a refused change returns as its JobRunId. Querying for it would match no
         // rows and report a successful no-op rollback, which is a lie.
-        var undo = await Rollback().Handle(
-            new RollbackFieldTypeChangeCommand(Guid.Empty), default);
+        var undo = await Rollback().Handle(new RollbackFieldTypeChangeCommand(Guid.Empty), default);
 
         undo.IsSuccess.Should().BeFalse();
     }
@@ -540,8 +595,8 @@ public class ChangeFieldTypeCommandHandlerTests
         _db.EntityFieldValues.Remove(await _db.EntityFieldValues.FindAsync(value.Id) ?? value);
         await _db.SaveChangesAsync();
 
-        var undo = await Rollback().Handle(
-            new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
+        var undo = await Rollback()
+            .Handle(new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
 
         undo.Value!.ValuesGone.Should().Be(1);
         undo.Value.Restored.Should().Be(0);
@@ -556,8 +611,8 @@ public class ChangeFieldTypeCommandHandlerTests
 
         _currentUser.IsSuperAdmin.Returns(false);
 
-        var undo = await Rollback().Handle(
-            new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
+        var undo = await Rollback()
+            .Handle(new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);
 
         undo.IsSuccess.Should().BeFalse();
     }
@@ -573,22 +628,25 @@ public class ChangeFieldTypeCommandHandlerTests
         SeedField(CustomFieldValueType.MultiSelect);
         var value = SeedValue(_ => { });
 
-        _db.EntityFieldValueOptions.Add(new EntityFieldValueOption
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            EntityFieldValueId = value.Id,
-            FieldOptionId = Guid.NewGuid(),
-            OptionLabelSnapshot = "Red",
-        });
+        _db.EntityFieldValueOptions.Add(
+            new EntityFieldValueOption
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                EntityFieldValueId = value.Id,
+                FieldOptionId = Guid.NewGuid(),
+                OptionLabelSnapshot = "Red",
+            }
+        );
         await _db.SaveChangesAsync();
 
-        var result = await Handler().Handle(
-            Change(CustomFieldValueType.Select, confirm: true), default);
+        var result = await Handler()
+            .Handle(Change(CustomFieldValueType.Select, confirm: true), default);
 
-        result.IsSuccess.Should().BeFalse("an impossible conversion is a request error, not an outcome");
+        result
+            .IsSuccess.Should()
+            .BeFalse("an impossible conversion is a request error, not an outcome");
         _db.FieldValueSnapshots.Should().BeEmpty();
         (await _db.EntityFieldValues.FindAsync(value.Id))!.ValueOptionId.Should().BeNull();
     }
-
 }

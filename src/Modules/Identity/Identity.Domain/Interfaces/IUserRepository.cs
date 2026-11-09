@@ -16,7 +16,11 @@ public interface IUserRepository : IRepository<User, Guid>
     /// filter — only safe to call unscoped from a context that has independently verified
     /// the caller may search globally, e.g. a system-wide/platform-managed SSO provider).
     /// </summary>
-    Task<User?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default);
+    Task<User?> GetByEmailAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
     Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default);
     Task<User?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default);
     Task<bool> UsernameExistsAsync(
@@ -56,13 +60,15 @@ public interface IUserRepository : IRepository<User, Guid>
         string? search,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct = default,
-        IReadOnlyList<string>? emailSearchAliases = null);
+        IReadOnlyList<string>? emailSearchAliases = null
+    );
 
     /// <summary>Lookup-only resolution constrained to the exact registry-authorized tenant set.</summary>
     Task<User?> GetLookupByIdAsync(
         Guid userId,
         IReadOnlyList<Guid>? accessibleTenantIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Bulk update IsActive status for multiple users

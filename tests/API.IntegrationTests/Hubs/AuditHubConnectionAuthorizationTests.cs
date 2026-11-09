@@ -23,15 +23,16 @@ public sealed class AuditHubConnectionAuthorizationTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Services
-            .AddAuthentication(options =>
+        builder
+            .Services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = HeaderAuthenticationHandler.SchemeName;
                 options.DefaultChallengeScheme = HeaderAuthenticationHandler.SchemeName;
             })
             .AddScheme<AuthenticationSchemeOptions, HeaderAuthenticationHandler>(
                 HeaderAuthenticationHandler.SchemeName,
-                _ => { });
+                _ => { }
+            );
         builder.Services.AddAuthorization();
         builder.Services.AddSignalR();
 
@@ -44,21 +45,27 @@ public sealed class AuditHubConnectionAuthorizationTests
         using var client = app.GetTestClient();
         using var anonymousResponse = await client.PostAsync(
             "/hubs/audit/negotiate?negotiateVersion=1",
-            content: null);
+            content: null
+        );
 
         Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
 
         using var authenticatedRequest = new HttpRequestMessage(
             HttpMethod.Post,
-            "/hubs/audit/negotiate?negotiateVersion=1");
-        authenticatedRequest.Headers.Add(HeaderAuthenticationHandler.PrincipalHeader, "authenticated");
+            "/hubs/audit/negotiate?negotiateVersion=1"
+        );
+        authenticatedRequest.Headers.Add(
+            HeaderAuthenticationHandler.PrincipalHeader,
+            "authenticated"
+        );
 
         using var authenticatedResponse = await client.SendAsync(authenticatedRequest);
 
         Assert.Equal(HttpStatusCode.OK, authenticatedResponse.StatusCode);
     }
 
-    private sealed class HeaderAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+    private sealed class HeaderAuthenticationHandler
+        : AuthenticationHandler<AuthenticationSchemeOptions>
     {
         public const string SchemeName = "AuditHubTest";
         public const string PrincipalHeader = "X-Test-Principal";
@@ -66,22 +73,24 @@ public sealed class AuditHubConnectionAuthorizationTests
         public HeaderAuthenticationHandler(
             IOptionsMonitor<AuthenticationSchemeOptions> options,
             ILoggerFactory logger,
-            UrlEncoder encoder)
-            : base(options, logger, encoder)
-        {
-        }
+            UrlEncoder encoder
+        )
+            : base(options, logger, encoder) { }
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
-            if (!Request.Headers.TryGetValue(PrincipalHeader, out var principal)
-                || principal != "authenticated")
+            if (
+                !Request.Headers.TryGetValue(PrincipalHeader, out var principal)
+                || principal != "authenticated"
+            )
             {
                 return Task.FromResult(AuthenticateResult.NoResult());
             }
 
             var identity = new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "test-admin")],
-                SchemeName);
+                SchemeName
+            );
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
             return Task.FromResult(AuthenticateResult.Success(ticket));
         }

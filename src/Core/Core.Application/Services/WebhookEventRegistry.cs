@@ -10,7 +10,9 @@ namespace Core.Application.Services;
 /// </summary>
 public sealed class WebhookEventRegistry : IWebhookEventRegistry
 {
-    private readonly ConcurrentDictionary<string, WebhookEventTypeItem> _events = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, WebhookEventTypeItem> _events = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     /// <inheritdoc />
     public void Register(string key, string category, string descriptionEn)
@@ -21,10 +23,6 @@ public sealed class WebhookEventRegistry : IWebhookEventRegistry
     /// <inheritdoc />
     public IReadOnlyList<WebhookEventTypeItem> GetAll()
     {
-        return _events.Values
-            .OrderBy(e => e.Category)
-            .ThenBy(e => e.Key)
-            .ToList()
-            .AsReadOnly();
+        return _events.Values.OrderBy(e => e.Category).ThenBy(e => e.Key).ToList().AsReadOnly();
     }
 }

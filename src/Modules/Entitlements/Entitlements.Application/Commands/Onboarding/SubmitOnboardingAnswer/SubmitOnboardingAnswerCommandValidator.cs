@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 /// <summary>
 /// Validator for SubmitOnboardingAnswerCommand.
 /// </summary>
-public sealed class SubmitOnboardingAnswerCommandValidator : AbstractValidator<SubmitOnboardingAnswerCommand>
+public sealed class SubmitOnboardingAnswerCommandValidator
+    : AbstractValidator<SubmitOnboardingAnswerCommand>
 {
     public SubmitOnboardingAnswerCommandValidator()
     {

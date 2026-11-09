@@ -11,5 +11,6 @@ public interface IPriceSnapshotRepository : IRepository<PriceSnapshot, Guid>
     Task<PriceSnapshot?> GetByCaptureIdempotencyKeyAsync(
         Guid tenantId,
         string captureIdempotencyKey,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

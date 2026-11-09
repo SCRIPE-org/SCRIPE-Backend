@@ -1,7 +1,7 @@
-using Identity.Application.DTOs.UserGroup;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.UserGroup;
 
 namespace Identity.Application.Commands.UserGroup;
 

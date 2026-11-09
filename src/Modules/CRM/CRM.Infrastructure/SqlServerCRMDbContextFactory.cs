@@ -13,9 +13,14 @@ public class SqlServerCRMDbContextFactory : BaseCRMDbContextFactory<SqlServerCRM
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
     /// <inheritdoc />
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-            o.MigrationsAssembly(typeof(SqlServerCRMDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(SqlServerCRMDbContext).Assembly.GetName().Name)
+        );
     }
 }

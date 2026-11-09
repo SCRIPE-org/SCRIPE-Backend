@@ -1,12 +1,12 @@
+using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;
@@ -52,19 +52,33 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
         _enc.TryDecrypt("plan-id").Returns(PlanId);
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => "encrypted-" + ci.Arg<Guid>());
 
-        _plans.GetByIdAsync(PlanId, Arg.Any<CancellationToken>()).Returns(new TenantPlan
-        {
-            Id = PlanId,
-            TenantId = TenantId,
-            Name = "Plan",
-            IsActive = true,
-            AllowMonthly = true,
-            CurrentVersion = 1,
-        });
+        _plans
+            .GetByIdAsync(PlanId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantPlan
+                {
+                    Id = PlanId,
+                    TenantId = TenantId,
+                    Name = "Plan",
+                    IsActive = true,
+                    AllowMonthly = true,
+                    CurrentVersion = 1,
+                }
+            );
         _subs.CountActiveByPlanAsync(PlanId, Arg.Any<CancellationToken>()).Returns(0);
-        _subs.GetActiveForUserAsync(UserId, TenantId, Arg.Any<CancellationToken>()).Returns((UserSubscription?)null);
+        _subs
+            .GetActiveForUserAsync(UserId, TenantId, Arg.Any<CancellationToken>())
+            .Returns((UserSubscription?)null);
 
-        _handler = new CreateUserSubscriptionCommandHandler(_subs, _plans, _userReader, _enc, _uow, _l, _publisher);
+        _handler = new CreateUserSubscriptionCommandHandler(
+            _subs,
+            _plans,
+            _userReader,
+            _enc,
+            _uow,
+            _l,
+            _publisher
+        );
     }
 
     private static CreateUserSubscriptionCommand BuildCommand() =>
@@ -81,11 +95,15 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
     [Fact]
     public async Task Handle_UserOwnedBySameTenant_SubscriptionCreated()
     {
-        _userReader.GetByIdAsync(TenantId, UserId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(TenantId, UserId, Arg.Any<CancellationToken>())
             .Returns(new UserSummary(UserId, TenantId, "user1", "user1@test.com"));
 
         UserSubscription? added = null;
-        await _subs.AddAsync(Arg.Do<UserSubscription>(s => added = s), Arg.Any<CancellationToken>());
+        await _subs.AddAsync(
+            Arg.Do<UserSubscription>(s => added = s),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
@@ -101,12 +119,19 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
         // IUserReader is enumeration-safe by design: a foreign-tenant user and a
         // nonexistent one both surface as the identical failure -- so a single
         // rejection case covers both scenarios from this handler's perspective.
-        _userReader.GetByIdAsync(TenantId, UserId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(TenantId, UserId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse("a foreign or nonexistent user must never be linked into this tenant's subscription data");
-        await _subs.DidNotReceive().AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());
+        result
+            .IsSuccess.Should()
+            .BeFalse(
+                "a foreign or nonexistent user must never be linked into this tenant's subscription data"
+            );
+        await _subs
+            .DidNotReceive()
+            .AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());
     }
 }

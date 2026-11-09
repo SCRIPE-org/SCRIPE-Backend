@@ -70,16 +70,18 @@ public sealed class FakeCurrentUser : ICurrentUser
 
     private readonly HashSet<string> _permissions = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _roles = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, List<string>> _restrictedFields = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _permissionScopes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<string>> _restrictedFields = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+    private readonly Dictionary<string, string> _permissionScopes = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private readonly Dictionary<string, string> _claims = new(StringComparer.OrdinalIgnoreCase);
 
     private Guid? _contextTenantId;
     private bool _includeChildTenantsRequested;
 
-    private FakeCurrentUser()
-    {
-    }
+    private FakeCurrentUser() { }
 
     // -- Entry points ------------------------------------------------------------
 
@@ -321,8 +323,7 @@ public sealed class FakeCurrentUser : ICurrentUser
         Id.HasValue && _permissions.Contains(permission);
 
     /// <inheritdoc />
-    public bool HasRole(string role) =>
-        Id.HasValue && _roles.Contains(role);
+    public bool HasRole(string role) => Id.HasValue && _roles.Contains(role);
 
     /// <inheritdoc />
     public string? GetClaim(string claimType) =>

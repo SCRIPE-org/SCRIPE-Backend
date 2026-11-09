@@ -69,8 +69,6 @@ public class CommissionLedgerController : ControllerBase
             ct
         );
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

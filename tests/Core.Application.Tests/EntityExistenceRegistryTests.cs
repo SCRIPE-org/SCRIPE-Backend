@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Services;
-using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests;
@@ -69,7 +69,9 @@ public class EntityExistenceRegistryTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public void CanAnswerFor_refuses_a_blank_key_even_if_a_checker_wrongly_declares_one(string blank)
+    public void CanAnswerFor_refuses_a_blank_key_even_if_a_checker_wrongly_declares_one(
+        string blank
+    )
     {
         // Mutation testing showed the blank-key guard was unobservable against a well-behaved
         // checker: no real checker declares an empty HandledKeys entry, so removing the guard changed
@@ -88,7 +90,9 @@ public class EntityExistenceRegistryTests
     public void CanAnswerFor_searches_every_registered_checker_not_just_the_first()
     {
         Registry(new FakeChecker("party.person"), new FakeChecker(Key))
-            .CanAnswerFor(Key).Should().BeTrue();
+            .CanAnswerFor(Key)
+            .Should()
+            .BeTrue();
     }
 
     // ── The existing dispatch behaviour, pinned alongside ────────────────────────────────────
@@ -100,7 +104,8 @@ public class EntityExistenceRegistryTests
         var right = new FakeChecker(Key, exists: true);
 
         (await Registry(wrong, right).ExistsAsync(Key, Guid.NewGuid(), null, default))
-            .Should().BeTrue();
+            .Should()
+            .BeTrue();
 
         right.Calls.Should().Be(1);
         wrong.Calls.Should().Be(0);
@@ -112,8 +117,12 @@ public class EntityExistenceRegistryTests
         // Deliberately an answer rather than an error -- false is the closed answer to "does this
         // exist". It is also why CanAnswerFor has to exist separately: this same false covers
         // "no checker" and "no row", which are different problems.
-        (await Registry(new FakeChecker("party.person")).ExistsAsync(Key, Guid.NewGuid(), null, default))
-            .Should().BeFalse();
+        (
+            await Registry(new FakeChecker("party.person"))
+                .ExistsAsync(Key, Guid.NewGuid(), null, default)
+        )
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -147,18 +156,28 @@ public class EntityExistenceRegistryTests
         public IReadOnlyList<string> HandledKeys { get; }
         public int Calls { get; private set; }
 
-        public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+        public Task<bool> ExistsAsync(
+            string entityTypeKey,
+            Guid entityId,
+            Guid? tenantId,
+            CancellationToken ct
+        )
         {
             Calls++;
             return Task.FromResult(_exists);
         }
 
         public Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-            string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+            string entityTypeKey,
+            IReadOnlyCollection<Guid> entityIds,
+            Guid? tenantId,
+            CancellationToken ct
+        )
         {
             Calls++;
             return Task.FromResult<IReadOnlySet<Guid>>(
-                _exists ? entityIds.ToHashSet() : new HashSet<Guid>());
+                _exists ? entityIds.ToHashSet() : new HashSet<Guid>()
+            );
         }
     }
 }

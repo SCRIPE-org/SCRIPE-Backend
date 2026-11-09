@@ -14,7 +14,8 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 /// </summary>
 public sealed class CommissionAutoChargeJob(
     IServiceScopeFactory scopeFactory,
-    ILogger<CommissionAutoChargeJob> logger) : IAutoRegisteredJob
+    ILogger<CommissionAutoChargeJob> logger
+) : IAutoRegisteredJob
 {
     private const int MaximumChargeAttempts = 3;
 
@@ -37,11 +38,11 @@ public sealed class CommissionAutoChargeJob(
         IReadOnlyList<Guid> invoiceIds;
         using (var discoveryScope = scopeFactory.CreateScope())
         {
-            var repository = discoveryScope.ServiceProvider
-                .GetRequiredService<ICommissionInvoiceRepository>();
-            invoiceIds = (await repository.GetPendingForRetryAsync(
-                    MaximumChargeAttempts,
-                    cancellationToken))
+            var repository =
+                discoveryScope.ServiceProvider.GetRequiredService<ICommissionInvoiceRepository>();
+            invoiceIds = (
+                await repository.GetPendingForRetryAsync(MaximumChargeAttempts, cancellationToken)
+            )
                 .Select(invoice => invoice.Id)
                 .ToArray();
         }
@@ -51,8 +52,8 @@ public sealed class CommissionAutoChargeJob(
             using var scope = scopeFactory.CreateScope();
             try
             {
-                var processor = scope.ServiceProvider
-                    .GetRequiredService<ICommissionChargeProcessor>();
+                var processor =
+                    scope.ServiceProvider.GetRequiredService<ICommissionChargeProcessor>();
                 var result = await processor.ProcessAsync(invoiceId, cancellationToken);
 
                 if (result.Status == CommissionChargeProcessingStatus.Paid && result.StateChanged)
@@ -61,8 +62,8 @@ public sealed class CommissionAutoChargeJob(
                 }
                 else if (result.Status == CommissionChargeProcessingStatus.Declined)
                 {
-                    await scope.ServiceProvider
-                        .GetRequiredService<CommissionInvoiceEnforcementService>()
+                    await scope
+                        .ServiceProvider.GetRequiredService<CommissionInvoiceEnforcementService>()
                         .EnforceIfExhaustedAsync(invoiceId, cancellationToken);
                 }
             }
@@ -71,7 +72,8 @@ public sealed class CommissionAutoChargeJob(
                 logger.LogError(
                     exception,
                     "Commission retry failed unexpectedly. InvoiceId={InvoiceId}",
-                    invoiceId);
+                    invoiceId
+                );
             }
         }
     }
@@ -103,14 +105,16 @@ public sealed class CommissionAutoChargeJob(
                 serviceProvider,
                 CommissionInvoiceTrigger.Threshold,
                 cancellationToken,
-                tenantId);
+                tenantId
+            );
         }
     }
 
     private static async Task NotifyPaidAsync(
         IServiceProvider serviceProvider,
         Guid invoiceId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var invoice = await serviceProvider
             .GetRequiredService<ICommissionInvoiceRepository>()
@@ -120,10 +124,6 @@ public sealed class CommissionAutoChargeJob(
 
         await serviceProvider
             .GetRequiredService<CommissionInvoiceNotificationService>()
-            .NotifyAsync(
-                CommissionInvoiceNotificationType.Paid,
-                invoice,
-                cancellationToken);
+            .NotifyAsync(CommissionInvoiceNotificationType.Paid, invoice, cancellationToken);
     }
-
 }

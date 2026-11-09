@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
@@ -13,5 +13,4 @@ namespace Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription
 /// Used by tenant admins on the "My Subscription" page — returns the Tier 1
 /// TenantSubscription (edition-level), not Tier 2 UserSubscription.
 /// </summary>
-public sealed record GetMyTenantSubscriptionQuery
-    : IQuery<Result<SubscriptionResponse?>>;
+public sealed record GetMyTenantSubscriptionQuery : IQuery<Result<SubscriptionResponse?>>;

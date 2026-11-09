@@ -14,14 +14,19 @@ public sealed class GetEffectiveScopesQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
 
-    public GetEffectiveScopesQueryHandler(IDataScopeService dataScopeService, ICurrentUser currentUser)
+    public GetEffectiveScopesQueryHandler(
+        IDataScopeService dataScopeService,
+        ICurrentUser currentUser
+    )
     {
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
     }
 
     public async Task<Result<IReadOnlyList<EffectiveScopeResponse>>> Handle(
-        GetEffectiveScopesQuery request, CancellationToken ct)
+        GetEffectiveScopesQuery request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.Id.HasValue)
         {

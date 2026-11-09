@@ -161,7 +161,10 @@ public sealed class MinIOBlobStorage : IBlobStorage
     {
         try
         {
-            var exists = await _client.BucketExistsAsync(new BucketExistsArgs().WithBucket(bucket), ct);
+            var exists = await _client.BucketExistsAsync(
+                new BucketExistsArgs().WithBucket(bucket),
+                ct
+            );
 
             if (!exists)
             {
@@ -171,7 +174,11 @@ public sealed class MinIOBlobStorage : IBlobStorage
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not verify or create MinIO bucket {Bucket}. Operation will proceed assuming it exists.", bucket);
+            _logger.LogWarning(
+                ex,
+                "Could not verify or create MinIO bucket {Bucket}. Operation will proceed assuming it exists.",
+                bucket
+            );
         }
     }
 

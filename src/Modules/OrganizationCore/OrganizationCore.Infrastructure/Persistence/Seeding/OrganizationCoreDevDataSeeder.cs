@@ -18,7 +18,9 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("OrganizationCoreDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("OrganizationCoreDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
 
@@ -38,7 +40,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 SecondSiteId = (Guid?)DevSeedConstants.AhlyEastSiteId,
                 SecondSiteName = (string?)"Al-Ahly Nasr City Pitch Hub / فرع مدينة نصر",
                 DeptName = "First Team & Elite Academy",
-                TeamName = "Under-19 Youth Football Squad"
+                TeamName = "Under-19 Youth Football Squad",
             },
             new
             {
@@ -54,7 +56,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 SecondSiteId = (Guid?)null,
                 SecondSiteName = (string?)null,
                 DeptName = "Youth Development Academy",
-                TeamName = "City Elite Development Squad"
+                TeamName = "City Elite Development Squad",
             },
             new
             {
@@ -70,7 +72,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 SecondSiteId = (Guid?)null,
                 SecondSiteName = (string?)null,
                 DeptName = "Padel Academy & Tournaments",
-                TeamName = "Padel Premier League Team"
+                TeamName = "Padel Premier League Team",
             },
             new
             {
@@ -86,7 +88,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 SecondSiteId = (Guid?)null,
                 SecondSiteName = (string?)null,
                 DeptName = "Aquatics & Swim Team Operations",
-                TeamName = "Junior Olympic Swim Squad"
+                TeamName = "Junior Olympic Swim Squad",
             },
             new
             {
@@ -102,15 +104,15 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 SecondSiteId = (Guid?)null,
                 SecondSiteName = (string?)null,
                 DeptName = "Grassroots Coaching Unit",
-                TeamName = "Alexandria Grassroots Stars"
-            }
+                TeamName = "Alexandria Grassroots Stars",
+            },
         };
 
         foreach (var tc in tenantConfigs)
         {
             // 1. Legal Entity
-            var legalEntity = await context.LegalEntities
-                .IgnoreQueryFilters()
+            var legalEntity = await context
+                .LegalEntities.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(l => l.TenantId == tc.TenantId, ct);
 
             if (legalEntity == null)
@@ -123,15 +125,15 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     Country = tc.Country,
                     RegistrationNumber = tc.RegNum,
                     DefaultTimeZone = tc.TimeZone,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.LegalEntities.AddAsync(legalEntity, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 2. Business Unit
-            var bu = await context.BusinessUnits
-                .IgnoreQueryFilters()
+            var bu = await context
+                .BusinessUnits.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
 
             if (bu == null)
@@ -142,15 +144,15 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     TenantId = tc.TenantId,
                     Name = tc.BuName,
                     LegalEntityId = legalEntity.Id,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.BusinessUnits.AddAsync(bu, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 3. Branch
-            var branch = await context.Branches
-                .IgnoreQueryFilters()
+            var branch = await context
+                .Branches.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
 
             if (branch == null)
@@ -163,14 +165,16 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     BusinessUnitId = bu.Id,
                     TimeZone = tc.TimeZone,
                     NormalizedSearchName = tc.BranchName.ToUpperInvariant(),
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.Branches.AddAsync(branch, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 4. Sites (Deterministic IDs for VenueProfile cross-module linkage)
-            var mainSite = await context.Sites.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == tc.MainSiteId, ct);
+            var mainSite = await context
+                .Sites.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(s => s.Id == tc.MainSiteId, ct);
             if (mainSite == null)
             {
                 mainSite = new Site
@@ -181,15 +185,22 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     BranchId = branch.Id,
                     TimeZone = tc.TimeZone,
                     Address = branch.Name,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.Sites.AddAsync(mainSite, ct);
-                logger.LogInformation("Seeded OrganizationCore Site: {SiteName} [{SiteId}] for Tenant {TenantId}", tc.MainSiteName, tc.MainSiteId, tc.TenantId);
+                logger.LogInformation(
+                    "Seeded OrganizationCore Site: {SiteName} [{SiteId}] for Tenant {TenantId}",
+                    tc.MainSiteName,
+                    tc.MainSiteId,
+                    tc.TenantId
+                );
             }
 
             if (tc.SecondSiteId.HasValue && tc.SecondSiteName != null)
             {
-                var secondSite = await context.Sites.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == tc.SecondSiteId.Value, ct);
+                var secondSite = await context
+                    .Sites.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(s => s.Id == tc.SecondSiteId.Value, ct);
                 if (secondSite == null)
                 {
                     secondSite = new Site
@@ -200,16 +211,20 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                         BranchId = branch.Id,
                         TimeZone = tc.TimeZone,
                         Address = tc.SecondSiteName,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8),
                     };
                     await context.Sites.AddAsync(secondSite, ct);
-                    logger.LogInformation("Seeded Second OrganizationCore Site: {SiteName} [{SiteId}]", tc.SecondSiteName, tc.SecondSiteId.Value);
+                    logger.LogInformation(
+                        "Seeded Second OrganizationCore Site: {SiteName} [{SiteId}]",
+                        tc.SecondSiteName,
+                        tc.SecondSiteId.Value
+                    );
                 }
             }
 
             // 5. Department
-            var dept = await context.Departments
-                .IgnoreQueryFilters()
+            var dept = await context
+                .Departments.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(d => d.TenantId == tc.TenantId, ct);
 
             if (dept == null)
@@ -220,15 +235,15 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     TenantId = tc.TenantId,
                     Name = tc.DeptName,
                     BranchId = branch.Id,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-8),
                 };
                 await context.Departments.AddAsync(dept, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 6. Team
-            var team = await context.Teams
-                .IgnoreQueryFilters()
+            var team = await context
+                .Teams.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(t => t.TenantId == tc.TenantId, ct);
 
             if (team == null)
@@ -239,7 +254,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     TenantId = tc.TenantId,
                     Name = tc.TeamName,
                     DepartmentId = dept.Id,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-8),
                 };
                 await context.Teams.AddAsync(team, ct);
                 await context.SaveChangesAsync(ct);

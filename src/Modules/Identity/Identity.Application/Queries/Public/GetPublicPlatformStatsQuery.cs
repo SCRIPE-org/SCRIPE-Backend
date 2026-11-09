@@ -1,5 +1,5 @@
-﻿using Core.Application.Common;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
+using Core.Application.Common;
 
 namespace Identity.Application.Queries.Public;
 

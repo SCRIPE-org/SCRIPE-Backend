@@ -1,5 +1,5 @@
-using Core.Application.Features.Html;
 using AwesomeAssertions;
+using Core.Application.Features.Html;
 using Xunit;
 
 namespace Core.Application.Tests;
@@ -37,7 +37,8 @@ public class HtmlAllowlistSanitizerTests
     public void A_style_block_is_removed_even_though_the_denylist_preserved_it_deliberately()
     {
         var result = HtmlAllowlistSanitizer.SanitizeEmail(
-            "<style>@import url('http://evil.test/x.css');</style><p>Hi</p>");
+            "<style>@import url('http://evil.test/x.css');</style><p>Hi</p>"
+        );
 
         result.Should().NotContain("style");
         result.Should().NotContain("evil.test");
@@ -97,7 +98,8 @@ public class HtmlAllowlistSanitizerTests
     public void An_inline_event_handler_is_removed_from_an_otherwise_allowed_element()
     {
         var result = HtmlAllowlistSanitizer.SanitizeEmail(
-            """<img src="https://cdn.test/a.png" onerror="alert(1)" alt="a">""");
+            """<img src="https://cdn.test/a.png" onerror="alert(1)" alt="a">"""
+        );
 
         result.Should().NotContain("onerror");
         result.Should().NotContain("alert");
@@ -109,7 +111,8 @@ public class HtmlAllowlistSanitizerTests
     public void A_css_url_pointing_at_a_script_scheme_is_removed()
     {
         var result = HtmlAllowlistSanitizer.SanitizeEmail(
-            """<div style="background:url(javascript:alert(1))">x</div>""");
+            """<div style="background:url(javascript:alert(1))">x</div>"""
+        );
 
         result.Should().NotContain("javascript");
     }
@@ -120,7 +123,8 @@ public class HtmlAllowlistSanitizerTests
         // position/z-index let content lift itself out of its container and cover the surrounding
         // UI. Neither is on the email allowlist.
         var result = HtmlAllowlistSanitizer.SanitizeEmail(
-            """<div style="position:fixed;z-index:9999;color:red">x</div>""");
+            """<div style="position:fixed;z-index:9999;color:red">x</div>"""
+        );
 
         result.Should().NotContain("position");
         result.Should().NotContain("z-index");
@@ -185,7 +189,8 @@ public class HtmlAllowlistSanitizerTests
     {
         // If a second pass changed the output, the first pass would not have produced something safe
         // to store -- and EmailSanitizationWouldChange would report a false positive forever.
-        const string html = """<p onclick="x()">Hi<script>a()</script><a href="javascript:b()">l</a></p>""";
+        const string html =
+            """<p onclick="x()">Hi<script>a()</script><a href="javascript:b()">l</a></p>""";
 
         var once = HtmlAllowlistSanitizer.SanitizeEmail(html);
 
@@ -195,15 +200,19 @@ public class HtmlAllowlistSanitizerTests
     [Fact]
     public void WouldChange_is_false_for_markup_the_allowlist_accepts_verbatim()
     {
-        HtmlAllowlistSanitizer.EmailSanitizationWouldChange("<p>Hello <b>Ahmed</b></p>")
-            .Should().BeFalse();
+        HtmlAllowlistSanitizer
+            .EmailSanitizationWouldChange("<p>Hello <b>Ahmed</b></p>")
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
     public void WouldChange_is_true_when_something_was_refused()
     {
-        HtmlAllowlistSanitizer.EmailSanitizationWouldChange("<p>Hi<script>a()</script></p>")
-            .Should().BeTrue();
+        HtmlAllowlistSanitizer
+            .EmailSanitizationWouldChange("<p>Hi<script>a()</script></p>")
+            .Should()
+            .BeTrue();
     }
 
     // ── The rich-text profile is strictly tighter than the email one ──────────────────────────
@@ -226,7 +235,8 @@ public class HtmlAllowlistSanitizerTests
         // declarations rather than on the attribute name, so the guarantee survives either
         // configuration.
         var result = HtmlAllowlistSanitizer.SanitizeRichText(
-            """<p style="position:fixed;z-index:9;color:red;background:url(javascript:a())">x</p>""");
+            """<p style="position:fixed;z-index:9;color:red;background:url(javascript:a())">x</p>"""
+        );
 
         result.Should().NotContain("position");
         result.Should().NotContain("z-index");
@@ -239,7 +249,8 @@ public class HtmlAllowlistSanitizerTests
     public void Rich_text_permits_no_images_because_a_remote_url_is_a_beacon()
     {
         var result = HtmlAllowlistSanitizer.SanitizeRichText(
-            """<p>a</p><img src="https://tracker.test/pixel.gif">""");
+            """<p>a</p><img src="https://tracker.test/pixel.gif">"""
+        );
 
         result.Should().NotContain("img");
         result.Should().NotContain("tracker.test");
@@ -249,7 +260,8 @@ public class HtmlAllowlistSanitizerTests
     public void Rich_text_keeps_prose_and_links()
     {
         var result = HtmlAllowlistSanitizer.SanitizeRichText(
-            """<h2>Notes</h2><p>See <a href="https://scripe.test">here</a>.</p>""");
+            """<h2>Notes</h2><p>See <a href="https://scripe.test">here</a>.</p>"""
+        );
 
         result.Should().Contain("<h2>");
         result.Should().Contain("https://scripe.test");
@@ -261,8 +273,8 @@ public class HtmlAllowlistSanitizerTests
         // The tighter profile must not accidentally re-permit something by being configured
         // separately -- a real risk with two hand-written allowlists.
         const string html =
-            "<script>a()</script><iframe src=\"http://evil.test\"></iframe>" +
-            "<a href=\"javascript:b()\">l</a><svg onload=\"c()\"></svg>";
+            "<script>a()</script><iframe src=\"http://evil.test\"></iframe>"
+            + "<a href=\"javascript:b()\">l</a><svg onload=\"c()\"></svg>";
 
         var result = HtmlAllowlistSanitizer.SanitizeRichText(html);
 

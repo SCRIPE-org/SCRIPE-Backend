@@ -1,11 +1,11 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Domain.Abstractions;
+using AwesomeAssertions;
 using Compliance.Application.DTOs;
 using Compliance.Application.Queries.DataInventory;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
-using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Domain.Abstractions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;
@@ -18,7 +18,8 @@ namespace Compliance.Application.Tests;
 /// </summary>
 public sealed class GetDataInventoryQueryHandlerTests
 {
-    private readonly IDataInventoryRepository _repository = Substitute.For<IDataInventoryRepository>();
+    private readonly IDataInventoryRepository _repository =
+        Substitute.For<IDataInventoryRepository>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly GetDataInventoryQueryHandler _handler;
 
@@ -43,7 +44,7 @@ public sealed class GetDataInventoryQueryHandlerTests
             EntityName = "User",
             FieldName = "Email",
             DataCategory = "Contact",
-            LegalBasis = "consent"
+            LegalBasis = "consent",
         };
         var global = new DataInventoryItem
         {
@@ -53,14 +54,28 @@ public sealed class GetDataInventoryQueryHandlerTests
             EntityName = "Admin",
             FieldName = "PhoneNumber",
             DataCategory = "Contact",
-            LegalBasis = "contract"
+            LegalBasis = "contract",
         };
 
-        _repository.ListPagedAsync(Arg.Any<ISpecification<DataInventoryItem>>(), 1, 20, Arg.Any<CancellationToken>())
-            .Returns(((IReadOnlyList<DataInventoryItem>)new List<DataInventoryItem> { tenantOwned, global }, 2));
+        _repository
+            .ListPagedAsync(
+                Arg.Any<ISpecification<DataInventoryItem>>(),
+                1,
+                20,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                (
+                    (IReadOnlyList<DataInventoryItem>)
+                        new List<DataInventoryItem> { tenantOwned, global },
+                    2
+                )
+            );
 
         var result = await _handler.Handle(
-            new GetDataInventoryQuery(TenantId, 1, 20, null), CancellationToken.None);
+            new GetDataInventoryQuery(TenantId, 1, 20, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var payload = result.Value!;
@@ -71,9 +86,13 @@ public sealed class GetDataInventoryQueryHandlerTests
         items.Should().HaveCount(2);
 
         var tenantOwnedResponse = items.Single(i => i.FieldName == "Email");
-        tenantOwnedResponse.IsGlobal.Should().BeFalse("the row has a concrete TenantId and belongs to the caller's tenant");
+        tenantOwnedResponse
+            .IsGlobal.Should()
+            .BeFalse("the row has a concrete TenantId and belongs to the caller's tenant");
 
         var globalResponse = items.Single(i => i.FieldName == "PhoneNumber");
-        globalResponse.IsGlobal.Should().BeTrue("the row has TenantId == null and is platform-shared reference data");
+        globalResponse
+            .IsGlobal.Should()
+            .BeTrue("the row has TenantId == null and is platform-shared reference data");
     }
 }

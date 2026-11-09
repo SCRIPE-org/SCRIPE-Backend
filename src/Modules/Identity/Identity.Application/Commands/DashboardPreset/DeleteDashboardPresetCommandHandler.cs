@@ -1,15 +1,14 @@
+using System.Text.RegularExpressions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using System.Text.RegularExpressions;
 
 namespace Identity.Application.Commands.DashboardPreset;
-
 
 // ═══════════════════════════════════════════════════════════
 // DELETE DASHBOARD PRESET (tenant-owned only)
@@ -33,7 +32,8 @@ public sealed class DeleteDashboardPresetCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customizationRepo = customizationRepo;
         _idEncryption = idEncryption;
@@ -46,8 +46,10 @@ public sealed class DeleteDashboardPresetCommandHandler
     {
         var presetIdDecrypted = _idEncryption.TryDecrypt(request.PresetId);
         if (presetIdDecrypted is null || presetIdDecrypted == Guid.Empty)
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("preset") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("preset") }]
+            );
         var presetId = presetIdDecrypted.Value;
 
         var preset = await _customizationRepo.GetDashboardPresetByIdAsync(presetId, ct);
@@ -56,14 +58,18 @@ public sealed class DeleteDashboardPresetCommandHandler
 
         // Cannot delete system presets
         if (preset.IsSystem)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["dashboardPreset.cannotDeleteSystem"] ?? "System presets cannot be deleted.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["dashboardPreset.cannotDeleteSystem"] ?? "System presets cannot be deleted."
+            );
 
         // Only the owning tenant can delete
         var tenantId = _currentUser.TenantId;
         if (preset.TenantId != tenantId)
-            return Error.Forbidden(ErrorCodes.Forbidden,
-                _l["dashboardPreset.notOwner"] ?? "You can only delete presets you own.");
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["dashboardPreset.notOwner"] ?? "You can only delete presets you own."
+            );
 
         _customizationRepo.DeleteDashboardPreset(preset);
         await _unitOfWork.SaveChangesAsync(ct);

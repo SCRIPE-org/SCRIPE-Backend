@@ -1,12 +1,12 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -22,15 +22,13 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/account-setup")]
 [BelongsToModule("Auth")]
-[EnableRateLimiting("Login")]  // Strict rate limiting to prevent brute-force
+[EnableRateLimiting("Login")] // Strict rate limiting to prevent brute-force
 public class AccountSetupController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly ILocalizer _l;
 
-    public AccountSetupController(
-        ISender mediator,
-        ILocalizer localizer)
+    public AccountSetupController(ISender mediator, ILocalizer localizer)
     {
         _mediator = mediator;
         _l = localizer;
@@ -82,18 +80,24 @@ public class AccountSetupController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(typeof(ActivateAccountResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> ActivateAccount([FromBody] ActivateAccountRequest request, CancellationToken ct)
+    public async Task<IActionResult> ActivateAccount(
+        [FromBody] ActivateAccountRequest request,
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(new ActivateAccountCommand(
-            request.Token,
-            request.Password,
-            request.ConfirmPassword,
-            request.FirstName,
-            request.LastName,
-            request.PhoneNumber,
-            request.ProfileImageUrl,
-            request.CustomFieldValues
-        ), ct);
+        var result = await _mediator.Send(
+            new ActivateAccountCommand(
+                request.Token,
+                request.Password,
+                request.ConfirmPassword,
+                request.FirstName,
+                request.LastName,
+                request.PhoneNumber,
+                request.ProfileImageUrl,
+                request.CustomFieldValues
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
         {
@@ -117,7 +121,10 @@ public class AccountSetupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ResendSetupEmail([FromBody] ResendSetupEmailRequest request, CancellationToken ct)
+    public async Task<IActionResult> ResendSetupEmail(
+        [FromBody] ResendSetupEmailRequest request,
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(new ResendAccountSetupEmailCommand(request.AdminId), ct);
 
@@ -147,6 +154,4 @@ public sealed record ActivateAccountRequest(
 /// <summary>
 /// Request DTO for resending setup email.
 /// </summary>
-public sealed record ResendSetupEmailRequest(
-    string AdminId
-);
+public sealed record ResendSetupEmailRequest(string AdminId);

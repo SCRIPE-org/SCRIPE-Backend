@@ -18,7 +18,9 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("EntitlementsDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("EntitlementsDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
 
@@ -49,14 +51,28 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         var editions = await context.Editions.AsNoTracking().ToListAsync(ct);
         if (editions.Count == 0)
         {
-            logger.LogWarning("No editions found in database. Tenant subscriptions cannot be seeded.");
+            logger.LogWarning(
+                "No editions found in database. Tenant subscriptions cannot be seeded."
+            );
             return;
         }
 
-        var enterpriseEdition = editions.FirstOrDefault(e => e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)) ?? editions.First();
-        var ultraEdition = editions.FirstOrDefault(e => e.Name.Contains("ultra", StringComparison.OrdinalIgnoreCase)) ?? editions.First();
-        var proEdition = editions.FirstOrDefault(e => e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase)) ?? editions.First();
-        var freeEdition = editions.FirstOrDefault(e => e.Name.Contains("starter", StringComparison.OrdinalIgnoreCase) || e.Name.Contains("free", StringComparison.OrdinalIgnoreCase)) ?? editions.First();
+        var enterpriseEdition =
+            editions.FirstOrDefault(e =>
+                e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
+            ) ?? editions.First();
+        var ultraEdition =
+            editions.FirstOrDefault(e =>
+                e.Name.Contains("ultra", StringComparison.OrdinalIgnoreCase)
+            ) ?? editions.First();
+        var proEdition =
+            editions.FirstOrDefault(e => e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase))
+            ?? editions.First();
+        var freeEdition =
+            editions.FirstOrDefault(e =>
+                e.Name.Contains("starter", StringComparison.OrdinalIgnoreCase)
+                || e.Name.Contains("free", StringComparison.OrdinalIgnoreCase)
+            ) ?? editions.First();
 
         var subscriptions = new[]
         {
@@ -67,7 +83,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Type = SubscriptionType.Yearly,
                 Status = SubscriptionStatus.Active,
                 StartDate = DateTime.UtcNow.AddMonths(-6),
-                EndDate = (DateTime?)DateTime.UtcNow.AddMonths(6)
+                EndDate = (DateTime?)DateTime.UtcNow.AddMonths(6),
             },
             new
             {
@@ -76,7 +92,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Type = SubscriptionType.Monthly,
                 Status = SubscriptionStatus.Active,
                 StartDate = DateTime.UtcNow.AddMonths(-3),
-                EndDate = (DateTime?)DateTime.UtcNow.AddMonths(1)
+                EndDate = (DateTime?)DateTime.UtcNow.AddMonths(1),
             },
             new
             {
@@ -85,7 +101,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Type = SubscriptionType.Yearly,
                 Status = SubscriptionStatus.Active,
                 StartDate = DateTime.UtcNow.AddMonths(-4),
-                EndDate = (DateTime?)DateTime.UtcNow.AddMonths(8)
+                EndDate = (DateTime?)DateTime.UtcNow.AddMonths(8),
             },
             new
             {
@@ -94,7 +110,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Type = SubscriptionType.Trial,
                 Status = SubscriptionStatus.Trialing,
                 StartDate = DateTime.UtcNow.AddDays(-10),
-                EndDate = (DateTime?)DateTime.UtcNow.AddDays(4)
+                EndDate = (DateTime?)DateTime.UtcNow.AddDays(4),
             },
             new
             {
@@ -103,14 +119,14 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Type = SubscriptionType.Free,
                 Status = SubscriptionStatus.Active,
                 StartDate = DateTime.UtcNow.AddMonths(-5),
-                EndDate = (DateTime?)null
-            }
+                EndDate = (DateTime?)null,
+            },
         };
 
         foreach (var sub in subscriptions)
         {
-            var existing = await context.TenantSubscriptions
-                .IgnoreQueryFilters()
+            var existing = await context
+                .TenantSubscriptions.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(s => s.TenantId == sub.TenantId, ct);
 
             if (existing == null)
@@ -125,17 +141,27 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                     StartDate = sub.StartDate,
                     EndDate = sub.EndDate,
                     TrialEndsAt = sub.Status == SubscriptionStatus.Trialing ? sub.EndDate : null,
-                    CreatedAt = sub.StartDate
+                    CreatedAt = sub.StartDate,
                 };
                 await context.TenantSubscriptions.AddAsync(newSub, ct);
-                logger.LogInformation("Seeded Subscription: Tenant {TenantId} -> Edition {EditionId} ({Status})", sub.TenantId, sub.EditionId, sub.Status);
+                logger.LogInformation(
+                    "Seeded Subscription: Tenant {TenantId} -> Edition {EditionId} ({Status})",
+                    sub.TenantId,
+                    sub.EditionId,
+                    sub.Status
+                );
             }
             else if (existing.EditionId != sub.EditionId)
             {
                 existing.EditionId = sub.EditionId;
                 existing.Type = sub.Type;
                 existing.Status = sub.Status;
-                logger.LogInformation("Updated Subscription: Tenant {TenantId} -> Edition {EditionId} ({Status})", sub.TenantId, sub.EditionId, sub.Status);
+                logger.LogInformation(
+                    "Updated Subscription: Tenant {TenantId} -> Edition {EditionId} ({Status})",
+                    sub.TenantId,
+                    sub.EditionId,
+                    sub.Status
+                );
             }
         }
 
@@ -149,36 +175,53 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
     )
     {
         var features = await context.Features.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
-        if (features.Count == 0) return;
+        if (features.Count == 0)
+            return;
 
         var maxResourceFeature = features.FirstOrDefault(f =>
-            f.ValueType == FeatureValueType.Numeric &&
-            (f.Name.Contains("resource", StringComparison.OrdinalIgnoreCase) ||
-             f.Name.Contains("facility", StringComparison.OrdinalIgnoreCase)));
+            f.ValueType == FeatureValueType.Numeric
+            && (
+                f.Name.Contains("resource", StringComparison.OrdinalIgnoreCase)
+                || f.Name.Contains("facility", StringComparison.OrdinalIgnoreCase)
+            )
+        );
 
         if (maxResourceFeature == null)
         {
-            logger.LogWarning("No numeric resource or facility feature exists; tenant feature override was not seeded.");
+            logger.LogWarning(
+                "No numeric resource or facility feature exists; tenant feature override was not seeded."
+            );
             return;
         }
 
-        var existingOverride = await context.TenantFeatureOverrides
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(o => o.TenantId == DevSeedConstants.AhlyTenantId && o.FeatureId == maxResourceFeature.Id, ct);
+        var existingOverride = await context
+            .TenantFeatureOverrides.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                o =>
+                    o.TenantId == DevSeedConstants.AhlyTenantId
+                    && o.FeatureId == maxResourceFeature.Id,
+                ct
+            );
 
         if (existingOverride == null)
         {
-            await context.TenantFeatureOverrides.AddAsync(new TenantFeatureOverride
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.AhlyTenantId,
-                FeatureId = maxResourceFeature.Id,
-                Value = "50",
-                Reason = "Enterprise VIP campus multi-pitch expansion quota",
-                CreatedAt = DateTime.UtcNow.AddMonths(-2)
-            }, ct);
+            await context.TenantFeatureOverrides.AddAsync(
+                new TenantFeatureOverride
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.AhlyTenantId,
+                    FeatureId = maxResourceFeature.Id,
+                    Value = "50",
+                    Reason = "Enterprise VIP campus multi-pitch expansion quota",
+                    CreatedAt = DateTime.UtcNow.AddMonths(-2),
+                },
+                ct
+            );
             await context.SaveChangesAsync(ct);
-            logger.LogInformation("Seeded Feature Override for Ahly Tenant on feature {FeatureName}", maxResourceFeature.Name);
+            logger.LogInformation(
+                "Seeded Feature Override for Ahly Tenant on feature {FeatureName}",
+                maxResourceFeature.Name
+            );
         }
     }
 
@@ -205,7 +248,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             DefaultValue = "true",
             Category = "Venue",
             SortOrder = 1,
-            CreatedAt = DateTime.UtcNow.AddMonths(-8)
+            CreatedAt = DateTime.UtcNow.AddMonths(-8),
         };
 
         var analyticsHeatmaps = new TenantFeatureDefinition
@@ -219,7 +262,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             DefaultValue = "false",
             Category = "Analytics",
             SortOrder = 2,
-            CreatedAt = DateTime.UtcNow.AddMonths(-8)
+            CreatedAt = DateTime.UtcNow.AddMonths(-8),
         };
 
         var falconPadel = new TenantFeatureDefinition
@@ -233,10 +276,13 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             DefaultValue = "true",
             Category = "Venue",
             SortOrder = 1,
-            CreatedAt = DateTime.UtcNow.AddMonths(-8)
+            CreatedAt = DateTime.UtcNow.AddMonths(-8),
         };
 
-        await context.TenantFeatureDefinitions.AddRangeAsync([pitchBooking, analyticsHeatmaps, falconPadel], ct);
+        await context.TenantFeatureDefinitions.AddRangeAsync(
+            [pitchBooking, analyticsHeatmaps, falconPadel],
+            ct
+        );
         await context.SaveChangesAsync(ct);
 
         // 2. Tenant Plans
@@ -255,7 +301,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             AllowTrial = true,
             TrialDays = 14,
             IsSelfServiceEnabled = true,
-            CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            CreatedAt = DateTime.UtcNow.AddMonths(-6),
         };
 
         var ahlyYouthPlan = new TenantPlan
@@ -273,7 +319,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             AllowTrial = true,
             TrialDays = 7,
             IsSelfServiceEnabled = true,
-            CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            CreatedAt = DateTime.UtcNow.AddMonths(-6),
         };
 
         var falconProPlan = new TenantPlan
@@ -291,7 +337,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             AllowTrial = true,
             TrialDays = 14,
             IsSelfServiceEnabled = true,
-            CreatedAt = DateTime.UtcNow.AddMonths(-6)
+            CreatedAt = DateTime.UtcNow.AddMonths(-6),
         };
 
         await context.TenantPlans.AddRangeAsync([ahlyProPlan, ahlyYouthPlan, falconProPlan], ct);
@@ -307,7 +353,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Currency = "EGP",
                 BillingCycle = PlanBillingCycle.Yearly,
                 Amount = 12000m,
-                CreatedAt = ahlyProPlan.CreatedAt
+                CreatedAt = ahlyProPlan.CreatedAt,
             },
             new()
             {
@@ -316,7 +362,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Currency = "EGP",
                 BillingCycle = PlanBillingCycle.Monthly,
                 Amount = 1500m,
-                CreatedAt = ahlyYouthPlan.CreatedAt
+                CreatedAt = ahlyYouthPlan.CreatedAt,
             },
             new()
             {
@@ -325,8 +371,8 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Currency = "AED",
                 BillingCycle = PlanBillingCycle.Monthly,
                 Amount = 950m,
-                CreatedAt = falconProPlan.CreatedAt
-            }
+                CreatedAt = falconProPlan.CreatedAt,
+            },
         };
 
         await context.TenantPlanPrices.AddRangeAsync(prices, ct);
@@ -339,29 +385,29 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Id = Guid.NewGuid(),
                 TenantPlanId = ahlyProPlan.Id,
                 TenantFeatureDefinitionId = pitchBooking.Id,
-                Value = "true"
+                Value = "true",
             },
             new()
             {
                 Id = Guid.NewGuid(),
                 TenantPlanId = ahlyProPlan.Id,
                 TenantFeatureDefinitionId = analyticsHeatmaps.Id,
-                Value = "true"
+                Value = "true",
             },
             new()
             {
                 Id = Guid.NewGuid(),
                 TenantPlanId = ahlyYouthPlan.Id,
                 TenantFeatureDefinitionId = pitchBooking.Id,
-                Value = "true"
+                Value = "true",
             },
             new()
             {
                 Id = Guid.NewGuid(),
                 TenantPlanId = falconProPlan.Id,
                 TenantFeatureDefinitionId = falconPadel.Id,
-                Value = "true"
-            }
+                Value = "true",
+            },
         };
 
         await context.TenantPlanFeatures.AddRangeAsync(planFeatures, ct);
@@ -380,9 +426,15 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             return;
         }
 
-        var ahlyYouthPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("a1f1e9c2-5e69-4250-93bf-474cbe1f1bcf"), ct);
-        var ahlyProPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("52df5c32-b7a1-4328-9844-42b78b056157"), ct);
-        var falconPlan = await context.TenantPlans.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == new Guid("e8b15d9a-5b1b-4171-8bc6-df9195b0f4ef"), ct);
+        var ahlyYouthPlan = await context
+            .TenantPlans.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.Id == new Guid("a1f1e9c2-5e69-4250-93bf-474cbe1f1bcf"), ct);
+        var ahlyProPlan = await context
+            .TenantPlans.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.Id == new Guid("52df5c32-b7a1-4328-9844-42b78b056157"), ct);
+        var falconPlan = await context
+            .TenantPlans.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.Id == new Guid("e8b15d9a-5b1b-4171-8bc6-df9195b0f4ef"), ct);
 
         if (ahlyYouthPlan == null || ahlyProPlan == null || falconPlan == null)
         {
@@ -400,7 +452,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Status = UserSubscriptionStatus.Active,
                 StartedAt = DateTime.UtcNow.AddMonths(-2),
                 ExpiresAt = DateTime.UtcNow.AddMonths(10),
-                CreatedAt = DateTime.UtcNow.AddMonths(-2)
+                CreatedAt = DateTime.UtcNow.AddMonths(-2),
             },
             new()
             {
@@ -411,7 +463,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Status = UserSubscriptionStatus.Active,
                 StartedAt = DateTime.UtcNow.AddMonths(-5),
                 ExpiresAt = DateTime.UtcNow.AddMonths(7),
-                CreatedAt = DateTime.UtcNow.AddMonths(-5)
+                CreatedAt = DateTime.UtcNow.AddMonths(-5),
             },
             new()
             {
@@ -422,8 +474,8 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 Status = UserSubscriptionStatus.Active,
                 StartedAt = DateTime.UtcNow.AddMonths(-3),
                 ExpiresAt = DateTime.UtcNow.AddMonths(9),
-                CreatedAt = DateTime.UtcNow.AddMonths(-3)
-            }
+                CreatedAt = DateTime.UtcNow.AddMonths(-3),
+            },
         };
 
         await context.UserSubscriptions.AddRangeAsync(subs, ct);
@@ -458,7 +510,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 IsTestMode = true,
                 IsVerified = true,
                 LastVerifiedAt = DateTime.UtcNow.AddDays(-1),
-                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+                CreatedAt = DateTime.UtcNow.AddMonths(-6),
             },
             new()
             {
@@ -474,7 +526,7 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 IsTestMode = true,
                 IsVerified = true,
                 LastVerifiedAt = DateTime.UtcNow.AddDays(-2),
-                CreatedAt = DateTime.UtcNow.AddMonths(-6)
+                CreatedAt = DateTime.UtcNow.AddMonths(-6),
             },
             new()
             {
@@ -490,8 +542,8 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 IsTestMode = true,
                 IsVerified = true,
                 LastVerifiedAt = DateTime.UtcNow.AddDays(-3),
-                CreatedAt = DateTime.UtcNow.AddMonths(-4)
-            }
+                CreatedAt = DateTime.UtcNow.AddMonths(-4),
+            },
         };
 
         await context.TenantPaymentGateways.AddRangeAsync(gateways, ct);

@@ -43,6 +43,7 @@ public enum ConversionKind
 public sealed record RowConversionResult(bool Converted, string? Reason)
 {
     public static readonly RowConversionResult Ok = new(true, null);
+
     public static RowConversionResult Failed(string reason) => new(false, reason);
 }
 
@@ -166,40 +167,81 @@ public static class ValueTypeConversion
         EntityFieldValue value,
         CustomFieldValueType from,
         CustomFieldValueType to,
-        IReadOnlyList<Guid> selectedOptionIds)
+        IReadOnlyList<Guid> selectedOptionIds
+    )
     {
         var kind = Classify(from, to);
         if (kind is ConversionKind.Impossible or ConversionKind.NoChange)
         {
-            return RowConversionResult.Failed(
-                $"No conversion is defined from {from} to {to}.");
+            return RowConversionResult.Failed($"No conversion is defined from {from} to {to}.");
         }
 
         return (from, to) switch
         {
-            (CustomFieldValueType.Text, CustomFieldValueType.LongText) =>
-                Move(value, v => { v.ValueLongText = v.ValueText; v.ValueText = null; }),
+            (CustomFieldValueType.Text, CustomFieldValueType.LongText) => Move(
+                value,
+                v =>
+                {
+                    v.ValueLongText = v.ValueText;
+                    v.ValueText = null;
+                }
+            ),
 
-            (CustomFieldValueType.LongText, CustomFieldValueType.Text) =>
-                value.ValueLongText is { Length: > TextMaxLength }
-                    ? RowConversionResult.Failed(
-                        $"The stored text is {value.ValueLongText.Length} characters, which exceeds "
-                        + $"the {TextMaxLength}-character limit of a Text field.")
-                    : Move(value, v => { v.ValueText = v.ValueLongText; v.ValueLongText = null; }),
+            (CustomFieldValueType.LongText, CustomFieldValueType.Text) => value.ValueLongText
+                is { Length: > TextMaxLength }
+                ? RowConversionResult.Failed(
+                    $"The stored text is {value.ValueLongText.Length} characters, which exceeds "
+                        + $"the {TextMaxLength}-character limit of a Text field."
+                )
+                : Move(
+                    value,
+                    v =>
+                    {
+                        v.ValueText = v.ValueLongText;
+                        v.ValueLongText = null;
+                    }
+                ),
 
-            (CustomFieldValueType.Number, CustomFieldValueType.Text) =>
-                Move(value, v => { v.ValueText = Format(v.ValueNumber); v.ValueNumber = null; }),
+            (CustomFieldValueType.Number, CustomFieldValueType.Text) => Move(
+                value,
+                v =>
+                {
+                    v.ValueText = Format(v.ValueNumber);
+                    v.ValueNumber = null;
+                }
+            ),
 
-            (CustomFieldValueType.Number, CustomFieldValueType.LongText) =>
-                Move(value, v => { v.ValueLongText = Format(v.ValueNumber); v.ValueNumber = null; }),
+            (CustomFieldValueType.Number, CustomFieldValueType.LongText) => Move(
+                value,
+                v =>
+                {
+                    v.ValueLongText = Format(v.ValueNumber);
+                    v.ValueNumber = null;
+                }
+            ),
 
-            (CustomFieldValueType.Percent, CustomFieldValueType.Text) =>
-                Move(value, v => { v.ValueText = Format(v.ValueNumber); v.ValueNumber = null; }),
+            (CustomFieldValueType.Percent, CustomFieldValueType.Text) => Move(
+                value,
+                v =>
+                {
+                    v.ValueText = Format(v.ValueNumber);
+                    v.ValueNumber = null;
+                }
+            ),
 
-            (CustomFieldValueType.Rating, CustomFieldValueType.Text) =>
-                Move(value, v => { v.ValueText = Format(v.ValueNumber); v.ValueNumber = null; }),
+            (CustomFieldValueType.Rating, CustomFieldValueType.Text) => Move(
+                value,
+                v =>
+                {
+                    v.ValueText = Format(v.ValueNumber);
+                    v.ValueNumber = null;
+                }
+            ),
 
-            (CustomFieldValueType.Text, CustomFieldValueType.Number) => ParseInto(value, value.ValueText),
+            (CustomFieldValueType.Text, CustomFieldValueType.Number) => ParseInto(
+                value,
+                value.ValueText
+            ),
 
             // Same column, same decimal. Nothing moves; only the declared type changes, which is why
             // these are lossless rather than merely convenient.
@@ -209,7 +251,8 @@ public static class ValueTypeConversion
             // Unreachable: Classify already refused anything not listed above. Guarded so that adding
             // a pair to Classify without adding it here fails loudly instead of silently doing nothing.
             _ => RowConversionResult.Failed(
-                $"Conversion from {from} to {to} is classified as {kind} but has no implementation."),
+                $"Conversion from {from} to {to} is classified as {kind} but has no implementation."
+            ),
         };
     }
 
@@ -258,14 +301,9 @@ public static class ValueTypeConversion
         return RowConversionResult.Ok;
     }
 
-
-
-
-
     /// <summary>
     /// Keeps a rejected value out of an unbounded log line and out of an error surfaced to a caller.
     /// The point of the message is which row failed and why, not to reproduce its contents.
     /// </summary>
-    private static string Truncate(string text) =>
-        text.Length <= 40 ? text : text[..40] + "â€¦";
+    private static string Truncate(string text) => text.Length <= 40 ? text : text[..40] + "â€¦";
 }

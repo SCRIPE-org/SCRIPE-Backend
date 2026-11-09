@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -14,7 +14,8 @@ namespace Identity.Application.Commands.Auth;
 /// Public endpoint — no auth required (token IS the authentication).
 /// Single-use: token is cleared after successful activation.
 /// </summary>
-public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
+public sealed class ActivateAccountCommandHandler
+    : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IPasswordHasher _passwordHasher;
@@ -43,7 +44,10 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
         _mediaFileRegistrar = mediaFileRegistrar;
     }
 
-    public async Task<Result<ActivateAccountResult>> Handle(ActivateAccountCommand request, CancellationToken ct)
+    public async Task<Result<ActivateAccountResult>> Handle(
+        ActivateAccountCommand request,
+        CancellationToken ct
+    )
     {
         // === VALIDATION ===
         if (string.IsNullOrWhiteSpace(request.Token))
@@ -75,9 +79,15 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
             return new ActivateAccountResult(false, ErrorMessage: "Account already activated");
         }
 
-        if (admin.AccountSetupTokenExpiry.HasValue && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow)
+        if (
+            admin.AccountSetupTokenExpiry.HasValue
+            && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow
+        )
         {
-            return new ActivateAccountResult(false, ErrorMessage: "Setup link has expired. Please contact your administrator to resend the invitation.");
+            return new ActivateAccountResult(
+                false,
+                ErrorMessage: "Setup link has expired. Please contact your administrator to resend the invitation."
+            );
         }
 
         // Validate password against tenant policy
@@ -92,18 +102,26 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
         }
 
         // === CUSTOM FIELDS PERSISTENCE ===
-        if (request.CustomFieldValues != null && request.CustomFieldValues.Count > 0 && _customFieldService != null)
+        if (
+            request.CustomFieldValues != null
+            && request.CustomFieldValues.Count > 0
+            && _customFieldService != null
+        )
         {
             var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
                 "identity.admin",
                 admin.Id,
                 admin.TenantId,
                 request.CustomFieldValues,
-                ct);
+                ct
+            );
 
             if (!customFieldResult.IsSuccess)
             {
-                return new ActivateAccountResult(false, ErrorMessage: customFieldResult.Error.Message);
+                return new ActivateAccountResult(
+                    false,
+                    ErrorMessage: customFieldResult.Error.Message
+                );
             }
         }
 
@@ -111,8 +129,8 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
         admin.PasswordHash = _passwordHasher.Hash(request.Password);
         admin.PasswordLastChanged = DateTime.UtcNow;
         admin.IsAccountActivated = true;
-        admin.AccountSetupTokenHash = null;    // Clear token — single use
-        admin.AccountSetupTokenExpiry = null;   // Clear expiry
+        admin.AccountSetupTokenHash = null; // Clear token — single use
+        admin.AccountSetupTokenExpiry = null; // Clear expiry
 
         if (!string.IsNullOrWhiteSpace(request.FirstName))
         {
@@ -126,7 +144,9 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
 
         if (request.PhoneNumber != null)
         {
-            admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+            admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber)
+                ? null
+                : request.PhoneNumber.Trim();
         }
 
         if (!string.IsNullOrWhiteSpace(request.ProfileImageUrl))
@@ -164,8 +184,10 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
                                     Size: bytes.Length,
                                     StoragePath: imageUrl,
                                     PublicUrl: imageUrl,
-                                    TenantId: admin.TenantId),
-                                ct);
+                                    TenantId: admin.TenantId
+                                ),
+                                ct
+                            );
                         }
                     }
                     catch

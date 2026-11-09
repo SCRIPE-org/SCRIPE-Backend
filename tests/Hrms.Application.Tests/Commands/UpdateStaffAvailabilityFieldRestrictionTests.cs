@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Interfaces;
@@ -31,7 +31,8 @@ using Entity = Hrms.Domain.Entities.StaffAvailability;
 /// </summary>
 public sealed class UpdateStaffAvailabilityFieldRestrictionTests
 {
-    private readonly IStaffAvailabilityRepository _repository = Substitute.For<IStaffAvailabilityRepository>();
+    private readonly IStaffAvailabilityRepository _repository =
+        Substitute.For<IStaffAvailabilityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -41,7 +42,10 @@ public sealed class UpdateStaffAvailabilityFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateStaffAvailabilityCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateStaffAvailabilityCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateStaffAvailabilityCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -70,7 +74,13 @@ public sealed class UpdateStaffAvailabilityFieldRestrictionTests
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
 
         _handler = new UpdateStaffAvailabilityCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _staffReader, _localizer, _currentUser);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _localizer,
+            _currentUser
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateStaffAvailabilityCommand, Result>(
             _restrictedFieldsResolver,
@@ -99,7 +109,14 @@ public sealed class UpdateStaffAvailabilityFieldRestrictionTests
     {
         SetRestrictedFields("staff-availabilities"); // nothing restricted for "staff-availabilities"
 
-        var command = new UpdateStaffAvailabilityCommand(EncryptedId, "stf_1", 3, "17:00", "21:00", false);
+        var command = new UpdateStaffAvailabilityCommand(
+            EncryptedId,
+            "stf_1",
+            3,
+            "17:00",
+            "21:00",
+            false
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -114,7 +131,14 @@ public sealed class UpdateStaffAvailabilityFieldRestrictionTests
     {
         SetRestrictedFields("staff-availabilities", "DayOfWeek");
 
-        var command = new UpdateStaffAvailabilityCommand(EncryptedId, "stf_1", 3, "17:00", "21:00", false);
+        var command = new UpdateStaffAvailabilityCommand(
+            EncryptedId,
+            "stf_1",
+            3,
+            "17:00",
+            "21:00",
+            false
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -138,7 +162,14 @@ public sealed class UpdateStaffAvailabilityFieldRestrictionTests
             .GetRestrictedFieldsAsync("staff-availabilities", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateStaffAvailabilityCommand(EncryptedId, "stf_1", 3, "17:00", "21:00", false);
+        var command = new UpdateStaffAvailabilityCommand(
+            EncryptedId,
+            "stf_1",
+            3,
+            "17:00",
+            "21:00",
+            false
+        );
 
         var result = await RunThroughBehavior(command);
 

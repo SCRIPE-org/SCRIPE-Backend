@@ -22,7 +22,8 @@ public sealed class CreateSignupTrustMarkCommandHandler
     public CreateSignupTrustMarkCommandHandler(
         ISignupTrustMarkRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
@@ -30,21 +31,35 @@ public sealed class CreateSignupTrustMarkCommandHandler
     }
 
     public async Task<Result<string>> Handle(
-        CreateSignupTrustMarkCommand request, CancellationToken ct)
+        CreateSignupTrustMarkCommand request,
+        CancellationToken ct
+    )
     {
         var key = SignupContentValidation.RequiredText(request.Key, "trust_mark_key", 80);
         if (key.IsFailure)
             return Result.Failure<string>(key.Error);
 
-        var labelEn = SignupContentValidation.RequiredText(request.LabelEn, "trust_mark_label_en", 160);
+        var labelEn = SignupContentValidation.RequiredText(
+            request.LabelEn,
+            "trust_mark_label_en",
+            160
+        );
         if (labelEn.IsFailure)
             return Result.Failure<string>(labelEn.Error);
 
-        var labelAr = SignupContentValidation.RequiredText(request.LabelAr, "trust_mark_label_ar", 160);
+        var labelAr = SignupContentValidation.RequiredText(
+            request.LabelAr,
+            "trust_mark_label_ar",
+            160
+        );
         if (labelAr.IsFailure)
             return Result.Failure<string>(labelAr.Error);
 
-        var iconKey = SignupContentValidation.OptionalText(request.IconKey, "trust_mark_icon_key", 80);
+        var iconKey = SignupContentValidation.OptionalText(
+            request.IconKey,
+            "trust_mark_icon_key",
+            80
+        );
         if (iconKey.IsFailure)
             return Result.Failure<string>(iconKey.Error);
 
@@ -55,12 +70,16 @@ public sealed class CreateSignupTrustMarkCommandHandler
         var normalizedKey = key.Value.ToLowerInvariant();
         var existing = await _repo.GetByKeyAsync(normalizedKey, ct);
         if (existing is not null)
-            return Error.Conflict("trust_mark_key_exists",
-                $"A trust mark with key '{request.Key}' already exists.");
+            return Error.Conflict(
+                "trust_mark_key_exists",
+                $"A trust mark with key '{request.Key}' already exists."
+            );
 
         if (!Enum.TryParse<TrustMarkKind>(request.Kind, ignoreCase: true, out var kind))
-            return Error.Validation("invalid_kind",
-                $"Kind must be one of: {string.Join(", ", Enum.GetNames<TrustMarkKind>())}.");
+            return Error.Validation(
+                "invalid_kind",
+                $"Kind must be one of: {string.Join(", ", Enum.GetNames<TrustMarkKind>())}."
+            );
 
         var currentMax = (await _repo.GetActiveAsync(realDataOnly: false, ct))
             .Select(t => t.SortOrder)

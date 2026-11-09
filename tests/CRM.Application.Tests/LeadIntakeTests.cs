@@ -1,4 +1,3 @@
-using CRM.Application.Mapping;
 using System.Linq.Expressions;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -8,6 +7,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Commands.Leads;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
 using CRM.Application.Queries.Leads;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -49,48 +49,57 @@ public class LeadIntakeTests
         _unitOfWork = Substitute.For<ICRMUnitOfWork>();
         _idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
-        _visibilityPolicy.ResolveActiveGrantsAsync(
-            Arg.Any<Guid>(),
-            Arg.Any<Guid>(),
-            Arg.Any<DateTime>(),
-            Arg.Any<CrmGrantEntityType?>(),
-            Arg.Any<CancellationToken>()
-        ).Returns(CrmActiveGrants.Empty);
+        _visibilityPolicy
+            .ResolveActiveGrantsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(CrmActiveGrants.Empty);
 
-        _visibilityPolicy.CanViewRecordAsync(
-            Arg.Any<CrmLead>(),
-            Arg.Any<Guid>(),
-            Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<DateTime>(),
-            Arg.Any<CrmGrantEntityType?>(),
-            Arg.Any<CancellationToken>()
-        ).Returns(true);
+        _visibilityPolicy
+            .CanViewRecordAsync(
+                Arg.Any<CrmLead>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
-        _visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
-            Arg.Any<Guid>(),
-            Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<CrmActiveGrants>()
-        ).Returns(x => true);
+        _visibilityPolicy
+            .BuildVisibilityPredicate<CrmLead>(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
+            .Returns(x => true);
 
         _idEncryption = Substitute.For<IIdEncryptionService>();
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc_" + ci.Arg<Guid>().ToString("N"));
-        _idEncryption.TryDecrypt(Arg.Any<string>())
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
             .Returns(ci =>
             {
                 var input = ci.Arg<string>();
-                if (string.IsNullOrEmpty(input)) return null;
-                if (input.StartsWith("enc_") && Guid.TryParse(input[4..], out var g)) return g;
-                if (Guid.TryParse(input, out var directGuid)) return directGuid;
+                if (string.IsNullOrEmpty(input))
+                    return null;
+                if (input.StartsWith("enc_") && Guid.TryParse(input[4..], out var g))
+                    return g;
+                if (Guid.TryParse(input, out var directGuid))
+                    return directGuid;
                 return null;
             });
 
         _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            Arg.Any<string>(),
-            Arg.Any<CancellationToken>()
-        ).Returns(new HashSet<string>());
+        _restrictedFieldsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>());
 
         _createValidator = new CreateLeadCommandValidator();
     }
@@ -100,8 +109,14 @@ public class LeadIntakeTests
     {
         // Arrange (D1=B rule: Company only is valid)
         var handler = new CreateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateLeadCommand(
             Title: "Al-Hilal FC Lead",
@@ -126,11 +141,17 @@ public class LeadIntakeTests
         result.Value.EstimatedValue.Should().Be(150000m);
         result.Value.Currency.Should().Be("SAR");
 
-        await _leadRepository.Received(1).AddAsync(Arg.Is<CrmLead>(l =>
-            l.CompanyName == "Al-Hilal FC" &&
-            l.OwnerUserId == _userId &&
-            l.OwnerTeamId == _teamId &&
-            l.TenantId == _tenantId), Arg.Any<CancellationToken>());
+        await _leadRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmLead>(l =>
+                    l.CompanyName == "Al-Hilal FC"
+                    && l.OwnerUserId == _userId
+                    && l.OwnerTeamId == _teamId
+                    && l.TenantId == _tenantId
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -140,8 +161,14 @@ public class LeadIntakeTests
     {
         // Arrange (D1=B rule: Contact only is valid)
         var handler = new CreateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateLeadCommand(
             FirstName: "Sami",
@@ -162,8 +189,14 @@ public class LeadIntakeTests
     public async Task CreateLead_WithoutIdempotencyKey_ShouldReturnValidationError()
     {
         var handler = new CreateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateLeadCommand(CompanyName: "Acme Corp");
 
@@ -177,16 +210,14 @@ public class LeadIntakeTests
     public void CreateLeadValidator_WithoutCompanyAndWithoutContact_ShouldFailWithIdentityRequiredError()
     {
         // Arrange (D1=B violation: neither company nor contact supplied)
-        var command = new CreateLeadCommand(
-            Title: "Orphan Lead",
-            Email: "orphan@example.com"
-        );
+        var command = new CreateLeadCommand(Title: "Orphan Lead", Email: "orphan@example.com");
 
         // Act
         var validationResult = _createValidator.TestValidate(command);
 
         // Assert
-        validationResult.ShouldHaveValidationErrorFor(x => x)
+        validationResult
+            .ShouldHaveValidationErrorFor(x => x)
             .WithErrorCode("CRM_LEAD_IDENTITY_REQUIRED");
     }
 
@@ -196,8 +227,14 @@ public class LeadIntakeTests
         // Arrange
         _currentUser.EffectiveTenantId.Returns((Guid?)null);
         var handler = new CreateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateLeadCommand(CompanyName: "Acme Corp");
 
@@ -215,8 +252,14 @@ public class LeadIntakeTests
         // Arrange
         _currentUser.Id.Returns((Guid?)null);
         var handler = new CreateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateLeadCommand(CompanyName: "Acme Corp");
 
@@ -239,10 +282,15 @@ public class LeadIntakeTests
             TenantId = _tenantId,
             OwnerUserId = _userId,
             CompanyName = "Riyadh Sports LLC",
-            Status = LeadStatus.New
+            Status = LeadStatus.New,
         };
 
-        var cachedDto = CrmLeadDtoMapper.MapToDto(existingLead, new HashSet<string>(), _idEncryption, isReplay: false);
+        var cachedDto = CrmLeadDtoMapper.MapToDto(
+            existingLead,
+            new HashSet<string>(),
+            _idEncryption,
+            isReplay: false
+        );
 
         var command = new CreateLeadCommand(
             CompanyName: "Riyadh Sports LLC",
@@ -259,17 +307,28 @@ public class LeadIntakeTests
             IdempotencyKeyHash = ComputeSha256(command.IdempotencyKey!),
             PayloadHash = expectedHash,
             TargetEntityId = leadId,
-            ResponsePayloadJson = JsonSerializer.Serialize(cachedDto)
+            ResponsePayloadJson = JsonSerializer.Serialize(cachedDto),
         };
 
-        _idempotencyStore.GetReceiptAsync(_tenantId, "crm.leads.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _idempotencyStore
+            .GetReceiptAsync(
+                _tenantId,
+                "crm.leads.create",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(existingReceipt);
-        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>())
-            .Returns(existingLead);
+        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(existingLead);
 
         var handler = new CreateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -279,8 +338,16 @@ public class LeadIntakeTests
         result.Value.CompanyName.Should().Be("Riyadh Sports LLC");
         result.Value.IsReplay.Should().BeTrue();
 
-        await _idempotencyStore.Received(1).UpdateReplayAsync(existingReceipt.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
-        await _leadRepository.DidNotReceive().AddAsync(Arg.Any<CrmLead>(), Arg.Any<CancellationToken>());
+        await _idempotencyStore
+            .Received(1)
+            .UpdateReplayAsync(
+                existingReceipt.Id,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _leadRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmLead>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -295,15 +362,27 @@ public class LeadIntakeTests
             IdempotencyKeyHash = "somehash",
             PayloadHash = "DIFFERENT_HASH_VALUE",
             TargetEntityId = Guid.NewGuid(),
-            ResponsePayloadJson = "{}"
+            ResponsePayloadJson = "{}",
         };
 
-        _idempotencyStore.GetReceiptAsync(_tenantId, "crm.leads.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _idempotencyStore
+            .GetReceiptAsync(
+                _tenantId,
+                "crm.leads.create",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(existingReceipt);
 
         var handler = new CreateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new CreateLeadCommand(
             CompanyName: "Different Company",
@@ -328,7 +407,7 @@ public class LeadIntakeTests
             Id = leadId,
             TenantId = _tenantId,
             OwnerUserId = Guid.NewGuid(),
-            CompanyName = "Confidential Corp"
+            CompanyName = "Confidential Corp",
         };
 
         var command = new CreateLeadCommand(
@@ -346,28 +425,41 @@ public class LeadIntakeTests
             IdempotencyKeyHash = ComputeSha256(command.IdempotencyKey!),
             PayloadHash = expectedHash,
             TargetEntityId = leadId,
-            ResponsePayloadJson = "{}"
+            ResponsePayloadJson = "{}",
         };
 
-        _idempotencyStore.GetReceiptAsync(_tenantId, "crm.leads.create", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _idempotencyStore
+            .GetReceiptAsync(
+                _tenantId,
+                "crm.leads.create",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(existingReceipt);
-        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>())
-            .Returns(existingLead);
+        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(existingLead);
 
         // Visibility check refuses access:
-        _visibilityPolicy.CanViewRecordAsync(
-            existingLead,
-            Arg.Any<Guid>(),
-            _userId,
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<DateTime>(),
-            CrmGrantEntityType.Lead,
-            Arg.Any<CancellationToken>()
-        ).Returns(false);
+        _visibilityPolicy
+            .CanViewRecordAsync(
+                existingLead,
+                Arg.Any<Guid>(),
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                CrmGrantEntityType.Lead,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
 
         var handler = new CreateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -390,14 +482,19 @@ public class LeadIntakeTests
             OwnerUserId = _userId,
             CompanyName = "Old Company",
             Status = LeadStatus.New,
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var handler = new UpdateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -428,14 +525,19 @@ public class LeadIntakeTests
             OwnerUserId = _userId,
             CompanyName = "Old Company",
             Status = LeadStatus.New,
-            RowVersion = currentRowVersion
+            RowVersion = currentRowVersion,
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var handler = new UpdateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -463,14 +565,19 @@ public class LeadIntakeTests
             TenantId = _tenantId,
             OwnerUserId = _userId,
             Status = LeadStatus.Converted,
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var handler = new UpdateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -499,14 +606,19 @@ public class LeadIntakeTests
             TenantId = _tenantId,
             OwnerUserId = _userId,
             Status = LeadStatus.New,
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var handler = new AssignLeadOwnerCommandHandler(
-            _leadRepository, _unitOfWork, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new AssignLeadOwnerCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -536,23 +648,29 @@ public class LeadIntakeTests
             Title = "My Personal Lead",
             FirstName = "First",
             LastName = "Last",
-            Status = LeadStatus.New
+            Status = LeadStatus.New,
         };
 
-        _leadRepository.GetPagedAsync(
-            1,
-            20,
-            Arg.Any<Expression<Func<CrmLead, bool>>>(),
-            Arg.Any<string?>(),
-            Arg.Any<LeadStatus?>(),
-            Arg.Any<bool>(),
-            Arg.Any<bool>(),
-            Arg.Any<CancellationToken>()
-        ).Returns(((IReadOnlyList<CrmLead>)[myLead], 1));
+        _leadRepository
+            .GetPagedAsync(
+                1,
+                20,
+                Arg.Any<Expression<Func<CrmLead, bool>>>(),
+                Arg.Any<string?>(),
+                Arg.Any<LeadStatus?>(),
+                Arg.Any<bool>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(((IReadOnlyList<CrmLead>)[myLead], 1));
 
         var handler = new GetLeadsQueryHandler(
-            _leadRepository, _visibilityPolicy, _currentUser,
-            _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _visibilityPolicy,
+            _currentUser,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var query = new GetLeadsQuery(Page: 1, PageSize: 20);
 
@@ -578,14 +696,18 @@ public class LeadIntakeTests
             Title = "Accessible Lead",
             FirstName = "Sami",
             LastName = "Al-Jaber",
-            Status = LeadStatus.New
+            Status = LeadStatus.New,
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var handler = new GetLeadByIdQueryHandler(
-            _leadRepository, _visibilityPolicy, _currentUser,
-            _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _visibilityPolicy,
+            _currentUser,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var query = new GetLeadByIdQuery("enc_" + leadId.ToString("N"));
 
@@ -612,25 +734,32 @@ public class LeadIntakeTests
             Title = "Inaccessible Lead",
             FirstName = "Priv",
             LastName = "User",
-            Status = LeadStatus.New
+            Status = LeadStatus.New,
         };
 
-        _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>())
+        _leadRepository
+            .GetByIdAsync(leadId, Arg.Any<CancellationToken>())
             .Returns(inaccessibleLead);
 
-        _visibilityPolicy.CanViewRecordAsync(
-            inaccessibleLead,
-            Arg.Any<Guid>(),
-            _userId,
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<DateTime>(),
-            CrmGrantEntityType.Lead,
-            Arg.Any<CancellationToken>()
-        ).Returns(false);
+        _visibilityPolicy
+            .CanViewRecordAsync(
+                inaccessibleLead,
+                Arg.Any<Guid>(),
+                _userId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                CrmGrantEntityType.Lead,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
 
         var handler = new GetLeadByIdQueryHandler(
-            _leadRepository, _visibilityPolicy, _currentUser,
-            _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _visibilityPolicy,
+            _currentUser,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var query = new GetLeadByIdQuery("enc_" + leadId.ToString("N"));
 
@@ -655,14 +784,19 @@ public class LeadIntakeTests
             OwnerUserId = _userId,
             CompanyName = "Riyadh Padel Arena",
             Status = LeadStatus.Qualified,
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var handler = new UpdateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -692,14 +826,19 @@ public class LeadIntakeTests
             OwnerUserId = _userId,
             CompanyName = "Jeddah Yacht Club",
             Status = LeadStatus.Working,
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var handler = new UpdateLeadCommandHandler(
-            _leadRepository, _unitOfWork, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -739,7 +878,7 @@ public class LeadIntakeTests
             Notes = request.Notes?.Trim(),
             request.AssignedTeamId,
             request.OwnerUserId,
-            request.OwnerTeamId
+            request.OwnerTeamId,
         };
         var json = JsonSerializer.Serialize(canonical);
         return ComputeSha256(json);
@@ -747,7 +886,9 @@ public class LeadIntakeTests
 
     private static string ComputeSha256(string input)
     {
-        var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(input));
+        var bytes = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(input)
+        );
         return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 }

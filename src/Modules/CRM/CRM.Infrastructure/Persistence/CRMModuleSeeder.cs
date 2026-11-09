@@ -1,7 +1,7 @@
-using CRM.Domain.Entities;
-using CRM.Infrastructure;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
+using CRM.Domain.Entities;
+using CRM.Infrastructure;
 using CRM.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,7 +44,11 @@ public class CRMModuleSeeder : IModuleSeeder
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "CRM migrations warning (tables may already exist): {Message}", ex.Message);
+            logger.LogWarning(
+                ex,
+                "CRM migrations warning (tables may already exist): {Message}",
+                ex.Message
+            );
         }
 
         var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
@@ -54,7 +58,12 @@ public class CRMModuleSeeder : IModuleSeeder
             foreach (var tenant in tenants)
             {
                 await CrmPipelineSeeder.SeedDefaultPipelinesAsync(context, logger, tenant.Id, ct);
-                await CrmSettingsSeeder.SeedDefaultTenantSettingsAsync(context, logger, tenant.Id, ct);
+                await CrmSettingsSeeder.SeedDefaultTenantSettingsAsync(
+                    context,
+                    logger,
+                    tenant.Id,
+                    ct
+                );
             }
         }
 
@@ -68,8 +77,8 @@ public class CRMModuleSeeder : IModuleSeeder
         CRMDbContext context,
         ILogger? logger,
         Guid tenantId,
-        CancellationToken ct = default) =>
-        CrmSettingsSeeder.SeedDefaultTenantSettingsAsync(context, logger, tenantId, ct);
+        CancellationToken ct = default
+    ) => CrmSettingsSeeder.SeedDefaultTenantSettingsAsync(context, logger, tenantId, ct);
 
     /// <summary>
     /// Idempotently ensures the default commercial pipeline and canonical workflow catalog exist for a tenant.
@@ -78,8 +87,8 @@ public class CRMModuleSeeder : IModuleSeeder
         CRMDbContext context,
         ILogger? logger,
         Guid tenantId,
-        CancellationToken ct = default) =>
-        CrmPipelineSeeder.SeedDefaultPipelinesAsync(context, logger, tenantId, ct);
+        CancellationToken ct = default
+    ) => CrmPipelineSeeder.SeedDefaultPipelinesAsync(context, logger, tenantId, ct);
 
     /// <summary>
     /// Executes production baseline seeding followed by development sample data seeding.
@@ -87,8 +96,11 @@ public class CRMModuleSeeder : IModuleSeeder
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+        var devSeeder = serviceProvider
+            .GetServices<IModuleDevDataSeeder>()
+            .FirstOrDefault(s =>
+                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
+            );
         if (devSeeder != null)
         {
             await devSeeder.SeedDevAsync(serviceProvider, ct);

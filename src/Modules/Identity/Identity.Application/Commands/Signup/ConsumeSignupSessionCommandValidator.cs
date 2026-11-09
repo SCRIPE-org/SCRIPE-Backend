@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Signup;
 /// <summary>
 /// Validator for ConsumeSignupSessionCommand.
 /// </summary>
-public sealed class ConsumeSignupSessionCommandValidator : AbstractValidator<ConsumeSignupSessionCommand>
+public sealed class ConsumeSignupSessionCommandValidator
+    : AbstractValidator<ConsumeSignupSessionCommand>
 {
     public ConsumeSignupSessionCommandValidator()
     {

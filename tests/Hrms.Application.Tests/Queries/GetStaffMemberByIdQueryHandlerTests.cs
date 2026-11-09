@@ -1,13 +1,13 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Queries;
 using Hrms.Application.DTOs;
+using Hrms.Application.Queries;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Queries;
 
@@ -31,7 +31,12 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        var existing = new Entity { Id = id, FirstName = "Layla", LastName = "Haddad" };
+        var existing = new Entity
+        {
+            Id = id,
+            FirstName = "Layla",
+            LastName = "Haddad",
+        };
         var response = new StaffMemberResponse(
             "enc-id",
             "usr_123",
@@ -41,7 +46,8 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
             "Head Coach",
             true,
             DateTime.UtcNow,
-            null);
+            null
+        );
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);

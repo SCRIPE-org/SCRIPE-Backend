@@ -1,15 +1,15 @@
 ﻿using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -38,12 +38,16 @@ public class AvailabilityExceptionsController : ControllerBase
     /// </summary>
     [HttpGet]
     [PermissionRequired("availability-exceptions.view")]
-    [ProducesResponseType(typeof(PagedResult<AvailabilityExceptionListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<AvailabilityExceptionListResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetAvailabilityExceptions(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? resourceId = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? resourceId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -51,9 +55,7 @@ public class AvailabilityExceptionsController : ControllerBase
         var query = new GetAvailabilityExceptionsQuery(page, pageSize, resourceId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -63,14 +65,15 @@ public class AvailabilityExceptionsController : ControllerBase
     [PermissionRequired("availability-exceptions.view")]
     [ProducesResponseType(typeof(AvailabilityExceptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetAvailabilityException(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetAvailabilityException(
+        string id,
+        CancellationToken ct = default
+    )
     {
         var query = new GetAvailabilityExceptionByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -85,17 +88,18 @@ public class AvailabilityExceptionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateAvailabilityException(
-          [FromBody] CreateAvailabilityExceptionRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateAvailabilityExceptionRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateAvailabilityExceptionCommand(
-        request.ResourceId,
-        request.TimeZoneId,
-        request.StartLocal,
-        request.EndLocal,
-        request.Mode,
-        request.Reason,
-        request.Priority
+            request.ResourceId,
+            request.TimeZoneId,
+            request.StartLocal,
+            request.EndLocal,
+            request.Mode,
+            request.Reason,
+            request.Priority
         );
 
         var result = await _mediator.Send(command, ct);
@@ -105,6 +109,9 @@ public class AvailabilityExceptionsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Created($"/api/v1/availability-exceptions/{result.Value}", new { id = result.Value });
+        return Created(
+            $"/api/v1/availability-exceptions/{result.Value}",
+            new { id = result.Value }
+        );
     }
 }

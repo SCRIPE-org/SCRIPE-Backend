@@ -21,5 +21,5 @@ public enum PricingModel
     PerSeat = 4,
 
     /// <summary>Usage-based — charges based on API calls, storage, or compute consumed.</summary>
-    UsageBased = 5
+    UsageBased = 5,
 }

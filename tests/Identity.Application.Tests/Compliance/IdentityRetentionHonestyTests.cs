@@ -49,7 +49,9 @@ public sealed class IdentityRetentionHonestyTests
         var context = new SqlServerIdentityDbContext(options, new DatabaseOptions(), currentUser);
 
         return new IdentityUserDataAnonymizer(
-            context, NullLogger<IdentityUserDataAnonymizer>.Instance);
+            context,
+            NullLogger<IdentityUserDataAnonymizer>.Instance
+        );
     }
 
     [Fact]
@@ -58,11 +60,16 @@ public sealed class IdentityRetentionHonestyTests
         // THE REGRESSION, asserted on the exact number that was invented. 100 was chosen by whoever
         // wrote the placeholder; asserting "not 100" pins the specific lie, and asserting zero pins
         // the general rule.
-        var outcome = await Sut().EnforceRetentionPolicyAsync(TenantId, "LoginHistory", 30, "Delete");
+        var outcome = await Sut()
+            .EnforceRetentionPolicyAsync(TenantId, "LoginHistory", 30, "Delete");
 
         outcome.RecordsProcessed.Should().Be(0);
-        outcome.RecordsProcessed.Should().NotBe(100,
-            "100 was the hardcoded placeholder that was persisted as RecordsDeleted and shown to admins");
+        outcome
+            .RecordsProcessed.Should()
+            .NotBe(
+                100,
+                "100 was the hardcoded placeholder that was persisted as RecordsDeleted and shown to admins"
+            );
     }
 
     [Fact]
@@ -70,7 +77,8 @@ public sealed class IdentityRetentionHonestyTests
     {
         // Declining is what turns an invisible no-op into a visible one: the job marks an execution
         // unsuccessful when NO module handles a category, so the misconfigured policy surfaces.
-        var outcome = await Sut().EnforceRetentionPolicyAsync(TenantId, "LoginHistory", 30, "Delete");
+        var outcome = await Sut()
+            .EnforceRetentionPolicyAsync(TenantId, "LoginHistory", 30, "Delete");
 
         outcome.Handled.Should().BeFalse();
         outcome.NotHandledReason.Should().NotBeNullOrWhiteSpace();
@@ -81,7 +89,8 @@ public sealed class IdentityRetentionHonestyTests
     {
         // A reason that only says "not supported" sends an operator looking for a bug. Naming
         // AuditLog tells them the data exists and which category owns it.
-        var outcome = await Sut().EnforceRetentionPolicyAsync(TenantId, "LoginHistory", 30, "Delete");
+        var outcome = await Sut()
+            .EnforceRetentionPolicyAsync(TenantId, "LoginHistory", 30, "Delete");
 
         outcome.NotHandledReason.Should().Contain("AuditLog");
     }
@@ -93,8 +102,8 @@ public sealed class IdentityRetentionHonestyTests
     {
         // The old code only fabricated on "Delete", so an Anonymize policy silently did nothing while
         // a Delete policy silently lied. Both must now behave identically.
-        var outcome = await Sut().EnforceRetentionPolicyAsync(
-            TenantId, "LoginHistory", 30, expiryAction);
+        var outcome = await Sut()
+            .EnforceRetentionPolicyAsync(TenantId, "LoginHistory", 30, expiryAction);
 
         outcome.Handled.Should().BeFalse();
         outcome.RecordsProcessed.Should().Be(0);
@@ -105,7 +114,8 @@ public sealed class IdentityRetentionHonestyTests
     {
         // The one category Identity really implements. Handled with zero rows is the correct answer
         // for an empty database -- and it must be distinguishable from the declines above.
-        var outcome = await Sut().EnforceRetentionPolicyAsync(TenantId, "UserProfile", 30, "Anonymize");
+        var outcome = await Sut()
+            .EnforceRetentionPolicyAsync(TenantId, "UserProfile", 30, "Anonymize");
 
         outcome.Handled.Should().BeTrue();
         outcome.RecordsProcessed.Should().Be(0);

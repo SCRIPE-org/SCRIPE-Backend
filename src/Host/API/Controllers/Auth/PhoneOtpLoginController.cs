@@ -1,11 +1,10 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -41,11 +40,13 @@ public class PhoneOtpLoginController : ControllerBase
     [ProducesResponseType(typeof(PhoneOtpRequestResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> RequestOtp(
         [FromBody] RequestPhoneOtpLoginRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(
             new RequestPhoneOtpLoginCommand(body.Identifier, body.TenantId),
-            ct);
+            ct
+        );
 
         // Always 200 — enumeration-safe
         return Ok(result.Value);
@@ -61,7 +62,8 @@ public class PhoneOtpLoginController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> VerifyOtp(
         [FromBody] VerifyPhoneOtpLoginRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var result = await _mediator.Send(
@@ -70,8 +72,10 @@ public class PhoneOtpLoginController : ControllerBase
                 body.Code,
                 body.TenantId,
                 body.DeviceInfo,
-                ip),
-            ct);
+                ip
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);

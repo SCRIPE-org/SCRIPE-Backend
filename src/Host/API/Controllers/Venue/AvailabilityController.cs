@@ -21,6 +21,7 @@ namespace API.Controllers;
 public sealed class AvailabilityController : ControllerBase
 {
     private readonly ISender _mediator;
+
     public AvailabilityController(ISender mediator) => _mediator = mediator;
 
     [HttpGet("search")]
@@ -32,10 +33,13 @@ public sealed class AvailabilityController : ControllerBase
         [FromQuery] DateTime startLocal,
         [FromQuery] DateTime endLocal,
         [FromQuery] int quantity = 1,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new SearchAvailabilityQuery(resourceId, timeZoneId, startLocal, endLocal, quantity), ct);
+            new SearchAvailabilityQuery(resourceId, timeZoneId, startLocal, endLocal, quantity),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

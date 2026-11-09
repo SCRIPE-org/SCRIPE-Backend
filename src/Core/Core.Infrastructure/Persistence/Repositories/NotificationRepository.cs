@@ -89,9 +89,8 @@ public sealed class NotificationRepository : INotificationRepository
         var updatedCount = await _db
             .UserNotifications.Where(n => n.Id == notificationId && n.UserId == userId && !n.IsRead)
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(n => n.IsRead, true)
-                    .SetProperty(n => n.ReadAt, readAt),
+                setters =>
+                    setters.SetProperty(n => n.IsRead, true).SetProperty(n => n.ReadAt, readAt),
                 ct
             );
 
@@ -122,9 +121,8 @@ public sealed class NotificationRepository : INotificationRepository
         return await _db
             .UserNotifications.Where(new UnreadNotificationSpec(userId))
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(n => n.IsRead, true)
-                    .SetProperty(n => n.ReadAt, readAt),
+                setters =>
+                    setters.SetProperty(n => n.IsRead, true).SetProperty(n => n.ReadAt, readAt),
                 ct
             );
     }

@@ -34,7 +34,9 @@ public sealed class JwtService : IJwtService
         _options = options.Value;
         if (string.IsNullOrWhiteSpace(_options.Secret))
         {
-            throw new InvalidOperationException("Jwt:Secret must be configured and cannot be empty.");
+            throw new InvalidOperationException(
+                "Jwt:Secret must be configured and cannot be empty."
+            );
         }
         _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
     }
@@ -156,13 +158,21 @@ public sealed class JwtService : IJwtService
 
         // Keep standard NumericDate seconds for JWT interoperability and add signed millisecond
         // precision for the account-wide revocation cutoff.
-        var allClaims = claims.Append(
-            new Claim(
-                JwtRegisteredClaimNames.Iat,
-                issuedAt.ToUnixTimeSeconds().ToString(),
-                ClaimValueTypes.Integer64
+        var allClaims = claims
+            .Append(
+                new Claim(
+                    JwtRegisteredClaimNames.Iat,
+                    issuedAt.ToUnixTimeSeconds().ToString(),
+                    ClaimValueTypes.Integer64
+                )
             )
-        ).Append(new Claim("scripe_iat_ms", issuedAt.ToUnixTimeMilliseconds().ToString(), ClaimValueTypes.Integer64));
+            .Append(
+                new Claim(
+                    "scripe_iat_ms",
+                    issuedAt.ToUnixTimeMilliseconds().ToString(),
+                    ClaimValueTypes.Integer64
+                )
+            );
 
         var token = new JwtSecurityToken(
             issuer: _options.Issuer,

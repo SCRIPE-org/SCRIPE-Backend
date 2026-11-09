@@ -1,9 +1,9 @@
-using CRM.Domain.Constants;
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.DTOs.Pipelines;
+using CRM.Domain.Constants;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -13,7 +13,8 @@ namespace CRM.Application.Queries.Pipelines;
 /// <summary>
 /// Handler for <see cref="GetAllPipelinesQuery"/>.
 /// </summary>
-public sealed class GetAllPipelinesQueryHandler : IRequestHandler<GetAllPipelinesQuery, Result<IReadOnlyList<PipelineDefinitionDto>>>
+public sealed class GetAllPipelinesQueryHandler
+    : IRequestHandler<GetAllPipelinesQuery, Result<IReadOnlyList<PipelineDefinitionDto>>>
 {
     private readonly ICrmPipelineRepository _pipelineRepository;
     private readonly ICurrentUser _currentUser;
@@ -22,75 +23,113 @@ public sealed class GetAllPipelinesQueryHandler : IRequestHandler<GetAllPipeline
     public GetAllPipelinesQueryHandler(
         ICrmPipelineRepository pipelineRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _pipelineRepository = pipelineRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<IReadOnlyList<PipelineDefinitionDto>>> Handle(GetAllPipelinesQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<PipelineDefinitionDto>>> Handle(
+        GetAllPipelinesQuery request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.pipelines.read"))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.pipelines.read")
+        )
         {
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.pipelines.read.");
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.pipelines.read."
+            );
         }
 
         var pipelines = await _pipelineRepository.GetAllPipelinesAsync(ct);
-        IReadOnlyList<PipelineDefinitionDto> dtos = pipelines.Select(p => MapPipeline(p, _idEncryption)).ToList();
+        IReadOnlyList<PipelineDefinitionDto> dtos = pipelines
+            .Select(p => MapPipeline(p, _idEncryption))
+            .ToList();
         return Result<IReadOnlyList<PipelineDefinitionDto>>.Success(dtos);
     }
 
-
-    internal static PipelineDefinitionDto MapPipeline(CrmPipeline pipeline, IIdEncryptionService idEncryption)
+    internal static PipelineDefinitionDto MapPipeline(
+        CrmPipeline pipeline,
+        IIdEncryptionService idEncryption
+    )
     {
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
-        var proposalStage = stages.FirstOrDefault(s => string.Equals(s.StageKey, DefaultStageKeys.Proposal, StringComparison.OrdinalIgnoreCase))
-                            ?? stages.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson) && s.RequiredExitFieldsJson.Contains("\"partyId\"", StringComparison.OrdinalIgnoreCase));
+        var proposalStage =
+            stages.FirstOrDefault(s =>
+                string.Equals(
+                    s.StageKey,
+                    DefaultStageKeys.Proposal,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            ?? stages.FirstOrDefault(s =>
+                !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson)
+                && s.RequiredExitFieldsJson.Contains(
+                    "\"partyId\"",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
         var proposalSortOrder = proposalStage?.SortOrder ?? int.MaxValue;
 
-        var stageDtos = stages.Select(s =>
-        {
-            var requiredExitFields = new List<string>();
-            if (!string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson))
+        var stageDtos = stages
+            .Select(s =>
             {
-                try
+                var requiredExitFields = new List<string>();
+                if (!string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson))
                 {
-                    requiredExitFields = JsonSerializer.Deserialize<List<string>>(s.RequiredExitFieldsJson) ?? new List<string>();
+                    try
+                    {
+                        requiredExitFields =
+                            JsonSerializer.Deserialize<List<string>>(s.RequiredExitFieldsJson)
+                            ?? new List<string>();
+                    }
+                    catch
+                    {
+                        requiredExitFields = new List<string>();
+                    }
                 }
-                catch
-                {
-                    requiredExitFields = new List<string>();
-                }
-            }
 
-            var stageRowVersion = s.RowVersion != null ? Convert.ToBase64String(s.RowVersion) : string.Empty;
-            return new PipelineStageConfigDto(
-                StageId: idEncryption.Encrypt(s.Id),
-                StageKey: s.StageKey,
-                SortOrder: s.SortOrder,
-                LabelEn: s.LabelEn,
-                LabelAr: s.LabelAr,
-                ProbabilityPercent: s.ProbabilityPercent,
-                RequiredExitFields: requiredExitFields,
-                RequiresVerifiedParty: s.RequiresVerifiedParty(proposalSortOrder),
-                RowVersion: stageRowVersion,
-                StatusCategory: s.StatusCategory,
-                SlaTargetDays: s.SlaTargetDays,
-                CanvasX: s.CanvasX,
-                CanvasY: s.CanvasY,
-                PropertiesJson: s.PropertiesJson,
-                TriggerDealConversion: s.TriggerDealConversion
-            );
-        }).ToList();
+                var stageRowVersion =
+                    s.RowVersion != null ? Convert.ToBase64String(s.RowVersion) : string.Empty;
+                return new PipelineStageConfigDto(
+                    StageId: idEncryption.Encrypt(s.Id),
+                    StageKey: s.StageKey,
+                    SortOrder: s.SortOrder,
+                    LabelEn: s.LabelEn,
+                    LabelAr: s.LabelAr,
+                    ProbabilityPercent: s.ProbabilityPercent,
+                    RequiredExitFields: requiredExitFields,
+                    RequiresVerifiedParty: s.RequiresVerifiedParty(proposalSortOrder),
+                    RowVersion: stageRowVersion,
+                    StatusCategory: s.StatusCategory,
+                    SlaTargetDays: s.SlaTargetDays,
+                    CanvasX: s.CanvasX,
+                    CanvasY: s.CanvasY,
+                    PropertiesJson: s.PropertiesJson,
+                    TriggerDealConversion: s.TriggerDealConversion
+                );
+            })
+            .ToList();
 
-        var pipelineRowVersion = pipeline.RowVersion != null ? Convert.ToBase64String(pipeline.RowVersion) : string.Empty;
+        var pipelineRowVersion =
+            pipeline.RowVersion != null
+                ? Convert.ToBase64String(pipeline.RowVersion)
+                : string.Empty;
 
         return new PipelineDefinitionDto(
             PipelineId: idEncryption.Encrypt(pipeline.Id),

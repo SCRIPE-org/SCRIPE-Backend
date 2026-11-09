@@ -26,12 +26,17 @@ public interface IFieldValueSnapshotRepository : IRepository<FieldValueSnapshot,
     /// </para>
     /// </summary>
     Task<IReadOnlyList<FieldValueSnapshot>> GetByJobRunIgnoringTenantAsync(
-        Guid jobRunId, CancellationToken ct = default);
+        Guid jobRunId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Snapshots whose retention window has closed, oldest first, capped at <paramref name="take"/>.
     /// Consumed by the purge job. Capped so one purge run cannot load an unbounded backlog into memory.
     /// </summary>
     Task<IReadOnlyList<FieldValueSnapshot>> GetExpiredIgnoringTenantAsync(
-        DateTime asOfUtc, int take, CancellationToken ct = default);
+        DateTime asOfUtc,
+        int take,
+        CancellationToken ct = default
+    );
 }

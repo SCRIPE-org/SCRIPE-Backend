@@ -9,10 +9,10 @@ namespace OrganizationCore.Application.Commands;
 /// Create a new legalEntity
 /// </summary>
 public sealed record CreateLegalEntityCommand(
-string Name,
-string? RegistrationNumber,
-string Country,
-string? DefaultTimeZone
+    string Name,
+    string? RegistrationNumber,
+    string Country,
+    string? DefaultTimeZone
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -32,6 +32,7 @@ public sealed record UpdateLegalEntityCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -57,7 +58,11 @@ public sealed record UpdateLegalEntityCommand(
 /// <summary>
 /// Delete a legalEntity (soft delete)
 /// </summary>
-public sealed record DeleteLegalEntityCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteLegalEntityCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";

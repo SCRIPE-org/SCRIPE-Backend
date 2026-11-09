@@ -1,14 +1,14 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using TestCommon.Helpers;
 using Venue.Application.Abstractions;
 using Venue.Application.Commands;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
-using TestCommon.Helpers;
 using Xunit;
 
 namespace Venue.Application.Tests.Commands;
@@ -37,7 +37,8 @@ using Entity = Venue.Domain.Entities.SchedulableResource;
 /// </summary>
 public sealed class UpdateSchedulableResourceFieldRestrictionTests
 {
-    private readonly ISchedulableResourceRepository _repository = Substitute.For<ISchedulableResourceRepository>();
+    private readonly ISchedulableResourceRepository _repository =
+        Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -45,7 +46,10 @@ public sealed class UpdateSchedulableResourceFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateSchedulableResourceCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateSchedulableResourceCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateSchedulableResourceCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -66,18 +70,36 @@ public sealed class UpdateSchedulableResourceFieldRestrictionTests
             Description = OriginalDescription,
         };
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
-        _repository.NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>())
+            .Returns(false);
 
-        _handler = new UpdateSchedulableResourceCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer, VenueOperationalScopeGuardTestDouble.Allow());
-
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateSchedulableResourceCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
+        _handler = new UpdateSchedulableResourceCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _localizer,
+            VenueOperationalScopeGuardTestDouble.Allow()
         );
+
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateSchedulableResourceCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private static UpdateSchedulableResourceCommand LeafCommand(string? description) =>
-        new(EncryptedId, "New Name", description, null, false, "Court", 1, ResourceAllocationMode.SingleUnit, 1);
+        new(
+            EncryptedId,
+            "New Name",
+            description,
+            null,
+            false,
+            "Court",
+            1,
+            ResourceAllocationMode.SingleUnit,
+            1
+        );
 
     private void SetRestrictedFields(string resource, params string[] fields)
     {

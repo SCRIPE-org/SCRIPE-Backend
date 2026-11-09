@@ -69,7 +69,7 @@ public sealed class PlatformHealthService : IPlatformHealthService
             ThreadPoolActiveWorkers = Math.Max(0, maxWorkers - availableWorkers),
             ThreadPoolAvailableIo = availableIo,
             ThreadPoolMaxIo = maxIo,
-            ClrVersion = RuntimeInformation.FrameworkDescription
+            ClrVersion = RuntimeInformation.FrameworkDescription,
         };
 
         // 2. Database Dependency Latency Ping
@@ -79,14 +79,15 @@ public sealed class PlatformHealthService : IPlatformHealthService
         var redisHealth = await CheckRedisLatencyAsync();
 
         // 4. Module Registry Dynamic Matrix
-        var registeredModules = _moduleRegistry.GetAll()
+        var registeredModules = _moduleRegistry
+            .GetAll()
             .Select(m => new ModuleHealthDto
             {
                 Name = m.Name,
                 RoutePrefix = m.RoutePrefix,
                 Version = m.Version,
                 Status = "Active",
-                IsActive = true
+                IsActive = true,
             })
             .OrderBy(m => m.Name)
             .ToList();
@@ -107,138 +108,202 @@ public sealed class PlatformHealthService : IPlatformHealthService
                     var statusStr = entry.Value.Status.ToString();
                     var durationMs = Math.Round(entry.Value.Duration.TotalMilliseconds, 2);
 
-                    healthCheckItems.Add(new HealthCheckItemDto
-                    {
-                        Name = entry.Key,
-                        Status = statusStr,
-                        Description = entry.Value.Description ?? $"{entry.Key} check is {statusStr}",
-                        DurationMs = durationMs,
-                        Tags = entry.Value.Tags.ToList(),
-                        Data = entry.Value.Data.Count > 0
-                            ? entry.Value.Data.ToDictionary(k => k.Key, v => v.Value?.ToString() ?? string.Empty)
-                            : null
-                    });
+                    healthCheckItems.Add(
+                        new HealthCheckItemDto
+                        {
+                            Name = entry.Key,
+                            Status = statusStr,
+                            Description =
+                                entry.Value.Description ?? $"{entry.Key} check is {statusStr}",
+                            DurationMs = durationMs,
+                            Tags = entry.Value.Tags.ToList(),
+                            Data =
+                                entry.Value.Data.Count > 0
+                                    ? entry.Value.Data.ToDictionary(
+                                        k => k.Key,
+                                        v => v.Value?.ToString() ?? string.Empty
+                                    )
+                                    : null,
+                        }
+                    );
 
                     // Classify External / Major Dependencies
-                    if (entry.Value.Tags.Contains("smtp") || entry.Key.Contains("smtp", StringComparison.OrdinalIgnoreCase))
+                    if (
+                        entry.Value.Tags.Contains("smtp")
+                        || entry.Key.Contains("smtp", StringComparison.OrdinalIgnoreCase)
+                    )
                     {
-                        externalDeps.Add(new ExternalDependencyDto
-                        {
-                            Name = "Email Delivery (SMTP)",
-                            Category = "Messaging",
-                            Status = statusStr,
-                            LatencyMs = durationMs,
-                            Description = entry.Value.Description ?? "Outbound transactional email service",
-                            LastCheckedAt = DateTime.UtcNow
-                        });
+                        externalDeps.Add(
+                            new ExternalDependencyDto
+                            {
+                                Name = "Email Delivery (SMTP)",
+                                Category = "Messaging",
+                                Status = statusStr,
+                                LatencyMs = durationMs,
+                                Description =
+                                    entry.Value.Description
+                                    ?? "Outbound transactional email service",
+                                LastCheckedAt = DateTime.UtcNow,
+                            }
+                        );
                     }
-                    else if (entry.Value.Tags.Contains("storage") || entry.Key.Contains("storage", StringComparison.OrdinalIgnoreCase))
+                    else if (
+                        entry.Value.Tags.Contains("storage")
+                        || entry.Key.Contains("storage", StringComparison.OrdinalIgnoreCase)
+                    )
                     {
-                        externalDeps.Add(new ExternalDependencyDto
-                        {
-                            Name = "Blob Object Storage",
-                            Category = "Storage",
-                            Status = statusStr,
-                            LatencyMs = durationMs,
-                            Description = entry.Value.Description ?? "Cloud object media and asset storage",
-                            LastCheckedAt = DateTime.UtcNow
-                        });
+                        externalDeps.Add(
+                            new ExternalDependencyDto
+                            {
+                                Name = "Blob Object Storage",
+                                Category = "Storage",
+                                Status = statusStr,
+                                LatencyMs = durationMs,
+                                Description =
+                                    entry.Value.Description
+                                    ?? "Cloud object media and asset storage",
+                                LastCheckedAt = DateTime.UtcNow,
+                            }
+                        );
                     }
-                    else if (entry.Value.Tags.Contains("stripe") || entry.Key.Contains("stripe", StringComparison.OrdinalIgnoreCase))
+                    else if (
+                        entry.Value.Tags.Contains("stripe")
+                        || entry.Key.Contains("stripe", StringComparison.OrdinalIgnoreCase)
+                    )
                     {
-                        externalDeps.Add(new ExternalDependencyDto
-                        {
-                            Name = "Payment Gateway (Stripe)",
-                            Category = "Billing",
-                            Status = statusStr,
-                            LatencyMs = durationMs,
-                            Description = entry.Value.Description ?? "Webhook listeners and payment processing",
-                            LastCheckedAt = DateTime.UtcNow
-                        });
+                        externalDeps.Add(
+                            new ExternalDependencyDto
+                            {
+                                Name = "Payment Gateway (Stripe)",
+                                Category = "Billing",
+                                Status = statusStr,
+                                LatencyMs = durationMs,
+                                Description =
+                                    entry.Value.Description
+                                    ?? "Webhook listeners and payment processing",
+                                LastCheckedAt = DateTime.UtcNow,
+                            }
+                        );
                     }
 
                     // Create real Incident if status is Degraded or Unhealthy
                     if (entry.Value.Status != HealthStatus.Healthy)
                     {
-                        incidents.Add(new HealthIncidentDto
-                        {
-                            Id = $"inc-{entry.Key.ToLowerInvariant()}-{DateTime.UtcNow.Ticks % 100000}",
-                            Title = $"{entry.Key} dependency {statusStr.ToLowerInvariant()}",
-                            AffectedService = entry.Key,
-                            Severity = entry.Value.Status == HealthStatus.Unhealthy ? "Critical" : "Warning",
-                            Status = "Investigating",
-                            Description = entry.Value.Description ?? $"Service check returned {statusStr}",
-                            Impact = entry.Value.Status == HealthStatus.Unhealthy
-                                ? $"Service {entry.Key} is currently unavailable"
-                                : $"Service {entry.Key} is operating with degraded latency",
-                            DetectedAt = DateTime.UtcNow.AddMinutes(-12),
-                        });
+                        incidents.Add(
+                            new HealthIncidentDto
+                            {
+                                Id =
+                                    $"inc-{entry.Key.ToLowerInvariant()}-{DateTime.UtcNow.Ticks % 100000}",
+                                Title = $"{entry.Key} dependency {statusStr.ToLowerInvariant()}",
+                                AffectedService = entry.Key,
+                                Severity =
+                                    entry.Value.Status == HealthStatus.Unhealthy
+                                        ? "Critical"
+                                        : "Warning",
+                                Status = "Investigating",
+                                Description =
+                                    entry.Value.Description
+                                    ?? $"Service check returned {statusStr}",
+                                Impact =
+                                    entry.Value.Status == HealthStatus.Unhealthy
+                                        ? $"Service {entry.Key} is currently unavailable"
+                                        : $"Service {entry.Key} is operating with degraded latency",
+                                DetectedAt = DateTime.UtcNow.AddMinutes(-12),
+                            }
+                        );
                     }
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "HealthCheckService sample encountered an exception; continuing with base health metrics.");
+                _logger.LogWarning(
+                    ex,
+                    "HealthCheckService sample encountered an exception; continuing with base health metrics."
+                );
             }
         }
 
         // Add base fallback checks if not already present
-        if (!healthCheckItems.Any(c => c.Name.Equals("database", StringComparison.OrdinalIgnoreCase)))
+        if (
+            !healthCheckItems.Any(c =>
+                c.Name.Equals("database", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
-            healthCheckItems.Add(new HealthCheckItemDto
-            {
-                Name = "database",
-                Status = dbHealth.Status,
-                Description = $"Database provider: {dbHealth.Provider}",
-                DurationMs = dbHealth.LatencyMs,
-                Tags = ["db", "infrastructure"]
-            });
+            healthCheckItems.Add(
+                new HealthCheckItemDto
+                {
+                    Name = "database",
+                    Status = dbHealth.Status,
+                    Description = $"Database provider: {dbHealth.Provider}",
+                    DurationMs = dbHealth.LatencyMs,
+                    Tags = ["db", "infrastructure"],
+                }
+            );
         }
         if (!healthCheckItems.Any(c => c.Name.Equals("redis", StringComparison.OrdinalIgnoreCase)))
         {
-            healthCheckItems.Add(new HealthCheckItemDto
-            {
-                Name = "redis",
-                Status = redisHealth.Status,
-                Description = $"Distributed Cache mode: {redisHealth.Mode}",
-                DurationMs = redisHealth.LatencyMs,
-                Tags = ["cache", "infrastructure"]
-            });
+            healthCheckItems.Add(
+                new HealthCheckItemDto
+                {
+                    Name = "redis",
+                    Status = redisHealth.Status,
+                    Description = $"Distributed Cache mode: {redisHealth.Mode}",
+                    DurationMs = redisHealth.LatencyMs,
+                    Tags = ["cache", "infrastructure"],
+                }
+            );
         }
 
         if (externalDeps.Count == 0)
         {
-            externalDeps.Add(new ExternalDependencyDto
-            {
-                Name = "Database Provider",
-                Category = "Database",
-                Status = dbHealth.Status,
-                LatencyMs = dbHealth.LatencyMs,
-                Description = $"{dbHealth.Provider} connection ping",
-                LastCheckedAt = DateTime.UtcNow
-            });
-            externalDeps.Add(new ExternalDependencyDto
-            {
-                Name = "Distributed Cache (Redis)",
-                Category = "Cache",
-                Status = redisHealth.Status,
-                LatencyMs = redisHealth.LatencyMs,
-                Description = $"Mode: {redisHealth.Mode}",
-                LastCheckedAt = DateTime.UtcNow
-            });
+            externalDeps.Add(
+                new ExternalDependencyDto
+                {
+                    Name = "Database Provider",
+                    Category = "Database",
+                    Status = dbHealth.Status,
+                    LatencyMs = dbHealth.LatencyMs,
+                    Description = $"{dbHealth.Provider} connection ping",
+                    LastCheckedAt = DateTime.UtcNow,
+                }
+            );
+            externalDeps.Add(
+                new ExternalDependencyDto
+                {
+                    Name = "Distributed Cache (Redis)",
+                    Category = "Cache",
+                    Status = redisHealth.Status,
+                    LatencyMs = redisHealth.LatencyMs,
+                    Description = $"Mode: {redisHealth.Mode}",
+                    LastCheckedAt = DateTime.UtcNow,
+                }
+            );
         }
 
         var totalChecks = healthCheckItems.Count;
-        var healthyChecks = healthCheckItems.Count(c => c.Status.Equals("Healthy", StringComparison.OrdinalIgnoreCase));
-        var healthScore = totalChecks > 0 ? (int)Math.Round((double)healthyChecks / totalChecks * 100) : 100;
+        var healthyChecks = healthCheckItems.Count(c =>
+            c.Status.Equals("Healthy", StringComparison.OrdinalIgnoreCase)
+        );
+        var healthScore =
+            totalChecks > 0 ? (int)Math.Round((double)healthyChecks / totalChecks * 100) : 100;
 
         // Overall status evaluation
         var overallStatus = "Healthy";
-        if (dbHealth.Status != "Healthy" || (redisHealth.IsConfigured && redisHealth.Status != "Healthy") || healthyChecks < totalChecks)
+        if (
+            dbHealth.Status != "Healthy"
+            || (redisHealth.IsConfigured && redisHealth.Status != "Healthy")
+            || healthyChecks < totalChecks
+        )
         {
-            overallStatus = dbHealth.Status == "Unhealthy" || redisHealth.Status == "Unhealthy" || healthCheckItems.Any(c => c.Status.Equals("Unhealthy", StringComparison.OrdinalIgnoreCase))
-                ? "Unhealthy"
-                : "Degraded";
+            overallStatus =
+                dbHealth.Status == "Unhealthy"
+                || redisHealth.Status == "Unhealthy"
+                || healthCheckItems.Any(c =>
+                    c.Status.Equals("Unhealthy", StringComparison.OrdinalIgnoreCase)
+                )
+                    ? "Unhealthy"
+                    : "Degraded";
         }
 
         return new PlatformHealthResponse
@@ -252,12 +317,12 @@ public sealed class PlatformHealthService : IPlatformHealthService
             Infrastructure = new InfrastructureHealthDto
             {
                 Database = dbHealth,
-                Redis = redisHealth
+                Redis = redisHealth,
             },
             Modules = registeredModules,
             Checks = healthCheckItems,
             ExternalDependencies = externalDeps,
-            Incidents = incidents
+            Incidents = incidents,
         };
     }
 
@@ -277,7 +342,7 @@ public sealed class PlatformHealthService : IPlatformHealthService
                 Status = canConnect ? (latencyMs > 250 ? "Degraded" : "Healthy") : "Unhealthy",
                 LatencyMs = latencyMs,
                 Provider = provider.Split('.').LastOrDefault() ?? provider,
-                IsConnected = canConnect
+                IsConnected = canConnect,
             };
         }
         catch (Exception ex)
@@ -289,7 +354,7 @@ public sealed class PlatformHealthService : IPlatformHealthService
                 Status = "Unhealthy",
                 LatencyMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2),
                 Provider = "Unknown",
-                IsConnected = false
+                IsConnected = false,
             };
         }
     }
@@ -304,7 +369,7 @@ public sealed class PlatformHealthService : IPlatformHealthService
                 LatencyMs = 0,
                 IsConnected = false,
                 IsConfigured = false,
-                Mode = "InMemory"
+                Mode = "InMemory",
             };
         }
 
@@ -322,7 +387,7 @@ public sealed class PlatformHealthService : IPlatformHealthService
                 LatencyMs = latencyMs,
                 IsConnected = _redis.IsConnected,
                 IsConfigured = true,
-                Mode = "Redis"
+                Mode = "Redis",
             };
         }
         catch (Exception ex)
@@ -335,7 +400,7 @@ public sealed class PlatformHealthService : IPlatformHealthService
                 LatencyMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2),
                 IsConnected = false,
                 IsConfigured = true,
-                Mode = "Redis"
+                Mode = "Redis",
             };
         }
     }

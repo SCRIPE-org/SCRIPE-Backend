@@ -37,7 +37,8 @@ public interface IPublicEditionProvider
         string? categoryKey = null,
         string currency = "USD",
         string lang = "en",
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns all active, self-service-enabled edition categories with
@@ -54,7 +55,8 @@ public interface IPublicEditionProvider
     Task<IReadOnlyList<PublicCategoryDto>> GetPublicCategoriesAsync(
         string currency = "USD",
         string lang = "en",
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────

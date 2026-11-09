@@ -1,9 +1,9 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Services;
@@ -20,8 +20,10 @@ public sealed class AccountSetupResendTests
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ITenantHierarchyService _tenantHierarchyService = Substitute.For<ITenantHierarchyService>();
-    private readonly IAccountSetupService _accountSetupService = Substitute.For<IAccountSetupService>();
+    private readonly ITenantHierarchyService _tenantHierarchyService =
+        Substitute.For<ITenantHierarchyService>();
+    private readonly IAccountSetupService _accountSetupService =
+        Substitute.For<IAccountSetupService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly ITenantUrlResolver _urlResolver = Substitute.For<ITenantUrlResolver>();
@@ -73,7 +75,8 @@ public sealed class AccountSetupResendTests
     public async Task Handle_WhenAdminNotFound_ReturnsNotFoundError()
     {
         var command = new ResendAccountSetupEmailCommand(EncryptedAdminId);
-        _adminRepository.GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns((Admin?)null);
 
         var result = await _commandHandler.Handle(command, CancellationToken.None);
@@ -96,13 +99,15 @@ public sealed class AccountSetupResendTests
             TenantId = targetTenantId,
             Email = "admin@other.com",
             Username = "other_admin",
-            IsAccountActivated = false
+            IsAccountActivated = false,
         };
 
-        _adminRepository.GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
 
-        _tenantHierarchyService.IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>())
+        _tenantHierarchyService
+            .IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var command = new ResendAccountSetupEmailCommand(EncryptedAdminId);
@@ -124,14 +129,18 @@ public sealed class AccountSetupResendTests
             TenantId = _tenantId,
             Email = "admin@tenant.com",
             Username = "tenant_admin",
-            IsAccountActivated = false
+            IsAccountActivated = false,
         };
 
-        _adminRepository.GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
 
-        _accountSetupService.ResendSetupEmailAsync(admin, Arg.Any<CancellationToken>())
-            .Returns(new AccountSetupResendResult(true, true, "a***n@tenant.com", 60, "Setup link sent."));
+        _accountSetupService
+            .ResendSetupEmailAsync(admin, Arg.Any<CancellationToken>())
+            .Returns(
+                new AccountSetupResendResult(true, true, "a***n@tenant.com", 60, "Setup link sent.")
+            );
 
         var command = new ResendAccountSetupEmailCommand(EncryptedAdminId);
         var result = await _commandHandler.Handle(command, CancellationToken.None);
@@ -148,11 +157,15 @@ public sealed class AccountSetupResendTests
             TenantId = _tenantId,
             Email = "user@example.com",
             Username = "user",
-            IsAccountActivated = false
+            IsAccountActivated = false,
         };
 
         var sent20SecondsAgo = DateTime.UtcNow.AddSeconds(-20);
-        _cacheService.GetAsync<AccountSetupCooldownState>(Arg.Is<string>(k => k.Contains(_adminId.ToString())), Arg.Any<CancellationToken>())
+        _cacheService
+            .GetAsync<AccountSetupCooldownState>(
+                Arg.Is<string>(k => k.Contains(_adminId.ToString())),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new AccountSetupCooldownState(sent20SecondsAgo));
 
         var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
@@ -172,15 +185,20 @@ public sealed class AccountSetupResendTests
             TenantId = _tenantId,
             Email = "user@example.com",
             Username = "user",
-            IsAccountActivated = false
+            IsAccountActivated = false,
         };
 
         // No cooldown active
-        _cacheService.GetAsync<AccountSetupCooldownState>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _cacheService
+            .GetAsync<AccountSetupCooldownState>(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((AccountSetupCooldownState?)null);
 
         // 3 emails already sent in current window
-        _cacheService.GetAsync<AccountSetupRateLimitState>(Arg.Is<string>(k => k.Contains(_adminId.ToString())), Arg.Any<CancellationToken>())
+        _cacheService
+            .GetAsync<AccountSetupRateLimitState>(
+                Arg.Is<string>(k => k.Contains(_adminId.ToString())),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new AccountSetupRateLimitState(3, DateTime.UtcNow.AddMinutes(-30)));
 
         var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
@@ -197,7 +215,7 @@ public sealed class AccountSetupResendTests
         {
             Id = _tenantId,
             Code = "ACME",
-            Name = "Acme Corp"
+            Name = "Acme Corp",
         };
 
         var admin = new Admin
@@ -207,16 +225,19 @@ public sealed class AccountSetupResendTests
             Tenant = tenant,
             Email = "user@acme.com",
             Username = "acme_user",
-            IsAccountActivated = false
+            IsAccountActivated = false,
         };
 
-        _cacheService.GetAsync<AccountSetupCooldownState>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _cacheService
+            .GetAsync<AccountSetupCooldownState>(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((AccountSetupCooldownState?)null);
 
-        _cacheService.GetAsync<AccountSetupRateLimitState>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _cacheService
+            .GetAsync<AccountSetupRateLimitState>(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((AccountSetupRateLimitState?)null);
 
-        _urlResolver.GetTenantUrlAsync(_tenantId, "ACME", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _urlResolver
+            .GetTenantUrlAsync(_tenantId, "ACME", Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("https://acme.scripe.org/setup-account?token=test");
 
         var roleSender = Substitute.For<IEmailSender>();
@@ -232,11 +253,13 @@ public sealed class AccountSetupResendTests
         _adminRepository.Received(1).Update(admin);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 
-        await _cacheService.Received(1).SetAsync(
-            Arg.Is<string>(k => k.Contains(_adminId.ToString()) && k.Contains("cooldown")),
-            Arg.Any<AccountSetupCooldownState>(),
-            TimeSpan.FromSeconds(60),
-            Arg.Any<CancellationToken>()
-        );
+        await _cacheService
+            .Received(1)
+            .SetAsync(
+                Arg.Is<string>(k => k.Contains(_adminId.ToString()) && k.Contains("cooldown")),
+                Arg.Any<AccountSetupCooldownState>(),
+                TimeSpan.FromSeconds(60),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

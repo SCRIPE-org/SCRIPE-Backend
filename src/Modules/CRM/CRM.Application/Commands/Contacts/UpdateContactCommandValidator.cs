@@ -9,9 +9,7 @@ public sealed class UpdateContactCommandValidator : AbstractValidator<UpdateCont
 {
     public UpdateContactCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty()
-            .WithMessage("A valid contact ID is required.");
+        RuleFor(x => x.Id).NotEmpty().WithMessage("A valid contact ID is required.");
 
         RuleFor(x => x.JobTitleSnapshot)
             .MaximumLength(100)

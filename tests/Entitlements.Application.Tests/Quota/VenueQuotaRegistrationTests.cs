@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Entitlements.Infrastructure.Services;
-using AwesomeAssertions;
 
 namespace Entitlements.Application.Tests.Quota;
 
@@ -19,9 +19,11 @@ public sealed class VenueQuotaRegistrationTests
     [Fact]
     public void VenueReservationQuota_IsRegisteredInTheFeatureMap()
     {
-        QuotaCounterProvisioner.QuotaFeatureMap
-            .Should().ContainKey("Venue.MaxReservationsPerMonth")
-            .WhoseValue.Should().Be(QuotaResourceTypes.Reservation);
+        QuotaCounterProvisioner
+            .QuotaFeatureMap.Should()
+            .ContainKey("Venue.MaxReservationsPerMonth")
+            .WhoseValue.Should()
+            .Be(QuotaResourceTypes.Reservation);
     }
 
     [Fact]
@@ -65,13 +67,26 @@ public sealed class VenueQuotaRegistrationTests
         // handler deliberately does not deduplicate, so this is what makes that safe.
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
-        await harness.SeedCounterAsync(tenantId, QuotaResourceTypes.Reservation, used: 42, reserved: 3, max: 500);
+        await harness.SeedCounterAsync(
+            tenantId,
+            QuotaResourceTypes.Reservation,
+            used: 42,
+            reserved: 3,
+            max: 500
+        );
 
         for (var i = 0; i < 3; i++)
         {
             await using var ctx = harness.CreateContext(tenantId);
-            await harness.CreateRepository(ctx).UpsertLimitsAsync(
-                tenantId, QuotaResourceTypes.Reservation, max: 500, poolRootTenantId: null, poolMax: -1);
+            await harness
+                .CreateRepository(ctx)
+                .UpsertLimitsAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    max: 500,
+                    poolRootTenantId: null,
+                    poolMax: -1
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, QuotaResourceTypes.Reservation);
@@ -87,7 +102,13 @@ public sealed class VenueQuotaRegistrationTests
         // silently re-enable booking — TryReserveSlotAsync treats "no counter" as "no quota".
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
-        await harness.SeedCounterAsync(tenantId, QuotaResourceTypes.Reservation, used: 17, reserved: 2, max: 500);
+        await harness.SeedCounterAsync(
+            tenantId,
+            QuotaResourceTypes.Reservation,
+            used: 17,
+            reserved: 2,
+            max: 500
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
@@ -128,15 +149,21 @@ public sealed class VenueQuotaRegistrationTests
         var revoked = Guid.NewGuid();
         var untouched = Guid.NewGuid();
         await harness.SeedCounterAsync(revoked, QuotaResourceTypes.Reservation, used: 5, max: 500);
-        await harness.SeedCounterAsync(untouched, QuotaResourceTypes.Reservation, used: 9, max: 500);
+        await harness.SeedCounterAsync(
+            untouched,
+            QuotaResourceTypes.Reservation,
+            used: 9,
+            max: 500
+        );
 
         await using (var ctx = harness.CreateContext(revoked))
         {
             await harness.CreateRepository(ctx).SetMaxForTenantAsync(revoked, 0);
         }
 
-        (await harness.ReadAsync(untouched, QuotaResourceTypes.Reservation))!.Max
-            .Should().Be(500, "revocation is scoped to one tenant");
+        (await harness.ReadAsync(untouched, QuotaResourceTypes.Reservation))!
+            .Max.Should()
+            .Be(500, "revocation is scoped to one tenant");
     }
 
     [Fact]
@@ -146,7 +173,13 @@ public sealed class VenueQuotaRegistrationTests
         // unsatisfiable, so the guarded UPDATE from VEN-01A affects no rows.
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
-        await harness.SeedCounterAsync(tenantId, QuotaResourceTypes.Reservation, used: 17, reserved: 0, max: 500);
+        await harness.SeedCounterAsync(
+            tenantId,
+            QuotaResourceTypes.Reservation,
+            used: 17,
+            reserved: 0,
+            max: 500
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
@@ -155,7 +188,8 @@ public sealed class VenueQuotaRegistrationTests
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            var granted = await harness.CreateRepository(ctx)
+            var granted = await harness
+                .CreateRepository(ctx)
                 .TryReserveSlotAsync(tenantId, QuotaResourceTypes.Reservation);
 
             granted.Should().BeFalse("a revoked subscription may not create new bookings");

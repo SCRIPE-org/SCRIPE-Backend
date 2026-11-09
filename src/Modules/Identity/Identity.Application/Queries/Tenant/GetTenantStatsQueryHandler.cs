@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -63,10 +63,12 @@ public sealed class GetTenantStatsQueryHandler
         // Match the detailed or own-dashboard permission that authorizes the API route.
         // A general tenants.view scope can be narrower than tenants.view_details and
         // must not veto a valid administrative detail request (or grant one by itself).
-        var hasDetailsAccess = _currentUser.HasPermission("tenants.view_details")
+        var hasDetailsAccess =
+            _currentUser.HasPermission("tenants.view_details")
             && _currentUser.CanAccessTenant(tenantId)
             && await IsWithinPermissionScopeAsync("tenants.view_details", tenantId, ct);
-        var hasOwnDashboardAccess = !hasDetailsAccess
+        var hasOwnDashboardAccess =
+            !hasDetailsAccess
             && _currentUser.TenantId == tenantId
             && _currentUser.HasPermission("dashboard.view")
             && await IsWithinPermissionScopeAsync("dashboard.view", tenantId, ct);
@@ -114,7 +116,10 @@ public sealed class GetTenantStatsQueryHandler
         CancellationToken ct
     )
     {
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(permissionCode, ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            permissionCode,
+            ct
+        );
         return accessibleTenantIds is null || accessibleTenantIds.Contains(tenantId);
     }
 }

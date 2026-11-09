@@ -9,6 +9,7 @@ public enum WorkspaceType
 {
     /// <summary>Admin workspaces: Identity, Tenants, Settings, Analytics, Compliance.</summary>
     Admin = 0,
+
     /// <summary>Module workspaces: CRM, HRMS, Finance, ERP — rendered as colored pills in the primary rail.</summary>
     Module = 1,
 }
@@ -22,8 +23,10 @@ public enum WorkspaceContextScope
 {
     /// <summary>Visible in both platform and tenant contexts.</summary>
     Both = 0,
+
     /// <summary>Visible only at platform level (no tenant drilled into).</summary>
     PlatformOnly = 1,
+
     /// <summary>Visible only when drilled into a tenant or as a native tenant admin.</summary>
     TenantOnly = 2,
 }
@@ -154,4 +157,3 @@ public class Workspace : AuditableEntity<Guid>
     // Navigation
     public virtual ICollection<MenuItem> MenuItems { get; set; } = [];
 }
-

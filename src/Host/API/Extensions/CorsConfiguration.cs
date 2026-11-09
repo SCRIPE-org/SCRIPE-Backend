@@ -1,5 +1,3 @@
-
-
 namespace API.Extensions;
 
 /// <summary>
@@ -53,7 +51,8 @@ public static class CorsConfiguration
                         .WithOrigins(
                             corsSettings.AllowedOrigins?.Length > 0
                                 ? corsSettings.AllowedOrigins
-                                : [
+                                :
+                                [
                                     "http://localhost:3000",
                                     "https://localhost:3000",
                                     "http://localhost:3001",
@@ -82,7 +81,11 @@ public static class CorsConfiguration
                             // https://admin.scripe.org.evil.com and https://evil-admin.scripe.org.
                             // See API.Security.CorsOriginValidator (unit-tested).
                             .SetIsOriginAllowed(origin =>
-                                API.Security.CorsOriginValidator.IsAllowed(origin, corsSettings.AllowedOrigins))
+                                API.Security.CorsOriginValidator.IsAllowed(
+                                    origin,
+                                    corsSettings.AllowedOrigins
+                                )
+                            )
                             .AllowAnyMethod()
                             .AllowAnyHeader()
                             // P1.10: Cache preflight for 1 hour

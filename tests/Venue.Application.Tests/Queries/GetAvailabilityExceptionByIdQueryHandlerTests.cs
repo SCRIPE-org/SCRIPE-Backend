@@ -1,11 +1,11 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mapper;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using Venue.Application.Queries;
 using Venue.Application.DTOs;
+using Venue.Application.Queries;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
@@ -15,19 +15,30 @@ using Entity = Venue.Domain.Entities.AvailabilityException;
 
 public sealed class GetAvailabilityExceptionByIdQueryHandlerTests
 {
-    private readonly IAvailabilityExceptionRepository _repository = Substitute.For<IAvailabilityExceptionRepository>();
+    private readonly IAvailabilityExceptionRepository _repository =
+        Substitute.For<IAvailabilityExceptionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
+    private readonly ISchedulableResourceRepository _resources =
+        Substitute.For<ISchedulableResourceRepository>();
     private readonly GetAvailabilityExceptionByIdQueryHandler _handler;
 
     public GetAvailabilityExceptionByIdQueryHandlerTests()
     {
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
-        _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new SchedulableResource());
-        _handler = new GetAvailabilityExceptionByIdQueryHandler(_repository, _idEncryption, _mapper, _l, _resources, VenueOperationalScopeGuardTestDouble.Allow());
+        _resources
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SchedulableResource());
+        _handler = new GetAvailabilityExceptionByIdQueryHandler(
+            _repository,
+            _idEncryption,
+            _mapper,
+            _l,
+            _resources,
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     [Fact]
@@ -36,14 +47,31 @@ public sealed class GetAvailabilityExceptionByIdQueryHandlerTests
         // Arrange
         var query = new GetAvailabilityExceptionByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, ResourceId = Guid.NewGuid(), TimeZoneId = "UTC", Reason = "Maintenance" };
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            ResourceId = Guid.NewGuid(),
+            TimeZoneId = "UTC",
+            Reason = "Maintenance",
+        };
         var expectedResponse = new AvailabilityExceptionResponse(
-            query.Id, "encrypted-resource-id", DateTime.UtcNow, DateTime.UtcNow.AddHours(1), "UTC",
-            AvailabilityExceptionMode.Closed, "Maintenance", 0, AvailabilityExceptionSource.Manual,
-            DateTime.UtcNow, null);
+            query.Id,
+            "encrypted-resource-id",
+            DateTime.UtcNow,
+            DateTime.UtcNow.AddHours(1),
+            "UTC",
+            AvailabilityExceptionMode.Closed,
+            "Maintenance",
+            0,
+            AvailabilityExceptionSource.Manual,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<AvailabilityExceptionResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
@@ -67,7 +95,9 @@ public sealed class GetAvailabilityExceptionByIdQueryHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -78,7 +108,9 @@ public sealed class GetAvailabilityExceptionByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -101,12 +133,18 @@ public sealed class GetAvailabilityExceptionByIdQueryHandlerTests
         var nonexistentQuery = new GetAvailabilityExceptionByIdQuery("encrypted-nonexistent-id");
         var nonexistentGuid = Guid.NewGuid();
         _idEncryption.TryDecrypt(nonexistentQuery.Id).Returns(nonexistentGuid);
-        _repository.GetByIdAsync(nonexistentGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(nonexistentGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
 
-        var foreignTenantQuery = new GetAvailabilityExceptionByIdQuery("encrypted-foreign-tenant-id");
+        var foreignTenantQuery = new GetAvailabilityExceptionByIdQuery(
+            "encrypted-foreign-tenant-id"
+        );
         var foreignTenantGuid = Guid.NewGuid();
         _idEncryption.TryDecrypt(foreignTenantQuery.Id).Returns(foreignTenantGuid);
-        _repository.GetByIdAsync(foreignTenantGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(foreignTenantGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
 
         var nonexistentResult = await _handler.Handle(nonexistentQuery, CancellationToken.None);
         var foreignTenantResult = await _handler.Handle(foreignTenantQuery, CancellationToken.None);

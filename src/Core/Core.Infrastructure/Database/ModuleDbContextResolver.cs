@@ -16,7 +16,8 @@ public sealed class ModuleDbContextResolver : IModuleDbContextResolver
     public ModuleDbContextResolver(
         IServiceProvider serviceProvider,
         ModuleReceiptContextRegistry registry,
-        ILogger<ModuleDbContextResolver>? logger = null)
+        ILogger<ModuleDbContextResolver>? logger = null
+    )
     {
         _serviceProvider = serviceProvider;
         _registry = registry;
@@ -28,14 +29,19 @@ public sealed class ModuleDbContextResolver : IModuleDbContextResolver
     /// </summary>
     public DbContext? ResolveContext(string moduleName)
     {
-        if (string.IsNullOrWhiteSpace(moduleName)) return null;
+        if (string.IsNullOrWhiteSpace(moduleName))
+            return null;
 
         if (_registry.TryGetContextType(moduleName, out var contextType))
         {
             var ctx = _serviceProvider.GetService(contextType) as DbContext;
             if (ctx is null)
             {
-                _logger?.LogDebug("Module receipt context type {ContextType} for module {Module} was not found in scoped services.", contextType.Name, moduleName);
+                _logger?.LogDebug(
+                    "Module receipt context type {ContextType} for module {Module} was not found in scoped services.",
+                    contextType.Name,
+                    moduleName
+                );
             }
             return ctx;
         }
@@ -58,7 +64,8 @@ public sealed class ModuleDbContextResolver : IModuleDbContextResolver
         if (!string.IsNullOrEmpty(inferredModule))
         {
             var ctx = ResolveContext(inferredModule);
-            if (ctx is not null) return ctx;
+            if (ctx is not null)
+                return ctx;
         }
 
         // 2. Fallback: check namespace segments
@@ -69,7 +76,8 @@ public sealed class ModuleDbContextResolver : IModuleDbContextResolver
             if (_registry.TryGetContextType(part, out _))
             {
                 var ctx = ResolveContext(part);
-                if (ctx is not null) return ctx;
+                if (ctx is not null)
+                    return ctx;
             }
         }
 
@@ -85,6 +93,5 @@ public sealed class ModuleDbContextResolver : IModuleDbContextResolver
     /// <summary>
     /// Read-only snapshot of registered module names and their DbContext CLR types.
     /// </summary>
-    public IReadOnlyDictionary<string, Type> RegisteredContexts =>
-        _registry.RegisteredContexts;
+    public IReadOnlyDictionary<string, Type> RegisteredContexts => _registry.RegisteredContexts;
 }

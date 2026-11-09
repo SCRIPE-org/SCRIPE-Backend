@@ -8,7 +8,8 @@ namespace Venue.Application.Validation;
 internal sealed record ValidatedAvailabilityCalendar(
     DateTime EffectiveFromUtc,
     DateTime? EffectiveToUtc,
-    IReadOnlyList<AvailabilityWindowInput> NormalizedWindows);
+    IReadOnlyList<AvailabilityWindowInput> NormalizedWindows
+);
 
 internal static class AvailabilityCalendarValidation
 {
@@ -18,19 +19,25 @@ internal static class AvailabilityCalendarValidation
         DateTime? effectiveTo,
         IReadOnlyList<AvailabilityWindowInput> windows,
         int? maximumCapacity,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         var tzResult = TimeZoneContext.Create(timeZoneId);
-        if (!tzResult.IsSuccess) return tzResult.Error;
+        if (!tzResult.IsSuccess)
+            return tzResult.Error;
 
         var fromResult = tzResult.Value.ToUtcStartOfLocalDate(DateOnly.FromDateTime(effectiveFrom));
-        if (!fromResult.IsSuccess) return fromResult.Error;
+        if (!fromResult.IsSuccess)
+            return fromResult.Error;
 
         DateTime? toUtc = null;
         if (effectiveTo.HasValue)
         {
-            var toResult = tzResult.Value.ToUtcStartOfLocalDate(DateOnly.FromDateTime(effectiveTo.Value));
-            if (!toResult.IsSuccess) return toResult.Error;
+            var toResult = tzResult.Value.ToUtcStartOfLocalDate(
+                DateOnly.FromDateTime(effectiveTo.Value)
+            );
+            if (!toResult.IsSuccess)
+                return toResult.Error;
             toUtc = toResult.Value;
             if (toUtc.Value <= fromResult.Value)
             {
@@ -58,11 +65,21 @@ internal static class AvailabilityCalendarValidation
                 return Error.Validation(ErrorCodes.Range, l["availability.windowInvalid"]);
             }
 
-            if (window.CapacityOverride.HasValue &&
-                (window.CapacityOverride.Value < 1 ||
-                 (maximumCapacity.HasValue && window.CapacityOverride.Value > maximumCapacity.Value)))
+            if (
+                window.CapacityOverride.HasValue
+                && (
+                    window.CapacityOverride.Value < 1
+                    || (
+                        maximumCapacity.HasValue
+                        && window.CapacityOverride.Value > maximumCapacity.Value
+                    )
+                )
+            )
             {
-                return Error.Validation(ErrorCodes.Range, l["availability.capacityOverrideInvalid"]);
+                return Error.Validation(
+                    ErrorCodes.Range,
+                    l["availability.capacityOverrideInvalid"]
+                );
             }
 
             normalizedWindows.Add(window with { EndLocal = endLocal });
@@ -74,13 +91,19 @@ internal static class AvailabilityCalendarValidation
             {
                 var a = normalizedWindows[i];
                 var b = normalizedWindows[j];
-                if (a.DayOfWeek == b.DayOfWeek && a.StartLocal < b.EndLocal && b.StartLocal < a.EndLocal)
+                if (
+                    a.DayOfWeek == b.DayOfWeek
+                    && a.StartLocal < b.EndLocal
+                    && b.StartLocal < a.EndLocal
+                )
                 {
                     return Error.Validation(ErrorCodes.Range, l["availability.windowOverlap"]);
                 }
             }
         }
 
-        return Result.Success(new ValidatedAvailabilityCalendar(fromResult.Value, toUtc, normalizedWindows));
+        return Result.Success(
+            new ValidatedAvailabilityCalendar(fromResult.Value, toUtc, normalizedWindows)
+        );
     }
 }

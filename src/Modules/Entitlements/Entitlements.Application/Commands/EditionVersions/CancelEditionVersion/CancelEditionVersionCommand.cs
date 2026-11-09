@@ -1,10 +1,10 @@
-﻿using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
 
@@ -14,7 +14,8 @@ namespace Entitlements.Application.Commands.EditionVersions.CancelEditionVersion
 /// </summary>
 public sealed record CancelEditionVersionCommand(string EditionId, string VersionId)
     : ICommand,
-        IInvalidatesCache, IIdempotentCommand
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];

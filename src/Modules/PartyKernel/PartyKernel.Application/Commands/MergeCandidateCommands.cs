@@ -9,11 +9,11 @@ namespace PartyKernel.Application.Commands;
 /// Create a new mergeCandidate
 /// </summary>
 public sealed record CreateMergeCandidateCommand(
-Guid PrimaryPartyId,
-Guid DuplicatePartyId,
-MergeCandidateStatus Status,
-decimal MatchScore,
-string? Reason
+    Guid PrimaryPartyId,
+    Guid DuplicatePartyId,
+    MergeCandidateStatus Status,
+    decimal MatchScore,
+    string? Reason
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -35,6 +35,7 @@ public sealed record UpdateMergeCandidateCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -53,7 +54,11 @@ public sealed record UpdateMergeCandidateCommand(
 /// <summary>
 /// Delete a mergeCandidate (soft delete)
 /// </summary>
-public sealed record DeleteMergeCandidateCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteMergeCandidateCommand(Guid Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";

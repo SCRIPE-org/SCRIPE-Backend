@@ -86,10 +86,29 @@ public class TenantDomain : AuditableEntity<Guid>
     /// <summary>Reserved subdomains that cannot be used as custom domains.</summary>
     public static readonly HashSet<string> ReservedPrefixes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "www", "mail", "ftp", "api", "admin", "localhost", "app",
-        "dashboard", "portal", "auth", "login", "signup", "register",
-        "static", "cdn", "assets", "docs", "help", "support",
-        "billing", "status", "ns1", "ns2"
+        "www",
+        "mail",
+        "ftp",
+        "api",
+        "admin",
+        "localhost",
+        "app",
+        "dashboard",
+        "portal",
+        "auth",
+        "login",
+        "signup",
+        "register",
+        "static",
+        "cdn",
+        "assets",
+        "docs",
+        "help",
+        "support",
+        "billing",
+        "status",
+        "ns1",
+        "ns2",
     };
 
     /// <summary>Validates RFC 1123 hostname format.</summary>

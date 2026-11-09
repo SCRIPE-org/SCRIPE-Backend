@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for UpdatePartyRelationshipCommand
 /// </summary>
-public sealed class UpdatePartyRelationshipCommandHandler : IRequestHandler<UpdatePartyRelationshipCommand, Result>
+public sealed class UpdatePartyRelationshipCommandHandler
+    : IRequestHandler<UpdatePartyRelationshipCommand, Result>
 {
     private readonly IPartyRelationshipRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -24,7 +25,8 @@ public sealed class UpdatePartyRelationshipCommandHandler : IRequestHandler<Upda
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;
@@ -43,14 +45,18 @@ public sealed class UpdatePartyRelationshipCommandHandler : IRequestHandler<Upda
 
         if (!Enum.IsDefined(request.RelationshipType))
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Unsupported Party relationship type.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Unsupported Party relationship type."
+            );
         }
 
         if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyRelationship") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyRelationship") }]
+            );
         }
         var id = request.Id;
 
@@ -65,7 +71,8 @@ public sealed class UpdatePartyRelationshipCommandHandler : IRequestHandler<Upda
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A party cannot have a relationship with itself.");
+                "A party cannot have a relationship with itself."
+            );
         }
 
         var sourceParty = await _partyRepository.GetByIdAsync(request.SourcePartyId, ct);
@@ -80,12 +87,18 @@ public sealed class UpdatePartyRelationshipCommandHandler : IRequestHandler<Upda
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
 
-        if (request.RelationshipType == Domain.Enums.PartyRelationshipType.Guardian &&
-            (sourceParty.Type == Domain.Enums.PartyType.Organization || targetParty.Type == Domain.Enums.PartyType.Organization))
+        if (
+            request.RelationshipType == Domain.Enums.PartyRelationshipType.Guardian
+            && (
+                sourceParty.Type == Domain.Enums.PartyType.Organization
+                || targetParty.Type == Domain.Enums.PartyType.Organization
+            )
+        )
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A Guardian relationship requires both parties to be of type Person.");
+                "A Guardian relationship requires both parties to be of type Person."
+            );
         }
 
         entity.SourcePartyId = request.SourcePartyId;

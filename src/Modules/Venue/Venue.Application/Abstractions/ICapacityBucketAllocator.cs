@@ -13,7 +13,8 @@ namespace Venue.Application.Abstractions;
 /// </summary>
 public sealed record CapacityAllocationOutcome(
     ConflictEvaluation Evaluation,
-    IReadOnlyList<ResourceBucketKey> TouchedBuckets);
+    IReadOnlyList<ResourceBucketKey> TouchedBuckets
+);
 
 /// <summary>
 /// Owns the D-24 compare-and-swap retry loop around the pure
@@ -34,5 +35,6 @@ public interface ICapacityBucketAllocator
         IReadOnlyList<CapacityPolicy> policies,
         AvailabilityProjection availability,
         AllocationRequest request,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

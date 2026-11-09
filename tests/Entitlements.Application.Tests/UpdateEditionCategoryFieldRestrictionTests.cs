@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 
@@ -29,14 +29,20 @@ namespace Entitlements.Application.Tests;
 /// </summary>
 public sealed class UpdateEditionCategoryFieldRestrictionTests
 {
-    private readonly IEditionCategoryRepository _repository = Substitute.For<IEditionCategoryRepository>();
+    private readonly IEditionCategoryRepository _repository =
+        Substitute.For<IEditionCategoryRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IRestrictedFieldsResolver _resolver = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _resolver =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateEditionCategoryCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateEditionCategoryCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateEditionCategoryCommand,
+        Result
+    > _behavior;
 
     private static readonly Guid CategoryId = Guid.NewGuid();
     private const string EncodedCategoryId = "category-id";
@@ -50,7 +56,9 @@ public sealed class UpdateEditionCategoryFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
         _localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
-        _localizer.AlreadyExists(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} already exists");
+        _localizer
+            .AlreadyExists(Arg.Any<string>())
+            .Returns(ci => $"{ci.Arg<string>()} already exists");
 
         _idEncryption.TryDecrypt(EncodedCategoryId).Returns(CategoryId);
 
@@ -148,7 +156,11 @@ public sealed class UpdateEditionCategoryFieldRestrictionTests
         // Restricted on "features", not "editioncategories" -- must not affect this write.
         _resolver
             .GetRestrictedFieldsAsync("features", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "DisplayNameEn" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "DisplayNameEn" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         SetRestrictedFields(); // nothing restricted for "editioncategories"
 
         var command = BuildCommand("ERP Systems");

@@ -18,13 +18,21 @@ public interface ITenantGuardianService
     /// Validates whether an admin can be transferred to another tenant.
     /// Blocks: protected admins, last super admin in source tenant.
     /// </summary>
-    Task<Result> ValidateAdminTransfer(Guid adminId, Guid targetTenantId, CancellationToken ct = default);
+    Task<Result> ValidateAdminTransfer(
+        Guid adminId,
+        Guid targetTenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Validates whether an admin can have a role removed.
     /// Blocks if removing super admin role would leave tenant with no super admin.
     /// </summary>
-    Task<Result> ValidateAdminRoleRemoval(Guid adminId, Guid roleId, CancellationToken ct = default);
+    Task<Result> ValidateAdminRoleRemoval(
+        Guid adminId,
+        Guid roleId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Validates whether an admin can be deactivated.

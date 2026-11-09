@@ -41,7 +41,12 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(u => u.PhoneNumber);
         builder.HasIndex(u => u.IsDeleted);
         builder.HasIndex(u => u.TenantId);
-        builder.HasIndex(u => new { u.TenantId, u.IsActive, u.IsDeleted });
+        builder.HasIndex(u => new
+        {
+            u.TenantId,
+            u.IsActive,
+            u.IsDeleted,
+        });
 
         builder.Ignore(u => u.DomainEvents);
     }

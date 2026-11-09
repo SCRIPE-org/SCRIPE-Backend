@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Overrides.GetTenantOverrides;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 
 namespace Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 

@@ -17,7 +17,7 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, SchedulableResourceResponse>(),
-        ObjectMappingPair.Create<Entity, SchedulableResourceListResponse>()
+        ObjectMappingPair.Create<Entity, SchedulableResourceListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -30,7 +30,9 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -49,7 +51,8 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 entity.IsComposite,
                 entity.PublicationStatus,
                 entity.CreatedAt,
-                entity.ImageUrl);
+                entity.ImageUrl
+            );
         }
 
         if (destinationType == typeof(SchedulableResourceResponse))
@@ -57,7 +60,10 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
             var capacity = entity.Capacity is null
                 ? null
                 : new CapacityPolicyResponse(
-                    entity.Capacity.AllocationMode, entity.Capacity.MaxConcurrentUsage, entity.Capacity.OverbookingAllowed);
+                    entity.Capacity.AllocationMode,
+                    entity.Capacity.MaxConcurrentUsage,
+                    entity.Capacity.OverbookingAllowed
+                );
 
             var slotPolicy = entity.SlotPolicy is null
                 ? null
@@ -65,14 +71,17 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                     entity.SlotPolicy.SlotDurationMinutes,
                     entity.SlotPolicy.StartIncrementMinutes,
                     entity.SlotPolicy.TimeZoneId,
-                    entity.SlotPolicy.AllowMultiSlot);
+                    entity.SlotPolicy.AllowMultiSlot
+                );
 
             return new SchedulableResourceResponse(
                 _ids.Encrypt(entity.Id),
                 _ids.Encrypt(entity.FacilityResourceProfileId),
                 entity.Name,
                 entity.Description,
-                entity.ParentSchedulableResourceId.HasValue ? _ids.Encrypt(entity.ParentSchedulableResourceId.Value) : null,
+                entity.ParentSchedulableResourceId.HasValue
+                    ? _ids.Encrypt(entity.ParentSchedulableResourceId.Value)
+                    : null,
                 entity.IsComposite,
                 entity.NamedUnitLabel,
                 entity.UnitCount,
@@ -86,10 +95,12 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
                 slotPolicy,
                 entity.RowVersion,
                 entity.ImageUrl,
-                entity.PhotoMetadata);
+                entity.PhotoMetadata
+            );
         }
 
         throw new InvalidOperationException(
-            $"No SchedulableResource mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No SchedulableResource mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

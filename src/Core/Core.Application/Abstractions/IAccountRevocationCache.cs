@@ -31,5 +31,9 @@ public interface IAccountRevocationCache
     /// rejected. False (including "never marked" and "cache entry expired") means proceed as
     /// normal; this is a fast-reject optimization, not the source of truth for account state.
     /// </summary>
-    Task<bool> IsTokenRevokedAsync(Guid accountId, DateTime tokenIssuedAtUtc, CancellationToken ct = default);
+    Task<bool> IsTokenRevokedAsync(
+        Guid accountId,
+        DateTime tokenIssuedAtUtc,
+        CancellationToken ct = default
+    );
 }

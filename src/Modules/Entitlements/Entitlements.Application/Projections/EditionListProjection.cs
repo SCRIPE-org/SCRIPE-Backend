@@ -1,4 +1,3 @@
-
 using System.Linq.Expressions;
 using AstraFlow.Mapper;
 using Core.Domain.Enums;
@@ -31,13 +30,16 @@ public sealed class EditionListProjection : IProjection<Edition, EditionListResp
             e.IsSystem,
             e.IsRetired,
             // Navigation property — EF Core 10 translates single-level nav.Name correctly
-            e.FallbackEdition != null ? e.FallbackEdition.Name : null,
+            e.FallbackEdition != null
+                ? e.FallbackEdition.Name
+                : null,
             // Collection count — EF Core translates .Count to SQL COUNT
             e.Features.Count,
             e.CreatedAt,
             // BaseMonthlyPriceUsd: USD monthly price (null = free or contact-sales edition)
-            e.Prices
-                .Where(p => p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly)
+            e.Prices.Where(p =>
+                    p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly
+                )
                 .Select(p => (decimal?)p.Amount)
                 .FirstOrDefault(),
             e.EditionCategoryId != null ? e.EditionCategoryId.ToString() : null,

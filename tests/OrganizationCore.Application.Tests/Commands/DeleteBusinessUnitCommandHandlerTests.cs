@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
-using OrganizationCore.Application.Abstractions;
 
 namespace OrganizationCore.Application.Tests.Commands;
 
@@ -14,9 +14,11 @@ using Entity = OrganizationCore.Domain.Entities.BusinessUnit;
 
 public sealed class DeleteBusinessUnitCommandHandlerTests
 {
-    private readonly IBusinessUnitRepository _repository = Substitute.For<IBusinessUnitRepository>();
+    private readonly IBusinessUnitRepository _repository =
+        Substitute.For<IBusinessUnitRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteBusinessUnitCommandHandler _handler;
@@ -24,7 +26,13 @@ public sealed class DeleteBusinessUnitCommandHandlerTests
 
     public DeleteBusinessUnitCommandHandlerTests()
     {
-        _handler = new DeleteBusinessUnitCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _handler = new DeleteBusinessUnitCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -37,7 +45,9 @@ public sealed class DeleteBusinessUnitCommandHandlerTests
 
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(false);
 
         // Act
@@ -76,7 +86,9 @@ public sealed class DeleteBusinessUnitCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act
@@ -101,7 +113,9 @@ public sealed class DeleteBusinessUnitCommandHandlerTests
 
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _repository.HasChildrenAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(true);
 
         // Act
@@ -128,7 +142,9 @@ public sealed class DeleteBusinessUnitCommandHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = entityTenantId };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

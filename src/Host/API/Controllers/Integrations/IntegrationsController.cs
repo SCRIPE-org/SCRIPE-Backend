@@ -57,7 +57,9 @@ public class IntegrationsController : ControllerBase
         }
 
         tenantId = Guid.Empty;
-        return this.ErrorResult(Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required."));
+        return this.ErrorResult(
+            Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.")
+        );
     }
 
     /// <summary>
@@ -220,9 +222,7 @@ public class IntegrationsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Created("", result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Created("", result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>

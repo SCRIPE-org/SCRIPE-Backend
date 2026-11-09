@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -13,6 +12,7 @@ using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.Queries.Role;
 using global::Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -348,9 +348,6 @@ public class RolesController : ControllerBase
         }
 
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return Created(
-            $"/api/roles/{encryptedId}",
-            new { id = encryptedId }
-        );
+        return Created($"/api/roles/{encryptedId}", new { id = encryptedId });
     }
 }

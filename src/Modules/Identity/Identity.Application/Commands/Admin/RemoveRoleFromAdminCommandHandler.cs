@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
@@ -87,11 +87,13 @@ public sealed class RemoveRoleFromAdminCommandHandler
             "admins.assign_roles",
             ct
         );
-        if (!AdminMutationScopeGuard.CanMutateRoleTenant(
-            _currentUser,
-            tenantId,
-            accessibleTenantIds
-        ))
+        if (
+            !AdminMutationScopeGuard.CanMutateRoleTenant(
+                _currentUser,
+                tenantId,
+                accessibleTenantIds
+            )
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }

@@ -10,7 +10,10 @@ namespace Entitlements.Application.Commands.Onboarding.Rules.DeleteRecommendatio
 /// Contains fields such as Id, WebhookEventType.
 /// </summary>
 public sealed record DeleteRecommendationRuleCommand(string Id)
-    : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
+    : ICommand,
+        IInvalidatesCache,
+        IWebhookEmitter,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["RecommendationRules:"];

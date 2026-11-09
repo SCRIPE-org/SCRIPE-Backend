@@ -1,7 +1,7 @@
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
 
 namespace Hrms.Application.Queries;
@@ -10,17 +10,19 @@ namespace Hrms.Application.Queries;
 /// Get qualifications with pagination
 /// </summary>
 public sealed record GetQualificationsQuery(
-int Page = 1,
-int PageSize = 20,
-string? Search = null,
-string? SortBy = null,
-string? SortDirection = null
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<QualificationListResponse>>>;
 
 /// <summary>
 /// Get qualification by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetQualificationByIdQuery(string Id) : IQuery<Result<QualificationResponse>>, ICacheable
+public sealed record GetQualificationByIdQuery(string Id)
+    : IQuery<Result<QualificationResponse>>,
+        ICacheable
 {
     public string CacheKey => $"Qualifications:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Signup;
 /// <summary>
 /// Validator for AbandonSignupSessionCommand.
 /// </summary>
-public sealed class AbandonSignupSessionCommandValidator : AbstractValidator<AbandonSignupSessionCommand>
+public sealed class AbandonSignupSessionCommandValidator
+    : AbstractValidator<AbandonSignupSessionCommand>
 {
     public AbandonSignupSessionCommandValidator()
     {

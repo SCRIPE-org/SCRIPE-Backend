@@ -24,20 +24,33 @@ public sealed class RefreshTokenIdempotencyTests
     {
         public readonly Dictionary<string, object> Store = new(StringComparer.Ordinal);
 
-        public Task<T?> GetAsync<T>(string key, CancellationToken ct = default) where T : class
+        public Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
+            where T : class
         {
             if (Store.TryGetValue(key, out var val) && val is T typed)
                 return Task.FromResult<T?>(typed);
             return Task.FromResult<T?>(default);
         }
 
-        public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default) where T : class
+        public Task SetAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
         {
             Store[key] = value;
             return Task.CompletedTask;
         }
 
-        public Task<bool> TryAddAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default) where T : class
+        public Task<bool> TryAddAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
         {
             if (Store.ContainsKey(key))
                 return Task.FromResult(false);
@@ -45,19 +58,41 @@ public sealed class RefreshTokenIdempotencyTests
             return Task.FromResult(true);
         }
 
-        public Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default) => Task.FromResult(value);
-        public Task<long?> GetLongAsync(string key, CancellationToken ct = default) => Task.FromResult<long?>(null);
+        public Task<long> SetMaxAsync(
+            string key,
+            long value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        ) => Task.FromResult(value);
+
+        public Task<long?> GetLongAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult<long?>(null);
+
         public Task RemoveAsync(string key, CancellationToken ct = default)
         {
             Store.Remove(key);
             return Task.CompletedTask;
         }
-        public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<T> GetOrCreateAsync<T>(string key, Func<Task<T>> factory, TimeSpan? expiration = null, CancellationToken ct = default) where T : class => factory();
-        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) => Task.FromResult(Store.ContainsKey(key));
+
+        public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        public Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class => factory();
+
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(Store.ContainsKey(key));
     }
 
-    private static IServiceProvider BuildServiceProvider(ICacheService cache, IIdempotencyContext ctx)
+    private static IServiceProvider BuildServiceProvider(
+        ICacheService cache,
+        IIdempotencyContext ctx
+    )
     {
         var services = new ServiceCollection();
         services.AddSingleton(cache);
@@ -80,18 +115,26 @@ public sealed class RefreshTokenIdempotencyTests
         var handlerExecutionCount = 0;
         var command = new RefreshTokenCommand("valid-refresh-token-123", "Chrome", "127.0.0.1")
         {
-            IdempotencyKey = null
+            IdempotencyKey = null,
         };
 
-        var response = await behavior.Handle(command, () =>
-        {
-            handlerExecutionCount++;
-            return Task.FromResult(Result<TokenResponse>.Success(new TokenResponse(
-                "fresh-access-token",
-                "new-rotated-refresh-token",
-                DateTime.UtcNow.AddHours(1)
-            )));
-        }, CancellationToken.None);
+        var response = await behavior.Handle(
+            command,
+            () =>
+            {
+                handlerExecutionCount++;
+                return Task.FromResult(
+                    Result<TokenResponse>.Success(
+                        new TokenResponse(
+                            "fresh-access-token",
+                            "new-rotated-refresh-token",
+                            DateTime.UtcNow.AddHours(1)
+                        )
+                    )
+                );
+            },
+            CancellationToken.None
+        );
 
         response.IsSuccess.Should().BeTrue();
         response.Value.AccessToken.Should().Be("fresh-access-token");
@@ -118,19 +161,27 @@ public sealed class RefreshTokenIdempotencyTests
         var handlerExecutionCount = 0;
         var command = new RefreshTokenCommand("valid-refresh-token-123", "Chrome", "127.0.0.1")
         {
-            IdempotencyKey = testKey
+            IdempotencyKey = testKey,
         };
 
         // First call: executes handler and issues tokens
-        var firstResponse = await behavior.Handle(command, () =>
-        {
-            handlerExecutionCount++;
-            return Task.FromResult(Result<TokenResponse>.Success(new TokenResponse(
-                "fresh-access-token",
-                "new-rotated-refresh-token",
-                DateTime.UtcNow.AddHours(1)
-            )));
-        }, CancellationToken.None);
+        var firstResponse = await behavior.Handle(
+            command,
+            () =>
+            {
+                handlerExecutionCount++;
+                return Task.FromResult(
+                    Result<TokenResponse>.Success(
+                        new TokenResponse(
+                            "fresh-access-token",
+                            "new-rotated-refresh-token",
+                            DateTime.UtcNow.AddHours(1)
+                        )
+                    )
+                );
+            },
+            CancellationToken.None
+        );
 
         firstResponse.IsSuccess.Should().BeTrue();
         handlerExecutionCount.Should().Be(1);
@@ -151,15 +202,23 @@ public sealed class RefreshTokenIdempotencyTests
             NullLogger<IdempotencyBehavior<RefreshTokenCommand, Result<TokenResponse>>>.Instance
         );
 
-        var secondResponse = await secondBehavior.Handle(command, () =>
-        {
-            handlerExecutionCount++;
-            return Task.FromResult(Result<TokenResponse>.Success(new TokenResponse(
-                "should-never-be-issued",
-                "should-never-be-issued",
-                DateTime.UtcNow.AddHours(1)
-            )));
-        }, CancellationToken.None);
+        var secondResponse = await secondBehavior.Handle(
+            command,
+            () =>
+            {
+                handlerExecutionCount++;
+                return Task.FromResult(
+                    Result<TokenResponse>.Success(
+                        new TokenResponse(
+                            "should-never-be-issued",
+                            "should-never-be-issued",
+                            DateTime.UtcNow.AddHours(1)
+                        )
+                    )
+                );
+            },
+            CancellationToken.None
+        );
 
         // Verification 1: Handler was NOT re-executed
         handlerExecutionCount.Should().Be(1);

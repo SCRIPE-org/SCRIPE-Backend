@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Events;
-using AwesomeAssertions;
 using Identity.Application.Events;
 using Identity.Domain.Events;
 using NSubstitute;
@@ -9,8 +9,10 @@ namespace Identity.Application.Tests;
 
 public sealed class DeviceRevokedEventHandlerTests
 {
-    private readonly IAccountRevocationCache _revocationCache = Substitute.For<IAccountRevocationCache>();
-    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions = Substitute.For<IAuditHubSubscriptionRegistry>();
+    private readonly IAccountRevocationCache _revocationCache =
+        Substitute.For<IAccountRevocationCache>();
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions =
+        Substitute.For<IAuditHubSubscriptionRegistry>();
     private readonly DeviceRevokedEventHandler _handler;
 
     public DeviceRevokedEventHandlerTests()
@@ -24,7 +26,10 @@ public sealed class DeviceRevokedEventHandlerTests
         var adminId = Guid.NewGuid();
         var @event = new DeviceRevokedEvent(Guid.NewGuid(), adminId, null);
 
-        await _handler.Handle(new DomainEventNotification<DeviceRevokedEvent>(@event), CancellationToken.None);
+        await _handler.Handle(
+            new DomainEventNotification<DeviceRevokedEvent>(@event),
+            CancellationToken.None
+        );
 
         _revocationCache.Received(1).MarkRevokedAsync(adminId);
         _auditHubSubscriptions.Received(1).RequestAdminRevocation(adminId);
@@ -35,11 +40,16 @@ public sealed class DeviceRevokedEventHandlerTests
     {
         var adminId = Guid.NewGuid();
         var @event = new DeviceRevokedEvent(Guid.NewGuid(), adminId, null);
-        _revocationCache.MarkRevokedAsync(adminId, Arg.Any<CancellationToken>())
+        _revocationCache
+            .MarkRevokedAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _handler.Handle(
-            new DomainEventNotification<DeviceRevokedEvent>(@event), CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _handler.Handle(
+                new DomainEventNotification<DeviceRevokedEvent>(@event),
+                CancellationToken.None
+            )
+        );
 
         _auditHubSubscriptions.Received(1).RequestAdminRevocation(adminId);
     }
@@ -50,7 +60,10 @@ public sealed class DeviceRevokedEventHandlerTests
         var userId = Guid.NewGuid();
         var @event = new DeviceRevokedEvent(Guid.NewGuid(), null, userId);
 
-        await _handler.Handle(new DomainEventNotification<DeviceRevokedEvent>(@event), CancellationToken.None);
+        await _handler.Handle(
+            new DomainEventNotification<DeviceRevokedEvent>(@event),
+            CancellationToken.None
+        );
 
         _revocationCache.Received(1).MarkRevokedAsync(userId);
         _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
@@ -61,8 +74,11 @@ public sealed class DeviceRevokedEventHandlerTests
     {
         var @event = new DeviceRevokedEvent(Guid.NewGuid(), null, null);
 
-        var act = async () => await _handler.Handle(
-            new DomainEventNotification<DeviceRevokedEvent>(@event), CancellationToken.None);
+        var act = async () =>
+            await _handler.Handle(
+                new DomainEventNotification<DeviceRevokedEvent>(@event),
+                CancellationToken.None
+            );
 
         await act.Should().NotThrowAsync();
         _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);

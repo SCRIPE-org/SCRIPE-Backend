@@ -1,6 +1,6 @@
-using AstraFlow.Mediator;
 using System.Security.Cryptography;
 using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -50,7 +50,8 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         ICurrentUser currentUser,
         ILogger logger,
         ISchedulableResourceRepository resourceRepository,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _reservationRepository = reservationRepository;
         _idempotencyRepository = idempotencyRepository;
@@ -76,14 +77,16 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         string NotEligibleResourceKey,
         string ConcurrentUpdateResourceKey,
         CapacityLedgerEntryReason? CapacityReleaseReason = null,
-        bool RequiresReason = false);
+        bool RequiresReason = false
+    );
 
     protected async Task<Result<ReservationLifecycleActionResult>> ExecuteAsync(
         string encryptedReservationId,
         string idempotencyKey,
         string? reason,
         TransitionDefinition transition,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -98,18 +101,25 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         {
             var deniedCorrelationId = Guid.NewGuid();
             _logger.LogWarning(
-                "Reservation {ActionName} denied: actor {ActorId} tenant {TenantId} lacks permission " +
-                "{Permission} (correlation {CorrelationId}).",
+                "Reservation {ActionName} denied: actor {ActorId} tenant {TenantId} lacks permission "
+                    + "{Permission} (correlation {CorrelationId}).",
                 transition.ActionName,
                 _currentUser.Id,
                 tenantId.Value,
                 transition.Permission,
-                deniedCorrelationId);
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["booking.liveOperationPermissionDenied"]);
+                deniedCorrelationId
+            );
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["booking.liveOperationPermissionDenied"]
+            );
         }
 
         var idempotencyKeyResult = IdempotencyKey.Create(
-            tenantId.Value, transition.OperationName, idempotencyKey);
+            tenantId.Value,
+            transition.OperationName,
+            idempotencyKey
+        );
         if (!idempotencyKeyResult.IsSuccess)
         {
             return Result.Failure<ReservationLifecycleActionResult>(idempotencyKeyResult.Error);
@@ -120,7 +130,8 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("reservation") }]
+            );
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
@@ -130,20 +141,29 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         }
 
         var resource = await _resourceRepository.GetByIdAsync(reservation.ResourceId, ct);
-        if (resource is null || resource.IsDeleted
-            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+        if (
+            resource is null
+            || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
         }
 
         var normalizedReason = reason?.Trim();
         var requestFingerprint = CreateRequestFingerprint(
-            transition.OperationName, reservationId.Value, normalizedReason);
+            transition.OperationName,
+            reservationId.Value,
+            normalizedReason
+        );
 
         // A durable receipt cannot preserve authority after the reservation leaves the actor's
         // current operational scope. Validate live target access before reading the cached result.
         var existingRecord = await _idempotencyRepository.GetAsync(
-            transition.OperationName, idempotencyKey, ct);
+            transition.OperationName,
+            idempotencyKey,
+            ct
+        );
         if (existingRecord is not null)
         {
             return ReplayLifecycleAction(existingRecord, reservationId.Value, requestFingerprint);
@@ -164,19 +184,23 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         // The exact source state identifies this transition code. The matrix remains the lifecycle
         // authority; the explicit source check prevents (for example) T09 from consuming T16's
         // separately-authorized NoShow -> CheckedIn edge merely because that edge is legal.
-        if (reservation.Status != transition.FromStatus ||
-            !reservation.CanTransitionTo(transition.ToStatus))
+        if (
+            reservation.Status != transition.FromStatus
+            || !reservation.CanTransitionTo(transition.ToStatus)
+        )
         {
             _logger.LogInformation(
-                "Reservation {ActionName} rejected in current state {CurrentStatus}: reservation " +
-                "{ReservationId} tenant {TenantId}.",
+                "Reservation {ActionName} rejected in current state {CurrentStatus}: reservation "
+                    + "{ReservationId} tenant {TenantId}.",
                 transition.ActionName,
                 reservation.Status,
                 reservation.Id,
-                tenantId.Value);
+                tenantId.Value
+            );
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
-                _l[transition.NotEligibleResourceKey]);
+                _l[transition.NotEligibleResourceKey]
+            );
         }
 
         var correlationId = Guid.NewGuid();
@@ -189,7 +213,8 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 reservation.Id,
                 transition.FromStatus,
                 transition.ToStatus,
-                ct);
+                ct
+            );
 
             if (transitioned == 0)
             {
@@ -201,28 +226,38 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 // conflict. A different-key loser has no matching record and receives the explicit
                 // concurrency taxonomy below.
                 var winningRecord = await _idempotencyRepository.GetAsync(
-                    transition.OperationName, idempotencyKey, ct);
+                    transition.OperationName,
+                    idempotencyKey,
+                    ct
+                );
                 if (winningRecord is not null)
                 {
                     _logger.LogInformation(
-                        "Reservation {ActionName} concurrent delivery replayed committed result for " +
-                        "tenant {TenantId} (correlation {CorrelationId}).",
+                        "Reservation {ActionName} concurrent delivery replayed committed result for "
+                            + "tenant {TenantId} (correlation {CorrelationId}).",
                         transition.ActionName,
                         tenantId.Value,
-                        correlationId);
-                    return ReplayLifecycleAction(winningRecord, reservationId.Value, requestFingerprint);
+                        correlationId
+                    );
+                    return ReplayLifecycleAction(
+                        winningRecord,
+                        reservationId.Value,
+                        requestFingerprint
+                    );
                 }
 
                 _logger.LogInformation(
-                    "Reservation {ActionName} lost lifecycle CAS for reservation {ReservationId} tenant " +
-                    "{TenantId} (correlation {CorrelationId}).",
+                    "Reservation {ActionName} lost lifecycle CAS for reservation {ReservationId} tenant "
+                        + "{TenantId} (correlation {CorrelationId}).",
                     transition.ActionName,
                     reservation.Id,
                     tenantId.Value,
-                    correlationId);
+                    correlationId
+                );
                 return Error.Conflict(
                     ErrorCodes.ConcurrencyConflict,
-                    _l[transition.ConcurrentUpdateResourceKey]);
+                    _l[transition.ConcurrentUpdateResourceKey]
+                );
             }
 
             // ExecuteUpdate bypasses the change tracker. Realign the tracked aggregate through the
@@ -237,7 +272,8 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                     transition.CapacityReleaseReason.Value,
                     transition.ActionName,
                     correlationId,
-                    ct);
+                    ct
+                );
                 if (!releaseResult.IsSuccess)
                 {
                     await _unitOfWork.RollbackTransactionAsync(ct);
@@ -245,42 +281,51 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 }
             }
 
-            await _historyRepository.AddAsync(new BookingStatusHistory
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                ReservationId = reservation.Id,
-                FromStatus = transition.FromStatus,
-                ToStatus = transition.ToStatus,
-                TransitionCode = transition.TransitionCode,
-                ActorId = _currentUser.Id,
-                ActorType = "Staff",
-                Reason = transition.RequiresReason ? normalizedReason : null,
-                CorrelationId = correlationId,
-            }, ct);
+            await _historyRepository.AddAsync(
+                new BookingStatusHistory
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    ReservationId = reservation.Id,
+                    FromStatus = transition.FromStatus,
+                    ToStatus = transition.ToStatus,
+                    TransitionCode = transition.TransitionCode,
+                    ActorId = _currentUser.Id,
+                    ActorType = "Staff",
+                    Reason = transition.RequiresReason ? normalizedReason : null,
+                    CorrelationId = correlationId,
+                },
+                ct
+            );
 
-            var successResult = Result.Success(new ReservationLifecycleActionResult(
-                _idEncryption.Encrypt(reservation.Id),
-                transition.ToStatus.ToString()));
+            var successResult = Result.Success(
+                new ReservationLifecycleActionResult(
+                    _idEncryption.Encrypt(reservation.Id),
+                    transition.ToStatus.ToString()
+                )
+            );
             var receipt = new LifecycleActionIdempotencyReceipt(
                 IdempotencyFingerprintVersion,
                 requestFingerprint,
-                successResult.Value);
+                successResult.Value
+            );
 
             await _idempotencyRepository.AddAsync(
                 BookingIdempotencyRecordMapper.ToRecord(
                     tenantId.Value,
                     transition.OperationName,
                     idempotencyKey,
-                    Result.Success(receipt)),
-                ct);
+                    Result.Success(receipt)
+                ),
+                ct
+            );
 
             await _unitOfWork.CommitTransactionAsync(ct);
 
             _logger.LogInformation(
-                "Reservation {ActionName} committed transition {TransitionCode} from {FromStatus} to " +
-                "{ToStatus} for reservation {ReservationId} tenant {TenantId} actor {ActorId} " +
-                "(correlation {CorrelationId}).",
+                "Reservation {ActionName} committed transition {TransitionCode} from {FromStatus} to "
+                    + "{ToStatus} for reservation {ReservationId} tenant {TenantId} actor {ActorId} "
+                    + "(correlation {CorrelationId}).",
                 transition.ActionName,
                 transition.TransitionCode,
                 transition.FromStatus,
@@ -288,7 +333,8 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 reservation.Id,
                 tenantId.Value,
                 _currentUser.Id,
-                correlationId);
+                correlationId
+            );
 
             return successResult;
         }
@@ -302,21 +348,31 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
     private Result<ReservationLifecycleActionResult> ReplayLifecycleAction(
         BookingIdempotencyRecord record,
         Guid requestedReservationId,
-        string requestFingerprint)
+        string requestFingerprint
+    )
     {
         if (record.ValueTypeName == typeof(LifecycleActionIdempotencyReceipt).FullName)
         {
-            var receiptResult = BookingIdempotencyRecordMapper.Deserialize<LifecycleActionIdempotencyReceipt>(record);
+            var receiptResult =
+                BookingIdempotencyRecordMapper.Deserialize<LifecycleActionIdempotencyReceipt>(
+                    record
+                );
             if (!receiptResult.IsSuccess)
                 return Result.Failure<ReservationLifecycleActionResult>(receiptResult.Error);
 
             var receipt = receiptResult.Value;
-            if (receipt.FingerprintVersion != IdempotencyFingerprintVersion ||
-                !CryptographicOperations.FixedTimeEquals(
+            if (
+                receipt.FingerprintVersion != IdempotencyFingerprintVersion
+                || !CryptographicOperations.FixedTimeEquals(
                     Encoding.ASCII.GetBytes(receipt.RequestFingerprint),
-                    Encoding.ASCII.GetBytes(requestFingerprint)))
+                    Encoding.ASCII.GetBytes(requestFingerprint)
+                )
+            )
             {
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["booking.idempotencyKeyPayloadConflict"]
+                );
             }
 
             return Result.Replay(receipt.Result);
@@ -324,13 +380,21 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
 
         // Legacy receipts stored only the result. Preserve their reservation identity check; the
         // original optional/reason payload cannot be reconstructed safely.
-        var replay = BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(record);
+        var replay = BookingIdempotencyRecordMapper.Deserialize<ReservationLifecycleActionResult>(
+            record
+        );
         if (replay.IsSuccess)
         {
             var replayReservationId = _idEncryption.TryDecrypt(replay.Value.ReservationId);
-            if (!replayReservationId.HasValue || replayReservationId.Value != requestedReservationId)
+            if (
+                !replayReservationId.HasValue
+                || replayReservationId.Value != requestedReservationId
+            )
             {
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["booking.idempotencyKeyPayloadConflict"]
+                );
             }
         }
 
@@ -340,17 +404,24 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
     private static string CreateRequestFingerprint(
         string operationName,
         Guid reservationId,
-        string? normalizedReason)
+        string? normalizedReason
+    )
     {
-        var reasonPart = normalizedReason is null ? "null" : $"{normalizedReason.Length}:{normalizedReason}";
-        var canonical = $"lifecycle-v{IdempotencyFingerprintVersion}\n{operationName}\n{reservationId:N}\n{reasonPart}";
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+        var reasonPart = normalizedReason is null
+            ? "null"
+            : $"{normalizedReason.Length}:{normalizedReason}";
+        var canonical =
+            $"lifecycle-v{IdempotencyFingerprintVersion}\n{operationName}\n{reservationId:N}\n{reasonPart}";
+        return Convert
+            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)))
+            .ToLowerInvariant();
     }
 
     private sealed record LifecycleActionIdempotencyReceipt(
         int FingerprintVersion,
         string RequestFingerprint,
-        ReservationLifecycleActionResult Result);
+        ReservationLifecycleActionResult Result
+    );
 
     /// <summary>
     /// Reverses the reservation's current leaf allocation. T14/T15 can move a confirmed
@@ -366,13 +437,17 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
         CapacityLedgerEntryReason releaseReason,
         string actionName,
         Guid correlationId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var interval = new Core.Domain.Primitives.TimeInterval(
             DateTime.SpecifyKind(reservation.RequestedStartUtc, DateTimeKind.Utc),
-            DateTime.SpecifyKind(reservation.RequestedEndUtc, DateTimeKind.Utc));
+            DateTime.SpecifyKind(reservation.RequestedEndUtc, DateTimeKind.Utc)
+        );
         var allocationKeys = Venue.Domain.ConflictEngine.ConflictEvaluator.DeriveLockOrder(
-            [reservation.ResourceId], interval);
+            [reservation.ResourceId],
+            interval
+        );
 
         foreach (var key in allocationKeys)
         {
@@ -380,15 +455,16 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 tenantId,
                 key.ResourceId,
                 key.BucketStartUtc,
-                ct);
+                ct
+            );
 
             if (bucket is null || bucket.ConsumedQuantity < reservation.Quantity)
             {
                 _logger.LogError(
-                    "Reservation {ActionName} capacity integrity failure for reservation {ReservationId} " +
-                    "tenant {TenantId}, resource {ResourceId}, bucket {BucketStartUtc}: bucket present " +
-                    "{BucketPresent}, consumed {ConsumedQuantity}, release {ReleaseQuantity} " +
-                    "(correlation {CorrelationId}).",
+                    "Reservation {ActionName} capacity integrity failure for reservation {ReservationId} "
+                        + "tenant {TenantId}, resource {ResourceId}, bucket {BucketStartUtc}: bucket present "
+                        + "{BucketPresent}, consumed {ConsumedQuantity}, release {ReleaseQuantity} "
+                        + "(correlation {CorrelationId}).",
                     actionName,
                     reservation.Id,
                     tenantId,
@@ -397,10 +473,12 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                     bucket is not null,
                     bucket?.ConsumedQuantity,
                     reservation.Quantity,
-                    correlationId);
+                    correlationId
+                );
                 return Error.Conflict(
                     ErrorCodes.OperationConflict,
-                    _l["booking.capacityReleaseInconsistent"]);
+                    _l["booking.capacityReleaseInconsistent"]
+                );
             }
 
             var applied = await _bucketRepository.TryApplyDeltaAsync(
@@ -409,35 +487,41 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
                 key.BucketStartUtc,
                 bucket.ConsumedQuantity - reservation.Quantity,
                 bucket.Version,
-                ct);
+                ct
+            );
 
             if (applied == 0)
             {
                 _logger.LogWarning(
-                    "Reservation {ActionName} capacity release lost bucket CAS for reservation " +
-                    "{ReservationId} tenant {TenantId}, resource {ResourceId}, bucket {BucketStartUtc} " +
-                    "(correlation {CorrelationId}).",
+                    "Reservation {ActionName} capacity release lost bucket CAS for reservation "
+                        + "{ReservationId} tenant {TenantId}, resource {ResourceId}, bucket {BucketStartUtc} "
+                        + "(correlation {CorrelationId}).",
                     actionName,
                     reservation.Id,
                     tenantId,
                     key.ResourceId,
                     key.BucketStartUtc,
-                    correlationId);
+                    correlationId
+                );
                 return Error.Conflict(
                     ErrorCodes.ConcurrencyConflict,
-                    _l["booking.capacityReleaseBusy"]);
+                    _l["booking.capacityReleaseBusy"]
+                );
             }
 
-            await _ledgerRepository.AddAsync(new CapacityLedgerEntry
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                ResourceId = key.ResourceId,
-                ReservationId = reservation.Id,
-                BucketStartUtc = key.BucketStartUtc,
-                DeltaQuantity = -reservation.Quantity,
-                Reason = releaseReason,
-            }, ct);
+            await _ledgerRepository.AddAsync(
+                new CapacityLedgerEntry
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ResourceId = key.ResourceId,
+                    ReservationId = reservation.Id,
+                    BucketStartUtc = key.BucketStartUtc,
+                    DeltaQuantity = -reservation.Quantity,
+                    Reason = releaseReason,
+                },
+                ct
+            );
         }
 
         return Result.Success();
@@ -448,8 +532,9 @@ public abstract class ReservationLifecycleActionCommandHandlerBase
 /// <summary>
 /// Represents the CheckInReservationCommandHandler type.
 /// </summary>
-public sealed class CheckInReservationCommandHandler : ReservationLifecycleActionCommandHandlerBase,
-    IRequestHandler<CheckInReservationCommand, Result<ReservationLifecycleActionResult>>
+public sealed class CheckInReservationCommandHandler
+    : ReservationLifecycleActionCommandHandlerBase,
+        IRequestHandler<CheckInReservationCommand, Result<ReservationLifecycleActionResult>>
 {
     private static readonly TransitionDefinition Definition = new(
         OperationName: "ResourceSchedulingBooking.CheckInReservation",
@@ -459,7 +544,8 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
         ToStatus: ReservationStatus.CheckedIn,
         TransitionCode: "T09",
         NotEligibleResourceKey: "booking.notEligibleForCheckIn",
-        ConcurrentUpdateResourceKey: "booking.checkInConcurrentUpdate");
+        ConcurrentUpdateResourceKey: "booking.checkInConcurrentUpdate"
+    );
 
     public CheckInReservationCommandHandler(
         IReservationRepository reservationRepository,
@@ -473,7 +559,8 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
         ICurrentUser currentUser,
         ILogger<CheckInReservationCommandHandler> logger,
         ISchedulableResourceRepository resourceRepository,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
         : base(
             reservationRepository,
             idempotencyRepository,
@@ -486,21 +573,22 @@ public sealed class CheckInReservationCommandHandler : ReservationLifecycleActio
             currentUser,
             logger,
             resourceRepository,
-            scope)
-    {
-    }
+            scope
+        ) { }
 
     public Task<Result<ReservationLifecycleActionResult>> Handle(
-        CheckInReservationCommand request, CancellationToken ct) =>
-        ExecuteAsync(request.ReservationId, request.IdempotencyKey, null, Definition, ct);
+        CheckInReservationCommand request,
+        CancellationToken ct
+    ) => ExecuteAsync(request.ReservationId, request.IdempotencyKey, null, Definition, ct);
 }
 
 /// <summary>T10 handler: CheckedIn -> Completed, releasing capacity atomically.</summary>
 /// <summary>
 /// Represents the CompleteReservationCommandHandler type.
 /// </summary>
-public sealed class CompleteReservationCommandHandler : ReservationLifecycleActionCommandHandlerBase,
-    IRequestHandler<CompleteReservationCommand, Result<ReservationLifecycleActionResult>>
+public sealed class CompleteReservationCommandHandler
+    : ReservationLifecycleActionCommandHandlerBase,
+        IRequestHandler<CompleteReservationCommand, Result<ReservationLifecycleActionResult>>
 {
     private static readonly TransitionDefinition Definition = new(
         OperationName: "ResourceSchedulingBooking.CompleteReservation",
@@ -511,7 +599,8 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
         TransitionCode: "T10",
         NotEligibleResourceKey: "booking.notEligibleForCompletion",
         ConcurrentUpdateResourceKey: "booking.completeConcurrentUpdate",
-        CapacityReleaseReason: CapacityLedgerEntryReason.ReservationCompleted);
+        CapacityReleaseReason: CapacityLedgerEntryReason.ReservationCompleted
+    );
 
     public CompleteReservationCommandHandler(
         IReservationRepository reservationRepository,
@@ -525,7 +614,8 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
         ICurrentUser currentUser,
         ILogger<CompleteReservationCommandHandler> logger,
         ISchedulableResourceRepository resourceRepository,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
         : base(
             reservationRepository,
             idempotencyRepository,
@@ -538,21 +628,22 @@ public sealed class CompleteReservationCommandHandler : ReservationLifecycleActi
             currentUser,
             logger,
             resourceRepository,
-            scope)
-    {
-    }
+            scope
+        ) { }
 
     public Task<Result<ReservationLifecycleActionResult>> Handle(
-        CompleteReservationCommand request, CancellationToken ct) =>
-        ExecuteAsync(request.ReservationId, request.IdempotencyKey, null, Definition, ct);
+        CompleteReservationCommand request,
+        CancellationToken ct
+    ) => ExecuteAsync(request.ReservationId, request.IdempotencyKey, null, Definition, ct);
 }
 
 /// <summary>T12 handler: Confirmed -> NoShow, persisting a reason and releasing capacity atomically.</summary>
 /// <summary>
 /// Represents the MarkReservationNoShowCommandHandler type.
 /// </summary>
-public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleActionCommandHandlerBase,
-    IRequestHandler<MarkReservationNoShowCommand, Result<ReservationLifecycleActionResult>>
+public sealed class MarkReservationNoShowCommandHandler
+    : ReservationLifecycleActionCommandHandlerBase,
+        IRequestHandler<MarkReservationNoShowCommand, Result<ReservationLifecycleActionResult>>
 {
     private static readonly TransitionDefinition Definition = new(
         OperationName: "ResourceSchedulingBooking.MarkReservationNoShow",
@@ -564,7 +655,8 @@ public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleAc
         NotEligibleResourceKey: "booking.notEligibleForNoShow",
         ConcurrentUpdateResourceKey: "booking.noShowConcurrentUpdate",
         CapacityReleaseReason: CapacityLedgerEntryReason.ReservationMarkedNoShow,
-        RequiresReason: true);
+        RequiresReason: true
+    );
 
     public MarkReservationNoShowCommandHandler(
         IReservationRepository reservationRepository,
@@ -578,7 +670,8 @@ public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleAc
         ICurrentUser currentUser,
         ILogger<MarkReservationNoShowCommandHandler> logger,
         ISchedulableResourceRepository resourceRepository,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
         : base(
             reservationRepository,
             idempotencyRepository,
@@ -591,11 +684,12 @@ public sealed class MarkReservationNoShowCommandHandler : ReservationLifecycleAc
             currentUser,
             logger,
             resourceRepository,
-            scope)
-    {
-    }
+            scope
+        ) { }
 
     public Task<Result<ReservationLifecycleActionResult>> Handle(
-        MarkReservationNoShowCommand request, CancellationToken ct) =>
+        MarkReservationNoShowCommand request,
+        CancellationToken ct
+    ) =>
         ExecuteAsync(request.ReservationId, request.IdempotencyKey, request.Reason, Definition, ct);
 }

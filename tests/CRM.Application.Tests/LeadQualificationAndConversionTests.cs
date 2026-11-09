@@ -59,41 +59,49 @@ public class LeadQualificationAndConversionTests
         _idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
 
         _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
-        _visibilityPolicy.ResolveActiveGrantsAsync(
-            Arg.Any<Guid>(),
-            Arg.Any<Guid>(),
-            Arg.Any<DateTime>(),
-            Arg.Any<CrmGrantEntityType?>(),
-            Arg.Any<CancellationToken>()
-        ).Returns(CrmActiveGrants.Empty);
+        _visibilityPolicy
+            .ResolveActiveGrantsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(CrmActiveGrants.Empty);
 
-        _visibilityPolicy.CanViewRecordAsync(
-            Arg.Any<CrmLead>(),
-            Arg.Any<Guid>(),
-            Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<DateTime>(),
-            Arg.Any<CrmGrantEntityType?>(),
-            Arg.Any<CancellationToken>()
-        ).Returns(true);
+        _visibilityPolicy
+            .CanViewRecordAsync(
+                Arg.Any<CrmLead>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
-        _visibilityPolicy.CanViewRecordAsync(
-            Arg.Any<CrmOpportunity>(),
-            Arg.Any<Guid>(),
-            Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyCollection<Guid>>(),
-            Arg.Any<DateTime>(),
-            Arg.Any<CrmGrantEntityType?>(),
-            Arg.Any<CancellationToken>()
-        ).Returns(true);
+        _visibilityPolicy
+            .CanViewRecordAsync(
+                Arg.Any<CrmOpportunity>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         _idEncryption = Substitute.For<IIdEncryptionService>();
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc_" + ci.Arg<Guid>().ToString("N"));
-        _idEncryption.TryDecrypt(Arg.Any<string>())
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
             .Returns(ci =>
             {
                 var input = ci.Arg<string>();
-                if (string.IsNullOrWhiteSpace(input)) return (Guid?)null;
+                if (string.IsNullOrWhiteSpace(input))
+                    return (Guid?)null;
                 if (input.StartsWith("enc_") && Guid.TryParse(input.Substring(4), out var parsed))
                     return parsed;
                 if (Guid.TryParse(input, out var directGuid))
@@ -102,7 +110,8 @@ public class LeadQualificationAndConversionTests
             });
 
         _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        _restrictedFieldsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _restrictedFieldsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>());
 
         _partyReadService = Substitute.For<ICrmPartyReadService>();
@@ -110,42 +119,49 @@ public class LeadQualificationAndConversionTests
 
         // Default pipeline mock with 5 canonical stages
         var defaultPipeline = CreateMockPipeline();
-        _pipelineRepository.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
+        _pipelineRepository
+            .EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
             .Returns(defaultPipeline);
-        _pipelineRepository.GetByIdAsync(defaultPipeline.Id, Arg.Any<CancellationToken>())
+        _pipelineRepository
+            .GetByIdAsync(defaultPipeline.Id, Arg.Any<CancellationToken>())
             .Returns(defaultPipeline);
-        _pipelineRepository.GetByIdWithStagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _pipelineRepository
+            .GetByIdWithStagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(defaultPipeline);
     }
 
-    private LinkPartyToLeadCommandHandler CreateLinkHandler() => new(
-        _leadRepository,
-        _accountPartyRefRepository,
-        _contactPartyRefRepository,
-        _correlationRepository,
-        _unitOfWork,
-        _idempotencyStore,
-        _currentUser,
-        _visibilityPolicy,
-        _idEncryption,
-        _restrictedFieldsResolver,
-        _partyReadService,
-        _partyWriteFacade);
+    private LinkPartyToLeadCommandHandler CreateLinkHandler() =>
+        new(
+            _leadRepository,
+            _accountPartyRefRepository,
+            _contactPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _partyReadService,
+            _partyWriteFacade
+        );
 
-    private ConvertLeadToOpportunityCommandHandler CreateConvertHandler() => new(
-        _leadRepository,
-        _opportunityRepository,
-        _pipelineRepository,
-        _accountPartyRefRepository,
-        _contactPartyRefRepository,
-        _correlationRepository,
-        _unitOfWork,
-        _idempotencyStore,
-        _currentUser,
-        _visibilityPolicy,
-        _idEncryption,
-        _restrictedFieldsResolver,
-        _partyWriteFacade);
+    private ConvertLeadToOpportunityCommandHandler CreateConvertHandler() =>
+        new(
+            _leadRepository,
+            _opportunityRepository,
+            _pipelineRepository,
+            _accountPartyRefRepository,
+            _contactPartyRefRepository,
+            _correlationRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver,
+            _partyWriteFacade
+        );
 
     private CrmPipeline CreateMockPipeline()
     {
@@ -159,12 +175,57 @@ public class LeadQualificationAndConversionTests
             NameAr = "مسار المبيعات التجارية",
             Stages = new List<CrmPipelineStage>
             {
-                new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.discovery", LabelEn = "Discovery", LabelAr = "استكشاف", SortOrder = 10, ProbabilityPercent = 10 },
-                new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.qualification", LabelEn = "Qualification", LabelAr = "تأهيل", SortOrder = 20, ProbabilityPercent = 25 },
-                new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.solution_fit", LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", SortOrder = 30, ProbabilityPercent = 50 },
-                new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.proposal", LabelEn = "Proposal", LabelAr = "عرض", SortOrder = 40, ProbabilityPercent = 75 },
-                new() { Id = Guid.NewGuid(), PipelineId = pipelineId, StageKey = "default.negotiation", LabelEn = "Negotiation", LabelAr = "تفاوض", SortOrder = 50, ProbabilityPercent = 90 }
-            }
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    PipelineId = pipelineId,
+                    StageKey = "default.discovery",
+                    LabelEn = "Discovery",
+                    LabelAr = "استكشاف",
+                    SortOrder = 10,
+                    ProbabilityPercent = 10,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    PipelineId = pipelineId,
+                    StageKey = "default.qualification",
+                    LabelEn = "Qualification",
+                    LabelAr = "تأهيل",
+                    SortOrder = 20,
+                    ProbabilityPercent = 25,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    PipelineId = pipelineId,
+                    StageKey = "default.solution_fit",
+                    LabelEn = "Solution Fit",
+                    LabelAr = "ملاءمة الحل",
+                    SortOrder = 30,
+                    ProbabilityPercent = 50,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    PipelineId = pipelineId,
+                    StageKey = "default.proposal",
+                    LabelEn = "Proposal",
+                    LabelAr = "عرض",
+                    SortOrder = 40,
+                    ProbabilityPercent = 75,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    PipelineId = pipelineId,
+                    StageKey = "default.negotiation",
+                    LabelEn = "Negotiation",
+                    LabelAr = "تفاوض",
+                    SortOrder = 50,
+                    ProbabilityPercent = 90,
+                },
+            },
         };
     }
 
@@ -181,14 +242,22 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Elite Academy Partnership",
             Status = LeadStatus.Working,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = new QualifyLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new QualifyLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -197,7 +266,8 @@ public class LeadQualificationAndConversionTests
             DisqualificationReason: null,
             QualificationNotes: "Meets all BANT qualification criteria",
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_qualify_1");
+            IdempotencyKey: "idem_qualify_1"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -214,8 +284,13 @@ public class LeadQualificationAndConversionTests
         lead.QualifiedByUserId.Should().Be(_userId);
         lead.QualificationNotes.Should().Be("Meets all BANT qualification criteria");
 
-        _idempotencyStore.Received(1).AddReceipt(Arg.Is<CrmIdempotencyReceipt>(r =>
-            r.OperationKey == "crm.leads.qualify" && r.TargetEntityId == leadId));
+        _idempotencyStore
+            .Received(1)
+            .AddReceipt(
+                Arg.Is<CrmIdempotencyReceipt>(r =>
+                    r.OperationKey == "crm.leads.qualify" && r.TargetEntityId == leadId
+                )
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -230,14 +305,22 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Underfunded Club Request",
             Status = LeadStatus.New,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = new QualifyLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new QualifyLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -246,7 +329,8 @@ public class LeadQualificationAndConversionTests
             DisqualificationReason: "Budget does not meet minimum annual platform threshold",
             QualificationNotes: "Follow up next fiscal year",
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_qualify_2");
+            IdempotencyKey: "idem_qualify_2"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -260,7 +344,8 @@ public class LeadQualificationAndConversionTests
         lead.Status.Should().Be(LeadStatus.Disqualified);
         lead.QualificationDecision.Should().Be(QualificationDecision.Disqualified);
         lead.DisqualificationReasonCode.Should().Be("NO_BUDGET");
-        lead.DisqualificationReason.Should().Be("Budget does not meet minimum annual platform threshold");
+        lead.DisqualificationReason.Should()
+            .Be("Budget does not meet minimum annual platform threshold");
         lead.QualificationNotes.Should().Be("Follow up next fiscal year");
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -277,14 +362,22 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Lead without reason code",
             Status = LeadStatus.New,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = new QualifyLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new QualifyLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -293,7 +386,8 @@ public class LeadQualificationAndConversionTests
             DisqualificationReason: null,
             QualificationNotes: null,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_qualify_3");
+            IdempotencyKey: "idem_qualify_3"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -316,14 +410,22 @@ public class LeadQualificationAndConversionTests
             Title = "Already Converted Lead",
             Status = LeadStatus.Converted,
             ConvertedOpportunityId = Guid.NewGuid(),
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = new QualifyLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         var command = new QualifyLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -332,7 +434,8 @@ public class LeadQualificationAndConversionTests
             DisqualificationReason: null,
             QualificationNotes: null,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_qualify_4");
+            IdempotencyKey: "idem_qualify_4"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -354,7 +457,7 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Replayed Lead",
             Status = LeadStatus.Qualified,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
         var command = new QualifyLeadCommand(
@@ -364,7 +467,8 @@ public class LeadQualificationAndConversionTests
             DisqualificationReason: null,
             QualificationNotes: "Replay test notes",
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_qualify_replay");
+            IdempotencyKey: "idem_qualify_replay"
+        );
 
         var canonical = new
         {
@@ -372,10 +476,16 @@ public class LeadQualificationAndConversionTests
             Decision = command.Decision.ToString(),
             DisqualificationReasonCode = (string?)null,
             DisqualificationReason = (string?)null,
-            QualificationNotes = command.QualificationNotes?.Trim()
+            QualificationNotes = command.QualificationNotes?.Trim(),
         };
         var json = JsonSerializer.Serialize(canonical);
-        var payloadHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
+        var payloadHash = Convert
+            .ToHexString(
+                System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes(json)
+                )
+            )
+            .ToLowerInvariant();
 
         var existingReceipt = new CrmIdempotencyReceipt
         {
@@ -387,16 +497,28 @@ public class LeadQualificationAndConversionTests
             TargetEntityId = leadId,
             StatusCode = 200,
             ResponsePayloadJson = string.Empty,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
         };
 
-        _idempotencyStore.GetReceiptAsync(_tenantId, "crm.leads.qualify", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _idempotencyStore
+            .GetReceiptAsync(
+                _tenantId,
+                "crm.leads.qualify",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(existingReceipt);
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var handler = new QualifyLeadCommandHandler(
-            _leadRepository, _unitOfWork, _idempotencyStore, _currentUser,
-            _visibilityPolicy, _idEncryption, _restrictedFieldsResolver);
+            _leadRepository,
+            _unitOfWork,
+            _idempotencyStore,
+            _currentUser,
+            _visibilityPolicy,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -405,7 +527,13 @@ public class LeadQualificationAndConversionTests
         result.IsSuccess.Should().BeTrue();
         result.Value.IsReplay.Should().BeTrue();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _idempotencyStore.Received(1).UpdateReplayAsync(existingReceipt.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _idempotencyStore
+            .Received(1)
+            .UpdateReplayAsync(
+                existingReceipt.Id,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     #endregion
@@ -426,14 +554,34 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Direct Party Link Lead",
             Status = LeadStatus.Qualified,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _partyReadService.GetPartySummaryAsync(orgPartyId, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(orgPartyId, "Al-Hilal FC", "منظمة الهلال", "Organization", true));
-        _partyReadService.GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(personPartyId, "Fahad Al-Mubarak", null, "Person", true));
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _partyReadService
+            .GetPartySummaryAsync(orgPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmPartyMaskedSummaryDto(
+                    orgPartyId,
+                    "Al-Hilal FC",
+                    "منظمة الهلال",
+                    "Organization",
+                    true
+                )
+            );
+        _partyReadService
+            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmPartyMaskedSummaryDto(
+                    personPartyId,
+                    "Fahad Al-Mubarak",
+                    null,
+                    "Person",
+                    true
+                )
+            );
 
         var handler = CreateLinkHandler();
 
@@ -444,7 +592,8 @@ public class LeadQualificationAndConversionTests
             AccountId: null,
             CreateMissingParties: false,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_link_1");
+            IdempotencyKey: "idem_link_1"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -456,7 +605,13 @@ public class LeadQualificationAndConversionTests
         lead.VerifiedPartyId.Should().Be(orgPartyId); // Organization preferred when both present
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _partyWriteFacade.DidNotReceive().EnsureOrganizationPartyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _partyWriteFacade
+            .DidNotReceive()
+            .EnsureOrganizationPartyAsync(
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -479,13 +634,17 @@ public class LeadQualificationAndConversionTests
             Email = "tariq@rtc.example",
             Phone = "+966555123456",
             Status = LeadStatus.Working,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _partyWriteFacade.EnsureOrganizationPartyAsync("Riyadh Tennis Club", null, Arg.Any<CancellationToken>())
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _partyWriteFacade
+            .EnsureOrganizationPartyAsync("Riyadh Tennis Club", null, Arg.Any<CancellationToken>())
             .Returns(generatedOrgId);
-        _partyWriteFacade.EnsurePersonPartyAsync("Tariq Mansoor", null, Arg.Any<CancellationToken>())
+        _partyWriteFacade
+            .EnsurePersonPartyAsync("Tariq Mansoor", null, Arg.Any<CancellationToken>())
             .Returns(generatedPersonId);
 
         var handler = CreateLinkHandler();
@@ -497,7 +656,8 @@ public class LeadQualificationAndConversionTests
             AccountId: null,
             CreateMissingParties: true, // CreateMissingParties = true
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_link_auto");
+            IdempotencyKey: "idem_link_auto"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -508,11 +668,38 @@ public class LeadQualificationAndConversionTests
         lead.PersonPartyId.Should().Be(generatedPersonId);
 
         // Verify write facade interactions
-        await _partyWriteFacade.Received(1).EnsureOrganizationPartyAsync("Riyadh Tennis Club", null, Arg.Any<CancellationToken>());
-        await _partyWriteFacade.Received(1).EnsurePersonPartyAsync("Tariq Mansoor", null, Arg.Any<CancellationToken>());
-        await _partyWriteFacade.Received(1).EnsureContactPointAsync(generatedOrgId, "Email", "tariq@rtc.example", true, Arg.Any<CancellationToken>());
-        await _partyWriteFacade.Received(1).EnsureContactPointAsync(generatedOrgId, "Phone", "+966555123456", false, Arg.Any<CancellationToken>());
-        await _partyWriteFacade.Received(1).EnsureRelationshipAsync(generatedPersonId, generatedOrgId, "PrimaryContact", Arg.Any<CancellationToken>());
+        await _partyWriteFacade
+            .Received(1)
+            .EnsureOrganizationPartyAsync("Riyadh Tennis Club", null, Arg.Any<CancellationToken>());
+        await _partyWriteFacade
+            .Received(1)
+            .EnsurePersonPartyAsync("Tariq Mansoor", null, Arg.Any<CancellationToken>());
+        await _partyWriteFacade
+            .Received(1)
+            .EnsureContactPointAsync(
+                generatedOrgId,
+                "Email",
+                "tariq@rtc.example",
+                true,
+                Arg.Any<CancellationToken>()
+            );
+        await _partyWriteFacade
+            .Received(1)
+            .EnsureContactPointAsync(
+                generatedOrgId,
+                "Phone",
+                "+966555123456",
+                false,
+                Arg.Any<CancellationToken>()
+            );
+        await _partyWriteFacade
+            .Received(1)
+            .EnsureRelationshipAsync(
+                generatedPersonId,
+                generatedOrgId,
+                "PrimaryContact",
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -529,11 +716,14 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Missing Party Lead",
             Status = LeadStatus.Working,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _partyReadService.GetPartySummaryAsync(missingOrgId, Arg.Any<CancellationToken>())
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _partyReadService
+            .GetPartySummaryAsync(missingOrgId, Arg.Any<CancellationToken>())
             .Returns((CrmPartyMaskedSummaryDto?)null); // Not found!
 
         var handler = CreateLinkHandler();
@@ -545,7 +735,8 @@ public class LeadQualificationAndConversionTests
             AccountId: null,
             CreateMissingParties: false,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_link_missing");
+            IdempotencyKey: "idem_link_missing"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -575,10 +766,11 @@ public class LeadQualificationAndConversionTests
             Email = "nasser@alhilal.example",
             Phone = "+966555987654",
             Status = LeadStatus.Working,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
             .Returns(_ => new CrmLead
             {
                 Id = leadId,
@@ -589,26 +781,42 @@ public class LeadQualificationAndConversionTests
                 Email = "nasser@alhilal.example",
                 Phone = "+966555987654",
                 Status = LeadStatus.Working,
-                RowVersion = Guid.NewGuid().ToByteArray()
+                RowVersion = Guid.NewGuid().ToByteArray(),
             });
 
-        _partyWriteFacade.EnsureOrganizationPartyAsync("Al-Hilal Training Academy", null, Arg.Any<CancellationToken>())
+        _partyWriteFacade
+            .EnsureOrganizationPartyAsync(
+                "Al-Hilal Training Academy",
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(orgPartyId);
-        _partyWriteFacade.EnsurePersonPartyAsync("Nasser Al-Dawsari", null, Arg.Any<CancellationToken>())
+        _partyWriteFacade
+            .EnsurePersonPartyAsync("Nasser Al-Dawsari", null, Arg.Any<CancellationToken>())
             .Returns(personPartyId);
 
-        _correlationRepository.ExistsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _correlationRepository
+            .ExistsAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         // Attempt 1: Simulate SaveChangesAsync failure after external party facade succeeds
         var callCount = 0;
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 callCount++;
                 if (callCount == 1)
                 {
-                    throw new InvalidOperationException("Simulated transient database exception during attempt 1");
+                    throw new InvalidOperationException(
+                        "Simulated transient database exception during attempt 1"
+                    );
                 }
                 return Task.FromResult(1);
             });
@@ -621,11 +829,14 @@ public class LeadQualificationAndConversionTests
             AccountId: null,
             CreateMissingParties: true,
             ExpectedRowVersion: "",
-            IdempotencyKey: idempotencyKey);
+            IdempotencyKey: idempotencyKey
+        );
 
         // Act 1: First attempt throws SaveChanges failure
         var attempt1 = async () => await handler.Handle(command, CancellationToken.None);
-        await attempt1.Should().ThrowAsync<InvalidOperationException>()
+        await attempt1
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
             .WithMessage("*Simulated transient database exception*");
 
         // Clear mock calls to isolate and strictly verify what attempt 2 creates during retry
@@ -643,35 +854,55 @@ public class LeadQualificationAndConversionTests
         result2.Value.PersonPartyId.Should().Be("enc_" + personPartyId.ToString("N"));
 
         // Verify that attempt 2 retry recovery creates CrmAccountPartyRef and CrmContactPartyRef
-        await _accountPartyRefRepository.Received(1).AddAsync(
-            Arg.Is<CrmAccountPartyRef>(a => a.PartyId == orgPartyId && a.TenantId == _tenantId),
-            Arg.Any<CancellationToken>());
+        await _accountPartyRefRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmAccountPartyRef>(a => a.PartyId == orgPartyId && a.TenantId == _tenantId),
+                Arg.Any<CancellationToken>()
+            );
 
-        await _contactPartyRefRepository.Received(1).AddAsync(
-            Arg.Is<CrmContactPartyRef>(c => c.PersonPartyId == personPartyId && c.TenantId == _tenantId),
-            Arg.Any<CancellationToken>());
+        await _contactPartyRefRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmContactPartyRef>(c =>
+                    c.PersonPartyId == personPartyId && c.TenantId == _tenantId
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         // Verify attempt 2 retry recovery creates CrmPartyOperationCorrelation rows for both parties
-        await _correlationRepository.Received(1).AddAsync(
-            Arg.Is<CrmPartyOperationCorrelation>(c =>
-                c.CrmEntityId == leadId &&
-                c.PartyId == orgPartyId &&
-                c.CorrelationKind == "OrganizationPartyLink"),
-            Arg.Any<CancellationToken>());
+        await _correlationRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmPartyOperationCorrelation>(c =>
+                    c.CrmEntityId == leadId
+                    && c.PartyId == orgPartyId
+                    && c.CorrelationKind == "OrganizationPartyLink"
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
-        await _correlationRepository.Received(1).AddAsync(
-            Arg.Is<CrmPartyOperationCorrelation>(c =>
-                c.CrmEntityId == leadId &&
-                c.PartyId == personPartyId &&
-                c.CorrelationKind == "PersonPartyLink"),
-            Arg.Any<CancellationToken>());
+        await _correlationRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmPartyOperationCorrelation>(c =>
+                    c.CrmEntityId == leadId
+                    && c.PartyId == personPartyId
+                    && c.CorrelationKind == "PersonPartyLink"
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         // Verify receipt was stored on successful recovery
-        _idempotencyStore.Received(1).AddReceipt(
-            Arg.Is<CrmIdempotencyReceipt>(r =>
-                r.OperationKey == "crm.leads.link-party" &&
-                r.TargetEntityId == leadId &&
-                r.StatusCode == 200));
+        _idempotencyStore
+            .Received(1)
+            .AddReceipt(
+                Arg.Is<CrmIdempotencyReceipt>(r =>
+                    r.OperationKey == "crm.leads.link-party"
+                    && r.TargetEntityId == leadId
+                    && r.StatusCode == 200
+                )
+            );
 
         // SaveChangesAsync was invoked twice total (attempt 1 failed, attempt 2 succeeded)
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -680,7 +911,9 @@ public class LeadQualificationAndConversionTests
     [Theory]
     [InlineData(LeadStatus.Converted)]
     [InlineData(LeadStatus.Disqualified)]
-    public async Task LinkPartyToLead_WhenLeadAlreadyTerminal_ShouldReturnConflict(LeadStatus terminalStatus)
+    public async Task LinkPartyToLead_WhenLeadAlreadyTerminal_ShouldReturnConflict(
+        LeadStatus terminalStatus
+    )
     {
         // Arrange
         var leadId = Guid.NewGuid();
@@ -690,10 +923,12 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Terminal Lead Cannot Link Party",
             Status = terminalStatus,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = CreateLinkHandler();
         var command = new LinkPartyToLeadCommand(
@@ -703,7 +938,8 @@ public class LeadQualificationAndConversionTests
             AccountId: null,
             CreateMissingParties: true,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_link_terminal");
+            IdempotencyKey: "idem_link_terminal"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -712,7 +948,9 @@ public class LeadQualificationAndConversionTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_LEAD_ALREADY_TERMINAL");
         result.Error.Type.Should().Be(ErrorType.Conflict);
-        await _accountPartyRefRepository.DidNotReceive().AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
+        await _accountPartyRefRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -737,10 +975,12 @@ public class LeadQualificationAndConversionTests
             VerifiedPartyId = orgPartyId,
             EstimatedValue = 500000m,
             Currency = "SAR",
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = CreateConvertHandler();
 
@@ -755,7 +995,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: "Enterprise deal converted from qualified lead",
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_1");
+            IdempotencyKey: "idem_convert_1"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -777,27 +1018,39 @@ public class LeadQualificationAndConversionTests
         lead.Status.Should().Be(LeadStatus.Converted);
         lead.ConvertedOpportunityId.Should().NotBeNull();
 
-        await _opportunityRepository.Received(1).AddAsync(
-            Arg.Is<CrmOpportunity>(o =>
-                o.Title == "Stadium Lighting Modernization" &&
-                o.EstimatedAmount == 450000m &&
-                o.PartyId == orgPartyId &&
-                o.LeadId == leadId &&
-                o.Status == OpportunityStatus.Open),
-            Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmOpportunity>(o =>
+                    o.Title == "Stadium Lighting Modernization"
+                    && o.EstimatedAmount == 450000m
+                    && o.PartyId == orgPartyId
+                    && o.LeadId == leadId
+                    && o.Status == OpportunityStatus.Open
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
-        _opportunityRepository.Received(1).AddStageHistory(
-            Arg.Is<CrmOpportunityStageHistory>(h =>
-                h.ToStageKey == "default.qualification" &&
-                h.TransitionKind == OpportunityStageTransitionKind.Created &&
-                h.ActorUserId == _userId));
+        _opportunityRepository
+            .Received(1)
+            .AddStageHistory(
+                Arg.Is<CrmOpportunityStageHistory>(h =>
+                    h.ToStageKey == "default.qualification"
+                    && h.TransitionKind == OpportunityStageTransitionKind.Created
+                    && h.ActorUserId == _userId
+                )
+            );
 
-        await _correlationRepository.Received(1).AddAsync(
-            Arg.Is<CrmPartyOperationCorrelation>(c =>
-                c.CrmEntityType == "crm.opportunity" &&
-                c.PartyId == orgPartyId &&
-                c.CorrelationKind == "OpportunityPartyLink"),
-            Arg.Any<CancellationToken>());
+        await _correlationRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmPartyOperationCorrelation>(c =>
+                    c.CrmEntityType == "crm.opportunity"
+                    && c.PartyId == orgPartyId
+                    && c.CorrelationKind == "OpportunityPartyLink"
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -814,10 +1067,12 @@ public class LeadQualificationAndConversionTests
             Title = "Already Converted Lead",
             Status = LeadStatus.Converted,
             ConvertedOpportunityId = Guid.NewGuid(),
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = CreateConvertHandler();
 
@@ -831,7 +1086,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: null,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_dup");
+            IdempotencyKey: "idem_convert_dup"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -839,7 +1095,9 @@ public class LeadQualificationAndConversionTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_LEAD_ALREADY_TERMINAL");
-        await _opportunityRepository.DidNotReceive().AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -853,10 +1111,12 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Disqualified Lead",
             Status = LeadStatus.Disqualified,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = CreateConvertHandler();
 
@@ -870,7 +1130,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: null,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_disq");
+            IdempotencyKey: "idem_convert_disq"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -878,7 +1139,9 @@ public class LeadQualificationAndConversionTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_LEAD_ALREADY_TERMINAL");
-        await _opportunityRepository.DidNotReceive().AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -896,10 +1159,12 @@ public class LeadQualificationAndConversionTests
             OrganizationPartyId = null,
             PersonPartyId = null,
             VerifiedPartyId = null,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = CreateConvertHandler();
 
@@ -913,7 +1178,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: null,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_gate");
+            IdempotencyKey: "idem_convert_gate"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -921,7 +1187,9 @@ public class LeadQualificationAndConversionTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
-        await _opportunityRepository.DidNotReceive().AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -940,10 +1208,12 @@ public class LeadQualificationAndConversionTests
             VerifiedPartyId = null,
             EstimatedValue = 120000m,
             Currency = "SAR",
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = CreateConvertHandler();
 
@@ -957,7 +1227,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: null,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_noparty_discovery");
+            IdempotencyKey: "idem_convert_noparty_discovery"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -969,18 +1240,27 @@ public class LeadQualificationAndConversionTests
         result.Value.Opportunity.StageKey.Should().Be("default.discovery");
         result.Value.Lead.Status.Should().Be(LeadStatus.Converted);
 
-        await _opportunityRepository.Received(1).AddAsync(
-            Arg.Is<CrmOpportunity>(o =>
-                o.Title == "Discovery Phase Opportunity" &&
-                o.PartyId == null &&
-                o.StageKey == "default.discovery" &&
-                o.Status == OpportunityStatus.Open),
-            Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmOpportunity>(o =>
+                    o.Title == "Discovery Phase Opportunity"
+                    && o.PartyId == null
+                    && o.StageKey == "default.discovery"
+                    && o.Status == OpportunityStatus.Open
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         // No Party correlation should be recorded because PartyId is null
-        await _correlationRepository.DidNotReceive().AddAsync(
-            Arg.Is<CrmPartyOperationCorrelation>(c => c.CorrelationKind == "OpportunityPartyLink"),
-            Arg.Any<CancellationToken>());
+        await _correlationRepository
+            .DidNotReceive()
+            .AddAsync(
+                Arg.Is<CrmPartyOperationCorrelation>(c =>
+                    c.CorrelationKind == "OpportunityPartyLink"
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -994,10 +1274,12 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Lead trying direct closed_won",
             Status = LeadStatus.Qualified,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = CreateConvertHandler();
 
@@ -1011,7 +1293,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: null,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_term");
+            IdempotencyKey: "idem_convert_term"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1019,7 +1302,9 @@ public class LeadQualificationAndConversionTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT");
-        await _opportunityRepository.DidNotReceive().AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1033,10 +1318,12 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Forbidden Conversion Lead",
             Status = LeadStatus.Qualified,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.HasPermission("crm.opportunities.create").Returns(false);
 
@@ -1051,7 +1338,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: null,
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_forbidden");
+            IdempotencyKey: "idem_convert_forbidden"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1060,7 +1348,9 @@ public class LeadQualificationAndConversionTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_FORBIDDEN");
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await _opportunityRepository.DidNotReceive().AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -1077,10 +1367,12 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Concurrent Conversion Conflict Lead",
             Status = LeadStatus.Qualified,
-            RowVersion = currentBytes
+            RowVersion = currentBytes,
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = CreateConvertHandler();
         var command = new ConvertLeadToOpportunityCommand(
@@ -1093,7 +1385,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: null,
             ExpectedRowVersion: Convert.ToBase64String(staleBytes),
-            IdempotencyKey: "idem_convert_conflict");
+            IdempotencyKey: "idem_convert_conflict"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1102,7 +1395,9 @@ public class LeadQualificationAndConversionTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_CONCURRENCY_CONFLICT");
         result.Error.Type.Should().Be(ErrorType.Conflict);
-        await _opportunityRepository.DidNotReceive().AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -1122,10 +1417,12 @@ public class LeadQualificationAndConversionTests
             VerifiedPartyId = orgPartyId,
             EstimatedValue = 100000m,
             Currency = "SAR",
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
         _currentUser.IsSystemProtectedAdmin.Returns(true);
         _currentUser.HasPermission("crm.opportunities.create").Returns(false);
 
@@ -1140,7 +1437,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: "System Admin direct provisioning",
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_admin_override");
+            IdempotencyKey: "idem_convert_admin_override"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1151,7 +1449,9 @@ public class LeadQualificationAndConversionTests
         result.Value.Lead.Status.Should().Be(LeadStatus.Converted);
         result.Value.Opportunity.Should().NotBeNull();
         result.Value.Opportunity.Title.Should().Be("Admin Created Opportunity");
-        await _opportunityRepository.Received(1).AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .Received(1)
+            .AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -1175,10 +1475,12 @@ public class LeadQualificationAndConversionTests
             VerifiedPartyId = orgPartyId,
             EstimatedValue = 1500000m,
             Currency = "SAR",
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.HasPermission("crm.opportunities.create").Returns(true);
 
@@ -1193,7 +1495,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.Expansion,
             DirectCreateRationale: "تأكيد التوافق مع الخطة الاستراتيجية للقطاع التجاري",
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_arabic_utf8");
+            IdempotencyKey: "idem_convert_arabic_utf8"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1204,26 +1507,39 @@ public class LeadQualificationAndConversionTests
         result.Value.Opportunity.Title.Should().Be(arabicTitle);
         result.Value.Lead.Status.Should().Be(LeadStatus.Converted);
 
-        await _opportunityRepository.Received(1).AddAsync(
-            Arg.Is<CrmOpportunity>(o =>
-                o.Title == arabicTitle &&
-                o.EstimatedAmount == 1500000m &&
-                o.PartyId == orgPartyId &&
-                o.DirectCreateRationale == "تأكيد التوافق مع الخطة الاستراتيجية للقطاع التجاري"),
-            Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmOpportunity>(o =>
+                    o.Title == arabicTitle
+                    && o.EstimatedAmount == 1500000m
+                    && o.PartyId == orgPartyId
+                    && o.DirectCreateRationale
+                        == "تأكيد التوافق مع الخطة الاستراتيجية للقطاع التجاري"
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
-        await _correlationRepository.Received(1).AddAsync(
-            Arg.Is<CrmPartyOperationCorrelation>(c =>
-                c.CrmEntityType == "crm.opportunity" &&
-                c.PartyId == orgPartyId &&
-                c.CorrelationKind == "OpportunityPartyLink"),
-            Arg.Any<CancellationToken>());
+        await _correlationRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmPartyOperationCorrelation>(c =>
+                    c.CrmEntityType == "crm.opportunity"
+                    && c.PartyId == orgPartyId
+                    && c.CorrelationKind == "OpportunityPartyLink"
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
-        _idempotencyStore.Received(1).AddReceipt(
-            Arg.Is<CrmIdempotencyReceipt>(r =>
-                r.OperationKey == "crm.leads.convert" &&
-                r.TargetEntityId == leadId &&
-                r.StatusCode == 201));
+        _idempotencyStore
+            .Received(1)
+            .AddReceipt(
+                Arg.Is<CrmIdempotencyReceipt>(r =>
+                    r.OperationKey == "crm.leads.convert"
+                    && r.TargetEntityId == leadId
+                    && r.StatusCode == 201
+                )
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -1248,10 +1564,11 @@ public class LeadQualificationAndConversionTests
             VerifiedPartyId = orgPartyId,
             EstimatedValue = 500000m,
             Currency = "USD",
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
             .Returns(_ => new CrmLead
             {
                 Id = leadId,
@@ -1263,7 +1580,7 @@ public class LeadQualificationAndConversionTests
                 VerifiedPartyId = orgPartyId,
                 EstimatedValue = 500000m,
                 Currency = "USD",
-                RowVersion = Guid.NewGuid().ToByteArray()
+                RowVersion = Guid.NewGuid().ToByteArray(),
             });
 
         // The canonical party already has an existing CrmAccountPartyRef in CRM
@@ -1272,23 +1589,34 @@ public class LeadQualificationAndConversionTests
             Id = existingAccountId,
             TenantId = _tenantId,
             PartyId = orgPartyId,
-            PartyTypeSnapshot = PartyTypeSnapshot.Organization
+            PartyTypeSnapshot = PartyTypeSnapshot.Organization,
         };
-        _accountPartyRefRepository.GetByPartyIdAsync(orgPartyId, Arg.Any<CancellationToken>())
+        _accountPartyRefRepository
+            .GetByPartyIdAsync(orgPartyId, Arg.Any<CancellationToken>())
             .Returns(existingAccount);
 
-        _correlationRepository.ExistsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _correlationRepository
+            .ExistsAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         // Attempt 1: Simulate SaveChangesAsync failure after external party or validation succeeds
         var callCount = 0;
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 callCount++;
                 if (callCount == 1)
                 {
-                    throw new InvalidOperationException("Simulated transient database exception during attempt 1 save");
+                    throw new InvalidOperationException(
+                        "Simulated transient database exception during attempt 1 save"
+                    );
                 }
                 return Task.FromResult(1);
             });
@@ -1304,11 +1632,14 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: "Recovery verification",
             ExpectedRowVersion: "",
-            IdempotencyKey: idempotencyKey);
+            IdempotencyKey: idempotencyKey
+        );
 
         // Act 1: First attempt throws SaveChanges failure
         var attempt1 = async () => await handler.Handle(command, CancellationToken.None);
-        await attempt1.Should().ThrowAsync<InvalidOperationException>()
+        await attempt1
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
             .WithMessage("*Simulated transient database exception*");
 
         // Clear mock calls to strictly verify what attempt 2 creates during retry
@@ -1327,27 +1658,42 @@ public class LeadQualificationAndConversionTests
         result2.Value.Lead.Status.Should().Be(LeadStatus.Converted);
 
         // Verify canonical account was reused and NOT duplicated
-        await _accountPartyRefRepository.DidNotReceive().AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
+        await _accountPartyRefRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
 
         // Verify exactly 1 opportunity was added during retry attempt
-        await _opportunityRepository.Received(1).AddAsync(
-            Arg.Is<CrmOpportunity>(o => o.PartyId == orgPartyId && o.AccountId == existingAccountId),
-            Arg.Any<CancellationToken>());
+        await _opportunityRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmOpportunity>(o =>
+                    o.PartyId == orgPartyId && o.AccountId == existingAccountId
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         // Verify exactly 1 correlation was recorded
-        await _correlationRepository.Received(1).AddAsync(
-            Arg.Is<CrmPartyOperationCorrelation>(c =>
-                c.CrmEntityType == "crm.opportunity" &&
-                c.PartyId == orgPartyId &&
-                c.CorrelationKind == "OpportunityPartyLink"),
-            Arg.Any<CancellationToken>());
+        await _correlationRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmPartyOperationCorrelation>(c =>
+                    c.CrmEntityType == "crm.opportunity"
+                    && c.PartyId == orgPartyId
+                    && c.CorrelationKind == "OpportunityPartyLink"
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         // Verify idempotency receipt was added with 201 Created
-        _idempotencyStore.Received(1).AddReceipt(
-            Arg.Is<CrmIdempotencyReceipt>(r =>
-                r.OperationKey == "crm.leads.convert" &&
-                r.TargetEntityId == leadId &&
-                r.StatusCode == 201));
+        _idempotencyStore
+            .Received(1)
+            .AddReceipt(
+                Arg.Is<CrmIdempotencyReceipt>(r =>
+                    r.OperationKey == "crm.leads.convert"
+                    && r.TargetEntityId == leadId
+                    && r.StatusCode == 201
+                )
+            );
 
         // SaveChangesAsync was invoked twice total (attempt 1 failed, attempt 2 succeeded)
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -1372,13 +1718,21 @@ public class LeadQualificationAndConversionTests
             Email = "faisal@qiddiya.example",
             Phone = "+966501112233",
             Status = LeadStatus.Qualified,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _partyWriteFacade.EnsureOrganizationPartyAsync("Qiddiya Sports Group", null, Arg.Any<CancellationToken>())
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _partyWriteFacade
+            .EnsureOrganizationPartyAsync(
+                "Qiddiya Sports Group",
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(generatedOrgPartyId);
-        _partyWriteFacade.EnsurePersonPartyAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>())
+        _partyWriteFacade
+            .EnsurePersonPartyAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>())
             .Returns(generatedPersonPartyId);
 
         var handler = CreateConvertHandler();
@@ -1392,7 +1746,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: "Converted from qualified lead",
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_convert_autoprovision_party");
+            IdempotencyKey: "idem_convert_autoprovision_party"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1405,15 +1760,40 @@ public class LeadQualificationAndConversionTests
         result.Value.Opportunity.PartyId.Should().Be("enc_" + generatedOrgPartyId.ToString("N"));
         result.Value.Opportunity.AccountId.Should().NotBeNullOrEmpty();
 
-        await _partyWriteFacade.Received(1).EnsureOrganizationPartyAsync("Qiddiya Sports Group", null, Arg.Any<CancellationToken>());
-        await _partyWriteFacade.Received(1).EnsurePersonPartyAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>());
-        await _partyWriteFacade.Received(1).EnsureRelationshipAsync(generatedPersonPartyId, generatedOrgPartyId, "PrimaryContact", Arg.Any<CancellationToken>());
-        await _accountPartyRefRepository.Received(1).AddAsync(
-            Arg.Is<CrmAccountPartyRef>(a => a.PartyId == generatedOrgPartyId && a.TenantId == _tenantId),
-            Arg.Any<CancellationToken>());
-        await _contactPartyRefRepository.Received(1).AddAsync(
-            Arg.Is<CrmContactPartyRef>(c => c.PersonPartyId == generatedPersonPartyId && c.TenantId == _tenantId),
-            Arg.Any<CancellationToken>());
+        await _partyWriteFacade
+            .Received(1)
+            .EnsureOrganizationPartyAsync(
+                "Qiddiya Sports Group",
+                null,
+                Arg.Any<CancellationToken>()
+            );
+        await _partyWriteFacade
+            .Received(1)
+            .EnsurePersonPartyAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>());
+        await _partyWriteFacade
+            .Received(1)
+            .EnsureRelationshipAsync(
+                generatedPersonPartyId,
+                generatedOrgPartyId,
+                "PrimaryContact",
+                Arg.Any<CancellationToken>()
+            );
+        await _accountPartyRefRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmAccountPartyRef>(a =>
+                    a.PartyId == generatedOrgPartyId && a.TenantId == _tenantId
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        await _contactPartyRefRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmContactPartyRef>(c =>
+                    c.PersonPartyId == generatedPersonPartyId && c.TenantId == _tenantId
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -1432,7 +1812,7 @@ public class LeadQualificationAndConversionTests
             Status = LeadStatus.Converted,
             ConvertedOpportunityId = oppId,
             ConvertedAtUtc = DateTime.UtcNow.AddMinutes(-10),
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
         var unprogressedOpp = new CrmOpportunity
@@ -1445,22 +1825,29 @@ public class LeadQualificationAndConversionTests
             StageLabelEnSnapshot = "Discovery",
             Status = OpportunityStatus.Open,
             IsDeleted = false,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(unprogressedOpp);
-        _opportunityRepository.GetStageHistoryAsync(oppId, Arg.Any<CancellationToken>())
-            .Returns(new List<CrmOpportunityStageHistory>
-            {
-                new()
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(unprogressedOpp);
+        _opportunityRepository
+            .GetStageHistoryAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(
+                new List<CrmOpportunityStageHistory>
                 {
-                    Id = Guid.NewGuid(),
-                    OpportunityId = oppId,
-                    ToStageKey = "default.discovery",
-                    TransitionKind = OpportunityStageTransitionKind.Created
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        OpportunityId = oppId,
+                        ToStageKey = "default.discovery",
+                        TransitionKind = OpportunityStageTransitionKind.Created,
+                    },
                 }
-            });
+            );
 
         var handler = new UpdateLeadCommandHandler(
             _leadRepository,
@@ -1471,13 +1858,15 @@ public class LeadQualificationAndConversionTests
             _restrictedFieldsResolver,
             _idempotencyStore,
             _opportunityRepository,
-            _pipelineRepository);
+            _pipelineRepository
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
             TargetStatus: LeadStatus.Qualified,
             ExpectedRowVersion: Convert.ToBase64String(rowVersion),
-            IdempotencyKey: "idem_revert_converted_unprogressed");
+            IdempotencyKey: "idem_revert_converted_unprogressed"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1509,7 +1898,7 @@ public class LeadQualificationAndConversionTests
             Status = LeadStatus.Converted,
             ConvertedOpportunityId = oppId,
             ConvertedAtUtc = DateTime.UtcNow.AddHours(-2),
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
         var progressedOpp = new CrmOpportunity
@@ -1522,30 +1911,37 @@ public class LeadQualificationAndConversionTests
             StageLabelEnSnapshot = "Proposal",
             Status = OpportunityStatus.Open,
             IsDeleted = false,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(progressedOpp);
-        _opportunityRepository.GetStageHistoryAsync(oppId, Arg.Any<CancellationToken>())
-            .Returns(new List<CrmOpportunityStageHistory>
-            {
-                new()
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(progressedOpp);
+        _opportunityRepository
+            .GetStageHistoryAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(
+                new List<CrmOpportunityStageHistory>
                 {
-                    Id = Guid.NewGuid(),
-                    OpportunityId = oppId,
-                    ToStageKey = "default.discovery",
-                    TransitionKind = OpportunityStageTransitionKind.Created
-                },
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    OpportunityId = oppId,
-                    FromStageKey = "default.discovery",
-                    ToStageKey = "default.proposal",
-                    TransitionKind = OpportunityStageTransitionKind.OverrideSkipForward
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        OpportunityId = oppId,
+                        ToStageKey = "default.discovery",
+                        TransitionKind = OpportunityStageTransitionKind.Created,
+                    },
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        OpportunityId = oppId,
+                        FromStageKey = "default.discovery",
+                        ToStageKey = "default.proposal",
+                        TransitionKind = OpportunityStageTransitionKind.OverrideSkipForward,
+                    },
                 }
-            });
+            );
 
         var handler = new UpdateLeadCommandHandler(
             _leadRepository,
@@ -1556,13 +1952,15 @@ public class LeadQualificationAndConversionTests
             _restrictedFieldsResolver,
             _idempotencyStore,
             _opportunityRepository,
-            _pipelineRepository);
+            _pipelineRepository
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
             TargetStatus: LeadStatus.Qualified,
             ExpectedRowVersion: Convert.ToBase64String(rowVersion),
-            IdempotencyKey: "idem_revert_converted_progressed");
+            IdempotencyKey: "idem_revert_converted_progressed"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1593,10 +1991,12 @@ public class LeadQualificationAndConversionTests
             DisqualificationReasonCode = "TIMING",
             DisqualificationReason = "Deferred to Q4",
             DisqualifiedAtUtc = DateTime.UtcNow.AddDays(-10),
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = new QualifyLeadCommandHandler(
             _leadRepository,
@@ -1605,7 +2005,8 @@ public class LeadQualificationAndConversionTests
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
-            _restrictedFieldsResolver);
+            _restrictedFieldsResolver
+        );
 
         var command = new QualifyLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -1614,7 +2015,8 @@ public class LeadQualificationAndConversionTests
             DisqualificationReason: null,
             QualificationNotes: "Q4 budget approved — re-qualified",
             ExpectedRowVersion: "",
-            IdempotencyKey: "idem_requalify_disqualified");
+            IdempotencyKey: "idem_requalify_disqualified"
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -1644,7 +2046,7 @@ public class LeadQualificationAndConversionTests
             Status = LeadStatus.Converted,
             ConvertedOpportunityId = oppId,
             ConvertedAtUtc = DateTime.UtcNow.AddHours(-1),
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
         var rolledBackOpp = new CrmOpportunity
@@ -1657,11 +2059,15 @@ public class LeadQualificationAndConversionTests
             StageLabelEnSnapshot = "Discovery",
             Status = OpportunityStatus.Open,
             IsDeleted = false,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(rolledBackOpp);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(rolledBackOpp);
 
         var handler = new UpdateLeadCommandHandler(
             _leadRepository,
@@ -1672,13 +2078,15 @@ public class LeadQualificationAndConversionTests
             _restrictedFieldsResolver,
             _idempotencyStore,
             _opportunityRepository,
-            _pipelineRepository);
+            _pipelineRepository
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
             TargetStatus: LeadStatus.Qualified,
             ExpectedRowVersion: Convert.ToBase64String(rowVersion),
-            IdempotencyKey: "idem_revert_after_deal_rollback");
+            IdempotencyKey: "idem_revert_after_deal_rollback"
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -1699,10 +2107,12 @@ public class LeadQualificationAndConversionTests
             Title = "Qualified Lead With Invalid Stage Target",
             Status = LeadStatus.Qualified,
             VerifiedPartyId = Guid.NewGuid(),
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = new ConvertLeadToOpportunityCommandHandler(
             _leadRepository,
@@ -1717,7 +2127,8 @@ public class LeadQualificationAndConversionTests
             _visibilityPolicy,
             _idEncryption,
             _restrictedFieldsResolver,
-            _partyWriteFacade);
+            _partyWriteFacade
+        );
 
         var command = new ConvertLeadToOpportunityCommand(
             LeadId: "enc_" + leadId.ToString("N"),
@@ -1729,7 +2140,8 @@ public class LeadQualificationAndConversionTests
             DealKind: DealKind.NewBusiness,
             DirectCreateRationale: null,
             ExpectedRowVersion: Convert.ToBase64String(lead.RowVersion),
-            IdempotencyKey: "idem_convert_unknown_stage");
+            IdempotencyKey: "idem_convert_unknown_stage"
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
@@ -1740,7 +2152,9 @@ public class LeadQualificationAndConversionTests
     [Theory]
     [InlineData(LeadStatus.Converted)]
     [InlineData(LeadStatus.Disqualified)]
-    public async Task UpdateLead_WithTerminalTargetStatus_ShouldRejectBypassWithValidationError(LeadStatus terminalTarget)
+    public async Task UpdateLead_WithTerminalTargetStatus_ShouldRejectBypassWithValidationError(
+        LeadStatus terminalTarget
+    )
     {
         var leadId = Guid.NewGuid();
         var rowVersion = Guid.NewGuid().ToByteArray();
@@ -1750,10 +2164,12 @@ public class LeadQualificationAndConversionTests
             TenantId = _tenantId,
             Title = "Working Lead Bypassing Endpoint",
             Status = LeadStatus.Working,
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = new UpdateLeadCommandHandler(
             _leadRepository,
@@ -1764,13 +2180,15 @@ public class LeadQualificationAndConversionTests
             _restrictedFieldsResolver,
             _idempotencyStore,
             _opportunityRepository,
-            _pipelineRepository);
+            _pipelineRepository
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
             TargetStatus: terminalTarget,
             ExpectedRowVersion: Convert.ToBase64String(rowVersion),
-            IdempotencyKey: "idem_update_terminal_bypass_" + terminalTarget);
+            IdempotencyKey: "idem_update_terminal_bypass_" + terminalTarget
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
@@ -1790,10 +2208,12 @@ public class LeadQualificationAndConversionTests
             Title = "Negative Value Attack Lead",
             Status = LeadStatus.Working,
             EstimatedValue = 50000m,
-            RowVersion = rowVersion
+            RowVersion = rowVersion,
         };
 
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
 
         var handler = new UpdateLeadCommandHandler(
             _leadRepository,
@@ -1804,13 +2224,15 @@ public class LeadQualificationAndConversionTests
             _restrictedFieldsResolver,
             _idempotencyStore,
             _opportunityRepository,
-            _pipelineRepository);
+            _pipelineRepository
+        );
 
         var command = new UpdateLeadCommand(
             LeadId: "enc_" + leadId.ToString("N"),
             EstimatedValue: -100m,
             ExpectedRowVersion: Convert.ToBase64String(rowVersion),
-            IdempotencyKey: "idem_update_neg_val");
+            IdempotencyKey: "idem_update_neg_val"
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
         result.IsSuccess.Should().BeFalse();

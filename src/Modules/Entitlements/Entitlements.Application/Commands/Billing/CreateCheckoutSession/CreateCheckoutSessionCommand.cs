@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 using AstraFlow.Mediator;
-using Core.Domain.Enums;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Core.Domain.Enums;
+using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 
@@ -39,6 +39,8 @@ public sealed record CreateCheckoutSessionCommand(
     PaymentGatewayType? GatewayOverride = null,
     /// <summary>Optional caller-supplied idempotency key forwarded to the payment gateway.</summary>
     string? IdempotencyKey = null
-) : ICommand<CheckoutSessionResponse>, IIdempotentCommand, IContainsSecretsInResponse{
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+) : ICommand<CheckoutSessionResponse>, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 }

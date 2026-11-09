@@ -1,7 +1,7 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.User;
 using Identity.Domain.Interfaces;
 
@@ -20,7 +20,8 @@ public sealed class GetUsersQueryHandler
     public GetUsersQueryHandler(
         IUserRepository userRepository,
         IDataScopeService dataScopeService,
-        IMapper mapper)
+        IMapper mapper
+    )
     {
         _userRepository = userRepository;
         _dataScopeService = dataScopeService;
@@ -33,7 +34,10 @@ public sealed class GetUsersQueryHandler
     )
     {
         // Get accessible tenant IDs based on user's data scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("users.view", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "users.view",
+            ct
+        );
 
         var (items, totalCount) = await _userRepository.GetPagedAsync(
             request.Page,

@@ -7,7 +7,8 @@ namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 /// <summary>
 /// EF Core configuration for CrmUserPreferenceSettings (crm.crm_user_preferences).
 /// </summary>
-public class CrmUserPreferenceSettingsConfiguration : IEntityTypeConfiguration<CrmUserPreferenceSettings>
+public class CrmUserPreferenceSettingsConfiguration
+    : IEntityTypeConfiguration<CrmUserPreferenceSettings>
 {
     /// <summary>
     /// Configures table mapping, indexes, string lengths, and optimistic concurrency for CrmUserPreferenceSettings.
@@ -22,24 +23,15 @@ public class CrmUserPreferenceSettingsConfiguration : IEntityTypeConfiguration<C
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => new { e.TenantId, e.UserId }).IsUnique();
 
-        builder.Property(e => e.OverrideCurrencyCode)
-            .HasMaxLength(10);
+        builder.Property(e => e.OverrideCurrencyCode).HasMaxLength(10);
 
-        builder.Property(e => e.DefaultDealViewMode)
-            .IsRequired()
-            .HasMaxLength(32);
+        builder.Property(e => e.DefaultDealViewMode).IsRequired().HasMaxLength(32);
 
-        builder.Property(e => e.DefaultPipelineCode)
-            .IsRequired()
-            .HasMaxLength(64);
+        builder.Property(e => e.DefaultPipelineCode).IsRequired().HasMaxLength(64);
 
-        builder.Property(e => e.CardDensity)
-            .IsRequired()
-            .HasMaxLength(32);
+        builder.Property(e => e.CardDensity).IsRequired().HasMaxLength(32);
 
-        builder.Property(e => e.RowVersion)
-            .HasMaxLength(16)
-            .IsConcurrencyToken();
+        builder.Property(e => e.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasQueryFilter(e => !e.IsDeleted);
     }

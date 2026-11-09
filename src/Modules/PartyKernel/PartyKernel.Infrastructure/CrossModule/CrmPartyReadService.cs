@@ -21,11 +21,18 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
         _currentUser = currentUser;
     }
 
-    public async Task<CrmPartyMaskedSummaryDto?> GetPartySummaryAsync(Guid partyId, CancellationToken cancellationToken = default)
+    public async Task<CrmPartyMaskedSummaryDto?> GetPartySummaryAsync(
+        Guid partyId,
+        CancellationToken cancellationToken = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var party = await _dbContext.Parties.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == partyId && p.TenantId == tenantId && !p.IsDeleted, cancellationToken);
+        var party = await _dbContext
+            .Parties.AsNoTracking()
+            .FirstOrDefaultAsync(
+                p => p.Id == partyId && p.TenantId == tenantId && !p.IsDeleted,
+                cancellationToken
+            );
 
         if (party is null)
             return null;
@@ -35,8 +42,12 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
 
         if (party.Type == PartyType.Organization)
         {
-            var org = await _dbContext.PartyOrganizations.AsNoTracking()
-                .FirstOrDefaultAsync(o => o.PartyId == partyId && o.TenantId == tenantId && !o.IsDeleted, cancellationToken);
+            var org = await _dbContext
+                .PartyOrganizations.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    o => o.PartyId == partyId && o.TenantId == tenantId && !o.IsDeleted,
+                    cancellationToken
+                );
             if (org is not null && !string.IsNullOrWhiteSpace(org.LegalName))
             {
                 legalNameEn = org.LegalName;
@@ -44,8 +55,12 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
         }
         else
         {
-            var person = await _dbContext.PartyPeople.AsNoTracking()
-                .FirstOrDefaultAsync(p => p.PartyId == partyId && p.TenantId == tenantId && !p.IsDeleted, cancellationToken);
+            var person = await _dbContext
+                .PartyPeople.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    p => p.PartyId == partyId && p.TenantId == tenantId && !p.IsDeleted,
+                    cancellationToken
+                );
             if (person is not null)
             {
                 legalNameEn = person.FullName ?? person.GivenName ?? party.DisplayName;
@@ -61,44 +76,65 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
         );
     }
 
-    public async Task<IReadOnlyList<CrmPartyContactPointDto>> GetPartyContactPointsAsync(Guid partyId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CrmPartyContactPointDto>> GetPartyContactPointsAsync(
+        Guid partyId,
+        CancellationToken cancellationToken = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var contactPoints = await _dbContext.ContactPoints.AsNoTracking()
+        var contactPoints = await _dbContext
+            .ContactPoints.AsNoTracking()
             .Where(cp => cp.PartyId == partyId && cp.TenantId == tenantId && !cp.IsDeleted)
             .ToListAsync(cancellationToken);
 
-        return contactPoints.Select(cp => new CrmPartyContactPointDto(
-            cp.Id,
-            cp.PartyId,
-            cp.Type.ToString(),
-            cp.Value,
-            cp.IsPrimary,
-            true
-        )).ToList();
+        return contactPoints
+            .Select(cp => new CrmPartyContactPointDto(
+                cp.Id,
+                cp.PartyId,
+                cp.Type.ToString(),
+                cp.Value,
+                cp.IsPrimary,
+                true
+            ))
+            .ToList();
     }
 
-    public async Task<IReadOnlyList<CrmPartyDatedRelationshipDto>> GetPartyRelationshipsAsync(Guid partyId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CrmPartyDatedRelationshipDto>> GetPartyRelationshipsAsync(
+        Guid partyId,
+        CancellationToken cancellationToken = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var relationships = await _dbContext.PartyRelationships.AsNoTracking()
-            .Where(r => (r.SourcePartyId == partyId || r.TargetPartyId == partyId) && r.TenantId == tenantId && !r.IsDeleted)
+        var relationships = await _dbContext
+            .PartyRelationships.AsNoTracking()
+            .Where(r =>
+                (r.SourcePartyId == partyId || r.TargetPartyId == partyId)
+                && r.TenantId == tenantId
+                && !r.IsDeleted
+            )
             .ToListAsync(cancellationToken);
 
-        return relationships.Select(r => new CrmPartyDatedRelationshipDto(
-            r.Id,
-            r.SourcePartyId,
-            r.TargetPartyId,
-            r.RelationshipType.ToString(),
-            r.ValidFrom,
-            r.ValidTo
-        )).ToList();
+        return relationships
+            .Select(r => new CrmPartyDatedRelationshipDto(
+                r.Id,
+                r.SourcePartyId,
+                r.TargetPartyId,
+                r.RelationshipType.ToString(),
+                r.ValidFrom,
+                r.ValidTo
+            ))
+            .ToList();
     }
 
-    public async Task<IReadOnlyList<CrmPartyMaskedSummaryDto>> FindCandidatePartiesAsync(string searchTerm, CrmPartyReadPurpose purpose, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CrmPartyMaskedSummaryDto>> FindCandidatePartiesAsync(
+        string searchTerm,
+        CrmPartyReadPurpose purpose,
+        CancellationToken cancellationToken = default
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var baseQuery = _dbContext.Parties.AsNoTracking()
+        var baseQuery = _dbContext
+            .Parties.AsNoTracking()
             .Where(p => p.TenantId == tenantId && !p.IsDeleted);
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
@@ -112,12 +148,14 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
             .Take(50)
             .ToListAsync(cancellationToken);
 
-        return parties.Select(party => new CrmPartyMaskedSummaryDto(
-            party.Id,
-            party.DisplayName,
-            null,
-            party.Type.ToString(),
-            !party.IsDeleted
-        )).ToList();
+        return parties
+            .Select(party => new CrmPartyMaskedSummaryDto(
+                party.Id,
+                party.DisplayName,
+                null,
+                party.Type.ToString(),
+                !party.IsDeleted
+            ))
+            .ToList();
     }
 }

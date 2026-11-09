@@ -5,21 +5,12 @@ namespace Identity.Application.DTOs.Account;
 /// <summary>
 /// Keyboard shortcut mapping item in /account/preferences.
 /// </summary>
-public sealed record AccountHotkeyItemDto(
-    string ActionId,
-    string Label,
-    string KeyCombo
-);
+public sealed record AccountHotkeyItemDto(string ActionId, string Label, string KeyCombo);
 
 /// <summary>
 /// Saved workstation layout preset item in /account/preferences.
 /// </summary>
-public sealed record AccountSavedPresetDto(
-    string Id,
-    string Name,
-    string Module,
-    bool IsDefault
-);
+public sealed record AccountSavedPresetDto(string Id, string Name, string Module, bool IsDefault);
 
 /// <summary>
 /// Response DTO for Page 7: /account/preferences (Workstation, Theme, Density & Regional Formatting).
@@ -37,6 +28,7 @@ public sealed record AccountPreferencesDto(
     string NumeralSystem,
     string CalendarSystem,
     string FirstDayOfWeek,
+    string ToastPosition,
     IReadOnlyList<AccountHotkeyItemDto> Hotkeys,
     IReadOnlyList<AccountSavedPresetDto> SavedPresets
 );
@@ -56,6 +48,7 @@ public sealed record UpdateAccountPreferencesRequest(
     [MaxLength(32)] string? NumeralSystem = null,
     [MaxLength(32)] string? CalendarSystem = null,
     [MaxLength(16)] string? FirstDayOfWeek = null,
+    [MaxLength(32)] string? ToastPosition = null,
     IReadOnlyList<AccountHotkeyItemDto>? Hotkeys = null,
     IReadOnlyList<AccountSavedPresetDto>? SavedPresets = null
 );

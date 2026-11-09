@@ -30,12 +30,17 @@ public sealed class CommittedEntityAuditDeliveryTests
         workerUser.TenantId.Returns((Guid?)null);
         workerUser.ContextTenantId.Returns((Guid?)null);
 
-        await using (var setup = new AuditDeliveryDbContext(options, new DatabaseOptions(), workerUser))
+        await using (
+            var setup = new AuditDeliveryDbContext(options, new DatabaseOptions(), workerUser)
+        )
             await setup.Database.EnsureCreatedAsync();
 
         var services = new ServiceCollection();
-        services.AddScoped<IAuditDbContext>(_ =>
-            new AuditDeliveryDbContext(options, new DatabaseOptions(), workerUser));
+        services.AddScoped<IAuditDbContext>(_ => new AuditDeliveryDbContext(
+            options,
+            new DatabaseOptions(),
+            workerUser
+        ));
         await using var provider = services.BuildServiceProvider();
 
         var service = new AuditService(
@@ -43,7 +48,8 @@ public sealed class CommittedEntityAuditDeliveryTests
             workerUser,
             Substitute.For<IHttpContextInfo>(),
             Substitute.For<Microsoft.AspNetCore.SignalR.IHubContext<AuditHub, IAuditHubClient>>(),
-            NullLogger<AuditService>.Instance);
+            NullLogger<AuditService>.Instance
+        );
 
         var auditLog = new AuditLog
         {
@@ -59,8 +65,13 @@ public sealed class CommittedEntityAuditDeliveryTests
         await service.WriteCommittedEntityChangeAsync(auditLog);
         await service.WriteCommittedEntityChangeAsync(auditLog);
 
-        await using var verification = new AuditDeliveryDbContext(options, new DatabaseOptions(), workerUser);
-        var persisted = await verification.AuditLogs.IgnoreQueryFilters()
+        await using var verification = new AuditDeliveryDbContext(
+            options,
+            new DatabaseOptions(),
+            workerUser
+        );
+        var persisted = await verification
+            .AuditLogs.IgnoreQueryFilters()
             .Where(row => row.Id == auditLog.Id && row.TenantId == auditLog.TenantId)
             .ToListAsync();
 
@@ -70,8 +81,8 @@ public sealed class CommittedEntityAuditDeliveryTests
     private sealed class AuditDeliveryDbContext(
         DbContextOptions<AuditDeliveryDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser currentUser)
-        : BaseDbContext(options, databaseOptions, currentUser), IAuditDbContext
+        ICurrentUser currentUser
+    ) : BaseDbContext(options, databaseOptions, currentUser), IAuditDbContext
     {
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 

@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
@@ -33,7 +33,8 @@ using Entity = PartyKernel.Domain.Entities.PartyOrganization;
 /// </summary>
 public sealed class UpdatePartyOrganizationFieldRestrictionTests
 {
-    private readonly IPartyOrganizationRepository _repository = Substitute.For<IPartyOrganizationRepository>();
+    private readonly IPartyOrganizationRepository _repository =
+        Substitute.For<IPartyOrganizationRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -41,7 +42,10 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdatePartyOrganizationCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdatePartyOrganizationCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdatePartyOrganizationCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -54,7 +58,6 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
-
 
         _entity = new Entity
         {
@@ -102,7 +105,12 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("partyorganizations"); // nothing restricted
 
-        var command = new UpdatePartyOrganizationCommand(_id, _partyId, "New Legal Name", OriginalTaxId);
+        var command = new UpdatePartyOrganizationCommand(
+            _id,
+            _partyId,
+            "New Legal Name",
+            OriginalTaxId
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -117,7 +125,12 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("partyorganizations", "LegalName");
 
-        var command = new UpdatePartyOrganizationCommand(_id, _partyId, "Attacker LLC", OriginalTaxId);
+        var command = new UpdatePartyOrganizationCommand(
+            _id,
+            _partyId,
+            "Attacker LLC",
+            OriginalTaxId
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -143,7 +156,12 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
             .GetRestrictedFieldsAsync("partyorganizations", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdatePartyOrganizationCommand(_id, _partyId, "New Legal Name", OriginalTaxId);
+        var command = new UpdatePartyOrganizationCommand(
+            _id,
+            _partyId,
+            "New Legal Name",
+            OriginalTaxId
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -159,7 +177,12 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("partyorganizations", "TaxId");
 
-        var command = new UpdatePartyOrganizationCommand(_id, _partyId, OriginalLegalName, "EG-9999999");
+        var command = new UpdatePartyOrganizationCommand(
+            _id,
+            _partyId,
+            OriginalLegalName,
+            "EG-9999999"
+        );
 
         var result = await RunThroughBehavior(command);
 

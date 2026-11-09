@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
@@ -22,7 +22,10 @@ namespace CustomFields.Application.Queries;
 /// caller's tenant.
 /// </summary>
 public sealed partial class GetEntityCustomFieldValuesQueryHandler
-    : IRequestHandler<GetEntityCustomFieldValuesQuery, Result<IReadOnlyList<EntityCustomFieldValueResponse>>>
+    : IRequestHandler<
+        GetEntityCustomFieldValuesQuery,
+        Result<IReadOnlyList<EntityCustomFieldValueResponse>>
+    >
 {
     private readonly ICustomFieldRepository _definitions;
     private readonly ICustomFieldValueRepository _values;
@@ -55,7 +58,8 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         IValueTypeHandlerRegistry registry,
         ICustomFieldRestrictionResolver restrictions,
         IFieldVisibilityRuleLoader visibilityRules,
-        IFieldVisibilityEvaluator visibility)
+        IFieldVisibilityEvaluator visibility
+    )
     {
         _definitions = definitions;
         _values = values;
@@ -95,14 +99,16 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
 
     public async Task<Result<IReadOnlyList<EntityCustomFieldValueResponse>>> Handle(
         GetEntityCustomFieldValuesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var entityType = _entityTypes.Get(request.EntityTypeKey);
         if (entityType is null)
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+            );
         }
 
         if (!_currentUser.HasPermission($"{entityType.PermissionResource}.view"))
@@ -118,25 +124,36 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["customFields.values.invalidOwnerId"]);
+                    _l["customFields.values.invalidOwnerId"]
+                );
             }
 
             var tenantId = _currentUser.EffectiveTenantId;
-            var exists = await _existence.ExistsAsync(request.EntityTypeKey, decrypted.Value, tenantId, ct);
+            var exists = await _existence.ExistsAsync(
+                request.EntityTypeKey,
+                decrypted.Value,
+                tenantId,
+                ct
+            );
             if (!exists)
             {
-                var entityDisplayName = _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
-                    ? entityType.DisplayNameAr
-                    : entityType.DisplayNameEn;
+                var entityDisplayName =
+                    _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
+                        ? entityType.DisplayNameAr
+                        : entityType.DisplayNameEn;
                 return Error.NotFound(
                     ErrorCodes.NotFound,
-                    _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]);
+                    _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]
+                );
             }
 
             ownerId = decrypted.Value;
         }
 
-        var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+        var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(
+            request.EntityTypeKey,
+            ct
+        );
 
         // ── Tier 1 field-level security, read side (pre-plan rulings R1, R2, R3) ──
         //
@@ -154,12 +171,15 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         // save handler skips restricted keys rather than treating their absence as a
         // clear (slice 2).
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
-        var canViewSensitive = _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive");
-        IReadOnlyList<CustomField> definitions =
-            allDefinitions
-                .Where(d => (restrictedKeys.Count == 0 || !restrictedKeys.Contains(d.Key))
-                         && (canViewSensitive || d.Sensitivity < FieldSensitivity.Confidential))
-                .ToList();
+        var canViewSensitive =
+            _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("custom-fields.view-sensitive");
+        IReadOnlyList<CustomField> definitions = allDefinitions
+            .Where(d =>
+                (restrictedKeys.Count == 0 || !restrictedKeys.Contains(d.Key))
+                && (canViewSensitive || d.Sensitivity < FieldSensitivity.Confidential)
+            )
+            .ToList();
 
         // Grouped, not a bare ToDictionary: the global tenant filter surfaces both a
         // tenant-scoped row and a global (TenantId == null) row for the same
@@ -190,23 +210,41 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
             // around). No ambient tenant (platform/global context) has nothing to check
             // the flag against -- stays on the old shape, same as the flag simply being
             // off.
-            useCutover = _cutoverOptions.Value.Enabled
+            useCutover =
+                _cutoverOptions.Value.Enabled
                 && IsEntityTypeRegisteredForCutover(request.EntityTypeKey)
                 && _currentUser.TenantId is { } tid
                 && await _featureChecker.IsEnabledAsync(
-                    tid, CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey), ct);
+                    tid,
+                    CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey),
+                    ct
+                );
 
             if (useCutover)
             {
-                entityValuesByFieldId = (await _entityFieldValues.GetByOwnerAsync(request.EntityTypeKey, ownerId.Value, ct))
+                entityValuesByFieldId = (
+                    await _entityFieldValues.GetByOwnerAsync(
+                        request.EntityTypeKey,
+                        ownerId.Value,
+                        ct
+                    )
+                )
                     .GroupBy(v => v.FieldDefinitionId)
-                    .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.OrderByDescending(v => v.TenantId.HasValue).First()
+                    );
             }
             else
             {
-                valuesByFieldId = (await _values.GetByOwnerAsync(request.EntityTypeKey, ownerId.Value, ct))
+                valuesByFieldId = (
+                    await _values.GetByOwnerAsync(request.EntityTypeKey, ownerId.Value, ct)
+                )
                     .GroupBy(v => v.CustomFieldId)
-                    .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.OrderByDescending(v => v.TenantId.HasValue).First()
+                    );
             }
         }
 
@@ -234,9 +272,10 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         // field disclose a restricted operand's value, an inference channel on the boundary Tier 1
         // exists to hold.
         var ruleInputs = await _visibilityRules.LoadAsync(definitions, null, ct);
-        var visibility = ruleInputs.Count == 0
-            ? FieldVisibilityResult.NothingHidden
-            : _visibility.Evaluate(ruleInputs, valuesByKey);
+        var visibility =
+            ruleInputs.Count == 0
+                ? FieldVisibilityResult.NothingHidden
+                : _visibility.Evaluate(ruleInputs, valuesByKey);
 
         // WHEN THERE IS NO OWNER (the create-form shape) every value above is null, so every
         // conditional field evaluates to hidden. That is correct for an empty record -- and it is
@@ -246,12 +285,14 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         var descriptorsByKey = BuildDescriptorsByTargetKey(ruleInputs);
 
         return definitions
-            .Select(definition => BuildResponse(
-                definition,
-                scalarByDefinitionId.GetValueOrDefault(definition.Id),
-                visibility.HiddenFieldKeys.Contains(definition.Key),
-                descriptorsByKey.GetValueOrDefault(definition.Key)))
+            .Select(definition =>
+                BuildResponse(
+                    definition,
+                    scalarByDefinitionId.GetValueOrDefault(definition.Id),
+                    visibility.HiddenFieldKeys.Contains(definition.Key),
+                    descriptorsByKey.GetValueOrDefault(definition.Key)
+                )
+            )
             .ToList();
     }
 }
-

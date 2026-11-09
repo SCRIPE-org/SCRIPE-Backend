@@ -1,9 +1,9 @@
-﻿using Entitlements.Application.Queries.Pricing.GetExchangeRates;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Pricing.GetExchangeRates;
 using Entitlements.Domain.Entities;
-using Core.Application.Common;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 

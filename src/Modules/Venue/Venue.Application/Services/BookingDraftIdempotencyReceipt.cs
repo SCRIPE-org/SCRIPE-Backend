@@ -8,4 +8,5 @@ namespace Venue.Application.Services;
 public sealed record BookingDraftIdempotencyReceipt(
     int FingerprintVersion,
     string RequestFingerprint,
-    string EncryptedReservationId);
+    string EncryptedReservationId
+);

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +11,8 @@ namespace Identity.Application.Commands.User;
 /// Executes the business operations for processing the <see cref="BulkDeleteUsers"/> command.
 /// Integrates with localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class BulkDeleteUsersCommandHandler : IRequestHandler<BulkDeleteUsersCommand, Result<int>>
+public sealed class BulkDeleteUsersCommandHandler
+    : IRequestHandler<BulkDeleteUsersCommand, Result<int>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IAdminRepository _adminRepository;

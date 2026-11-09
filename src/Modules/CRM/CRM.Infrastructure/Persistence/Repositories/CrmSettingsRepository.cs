@@ -1,6 +1,6 @@
-using CRM.Infrastructure.Persistence;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
+using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence.Repositories;
@@ -98,12 +98,10 @@ public class CrmSettingsRepository : ICrmSettingsRepository
         CancellationToken ct = default
     )
     {
-        var tracked = await _context
-            .TenantSettings
-            .FirstOrDefaultAsync(
-                s => (s.Id == settings.Id || s.TenantId == settings.TenantId) && !s.IsDeleted,
-                ct
-            );
+        var tracked = await _context.TenantSettings.FirstOrDefaultAsync(
+            s => (s.Id == settings.Id || s.TenantId == settings.TenantId) && !s.IsDeleted,
+            ct
+        );
 
         if (tracked != null)
         {
@@ -166,16 +164,14 @@ public class CrmSettingsRepository : ICrmSettingsRepository
         CancellationToken ct = default
     )
     {
-        var tracked = await _context
-            .UserPreferences
-            .FirstOrDefaultAsync(
-                p =>
-                    (
-                        p.Id == preferences.Id
-                        || (p.TenantId == preferences.TenantId && p.UserId == preferences.UserId)
-                    ) && !p.IsDeleted,
-                ct
-            );
+        var tracked = await _context.UserPreferences.FirstOrDefaultAsync(
+            p =>
+                (
+                    p.Id == preferences.Id
+                    || (p.TenantId == preferences.TenantId && p.UserId == preferences.UserId)
+                ) && !p.IsDeleted,
+            ct
+        );
 
         if (tracked != null)
         {

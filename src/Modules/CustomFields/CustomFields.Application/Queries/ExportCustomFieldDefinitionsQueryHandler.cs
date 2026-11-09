@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
@@ -71,7 +71,8 @@ public sealed class ExportCustomFieldDefinitionsQueryHandler
         IEntityTypeRegistry entityTypes,
         ICustomFieldRestrictionResolver restrictions,
         ICustomFieldDefinitionExportService exporter,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _entityTypes = entityTypes;
@@ -81,18 +82,23 @@ public sealed class ExportCustomFieldDefinitionsQueryHandler
     }
 
     public async Task<Result<ExportResult>> Handle(
-        ExportCustomFieldDefinitionsQuery request, CancellationToken ct)
+        ExportCustomFieldDefinitionsQuery request,
+        CancellationToken ct
+    )
     {
         // Validated rather than allowed to return an empty workbook. An unregistered key naturally
         // matches no row, so without this a typo produces a plausible "this entity type has no
         // custom fields" -- the same false-negative shape every other handler in this module guards
         // against.
-        if (!string.IsNullOrEmpty(request.EntityTypeKey)
-            && !_entityTypes.IsRegistered(request.EntityTypeKey))
+        if (
+            !string.IsNullOrEmpty(request.EntityTypeKey)
+            && !_entityTypes.IsRegistered(request.EntityTypeKey)
+        )
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+            );
         }
 
         // Tenant scoping comes from the ambient filter on this read -- see the type doc for why no
@@ -102,8 +108,11 @@ public sealed class ExportCustomFieldDefinitionsQueryHandler
             page: 1,
             pageSize: MaxExportRows + 1,
             search: null,
-            entityTypeKey: string.IsNullOrEmpty(request.EntityTypeKey) ? null : request.EntityTypeKey,
-            ct);
+            entityTypeKey: string.IsNullOrEmpty(request.EntityTypeKey)
+                ? null
+                : request.EntityTypeKey,
+            ct
+        );
 
         if (definitions.Count > MaxExportRows)
         {
@@ -112,7 +121,8 @@ public sealed class ExportCustomFieldDefinitionsQueryHandler
             // tell. Naming the cap tells them to narrow by entity type.
             return Error.Validation(
                 ErrorCodes.Range,
-                _l["customFields.export.tooManyRows", new { max = MaxExportRows }]);
+                _l["customFields.export.tooManyRows", new { max = MaxExportRows }]
+            );
         }
 
         var visible = FilterRestricted(definitions);
@@ -151,9 +161,8 @@ public sealed class ExportCustomFieldDefinitionsQueryHandler
 
             var restricted = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
             visible.AddRange(
-                restricted.Count == 0
-                    ? group
-                    : group.Where(d => !restricted.Contains(d.Key)));
+                restricted.Count == 0 ? group : group.Where(d => !restricted.Contains(d.Key))
+            );
         }
 
         // Re-sorted after grouping: GroupBy's output order follows first appearance, so without this

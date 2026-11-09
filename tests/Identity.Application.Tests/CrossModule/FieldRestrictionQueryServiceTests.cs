@@ -49,7 +49,10 @@ public sealed class FieldRestrictionQueryServiceTests
 
     private void NoRolePermissions() =>
         _rolePermissions
-            .GetActiveWithRestrictedFieldsByResourceAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .GetActiveWithRestrictedFieldsByResourceAsync(
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<RolePermission>());
 
     private void NoGroupRestrictions() =>
@@ -65,7 +68,8 @@ public sealed class FieldRestrictionQueryServiceTests
             .Returns(new List<RolePermission> { RolePermissionWith("""["salary","ssn"]""") });
         NoGroupRestrictions();
 
-        var result = await Build().GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
+        var result = await Build()
+            .GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
 
         result.Should().BeEquivalentTo("salary", "ssn");
     }
@@ -78,7 +82,8 @@ public sealed class FieldRestrictionQueryServiceTests
             .GetActiveRestrictionsByResourceAsync(Resource, Arg.Any<CancellationToken>())
             .Returns(new List<UserGroupRestriction> { GroupRestrictionWith("""["nationalId"]""") });
 
-        var result = await Build().GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
+        var result = await Build()
+            .GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
 
         result.Should().BeEquivalentTo("nationalId");
     }
@@ -97,7 +102,8 @@ public sealed class FieldRestrictionQueryServiceTests
             .GetActiveRestrictionsByResourceAsync(Resource, Arg.Any<CancellationToken>())
             .Returns(new List<UserGroupRestriction> { GroupRestrictionWith("""["nationalId"]""") });
 
-        var result = await Build().GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
+        var result = await Build()
+            .GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
 
         result.Should().BeEquivalentTo("salary", "nationalId");
     }
@@ -107,16 +113,19 @@ public sealed class FieldRestrictionQueryServiceTests
     {
         _rolePermissions
             .GetActiveWithRestrictedFieldsByResourceAsync(Resource, Arg.Any<CancellationToken>())
-            .Returns(new List<RolePermission>
-            {
-                RolePermissionWith("""["salary"]"""),
-                RolePermissionWith("""["salary","notes"]"""),
-            });
+            .Returns(
+                new List<RolePermission>
+                {
+                    RolePermissionWith("""["salary"]"""),
+                    RolePermissionWith("""["salary","notes"]"""),
+                }
+            );
         _userGroups
             .GetActiveRestrictionsByResourceAsync(Resource, Arg.Any<CancellationToken>())
             .Returns(new List<UserGroupRestriction> { GroupRestrictionWith("""["salary"]""") });
 
-        var result = await Build().GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
+        var result = await Build()
+            .GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
 
         result.Should().BeEquivalentTo("salary", "notes");
     }
@@ -129,7 +138,8 @@ public sealed class FieldRestrictionQueryServiceTests
             .Returns(new List<RolePermission> { RolePermissionWith("""["Salary"]""") });
         NoGroupRestrictions();
 
-        var result = await Build().GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
+        var result = await Build()
+            .GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
 
         result.Contains("salary").Should().BeTrue();
         result.Contains("SALARY").Should().BeTrue();
@@ -141,7 +151,8 @@ public sealed class FieldRestrictionQueryServiceTests
         NoRolePermissions();
         NoGroupRestrictions();
 
-        var result = await Build().GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
+        var result = await Build()
+            .GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
 
         result.Should().BeEmpty();
     }
@@ -158,7 +169,8 @@ public sealed class FieldRestrictionQueryServiceTests
             .Returns(new List<RolePermission> { RolePermissionWith("not valid json") });
         NoGroupRestrictions();
 
-        var result = await Build().GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
+        var result = await Build()
+            .GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
 
         result.Should().BeEmpty();
     }
@@ -167,14 +179,19 @@ public sealed class FieldRestrictionQueryServiceTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
-    public async Task GetFieldsRestrictedByAnyoneAsync_ShouldBeEmpty_ForABlankResource(string? resource)
+    public async Task GetFieldsRestrictedByAnyoneAsync_ShouldBeEmpty_ForABlankResource(
+        string? resource
+    )
     {
-        var result = await Build().GetFieldsRestrictedByAnyoneAsync(resource!, CancellationToken.None);
+        var result = await Build()
+            .GetFieldsRestrictedByAnyoneAsync(resource!, CancellationToken.None);
 
         result.Should().BeEmpty();
-        await _rolePermissions.DidNotReceiveWithAnyArgs()
+        await _rolePermissions
+            .DidNotReceiveWithAnyArgs()
             .GetActiveWithRestrictedFieldsByResourceAsync(default!, default);
-        await _userGroups.DidNotReceiveWithAnyArgs()
+        await _userGroups
+            .DidNotReceiveWithAnyArgs()
             .GetActiveRestrictionsByResourceAsync(default!, default);
     }
 }

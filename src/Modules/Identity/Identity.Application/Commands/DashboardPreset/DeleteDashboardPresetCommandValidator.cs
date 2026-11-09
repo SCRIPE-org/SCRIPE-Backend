@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.DashboardPreset;
 /// <summary>
 /// Validator for DeleteDashboardPresetCommand.
 /// </summary>
-public sealed class DeleteDashboardPresetCommandValidator : AbstractValidator<DeleteDashboardPresetCommand>
+public sealed class DeleteDashboardPresetCommandValidator
+    : AbstractValidator<DeleteDashboardPresetCommand>
 {
     public DeleteDashboardPresetCommandValidator()
     {

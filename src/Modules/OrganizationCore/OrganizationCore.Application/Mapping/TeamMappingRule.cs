@@ -13,7 +13,7 @@ public sealed class TeamMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, TeamResponse>(),
-        ObjectMappingPair.Create<Entity, TeamListResponse>()
+        ObjectMappingPair.Create<Entity, TeamListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class TeamMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -37,10 +39,7 @@ public sealed class TeamMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(TeamListResponse))
         {
-            return new TeamListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name
-            );
+            return new TeamListResponse(_ids.Encrypt(entity.Id), entity.Name);
         }
 
         if (destinationType == typeof(TeamResponse))
@@ -50,10 +49,12 @@ public sealed class TeamMappingRule : IDeclaredObjectMappingRule
                 entity.Name,
                 _ids.Encrypt(entity.DepartmentId),
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No Team mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No Team mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

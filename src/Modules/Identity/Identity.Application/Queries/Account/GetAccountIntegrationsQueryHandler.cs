@@ -97,15 +97,13 @@ public sealed class GetAccountIntegrationsQueryHandler
             );
         }
 
-        var patDtos = pats
-            .Select(p =>
+        var patDtos = pats.Select(p =>
             {
                 List<string> scopes = ["identity:read"];
                 try
                 {
                     scopes =
-                        JsonSerializer.Deserialize<List<string>>(p.ScopesJson)
-                        ?? ["identity:read"];
+                        JsonSerializer.Deserialize<List<string>>(p.ScopesJson) ?? ["identity:read"];
                 }
                 catch (JsonException) { }
 

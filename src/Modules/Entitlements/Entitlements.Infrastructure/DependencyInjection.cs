@@ -2,6 +2,7 @@
 
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
+using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -17,9 +18,8 @@ using Entitlements.Infrastructure.Payment;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Persistence.Seeding;
-using Entitlements.Infrastructure.Services;
 using Entitlements.Infrastructure.Providers;
-using Core.Application.Abstractions.Seeding;
+using Entitlements.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -125,14 +125,15 @@ public static class DependencyInjection
 
         // ── Revenue Analytics ──
         services.AddScoped<IAnalyticsSnapshotRepository, AnalyticsSnapshotRepository>();
-        services.AddScoped<IAnalyticsReportPreferenceRepository, AnalyticsReportPreferenceRepository>();
+        services.AddScoped<
+            IAnalyticsReportPreferenceRepository,
+            AnalyticsReportPreferenceRepository
+        >();
         services.AddScoped<IAnalyticsExportService, AnalyticsExportService>();
 
         // UserFeatureChecker: Scoped — resolves Tier 2 feature access per request.
         // Replaces the Core NoOpUserFeatureChecker when Entitlements module is loaded.
         services.AddScoped<IUserFeatureChecker, UserFeatureCheckerService>();
-
-
 
         // ── Services ──
         // ConditionMatcher: Singleton — pure stateless service, no infrastructure dependencies.
@@ -186,76 +187,80 @@ public static class DependencyInjection
         // Register soft-delete cleanup background job
         services.AddScoped<EntitlementsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<EntitlementsSoftDeleteCleanupJob>());
+            sp.GetRequiredService<EntitlementsSoftDeleteCleanupJob>()
+        );
 
         // Register trial reconciliation background job
         services.AddScoped<SubscriptionReconciliationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<SubscriptionReconciliationJob>());
+            sp.GetRequiredService<SubscriptionReconciliationJob>()
+        );
 
         // Register trial notification background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<TrialNotificationJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<TrialNotificationJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<TrialNotificationJob>());
 
         // Register dunning notification background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<DunningNotificationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<DunningNotificationJob>());
+            sp.GetRequiredService<DunningNotificationJob>()
+        );
 
         // Register edition rollout background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<EditionRolloutJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<EditionRolloutJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<EditionRolloutJob>());
 
         // Register promo reconcile background job — nightly 02:30 UTC, syncs Pending/Failed promos to Stripe
         services.AddScoped<PromoReconcileJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<PromoReconcileJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<PromoReconcileJob>());
 
         // Register signup reconciliation sweep — every 15 min, recovers paid signups missed by webhooks (R1)
         services.AddScoped<SignupReconciliationSweepJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<SignupReconciliationSweepJob>());
+            sp.GetRequiredService<SignupReconciliationSweepJob>()
+        );
 
         // Register direct pending-signup checkout recovery sweep
         services.AddScoped<PendingSignupSessionRecoveryJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<PendingSignupSessionRecoveryJob>());
+            sp.GetRequiredService<PendingSignupSessionRecoveryJob>()
+        );
 
         // Register Tier 2 user subscription reconciliation job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<UserSubscriptionReconciliationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<UserSubscriptionReconciliationJob>());
+            sp.GetRequiredService<UserSubscriptionReconciliationJob>()
+        );
 
         // Register analytics background jobs (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<AnalyticsSnapshotJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<AnalyticsSnapshotJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<AnalyticsSnapshotJob>());
         services.AddScoped<TenantHealthScoreJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<TenantHealthScoreJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<TenantHealthScoreJob>());
         services.AddScoped<AnalyticsReportJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<AnalyticsReportJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<AnalyticsReportJob>());
 
         // ── Post-Billing Commission Background Jobs ──
         // CommissionInvoicingJob: 1st of month at 02:00 UTC — rolls up unbilled commissions into invoices
         services.AddScoped<CommissionInvoicingJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<CommissionInvoicingJob>());
+            sp.GetRequiredService<CommissionInvoicingJob>()
+        );
         // CommissionAutoChargeJob: daily at 06:00 UTC — retries failed charges + threshold check
         services.AddScoped<CommissionAutoChargeJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<CommissionAutoChargeJob>());
+            sp.GetRequiredService<CommissionAutoChargeJob>()
+        );
         // CommissionChargeReconciliationJob: every 10 minutes — resolves uncertain provider outcomes
         services.AddScoped<CommissionChargeReconciliationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<CommissionChargeReconciliationJob>());
+            sp.GetRequiredService<CommissionChargeReconciliationJob>()
+        );
         // PaymobRecurringBillingJob: daily at 04:00 UTC — charges saved Paymob card tokens
         services.AddScoped<PaymobRecurringBillingJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<PaymobRecurringBillingJob>());
+            sp.GetRequiredService<PaymobRecurringBillingJob>()
+        );
 
         // ── Downgrade Pre-Validation ──
         services.AddScoped<IDowngradeImpactValidator, DowngradeImpactValidator>();
@@ -269,7 +274,9 @@ public static class DependencyInjection
 
         // ── Payment Gateways (Multi-Gateway Architecture) ──
         // Global gateway config
-        services.Configure<PaymentGatewaySettings>(configuration.GetSection(PaymentGatewaySettings.SectionName));
+        services.Configure<PaymentGatewaySettings>(
+            configuration.GetSection(PaymentGatewaySettings.SectionName)
+        );
 
         // Stripe (keyed service)
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
@@ -291,7 +298,8 @@ public static class DependencyInjection
         // Registered as a typed HTTP client singleton so auth token is cached across job runs.
         services.AddHttpClient<PaymobPlatformCharger>();
         services.AddScoped<IPaymobRecurringChargeClient>(sp =>
-            sp.GetRequiredService<PaymobPlatformCharger>());
+            sp.GetRequiredService<PaymobPlatformCharger>()
+        );
 
         // Durable commission charging. Provider remains pinned for each attempt.
         services.AddScoped<ICommissionStripeChargeClient, CommissionStripeChargeClient>();
@@ -307,8 +315,9 @@ public static class DependencyInjection
 
         // Backward compatibility: single IPaymentGateway resolves to the default gateway
         services.AddScoped<IPaymentGateway>(sp =>
-            sp.GetRequiredService<IPaymentGatewayResolver>().Resolve(
-                sp.GetRequiredService<IPaymentGatewayResolver>().DefaultGatewayType));
+            sp.GetRequiredService<IPaymentGatewayResolver>()
+                .Resolve(sp.GetRequiredService<IPaymentGatewayResolver>().DefaultGatewayType)
+        );
 
         // Stripe Connect service (Express account lifecycle)
         services.AddScoped<IStripeConnectService, StripeConnectService>();
@@ -328,19 +337,24 @@ public static class DependencyInjection
 
         // L-05: Validate StripeSettings URLs at startup — warn if localhost in non-Development
         var stripeSection = configuration.GetSection(StripeSettings.SectionName);
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
         if (!environment.Equals("Development", StringComparison.OrdinalIgnoreCase))
         {
             var urlFields = new[] { "SuccessUrl", "CancelUrl", "PortalReturnUrl" };
             foreach (var field in urlFields)
             {
                 var url = stripeSection[field];
-                if (!string.IsNullOrEmpty(url) && url.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.IsNullOrEmpty(url)
+                    && url.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     // Use Console.Error since ILogger is not available during DI configuration
                     Console.Error.WriteLine(
-                        $"[WARNING] Stripe:{field} contains 'localhost' ({url}). " +
-                        $"This should be updated to a production URL in {environment} environment.");
+                        $"[WARNING] Stripe:{field} contains 'localhost' ({url}). "
+                            + $"This should be updated to a production URL in {environment} environment."
+                    );
                 }
             }
 
@@ -349,11 +363,15 @@ public static class DependencyInjection
             foreach (var field in new[] { "SuccessUrl", "CancelUrl" })
             {
                 var url = paypalSection[field];
-                if (!string.IsNullOrEmpty(url) && url.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.IsNullOrEmpty(url)
+                    && url.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     Console.Error.WriteLine(
-                        $"[WARNING] PayPal:{field} contains 'localhost' ({url}). " +
-                        $"This should be updated to a production URL in {environment} environment.");
+                        $"[WARNING] PayPal:{field} contains 'localhost' ({url}). "
+                            + $"This should be updated to a production URL in {environment} environment."
+                    );
                 }
             }
 
@@ -362,19 +380,27 @@ public static class DependencyInjection
             foreach (var field in new[] { "SuccessUrl", "CancelUrl" })
             {
                 var url = paymobSection[field];
-                if (!string.IsNullOrEmpty(url) && url.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.IsNullOrEmpty(url)
+                    && url.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     Console.Error.WriteLine(
-                        $"[WARNING] Paymob:{field} contains 'localhost' ({url}). " +
-                        $"This should be updated to a production URL in {environment} environment.");
+                        $"[WARNING] Paymob:{field} contains 'localhost' ({url}). "
+                            + $"This should be updated to a production URL in {environment} environment."
+                    );
                 }
             }
         }
 
         // Register startup seeder (FeatureSeeder)
         services.AddSingleton<EntitlementsStartupSeeder>();
-        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<EntitlementsStartupSeeder>());
-        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EntitlementsStartupSeeder>());
+        services.AddSingleton<IModuleSeeder>(sp =>
+            sp.GetRequiredService<EntitlementsStartupSeeder>()
+        );
+        services.AddSingleton<IHostedService>(sp =>
+            sp.GetRequiredService<EntitlementsStartupSeeder>()
+        );
 
         // Register Entitlements Dev Data Seeder
         services.AddSingleton<IModuleDevDataSeeder, EntitlementsDevDataSeeder>();

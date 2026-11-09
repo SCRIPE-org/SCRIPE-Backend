@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
@@ -41,7 +41,10 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdatePartyPersonCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdatePartyPersonCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdatePartyPersonCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -56,7 +59,6 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
-
 
         _entity = new Entity
         {
@@ -212,7 +214,8 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         // Constructed directly (not via BaselineCommand) -- BaselineCommand's `??` substitution
         // cannot express "explicitly send null" for a nullable optional parameter, since null
         // there means "use the original value".
-        var command = new UpdatePartyPersonCommand(_id,
+        var command = new UpdatePartyPersonCommand(
+            _id,
             _partyId,
             OriginalFirstName,
             OriginalLastName,

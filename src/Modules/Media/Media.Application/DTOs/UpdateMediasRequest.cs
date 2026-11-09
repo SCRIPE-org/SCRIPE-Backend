@@ -6,9 +6,9 @@ namespace Media.Application.DTOs;
 /// Request DTO for updating a medias
 /// </summary>
 public sealed record UpdateMediasRequest(
-[Required][MaxLength(200)] string Name,
-[MaxLength(500)] string? Description,
-bool? IsActive
+    [Required] [MaxLength(200)] string Name,
+    [MaxLength(500)] string? Description,
+    bool? IsActive
 )
 {
     /// <summary>

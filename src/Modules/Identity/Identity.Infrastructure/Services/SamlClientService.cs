@@ -44,7 +44,11 @@ public class SamlClientService : ISamlClientService
         ValidateProvider(provider);
 
         var request = _httpContextAccessor.HttpContext!.Request;
-        var config = CreateSaml2Configuration(provider, request.Host.Value ?? string.Empty, request.Scheme);
+        var config = CreateSaml2Configuration(
+            provider,
+            request.Host.Value ?? string.Empty,
+            request.Scheme
+        );
 
         var saml2AuthnRequest = new Saml2AuthnRequest(config)
         {
@@ -75,7 +79,11 @@ public class SamlClientService : ISamlClientService
 
         ValidateProvider(provider);
 
-        var config = CreateSaml2Configuration(provider, request.Host.Value ?? string.Empty, request.Scheme);
+        var config = CreateSaml2Configuration(
+            provider,
+            request.Host.Value ?? string.Empty,
+            request.Scheme
+        );
 
         var saml2AuthnResponse = new Saml2AuthnResponse(config);
 
@@ -96,7 +104,6 @@ public class SamlClientService : ISamlClientService
             (string?)binding.RelayState
         );
     }
-
 
     private Saml2Configuration CreateSaml2Configuration(
         IdentityProvider provider,
@@ -122,7 +129,9 @@ public class SamlClientService : ISamlClientService
         if (!string.IsNullOrEmpty(provider.SamlCertificate))
         {
             config.SignatureValidationCertificates.Add(
-                X509CertificateLoader.LoadCertificate(Convert.FromBase64String(provider.SamlCertificate))
+                X509CertificateLoader.LoadCertificate(
+                    Convert.FromBase64String(provider.SamlCertificate)
+                )
             );
         }
 

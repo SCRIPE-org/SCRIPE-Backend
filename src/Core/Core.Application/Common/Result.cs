@@ -23,13 +23,20 @@ public class Result
     public bool IsSuccess { get; }
     public bool IsFailure => !IsSuccess;
     public Error Error { get; }
+
     public bool IsReplay() => _isIdempotentReplay;
 
     public static Result Success() => new(true, Error.None);
+
     public static Result Replay() => new(true, Error.None, isIdempotentReplay: true);
+
     public static Result Failure(Error error) => new(false, error);
+
     public static Result<TValue> Success<TValue>(TValue value) => new(value, true, Error.None);
-    public static Result<TValue> Replay<TValue>(TValue value) => new(value, true, Error.None, isIdempotentReplay: true);
+
+    public static Result<TValue> Replay<TValue>(TValue value) =>
+        new(value, true, Error.None, isIdempotentReplay: true);
+
     public static Result<TValue> Failure<TValue>(Error error) => new(default, false, error);
 
     public Result WithIdempotentReplay(bool isReplay = true) =>
@@ -50,7 +57,12 @@ public class Result<TValue> : Result
 {
     private readonly TValue? _value;
 
-    protected internal Result(TValue? value, bool isSuccess, Error error, bool isIdempotentReplay = false)
+    protected internal Result(
+        TValue? value,
+        bool isSuccess,
+        Error error,
+        bool isIdempotentReplay = false
+    )
         : base(isSuccess, error, isIdempotentReplay)
     {
         _value = value;
@@ -62,9 +74,10 @@ public class Result<TValue> : Result
     /// <summary>
     /// Gets the value. Throws if the result is a failure.
     /// </summary>
-    public TValue Value => IsSuccess
-        ? _value!
-        : throw new InvalidOperationException("Cannot access value of a failed result");
+    public TValue Value =>
+        IsSuccess
+            ? _value!
+            : throw new InvalidOperationException("Cannot access value of a failed result");
 
     /// <summary>
     /// Gets the value or default if failed

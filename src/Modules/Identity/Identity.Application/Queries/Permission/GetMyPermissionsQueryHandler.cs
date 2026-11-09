@@ -1,7 +1,7 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -20,7 +20,8 @@ public sealed class GetMyPermissionsQueryHandler
     public GetMyPermissionsQueryHandler(
         IPermissionRepository permissionRepository,
         ICurrentUser currentUser,
-        IMapper mapper)
+        IMapper mapper
+    )
     {
         _permissionRepository = permissionRepository;
         _currentUser = currentUser;
@@ -35,7 +36,9 @@ public sealed class GetMyPermissionsQueryHandler
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
 
         // Filter to only permissions the user has
-        var userPermissionCodes = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var userPermissionCodes = _currentUser.Permissions.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        );
         var permissions = allPermissions
             .Where(p => userPermissionCodes.Contains($"{p.Resource}.{p.Action}"))
             .ToList();
@@ -59,10 +62,12 @@ public sealed class GetMyPermissionsQueryHandler
                     p.Resource.Contains(search, StringComparison.OrdinalIgnoreCase)
                     || p.Action.Contains(search, StringComparison.OrdinalIgnoreCase)
                     || (
-                        p.DescriptionEn?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false
+                        p.DescriptionEn?.Contains(search, StringComparison.OrdinalIgnoreCase)
+                        ?? false
                     )
                     || (
-                        p.DescriptionAr?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false
+                        p.DescriptionAr?.Contains(search, StringComparison.OrdinalIgnoreCase)
+                        ?? false
                     )
                 )
                 .ToList();

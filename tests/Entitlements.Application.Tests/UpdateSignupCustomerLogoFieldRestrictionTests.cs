@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.SignupContent.UpdateSignupCustomerLogo;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -29,14 +29,18 @@ public sealed class UpdateSignupCustomerLogoFieldRestrictionTests
 {
     private readonly ISignupCustomerLogoRepository _repo =
         Substitute.For<ISignupCustomerLogoRepository>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateSignupCustomerLogoCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateSignupCustomerLogoCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateSignupCustomerLogoCommand,
+        Result
+    > _behavior;
     private readonly SignupCustomerLogo _logo;
 
     private static readonly Guid LogoId = Guid.NewGuid();
@@ -62,10 +66,10 @@ public sealed class UpdateSignupCustomerLogoFieldRestrictionTests
 
         _handler = new UpdateSignupCustomerLogoCommandHandler(_repo, _unitOfWork, _idEncryption);
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateSignupCustomerLogoCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateSignupCustomerLogoCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(params string[] fields)
@@ -86,7 +90,12 @@ public sealed class UpdateSignupCustomerLogoFieldRestrictionTests
     [Fact]
     public void Command_ImplementsHasRestrictableFields_ForSignupContentResource()
     {
-        var command = new UpdateSignupCustomerLogoCommand(EncodedLogoId, "Any", "/seed/logos/any.svg", false);
+        var command = new UpdateSignupCustomerLogoCommand(
+            EncodedLogoId,
+            "Any",
+            "/seed/logos/any.svg",
+            false
+        );
 
         command.Should().BeAssignableTo<IHasRestrictableFields>();
         ((IHasRestrictableFields)command).RestrictableResource.Should().Be("signupcontent");
@@ -141,7 +150,11 @@ public sealed class UpdateSignupCustomerLogoFieldRestrictionTests
     {
         _restrictedFieldsResolver
             .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "Email" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "Email" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         SetRestrictedFields(); // nothing restricted for "signupcontent"
 
         var command = new UpdateSignupCustomerLogoCommand(

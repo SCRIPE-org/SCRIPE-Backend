@@ -1,10 +1,10 @@
-using API.Middleware;
+using System.Text;
 using API.Filters;
+using API.Middleware;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Text;
 
 namespace CustomFields.Application.Tests.Middleware;
 
@@ -41,17 +41,19 @@ public sealed class FieldProjectionFileResponseGuardTests
         var context = new DefaultHttpContext();
         context.Request.Path = "/api/v1/PartyPeople/person-id";
         context.Response.Body = new MemoryStream();
-        context.SetEndpoint(new Endpoint(
-            requestDelegate: null,
-            metadata: new EndpointMetadataCollection(new ResourceAttribute("party-people")),
-            displayName: "PartyPeople.GetById"));
+        context.SetEndpoint(
+            new Endpoint(
+                requestDelegate: null,
+                metadata: new EndpointMetadataCollection(new ResourceAttribute("party-people")),
+                displayName: "PartyPeople.GetById"
+            )
+        );
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsSystemProtectedAdmin.Returns(false);
-        currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>
-        {
-            ["party-people"] = ["DateOfBirth", "IsMinor"],
-        });
+        currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>> { ["party-people"] = ["DateOfBirth", "IsMinor"] }
+        );
 
         var middleware = new FieldProjectionMiddleware(
             async ctx =>
@@ -59,10 +61,12 @@ public sealed class FieldProjectionFileResponseGuardTests
                 ctx.Response.StatusCode = StatusCodes.Status200OK;
                 ctx.Response.ContentType = "application/json";
                 await ctx.Response.WriteAsync(
-                    "{\"dateOfBirth\":\"2009-01-01T00:00:00Z\",\"isMinor\":true,\"firstName\":\"Omar\"}");
+                    "{\"dateOfBirth\":\"2009-01-01T00:00:00Z\",\"isMinor\":true,\"firstName\":\"Omar\"}"
+                );
             },
             NullLogger<FieldProjectionMiddleware>.Instance,
-            Env("Production"));
+            Env("Production")
+        );
 
         await middleware.InvokeAsync(context, currentUser);
 
@@ -106,15 +110,18 @@ public sealed class FieldProjectionFileResponseGuardTests
         string? contentType,
         string[] restrictedFields,
         string environmentName = "Development",
-        int statusCode = 200)
+        int statusCode = 200
+    )
     {
         var context = new DefaultHttpContext();
         context.Request.Path = path;
         context.Response.Body = new MemoryStream();
         if (restrictedFields.Length > 0)
         {
-            context.Items["RestrictedFields"] =
-                new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
+            context.Items["RestrictedFields"] = new HashSet<string>(
+                restrictedFields,
+                StringComparer.OrdinalIgnoreCase
+            );
         }
 
         var middleware = new FieldProjectionMiddleware(
@@ -125,7 +132,8 @@ public sealed class FieldProjectionFileResponseGuardTests
                 await ctx.Response.Body.WriteAsync(new byte[] { 1, 2, 3 });
             },
             NullLogger<FieldProjectionMiddleware>.Instance,
-            Env(environmentName));
+            Env(environmentName)
+        );
 
         try
         {
@@ -147,7 +155,8 @@ public sealed class FieldProjectionFileResponseGuardTests
         var ex = await RunAsync(
             "/api/v1/custom-fields/export",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            new[] { "salary" });
+            new[] { "salary" }
+        );
 
         ex.Should().BeOfType<InvalidOperationException>();
         ex!.Message.Should().Contain("Field-level security was not applied");
@@ -204,8 +213,7 @@ public sealed class FieldProjectionFileResponseGuardTests
     {
         // Existing debt is frozen, not fixed. It logs rather than throwing, because breaking a live
         // export would be a worse outcome than reporting the gap.
-        var ex = await RunAsync(
-            "/api/v1/audit/export", "text/csv", new[] { "ipAddress" });
+        var ex = await RunAsync("/api/v1/audit/export", "text/csv", new[] { "ipAddress" });
 
         ex.Should().BeNull();
     }
@@ -234,7 +242,11 @@ public sealed class FieldProjectionFileResponseGuardTests
     {
         // A 4xx/5xx body is an error payload, not data, so there is nothing to strip from it.
         var ex = await RunAsync(
-            "/api/v1/widgets/export", "text/csv", new[] { "salary" }, statusCode: 500);
+            "/api/v1/widgets/export",
+            "text/csv",
+            new[] { "salary" },
+            statusCode: 500
+        );
 
         ex.Should().BeNull();
     }
@@ -244,7 +256,11 @@ public sealed class FieldProjectionFileResponseGuardTests
     {
         // A 204 has no content type and no fields.
         var ex = await RunAsync(
-            "/api/v1/widgets/delete", contentType: null, new[] { "salary" }, statusCode: 204);
+            "/api/v1/widgets/delete",
+            contentType: null,
+            new[] { "salary" },
+            statusCode: 204
+        );
 
         ex.Should().BeNull();
     }
@@ -257,8 +273,11 @@ public sealed class FieldProjectionFileResponseGuardTests
         // Deliberate asymmetry. Throwing here would take down a live export to report a gap that is
         // already inventoried; the strictness exists to stop NEW debt reaching Production at all.
         var ex = await RunAsync(
-            "/api/v1/widgets/export", "text/csv", new[] { "salary" },
-            environmentName: "Production");
+            "/api/v1/widgets/export",
+            "text/csv",
+            new[] { "salary" },
+            environmentName: "Production"
+        );
 
         ex.Should().BeNull();
     }
@@ -269,8 +288,11 @@ public sealed class FieldProjectionFileResponseGuardTests
         // Only Production is exempt. Staging is where an unenforced endpoint should be caught before
         // it ships, so it must behave like Development.
         var ex = await RunAsync(
-            "/api/v1/widgets/export", "text/csv", new[] { "salary" },
-            environmentName: "Staging");
+            "/api/v1/widgets/export",
+            "text/csv",
+            new[] { "salary" },
+            environmentName: "Staging"
+        );
 
         ex.Should().BeOfType<InvalidOperationException>();
     }

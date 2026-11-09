@@ -1,5 +1,5 @@
-using FluentValidation;
 using Core.Application.Idempotency;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Auth;
 

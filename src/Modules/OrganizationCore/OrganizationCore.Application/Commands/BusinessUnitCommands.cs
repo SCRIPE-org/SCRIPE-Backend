@@ -9,9 +9,9 @@ namespace OrganizationCore.Application.Commands;
 /// Create a new businessUnit
 /// </summary>
 public sealed record CreateBusinessUnitCommand(
-string Name,
-string LegalEntityId,
-string? ParentBusinessUnitId
+    string Name,
+    string LegalEntityId,
+    string? ParentBusinessUnitId
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -30,6 +30,7 @@ public sealed record UpdateBusinessUnitCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -49,7 +50,11 @@ public sealed record UpdateBusinessUnitCommand(
 /// <summary>
 /// Delete a businessUnit (soft delete)
 /// </summary>
-public sealed record DeleteBusinessUnitCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteBusinessUnitCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";

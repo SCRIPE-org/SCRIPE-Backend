@@ -6,7 +6,8 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// <summary>
 /// Validator for CreateOAuthApplicationCommand.
 /// </summary>
-public sealed class CreateOAuthApplicationCommandValidator : AbstractValidator<CreateOAuthApplicationCommand>
+public sealed class CreateOAuthApplicationCommandValidator
+    : AbstractValidator<CreateOAuthApplicationCommand>
 {
     public CreateOAuthApplicationCommandValidator()
     {
@@ -16,7 +17,9 @@ public sealed class CreateOAuthApplicationCommandValidator : AbstractValidator<C
         RuleFor(v => v.SamlSpCertificate).MaximumLength(200).When(v => v.SamlSpCertificate != null);
         RuleFor(v => v.ClientType).MaximumLength(200).When(v => v.ClientType != null);
         RuleFor(v => v.RedirectUrisJson).MaximumLength(200).When(v => v.RedirectUrisJson != null);
-        RuleFor(v => v.PostLogoutRedirectUrisJson).MaximumLength(200).When(v => v.PostLogoutRedirectUrisJson != null);
+        RuleFor(v => v.PostLogoutRedirectUrisJson)
+            .MaximumLength(200)
+            .When(v => v.PostLogoutRedirectUrisJson != null);
         RuleFor(v => v.AllowedScopes).MaximumLength(200).When(v => v.AllowedScopes != null);
         RuleFor(v => v.AllowedGrantTypes).MaximumLength(200).When(v => v.AllowedGrantTypes != null);
         RuleFor(v => v.LogoUri).MaximumLength(200).When(v => v.LogoUri != null);

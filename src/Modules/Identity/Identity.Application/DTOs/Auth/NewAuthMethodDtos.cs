@@ -9,10 +9,10 @@ namespace Identity.Application.DTOs.Auth;
 /// Serialized as-is to match the Web Authentication API shape.
 /// </summary>
 public sealed record PasskeyRegistrationOptions(
-    string Challenge,       // base64url
+    string Challenge, // base64url
     string RpId,
     string RpName,
-    string UserId,          // base64url of admin ID
+    string UserId, // base64url of admin ID
     string UserName,
     string UserDisplayName,
     IReadOnlyList<PublicKeyCredentialParam> PubKeyCredParams,
@@ -26,7 +26,7 @@ public sealed record PasskeyRegistrationOptions(
 /// Options sent to the browser for WebAuthn authentication ceremony (navigator.credentials.get).
 /// </summary>
 public sealed record PasskeyAuthenticationOptions(
-    string Challenge,       // base64url
+    string Challenge, // base64url
     string RpId,
     int Timeout,
     IReadOnlyList<AllowCredential>? AllowCredentials,
@@ -66,7 +66,7 @@ public sealed record AuthenticatorSelection(
 /// Represents the PasskeyRegistrationResult type.
 /// </summary>
 public sealed record PasskeyRegistrationResult(
-    string PasskeyId,       // Encrypted
+    string PasskeyId, // Encrypted
     string DeviceName,
     string CredentialIdMasked,
     DateTime CreatedAt
@@ -77,9 +77,9 @@ public sealed record PasskeyRegistrationResult(
 /// Represents the PasskeyListResponse type.
 /// </summary>
 public sealed record PasskeyListResponse(
-    string Id,              // Encrypted
+    string Id, // Encrypted
     string DeviceName,
-    string CredentialIdMasked,  // First 8 chars + "..."
+    string CredentialIdMasked, // First 8 chars + "..."
     DateTime CreatedAt,
     DateTime? LastUsedAt,
     string? Transports,
@@ -114,10 +114,7 @@ public sealed record CompletePasskeyRegistrationRequest(
 /// <summary>
 /// Represents the BeginPasskeyAuthenticationRequest type.
 /// </summary>
-public sealed record BeginPasskeyAuthenticationRequest(
-    string? Identifier,
-    string? TenantId
-);
+public sealed record BeginPasskeyAuthenticationRequest(string? Identifier, string? TenantId);
 
 /// <summary>Request body for POST /passkeys/authentication/verify</summary>
 /// <summary>
@@ -216,10 +213,7 @@ public sealed record CreateQrSessionRequest(string? TenantId);
 /// <summary>
 /// Represents the ApproveQrSessionRequest type.
 /// </summary>
-public sealed record ApproveQrSessionRequest(
-    string SessionToken,
-    string? DeviceInfo
-);
+public sealed record ApproveQrSessionRequest(string SessionToken, string? DeviceInfo);
 
 /// <summary>Request body for POST /qr-login/reject</summary>
 /// <summary>
@@ -235,10 +229,7 @@ public sealed record RejectQrSessionRequest(string SessionToken);
 /// <summary>
 /// Represents the RequestPhoneOtpLoginRequest type.
 /// </summary>
-public sealed record RequestPhoneOtpLoginRequest(
-    string Identifier,
-    string? TenantId
-);
+public sealed record RequestPhoneOtpLoginRequest(string Identifier, string? TenantId);
 
 /// <summary>Response for phone OTP request (includes masked phone for UX)</summary>
 /// <summary>

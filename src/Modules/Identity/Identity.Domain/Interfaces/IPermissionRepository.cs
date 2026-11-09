@@ -38,10 +38,9 @@ public interface IPermissionRepository : IRepository<Permission, Guid>
     /// Get permissions for specified modules with their RequiredFeature tag and PlatformOnly flag.
     /// Used by the feature-level gate to filter permissions before granting.
     /// </summary>
-    Task<IReadOnlyList<(Guid Id, string? RequiredFeature, bool PlatformOnly)>> GetByModulesWithFeaturesAsync(
-        IEnumerable<string> modules,
-        CancellationToken ct = default
-    );
+    Task<
+        IReadOnlyList<(Guid Id, string? RequiredFeature, bool PlatformOnly)>
+    > GetByModulesWithFeaturesAsync(IEnumerable<string> modules, CancellationToken ct = default);
 
     /// <summary>Get all permission IDs that have a non-null RequiredModule.</summary>
     Task<IReadOnlyList<Guid>> GetAllModuleTaggedIdsAsync(CancellationToken ct = default);

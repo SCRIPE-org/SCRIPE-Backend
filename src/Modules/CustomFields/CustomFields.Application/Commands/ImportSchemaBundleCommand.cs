@@ -1,8 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using CustomFields.Application.DTOs;
 using Core.Application.Idempotency;
+using CustomFields.Application.DTOs;
 
 namespace CustomFields.Application.Commands;
 
@@ -21,7 +21,10 @@ namespace CustomFields.Application.Commands;
 /// </para>
 /// </summary>
 public sealed record ImportSchemaBundleCommand(SchemaBundle Bundle)
-    : ICommand<ImportSchemaBundleResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<ImportSchemaBundleResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -69,7 +72,8 @@ public sealed record ImportedGroupResult(
     string StableKey,
     ImportedGroupOutcome Outcome,
     string? Reason,
-    int FieldsCreated);
+    int FieldsCreated
+);
 
 /// <summary>
 /// The full response: one entry per group in the input bundle, in the same order.

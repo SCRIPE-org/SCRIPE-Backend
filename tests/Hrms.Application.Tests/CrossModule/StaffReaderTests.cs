@@ -1,5 +1,5 @@
-using Core.Application.Localization;
 using AwesomeAssertions;
+using Core.Application.Localization;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
 using Hrms.Infrastructure.CrossModule;
@@ -70,13 +70,27 @@ public sealed class StaffReaderTests
             LastName = "Staff",
         };
         _repository.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(foreignStaff);
-        _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((StaffMember?)null);
+        _repository
+            .GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>())
+            .Returns((StaffMember?)null);
 
-        var foreignResult = await _reader.GetByIdAsync(callerTenantId, staffId, CancellationToken.None);
-        var absentResult = await _reader.GetByIdAsync(callerTenantId, Guid.Empty, CancellationToken.None);
+        var foreignResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            staffId,
+            CancellationToken.None
+        );
+        var absentResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            Guid.Empty,
+            CancellationToken.None
+        );
 
         foreignResult.IsSuccess.Should().BeFalse();
-        foreignResult.Error.Should().Be(absentResult.Error,
-            "a foreign staff member and a non-existent one must be enumeration-safe: identical to the caller");
+        foreignResult
+            .Error.Should()
+            .Be(
+                absentResult.Error,
+                "a foreign staff member and a non-existent one must be enumeration-safe: identical to the caller"
+            );
     }
 }

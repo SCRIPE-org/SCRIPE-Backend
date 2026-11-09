@@ -9,7 +9,10 @@ namespace Communication.Application.Commands;
 /// <summary>
 /// Command to upload an image for email embedding.
 /// </summary>
-public record UploadEmailImageCommand(string FileName, Stream ContentStream) : ICommand<string>, IRequireFeature, IIdempotentCommand
+public record UploadEmailImageCommand(string FileName, Stream ContentStream)
+    : ICommand<string>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.Enabled";
@@ -19,7 +22,8 @@ public record UploadEmailImageCommand(string FileName, Stream ContentStream) : I
 /// <summary>
 /// Handler for UploadEmailImageCommand.
 /// </summary>
-public sealed class UploadEmailImageCommandHandler : IRequestHandler<UploadEmailImageCommand, Result<string>>
+public sealed class UploadEmailImageCommandHandler
+    : IRequestHandler<UploadEmailImageCommand, Result<string>>
 {
     private readonly IFileService _fileService;
     private readonly IMediaFileRegistrar _mediaFileRegistrar;
@@ -28,7 +32,8 @@ public sealed class UploadEmailImageCommandHandler : IRequestHandler<UploadEmail
     public UploadEmailImageCommandHandler(
         IFileService fileService,
         IMediaFileRegistrar mediaFileRegistrar,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _fileService = fileService;
         _mediaFileRegistrar = mediaFileRegistrar;
@@ -54,8 +59,10 @@ public sealed class UploadEmailImageCommandHandler : IRequestHandler<UploadEmail
                 Size: request.ContentStream.CanSeek ? request.ContentStream.Length : 0,
                 StoragePath: url,
                 PublicUrl: url,
-                TenantId: _currentUser.EffectiveTenantId),
-            ct);
+                TenantId: _currentUser.EffectiveTenantId
+            ),
+            ct
+        );
 
         return Result<string>.Success(url);
     }

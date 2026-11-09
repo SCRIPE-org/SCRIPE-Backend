@@ -129,7 +129,6 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields",
                 PlatformOnly: true
             ),
-
             new(
                 Resource: "custom-fields",
                 Action: "view-history",
@@ -160,7 +159,6 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields"
             ),
-
             new(
                 Resource: "custom-fields",
                 Action: "view-usage",
@@ -171,7 +169,6 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields"
             ),
-
             new(
                 Resource: "custom-fields",
                 Action: "export",
@@ -182,7 +179,6 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields"
             ),
-
             new(
                 Resource: "custom-fields",
                 Action: "backfill-field-group-keys",
@@ -194,7 +190,6 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields",
                 PlatformOnly: true
             ),
-
             // The field-version lifecycle (P-10): mint a draft of a definition's live schema, then
             // publish it. ONE permission covering both halves, not two -- a draft exists only to be
             // published and a publish needs a draft, so "may draft but not publish" and its inverse
@@ -217,7 +212,6 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CustomFields",
                 PlatformOnly: true
             ),
-
             // ── Field Group Management (Wave 5 row 5.2) ──
             new(
                 Resource: "custom-field-groups",
@@ -269,7 +263,6 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields"
             ),
-
             // -- Field Visibility Rules (Wave 5 row 5.3) --
             new(
                 Resource: "custom-field-visibility-rules",

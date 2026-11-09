@@ -12,7 +12,10 @@ namespace Finance.Application.Queries;
 
 internal static class FinanceAnalyticsAuthorizationHelper
 {
-    public static Result<Guid> RequireTenantAndFinancePermission(ICurrentUser currentUser, ILocalizer l)
+    public static Result<Guid> RequireTenantAndFinancePermission(
+        ICurrentUser currentUser,
+        ILocalizer l
+    )
     {
         var tenantId = currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -32,9 +35,11 @@ internal static class FinanceAnalyticsAuthorizationHelper
 
     public static Guid? ResolveId(string? encryptedOrPlainId, IIdEncryptionService ids)
     {
-        if (string.IsNullOrWhiteSpace(encryptedOrPlainId)) return null;
+        if (string.IsNullOrWhiteSpace(encryptedOrPlainId))
+            return null;
         var decrypted = ids.TryDecrypt(encryptedOrPlainId);
-        if (decrypted.HasValue) return decrypted.Value;
+        if (decrypted.HasValue)
+            return decrypted.Value;
         return Guid.TryParse(encryptedOrPlainId, out var parsed) ? parsed : null;
     }
 }
@@ -55,7 +60,8 @@ public sealed class GetVenueMoneySummaryQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _analytics = analytics;
         _invoices = invoices;
@@ -67,14 +73,26 @@ public sealed class GetVenueMoneySummaryQueryHandler
 
     public async Task<Result<VenueMoneySummaryResponse>> Handle(
         GetVenueMoneySummaryQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(_currentUser, _l);
-        if (!tenant.IsSuccess) return tenant.Error;
+        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(
+            _currentUser,
+            _l
+        );
+        if (!tenant.IsSuccess)
+            return tenant.Error;
 
-        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(request.SchedulableResourceId, _ids);
+        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(
+            request.SchedulableResourceId,
+            _ids
+        );
         var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(tenant.Value, profileIds, ct);
+        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+            tenant.Value,
+            profileIds,
+            ct
+        );
 
         var items = await _analytics.GetSummaryAsync(
             tenant.Value,
@@ -83,7 +101,8 @@ public sealed class GetVenueMoneySummaryQueryHandler
             request.CurrencyCode,
             resourceId,
             accessibleProfileIds,
-            ct);
+            ct
+        );
 
         var primary = items.FirstOrDefault();
         return new VenueMoneySummaryResponse(items, primary);
@@ -106,7 +125,8 @@ public sealed class GetVenueMoneyTrendQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _analytics = analytics;
         _invoices = invoices;
@@ -118,18 +138,32 @@ public sealed class GetVenueMoneyTrendQueryHandler
 
     public async Task<Result<VenueMoneyTrendResponse>> Handle(
         GetVenueMoneyTrendQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(_currentUser, _l);
-        if (!tenant.IsSuccess) return tenant.Error;
+        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(
+            _currentUser,
+            _l
+        );
+        if (!tenant.IsSuccess)
+            return tenant.Error;
 
         var from = request.DateFromUtc ?? DateTime.UtcNow.Date.AddDays(-30);
         var to = request.DateToUtc ?? DateTime.UtcNow.Date.AddDays(1);
-        var interval = string.Equals(request.Interval, "hour", StringComparison.OrdinalIgnoreCase) ? "hour" : "day";
+        var interval = string.Equals(request.Interval, "hour", StringComparison.OrdinalIgnoreCase)
+            ? "hour"
+            : "day";
 
-        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(request.SchedulableResourceId, _ids);
+        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(
+            request.SchedulableResourceId,
+            _ids
+        );
         var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(tenant.Value, profileIds, ct);
+        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+            tenant.Value,
+            profileIds,
+            ct
+        );
 
         var buckets = await _analytics.GetTrendAsync(
             tenant.Value,
@@ -139,7 +173,8 @@ public sealed class GetVenueMoneyTrendQueryHandler
             request.CurrencyCode,
             resourceId,
             accessibleProfileIds,
-            ct);
+            ct
+        );
 
         return new VenueMoneyTrendResponse(buckets);
     }
@@ -161,7 +196,8 @@ public sealed class GetVenueMoneyByResourceQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _analytics = analytics;
         _invoices = invoices;
@@ -173,13 +209,22 @@ public sealed class GetVenueMoneyByResourceQueryHandler
 
     public async Task<Result<VenueMoneyResourcePerformanceResponse>> Handle(
         GetVenueMoneyByResourceQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(_currentUser, _l);
-        if (!tenant.IsSuccess) return tenant.Error;
+        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(
+            _currentUser,
+            _l
+        );
+        if (!tenant.IsSuccess)
+            return tenant.Error;
 
         var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(tenant.Value, profileIds, ct);
+        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+            tenant.Value,
+            profileIds,
+            ct
+        );
 
         var rawItems = await _analytics.GetByResourceAsync(
             tenant.Value,
@@ -187,24 +232,28 @@ public sealed class GetVenueMoneyByResourceQueryHandler
             request.DateToUtc,
             request.CurrencyCode,
             accessibleProfileIds,
-            ct);
+            ct
+        );
 
-        var mapped = rawItems.Select(item =>
-        {
-            var resId = item.ResourceId;
-            if (Guid.TryParse(resId, out var g))
+        var mapped = rawItems
+            .Select(item =>
             {
-                resId = _ids.Encrypt(g);
-            }
-            return new VenueMoneyResourcePerformance(
-                resId,
-                item.CommercialValue,
-                item.Collected,
-                item.Outstanding,
-                item.InvoiceCount,
-                item.PaymentCount,
-                item.CurrencyCode);
-        }).ToList();
+                var resId = item.ResourceId;
+                if (Guid.TryParse(resId, out var g))
+                {
+                    resId = _ids.Encrypt(g);
+                }
+                return new VenueMoneyResourcePerformance(
+                    resId,
+                    item.CommercialValue,
+                    item.Collected,
+                    item.Outstanding,
+                    item.InvoiceCount,
+                    item.PaymentCount,
+                    item.CurrencyCode
+                );
+            })
+            .ToList();
 
         return new VenueMoneyResourcePerformanceResponse(mapped);
     }
@@ -226,7 +275,8 @@ public sealed class GetVenueMoneyByTimeOfDayQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _analytics = analytics;
         _invoices = invoices;
@@ -238,14 +288,26 @@ public sealed class GetVenueMoneyByTimeOfDayQueryHandler
 
     public async Task<Result<VenueMoneyTimeOfDayResponse>> Handle(
         GetVenueMoneyByTimeOfDayQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(_currentUser, _l);
-        if (!tenant.IsSuccess) return tenant.Error;
+        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(
+            _currentUser,
+            _l
+        );
+        if (!tenant.IsSuccess)
+            return tenant.Error;
 
-        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(request.SchedulableResourceId, _ids);
+        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(
+            request.SchedulableResourceId,
+            _ids
+        );
         var profileIds = await _invoices.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(tenant.Value, profileIds, ct);
+        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+            tenant.Value,
+            profileIds,
+            ct
+        );
 
         var buckets = await _analytics.GetByTimeOfDayAsync(
             tenant.Value,
@@ -254,7 +316,8 @@ public sealed class GetVenueMoneyByTimeOfDayQueryHandler
             request.CurrencyCode,
             resourceId,
             accessibleProfileIds,
-            ct);
+            ct
+        );
 
         return new VenueMoneyTimeOfDayResponse(buckets);
     }
@@ -276,7 +339,8 @@ public sealed class GetVenueMoneyPaymentMethodsQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _analytics = analytics;
         _payments = payments;
@@ -288,14 +352,26 @@ public sealed class GetVenueMoneyPaymentMethodsQueryHandler
 
     public async Task<Result<VenueMoneyPaymentMethodsResponse>> Handle(
         GetVenueMoneyPaymentMethodsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(_currentUser, _l);
-        if (!tenant.IsSuccess) return tenant.Error;
+        var tenant = FinanceAnalyticsAuthorizationHelper.RequireTenantAndFinancePermission(
+            _currentUser,
+            _l
+        );
+        if (!tenant.IsSuccess)
+            return tenant.Error;
 
-        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(request.SchedulableResourceId, _ids);
+        var resourceId = FinanceAnalyticsAuthorizationHelper.ResolveId(
+            request.SchedulableResourceId,
+            _ids
+        );
         var profileIds = await _payments.GetDistinctFacilityResourceProfileIdsAsync(ct);
-        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(tenant.Value, profileIds, ct);
+        var accessibleProfileIds = await _scope.GetAccessibleProfileIdsAsync(
+            tenant.Value,
+            profileIds,
+            ct
+        );
 
         var items = await _analytics.GetPaymentMethodsAsync(
             tenant.Value,
@@ -304,7 +380,8 @@ public sealed class GetVenueMoneyPaymentMethodsQueryHandler
             request.CurrencyCode,
             resourceId,
             accessibleProfileIds,
-            ct);
+            ct
+        );
 
         return new VenueMoneyPaymentMethodsResponse(items);
     }

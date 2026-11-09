@@ -22,7 +22,8 @@ public sealed record PlatformOptionSetItemPlan(
     IReadOnlyList<OptionSetItem> ToInsert,
     IReadOnlyList<OptionSetItem> ToUpdate,
     IReadOnlyList<OptionSetItem> ToDeactivate,
-    IReadOnlyList<OptionSetItem> Untouched)
+    IReadOnlyList<OptionSetItem> Untouched
+)
 {
     /// <summary>
     /// True when the vendored revision already matches what is stored. The seeder skips its save
@@ -87,7 +88,8 @@ public static class PlatformOptionSetReconciler
     public static PlatformOptionSetItemPlan Plan(
         IReadOnlyList<OptionSetItem> existing,
         IReadOnlyList<PlatformOptionSetItemSpec> desired,
-        Guid versionId)
+        Guid versionId
+    )
     {
         // Case-insensitive, matching OptionSetItemValidation and the materialiser's collision check.
         // No standard vendored here has two codes differing only in case, but a comparison that
@@ -105,22 +107,24 @@ public static class PlatformOptionSetReconciler
         {
             if (!byKey.TryGetValue(spec.Key, out var row))
             {
-                toInsert.Add(new OptionSetItem
-                {
-                    Id = Guid.NewGuid(),
-                    // Null: this is a platform set, inherited by every tenant. A binding tenant's
-                    // field materialises these into ITS OWN FieldOption rows stamped with its
-                    // tenant -- see OptionSetMaterialiser -- which is the mechanism that keeps
-                    // copying tenant-safe.
-                    TenantId = null,
-                    OptionSetVersionId = versionId,
-                    Key = spec.Key,
-                    LabelEn = spec.LabelEn,
-                    LabelAr = spec.LabelAr,
-                    SortOrder = spec.SortOrder,
-                    Status = FieldOptionStatus.Active,
-                    ConcurrencyStamp = Guid.NewGuid(),
-                });
+                toInsert.Add(
+                    new OptionSetItem
+                    {
+                        Id = Guid.NewGuid(),
+                        // Null: this is a platform set, inherited by every tenant. A binding tenant's
+                        // field materialises these into ITS OWN FieldOption rows stamped with its
+                        // tenant -- see OptionSetMaterialiser -- which is the mechanism that keeps
+                        // copying tenant-safe.
+                        TenantId = null,
+                        OptionSetVersionId = versionId,
+                        Key = spec.Key,
+                        LabelEn = spec.LabelEn,
+                        LabelAr = spec.LabelAr,
+                        SortOrder = spec.SortOrder,
+                        Status = FieldOptionStatus.Active,
+                        ConcurrencyStamp = Guid.NewGuid(),
+                    }
+                );
                 continue;
             }
 

@@ -34,8 +34,10 @@ public sealed class SqlIdentifierTests
 
     [Fact]
     public void RejectsOverlongIdentifiers() =>
-        FluentActions.Invoking(() => SqlIdentifier.Require(new string('a', 64)))
-            .Should().Throw<ArgumentException>();
+        FluentActions
+            .Invoking(() => SqlIdentifier.Require(new string('a', 64)))
+            .Should()
+            .Throw<ArgumentException>();
 
     [Theory]
     [InlineData(null)]
@@ -45,6 +47,8 @@ public sealed class SqlIdentifierTests
 
     [Fact]
     public void OptionalStillRejectsUnsafeValues() =>
-        FluentActions.Invoking(() => SqlIdentifier.RequireOptional("a;b"))
-            .Should().Throw<ArgumentException>();
+        FluentActions
+            .Invoking(() => SqlIdentifier.RequireOptional("a;b"))
+            .Should()
+            .Throw<ArgumentException>();
 }

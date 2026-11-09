@@ -8,5 +8,5 @@ public enum CrmPartyReadPurpose
     LeadDuplicateCheck = 1,
     AccountDirectoryAndDetail = 2,
     ContactDirectoryAndDetail = 3,
-    OpportunityBuyingGroup = 4
+    OpportunityBuyingGroup = 4,
 }

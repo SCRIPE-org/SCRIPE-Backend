@@ -9,8 +9,8 @@ namespace Venue.Application.Queries;
 /// <summary>
 /// Retrieves the guest reservation view for an active guest session.
 /// </summary>
-public sealed record GetGuestReservationViewQuery(
-    GuestSessionData Session) : IQuery<Result<GuestReservationResponse>>;
+public sealed record GetGuestReservationViewQuery(GuestSessionData Session)
+    : IQuery<Result<GuestReservationResponse>>;
 
 /// <summary>
 /// Status of guest access for an operator inspecting a reservation.
@@ -20,10 +20,11 @@ public sealed record GuestAccessStatusResponse(
     DateTime? ExpiresAtUtc,
     DateTime? LastAccessedAtUtc,
     int AccessCount,
-    bool IsRevoked);
+    bool IsRevoked
+);
 
 /// <summary>
 /// Operator query to inspect the status of guest access for a reservation.
 /// </summary>
-public sealed record GetGuestAccessStatusQuery(
-    string EncryptedReservationId) : IQuery<Result<GuestAccessStatusResponse>>;
+public sealed record GetGuestAccessStatusQuery(string EncryptedReservationId)
+    : IQuery<Result<GuestAccessStatusResponse>>;

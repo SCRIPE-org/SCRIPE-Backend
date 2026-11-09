@@ -51,9 +51,7 @@ public class CommissionsController : ControllerBase
     public async Task<IActionResult> GetDashboard(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetCommissionDashboardQuery(), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get all commissions (platform admin view).</summary>
@@ -81,9 +79,7 @@ public class CommissionsController : ControllerBase
             new GetAllCommissionsQuery(page, pageSize, status, fromDate, toDate),
             ct
         );
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get commissions for a specific tenant.</summary>
@@ -110,9 +106,7 @@ public class CommissionsController : ControllerBase
             new GetTenantCommissionsQuery(tenantId, page, pageSize, status, fromDate, toDate),
             ct
         );
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get commission trend data for charting.</summary>
@@ -129,9 +123,7 @@ public class CommissionsController : ControllerBase
         days = Math.Clamp(days, 1, 365);
 
         var result = await _mediator.Send(new GetCommissionTrendsQuery(days, tenantId), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get top revenue-generating tenants.</summary>
@@ -148,9 +140,7 @@ public class CommissionsController : ControllerBase
         top = Math.Clamp(top, 1, 50);
 
         var result = await _mediator.Send(new GetTopTenantsQuery(top, fromDate), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>

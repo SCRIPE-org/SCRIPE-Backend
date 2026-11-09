@@ -1,6 +1,6 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -9,9 +9,9 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Tenant;
 using global::Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -106,19 +106,34 @@ public class CustomizationController : ControllerBase
     /// </summary>
     private async Task<PublicTenantBrandingDto> ResolveDownloadableBrandingAsync(
         PublicTenantBrandingDto branding,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var logoUrl = await DownloadSessionUrlResolver.ToSessionUrlAsync(
-            _downloadService, branding.LogoUrl, BrandingSessionExpiration, _logger, ct);
+            _downloadService,
+            branding.LogoUrl,
+            BrandingSessionExpiration,
+            _logger,
+            ct
+        );
         var faviconUrl = await DownloadSessionUrlResolver.ToSessionUrlAsync(
-            _downloadService, branding.FaviconUrl, BrandingSessionExpiration, _logger, ct);
+            _downloadService,
+            branding.FaviconUrl,
+            BrandingSessionExpiration,
+            _logger,
+            ct
+        );
 
         if (logoUrl == branding.LogoUrl && faviconUrl == branding.FaviconUrl)
         {
             return branding;
         }
 
-        return branding with { LogoUrl = logoUrl, FaviconUrl = faviconUrl };
+        return branding with
+        {
+            LogoUrl = logoUrl,
+            FaviconUrl = faviconUrl,
+        };
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -156,9 +171,7 @@ public class CustomizationController : ControllerBase
         var query = new GetMyTenantSettingsQuery();
         var result = await _mediator.Send(query);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -294,7 +307,9 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> ResetBranding([FromBody] ResetBrandingRequest request)
     {
         if (!Enum.TryParse<ResetType>(request.Type, true, out var resetType))
-            return this.BadRequestError("Invalid reset type. Valid values: Published, GlobalDefault, FactoryDefault");
+            return this.BadRequestError(
+                "Invalid reset type. Valid values: Published, GlobalDefault, FactoryDefault"
+            );
 
         var result = await _mediator.Send(new ResetBrandingToDefaultCommand(resetType));
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -317,9 +332,7 @@ public class CustomizationController : ControllerBase
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetSettingsAuditLogQuery(page, pageSize));
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -336,9 +349,7 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> GetSystemSettings()
     {
         var result = await _mediator.Send(new GetSystemSettingsQuery());
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -368,9 +379,7 @@ public class CustomizationController : ControllerBase
     public async Task<IActionResult> GetMyAdminSettings()
     {
         var result = await _mediator.Send(new GetMyAdminSettingsQuery());
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -401,9 +410,7 @@ public class CustomizationController : ControllerBase
         var query =
             new global::Identity.Application.Commands.DashboardPreset.GetDashboardPresetsQuery();
         var result = await _mediator.Send(query);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -428,9 +435,7 @@ public class CustomizationController : ControllerBase
             );
 
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Ok(new { id = result.Value })
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : this.ErrorResult(result.Error);
     }
 
     /// <summary>

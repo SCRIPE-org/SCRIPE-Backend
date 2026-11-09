@@ -31,7 +31,7 @@ public sealed class PartyChildListMappingRuleTests
             FirstName = "John",
             LastName = "Doe",
             FullName = "John Doe",
-            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc)
+            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc),
         };
 
         var dto = mapper.Map<PartyPersonListResponse>(entity);
@@ -64,7 +64,7 @@ public sealed class PartyChildListMappingRuleTests
             PartyId = Guid.NewGuid(),
             LegalName = "Acme Corp",
             TaxId = "TAX-123",
-            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc)
+            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc),
         };
 
         var dto = mapper.Map<PartyOrganizationListResponse>(entity);
@@ -79,7 +79,12 @@ public sealed class PartyChildListMappingRuleTests
     public void PartyOrganizationDetailResponse_never_exposes_internal_party_guid()
     {
         var mapper = new AstraFlowObjectMapper([new PartyOrganizationMappingRule(_ids)]);
-        var entity = new PartyOrganization { Id = Guid.NewGuid(), PartyId = Guid.NewGuid(), LegalName = "Acme" };
+        var entity = new PartyOrganization
+        {
+            Id = Guid.NewGuid(),
+            PartyId = Guid.NewGuid(),
+            LegalName = "Acme",
+        };
 
         var dto = mapper.Map<PartyOrganizationResponse>(entity);
 
@@ -96,7 +101,7 @@ public sealed class PartyChildListMappingRuleTests
             PartyId = Guid.NewGuid(),
             RoleType = PartyRoleType.Customer,
             ValidFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc)
+            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc),
         };
 
         var dto = mapper.Map<PartyRoleListResponse>(entity);
@@ -111,7 +116,12 @@ public sealed class PartyChildListMappingRuleTests
     public void PartyRoleDetailResponse_never_exposes_internal_party_guid()
     {
         var mapper = new AstraFlowObjectMapper([new PartyRoleMappingRule(_ids)]);
-        var entity = new PartyRole { Id = Guid.NewGuid(), PartyId = Guid.NewGuid(), RoleType = PartyRoleType.Customer };
+        var entity = new PartyRole
+        {
+            Id = Guid.NewGuid(),
+            PartyId = Guid.NewGuid(),
+            RoleType = PartyRoleType.Customer,
+        };
 
         var dto = mapper.Map<PartyRoleResponse>(entity);
 
@@ -129,7 +139,7 @@ public sealed class PartyChildListMappingRuleTests
             Type = ContactPointType.Email,
             Value = "test@example.com",
             IsPrimary = true,
-            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc)
+            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc),
         };
 
         var dto = mapper.Map<ContactPointListResponse>(entity);
@@ -171,7 +181,7 @@ public sealed class PartyChildListMappingRuleTests
             Status = MergeCandidateStatus.Pending,
             MatchScore = 0.95m,
             Reason = "Exact name match",
-            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc)
+            CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc),
         };
 
         var dto = mapper.Map<MergeCandidateListResponse>(entity);

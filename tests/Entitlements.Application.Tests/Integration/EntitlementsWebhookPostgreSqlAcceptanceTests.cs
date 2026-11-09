@@ -1,4 +1,5 @@
 using System.Net;
+using AwesomeAssertions;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence;
@@ -6,7 +7,6 @@ using Entitlements.Infrastructure.Persistence.Repositories;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using AwesomeAssertions;
 
 namespace Entitlements.Application.Tests.Integration;
 
@@ -26,16 +26,18 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
         await using (var migrationContext = CreateContext(connectionString))
         {
             await migrationContext.Database.MigrateAsync();
-            migrationContext.PaymobEventLogs.Add(new PaymobEventLog
-            {
-                Id = Guid.NewGuid(),
-                PaymobEventId = eventId,
-                EventType = "paymob.transaction.success",
-                Status = "Failed",
-                AttemptCount = 1,
-                SafeMetadataJson = "{}",
-                ProcessedAt = now.AddMinutes(-1),
-            });
+            migrationContext.PaymobEventLogs.Add(
+                new PaymobEventLog
+                {
+                    Id = Guid.NewGuid(),
+                    PaymobEventId = eventId,
+                    EventType = "paymob.transaction.success",
+                    Status = "Failed",
+                    AttemptCount = 1,
+                    SafeMetadataJson = "{}",
+                    ProcessedAt = now.AddMinutes(-1),
+                }
+            );
             await migrationContext.SaveChangesAsync();
         }
 
@@ -48,7 +50,8 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
                 eventId,
                 now.AddMinutes(-5),
                 safeMetadata,
-                claimedAt);
+                claimedAt
+            );
         }
 
         try
@@ -61,7 +64,9 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
             winners.Should().Be(1);
 
             await using var verify = CreateContext(connectionString);
-            var persisted = await verify.PaymobEventLogs.AsNoTracking().SingleAsync(e => e.PaymobEventId == eventId);
+            var persisted = await verify
+                .PaymobEventLogs.AsNoTracking()
+                .SingleAsync(e => e.PaymobEventId == eventId);
             persisted.Status.Should().Be("Processing");
             persisted.AttemptCount.Should().Be(2);
             persisted.SafeMetadataJson.Should().Be(safeMetadata);
@@ -69,8 +74,8 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
         finally
         {
             await using var cleanup = CreateContext(connectionString);
-            await cleanup.PaymobEventLogs
-                .IgnoreQueryFilters()
+            await cleanup
+                .PaymobEventLogs.IgnoreQueryFilters()
                 .Where(e => e.PaymobEventId == eventId)
                 .ExecuteDeleteAsync();
         }
@@ -88,16 +93,18 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
         await using (var migrationContext = CreateContext(connectionString))
         {
             await migrationContext.Database.MigrateAsync();
-            migrationContext.StripeEventLogs.Add(new StripeEventLog
-            {
-                Id = Guid.NewGuid(),
-                StripeEventId = eventId,
-                EventType = "checkout.session.completed",
-                Status = "Failed",
-                AttemptCount = 1,
-                SafeMetadataJson = "{}",
-                ProcessedAt = now.AddMinutes(-1),
-            });
+            migrationContext.StripeEventLogs.Add(
+                new StripeEventLog
+                {
+                    Id = Guid.NewGuid(),
+                    StripeEventId = eventId,
+                    EventType = "checkout.session.completed",
+                    Status = "Failed",
+                    AttemptCount = 1,
+                    SafeMetadataJson = "{}",
+                    ProcessedAt = now.AddMinutes(-1),
+                }
+            );
             await migrationContext.SaveChangesAsync();
         }
 
@@ -110,7 +117,8 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
                 eventId,
                 now.AddMinutes(-5),
                 safeMetadata,
-                claimedAt);
+                claimedAt
+            );
         }
 
         try
@@ -123,7 +131,8 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
             winners.Should().Be(1);
 
             await using var verify = CreateContext(connectionString);
-            var persisted = await verify.StripeEventLogs.AsNoTracking()
+            var persisted = await verify
+                .StripeEventLogs.AsNoTracking()
                 .SingleAsync(e => e.StripeEventId == eventId);
             persisted.Status.Should().Be("Processing");
             persisted.AttemptCount.Should().Be(2);
@@ -132,8 +141,8 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
         finally
         {
             await using var cleanup = CreateContext(connectionString);
-            await cleanup.StripeEventLogs
-                .IgnoreQueryFilters()
+            await cleanup
+                .StripeEventLogs.IgnoreQueryFilters()
                 .Where(e => e.StripeEventId == eventId)
                 .ExecuteDeleteAsync();
         }
@@ -142,13 +151,19 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
     private static PostgreSqlEntitlementsDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
-            .UseNpgsql(connectionString, npgsql =>
-                npgsql.MigrationsAssembly(typeof(PostgreSqlEntitlementsDbContext).Assembly.GetName().Name))
+            .UseNpgsql(
+                connectionString,
+                npgsql =>
+                    npgsql.MigrationsAssembly(
+                        typeof(PostgreSqlEntitlementsDbContext).Assembly.GetName().Name
+                    )
+            )
             .Options;
 
         return new PostgreSqlEntitlementsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = connectionString });
+            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = connectionString }
+        );
     }
 
     private static string RequireApprovedConnection()
@@ -156,16 +171,23 @@ public sealed class EntitlementsWebhookPostgreSqlAcceptanceTests
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
-            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved disposable PostgreSQL scratch database.");
+            throw new InvalidOperationException(
+                $"Set {ConnectionVariable} to the approved disposable PostgreSQL scratch database."
+            );
         }
 
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
-        var isLoopback = string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-                         (IPAddress.TryParse(builder.Host, out var address) && IPAddress.IsLoopback(address));
-        if (!isLoopback || !string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal))
+        var isLoopback =
+            string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(builder.Host, out var address) && IPAddress.IsLoopback(address));
+        if (
+            !isLoopback
+            || !string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal)
+        )
         {
             throw new InvalidOperationException(
-                $"Entitlements PostgreSQL acceptance requires the approved loopback {ApprovedDatabase} database.");
+                $"Entitlements PostgreSQL acceptance requires the approved loopback {ApprovedDatabase} database."
+            );
         }
 
         return connectionString;
@@ -176,8 +198,13 @@ public sealed class PostgreSqlScratchFactAttribute : FactAttribute
 {
     public PostgreSqlScratchFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
-                EntitlementsWebhookPostgreSqlAcceptanceTests.ConnectionVariable)))
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable(
+                    EntitlementsWebhookPostgreSqlAcceptanceTests.ConnectionVariable
+                )
+            )
+        )
         {
             Skip = "Requires the explicitly configured disposable PostgreSQL scratch database.";
         }
@@ -200,16 +227,18 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
         await using (var migrationContext = CreateContext(connectionString))
         {
             await migrationContext.Database.MigrateAsync();
-            migrationContext.PaymobEventLogs.Add(new PaymobEventLog
-            {
-                Id = Guid.NewGuid(),
-                PaymobEventId = eventId,
-                EventType = "paymob.transaction.success",
-                Status = "Failed",
-                AttemptCount = 1,
-                SafeMetadataJson = "{}",
-                ProcessedAt = now.AddMinutes(-1),
-            });
+            migrationContext.PaymobEventLogs.Add(
+                new PaymobEventLog
+                {
+                    Id = Guid.NewGuid(),
+                    PaymobEventId = eventId,
+                    EventType = "paymob.transaction.success",
+                    Status = "Failed",
+                    AttemptCount = 1,
+                    SafeMetadataJson = "{}",
+                    ProcessedAt = now.AddMinutes(-1),
+                }
+            );
             await migrationContext.SaveChangesAsync();
         }
 
@@ -222,7 +251,8 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
                 eventId,
                 now.AddMinutes(-5),
                 safeMetadata,
-                claimedAt);
+                claimedAt
+            );
         }
 
         try
@@ -234,7 +264,8 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
             claims.Count(claimed => claimed).Should().Be(1);
 
             await using var verify = CreateContext(connectionString);
-            var persisted = await verify.PaymobEventLogs.AsNoTracking()
+            var persisted = await verify
+                .PaymobEventLogs.AsNoTracking()
                 .SingleAsync(e => e.PaymobEventId == eventId);
             persisted.Status.Should().Be("Processing");
             persisted.AttemptCount.Should().Be(2);
@@ -243,8 +274,8 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
         finally
         {
             await using var cleanup = CreateContext(connectionString);
-            await cleanup.PaymobEventLogs
-                .IgnoreQueryFilters()
+            await cleanup
+                .PaymobEventLogs.IgnoreQueryFilters()
                 .Where(e => e.PaymobEventId == eventId)
                 .ExecuteDeleteAsync();
         }
@@ -262,16 +293,18 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
         await using (var migrationContext = CreateContext(connectionString))
         {
             await migrationContext.Database.MigrateAsync();
-            migrationContext.StripeEventLogs.Add(new StripeEventLog
-            {
-                Id = Guid.NewGuid(),
-                StripeEventId = eventId,
-                EventType = "checkout.session.completed",
-                Status = "Failed",
-                AttemptCount = 1,
-                SafeMetadataJson = "{}",
-                ProcessedAt = now.AddMinutes(-1),
-            });
+            migrationContext.StripeEventLogs.Add(
+                new StripeEventLog
+                {
+                    Id = Guid.NewGuid(),
+                    StripeEventId = eventId,
+                    EventType = "checkout.session.completed",
+                    Status = "Failed",
+                    AttemptCount = 1,
+                    SafeMetadataJson = "{}",
+                    ProcessedAt = now.AddMinutes(-1),
+                }
+            );
             await migrationContext.SaveChangesAsync();
         }
 
@@ -284,7 +317,8 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
                 eventId,
                 now.AddMinutes(-5),
                 safeMetadata,
-                claimedAt);
+                claimedAt
+            );
         }
 
         try
@@ -295,7 +329,8 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
             (await Task.WhenAll(first, second)).Count(claimed => claimed).Should().Be(1);
 
             await using var verify = CreateContext(connectionString);
-            var persisted = await verify.StripeEventLogs.AsNoTracking()
+            var persisted = await verify
+                .StripeEventLogs.AsNoTracking()
                 .SingleAsync(e => e.StripeEventId == eventId);
             persisted.Status.Should().Be("Processing");
             persisted.AttemptCount.Should().Be(2);
@@ -304,8 +339,8 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
         finally
         {
             await using var cleanup = CreateContext(connectionString);
-            await cleanup.StripeEventLogs
-                .IgnoreQueryFilters()
+            await cleanup
+                .StripeEventLogs.IgnoreQueryFilters()
                 .Where(e => e.StripeEventId == eventId)
                 .ExecuteDeleteAsync();
         }
@@ -314,28 +349,39 @@ public sealed class EntitlementsWebhookSqlServerAcceptanceTests
     private static SqlServerEntitlementsDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<SqlServerEntitlementsDbContext>()
-            .UseSqlServer(connectionString, sqlServer =>
-                sqlServer.MigrationsAssembly(typeof(SqlServerEntitlementsDbContext).Assembly.GetName().Name))
+            .UseSqlServer(
+                connectionString,
+                sqlServer =>
+                    sqlServer.MigrationsAssembly(
+                        typeof(SqlServerEntitlementsDbContext).Assembly.GetName().Name
+                    )
+            )
             .Options;
 
         return new SqlServerEntitlementsDbContext(
             options,
-            new DatabaseOptions { Provider = "SqlServer", ConnectionString = connectionString });
+            new DatabaseOptions { Provider = "SqlServer", ConnectionString = connectionString }
+        );
     }
 
     private static string RequireApprovedConnection()
     {
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved disposable LocalDB database.");
+            throw new InvalidOperationException(
+                $"Set {ConnectionVariable} to the approved disposable LocalDB database."
+            );
 
         var builder = new SqlConnectionStringBuilder(connectionString);
-        if (!builder.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(builder.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal) ||
-            !builder.IntegratedSecurity)
+        if (
+            !builder.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(builder.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal)
+            || !builder.IntegratedSecurity
+        )
         {
             throw new InvalidOperationException(
-                $"{ConnectionVariable} requires LocalDB, integrated security, and database {ApprovedDatabase}.");
+                $"{ConnectionVariable} requires LocalDB, integrated security, and database {ApprovedDatabase}."
+            );
         }
 
         return connectionString;
@@ -346,10 +392,16 @@ public sealed class SqlServerScratchFactAttribute : FactAttribute
 {
     public SqlServerScratchFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
-                EntitlementsWebhookSqlServerAcceptanceTests.ConnectionVariable)))
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable(
+                    EntitlementsWebhookSqlServerAcceptanceTests.ConnectionVariable
+                )
+            )
+        )
         {
-            Skip = "Requires the explicitly configured disposable SQL Server LocalDB scratch database.";
+            Skip =
+                "Requires the explicitly configured disposable SQL Server LocalDB scratch database.";
         }
     }
 }

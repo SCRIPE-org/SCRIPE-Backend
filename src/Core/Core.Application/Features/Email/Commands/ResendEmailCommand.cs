@@ -1,10 +1,10 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using Core.Application.Idempotency;
 
 namespace Core.Application.Features.Email.Commands;
 
@@ -16,7 +16,9 @@ namespace Core.Application.Features.Email.Commands;
 /// Resend a previously sent or failed email — creates a new SentEmailLog entry
 /// linked to the original, increments retry count, and queues for sending.
 /// </summary>
-public sealed record ResendEmailCommand(string OriginalEmailId) : ICommand<string>, IIdempotentCommand
+public sealed record ResendEmailCommand(string OriginalEmailId)
+    : ICommand<string>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -51,7 +53,10 @@ public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailComma
         _logger = logger;
     }
 
-    public async Task<Result<string>> Handle(ResendEmailCommand request, CancellationToken cancellationToken)
+    public async Task<Result<string>> Handle(
+        ResendEmailCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.OriginalEmailId);
         if (decryptedId is null)

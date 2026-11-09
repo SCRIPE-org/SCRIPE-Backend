@@ -1,7 +1,7 @@
-using CRM.Application.Abstractions;
-using CRM.Domain.Entities;
 using Core.Application.Abstractions;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
@@ -29,14 +29,14 @@ public sealed class CrmEntityExistenceChecker(
     private readonly ICrmContactPartyRefRepository _contactRepository = contactRepository;
 
     public IReadOnlyList<string> HandledKeys { get; } =
-    [
-        "crm.lead",
-        "crm.account",
-        "crm.contact",
-        "crm.opportunity"
-    ];
+    ["crm.lead", "crm.account", "crm.contact", "crm.opportunity"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (!HandledKeys.Contains(entityTypeKey))
         {
@@ -67,7 +67,8 @@ public sealed class CrmEntityExistenceChecker(
                     callerTeamIds,
                     DateTime.UtcNow,
                     CrmGrantEntityType.Lead,
-                    ct);
+                    ct
+                );
             }
 
             return true;
@@ -91,7 +92,8 @@ public sealed class CrmEntityExistenceChecker(
                     callerTeamIds,
                     DateTime.UtcNow,
                     CrmGrantEntityType.Opportunity,
-                    ct);
+                    ct
+                );
             }
 
             return true;
@@ -115,7 +117,8 @@ public sealed class CrmEntityExistenceChecker(
                     callerTeamIds,
                     DateTime.UtcNow,
                     CrmGrantEntityType.Account,
-                    ct);
+                    ct
+                );
             }
 
             return true;
@@ -139,7 +142,8 @@ public sealed class CrmEntityExistenceChecker(
                     callerTeamIds,
                     DateTime.UtcNow,
                     CrmGrantEntityType.Contact,
-                    ct);
+                    ct
+                );
             }
 
             return true;
@@ -152,7 +156,8 @@ public sealed class CrmEntityExistenceChecker(
         string entityTypeKey,
         IReadOnlyCollection<Guid> entityIds,
         Guid? tenantId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0 || !HandledKeys.Contains(entityTypeKey))
         {

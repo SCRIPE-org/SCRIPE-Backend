@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -13,7 +13,8 @@ namespace Identity.Application.Commands.User;
 /// Executes the business operations for processing the <see cref="RegisterUser"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, Result<TokenResponse>>
+public sealed class RegisterUserCommandHandler
+    : IRequestHandler<RegisterUserCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;

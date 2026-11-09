@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using CRM.Application.DTOs.Accounts;
 using Core.Application.Idempotency;
+using CRM.Application.DTOs.Accounts;
 
 namespace CRM.Application.Commands.Accounts;
 
@@ -21,7 +21,9 @@ public sealed record CreateAccountCommand(
     string? Email = null,
     string? Phone = null,
     string? IdempotencyKey = null
-) : ICommand<CrmAccountDto>, IRequireFeature, Core.Application.Idempotency.IIdempotentCommand{
-    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+) : ICommand<CrmAccountDto>, IRequireFeature, Core.Application.Idempotency.IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } =
+        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
 }

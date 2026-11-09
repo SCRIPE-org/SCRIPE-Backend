@@ -22,7 +22,10 @@ public class ScopeGrantResolver : IScopeGrantResolver
     }
 
     public async Task<ActiveScopeGrant?> GetActiveGrantAsync(
-        Guid adminId, string permissionCode, CancellationToken ct = default)
+        Guid adminId,
+        string permissionCode,
+        CancellationToken ct = default
+    )
     {
         var parts = permissionCode.Split('.', 2);
         if (parts.Length != 2)

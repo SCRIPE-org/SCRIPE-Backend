@@ -1,15 +1,14 @@
+using System.Text.RegularExpressions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using System.Text.RegularExpressions;
 
 namespace Identity.Application.Commands.DashboardPreset;
-
 
 /// <summary>
 /// Executes read operations to resolve the <see cref="GetDashboardPresets"/> query.
@@ -25,7 +24,8 @@ public sealed class GetDashboardPresetsQueryHandler
     public GetDashboardPresetsQueryHandler(
         ICustomizationRepository customizationRepo,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _customizationRepo = customizationRepo;
         _idEncryption = idEncryption;
@@ -33,25 +33,28 @@ public sealed class GetDashboardPresetsQueryHandler
     }
 
     public async Task<Result<List<DashboardPresetListResponse>>> Handle(
-        GetDashboardPresetsQuery request, CancellationToken ct)
+        GetDashboardPresetsQuery request,
+        CancellationToken ct
+    )
     {
-        var presets = await _customizationRepo.GetDashboardPresetsAsync(
-            _currentUser.TenantId, ct);
+        var presets = await _customizationRepo.GetDashboardPresetsAsync(_currentUser.TenantId, ct);
 
-        var result = presets.Select(p => new DashboardPresetListResponse
-        {
-            Id = _idEncryption.Encrypt(p.Id),
-            Name = p.Name,
-            Slug = p.Slug,
-            Description = p.Description,
-            Category = p.Category,
-            AccentColor = p.AccentColor,
-            PreviewImageUrl = p.PreviewImageUrl,
-            IsSystem = p.IsSystem,
-            DisplayOrder = p.DisplayOrder,
-            TagsJson = p.TagsJson,
-            CreatedAt = p.CreatedAt,
-        }).ToList();
+        var result = presets
+            .Select(p => new DashboardPresetListResponse
+            {
+                Id = _idEncryption.Encrypt(p.Id),
+                Name = p.Name,
+                Slug = p.Slug,
+                Description = p.Description,
+                Category = p.Category,
+                AccentColor = p.AccentColor,
+                PreviewImageUrl = p.PreviewImageUrl,
+                IsSystem = p.IsSystem,
+                DisplayOrder = p.DisplayOrder,
+                TagsJson = p.TagsJson,
+                CreatedAt = p.CreatedAt,
+            })
+            .ToList();
 
         return result;
     }

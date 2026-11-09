@@ -1,6 +1,6 @@
-using Core.Application.Caching;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using CRM.Application.DTOs.Pipelines;
@@ -18,9 +18,10 @@ public record UpdateDefaultPipelineCommand(
     string? IdempotencyKey = null,
     bool AllowDynamicStages = false,
     string? TransitionsJson = null
-) : ICommand<PipelineDefinitionDto>, IInvalidatesCache, IRequireFeature, IIdempotentCommand{
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+) : ICommand<PipelineDefinitionDto>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string[] CachePrefixesToInvalidate => ["Crm:"];
 }
-

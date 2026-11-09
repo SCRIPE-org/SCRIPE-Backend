@@ -7,6 +7,7 @@ namespace Identity.Application.Services;
 /// Cache models for account setup cooldown and rate-limit tracking.
 /// </summary>
 public sealed record AccountSetupCooldownState(DateTime SentAtUtc);
+
 /// <summary>
 /// Represents the AccountSetupRateLimitState type.
 /// </summary>
@@ -45,10 +46,7 @@ public static class AccountSetupSecurityHelper
     public static string GenerateSecureToken()
     {
         var bytes = RandomNumberGenerator.GetBytes(32);
-        return Convert.ToBase64String(bytes)
-            .Replace('+', '-')
-            .Replace('/', '_')
-            .TrimEnd('=');
+        return Convert.ToBase64String(bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     }
 
     /// <summary>

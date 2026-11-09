@@ -8,11 +8,12 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Create a new partyOrganization
 /// </summary>
-public sealed record CreatePartyOrganizationCommand(
-Guid PartyId,
-string LegalName,
-string? TaxId
-) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
+public sealed record CreatePartyOrganizationCommand(Guid PartyId, string LegalName, string? TaxId)
+    : ICommand<Guid>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IBlanketRestrictedWrite,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
@@ -31,6 +32,7 @@ public sealed record UpdatePartyOrganizationCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -64,10 +66,13 @@ public sealed record UpdateOrganizationCommand(
 /// <summary>
 /// Delete a partyOrganization (soft delete)
 /// </summary>
-public sealed record DeletePartyOrganizationCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeletePartyOrganizationCommand(Guid Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";
     public string[] CachePrefixesToInvalidate => ["PartyOrganizations:"];
 }
-

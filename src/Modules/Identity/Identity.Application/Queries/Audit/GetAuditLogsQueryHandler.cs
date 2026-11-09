@@ -1,10 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.Audit;
-
 
 /// <summary>
 /// Handler for GetAuditLogsQuery - returns paginated, filtered audit logs.

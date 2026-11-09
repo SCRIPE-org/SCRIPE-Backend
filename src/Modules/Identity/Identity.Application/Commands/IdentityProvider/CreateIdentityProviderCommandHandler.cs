@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -58,11 +58,15 @@ public sealed class CreateIdentityProviderCommandHandler
             // SSO providers after the tenant's plan no longer includes them. Enforce the same
             // flag here, mirroring AddTenantDomainCommandHandler's feature gate.
             var isSsoEnabled = await _featureChecker.IsEnabledAsync(
-                tenantId.Value, "Identity.IdentityProviders.Enabled", ct);
+                tenantId.Value,
+                "Identity.IdentityProviders.Enabled",
+                ct
+            );
             if (!isSsoEnabled)
             {
                 return Result.Failure<string>(
-                    Error.Forbidden(ErrorCodes.Forbidden, _l["identityProvider.ssoNotEnabled"]));
+                    Error.Forbidden(ErrorCodes.Forbidden, _l["identityProvider.ssoNotEnabled"])
+                );
             }
 
             var quotaCheck = await _quotaService.CanCreateIdentityProviderAsync(tenantId.Value, ct);

@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -19,7 +18,14 @@ public class TenantPlanPriceConfiguration : IEntityTypeConfiguration<TenantPlanP
         builder.Property(p => p.Amount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
 
         // Composite unique: one price per currency per cycle per plan
-        builder.HasIndex(p => new { p.TenantPlanId, p.Currency, p.BillingCycle }).IsUnique();
+        builder
+            .HasIndex(p => new
+            {
+                p.TenantPlanId,
+                p.Currency,
+                p.BillingCycle,
+            })
+            .IsUnique();
         builder.HasIndex(p => p.TenantPlanId);
     }
 }

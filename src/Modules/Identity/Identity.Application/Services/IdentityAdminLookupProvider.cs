@@ -102,7 +102,8 @@ namespace Identity.Application.Services;
 /// </summary>
 public sealed class IdentityAdminLookupProvider(
     IAdminRepository admins,
-    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
+    IRestrictedFieldsResolver restrictedFields
+) : IEntityLookupProvider
 {
     public const string AdminKey = "identity.admin";
 
@@ -111,7 +112,10 @@ public sealed class IdentityAdminLookupProvider(
     public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
-        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
+        EntityLookupRequest request,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
         if (restricted.Overlaps(AdminSearchOrProjectionFields))
@@ -144,9 +148,10 @@ public sealed class IdentityAdminLookupProvider(
         if (ContactSearchNormalizer.TryNormalizeEmail(request.Search, out var normalizedEmail))
         {
             emailSearchAliases = string.Equals(
-                    normalizedEmail.SearchKey,
-                    normalizedEmail.UnicodeSearchKey,
-                    StringComparison.OrdinalIgnoreCase)
+                normalizedEmail.SearchKey,
+                normalizedEmail.UnicodeSearchKey,
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? [normalizedEmail.SearchKey]
                 : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
         }
@@ -159,11 +164,17 @@ public sealed class IdentityAdminLookupProvider(
             accessibleTenantIds: scope.TenantIds,
             systemAdminsOnly: false,
             ct,
-            emailSearchAliases);
+            emailSearchAliases
+        );
 
         var projected = items.Select(Project).ToList();
 
-        return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EntityLookupRow>(
+            projected,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 
     /// <summary>
@@ -190,7 +201,11 @@ public sealed class IdentityAdminLookupProvider(
     /// </para>
     /// </summary>
     public async Task<EntityLookupRow?> ResolveAsync(
-        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
+        string entityTypeKey,
+        Guid entityId,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
         if (restricted.Overlaps(AdminProjectionFields))
@@ -219,24 +234,29 @@ public sealed class IdentityAdminLookupProvider(
     /// -- or to forget the tenant id, which would make every row of that path invisible to a tenant
     /// caller.
     /// </summary>
-    private static EntityLookupRow Project(Domain.Entities.Admin admin) => new(
-        new EntityLookupItem(
-            admin.Id,
-            BuildDisplayName(admin.FirstName, admin.LastName, admin.Username, admin.Id),
-            // The username, and nothing else. Not Email, not PhoneNumber, not the role names, not
-            // IsSuperAdmin -- see the class comment for why each of those is refused rather than
-            // omitted for lack of space.
-            admin.Username,
-            // Admin.IsActive, not a combination of it with IsAccountActivated and LockoutEnd. The
-            // class comment explains what those two would additionally publish.
-            IsActive: admin.IsActive),
-        // Nullable on Admin -- a platform super admin has no tenant -- so this is the value the
-        // registry's platform-row exclusion actually turns on. Reported exactly as stored; nothing
-        // here substitutes the caller's own tenant for a missing one, which is the only way a row
-        // could be smuggled past EntityLookupScope.Permits.
-        admin.TenantId);
+    private static EntityLookupRow Project(Domain.Entities.Admin admin) =>
+        new(
+            new EntityLookupItem(
+                admin.Id,
+                BuildDisplayName(admin.FirstName, admin.LastName, admin.Username, admin.Id),
+                // The username, and nothing else. Not Email, not PhoneNumber, not the role names, not
+                // IsSuperAdmin -- see the class comment for why each of those is refused rather than
+                // omitted for lack of space.
+                admin.Username,
+                // Admin.IsActive, not a combination of it with IsAccountActivated and LockoutEnd. The
+                // class comment explains what those two would additionally publish.
+                IsActive: admin.IsActive
+            ),
+            // Nullable on Admin -- a platform super admin has no tenant -- so this is the value the
+            // registry's platform-row exclusion actually turns on. Reported exactly as stored; nothing
+            // here substitutes the caller's own tenant for a missing one, which is the only way a row
+            // could be smuggled past EntityLookupScope.Permits.
+            admin.TenantId
+        );
 
-    private static readonly HashSet<string> AdminProjectionFields = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> AdminProjectionFields = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         nameof(Domain.Entities.Admin.FirstName),
         nameof(Domain.Entities.Admin.LastName),
@@ -244,11 +264,13 @@ public sealed class IdentityAdminLookupProvider(
         nameof(Domain.Entities.Admin.IsActive),
     };
 
-    private static readonly HashSet<string> AdminSearchOrProjectionFields =
-        new(AdminProjectionFields, StringComparer.OrdinalIgnoreCase)
-        {
-            nameof(Domain.Entities.Admin.Email),
-        };
+    private static readonly HashSet<string> AdminSearchOrProjectionFields = new(
+        AdminProjectionFields,
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        nameof(Domain.Entities.Admin.Email),
+    };
 
     /// <summary>
     /// Never returns blank. Falls back through the username before the id, like

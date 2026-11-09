@@ -5,7 +5,8 @@ namespace Identity.Application.Queries.Tenant;
 /// <summary>
 /// Validator for DiscardDraftBrandingCommand.
 /// </summary>
-public sealed class DiscardDraftBrandingCommandValidator : AbstractValidator<DiscardDraftBrandingCommand>
+public sealed class DiscardDraftBrandingCommandValidator
+    : AbstractValidator<DiscardDraftBrandingCommand>
 {
     public DiscardDraftBrandingCommandValidator()
     {

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -75,16 +75,18 @@ public sealed class SendEmailVerificationCommandHandler
         );
 
         // Send email
-        await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-            request.Email,
-            "EmailVerification",
-            new Dictionary<string, string>
-            {
-                { "Code", code },
-                { "UserName", user.FirstName ?? user.Username },
-            },
-            ct
-        );
+        await _emailSender
+            .ForRole(EmailSenderRole.Auth)
+            .SendTemplatedEmailAsync(
+                request.Email,
+                "EmailVerification",
+                new Dictionary<string, string>
+                {
+                    { "Code", code },
+                    { "UserName", user.FirstName ?? user.Username },
+                },
+                ct
+            );
 
         return new OtpSendResponse(true, null, null);
     }

@@ -1,14 +1,14 @@
 using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using Core.Application.Localization;
 using NSubstitute;
 using Xunit;
 
@@ -17,11 +17,14 @@ namespace Identity.Application.Tests;
 public sealed class VerifyMagicLinkLoginCommandHandlerTests
 {
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
-    private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
+    private readonly IRefreshTokenRepository _refreshTokenRepository =
+        Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAdminSecurityService _adminSecurityService = Substitute.For<IAdminSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IAdminSecurityService _adminSecurityService =
+        Substitute.For<IAdminSecurityService>();
+    private readonly IAdminPermissionCache _permissionCache =
+        Substitute.For<IAdminPermissionCache>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
@@ -41,7 +44,8 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             _permissionCache,
             _idEncryption,
             _localizer,
-            _mapper);
+            _mapper
+        );
     }
 
     private static string HashToken(string token) =>
@@ -68,12 +72,14 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenHash = tokenHash,
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
-        _adminRepository.GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(new List<Admin> { admin });
 
         var result = await _handler.Handle(
             new VerifyMagicLinkLoginCommand(rawToken, null, "TestDevice", "127.0.0.1"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Requires2FA.Should().BeTrue();
@@ -105,7 +111,8 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenHash = tokenHash,
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
-        _adminRepository.GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(new List<Admin> { admin });
         _adminRepository.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 
@@ -119,19 +126,27 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             IsSystemProtectedAdmin: false
         );
         _adminSecurityService.ExtractTokenData(admin).Returns(tokenData);
-        _jwtService.GenerateAdminToken(admin.Id, admin.Username, null, "", false).Returns("access-token-xyz");
+        _jwtService
+            .GenerateAdminToken(admin.Id, admin.Username, null, "", false)
+            .Returns("access-token-xyz");
         _jwtService.GenerateRefreshToken().Returns("refresh-token-xyz");
 
         var result = await _handler.Handle(
             new VerifyMagicLinkLoginCommand(rawToken, null, "TestDevice", "127.0.0.1"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Requires2FA.Should().BeFalse();
         result.Value.AccessToken.Should().Be("access-token-xyz");
         result.Value.RefreshToken.Should().Be("refresh-token-xyz");
-        await _refreshTokenRepository.Received(1).AddAsync(
-            Arg.Is<RefreshToken>(rt => rt.AdminId == admin.Id && rt.Token == "refresh-token-xyz"),
-            Arg.Any<CancellationToken>());
+        await _refreshTokenRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<RefreshToken>(rt =>
+                    rt.AdminId == admin.Id && rt.Token == "refresh-token-xyz"
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

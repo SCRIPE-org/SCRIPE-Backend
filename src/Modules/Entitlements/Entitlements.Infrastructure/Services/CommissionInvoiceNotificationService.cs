@@ -30,13 +30,15 @@ public sealed class CommissionInvoiceNotificationService(
     ITenantAdminEmailResolver contactResolver,
     IEmailSender emailSender,
     ITenantUrlResolver urlResolver,
-    ILogger<CommissionInvoiceNotificationService> logger)
+    ILogger<CommissionInvoiceNotificationService> logger
+)
 {
     /// <summary>Sends one commission invoice lifecycle notification.</summary>
     public async Task NotifyAsync(
         CommissionInvoiceNotificationType type,
         CommissionInvoice invoice,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -48,9 +50,16 @@ public sealed class CommissionInvoiceNotificationService(
                 invoice.TenantId,
                 contact.TenantCode,
                 "entitlements/commission-invoices",
-                cancellationToken);
+                cancellationToken
+            );
             var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(string.Empty));
-            var (subject, body) = BuildMessage(type, contact.DisplayName, invoice, billingUrl, logoUrl);
+            var (subject, body) = BuildMessage(
+                type,
+                contact.DisplayName,
+                invoice,
+                billingUrl,
+                logoUrl
+            );
 
             await emailSender
                 .ForRole(EmailSenderRole.Billing)
@@ -62,7 +71,8 @@ public sealed class CommissionInvoiceNotificationService(
                 exception,
                 "Commission invoice notification failed. InvoiceId={InvoiceId}, Type={Type}",
                 invoice.Id,
-                type);
+                type
+            );
         }
     }
 
@@ -71,7 +81,8 @@ public sealed class CommissionInvoiceNotificationService(
         string adminName,
         CommissionInvoice invoice,
         string billingUrl,
-        string? logoUrl) =>
+        string? logoUrl
+    ) =>
         type switch
         {
             CommissionInvoiceNotificationType.Paid => (
@@ -79,36 +90,50 @@ public sealed class CommissionInvoiceNotificationService(
                 Page(
                     "Payment confirmed",
                     $"Commission invoice {invoice.InvoiceNumber}",
-                    P($"Hi {Strong(adminName)},") +
-                    P($"Your platform commission payment of {Em(FormatAmount(invoice))} has been collected successfully.") +
-                    Button(billingUrl, "View invoice details", EmailTone.Success),
+                    P($"Hi {Strong(adminName)},")
+                        + P(
+                            $"Your platform commission payment of {Em(FormatAmount(invoice))} has been collected successfully."
+                        )
+                        + Button(billingUrl, "View invoice details", EmailTone.Success),
                     logoUrl,
-                    preheader: $"Commission invoice {invoice.InvoiceNumber} paid.")),
+                    preheader: $"Commission invoice {invoice.InvoiceNumber} paid."
+                )
+            ),
             CommissionInvoiceNotificationType.Overdue => (
                 $"Commission invoice {invoice.InvoiceNumber} - payment required",
                 Page(
                     "Payment required",
                     "An overdue commission invoice requires attention",
-                    P($"Your commission invoice {Strong(invoice.InvoiceNumber)} of {Em(FormatAmount(invoice))} remains unpaid.") +
-                    Callout(
-                        $"Payment could not be confirmed after {invoice.AutoChargeAttempts} attempts. Contact support before retrying if your bank shows a charge.",
-                        EmailTone.Danger) +
-                    Button(billingUrl, "Review invoice", EmailTone.Danger),
+                    P(
+                        $"Your commission invoice {Strong(invoice.InvoiceNumber)} of {Em(FormatAmount(invoice))} remains unpaid."
+                    )
+                        + Callout(
+                            $"Payment could not be confirmed after {invoice.AutoChargeAttempts} attempts. Contact support before retrying if your bank shows a charge.",
+                            EmailTone.Danger
+                        )
+                        + Button(billingUrl, "Review invoice", EmailTone.Danger),
                     logoUrl,
-                    preheader: $"Invoice {invoice.InvoiceNumber} requires payment review.")),
+                    preheader: $"Invoice {invoice.InvoiceNumber} requires payment review."
+                )
+            ),
             _ => (
                 $"New commission invoice {invoice.InvoiceNumber} - {FormatAmount(invoice)}",
                 Page(
                     "New commission invoice",
                     invoice.InvoiceNumber,
-                    P($"Hi {Strong(adminName)},") +
-                    P($"A platform commission invoice of {Em(FormatAmount(invoice))} has been generated.") +
-                    Callout(
-                        "SCRIPE will use your saved subscription payment provider. Browser redirects are never treated as payment proof.",
-                        EmailTone.Info) +
-                    Button(billingUrl, "View invoice"),
+                    P($"Hi {Strong(adminName)},")
+                        + P(
+                            $"A platform commission invoice of {Em(FormatAmount(invoice))} has been generated."
+                        )
+                        + Callout(
+                            "SCRIPE will use your saved subscription payment provider. Browser redirects are never treated as payment proof.",
+                            EmailTone.Info
+                        )
+                        + Button(billingUrl, "View invoice"),
                     logoUrl,
-                    preheader: $"Commission invoice {invoice.InvoiceNumber}: {FormatAmount(invoice)}.")),
+                    preheader: $"Commission invoice {invoice.InvoiceNumber}: {FormatAmount(invoice)}."
+                )
+            ),
         };
 
     private static string FormatAmount(CommissionInvoice invoice) =>

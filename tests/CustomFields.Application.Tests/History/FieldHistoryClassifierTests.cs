@@ -45,7 +45,11 @@ public sealed class FieldHistoryClassifierTests
         // so this is the shape a real soft delete actually has on disk. If this returns Updated, the
         // history can never answer "who deleted this field?".
         FieldHistoryClassifier
-            .Classify(Update, "{\"IsDeleted\":false}", "{\"IsDeleted\":true,\"DeletedAt\":\"2026-08-20T00:00:00Z\"}")
+            .Classify(
+                Update,
+                "{\"IsDeleted\":false}",
+                "{\"IsDeleted\":true,\"DeletedAt\":\"2026-08-20T00:00:00Z\"}"
+            )
             .Should()
             .Be(FieldHistoryChangeKind.Deleted);
     }
@@ -83,7 +87,11 @@ public sealed class FieldHistoryClassifierTests
         // A delete path that also clears IsActive produces one audit row carrying both. Reporting it
         // as a deactivation would hide the delete entirely -- there is no second row to fall back on.
         FieldHistoryClassifier
-            .Classify(Update, "{\"IsDeleted\":false,\"IsActive\":true}", "{\"IsDeleted\":true,\"IsActive\":false}")
+            .Classify(
+                Update,
+                "{\"IsDeleted\":false,\"IsActive\":true}",
+                "{\"IsDeleted\":true,\"IsActive\":false}"
+            )
             .Should()
             .Be(FieldHistoryChangeKind.Deleted);
     }
@@ -142,7 +150,10 @@ public sealed class FieldHistoryClassifierTests
     [Theory]
     [InlineData("{\"IsDeleted\":1}", FieldHistoryChangeKind.Deleted)]
     [InlineData("{\"IsDeleted\":0}", FieldHistoryChangeKind.Restored)]
-    public void Classify_ShouldTolerateANumericBoolean(string newValues, FieldHistoryChangeKind expected)
+    public void Classify_ShouldTolerateANumericBoolean(
+        string newValues,
+        FieldHistoryChangeKind expected
+    )
     {
         // Some providers round-trip a bool column as 0/1. Mis-reading that as "no flag changed"
         // would silently downgrade a delete to an ordinary update on those providers only -- the
@@ -195,7 +206,9 @@ public sealed class FieldHistoryClassifierTests
         // name and drops a right one, which is exactly the edit this test needs to catch.
         FieldHistoryClassifier
             .ValueBearingEntityTypes.Should()
-            .BeEquivalentTo(new[] { "EntityFieldValue", "EntityFieldValueOption", "CustomFieldValue" });
+            .BeEquivalentTo(
+                new[] { "EntityFieldValue", "EntityFieldValueOption", "CustomFieldValue" }
+            );
     }
 
     [Fact]
@@ -203,14 +216,16 @@ public sealed class FieldHistoryClassifierTests
     {
         FieldHistoryClassifier
             .AllowedEntityTypes.Should()
-            .BeEquivalentTo(new[]
-            {
-                "CustomField",
-                "FieldDefinition",
-                "FieldVersion",
-                "FieldOption",
-                "FieldVisibilityRule",
-            });
+            .BeEquivalentTo(
+                new[]
+                {
+                    "CustomField",
+                    "FieldDefinition",
+                    "FieldVersion",
+                    "FieldOption",
+                    "FieldVisibilityRule",
+                }
+            );
     }
 
     [Fact]

@@ -13,7 +13,7 @@ public sealed class QualificationMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, QualificationResponse>(),
-        ObjectMappingPair.Create<Entity, QualificationListResponse>()
+        ObjectMappingPair.Create<Entity, QualificationListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class QualificationMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -55,10 +57,12 @@ public sealed class QualificationMappingRule : IDeclaredObjectMappingRule
                 entity.Institution,
                 entity.AwardedOn,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No Qualification mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No Qualification mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

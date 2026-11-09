@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
-using PartyKernel.Application.Abstractions;
 
 namespace PartyKernel.Application.Tests.Commands;
 
@@ -35,7 +35,9 @@ public sealed class DeletePartyRoleCommandHandlerTests
         var command = new DeletePartyRoleCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -71,7 +73,9 @@ public sealed class DeletePartyRoleCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var command = new DeletePartyRoleCommand(decryptedGuid);
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act
@@ -90,11 +94,16 @@ public sealed class DeletePartyRoleCommandHandlerTests
     {
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new DeletePartyRoleCommand(Guid.NewGuid()), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeletePartyRoleCommand(Guid.NewGuid()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Unauthorized);
-        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -103,11 +112,15 @@ public sealed class DeletePartyRoleCommandHandlerTests
     public async Task Handle_RejectsRoleFromAnotherTenant()
     {
         var roleId = Guid.NewGuid();
-        _repository.GetByIdAsync(roleId, Arg.Any<CancellationToken>())
+        _repository
+            .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(new Entity { Id = roleId, TenantId = Guid.NewGuid() });
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var result = await _handler.Handle(new DeletePartyRoleCommand(roleId), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeletePartyRoleCommand(roleId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);

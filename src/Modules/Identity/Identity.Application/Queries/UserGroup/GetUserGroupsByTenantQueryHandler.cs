@@ -1,12 +1,11 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.UserGroup;
-
 
 // ═══════════════════════════════════════════════════════════════
 // GET BY TENANT ID (lightweight, for tenant detail tab)

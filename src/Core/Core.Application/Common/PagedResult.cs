@@ -19,7 +19,8 @@ public sealed class PagedResult<T>
 
     /// <summary>Indicates a bounded result may omit additional matches.</summary>
     [System.Text.Json.Serialization.JsonIgnore(
-        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault
+    )]
     public bool MayHaveMoreResults { get; }
 
     /// <summary>
@@ -32,7 +33,8 @@ public sealed class PagedResult<T>
         int totalCount,
         int pageNumber,
         int pageSize,
-        bool mayHaveMoreResults = false)
+        bool mayHaveMoreResults = false
+    )
     {
         Items = items;
         TotalCount = totalCount;

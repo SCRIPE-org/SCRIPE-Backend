@@ -23,14 +23,17 @@ public sealed class TenantContextGrantVerifierTests
         var admins = Substitute.For<IAdminRepository>();
         admins.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        grants.HasActiveTenantContextGrantAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        grants
+            .HasActiveTenantContextGrantAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
         var verifier = new TenantContextGrantVerifier(admins, grants);
 
         var allowed = await verifier.HasActiveGrantAsync(adminId, tenantId);
 
         Assert.True(allowed);
-        await grants.Received(1).HasActiveTenantContextGrantAsync(
-            adminId, tenantId, Arg.Any<CancellationToken>());
+        await grants
+            .Received(1)
+            .HasActiveTenantContextGrantAsync(adminId, tenantId, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -42,7 +45,8 @@ public sealed class TenantContextGrantVerifierTests
         bool isActive,
         bool isProtected,
         bool isSuperAdmin,
-        string? tenantMarker)
+        string? tenantMarker
+    )
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
@@ -62,7 +66,9 @@ public sealed class TenantContextGrantVerifierTests
         var allowed = await verifier.HasActiveGrantAsync(adminId, tenantId);
 
         Assert.False(allowed);
-        await grants.DidNotReceiveWithAnyArgs().HasActiveTenantContextGrantAsync(default, default, default);
+        await grants
+            .DidNotReceiveWithAnyArgs()
+            .HasActiveTenantContextGrantAsync(default, default, default);
     }
 
     [Fact]
@@ -76,6 +82,8 @@ public sealed class TenantContextGrantVerifierTests
         Assert.False(await verifier.HasActiveGrantAsync(adminId, Guid.NewGuid()));
         Assert.False(await verifier.HasActiveGrantAsync(Guid.Empty, Guid.NewGuid()));
         Assert.False(await verifier.HasActiveGrantAsync(adminId, Guid.Empty));
-        await grants.DidNotReceiveWithAnyArgs().HasActiveTenantContextGrantAsync(default, default, default);
+        await grants
+            .DidNotReceiveWithAnyArgs()
+            .HasActiveTenantContextGrantAsync(default, default, default);
     }
 }

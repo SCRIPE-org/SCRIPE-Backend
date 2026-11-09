@@ -1,10 +1,10 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
-using PartyKernel.Application.Commands;
 using PartyKernel.Application.Abstractions;
+using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
@@ -24,7 +24,13 @@ public sealed class UpdatePartyCommandHandlerTests
 
     public UpdatePartyCommandHandlerTests()
     {
-        _handler = new UpdatePartyCommandHandler(_repository, _unitOfWork, _adminReader, _userReader, _l);
+        _handler = new UpdatePartyCommandHandler(
+            _repository,
+            _unitOfWork,
+            _adminReader,
+            _userReader,
+            _l
+        );
     }
 
     [Fact]
@@ -33,7 +39,13 @@ public sealed class UpdatePartyCommandHandlerTests
         // Arrange
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Old Name" };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Old Name",
+        };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
@@ -91,10 +103,17 @@ public sealed class UpdatePartyCommandHandlerTests
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Old Name" };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Old Name",
+        };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _adminReader.GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         var command = new UpdatePartyCommand(id, PartyType.Person, "New Name", adminId, null);
@@ -115,14 +134,27 @@ public sealed class UpdatePartyCommandHandlerTests
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var foreignAdminId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Old Name" };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Old Name",
+        };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _adminReader.GetByIdAsync(tenantId, foreignAdminId, Arg.Any<CancellationToken>())
+        _adminReader
+            .GetByIdAsync(tenantId, foreignAdminId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyCommand(id, PartyType.Organization, "New Name", foreignAdminId, null);
+        var command = new UpdatePartyCommand(
+            id,
+            PartyType.Organization,
+            "New Name",
+            foreignAdminId,
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -141,14 +173,27 @@ public sealed class UpdatePartyCommandHandlerTests
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var foreignUserId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Old Name" };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Old Name",
+        };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _userReader.GetByIdAsync(tenantId, foreignUserId, Arg.Any<CancellationToken>())
+        _userReader
+            .GetByIdAsync(tenantId, foreignUserId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyCommand(id, PartyType.Organization, "New Name", null, foreignUserId);
+        var command = new UpdatePartyCommand(
+            id,
+            PartyType.Organization,
+            "New Name",
+            null,
+            foreignUserId
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -163,21 +208,31 @@ public sealed class UpdatePartyCommandHandlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantAndLinkedIdentityIsRequested(bool linkAdmin)
+    public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantAndLinkedIdentityIsRequested(
+        bool linkAdmin
+    )
     {
         // The platform query scope can surface TenantId=null rows. The update
         // command must not attach tenant-scoped identities without a tenant fence.
         var id = Guid.NewGuid();
         var linkedId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = null, Type = PartyType.Person, DisplayName = "Old Name" };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = null,
+            Type = PartyType.Person,
+            DisplayName = "Old Name",
+        };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdatePartyCommand(id,
+        var command = new UpdatePartyCommand(
+            id,
             PartyType.Person,
             "New Name",
             linkAdmin ? linkedId : null,
-            linkAdmin ? null : linkedId);
+            linkAdmin ? null : linkedId
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -197,13 +252,20 @@ public sealed class UpdatePartyCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantEvenWithoutLinkedIdentities()
     {
         var id = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = null, Type = PartyType.Person, DisplayName = "Old Name" };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = null,
+            Type = PartyType.Person,
+            DisplayName = "Old Name",
+        };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var result = await _handler.Handle(
             new UpdatePartyCommand(id, PartyType.Person, "Changed Name", null, null),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -216,13 +278,20 @@ public sealed class UpdatePartyCommandHandlerTests
     {
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var existing = new Entity { Id = id, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Original" };
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Original",
+        };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var result = await _handler.Handle(
             new UpdatePartyCommand(id, PartyType.Organization, "Changed", null, null),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
@@ -230,5 +299,4 @@ public sealed class UpdatePartyCommandHandlerTests
         existing.DisplayName.Should().Be("Original");
         await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
-
 }

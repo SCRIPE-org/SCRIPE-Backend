@@ -1,11 +1,9 @@
-
-
 namespace Entitlements.Infrastructure.Payment;
 
 /// <summary>
 /// Configuration settings for Stripe payment gateway.
 /// Bound from appsettings.json section "Stripe".
-/// 
+///
 /// IMPORTANT: All URL defaults are for local development only.
 /// In production, these MUST be overridden via appsettings.json or environment variables.
 /// </summary>
@@ -24,7 +22,8 @@ public class StripeSettings
     public string WebhookSecret { get; set; } = string.Empty;
 
     /// <summary>Default success redirect URL after checkout. Override in appsettings.json for production.</summary>
-    public string SuccessUrl { get; set; } = "http://localhost:3000/billing/success?session_id={CHECKOUT_SESSION_ID}";
+    public string SuccessUrl { get; set; } =
+        "http://localhost:3000/billing/success?session_id={CHECKOUT_SESSION_ID}";
 
     /// <summary>Default cancel redirect URL if user abandons checkout. Override in appsettings.json for production.</summary>
     public string CancelUrl { get; set; } = "http://localhost:3000/billing/cancel";
@@ -44,10 +43,12 @@ public class StripeSettings
     public int PayoutDelayDays { get; set; } = 7;
 
     /// <summary>Return URL after Connect onboarding. Override in appsettings.json for production.</summary>
-    public string ConnectOnboardingReturnUrl { get; set; } = "http://localhost:3000/entitlements/stripe-connect?status=complete";
+    public string ConnectOnboardingReturnUrl { get; set; } =
+        "http://localhost:3000/entitlements/stripe-connect?status=complete";
 
     /// <summary>Refresh URL if Connect onboarding link expires.</summary>
-    public string ConnectOnboardingRefreshUrl { get; set; } = "http://localhost:3000/entitlements/stripe-connect?status=refresh";
+    public string ConnectOnboardingRefreshUrl { get; set; } =
+        "http://localhost:3000/entitlements/stripe-connect?status=refresh";
 
     /// <summary>
     /// Prefix for Stripe metadata keys (e.g. "scripe" → "scr_tenant_id").
@@ -73,18 +74,18 @@ public class StripeSettings
     /// PCI DSS Req 6.3.2: Separate production config from development defaults.
     /// </summary>
     public bool HasProductionUrls =>
-        !SuccessUrl.Contains("localhost") &&
-        !CancelUrl.Contains("localhost") &&
-        !PortalReturnUrl.Contains("localhost") &&
-        !ConnectOnboardingReturnUrl.Contains("localhost") &&
-        !ConnectOnboardingRefreshUrl.Contains("localhost");
+        !SuccessUrl.Contains("localhost")
+        && !CancelUrl.Contains("localhost")
+        && !PortalReturnUrl.Contains("localhost")
+        && !ConnectOnboardingReturnUrl.Contains("localhost")
+        && !ConnectOnboardingRefreshUrl.Contains("localhost");
 
     /// <summary>
     /// Validates all secrets are non-empty for production.
     /// PCI DSS Req 2.1: Change vendor-supplied defaults.
     /// </summary>
     public bool HasSecrets =>
-        !string.IsNullOrEmpty(SecretKey) &&
-        !string.IsNullOrEmpty(WebhookSecret) &&
-        (!ConnectEnabled || !string.IsNullOrEmpty(ConnectWebhookSecret));
+        !string.IsNullOrEmpty(SecretKey)
+        && !string.IsNullOrEmpty(WebhookSecret)
+        && (!ConnectEnabled || !string.IsNullOrEmpty(ConnectWebhookSecret));
 }

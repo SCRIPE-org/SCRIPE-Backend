@@ -10,7 +10,11 @@ public sealed class CompositionCycleGuardTests
     {
         var resourceId = Guid.NewGuid();
 
-        var result = CompositionCycleGuard.WouldCreateCycle(resourceId, resourceId, Array.Empty<Guid>());
+        var result = CompositionCycleGuard.WouldCreateCycle(
+            resourceId,
+            resourceId,
+            Array.Empty<Guid>()
+        );
 
         result.Should().BeTrue();
     }
@@ -36,7 +40,11 @@ public sealed class CompositionCycleGuardTests
         var unrelatedParent = Guid.NewGuid();
         var ancestorsOfUnrelatedParent = new[] { Guid.NewGuid(), Guid.NewGuid() };
 
-        var result = CompositionCycleGuard.WouldCreateCycle(resourceId, unrelatedParent, ancestorsOfUnrelatedParent);
+        var result = CompositionCycleGuard.WouldCreateCycle(
+            resourceId,
+            unrelatedParent,
+            ancestorsOfUnrelatedParent
+        );
 
         result.Should().BeFalse();
     }
@@ -47,7 +55,11 @@ public sealed class CompositionCycleGuardTests
         var resourceId = Guid.NewGuid();
         var rootParent = Guid.NewGuid();
 
-        var result = CompositionCycleGuard.WouldCreateCycle(resourceId, rootParent, Array.Empty<Guid>());
+        var result = CompositionCycleGuard.WouldCreateCycle(
+            resourceId,
+            rootParent,
+            Array.Empty<Guid>()
+        );
 
         result.Should().BeFalse();
     }

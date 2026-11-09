@@ -12,7 +12,8 @@ namespace Compliance.Application.Validators;
 /// <summary>
 /// Validator for CreateRetentionPolicyCommand.
 /// </summary>
-public sealed class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRetentionPolicyCommand>
+public sealed class CreateRetentionPolicyCommandValidator
+    : AbstractValidator<CreateRetentionPolicyCommand>
 {
     public CreateRetentionPolicyCommandValidator()
     {
@@ -26,7 +27,8 @@ public sealed class CreateRetentionPolicyCommandValidator : AbstractValidator<Cr
 /// <summary>
 /// Validator for UpdateRetentionPolicyCommand.
 /// </summary>
-public sealed class UpdateRetentionPolicyCommandValidator : AbstractValidator<UpdateRetentionPolicyCommand>
+public sealed class UpdateRetentionPolicyCommandValidator
+    : AbstractValidator<UpdateRetentionPolicyCommand>
 {
     public UpdateRetentionPolicyCommandValidator()
     {

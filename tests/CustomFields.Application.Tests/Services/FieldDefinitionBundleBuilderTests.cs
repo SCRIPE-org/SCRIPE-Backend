@@ -1,10 +1,10 @@
+using AwesomeAssertions;
 using Core.Application.Localization;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
-using Microsoft.Extensions.Logging.Abstractions;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
-using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Services;
@@ -27,13 +27,18 @@ public sealed class FieldDefinitionBundleBuilderTests
             new BooleanValueTypeHandler(Localizer),
             new DateValueTypeHandler(Localizer),
             new SelectValueTypeHandler(Localizer),
-        });
+        }
+    );
 
     private readonly FieldDefinitionBundleBuilder _builder = new(Registry);
 
     private static CustomField Field(
-        CustomFieldValueType type, string? options = null, Guid? id = null, Guid? tenantId = null,
-        string? optionsAr = null) =>
+        CustomFieldValueType type,
+        string? options = null,
+        Guid? id = null,
+        Guid? tenantId = null,
+        string? optionsAr = null
+    ) =>
         new()
         {
             OptionsAr = optionsAr,
@@ -69,7 +74,9 @@ public sealed class FieldDefinitionBundleBuilderTests
         bundle.Definition.Status.Should().Be(FieldDefinitionStatus.Published);
         bundle.Definition.CurrentVersionNumber.Should().Be(1);
         bundle.Version.Status.Should().Be(FieldVersionStatus.Published);
-        bundle.Version.PublishedAtUtc.Should().Be(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        bundle
+            .Version.PublishedAtUtc.Should()
+            .Be(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         bundle.Version.PublishedBy.Should().BeNull();
     }
 
@@ -84,7 +91,9 @@ public sealed class FieldDefinitionBundleBuilderTests
     [Fact]
     public void Build_ShouldProducePositionalOptions_PreservingDuplicatesAndOrder_ForSelectField()
     {
-        var bundle = _builder.Build(Field(CustomFieldValueType.Select, options: "Small\nMedium\nMedium\nLarge"));
+        var bundle = _builder.Build(
+            Field(CustomFieldValueType.Select, options: "Small\nMedium\nMedium\nLarge")
+        );
 
         bundle.Options.Should().HaveCount(4);
         bundle.Options.Select(o => o.Key).Should().Equal("opt-1", "opt-2", "opt-3", "opt-4");
@@ -97,7 +106,9 @@ public sealed class FieldDefinitionBundleBuilderTests
     public void Build_ShouldStampTenantId_OnEveryEntity()
     {
         var tenantId = Guid.NewGuid();
-        var bundle = _builder.Build(Field(CustomFieldValueType.Select, options: "A\nB", tenantId: tenantId));
+        var bundle = _builder.Build(
+            Field(CustomFieldValueType.Select, options: "A\nB", tenantId: tenantId)
+        );
 
         bundle.Definition.TenantId.Should().Be(tenantId);
         bundle.Version.TenantId.Should().Be(tenantId);
@@ -153,7 +164,8 @@ public sealed class FieldDefinitionBundleBuilderTests
         var field = Field(
             CustomFieldValueType.Select,
             options: "Small\nMedium\nLarge",
-            optionsAr: "صغير\nمتوسط\nكبير");
+            optionsAr: "صغير\nمتوسط\nكبير"
+        );
 
         var bundle = _builder.Build(field);
 
@@ -172,7 +184,8 @@ public sealed class FieldDefinitionBundleBuilderTests
         var field = Field(
             CustomFieldValueType.Select,
             options: "Small\nMedium\nLarge",
-            optionsAr: "صغير");
+            optionsAr: "صغير"
+        );
 
         var bundle = _builder.Build(field);
 
@@ -199,7 +212,8 @@ public sealed class FieldDefinitionBundleBuilderTests
         // Arabic labels produces no options at all rather than orphan rows that would resurface if
         // the type were later flipped to Select.
         var bundle = _builder.Build(
-            Field(CustomFieldValueType.Text, options: "a\nb", optionsAr: "أ\nب"));
+            Field(CustomFieldValueType.Text, options: "a\nb", optionsAr: "أ\nب")
+        );
 
         bundle.Options.Should().BeEmpty();
     }
@@ -212,14 +226,14 @@ public sealed class FieldDefinitionBundleBuilderTests
         var field = Field(
             CustomFieldValueType.Select,
             options: "Small \n Medium",
-            optionsAr: " صغير \n متوسط ");
+            optionsAr: " صغير \n متوسط "
+        );
 
         var bundle = _builder.Build(field);
 
         bundle.Options[0].LabelAr.Should().Be("صغير");
         bundle.Options[1].LabelAr.Should().Be("متوسط");
     }
-
 
     // -- Wave 6 ruling R10: classification copied from the source, not hardcoded ----------------
     //
@@ -269,7 +283,9 @@ public sealed class FieldDefinitionBundleBuilderTests
         // would be row 6.1's projection, which is blocked on the cross-module query contract. Adding
         // a write path for a flag no code reads would create exactly the inert column R10 catalogued
         // four of, so this pins the decision rather than leaving it to look like an oversight.
-        _builder.Build(Field(CustomFieldValueType.Text)).Definition.IsSearchable.Should().BeFalse();
+        _builder
+            .Build(Field(CustomFieldValueType.Text))
+            .Definition.IsSearchable.Should()
+            .BeFalse();
     }
-
 }

@@ -1,9 +1,9 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.EventHandlers;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -25,7 +25,8 @@ namespace Entitlements.Application.Tests.Quota;
 /// </summary>
 public sealed class SubscriptionQuotaProvisioningHandlerTests
 {
-    private readonly IQuotaCounterProvisioner _provisioner = Substitute.For<IQuotaCounterProvisioner>();
+    private readonly IQuotaCounterProvisioner _provisioner =
+        Substitute.For<IQuotaCounterProvisioner>();
     private readonly ITenantHierarchyService _hierarchy = Substitute.For<ITenantHierarchyService>();
     private readonly SubscriptionQuotaProvisioningHandler _handler;
 
@@ -34,20 +35,23 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
 
     public SubscriptionQuotaProvisioningHandlerTests()
     {
-        _hierarchy.GetParentTenantIdAsync(_tenantId, Arg.Any<CancellationToken>())
+        _hierarchy
+            .GetParentTenantIdAsync(_tenantId, Arg.Any<CancellationToken>())
             .Returns(_parentTenantId);
 
         _handler = new SubscriptionQuotaProvisioningHandler(
             _provisioner,
             _hierarchy,
-            NullLogger<SubscriptionQuotaProvisioningHandler>.Instance);
+            NullLogger<SubscriptionQuotaProvisioningHandler>.Instance
+        );
     }
 
-    private static Dictionary<string, string> Features() => new()
-    {
-        ["Identity.Admins.MaxPerTenant"] = "10",
-        ["Venue.MaxReservationsPerMonth"] = "500",
-    };
+    private static Dictionary<string, string> Features() =>
+        new()
+        {
+            ["Identity.Admins.MaxPerTenant"] = "10",
+            ["Venue.MaxReservationsPerMonth"] = "500",
+        };
 
     private Task HandleAsync(string status, Dictionary<string, string>? features = null) =>
         _handler.Handle(
@@ -58,8 +62,11 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
                     EditionName: "sports-pro",
                     EndDate: null,
                     EffectiveFeatures: features ?? Features(),
-                    SubscriptionStatus: status)),
-            CancellationToken.None);
+                    SubscriptionStatus: status
+                )
+            ),
+            CancellationToken.None
+        );
 
     // ─────────────────── the path that was missed ───────────────────
 
@@ -72,8 +79,14 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
         // status "Active" and never provisioned. Riding the event closes that hole by construction.
         await HandleAsync("Active");
 
-        await _provisioner.Received(1).ProvisionAsync(
-            _tenantId, Arg.Any<Dictionary<string, string>>(), _parentTenantId, Arg.Any<CancellationToken>());
+        await _provisioner
+            .Received(1)
+            .ProvisionAsync(
+                _tenantId,
+                Arg.Any<Dictionary<string, string>>(),
+                _parentTenantId,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ─────────────────── active / trial provisioning ───────────────────
@@ -85,8 +98,14 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
     {
         await HandleAsync(status);
 
-        await _provisioner.Received(1).ProvisionAsync(
-            _tenantId, Arg.Any<Dictionary<string, string>>(), _parentTenantId, Arg.Any<CancellationToken>());
+        await _provisioner
+            .Received(1)
+            .ProvisionAsync(
+                _tenantId,
+                Arg.Any<Dictionary<string, string>>(),
+                _parentTenantId,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -96,13 +115,17 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
 
         await HandleAsync("Active", features);
 
-        await _provisioner.Received(1).ProvisionAsync(
-            _tenantId,
-            Arg.Is<Dictionary<string, string>>(f =>
-                f["Identity.Admins.MaxPerTenant"] == "10" &&
-                f["Venue.MaxReservationsPerMonth"] == "500"),
-            _parentTenantId,
-            Arg.Any<CancellationToken>());
+        await _provisioner
+            .Received(1)
+            .ProvisionAsync(
+                _tenantId,
+                Arg.Is<Dictionary<string, string>>(f =>
+                    f["Identity.Admins.MaxPerTenant"] == "10"
+                    && f["Venue.MaxReservationsPerMonth"] == "500"
+                ),
+                _parentTenantId,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -112,18 +135,28 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
         // the handler must resolve it the same way AssignEditionCommandHandler does.
         await HandleAsync("Active");
 
-        await _hierarchy.Received(1).GetParentTenantIdAsync(_tenantId, Arg.Any<CancellationToken>());
+        await _hierarchy
+            .Received(1)
+            .GetParentTenantIdAsync(_tenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ToleratesNullParent_ForRootTenants()
     {
-        _hierarchy.GetParentTenantIdAsync(_tenantId, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        _hierarchy
+            .GetParentTenantIdAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns((Guid?)null);
 
         await HandleAsync("Active");
 
-        await _provisioner.Received(1).ProvisionAsync(
-            _tenantId, Arg.Any<Dictionary<string, string>>(), null, Arg.Any<CancellationToken>());
+        await _provisioner
+            .Received(1)
+            .ProvisionAsync(
+                _tenantId,
+                Arg.Any<Dictionary<string, string>>(),
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ─────────────────── revocation sets Max = 0 ───────────────────
@@ -141,8 +174,14 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
         await HandleAsync(status);
 
         await _provisioner.Received(1).RevokeAsync(_tenantId, Arg.Any<CancellationToken>());
-        await _provisioner.DidNotReceive().ProvisionAsync(
-            Arg.Any<Guid>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _provisioner
+            .DidNotReceive()
+            .ProvisionAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Dictionary<string, string>>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -150,7 +189,9 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
     {
         await HandleAsync("Active");
 
-        await _provisioner.DidNotReceive().RevokeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _provisioner
+            .DidNotReceive()
+            .RevokeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     // ─────────────────── failure posture ───────────────────
@@ -162,8 +203,13 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
         // would surface a quota bookkeeping problem as a failed subscription operation, which is
         // strictly worse: the limits are recoverable by re-provisioning, the customer's failed
         // upgrade is not.
-        _provisioner.ProvisionAsync(
-                Arg.Any<Guid>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _provisioner
+            .ProvisionAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Dictionary<string, string>>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Throws(new InvalidOperationException("counter store unavailable"));
 
         await _handler.Invoking(_ => HandleAsync("Active")).Should().NotThrowAsync();
@@ -172,7 +218,8 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
     [Fact]
     public async Task HierarchyFailure_DoesNotFailTheSubscriptionLifecycle()
     {
-        _hierarchy.GetParentTenantIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _hierarchy
+            .GetParentTenantIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Throws(new InvalidOperationException("hierarchy unavailable"));
 
         await _handler.Invoking(_ => HandleAsync("Active")).Should().NotThrowAsync();
@@ -181,7 +228,8 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
     [Fact]
     public async Task RevocationFailure_DoesNotFailTheSubscriptionLifecycle()
     {
-        _provisioner.RevokeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _provisioner
+            .RevokeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Throws(new InvalidOperationException("counter store unavailable"));
 
         await _handler.Invoking(_ => HandleAsync("Canceled")).Should().NotThrowAsync();
@@ -198,7 +246,13 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
         await HandleAsync("Active");
         await HandleAsync("Active");
 
-        await _provisioner.Received(2).ProvisionAsync(
-            _tenantId, Arg.Any<Dictionary<string, string>>(), _parentTenantId, Arg.Any<CancellationToken>());
+        await _provisioner
+            .Received(2)
+            .ProvisionAsync(
+                _tenantId,
+                Arg.Any<Dictionary<string, string>>(),
+                _parentTenantId,
+                Arg.Any<CancellationToken>()
+            );
     }
 }

@@ -1,12 +1,12 @@
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
-using CRM.Application.DTOs.Accounts;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
+using CRM.Application.DTOs.Accounts;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
 
@@ -15,7 +15,8 @@ namespace CRM.Application.Commands.Accounts;
 /// <summary>
 /// Handles <see cref="UpdateAccountCommand"/> with optimistic concurrency, D4 visibility, and idempotency.
 /// </summary>
-public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountCommand, Result<CrmAccountDto>>
+public sealed class UpdateAccountCommandHandler
+    : IRequestHandler<UpdateAccountCommand, Result<CrmAccountDto>>
 {
     public const string OperationKey = "crm.accounts.update";
 
@@ -34,7 +35,8 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICrmPartyReadService partyReadService,
-        ICrmIdempotencyStore? idempotencyStore = null)
+        ICrmIdempotencyStore? idempotencyStore = null
+    )
     {
         _accountRepository = accountRepository;
         _unitOfWork = unitOfWork;
@@ -45,24 +47,36 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
         _idempotencyStore = idempotencyStore;
     }
 
-    public async Task<Result<CrmAccountDto>> Handle(UpdateAccountCommand request, CancellationToken ct)
+    public async Task<Result<CrmAccountDto>> Handle(
+        UpdateAccountCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
-            return Error.Validation("CRM_ACCOUNT_INVALID_ID", "A valid account identifier is required.");
+            return Error.Validation(
+                "CRM_ACCOUNT_INVALID_ID",
+                "A valid account identifier is required."
+            );
         }
 
         string keyHash = string.Empty;
@@ -72,7 +86,10 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
             var trimmedKey = request.IdempotencyKey.Trim();
             if (trimmedKey.Length > 255)
             {
-                return Error.Validation("CRM_VALIDATION_FAILED", "IdempotencyKey cannot exceed 255 characters.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "IdempotencyKey cannot exceed 255 characters."
+                );
             }
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(trimmedKey);
@@ -84,7 +101,8 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
                     tenantId.Value,
                     OperationKey,
                     keyHash,
-                    ct);
+                    ct
+                );
 
                 if (existingReceipt is not null)
                 {
@@ -93,7 +111,11 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
                         return CrmIdempotencyHelper.PayloadMismatchError();
                     }
 
-                    return await RehydrateReplayResponseAsync(existingReceipt, decryptedId.Value, ct);
+                    return await RehydrateReplayResponseAsync(
+                        existingReceipt,
+                        decryptedId.Value,
+                        ct
+                    );
                 }
             }
         }
@@ -101,7 +123,10 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
         var account = await _accountRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct);
         if (account == null || account.TenantId != tenantId.Value || account.IsDeleted)
         {
-            return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "The specified commercial account does not exist.");
+            return Error.NotFound(
+                "CRM_ACCOUNT_NOT_FOUND",
+                "The specified commercial account does not exist."
+            );
         }
 
         var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
@@ -109,11 +134,23 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
             callerUserId.Value,
             DateTime.UtcNow,
             null,
-            ct);
+            ct
+        );
 
-        if (!_visibilityPolicy.IsVisible(account, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+        if (
+            !_visibilityPolicy.IsVisible(
+                account,
+                tenantId.Value,
+                callerUserId.Value,
+                Array.Empty<Guid>(),
+                activeGrants
+            )
+        )
         {
-            return Error.Forbidden("CRM_ACCOUNT_ACCESS_DENIED", "You do not have permission to modify this account.");
+            return Error.Forbidden(
+                "CRM_ACCOUNT_ACCESS_DENIED",
+                "You do not have permission to modify this account."
+            );
         }
 
         // Concurrency token validation
@@ -122,7 +159,10 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
             var currentBase64 = Convert.ToBase64String(account.RowVersion);
             if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
             {
-                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The account was modified by another operation. Please refresh and retry.");
+                return Error.Conflict(
+                    "CRM_CONCURRENCY_CONFLICT",
+                    "The account was modified by another operation. Please refresh and retry."
+                );
             }
         }
 
@@ -190,7 +230,7 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
                 StatusCode = 200,
                 ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(responseDto),
                 ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
-                ReplayCount = 0
+                ReplayCount = 0,
             };
             _idempotencyStore.AddReceipt(receipt);
         }
@@ -203,7 +243,8 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
             keyHash,
             payloadHash,
             winningReceipt => RehydrateReplayResponseAsync(winningReceipt, decryptedId.Value, ct),
-            ct);
+            ct
+        );
 
         if (raceOutcome.HasValue)
         {
@@ -216,14 +257,17 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
     private async Task<Result<CrmAccountDto>> RehydrateReplayResponseAsync(
         CrmIdempotencyReceipt receipt,
         Guid fallbackAccountId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (_idempotencyStore is not null)
         {
             await _idempotencyStore.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
         }
 
-        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmAccountDto>(receipt.ResponsePayloadJson);
+        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmAccountDto>(
+            receipt.ResponsePayloadJson
+        );
         if (cachedDto is not null)
         {
             return Result.Replay(cachedDto);
@@ -236,17 +280,25 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
             CrmPartyMaskedSummaryDto? partySummary = null;
             try
             {
-                partySummary = await _partyReadService.GetPartySummaryAsync(existingAccount.PartyId, ct);
+                partySummary = await _partyReadService.GetPartySummaryAsync(
+                    existingAccount.PartyId,
+                    ct
+                );
             }
             catch
             {
                 // Graceful fallback
             }
 
-            return Result.Replay(CrmAccountDtoMapper.MapToDto(existingAccount, _idEncryption, partySummary, 0, 0));
+            return Result.Replay(
+                CrmAccountDtoMapper.MapToDto(existingAccount, _idEncryption, partySummary, 0, 0)
+            );
         }
 
-        return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "The specified commercial account does not exist.");
+        return Error.NotFound(
+            "CRM_ACCOUNT_NOT_FOUND",
+            "The specified commercial account does not exist."
+        );
     }
 
     private static string ComputePayloadHash(Guid accountId, UpdateAccountCommand request)
@@ -258,7 +310,8 @@ public sealed class UpdateAccountCommandHandler : IRequestHandler<UpdateAccountC
             request.PreferredCurrencyCode?.Trim().ToUpperInvariant() ?? string.Empty,
             request.CommercialNotes?.Trim() ?? string.Empty,
             request.OwnerUserId?.Trim() ?? string.Empty,
-            request.OwnerTeamId?.Trim() ?? string.Empty);
+            request.OwnerTeamId?.Trim() ?? string.Empty
+        );
 
         return CrmIdempotencyHelper.ComputeSha256(raw);
     }

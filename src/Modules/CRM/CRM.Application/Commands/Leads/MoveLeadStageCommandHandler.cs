@@ -1,14 +1,14 @@
-using CRM.Application.DTOs.Workflows;
-using CRM.Application.Mapping;
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using CRM.Application.Abstractions;
-using CRM.Application.DTOs.Leads;
 using CRM.Application.Commands.Opportunities;
 using CRM.Application.Common;
+using CRM.Application.DTOs.Leads;
+using CRM.Application.DTOs.Workflows;
+using CRM.Application.Mapping;
 using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -32,9 +32,14 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly IWorkflowEngine _workflowEngine;
 
     public MoveLeadStageCommandHandler(
-        ICrmLeadRepository leadRepository, ICrmPipelineRepository pipelineRepository,
-        ICRMUnitOfWork unitOfWork, ICurrentUser currentUser, IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver, IWorkflowEngine? workflowEngine = null)
+        ICrmLeadRepository leadRepository,
+        ICrmPipelineRepository pipelineRepository,
+        ICRMUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption,
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        IWorkflowEngine? workflowEngine = null
+    )
     {
         _leadRepository = leadRepository;
         _pipelineRepository = pipelineRepository;
@@ -49,7 +54,10 @@ public sealed partial class MoveLeadStageCommandHandler
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
 
         if (
             !_currentUser.IsSystemProtectedAdmin
@@ -84,10 +92,14 @@ public sealed partial class MoveLeadStageCommandHandler
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
         {
             var expectedVersion = request.ExpectedRowVersion.Trim();
-            var currentVersion = lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
+            var currentVersion =
+                lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
             if (!string.Equals(expectedVersion, currentVersion, StringComparison.Ordinal))
             {
-                return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The lead was modified by another operation.");
+                return Error.Conflict(
+                    "CRM_CONCURRENCY_CONFLICT",
+                    "The lead was modified by another operation."
+                );
             }
         }
 
@@ -270,5 +282,4 @@ public sealed partial class MoveLeadStageCommandHandler
         var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
         return dto with { TriggerDealConversion = triggersDealConversion };
     }
-
 }

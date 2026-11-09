@@ -2,11 +2,11 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
 using Media.Domain.Entities;
-using Core.Application.Idempotency;
 
 namespace Media.Application.Commands;
 
@@ -39,6 +39,7 @@ public record StartUploadSessionCommand(
 ) : ICommand<StartUploadSessionResult>, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Gets the name of the feature entitlement required to initiate media uploads.
     /// </summary>
@@ -66,8 +67,8 @@ public sealed partial class StartUploadSessionCommandHandler(
     IEntityTypeRegistry entityTypes,
     IEntityExistenceRegistry existence,
     IIdEncryptionService idEncryption,
-    ILocalizer l)
-    : IRequestHandler<StartUploadSessionCommand, Result<StartUploadSessionResult>>
+    ILocalizer l
+) : IRequestHandler<StartUploadSessionCommand, Result<StartUploadSessionResult>>
 {
     private const long BytesPerMegabyte = 1024L * 1024L;
 
@@ -80,13 +81,15 @@ public sealed partial class StartUploadSessionCommandHandler(
     /// <returns>A result containing the created session identifier, or a validation/authorization failure.</returns>
     public async Task<Result<StartUploadSessionResult>> Handle(
         StartUploadSessionCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
         {
             return Result.Failure<StartUploadSessionResult>(
-                Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required."));
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.")
+            );
         }
 
         var validationError = Validate(request);
@@ -98,15 +101,18 @@ public sealed partial class StartUploadSessionCommandHandler(
         if (request.FolderId.HasValue)
         {
             var folderExists = await folderRepository.ExistsAsync(
-                folder => folder.Id == request.FolderId.Value
+                folder =>
+                    folder.Id == request.FolderId.Value
                     && folder.TenantId == tenantId.Value
                     && !folder.IsDeleted,
-                ct);
+                ct
+            );
 
             if (!folderExists)
             {
                 return Result.Failure<StartUploadSessionResult>(
-                    Error.NotFound(ErrorCodes.NotFound, "The target media folder was not found."));
+                    Error.NotFound(ErrorCodes.NotFound, "The target media folder was not found.")
+                );
             }
         }
 
@@ -121,20 +127,24 @@ public sealed partial class StartUploadSessionCommandHandler(
         var maxFileSizeMb = await featureChecker.GetLimitAsync(
             tenantId.Value,
             "Media.MaxFileSizeMB",
-            ct);
+            ct
+        );
 
         if (maxFileSizeMb >= 0 && request.Size > maxFileSizeMb * BytesPerMegabyte)
         {
             return Result.Failure<StartUploadSessionResult>(
                 Error.Validation(
                     ErrorCodes.FileTooLarge,
-                    $"The file exceeds the edition limit of {maxFileSizeMb} MB."));
+                    $"The file exceeds the edition limit of {maxFileSizeMb} MB."
+                )
+            );
         }
 
         var maxStorageMb = await featureChecker.GetLimitAsync(
             tenantId.Value,
             "Media.MaxStorageMB",
-            ct);
+            ct
+        );
 
         if (maxStorageMb >= 0)
         {
@@ -146,7 +156,9 @@ public sealed partial class StartUploadSessionCommandHandler(
                 return Result.Failure<StartUploadSessionResult>(
                     Error.Validation(
                         ErrorCodes.QuotaExceeded,
-                        $"The upload would exceed the edition storage limit of {maxStorageMb} MB."));
+                        $"The upload would exceed the edition storage limit of {maxStorageMb} MB."
+                    )
+                );
             }
         }
 
@@ -155,7 +167,8 @@ public sealed partial class StartUploadSessionCommandHandler(
             Directory.GetCurrentDirectory(),
             "wwwroot",
             "temp",
-            sessionId.ToString());
+            sessionId.ToString()
+        );
 
         try
         {
@@ -169,19 +182,26 @@ public sealed partial class StartUploadSessionCommandHandler(
                 request.TotalChunks,
                 request.FolderId,
                 ownerResult.Owner?.EntityTypeKey,
-                ownerResult.Owner?.EntityId);
+                ownerResult.Owner?.EntityId
+            );
 
             var metadataPath = Path.Combine(tempDir, "metadata.json");
             var json = JsonSerializer.Serialize(metadata);
             await File.WriteAllTextAsync(metadataPath, json, ct);
 
-            return Result<StartUploadSessionResult>.Success(new StartUploadSessionResult(sessionId));
+            return Result<StartUploadSessionResult>.Success(
+                new StartUploadSessionResult(sessionId)
+            );
         }
         catch
         {
             TryDeleteDirectory(tempDir);
             return Result.Failure<StartUploadSessionResult>(
-                Error.Problem(ErrorCodes.FileUploadFailed, "Unable to initialize the upload session."));
+                Error.Problem(
+                    ErrorCodes.FileUploadFailed,
+                    "Unable to initialize the upload session."
+                )
+            );
         }
     }
 
@@ -196,26 +216,32 @@ public sealed partial class StartUploadSessionCommandHandler(
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "The file name is required and must not exceed 200 characters.");
+                "The file name is required and must not exceed 200 characters."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.ContentType) || request.ContentType.Length > 100)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "The content type is required and must not exceed 100 characters.");
+                "The content type is required and must not exceed 100 characters."
+            );
         }
 
         if (request.Size <= 0)
         {
-            return Error.Validation(ErrorCodes.Range, "The declared file size must be greater than zero.");
+            return Error.Validation(
+                ErrorCodes.Range,
+                "The declared file size must be greater than zero."
+            );
         }
 
         if (request.TotalChunks <= 0 || request.TotalChunks > request.Size)
         {
             return Error.Validation(
                 ErrorCodes.Range,
-                "The total chunk count must be positive and cannot exceed the declared byte size.");
+                "The total chunk count must be positive and cannot exceed the declared byte size."
+            );
         }
 
         return null;

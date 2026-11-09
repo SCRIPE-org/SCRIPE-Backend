@@ -15,6 +15,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class EmailValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private EmailValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
@@ -60,7 +61,11 @@ public sealed class EmailValueTypeHandlerTests
     [InlineData("user@@example.com")]
     public void Validate_Rejects_MalformedAddresses(string email)
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Email, Key = "contactEmail" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Email,
+            Key = "contactEmail",
+        };
         _localizer["customFields.values.emailInvalid", Arg.Any<object>()].Returns("Invalid email");
 
         var result = CreateHandler().Validate(email, definition);
@@ -76,7 +81,11 @@ public sealed class EmailValueTypeHandlerTests
     [Fact]
     public void Validate_Rejects_ADisplayNameWrapper()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Email, Key = "contactEmail" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Email,
+            Key = "contactEmail",
+        };
         _localizer["customFields.values.emailInvalid", Arg.Any<object>()].Returns("Invalid email");
 
         var result = CreateHandler().Validate("Jane Doe <jane@example.com>", definition);
@@ -100,7 +109,11 @@ public sealed class EmailValueTypeHandlerTests
     [Fact]
     public void Validate_Rejects_AnAddressOver4000Characters()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Email, Key = "contactEmail" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Email,
+            Key = "contactEmail",
+        };
         _localizer["customFields.values.emailTooLong", Arg.Any<object>()].Returns("Too long");
         var overlong = "\"" + new string('a', 3990) + "\"@example.com";
 
@@ -113,12 +126,31 @@ public sealed class EmailValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetTextColumnOnly()
     {
-        string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = null;
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write("user@example.com", new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                "user@example.com",
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().Be("user@example.com");
         number.Should().BeNull();
@@ -133,8 +165,23 @@ public sealed class EmailValueTypeHandlerTests
     [Fact]
     public void Project_ShouldReturnTextColumn()
     {
-        CreateHandler().Project(new ValueColumnReader("user@example.com", null, null, null, null, null, null, null, null, null))
-            .Should().Be("user@example.com");
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    "user@example.com",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .Be("user@example.com");
     }
 
     [Fact]

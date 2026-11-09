@@ -20,7 +20,8 @@ public interface ICrmIdempotencyStore
         Guid tenantId,
         string operationKey,
         string idempotencyKeyHash,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Adds a new idempotency receipt to the unit of work change tracker.
@@ -33,9 +34,7 @@ public interface ICrmIdempotencyStore
     /// </summary>
     /// <param name="receipt">Completed idempotency receipt.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task RecordReceiptAsync(
-        CrmIdempotencyReceipt receipt,
-        CancellationToken ct = default);
+    Task RecordReceiptAsync(CrmIdempotencyReceipt receipt, CancellationToken ct = default);
 
     /// <summary>
     /// Increments replay count and updates last replayed timestamp for an existing receipt.
@@ -43,10 +42,7 @@ public interface ICrmIdempotencyStore
     /// <param name="receiptId">Unique identifier of the receipt.</param>
     /// <param name="replayedAtUtc">UTC timestamp of the replay request.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task UpdateReplayAsync(
-        Guid receiptId,
-        DateTime replayedAtUtc,
-        CancellationToken ct = default);
+    Task UpdateReplayAsync(Guid receiptId, DateTime replayedAtUtc, CancellationToken ct = default);
 
     /// <summary>
     /// Clears tracked entity state after a concurrent <c>DbUpdateException</c> so the winning receipt can be queried cleanly.

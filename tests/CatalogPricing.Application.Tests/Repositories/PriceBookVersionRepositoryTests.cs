@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -52,9 +52,36 @@ public class PriceBookVersionRepositoryTests
         var bookA = Guid.NewGuid();
         var bookB = Guid.NewGuid();
 
-        await repo.AddAsync(new PriceBookVersion { Id = Guid.NewGuid(), TenantId = TenantId, PriceBookId = bookA, VersionNumber = 1, EffectiveFromUtc = DateTime.UtcNow });
-        await repo.AddAsync(new PriceBookVersion { Id = Guid.NewGuid(), TenantId = TenantId, PriceBookId = bookA, VersionNumber = 2, EffectiveFromUtc = DateTime.UtcNow });
-        await repo.AddAsync(new PriceBookVersion { Id = Guid.NewGuid(), TenantId = TenantId, PriceBookId = bookB, VersionNumber = 7, EffectiveFromUtc = DateTime.UtcNow });
+        await repo.AddAsync(
+            new PriceBookVersion
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceBookId = bookA,
+                VersionNumber = 1,
+                EffectiveFromUtc = DateTime.UtcNow,
+            }
+        );
+        await repo.AddAsync(
+            new PriceBookVersion
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceBookId = bookA,
+                VersionNumber = 2,
+                EffectiveFromUtc = DateTime.UtcNow,
+            }
+        );
+        await repo.AddAsync(
+            new PriceBookVersion
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceBookId = bookB,
+                VersionNumber = 7,
+                EffectiveFromUtc = DateTime.UtcNow,
+            }
+        );
         await context.SaveChangesAsync();
 
         (await repo.GetMaxVersionNumberAsync(bookA)).Should().Be(2);

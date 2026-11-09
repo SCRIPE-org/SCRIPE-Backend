@@ -10,12 +10,21 @@ namespace Identity.Domain.Interfaces;
 public interface IAdminRepository : IRepository<Admin, Guid>
 {
     Task<Admin?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
-    Task<Admin?> GetByIdentifierForLoginAsync(string identifier, Guid? tenantId, CancellationToken ct = default);
+    Task<Admin?> GetByIdentifierForLoginAsync(
+        string identifier,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
     /// <summary>
     /// Get admin by email. When tenantId is provided, filters to that tenant only.
     /// When tenantId is null, returns the first match (platform admin first).
     /// </summary>
-    Task<Admin?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default);
+    Task<Admin?> GetByEmailAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
 
     Task<bool> UsernameExistsAsync(
         string username,
@@ -25,8 +34,16 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default);
     Task<Admin?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
     Task<Admin?> GetByIdTrackedIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
-    Task<bool> ExistsIgnoreFiltersAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default);
-    Task<IReadOnlyList<Guid>> GetExistingIdsIgnoreFiltersAsync(IReadOnlyCollection<Guid> ids, Guid? tenantId = null, CancellationToken ct = default);
+    Task<bool> ExistsIgnoreFiltersAsync(
+        Guid id,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+    Task<IReadOnlyList<Guid>> GetExistingIdsIgnoreFiltersAsync(
+        IReadOnlyCollection<Guid> ids,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get an admin by ID for account setup operations, bypassing global tenant query filters
@@ -58,7 +75,8 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     Task<Admin?> GetLookupByIdAsync(
         Guid adminId,
         IReadOnlyList<Guid>? accessibleTenantIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Bulk update IsActive status for multiple admins
@@ -224,14 +242,20 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Used by the credentials-first workspace discovery flow.
     /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
     /// </summary>
-    Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(string email, CancellationToken ct = default);
+    Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(
+        string email,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Find all admin records matching an email across all tenants and validate their password.
     /// Used for the multi-workspace login flow: validate creds → return workspace list.
     /// Returns all admins whose password hash matches (not locked out, active, activated).
     /// </summary>
-    Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(string email, CancellationToken ct = default);
+    Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(
+        string email,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets active admin role assignments that expire within the requested window.
@@ -244,7 +268,8 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     Task<IReadOnlyList<ExpiringAdminRoleProjection>> GetExpiringRoleAssignmentsAsync(
         IReadOnlyList<Guid>? accessibleTenantIds,
         int withinDays,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get an admin by their passwordless magic-link login token hash.
@@ -260,7 +285,10 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// whether to issue JWT directly (single) or show workspace picker (multiple).
     /// Includes Tenant and Settings navigation properties.
     /// </summary>
-    Task<IReadOnlyList<Admin>> GetAllByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default);
+    Task<IReadOnlyList<Admin>> GetAllByMagicLinkTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Find all admin records matching an identifier (email, username, or phone)
@@ -269,7 +297,10 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
     /// Includes Tenant and Tenant.Settings navigation for workspace picker display.
     /// </summary>
-    Task<IReadOnlyList<Admin>> FindByIdentifierAcrossTenantsAsync(string identifier, CancellationToken ct = default);
+    Task<IReadOnlyList<Admin>> FindByIdentifierAcrossTenantsAsync(
+        string identifier,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get a single admin by email, bypassing the global tenant query filter.
@@ -279,7 +310,11 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// When tenantId is null: returns platform admin first, then any match.
     /// Returns a tracked entity so modifications can be saved via UnitOfWork.
     /// </summary>
-    Task<Admin?> GetByEmailForPasswordResetAsync(string email, Guid? tenantId = null, CancellationToken ct = default);
+    Task<Admin?> GetByEmailForPasswordResetAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get ALL admins matching an email across ALL tenants, bypassing the global tenant query filter.
@@ -287,7 +322,10 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Used for multi-workspace password reset where multiple admin records must be updated.
     /// Includes Tenant navigation for display and scope validation.
     /// </summary>
-    Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(string email, CancellationToken ct = default);
+    Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(
+        string email,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Directly updates MagicLinkTokenHash and MagicLinkTokenExpiry for a set of admin IDs
@@ -295,5 +333,10 @@ public interface IAdminRepository : IRepository<Admin, Guid>
     /// Required because FindByEmailAcrossTenantsAsync returns AsNoTracking entities;
     /// modifying them and calling SaveChanges silently writes nothing.
     /// </summary>
-    Task UpdateMagicLinkTokenAsync(IReadOnlyList<Guid> adminIds, string tokenHash, DateTime expiry, CancellationToken ct = default);
+    Task UpdateMagicLinkTokenAsync(
+        IReadOnlyList<Guid> adminIds,
+        string tokenHash,
+        DateTime expiry,
+        CancellationToken ct = default
+    );
 }

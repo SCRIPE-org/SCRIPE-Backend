@@ -1,6 +1,6 @@
 using AwesomeAssertions;
-using Identity.Infrastructure.Services;
 using Core.Infrastructure.Services;
+using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -13,8 +13,10 @@ namespace Identity.Application.Tests;
 public sealed class AccountRevocationCacheTests
 {
     private readonly MemoryCache _sharedCache = new(new MemoryCacheOptions());
-    private AccountRevocationCache NewCache() => new(
-        new MemoryCacheService(_sharedCache, NullLogger<MemoryCacheService>.Instance));
+
+    private AccountRevocationCache NewCache() =>
+        new(new MemoryCacheService(_sharedCache, NullLogger<MemoryCacheService>.Instance));
+
     private readonly Guid _accountId = Guid.NewGuid();
 
     [Fact]
@@ -39,7 +41,9 @@ public sealed class AccountRevocationCacheTests
         await NewCache().MarkRevokedAsync(_accountId);
         var tokenIssuedAfterRevocation = DateTime.UtcNow.AddMinutes(5);
 
-        (await NewCache().IsTokenRevokedAsync(_accountId, tokenIssuedAfterRevocation)).Should().BeFalse();
+        (await NewCache().IsTokenRevokedAsync(_accountId, tokenIssuedAfterRevocation))
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -58,15 +62,22 @@ public sealed class AccountRevocationCacheTests
     {
         await NewCache().MarkRevokedAsync(_accountId);
 
-        (await NewCache().IsTokenRevokedAsync(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(-5))).Should().BeFalse();
+        (await NewCache().IsTokenRevokedAsync(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(-5)))
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
     public async Task SetMaxAsync_ShouldPreserveTheNewestCutoff_WhenWritesRace()
     {
         var adapter = new MemoryCacheService(_sharedCache, NullLogger<MemoryCacheService>.Instance);
-        var writes = Enumerable.Range(1, 100)
-            .Select(value => Task.Run(async () => await adapter.SetMaxAsync("account-revocation-concurrency", value)));
+        var writes = Enumerable
+            .Range(1, 100)
+            .Select(value =>
+                Task.Run(async () =>
+                    await adapter.SetMaxAsync("account-revocation-concurrency", value)
+                )
+            );
 
         await Task.WhenAll(writes);
 

@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.UpdateEdition;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 
@@ -32,7 +32,8 @@ public sealed class UpdateEditionFieldRestrictionTests
 {
     private readonly IEditionRepository _editionRepo = Substitute.For<IEditionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     private readonly UpdateEditionCommandHandler _handler;
@@ -48,7 +49,9 @@ public sealed class UpdateEditionFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
         _localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
-        _localizer.AlreadyExists(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} already exists");
+        _localizer
+            .AlreadyExists(Arg.Any<string>())
+            .Returns(ci => $"{ci.Arg<string>()} already exists");
 
         _idEncryption.TryDecrypt(EncodedEditionId).Returns(EditionId);
 
@@ -73,17 +76,7 @@ public sealed class UpdateEditionFieldRestrictionTests
     }
 
     private static UpdateEditionCommand BuildCommand(string displayNameEn = "New English Name") =>
-        new(
-            EncodedEditionId,
-            "enterprise",
-            displayNameEn,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null
-        );
+        new(EncodedEditionId, "enterprise", displayNameEn, null, null, null, null, null, null);
 
     private static IRestrictedFieldsResolver BuildResolver(
         string resource,
@@ -92,7 +85,9 @@ public sealed class UpdateEditionFieldRestrictionTests
     {
         var resolver = Substitute.For<IRestrictedFieldsResolver>();
         var set = new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
-        resolver.GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>()).Returns(Task.FromResult(set));
+        resolver
+            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(set));
         return resolver;
     }
 
@@ -113,7 +108,9 @@ public sealed class UpdateEditionFieldRestrictionTests
     [Fact]
     public async Task Handle_NothingRestrictedOnEditions_BehavesExactlyAsBefore()
     {
-        var resolver = BuildResolver("editions" /* nothing restricted */);
+        var resolver = BuildResolver(
+            "editions" /* nothing restricted */
+        );
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand("New English Name");
 
@@ -183,7 +180,11 @@ public sealed class UpdateEditionFieldRestrictionTests
         var resolver = Substitute.For<IRestrictedFieldsResolver>();
         resolver
             .GetRestrictedFieldsAsync("features", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "DisplayNameEn" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "DisplayNameEn" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         resolver
             .GetRestrictedFieldsAsync("editions", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));

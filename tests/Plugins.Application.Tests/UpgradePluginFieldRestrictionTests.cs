@@ -2,18 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using NSubstitute;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.UpgradePlugin;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Events;
 using Plugins.Domain.Interfaces;
-using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
 
@@ -36,10 +36,13 @@ namespace Plugins.Application.Tests;
 /// </summary>
 public sealed class UpgradePluginFieldRestrictionTests
 {
-    private readonly IPluginInstallationRepository _installationRepo = Substitute.For<IPluginInstallationRepository>();
-    private readonly IPluginVersionRepository _versionRepo = Substitute.For<IPluginVersionRepository>();
+    private readonly IPluginInstallationRepository _installationRepo =
+        Substitute.For<IPluginInstallationRepository>();
+    private readonly IPluginVersionRepository _versionRepo =
+        Substitute.For<IPluginVersionRepository>();
     private readonly IPluginsUnitOfWork _uow = Substitute.For<IPluginsUnitOfWork>();
-    private readonly IDomainEventPublisher _eventPublisher = Substitute.For<IDomainEventPublisher>();
+    private readonly IDomainEventPublisher _eventPublisher =
+        Substitute.For<IDomainEventPublisher>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
@@ -67,13 +70,22 @@ public sealed class UpgradePluginFieldRestrictionTests
             PluginDefinitionId = _pluginDefinitionId,
             PluginVersionId = _originalVersionId,
         };
-        _installationRepo.GetByIdAsync(_installationId, Arg.Any<CancellationToken>()).Returns(_installation);
+        _installationRepo
+            .GetByIdAsync(_installationId, Arg.Any<CancellationToken>())
+            .Returns(_installation);
 
         _versionRepo
             .GetByIdAsync(_newVersionId, Arg.Any<CancellationToken>())
-            .Returns(new PluginVersion { Id = _newVersionId, PluginDefinitionId = _pluginDefinitionId });
+            .Returns(
+                new PluginVersion { Id = _newVersionId, PluginDefinitionId = _pluginDefinitionId }
+            );
 
-        _handler = new UpgradePluginCommandHandler(_installationRepo, _versionRepo, _uow, _eventPublisher);
+        _handler = new UpgradePluginCommandHandler(
+            _installationRepo,
+            _versionRepo,
+            _uow,
+            _eventPublisher
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpgradePluginCommand, Result>(
             _restrictedFieldsResolver,
@@ -117,7 +129,8 @@ public sealed class UpgradePluginFieldRestrictionTests
         result.ShouldBeSuccess();
         _installation.PluginVersionId.Should().Be(_newVersionId);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.Received(1)
+        await _eventPublisher
+            .Received(1)
             .PublishAsync(Arg.Any<PluginVersionUpgradedEvent>(), Arg.Any<CancellationToken>());
     }
 
@@ -135,7 +148,8 @@ public sealed class UpgradePluginFieldRestrictionTests
         _installation.PluginVersionId.Should().Be(_originalVersionId);
         _installationRepo.DidNotReceive().Update(Arg.Any<PluginInstallation>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive()
+        await _eventPublisher
+            .DidNotReceive()
             .PublishAsync(Arg.Any<PluginVersionUpgradedEvent>(), Arg.Any<CancellationToken>());
     }
 

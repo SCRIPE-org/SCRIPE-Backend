@@ -1,13 +1,13 @@
-using CRM.Application.Commands.Leads;
-using CRM.Application.DTOs.Workflows;
-using CRM.Application.Mapping;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using CRM.Application.Abstractions;
+using CRM.Application.Commands.Leads;
 using CRM.Application.Commands.Opportunities;
 using CRM.Application.Commands.Pipelines;
-using CRM.Application.DTOs.Pipelines;
 using CRM.Application.Common;
+using CRM.Application.DTOs.Pipelines;
+using CRM.Application.DTOs.Workflows;
+using CRM.Application.Mapping;
 using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -447,15 +447,9 @@ public sealed class CrmUniversalWorkflowEngineTests
         CRM.Application.Common.PermittedExitFieldKeys.IsValid("custom:sponsorshipTier")
             .Should()
             .BeTrue();
-        CRM.Application.Common.PermittedExitFieldKeys.IsValid("leadPhoneOrEmail")
-            .Should()
-            .BeTrue();
-        CRM.Application.Common.PermittedExitFieldKeys.IsValid("leadBantNotes")
-            .Should()
-            .BeTrue();
-        CRM.Application.Common.PermittedExitFieldKeys.IsValid("custom:")
-            .Should()
-            .BeFalse();
+        CRM.Application.Common.PermittedExitFieldKeys.IsValid("leadPhoneOrEmail").Should().BeTrue();
+        CRM.Application.Common.PermittedExitFieldKeys.IsValid("leadBantNotes").Should().BeTrue();
+        CRM.Application.Common.PermittedExitFieldKeys.IsValid("custom:").Should().BeFalse();
     }
 
     [Fact]

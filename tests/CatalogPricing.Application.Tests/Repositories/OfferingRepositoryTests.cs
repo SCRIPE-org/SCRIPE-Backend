@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -72,9 +72,36 @@ public class OfferingRepositoryTests
         var itemA = Guid.NewGuid();
         var itemB = Guid.NewGuid();
 
-        await repo.AddAsync(new Offering { Id = Guid.NewGuid(), TenantId = TenantId, CatalogItemId = itemA, Name = "A1", DefaultCurrencyCode = "USD" });
-        await repo.AddAsync(new Offering { Id = Guid.NewGuid(), TenantId = TenantId, CatalogItemId = itemA, Name = "A2", DefaultCurrencyCode = "USD" });
-        await repo.AddAsync(new Offering { Id = Guid.NewGuid(), TenantId = TenantId, CatalogItemId = itemB, Name = "B1", DefaultCurrencyCode = "USD" });
+        await repo.AddAsync(
+            new Offering
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                CatalogItemId = itemA,
+                Name = "A1",
+                DefaultCurrencyCode = "USD",
+            }
+        );
+        await repo.AddAsync(
+            new Offering
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                CatalogItemId = itemA,
+                Name = "A2",
+                DefaultCurrencyCode = "USD",
+            }
+        );
+        await repo.AddAsync(
+            new Offering
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                CatalogItemId = itemB,
+                Name = "B1",
+                DefaultCurrencyCode = "USD",
+            }
+        );
         await context.SaveChangesAsync();
 
         var results = await repo.GetByCatalogItemIdAsync(itemA);

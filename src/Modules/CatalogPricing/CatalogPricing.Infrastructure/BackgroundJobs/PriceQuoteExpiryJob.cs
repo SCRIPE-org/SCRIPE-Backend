@@ -14,7 +14,8 @@ namespace CatalogPricing.Infrastructure.BackgroundJobs;
 public sealed class PriceQuoteExpiryJob(
     IPriceQuoteRepository quotes,
     IDateTimeProvider clock,
-    ILogger<PriceQuoteExpiryJob> logger) : IAutoRegisteredJob
+    ILogger<PriceQuoteExpiryJob> logger
+) : IAutoRegisteredJob
 {
     public string JobId => "catalog-pricing-price-quote-expiry";
 
@@ -35,7 +36,11 @@ public sealed class PriceQuoteExpiryJob(
             ct.ThrowIfCancellationRequested();
             try
             {
-                var candidates = await quotes.GetExpiredActiveQuotesForTenantAsync(tenantId, nowUtc, ct);
+                var candidates = await quotes.GetExpiredActiveQuotesForTenantAsync(
+                    tenantId,
+                    nowUtc,
+                    ct
+                );
                 foreach (var quote in candidates)
                 {
                     var changed = await quotes.TryExpireAsync(tenantId, quote.Id, nowUtc, ct);
@@ -48,14 +53,21 @@ public sealed class PriceQuoteExpiryJob(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed++;
-                logger.LogError(ex,
+                logger.LogError(
+                    ex,
                     "PriceQuoteExpiryJob: tenant {TenantId} failed; later tenants continue and this tenant retries next sweep.",
-                    tenantId);
+                    tenantId
+                );
             }
         }
 
         logger.LogInformation(
             "PriceQuoteExpiryJob: tenants={TenantCount} expired={Expired} alreadyResolved={AlreadyResolved} failed={Failed} at {NowUtc:O}.",
-            tenantIds.Count, expired, alreadyResolved, failed, nowUtc);
+            tenantIds.Count,
+            expired,
+            alreadyResolved,
+            failed,
+            nowUtc
+        );
     }
 }

@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -39,7 +39,10 @@ public sealed record GetEnabledIdentityProvidersQuery(
 /// both require [Authorize].
 /// </summary>
 public sealed class GetEnabledIdentityProvidersQueryHandler
-    : IRequestHandler<GetEnabledIdentityProvidersQuery, Result<IReadOnlyList<EnabledIdentityProviderDto>>>
+    : IRequestHandler<
+        GetEnabledIdentityProvidersQuery,
+        Result<IReadOnlyList<EnabledIdentityProviderDto>>
+    >
 {
     private static readonly TimeSpan IconSessionExpiration = TimeSpan.FromHours(24);
 
@@ -70,17 +73,24 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
             ? await _idpRepository.GetEnabledForAdminsAsync(request.TenantId, request.Mode, ct)
             : await _idpRepository.GetEnabledForUsersAsync(request.TenantId, request.Mode, ct);
 
-        var result = await Task.WhenAll(providers.Select(async p => new EnabledIdentityProviderDto(
-            Id: _idEncryption.Encrypt(p.Id),
-            Name: p.Name,
-            Slug: p.Slug,
-            Protocol: p.Protocol,
-            IconUrl: await DownloadSessionUrlResolver.ToSessionUrlAsync(
-                _downloadService, p.IconUrl, IconSessionExpiration, _logger, ct),
-            ButtonColor: p.ButtonColor,
-            ButtonLabel: p.ButtonLabel,
-            DisplayOrder: p.DisplayOrder
-        )));
+        var result = await Task.WhenAll(
+            providers.Select(async p => new EnabledIdentityProviderDto(
+                Id: _idEncryption.Encrypt(p.Id),
+                Name: p.Name,
+                Slug: p.Slug,
+                Protocol: p.Protocol,
+                IconUrl: await DownloadSessionUrlResolver.ToSessionUrlAsync(
+                    _downloadService,
+                    p.IconUrl,
+                    IconSessionExpiration,
+                    _logger,
+                    ct
+                ),
+                ButtonColor: p.ButtonColor,
+                ButtonLabel: p.ButtonLabel,
+                DisplayOrder: p.DisplayOrder
+            ))
+        );
 
         return Result.Success<IReadOnlyList<EnabledIdentityProviderDto>>(result);
     }

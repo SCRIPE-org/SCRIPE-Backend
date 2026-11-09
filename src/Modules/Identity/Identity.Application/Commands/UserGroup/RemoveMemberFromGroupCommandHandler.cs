@@ -1,13 +1,12 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
-
 
 // ═══════════════════════════════════════════════════════════════
 // REMOVE MEMBER
@@ -46,8 +45,12 @@ public sealed class RemoveMemberFromGroupCommandHandler
         var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);
         var adminIdDecrypted = _idEncryption.TryDecrypt(request.AdminId);
 
-        if (groupIdDecrypted is null || groupIdDecrypted == Guid.Empty
-            || adminIdDecrypted is null || adminIdDecrypted == Guid.Empty)
+        if (
+            groupIdDecrypted is null
+            || groupIdDecrypted == Guid.Empty
+            || adminIdDecrypted is null
+            || adminIdDecrypted == Guid.Empty
+        )
             return Error.Validation(ErrorCodes.InvalidId, "Invalid group or admin ID");
         var groupId = groupIdDecrypted.Value;
         var adminId = adminIdDecrypted.Value;
@@ -72,7 +75,10 @@ public sealed class RemoveMemberFromGroupCommandHandler
         if (group.TenantId.HasValue)
         {
             var memberAdminIds = await _adminRepository.GetExistingIdsIgnoreFiltersAsync(
-                [adminId], group.TenantId, ct);
+                [adminId],
+                group.TenantId,
+                ct
+            );
             if (memberAdminIds.Count == 0)
             {
                 return Error.NotFound(

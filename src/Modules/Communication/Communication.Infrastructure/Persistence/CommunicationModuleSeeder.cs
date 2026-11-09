@@ -24,9 +24,12 @@ public class CommunicationModuleSeeder : IModuleSeeder, IHostedService
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        if (ct.IsCancellationRequested) return;
+        if (ct.IsCancellationRequested)
+            return;
 
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CommunicationSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("CommunicationSeeder");
 
         try
         {
@@ -37,8 +40,12 @@ public class CommunicationModuleSeeder : IModuleSeeder, IHostedService
             await context.Database.MigrateAsync(ct);
 
             // Seed message templates using Scripe brand theme settings
-            var tenancySettings = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings>>().Value;
-            var emailLogoUrl = Core.Application.Emails.ScripeEmailTheme.LogoUrl(tenancySettings.FrontendBaseUrl);
+            var tenancySettings = scope
+                .ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.TenancySettings>>()
+                .Value;
+            var emailLogoUrl = Core.Application.Emails.ScripeEmailTheme.LogoUrl(
+                tenancySettings.FrontendBaseUrl
+            );
             await Seeding.MessageTemplateSeeder.SyncAsync(context, logger, ct, emailLogoUrl);
 
             logger.LogInformation("Communication seeding complete ✅");
@@ -52,8 +59,11 @@ public class CommunicationModuleSeeder : IModuleSeeder, IHostedService
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+        var devSeeder = serviceProvider
+            .GetServices<IModuleDevDataSeeder>()
+            .FirstOrDefault(s =>
+                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
+            );
         if (devSeeder != null)
         {
             await devSeeder.SeedDevAsync(serviceProvider, ct);

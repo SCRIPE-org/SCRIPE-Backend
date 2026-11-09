@@ -196,7 +196,7 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         Icon: "FolderTree",
                         SortOrder: 1,
                         Resource: "media"
-                    )
+                    ),
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
@@ -248,7 +248,6 @@ public sealed class IdentityMenuProvider : IModuleMenuProvider
                         SortOrder: 3,
                         Resource: "oauth_apps"
                     ),
-
                     new(
                         Slug: "customizer-studio",
                         NameEn: "Customizer Studio",

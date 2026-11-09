@@ -60,7 +60,9 @@ public sealed class CreateAccountGovernanceActionCommandHandler
             DelegateAdminId = adminId,
             DelegateDisplayName = p.TargetDelegateEmailOrId ?? "Designated Deputy Admin",
             TenantId = _currentUser.TenantId,
-            DelegationType = string.IsNullOrWhiteSpace(p.ActionType) ? "VacationActingAs" : p.ActionType,
+            DelegationType = string.IsNullOrWhiteSpace(p.ActionType)
+                ? "VacationActingAs"
+                : p.ActionType,
             GrantedScopesJson = JsonSerializer.Serialize(perms),
             StartsAtUtc = starts,
             ExpiresAtUtc = ends,

@@ -29,7 +29,8 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity, IH
 
     public virtual SchedulableResource? ParentNavigation { get; set; }
 
-    public virtual ICollection<SchedulableResource> Children { get; set; } = new List<SchedulableResource>();
+    public virtual ICollection<SchedulableResource> Children { get; set; } =
+        new List<SchedulableResource>();
 
     /// <summary>
     /// True when this resource is a composite parent whose own capacity is not independently
@@ -59,5 +60,4 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity, IH
     public DateTime? ArchivedAtUtc { get; set; }
     public string? ImageUrl { get; set; }
     public string? PhotoMetadata { get; set; }
-
 }

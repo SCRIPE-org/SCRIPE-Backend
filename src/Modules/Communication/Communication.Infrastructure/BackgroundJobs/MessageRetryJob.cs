@@ -1,13 +1,13 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
-using Core.Infrastructure.BackgroundJobs;
+using Communication.Application.Abstractions;
+using Communication.Domain.Entities;
+using Communication.Domain.Interfaces;
+using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
-using Core.Application.Abstractions;
-using Communication.Domain.Entities;
-using Communication.Domain.Interfaces;
-using Communication.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 
 namespace Communication.Infrastructure.BackgroundJobs;
@@ -32,7 +32,8 @@ public class MessageRetryJob : IAutoRegisteredJob
         IDeliveryAttemptRepository deliveryAttemptRepository,
         IEmailSender emailSender,
         ICommunicationUnitOfWork unitOfWork,
-        ILogger<MessageRetryJob> logger)
+        ILogger<MessageRetryJob> logger
+    )
     {
         _retryRepository = retryRepository;
         _logRepository = logRepository;
@@ -96,23 +97,30 @@ public class MessageRetryJob : IAutoRegisteredJob
                 OneTimeTokenTemplateKeys,
                 claimedAt.Subtract(RetryClaimLease),
                 claimedAt,
-                ct);
+                ct
+            );
             if (log is null)
             {
-                _logger.LogDebug("Retry message {LogId} was claimed by another worker or is no longer eligible.",
-                    candidate.Id);
+                _logger.LogDebug(
+                    "Retry message {LogId} was claimed by another worker or is no longer eligible.",
+                    candidate.Id
+                );
                 continue;
             }
 
-            _logger.LogInformation("Retrying message {LogId} to {RecipientHash} (Attempt {AttemptNumber})",
-                log.Id, HashRecipient(log.To), log.RetryCount);
+            _logger.LogInformation(
+                "Retrying message {LogId} to {RecipientHash} (Attempt {AttemptNumber})",
+                log.Id,
+                HashRecipient(log.To),
+                log.RetryCount
+            );
 
             var attempt = new DeliveryAttempt
             {
                 Id = Guid.NewGuid(),
                 SentEmailLogId = log.Id,
                 AttemptNumber = log.RetryCount,
-                AttemptedAt = DateTime.UtcNow
+                AttemptedAt = DateTime.UtcNow,
             };
 
             try
@@ -137,8 +145,12 @@ public class MessageRetryJob : IAutoRegisteredJob
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to send email {LogId} to {RecipientHash} during retry",
-                    log.Id, HashRecipient(log.To));
+                _logger.LogError(
+                    ex,
+                    "Failed to send email {LogId} to {RecipientHash} during retry",
+                    log.Id,
+                    HashRecipient(log.To)
+                );
                 log.Status = EmailDeliveryStatus.Failed;
                 log.ErrorMessage = ex.Message;
                 attempt.IsSuccessful = false;
@@ -175,9 +187,7 @@ public class MessageRetryJob : IAutoRegisteredJob
         if (string.IsNullOrWhiteSpace(recipient))
             return "(none)";
 
-        var digest = SHA256.HashData(
-            Encoding.UTF8.GetBytes(recipient.Trim().ToLowerInvariant())
-        );
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(recipient.Trim().ToLowerInvariant()));
         return Convert.ToHexString(digest, 0, 6);
     }
 }

@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -57,8 +57,10 @@ public sealed class GetTenantRolesQueryHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.view_roles")
-            || !_currentUser.CanAccessTenant(tenantId))
+        if (
+            !_currentUser.HasPermission("tenants.view_roles")
+            || !_currentUser.CanAccessTenant(tenantId)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }

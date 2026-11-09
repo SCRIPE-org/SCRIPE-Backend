@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Tenant;
 /// <summary>
 /// Validator for UpdateTenantPermissionsCommand.
 /// </summary>
-public sealed class UpdateTenantPermissionsCommandValidator : AbstractValidator<UpdateTenantPermissionsCommand>
+public sealed class UpdateTenantPermissionsCommandValidator
+    : AbstractValidator<UpdateTenantPermissionsCommand>
 {
     public UpdateTenantPermissionsCommandValidator()
     {

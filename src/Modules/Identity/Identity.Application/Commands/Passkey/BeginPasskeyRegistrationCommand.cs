@@ -10,7 +10,8 @@ namespace Identity.Application.Commands.Passkey;
 /// Requires authenticated admin (existing JWT).
 /// </summary>
 public sealed record BeginPasskeyRegistrationCommand(string? DeviceName = null)
-    : ICommand<PasskeyRegistrationOptions>, IIdempotentCommand
+    : ICommand<PasskeyRegistrationOptions>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

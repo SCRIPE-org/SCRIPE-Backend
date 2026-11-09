@@ -1,10 +1,10 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
-using Venue.Application.DTOs;
 using Venue.Application.Authorization;
+using Venue.Application.DTOs;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
@@ -26,7 +26,8 @@ public sealed class GetSchedulableResourceByIdQueryHandler
         IIdEncryptionService idEncryption,
         IMapper mapper,
         ILocalizer localizer,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -37,14 +38,16 @@ public sealed class GetSchedulableResourceByIdQueryHandler
 
     public async Task<Result<SchedulableResourceResponse>> Handle(
         GetSchedulableResourceByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+            );
         }
         var id = decryptedId.Value;
 

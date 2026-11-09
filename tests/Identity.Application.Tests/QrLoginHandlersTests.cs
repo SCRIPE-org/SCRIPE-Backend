@@ -1,7 +1,7 @@
 using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.QrLogin;
 using Identity.Application.DTOs.Auth;
@@ -16,15 +16,20 @@ namespace Identity.Application.Tests;
 public sealed class QrLoginHandlersTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IQrLoginSessionRepository _sessionRepository = Substitute.For<IQrLoginSessionRepository>();
+    private readonly IQrLoginSessionRepository _sessionRepository =
+        Substitute.For<IQrLoginSessionRepository>();
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
-    private readonly IRefreshTokenRepository _refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
+    private readonly IRefreshTokenRepository _refreshTokenRepository =
+        Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
-    private readonly IAdminSecurityService _adminSecurityService = Substitute.For<IAdminSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IAdminSecurityService _adminSecurityService =
+        Substitute.For<IAdminSecurityService>();
+    private readonly IAdminPermissionCache _permissionCache =
+        Substitute.For<IAdminPermissionCache>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
-    private readonly IIdEncryptionService _idEncryptionService = Substitute.For<IIdEncryptionService>();
+    private readonly IIdEncryptionService _idEncryptionService =
+        Substitute.For<IIdEncryptionService>();
 
     private readonly ApproveQrSessionCommandHandler _handler;
 
@@ -41,7 +46,8 @@ public sealed class QrLoginHandlersTests
             _permissionCache,
             _auditService,
             _idEncryptionService,
-            Substitute.For<ILogger<ApproveQrSessionCommandHandler>>());
+            Substitute.For<ILogger<ApproveQrSessionCommandHandler>>()
+        );
     }
 
     /// <summary>
@@ -63,7 +69,8 @@ public sealed class QrLoginHandlersTests
             Status = QrSessionStatus.Pending,
             ExpiresAt = DateTime.UtcNow.AddMinutes(5),
         };
-        _sessionRepository.GetBySessionTokenAsync("qr-session-token", Arg.Any<CancellationToken>())
+        _sessionRepository
+            .GetBySessionTokenAsync("qr-session-token", Arg.Any<CancellationToken>())
             .Returns(session);
 
         var admin = new Admin
@@ -76,7 +83,8 @@ public sealed class QrLoginHandlersTests
 
         var result = await _handler.Handle(
             new ApproveQrSessionCommand("qr-session-token", "Mobile Device", "127.0.0.1"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TwoFactorCodeRequired);
@@ -87,10 +95,12 @@ public sealed class QrLoginHandlersTests
         session.RefreshTokenValue.Should().BeNull();
 
         await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
-        await _sessionRepository.DidNotReceiveWithAnyArgs().TryUpdateStatusAsync(
-            default, default, default, default);
-        _permissionCache.DidNotReceiveWithAnyArgs().PrimeCache(
-            default, default!, default!, default!, default!, default);
+        await _sessionRepository
+            .DidNotReceiveWithAnyArgs()
+            .TryUpdateStatusAsync(default, default, default, default);
+        _permissionCache
+            .DidNotReceiveWithAnyArgs()
+            .PrimeCache(default, default!, default!, default!, default!, default);
     }
 
     [Fact]
@@ -106,7 +116,8 @@ public sealed class QrLoginHandlersTests
             Status = QrSessionStatus.Pending,
             ExpiresAt = DateTime.UtcNow.AddMinutes(5),
         };
-        _sessionRepository.GetBySessionTokenAsync("qr-session-token-2", Arg.Any<CancellationToken>())
+        _sessionRepository
+            .GetBySessionTokenAsync("qr-session-token-2", Arg.Any<CancellationToken>())
             .Returns(session);
 
         var admin = new Admin
@@ -127,21 +138,35 @@ public sealed class QrLoginHandlersTests
             IsSystemProtectedAdmin: false
         );
         _adminSecurityService.ExtractTokenData(admin).Returns(tokenData);
-        _jwtService.GenerateAdminToken(approverId, admin.Username, null, "", false).Returns("desktop-access-token");
+        _jwtService
+            .GenerateAdminToken(approverId, admin.Username, null, "", false)
+            .Returns("desktop-access-token");
         _jwtService.GenerateRefreshToken().Returns("desktop-refresh-token");
-        _sessionRepository.TryUpdateStatusAsync(session.Id, QrSessionStatus.Pending, QrSessionStatus.Approved, Arg.Any<CancellationToken>())
+        _sessionRepository
+            .TryUpdateStatusAsync(
+                session.Id,
+                QrSessionStatus.Pending,
+                QrSessionStatus.Approved,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         _idEncryptionService.Encrypt(session.Id).Returns("encrypted-session-id");
 
         var result = await _handler.Handle(
             new ApproveQrSessionCommand("qr-session-token-2", "Mobile Device", "127.0.0.1"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         session.AccessToken.Should().Be("desktop-access-token");
         session.RefreshTokenValue.Should().Be("desktop-refresh-token");
-        await _refreshTokenRepository.Received(1).AddAsync(
-            Arg.Is<RefreshToken>(rt => rt.AdminId == approverId && rt.Token == "desktop-refresh-token"),
-            Arg.Any<CancellationToken>());
+        await _refreshTokenRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<RefreshToken>(rt =>
+                    rt.AdminId == approverId && rt.Token == "desktop-refresh-token"
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

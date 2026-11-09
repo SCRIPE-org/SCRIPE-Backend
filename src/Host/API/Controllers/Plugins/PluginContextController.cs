@@ -1,4 +1,3 @@
-
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
@@ -25,10 +24,7 @@ public class PluginContextController(ICurrentUser currentUser) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public IActionResult GetTenantContext()
     {
-        return Ok(new
-        {
-            tenantId = currentUser.TenantId,
-        });
+        return Ok(new { tenantId = currentUser.TenantId });
     }
 
     /// <summary>Get current user information</summary>
@@ -36,12 +32,14 @@ public class PluginContextController(ICurrentUser currentUser) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public IActionResult GetUserContext()
     {
-        return Ok(new
-        {
-            userId = currentUser.Id,
-            username = currentUser.Username,
-            tenantId = currentUser.TenantId,
-        });
+        return Ok(
+            new
+            {
+                userId = currentUser.Id,
+                username = currentUser.Username,
+                tenantId = currentUser.TenantId,
+            }
+        );
     }
 
     /// <summary>Get enabled feature flags for the current tenant (stubbed — resolved by Entitlements)</summary>

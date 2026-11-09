@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions; // Added missing import
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -6,7 +7,6 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 

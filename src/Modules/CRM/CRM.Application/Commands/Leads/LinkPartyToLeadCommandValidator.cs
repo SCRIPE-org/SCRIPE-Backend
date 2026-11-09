@@ -9,9 +9,7 @@ public sealed class LinkPartyToLeadCommandValidator : AbstractValidator<LinkPart
 {
     public LinkPartyToLeadCommandValidator()
     {
-        RuleFor(x => x.LeadId)
-            .NotEmpty()
-            .WithMessage("Lead ID is required.");
+        RuleFor(x => x.LeadId).NotEmpty().WithMessage("Lead ID is required.");
 
         RuleFor(x => x.IdempotencyKey)
             .NotEmpty()

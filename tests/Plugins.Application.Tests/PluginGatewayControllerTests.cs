@@ -1,7 +1,7 @@
 using API.Controllers.Plugins;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Plugins;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -25,7 +25,8 @@ public sealed class PluginGatewayControllerTests
     private static PluginGatewayController BuildController(
         IPluginGateway gateway,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt(Arg.Any<string>()).Returns(Guid.NewGuid());
@@ -35,7 +36,8 @@ public sealed class PluginGatewayControllerTests
             currentUser,
             idEncryption,
             featureChecker,
-            Substitute.For<ILogger<PluginGatewayController>>());
+            Substitute.For<ILogger<PluginGatewayController>>()
+        );
     }
 
     [Fact]
@@ -46,7 +48,8 @@ public sealed class PluginGatewayControllerTests
         currentUser.EffectiveTenantId.Returns(tenantId);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, "Plugins.Enabled", Arg.Any<CancellationToken>())
+        featureChecker
+            .IsEnabledAsync(tenantId, "Plugins.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
 
         var gateway = Substitute.For<IPluginGateway>();
@@ -57,7 +60,11 @@ public sealed class PluginGatewayControllerTests
             HttpContext = new DefaultHttpContext(),
         };
 
-        var result = await controller.Forward("encrypted-installation-id", "some/path", CancellationToken.None);
+        var result = await controller.Forward(
+            "encrypted-installation-id",
+            "some/path",
+            CancellationToken.None
+        );
 
         var objectResult = result.Should().BeAssignableTo<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
@@ -72,11 +79,13 @@ public sealed class PluginGatewayControllerTests
         currentUser.EffectiveTenantId.Returns(tenantId);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, "Plugins.Enabled", Arg.Any<CancellationToken>())
+        featureChecker
+            .IsEnabledAsync(tenantId, "Plugins.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
 
         var gateway = Substitute.For<IPluginGateway>();
-        gateway.ForwardAsync(Arg.Any<PluginApiRequest>(), Arg.Any<CancellationToken>())
+        gateway
+            .ForwardAsync(Arg.Any<PluginApiRequest>(), Arg.Any<CancellationToken>())
             .Returns(new PluginApiResponse(200, "{}", true, null));
 
         var controller = BuildController(gateway, currentUser, featureChecker);
@@ -85,9 +94,15 @@ public sealed class PluginGatewayControllerTests
             HttpContext = new DefaultHttpContext(),
         };
 
-        var result = await controller.Forward("encrypted-installation-id", "some/path", CancellationToken.None);
+        var result = await controller.Forward(
+            "encrypted-installation-id",
+            "some/path",
+            CancellationToken.None
+        );
 
         result.Should().BeAssignableTo<ContentResult>();
-        await gateway.Received(1).ForwardAsync(Arg.Any<PluginApiRequest>(), Arg.Any<CancellationToken>());
+        await gateway
+            .Received(1)
+            .ForwardAsync(Arg.Any<PluginApiRequest>(), Arg.Any<CancellationToken>());
     }
 }

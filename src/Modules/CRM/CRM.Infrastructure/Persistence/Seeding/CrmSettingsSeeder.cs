@@ -1,5 +1,5 @@
-using CRM.Infrastructure.Persistence;
 using CRM.Domain.Entities;
+using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -17,36 +17,45 @@ public static class CrmSettingsSeeder
         CRMDbContext context,
         ILogger? logger,
         Guid tenantId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var existing = await context.TenantSettings
-            .IgnoreQueryFilters()
+        var existing = await context
+            .TenantSettings.IgnoreQueryFilters()
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && !s.IsDeleted, ct);
 
         if (existing == null)
         {
-            logger?.LogInformation("Seeding default CRM tenant settings for tenant {TenantId}...", tenantId);
-            await context.TenantSettings.AddAsync(new CrmTenantSettings
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                BaseCurrencyCode = "SAR",
-                DefaultDealCurrencyCode = "SAR",
-                AutoConvertAmountsToBase = true,
-                ShowDualCurrencyBadges = true,
-                StageGateStrictness = "strict",
-                RequireVerifiedPartyOnProposal = true,
-                RequireCloseNotesOnWin = true,
-                DefaultLeadSource = "Inbound",
-                SlaLeadResponseHours = 4,
-                StalledDealThresholdDays = 14,
-                CustomFieldsConfigJson = CrmPipelineSeedCatalog.BuildDefaultGovernanceConfigJson()
-            }, ct);
+            logger?.LogInformation(
+                "Seeding default CRM tenant settings for tenant {TenantId}...",
+                tenantId
+            );
+            await context.TenantSettings.AddAsync(
+                new CrmTenantSettings
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    BaseCurrencyCode = "SAR",
+                    DefaultDealCurrencyCode = "SAR",
+                    AutoConvertAmountsToBase = true,
+                    ShowDualCurrencyBadges = true,
+                    StageGateStrictness = "strict",
+                    RequireVerifiedPartyOnProposal = true,
+                    RequireCloseNotesOnWin = true,
+                    DefaultLeadSource = "Inbound",
+                    SlaLeadResponseHours = 4,
+                    StalledDealThresholdDays = 14,
+                    CustomFieldsConfigJson =
+                        CrmPipelineSeedCatalog.BuildDefaultGovernanceConfigJson(),
+                },
+                ct
+            );
             await context.SaveChangesAsync(ct);
         }
         else if (string.IsNullOrWhiteSpace(existing.CustomFieldsConfigJson))
         {
-            existing.CustomFieldsConfigJson = CrmPipelineSeedCatalog.BuildDefaultGovernanceConfigJson();
+            existing.CustomFieldsConfigJson =
+                CrmPipelineSeedCatalog.BuildDefaultGovernanceConfigJson();
             await context.SaveChangesAsync(ct);
         }
     }

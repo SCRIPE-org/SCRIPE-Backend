@@ -20,9 +20,7 @@ public sealed class GetSignupStatusQueryHandler
         _sessions = sessions;
     }
 
-    public async Task<SignupStatusResult> Handle(
-        GetSignupStatusQuery request,
-        CancellationToken ct)
+    public async Task<SignupStatusResult> Handle(GetSignupStatusQuery request, CancellationToken ct)
     {
         var session = await _sessions.GetByRefAsync(request.Ref, ct);
 
@@ -31,30 +29,34 @@ public sealed class GetSignupStatusQueryHandler
             return new SignupStatusResult(
                 Status: "unknown",
                 StatusMessage: "This link has expired or was never valid.",
-                ExpiresAt: null);
+                ExpiresAt: null
+            );
         }
 
         var (statusKey, message) = session.Status switch
         {
-            SignupSessionStatus.Pending =>
-                ("pending", "Your workspace is being prepared."),
-            SignupSessionStatus.AwaitingPayment =>
-                ("awaiting_payment", "Waiting for payment confirmation."),
-            SignupSessionStatus.Active =>
-                ("active", "Payment confirmed! Completing your workspace setup."),
-            SignupSessionStatus.Consumed =>
-                ("consumed", "Signup complete. Please log in."),
-            SignupSessionStatus.Failed =>
-                ("failed", "Signup did not complete. Your card was not charged."),
-            SignupSessionStatus.Abandoned =>
-                ("abandoned", "Signup was abandoned."),
-            _ =>
-                ("unknown", null),
+            SignupSessionStatus.Pending => ("pending", "Your workspace is being prepared."),
+            SignupSessionStatus.AwaitingPayment => (
+                "awaiting_payment",
+                "Waiting for payment confirmation."
+            ),
+            SignupSessionStatus.Active => (
+                "active",
+                "Payment confirmed! Completing your workspace setup."
+            ),
+            SignupSessionStatus.Consumed => ("consumed", "Signup complete. Please log in."),
+            SignupSessionStatus.Failed => (
+                "failed",
+                "Signup did not complete. Your card was not charged."
+            ),
+            SignupSessionStatus.Abandoned => ("abandoned", "Signup was abandoned."),
+            _ => ("unknown", null),
         };
 
         return new SignupStatusResult(
             Status: statusKey,
             StatusMessage: message,
-            ExpiresAt: session.ExpiresAt);
+            ExpiresAt: session.ExpiresAt
+        );
     }
 }

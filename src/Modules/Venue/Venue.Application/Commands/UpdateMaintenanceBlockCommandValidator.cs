@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for UpdateMaintenanceBlockCommand.
 /// </summary>
-public sealed class UpdateMaintenanceBlockCommandValidator : AbstractValidator<UpdateMaintenanceBlockCommand>
+public sealed class UpdateMaintenanceBlockCommandValidator
+    : AbstractValidator<UpdateMaintenanceBlockCommand>
 {
     public UpdateMaintenanceBlockCommandValidator()
     {

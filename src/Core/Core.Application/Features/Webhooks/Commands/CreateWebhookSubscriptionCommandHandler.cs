@@ -3,13 +3,13 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
+// WebhookUrlPolicy lives directly in Core.Application.Features.Webhooks; a nested
+// namespace does not automatically see its parent's members in C#.
+using Core.Application.Features.Webhooks;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
-// WebhookUrlPolicy lives directly in Core.Application.Features.Webhooks; a nested
-// namespace does not automatically see its parent's members in C#.
-using Core.Application.Features.Webhooks;
 
 namespace Core.Application.Features.Webhooks.Commands;
 
@@ -68,7 +68,10 @@ public sealed class CreateWebhookSubscriptionCommandHandler
 
         if (request.Events.Length == 0)
             return Result.Failure<WebhookSubscriptionResponse>(
-                Error.Validation("Webhook.EventsRequired", "At least one event type must be selected.")
+                Error.Validation(
+                    "Webhook.EventsRequired",
+                    "At least one event type must be selected."
+                )
             );
 
         // â”€â”€â”€ Scope logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

@@ -1,5 +1,6 @@
 using CRM.Application.Abstractions;
 using CRM.Application.DTOs.Workflows;
+
 namespace CRM.Application.Services;
 
 /// <summary>
@@ -11,12 +12,15 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
     /// <inheritdoc />
     public WorkflowEvaluationResult EvaluateTransition(
         WorkflowDefinitionSpec workflow,
-        WorkflowEvaluationContext context)
+        WorkflowEvaluationContext context
+    )
     {
         var fromStage = workflow.Stages.FirstOrDefault(s =>
-            string.Equals(s.StageKey, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase));
+            string.Equals(s.StageKey, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)
+        );
         var toStage = workflow.Stages.FirstOrDefault(s =>
-            string.Equals(s.StageKey, context.TargetStageKey, StringComparison.OrdinalIgnoreCase));
+            string.Equals(s.StageKey, context.TargetStageKey, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (toStage is null)
         {
@@ -25,26 +29,37 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
                 $"Target stage '{context.TargetStageKey}' does not exist in workflow '{workflow.NameEn}'.",
                 null,
                 null,
-                false);
+                false
+            );
         }
 
         var isBackward = fromStage is not null && toStage.SortOrder < fromStage.SortOrder;
 
         var exactTransition = workflow.Transitions.FirstOrDefault(t =>
-            string.Equals(t.ToStageKey, context.TargetStageKey, StringComparison.OrdinalIgnoreCase) &&
-            t.FromStageKeys.Any(f =>
-                !IsWildcard(f) &&
-                string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)));
+            string.Equals(t.ToStageKey, context.TargetStageKey, StringComparison.OrdinalIgnoreCase)
+            && t.FromStageKeys.Any(f =>
+                !IsWildcard(f)
+                && string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)
+            )
+        );
 
         var outboundWildcardTransition = workflow.Transitions.FirstOrDefault(t =>
-            IsWildcard(t.ToStageKey) &&
-            t.FromStageKeys.Any(f =>
-                !IsWildcard(f) &&
-                string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)));
+            IsWildcard(t.ToStageKey)
+            && t.FromStageKeys.Any(f =>
+                !IsWildcard(f)
+                && string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)
+            )
+        );
 
         var wildcardTransition = workflow.Transitions.FirstOrDefault(t =>
-            (string.Equals(t.ToStageKey, context.TargetStageKey, StringComparison.OrdinalIgnoreCase) || IsWildcard(t.ToStageKey)) &&
-            t.FromStageKeys.Any(IsWildcard));
+            (
+                string.Equals(
+                    t.ToStageKey,
+                    context.TargetStageKey,
+                    StringComparison.OrdinalIgnoreCase
+                ) || IsWildcard(t.ToStageKey)
+            ) && t.FromStageKeys.Any(IsWildcard)
+        );
 
         var matched = exactTransition ?? outboundWildcardTransition ?? wildcardTransition;
         if (matched is null)
@@ -54,7 +69,8 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
                 $"No transition is configured from '{context.CurrentStageKey}' to '{context.TargetStageKey}' in workflow '{workflow.NameEn}'.",
                 null,
                 toStage,
-                isBackward);
+                isBackward
+            );
         }
 
         if (!matched.AllowRollback)
@@ -64,7 +80,8 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
                 $"Transition '{matched.NameEn}' is locked in workflow '{workflow.NameEn}'.",
                 matched,
                 toStage,
-                isBackward);
+                isBackward
+            );
         }
 
         var promptFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -80,7 +97,9 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
         var requiresAuditNote = false;
         var triggersConversion = !isBackward && toStage.TriggersDealConversion;
         var postActions = new List<string>();
-        var domainEvent = string.IsNullOrWhiteSpace(matched.DomainEventKey) ? "GenericEvent" : matched.DomainEventKey;
+        var domainEvent = string.IsNullOrWhiteSpace(matched.DomainEventKey)
+            ? "GenericEvent"
+            : matched.DomainEventKey;
 
         var rules = matched.Rules ?? Array.Empty<WorkflowRuleSpec>();
 
@@ -94,21 +113,40 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
         }
 
         var promptedInputFields = new List<string>();
-        foreach (var rule in rules.Where(r => IsCategory(r.Category, r.RuleTypeKey, "RequestInput")))
+        foreach (
+            var rule in rules.Where(r => IsCategory(r.Category, r.RuleTypeKey, "RequestInput"))
+        )
         {
-            if (string.Equals(rule.RuleTypeKey, "input.prompt_fields", StringComparison.OrdinalIgnoreCase))
+            if (
+                string.Equals(
+                    rule.RuleTypeKey,
+                    "input.prompt_fields",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 var fieldsCsv = GetParam(rule, "fields");
                 if (!string.IsNullOrWhiteSpace(fieldsCsv))
                 {
-                    foreach (var field in fieldsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    foreach (
+                        var field in fieldsCsv.Split(
+                            ',',
+                            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                        )
+                    )
                     {
                         promptFields.Add(field);
                         promptedInputFields.Add(field);
                     }
                 }
             }
-            else if (string.Equals(rule.RuleTypeKey, "input.require_reason_and_note", StringComparison.OrdinalIgnoreCase))
+            else if (
+                string.Equals(
+                    rule.RuleTypeKey,
+                    "input.require_reason_and_note",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 requiresReason = true;
                 requiresAuditNote = true;
@@ -117,7 +155,10 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
 
         if (context.ValidateInputProvided)
         {
-            if (requiresReason && (string.IsNullOrWhiteSpace(context.Reason) || context.Reason.Trim().Length < 5))
+            if (
+                requiresReason
+                && (string.IsNullOrWhiteSpace(context.Reason) || context.Reason.Trim().Length < 5)
+            )
             {
                 return Blocked(
                     "CRM_OVERRIDE_REASON_REQUIRED",
@@ -127,10 +168,20 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
                     isBackward,
                     requiresReason,
                     requiresAuditNote,
-                    promptFields);
+                    promptFields
+                );
             }
 
-            if (requiresAuditNote && (string.IsNullOrWhiteSpace(context.AuditNote) && (string.IsNullOrWhiteSpace(context.Reason) || context.Reason.Trim().Length < 5)))
+            if (
+                requiresAuditNote
+                && (
+                    string.IsNullOrWhiteSpace(context.AuditNote)
+                    && (
+                        string.IsNullOrWhiteSpace(context.Reason)
+                        || context.Reason.Trim().Length < 5
+                    )
+                )
+            )
             {
                 return Blocked(
                     "CRM_AUDIT_NOTE_REQUIRED",
@@ -140,13 +191,26 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
                     isBackward,
                     requiresReason,
                     requiresAuditNote,
-                    promptFields);
+                    promptFields
+                );
             }
         }
 
-        foreach (var rule in rules.Where(r => IsCategory(r.Category, r.RuleTypeKey, "ValidateDetails")))
+        foreach (
+            var rule in rules.Where(r => IsCategory(r.Category, r.RuleTypeKey, "ValidateDetails"))
+        )
         {
-            var valError = EvaluateValidateRule(rule, context, fromStage, matched, toStage, isBackward, requiresReason, requiresAuditNote, promptFields);
+            var valError = EvaluateValidateRule(
+                rule,
+                context,
+                fromStage,
+                matched,
+                toStage,
+                isBackward,
+                requiresReason,
+                requiresAuditNote,
+                promptFields
+            );
             if (valError is not null)
             {
                 return valError;
@@ -167,19 +231,34 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
                         isBackward,
                         requiresReason,
                         requiresAuditNote,
-                        promptFields);
+                        promptFields
+                    );
                 }
             }
         }
 
-        foreach (var rule in rules.Where(r => IsCategory(r.Category, r.RuleTypeKey, "PerformAction")))
+        foreach (
+            var rule in rules.Where(r => IsCategory(r.Category, r.RuleTypeKey, "PerformAction"))
+        )
         {
             postActions.Add(rule.RuleTypeKey);
-            if (string.Equals(rule.RuleTypeKey, "action.convert_lead_to_deal", StringComparison.OrdinalIgnoreCase))
+            if (
+                string.Equals(
+                    rule.RuleTypeKey,
+                    "action.convert_lead_to_deal",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 triggersConversion = true;
             }
-            else if (string.Equals(rule.RuleTypeKey, "action.emit_event_webhook", StringComparison.OrdinalIgnoreCase))
+            else if (
+                string.Equals(
+                    rule.RuleTypeKey,
+                    "action.emit_event_webhook",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 var ev = GetParam(rule, "eventKey");
                 if (!string.IsNullOrWhiteSpace(ev))
@@ -201,7 +280,8 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
             RequiresAuditNote: requiresAuditNote,
             RequiredPromptFields: promptFields.ToList(),
             PostActionsToExecute: postActions,
-            DomainEventToEmit: domainEvent);
+            DomainEventToEmit: domainEvent
+        );
     }
 
     /// <inheritdoc />
@@ -209,41 +289,73 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
         WorkflowDefinitionSpec workflow,
         string stageKeyToRemove,
         string replacementStageKey,
-        int activeRecordCount = 0)
+        int activeRecordCount = 0
+    )
     {
         if (workflow.Stages.Count <= 2)
         {
             return new StageReplacementPlanResult(
-                false, "CRM_PIPELINE_MIN_TWO_STAGES", "A workflow must retain at least 2 active stages.",
-                stageKeyToRemove, replacementStageKey, 0, workflow.Stages);
+                false,
+                "CRM_PIPELINE_MIN_TWO_STAGES",
+                "A workflow must retain at least 2 active stages.",
+                stageKeyToRemove,
+                replacementStageKey,
+                0,
+                workflow.Stages
+            );
         }
 
-        if (string.Equals(stageKeyToRemove, replacementStageKey, StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(stageKeyToRemove, replacementStageKey, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return new StageReplacementPlanResult(
-                false, "CRM_STAGE_REPLACE_SAME_KEY", "Replacement stage must be different from the stage being removed.",
-                stageKeyToRemove, replacementStageKey, 0, workflow.Stages);
+                false,
+                "CRM_STAGE_REPLACE_SAME_KEY",
+                "Replacement stage must be different from the stage being removed.",
+                stageKeyToRemove,
+                replacementStageKey,
+                0,
+                workflow.Stages
+            );
         }
 
         var target = workflow.Stages.FirstOrDefault(s =>
-            string.Equals(s.StageKey, stageKeyToRemove, StringComparison.OrdinalIgnoreCase));
+            string.Equals(s.StageKey, stageKeyToRemove, StringComparison.OrdinalIgnoreCase)
+        );
         var replacement = workflow.Stages.FirstOrDefault(s =>
-            string.Equals(s.StageKey, replacementStageKey, StringComparison.OrdinalIgnoreCase));
+            string.Equals(s.StageKey, replacementStageKey, StringComparison.OrdinalIgnoreCase)
+        );
 
         if (target is null || replacement is null)
         {
             return new StageReplacementPlanResult(
-                false, "CRM_STAGE_NOT_FOUND", "Both the stage to remove and the replacement stage must exist in the workflow.",
-                stageKeyToRemove, replacementStageKey, 0, workflow.Stages);
+                false,
+                "CRM_STAGE_NOT_FOUND",
+                "Both the stage to remove and the replacement stage must exist in the workflow.",
+                stageKeyToRemove,
+                replacementStageKey,
+                0,
+                workflow.Stages
+            );
         }
 
-        var remaining = workflow.Stages
-            .Where(s => !string.Equals(s.StageKey, stageKeyToRemove, StringComparison.OrdinalIgnoreCase))
+        var remaining = workflow
+            .Stages.Where(s =>
+                !string.Equals(s.StageKey, stageKeyToRemove, StringComparison.OrdinalIgnoreCase)
+            )
             .OrderBy(s => s.SortOrder)
             .Select((s, idx) => s with { SortOrder = idx + 1 })
             .ToList();
 
         return new StageReplacementPlanResult(
-            true, null, null, stageKeyToRemove, replacementStageKey, activeRecordCount, remaining);
+            true,
+            null,
+            null,
+            stageKeyToRemove,
+            replacementStageKey,
+            activeRecordCount,
+            remaining
+        );
     }
 }

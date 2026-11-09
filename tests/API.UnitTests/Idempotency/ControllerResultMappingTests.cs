@@ -19,18 +19,20 @@ public sealed class ControllerResultMappingTests
     {
         public TestController(HttpContext httpContext)
         {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = httpContext
-            };
+            ControllerContext = new ControllerContext { HttpContext = httpContext };
         }
     }
 
     private sealed record TestDto(string Id, string Name);
 
-    private sealed record ReplayDto(string Id, string Name, bool IsReplay) : IIdempotentReplayResult;
+    private sealed record ReplayDto(string Id, string Name, bool IsReplay)
+        : IIdempotentReplayResult;
 
-    private static (TestController Controller, HttpContext HttpContext, IdempotencyContext IdempContext) CreateController()
+    private static (
+        TestController Controller,
+        HttpContext HttpContext,
+        IdempotencyContext IdempContext
+    ) CreateController()
     {
         var services = new ServiceCollection();
         var idempContext = new IdempotencyContext();
@@ -38,7 +40,7 @@ public sealed class ControllerResultMappingTests
 
         var httpContext = new DefaultHttpContext
         {
-            RequestServices = services.BuildServiceProvider()
+            RequestServices = services.BuildServiceProvider(),
         };
 
         var controller = new TestController(httpContext);
@@ -54,13 +56,17 @@ public sealed class ControllerResultMappingTests
         var actionResult = controller.ToIdempotentCreatedAtActionResult(
             result,
             "GetById",
-            dto => new { id = dto.Id });
+            dto => new { id = dto.Id }
+        );
 
         var created = actionResult.Should().BeOfType<CreatedAtActionResult>().Subject;
         created.ActionName.Should().Be("GetById");
         created.RouteValues.Should().NotBeNull();
         created.Value.Should().BeEquivalentTo(new TestDto("rec_123", "Lead A"));
-        httpContext.Response.Headers.ContainsKey(IdempotencyConstants.ReplayHeaderName).Should().BeFalse();
+        httpContext
+            .Response.Headers.ContainsKey(IdempotencyConstants.ReplayHeaderName)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -72,12 +78,17 @@ public sealed class ControllerResultMappingTests
         var actionResult = controller.ToIdempotentCreatedAtActionResult(
             result,
             "GetById",
-            dto => new { id = dto.Id });
+            dto => new { id = dto.Id }
+        );
 
         var ok = actionResult.Should().BeOfType<OkObjectResult>().Subject;
         ok.StatusCode.Should().Be(StatusCodes.Status200OK);
         ok.Value.Should().BeEquivalentTo(new TestDto("rec_123", "Lead A"));
-        httpContext.Response.Headers[IdempotencyConstants.ReplayHeaderName].ToString().Should().Be("true");
+        httpContext
+            .Response.Headers[IdempotencyConstants.ReplayHeaderName]
+            .ToString()
+            .Should()
+            .Be("true");
         idempContext.IsReplay.Should().BeTrue();
     }
 
@@ -91,11 +102,16 @@ public sealed class ControllerResultMappingTests
         var actionResult = controller.ToIdempotentCreatedAtActionResult(
             result,
             "GetById",
-            dto => new { id = dto.Id });
+            dto => new { id = dto.Id }
+        );
 
         var ok = actionResult.Should().BeOfType<OkObjectResult>().Subject;
         ok.StatusCode.Should().Be(StatusCodes.Status200OK);
-        httpContext.Response.Headers[IdempotencyConstants.ReplayHeaderName].ToString().Should().Be("true");
+        httpContext
+            .Response.Headers[IdempotencyConstants.ReplayHeaderName]
+            .ToString()
+            .Should()
+            .Be("true");
         idempContext.IsReplay.Should().BeTrue();
     }
 
@@ -109,7 +125,10 @@ public sealed class ControllerResultMappingTests
 
         var ok = actionResult.Should().BeOfType<OkObjectResult>().Subject;
         ok.StatusCode.Should().Be(StatusCodes.Status200OK);
-        httpContext.Response.Headers.ContainsKey(IdempotencyConstants.ReplayHeaderName).Should().BeFalse();
+        httpContext
+            .Response.Headers.ContainsKey(IdempotencyConstants.ReplayHeaderName)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -122,7 +141,11 @@ public sealed class ControllerResultMappingTests
 
         var ok = actionResult.Should().BeOfType<OkObjectResult>().Subject;
         ok.StatusCode.Should().Be(StatusCodes.Status200OK);
-        httpContext.Response.Headers[IdempotencyConstants.ReplayHeaderName].ToString().Should().Be("true");
+        httpContext
+            .Response.Headers[IdempotencyConstants.ReplayHeaderName]
+            .ToString()
+            .Should()
+            .Be("true");
         idempContext.IsReplay.Should().BeTrue();
     }
 
@@ -132,11 +155,18 @@ public sealed class ControllerResultMappingTests
         var (controller, httpContext, idempContext) = CreateController();
         var result = Result.Replay(new TestDto("rec_123", "Lead A"));
 
-        var actionResult = controller.ToIdempotentOkResult(result, dto => new { Transformed = dto.Name.ToUpperInvariant() });
+        var actionResult = controller.ToIdempotentOkResult(
+            result,
+            dto => new { Transformed = dto.Name.ToUpperInvariant() }
+        );
 
         var ok = actionResult.Should().BeOfType<OkObjectResult>().Subject;
         ok.Value.Should().BeEquivalentTo(new { Transformed = "LEAD A" });
-        httpContext.Response.Headers[IdempotencyConstants.ReplayHeaderName].ToString().Should().Be("true");
+        httpContext
+            .Response.Headers[IdempotencyConstants.ReplayHeaderName]
+            .ToString()
+            .Should()
+            .Be("true");
         idempContext.IsReplay.Should().BeTrue();
     }
 
@@ -153,13 +183,18 @@ public sealed class ControllerResultMappingTests
             actionContext,
             new List<IFilterMetadata>(),
             statusCodeResult,
-            controller: new object());
+            controller: new object()
+        );
 
         var filter = new IdempotencyResultFilter(idempotencyContext);
         filter.OnResultExecuting(resultExecutingContext);
 
         resultExecutingContext.Result.Should().BeOfType<OkResult>();
-        httpContext.Response.Headers[IdempotencyConstants.ReplayHeaderName].ToString().Should().Be("true");
+        httpContext
+            .Response.Headers[IdempotencyConstants.ReplayHeaderName]
+            .ToString()
+            .Should()
+            .Be("true");
     }
 
     [Fact]
@@ -170,19 +205,27 @@ public sealed class ControllerResultMappingTests
         var httpContext = new DefaultHttpContext();
         var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
         var replayResult = Result.Replay(new TestDto("rec_1", "Test"));
-        var objectResult = new ObjectResult(replayResult) { StatusCode = StatusCodes.Status201Created };
+        var objectResult = new ObjectResult(replayResult)
+        {
+            StatusCode = StatusCodes.Status201Created,
+        };
 
         var resultExecutingContext = new ResultExecutingContext(
             actionContext,
             new List<IFilterMetadata>(),
             objectResult,
-            controller: new object());
+            controller: new object()
+        );
 
         var filter = new IdempotencyResultFilter(idempotencyContext);
         filter.OnResultExecuting(resultExecutingContext);
 
         var normalized = resultExecutingContext.Result.Should().BeOfType<OkObjectResult>().Subject;
         normalized.StatusCode.Should().Be(StatusCodes.Status200OK);
-        httpContext.Response.Headers[IdempotencyConstants.ReplayHeaderName].ToString().Should().Be("true");
+        httpContext
+            .Response.Headers[IdempotencyConstants.ReplayHeaderName]
+            .ToString()
+            .Should()
+            .Be("true");
     }
 }

@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/context.
 /// </summary>
 public sealed record GetAccountContextQuery() : IQuery<Result<AccountContextDto>>;
-
-
-

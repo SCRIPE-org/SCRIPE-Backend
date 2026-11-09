@@ -54,7 +54,10 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         return await DbSet
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.TenantId == tenantId && r.IsTenantSuperAdmin && !r.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                r => r.TenantId == tenantId && r.IsTenantSuperAdmin && !r.IsDeleted,
+                ct
+            );
     }
 
     public async Task<Role?> GetByIdIgnoringFiltersAsync(Guid id, CancellationToken ct = default)
@@ -100,9 +103,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         if (distinctIds.Length == 0)
             return Array.Empty<Role>();
 
-        return await AsNoTracking()
-            .Where(r => distinctIds.Contains(r.Id))
-            .ToListAsync(ct);
+        return await AsNoTracking().Where(r => distinctIds.Contains(r.Id)).ToListAsync(ct);
     }
 
     public async Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedAsync(
@@ -118,9 +119,9 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
         var query = AsNoTrackingIgnoreFilters()
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(r => r.RolePermissions)
-            .ThenInclude(rp => rp.Permission)
+                .ThenInclude(rp => rp.Permission)
             .Include(r => r.UserGroupRoles)
-            .ThenInclude(ugr => ugr.UserGroup) // Needed for GroupNames in RoleListItemResponse
+                .ThenInclude(ugr => ugr.UserGroup) // Needed for GroupNames in RoleListItemResponse
             .AsQueryable();
 
         // Strict tenant filtering: exact match (used by myTenantRoles endpoint)

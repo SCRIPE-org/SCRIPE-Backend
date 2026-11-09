@@ -22,8 +22,8 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
         CancellationToken ct = default
     )
     {
-        return await _context.AdminWorkspacePins
-            .AsNoTracking()
+        return await _context
+            .AdminWorkspacePins.AsNoTracking()
             .Where(p => p.AdminId == adminId && p.TenantId == tenantId)
             .OrderBy(p => p.SortOrder)
             .ThenBy(p => p.PinnedAt)
@@ -37,17 +37,22 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
         CancellationToken ct = default
     )
     {
-        return await _context.AdminWorkspacePins
-            .FirstOrDefaultAsync(
-                p => p.AdminId == adminId && p.TenantId == tenantId && p.WorkspaceId == workspaceId,
-                ct
-            );
+        return await _context.AdminWorkspacePins.FirstOrDefaultAsync(
+            p => p.AdminId == adminId && p.TenantId == tenantId && p.WorkspaceId == workspaceId,
+            ct
+        );
     }
 
-    public async Task<bool> HasAnyPinsAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default)
+    public async Task<bool> HasAnyPinsAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        return await _context.AdminWorkspacePins
-            .AnyAsync(p => p.AdminId == adminId && p.TenantId == tenantId, ct);
+        return await _context.AdminWorkspacePins.AnyAsync(
+            p => p.AdminId == adminId && p.TenantId == tenantId,
+            ct
+        );
     }
 
     public async Task AddAsync(AdminWorkspacePin pin, CancellationToken ct = default)
@@ -60,10 +65,14 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
         _context.AdminWorkspacePins.Remove(pin);
     }
 
-    public async Task<int> GetNextSortOrderAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default)
+    public async Task<int> GetNextSortOrderAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        var maxOrder = await _context.AdminWorkspacePins
-            .AsNoTracking()
+        var maxOrder = await _context
+            .AdminWorkspacePins.AsNoTracking()
             .Where(p => p.AdminId == adminId && p.TenantId == tenantId)
             .Select(p => (int?)p.SortOrder)
             .MaxAsync(ct);

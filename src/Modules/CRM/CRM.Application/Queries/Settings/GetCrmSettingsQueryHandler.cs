@@ -12,9 +12,12 @@ namespace CRM.Application.Queries.Settings;
 /// Handler for GetCrmSettingsQuery. Resolves tenant CRM settings, per-user preference overrides,
 /// and live multi-currency exchange rates from ICurrencyExchangeService.
 /// </summary>
-public sealed class GetCrmSettingsQueryHandler : IRequestHandler<GetCrmSettingsQuery, Result<CrmSettingsResponseDto>>
+public sealed class GetCrmSettingsQueryHandler
+    : IRequestHandler<GetCrmSettingsQuery, Result<CrmSettingsResponseDto>>
 {
-    private static readonly Dictionary<string, decimal> DefaultUsdRates = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, decimal> DefaultUsdRates = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         ["USD"] = 1.0m,
         ["SAR"] = 3.75m,
@@ -25,7 +28,7 @@ public sealed class GetCrmSettingsQueryHandler : IRequestHandler<GetCrmSettingsQ
         ["KWD"] = 0.308m,
         ["QAR"] = 3.64m,
         ["BHD"] = 0.376m,
-        ["OMR"] = 0.385m
+        ["OMR"] = 0.385m,
     };
 
     private readonly ICrmSettingsRepository _settingsRepository;
@@ -38,7 +41,8 @@ public sealed class GetCrmSettingsQueryHandler : IRequestHandler<GetCrmSettingsQ
     public GetCrmSettingsQueryHandler(
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
-        ICurrencyExchangeService? currencyExchangeService = null)
+        ICurrencyExchangeService? currencyExchangeService = null
+    )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
@@ -48,18 +52,31 @@ public sealed class GetCrmSettingsQueryHandler : IRequestHandler<GetCrmSettingsQ
     /// <summary>
     /// Handles GetCrmSettingsQuery and builds the unified CrmSettingsResponseDto.
     /// </summary>
-    public async Task<Result<CrmSettingsResponseDto>> Handle(GetCrmSettingsQuery request, CancellationToken ct)
+    public async Task<Result<CrmSettingsResponseDto>> Handle(
+        GetCrmSettingsQuery request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var userId = _currentUser.Id ?? Guid.Empty;
 
-        var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId.Value, ct);
-        var userPrefs = await _settingsRepository.GetOrCreateUserPreferencesAsync(tenantId.Value, userId, ct);
+        var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(
+            tenantId.Value,
+            ct
+        );
+        var userPrefs = await _settingsRepository.GetOrCreateUserPreferencesAsync(
+            tenantId.Value,
+            userId,
+            ct
+        );
 
         return await BuildResponseAsync(tenantSettings, userPrefs, _currencyExchangeService);
     }
@@ -71,9 +88,13 @@ public sealed class GetCrmSettingsQueryHandler : IRequestHandler<GetCrmSettingsQ
     public static async Task<CrmSettingsResponseDto> BuildResponseAsync(
         CrmTenantSettings tenantSettings,
         CrmUserPreferenceSettings userPrefs,
-        ICurrencyExchangeService? currencyExchangeService)
+        ICurrencyExchangeService? currencyExchangeService
+    )
     {
-        var rates = new Dictionary<string, decimal>(DefaultUsdRates, StringComparer.OrdinalIgnoreCase);
+        var rates = new Dictionary<string, decimal>(
+            DefaultUsdRates,
+            StringComparer.OrdinalIgnoreCase
+        );
         DateTime? lastUpdated = DateTime.UtcNow;
 
         if (currencyExchangeService is not null)
@@ -89,7 +110,8 @@ public sealed class GetCrmSettingsQueryHandler : IRequestHandler<GetCrmSettingsQ
                     }
                 }
 
-                lastUpdated = await currencyExchangeService.GetLastUpdateTimeAsync() ?? DateTime.UtcNow;
+                lastUpdated =
+                    await currencyExchangeService.GetLastUpdateTimeAsync() ?? DateTime.UtcNow;
             }
             catch
             {
@@ -97,13 +119,16 @@ public sealed class GetCrmSettingsQueryHandler : IRequestHandler<GetCrmSettingsQ
             }
         }
 
-        var effectiveCurrency = tenantSettings.AllowUserCurrencyOverride &&
-                                !string.IsNullOrWhiteSpace(userPrefs.OverrideCurrencyCode)
-            ? userPrefs.OverrideCurrencyCode.Trim().ToUpperInvariant()
-            : tenantSettings.BaseCurrencyCode.Trim().ToUpperInvariant();
+        var effectiveCurrency =
+            tenantSettings.AllowUserCurrencyOverride
+            && !string.IsNullOrWhiteSpace(userPrefs.OverrideCurrencyCode)
+                ? userPrefs.OverrideCurrencyCode.Trim().ToUpperInvariant()
+                : tenantSettings.BaseCurrencyCode.Trim().ToUpperInvariant();
 
-        var effectiveAutoConvert = userPrefs.AutoConvertAmountsOverride ?? tenantSettings.AutoConvertAmountsToBase;
-        var effectiveDualBadges = userPrefs.ShowDualCurrencyBadgesOverride ?? tenantSettings.ShowDualCurrencyBadges;
+        var effectiveAutoConvert =
+            userPrefs.AutoConvertAmountsOverride ?? tenantSettings.AutoConvertAmountsToBase;
+        var effectiveDualBadges =
+            userPrefs.ShowDualCurrencyBadgesOverride ?? tenantSettings.ShowDualCurrencyBadges;
 
         var tenantDto = new CrmTenantSettingsDto(
             TenantId: tenantSettings.TenantId ?? Guid.Empty,
@@ -127,7 +152,9 @@ public sealed class GetCrmSettingsQueryHandler : IRequestHandler<GetCrmSettingsQ
             DefaultCommunicationChannel: tenantSettings.DefaultCommunicationChannel,
             AutoSyncPartyKernelOnConvert: tenantSettings.AutoSyncPartyKernelOnConvert,
             CustomFieldsConfigJson: tenantSettings.CustomFieldsConfigJson,
-            RowVersion: Convert.ToBase64String(tenantSettings.RowVersion ?? Guid.NewGuid().ToByteArray()),
+            RowVersion: Convert.ToBase64String(
+                tenantSettings.RowVersion ?? Guid.NewGuid().ToByteArray()
+            ),
             DefaultDealViewMode: tenantSettings.DefaultDealViewMode,
             DefaultPipelineCode: tenantSettings.DefaultPipelineCode,
             CardDensity: tenantSettings.CardDensity

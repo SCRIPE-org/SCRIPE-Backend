@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/notifications (Page 8: Live Notification Preferences, Quiet Hours & Feed).
 /// </summary>
 public sealed record GetAccountNotificationsQuery() : IQuery<Result<AccountNotificationsDto>>;
-
-
-

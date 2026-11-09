@@ -30,5 +30,6 @@ public sealed record AvailabilityProjection
     }
 
     /// <summary>A resource with no open availability at all (e.g. fully blacked out).</summary>
-    public static AvailabilityProjection Closed(Guid resourceId) => new(resourceId, Array.Empty<TimeInterval>());
+    public static AvailabilityProjection Closed(Guid resourceId) =>
+        new(resourceId, Array.Empty<TimeInterval>());
 }

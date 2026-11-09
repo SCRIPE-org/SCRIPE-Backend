@@ -4,9 +4,9 @@ namespace Hrms.Application.DTOs;
 /// Qualification list response DTO (used in paginated lists)
 /// </summary>
 public sealed record QualificationListResponse(
-string Id,
-string StaffMemberId,
-string Title,
-string? Institution,
-DateTime? AwardedOn
+    string Id,
+    string StaffMemberId,
+    string Title,
+    string? Institution,
+    DateTime? AwardedOn
 );

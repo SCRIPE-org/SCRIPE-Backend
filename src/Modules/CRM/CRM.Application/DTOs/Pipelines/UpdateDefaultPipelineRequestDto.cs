@@ -11,4 +11,3 @@ public record UpdateDefaultPipelineRequestDto(
     bool AllowDynamicStages = true,
     string? TransitionsJson = null
 );
-

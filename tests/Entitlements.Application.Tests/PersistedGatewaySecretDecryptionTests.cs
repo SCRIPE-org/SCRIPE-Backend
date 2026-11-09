@@ -1,14 +1,14 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Domain.Enums;
 using Core.Infrastructure.Services;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
+using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Payment;
-using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -30,10 +30,14 @@ namespace Entitlements.Application.Tests;
 public sealed class PersistedGatewaySecretDecryptionTests
 {
     private readonly IIdEncryptionService _currentKeyEncryption = new IdEncryptionService(
-        Options.Create(new IdEncryptionOptions()));
+        Options.Create(new IdEncryptionOptions())
+    );
 
     private readonly IIdEncryptionService _rotatedKeyEncryption = new IdEncryptionService(
-        Options.Create(new IdEncryptionOptions { Key = "a-completely-different-recovery-test-key-0002" }));
+        Options.Create(
+            new IdEncryptionOptions { Key = "a-completely-different-recovery-test-key-0002" }
+        )
+    );
 
     private string StaleSecret() => _rotatedKeyEncryption.Encrypt(Guid.NewGuid());
 
@@ -55,11 +59,13 @@ public sealed class PersistedGatewaySecretDecryptionTests
         };
 
         var tenantGatewayRepo = Substitute.For<ITenantPaymentGatewayRepository>();
-        tenantGatewayRepo.GetByTenantAsync(tenantId, Arg.Any<CancellationToken>())
+        tenantGatewayRepo
+            .GetByTenantAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<TenantPaymentGateway> { tenantGateway });
 
         var gateway = Substitute.For<IPaymentGateway>();
-        gateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        gateway
+            .VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new WebhookVerificationResult { IsValid = false });
 
         var services = new ServiceCollection()
@@ -72,13 +78,16 @@ public sealed class PersistedGatewaySecretDecryptionTests
             Substitute.For<IWebhookOrchestrator>(),
             Substitute.For<ITenantPaymentGatewayContext>(),
             _currentKeyEncryption,
-            Substitute.For<ILogger<ProcessPayPalWebhookCommandHandler>>());
+            Substitute.For<ILogger<ProcessPayPalWebhookCommandHandler>>()
+        );
 
         var command = new ProcessPayPalWebhookCommand(payload, "sig");
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
-        await act.Should().NotThrowAsync(
-            "a stale/corrupted tenant gateway secret must not crash webhook processing");
+        await act.Should()
+            .NotThrowAsync(
+                "a stale/corrupted tenant gateway secret must not crash webhook processing"
+            );
 
         var result = await handler.Handle(command, CancellationToken.None);
         result.IsSuccess.Should().BeFalse("the invalid signature must still be rejected cleanly");
@@ -88,7 +97,8 @@ public sealed class PersistedGatewaySecretDecryptionTests
     public async Task ProcessPaymobWebhook_CorruptedTenantSecret_DoesNotThrow_FallsBackToPlatformDefaults()
     {
         var tenantId = Guid.NewGuid();
-        var payload = $"{{\"obj\":{{\"order\":{{\"merchant_order_id\":\"scripe_T_{tenantId}\"}}}}}}";
+        var payload =
+            $"{{\"obj\":{{\"order\":{{\"merchant_order_id\":\"scripe_T_{tenantId}\"}}}}}}";
 
         var tenantGateway = new TenantPaymentGateway
         {
@@ -102,11 +112,13 @@ public sealed class PersistedGatewaySecretDecryptionTests
         };
 
         var tenantGatewayRepo = Substitute.For<ITenantPaymentGatewayRepository>();
-        tenantGatewayRepo.GetByTenantAsync(tenantId, Arg.Any<CancellationToken>())
+        tenantGatewayRepo
+            .GetByTenantAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<TenantPaymentGateway> { tenantGateway });
 
         var gateway = Substitute.For<IPaymentGateway>();
-        gateway.VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        gateway
+            .VerifyWebhookAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new WebhookVerificationResult { IsValid = false });
 
         var services = new ServiceCollection()
@@ -125,13 +137,16 @@ public sealed class PersistedGatewaySecretDecryptionTests
             Substitute.For<IEntitlementsUnitOfWork>(),
             Substitute.For<ITenantPaymentGatewayContext>(),
             _currentKeyEncryption,
-            Substitute.For<ILogger<ProcessPaymobWebhookCommandHandler>>());
+            Substitute.For<ILogger<ProcessPaymobWebhookCommandHandler>>()
+        );
 
         var command = new ProcessPaymobWebhookCommand(payload, "sig");
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
-        await act.Should().NotThrowAsync(
-            "a stale/corrupted tenant gateway secret must not crash webhook processing");
+        await act.Should()
+            .NotThrowAsync(
+                "a stale/corrupted tenant gateway secret must not crash webhook processing"
+            );
 
         var result = await handler.Handle(command, CancellationToken.None);
         result.IsSuccess.Should().BeFalse("the invalid signature must still be rejected cleanly");
@@ -154,11 +169,13 @@ public sealed class PersistedGatewaySecretDecryptionTests
         };
 
         var tenantGatewayRepo = Substitute.For<ITenantPaymentGatewayRepository>();
-        tenantGatewayRepo.GetByTenantAsync(tenantId, Arg.Any<CancellationToken>())
+        tenantGatewayRepo
+            .GetByTenantAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<TenantPaymentGateway> { tenantGateway });
 
         var subscriptionRepo = Substitute.For<ISubscriptionRepository>();
-        subscriptionRepo.GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+        subscriptionRepo
+            .GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<Entitlements.Domain.Entities.TenantSubscription>());
 
         var paymobGateway = Substitute.For<IPaymentGateway>();
@@ -170,19 +187,27 @@ public sealed class PersistedGatewaySecretDecryptionTests
 
         var resolver = new PaymentGatewayResolver(
             services,
-            Options.Create(new PaymentGatewaySettings { DefaultGateway = "Paymob", PaymobEnabled = true }),
+            Options.Create(
+                new PaymentGatewaySettings { DefaultGateway = "Paymob", PaymobEnabled = true }
+            ),
             Options.Create(new StripeSettings()),
             Options.Create(new PayPalSettings()),
             Options.Create(new PaymobSettings { Enabled = true }),
             Substitute.For<ITenantPaymentGatewayContext>(),
             _currentKeyEncryption,
-            Substitute.For<ILogger<PaymentGatewayResolver>>());
+            Substitute.For<ILogger<PaymentGatewayResolver>>()
+        );
 
-        var act = async () => await resolver.ResolveForTenantAsync(tenantId, CancellationToken.None);
-        await act.Should().NotThrowAsync(
-            "a stale/corrupted tenant gateway secret must not crash gateway resolution for any payment operation");
+        var act = async () =>
+            await resolver.ResolveForTenantAsync(tenantId, CancellationToken.None);
+        await act.Should()
+            .NotThrowAsync(
+                "a stale/corrupted tenant gateway secret must not crash gateway resolution for any payment operation"
+            );
 
         var resolved = await resolver.ResolveForTenantAsync(tenantId, CancellationToken.None);
-        resolved.Should().BeSameAs(paymobGateway, "it must fall back to the platform default gateway");
+        resolved
+            .Should()
+            .BeSameAs(paymobGateway, "it must fall back to the platform default gateway");
     }
 }

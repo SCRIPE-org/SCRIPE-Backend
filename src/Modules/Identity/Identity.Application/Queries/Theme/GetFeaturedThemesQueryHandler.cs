@@ -1,14 +1,13 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Theme;
-
 
 /// <summary>
 /// Get featured themes for the hero carousel.
@@ -23,7 +22,8 @@ public sealed class GetFeaturedThemesQueryHandler
     public GetFeaturedThemesQueryHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _themeRepo = themeRepo;
         _currentUser = currentUser;
@@ -32,7 +32,8 @@ public sealed class GetFeaturedThemesQueryHandler
 
     public async Task<Result<IReadOnlyList<ThemeCardDto>>> Handle(
         GetFeaturedThemesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var themes = await _themeRepo.GetFeaturedAsync(request.Limit, ct);
 
@@ -47,14 +48,30 @@ public sealed class GetFeaturedThemesQueryHandler
 
         if (_currentUser.TenantId.HasValue)
         {
-            tierLevel = await _featureChecker.GetTenantTierLevelAsync(_currentUser.TenantId.Value, ct);
-            purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(_currentUser.TenantId.Value, ct);
+            tierLevel = await _featureChecker.GetTenantTierLevelAsync(
+                _currentUser.TenantId.Value,
+                ct
+            );
+            purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(
+                _currentUser.TenantId.Value,
+                ct
+            );
         }
 
         var favSet = new HashSet<Guid>(favoriteIds);
-        var cards = themes.Select(t =>
-            GetThemeMarketplaceQueryHandler.MapToCard(t, favSet, currentSlug, tierLevel, purchasedIds, isSystemAdmin))
-            .ToList() as IReadOnlyList<ThemeCardDto>;
+        var cards =
+            themes
+                .Select(t =>
+                    GetThemeMarketplaceQueryHandler.MapToCard(
+                        t,
+                        favSet,
+                        currentSlug,
+                        tierLevel,
+                        purchasedIds,
+                        isSystemAdmin
+                    )
+                )
+                .ToList() as IReadOnlyList<ThemeCardDto>;
 
         return Result.Success(cards);
     }

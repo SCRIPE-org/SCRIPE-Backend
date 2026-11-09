@@ -27,33 +27,40 @@ public class CrmSettingsHandlersTests
         currentUser.Id.Returns(TestUserId);
 
         repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
-            .Returns(new CrmTenantSettings
-            {
-                Id = Guid.NewGuid(),
-                TenantId = TestTenantId,
-                BaseCurrencyCode = "EGP",
-                DefaultDealCurrencyCode = "USD",
-                AutoConvertAmountsToBase = true,
-                ShowDualCurrencyBadges = true
-            });
+            .Returns(
+                new CrmTenantSettings
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TestTenantId,
+                    BaseCurrencyCode = "EGP",
+                    DefaultDealCurrencyCode = "USD",
+                    AutoConvertAmountsToBase = true,
+                    ShowDualCurrencyBadges = true,
+                }
+            );
 
         repo.GetOrCreateUserPreferencesAsync(TestTenantId, TestUserId, Arg.Any<CancellationToken>())
-            .Returns(new CrmUserPreferenceSettings
-            {
-                Id = Guid.NewGuid(),
-                TenantId = TestTenantId,
-                UserId = TestUserId,
-                OverrideCurrencyCode = null,
-                DefaultDealViewMode = "Kanban"
-            });
+            .Returns(
+                new CrmUserPreferenceSettings
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TestTenantId,
+                    UserId = TestUserId,
+                    OverrideCurrencyCode = null,
+                    DefaultDealViewMode = "Kanban",
+                }
+            );
 
-        exchange.GetAllRatesAsync(Currency.USD)
-            .Returns(new Dictionary<Currency, decimal>
-            {
-                [Currency.USD] = 1.0m,
-                [Currency.EGP] = 49.50m,
-                [Currency.SAR] = 3.75m
-            });
+        exchange
+            .GetAllRatesAsync(Currency.USD)
+            .Returns(
+                new Dictionary<Currency, decimal>
+                {
+                    [Currency.USD] = 1.0m,
+                    [Currency.EGP] = 49.50m,
+                    [Currency.SAR] = 3.75m,
+                }
+            );
 
         var handler = new GetCrmSettingsQueryHandler(repo, currentUser, exchange);
 
@@ -83,19 +90,21 @@ public class CrmSettingsHandlersTests
             Id = Guid.NewGuid(),
             TenantId = TestTenantId,
             BaseCurrencyCode = "SAR",
-            DefaultDealCurrencyCode = "SAR"
+            DefaultDealCurrencyCode = "SAR",
         };
 
         repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
             .Returns(tenantRecord);
 
         repo.GetOrCreateUserPreferencesAsync(TestTenantId, TestUserId, Arg.Any<CancellationToken>())
-            .Returns(new CrmUserPreferenceSettings
-            {
-                Id = Guid.NewGuid(),
-                TenantId = TestTenantId,
-                UserId = TestUserId
-            });
+            .Returns(
+                new CrmUserPreferenceSettings
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TestTenantId,
+                    UserId = TestUserId,
+                }
+            );
 
         var handler = new UpdateCrmTenantSettingsCommandHandler(repo, currentUser);
 
@@ -121,9 +130,15 @@ public class CrmSettingsHandlersTests
         result.Value.TenantSettings.DefaultDealCurrencyCode.Should().Be("USD");
         result.Value.TenantSettings.DefaultLeadSource.Should().Be("Referral");
         result.Value.TenantSettings.SlaLeadResponseHours.Should().Be(240);
-        await repo.Received(1).UpdateTenantSettingsAsync(
-            Arg.Is<CrmTenantSettings>(s => s.BaseCurrencyCode == "EGP" && s.DefaultDealCurrencyCode == "USD" && s.SlaLeadResponseHours == 240),
-            Arg.Any<CancellationToken>());
+        await repo.Received(1)
+            .UpdateTenantSettingsAsync(
+                Arg.Is<CrmTenantSettings>(s =>
+                    s.BaseCurrencyCode == "EGP"
+                    && s.DefaultDealCurrencyCode == "USD"
+                    && s.SlaLeadResponseHours == 240
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -136,20 +151,22 @@ public class CrmSettingsHandlersTests
         currentUser.Id.Returns(TestUserId);
 
         repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
-            .Returns(new CrmTenantSettings
-            {
-                Id = Guid.NewGuid(),
-                TenantId = TestTenantId,
-                BaseCurrencyCode = "SAR",
-                DefaultDealCurrencyCode = "SAR"
-            });
+            .Returns(
+                new CrmTenantSettings
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TestTenantId,
+                    BaseCurrencyCode = "SAR",
+                    DefaultDealCurrencyCode = "SAR",
+                }
+            );
 
         var userPrefs = new CrmUserPreferenceSettings
         {
             Id = Guid.NewGuid(),
             TenantId = TestTenantId,
             UserId = TestUserId,
-            OverrideCurrencyCode = null
+            OverrideCurrencyCode = null,
         };
 
         repo.GetOrCreateUserPreferencesAsync(TestTenantId, TestUserId, Arg.Any<CancellationToken>())
@@ -165,7 +182,8 @@ public class CrmSettingsHandlersTests
                 AutoConvertAmountsOverride: true,
                 ShowDualCurrencyBadgesOverride: true
             ),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -185,14 +203,16 @@ public class CrmSettingsHandlersTests
         currentUser.Id.Returns(TestUserId);
 
         repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
-            .Returns(new CrmTenantSettings
-            {
-                Id = Guid.NewGuid(),
-                TenantId = TestTenantId,
-                BaseCurrencyCode = "EGP",
-                DefaultDealCurrencyCode = "EGP",
-                AllowUserCurrencyOverride = false
-            });
+            .Returns(
+                new CrmTenantSettings
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TestTenantId,
+                    BaseCurrencyCode = "EGP",
+                    DefaultDealCurrencyCode = "EGP",
+                    AllowUserCurrencyOverride = false,
+                }
+            );
 
         var handler = new UpdateCrmUserPreferencesCommandHandler(repo, currentUser);
 
@@ -202,12 +222,17 @@ public class CrmSettingsHandlersTests
                 OverrideCurrencyCode: "USD",
                 DefaultDealViewMode: "Kanban"
             ),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("CRM_CURRENCY_OVERRIDE_LOCKED");
-        await repo.DidNotReceive().UpdateUserPreferencesAsync(Arg.Any<CrmUserPreferenceSettings>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .UpdateUserPreferencesAsync(
+                Arg.Any<CrmUserPreferenceSettings>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -224,7 +249,7 @@ public class CrmSettingsHandlersTests
             Id = Guid.NewGuid(),
             TenantId = TestTenantId,
             BaseCurrencyCode = "SAR",
-            DefaultDealCurrencyCode = "SAR"
+            DefaultDealCurrencyCode = "SAR",
         };
 
         repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
@@ -252,7 +277,8 @@ public class CrmSettingsHandlersTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("CRM_CONCURRENCY_CONFLICT");
-        await repo.DidNotReceive().UpdateTenantSettingsAsync(Arg.Any<CrmTenantSettings>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .UpdateTenantSettingsAsync(Arg.Any<CrmTenantSettings>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -278,13 +304,25 @@ public class CrmSettingsHandlersTests
         {
             BaseCurrencyCode = "INVALID",
             SlaLeadResponseHours = 0,
-            StalledDealThresholdDays = 500
+            StalledDealThresholdDays = 500,
         };
         var invalidResult = validator.Validate(invalidCmd);
         invalidResult.IsValid.Should().BeFalse();
-        invalidResult.Errors.Should().Contain(e => e.PropertyName == nameof(UpdateCrmTenantSettingsCommand.BaseCurrencyCode));
-        invalidResult.Errors.Should().Contain(e => e.PropertyName == nameof(UpdateCrmTenantSettingsCommand.SlaLeadResponseHours));
-        invalidResult.Errors.Should().Contain(e => e.PropertyName == nameof(UpdateCrmTenantSettingsCommand.StalledDealThresholdDays));
+        invalidResult
+            .Errors.Should()
+            .Contain(e =>
+                e.PropertyName == nameof(UpdateCrmTenantSettingsCommand.BaseCurrencyCode)
+            );
+        invalidResult
+            .Errors.Should()
+            .Contain(e =>
+                e.PropertyName == nameof(UpdateCrmTenantSettingsCommand.SlaLeadResponseHours)
+            );
+        invalidResult
+            .Errors.Should()
+            .Contain(e =>
+                e.PropertyName == nameof(UpdateCrmTenantSettingsCommand.StalledDealThresholdDays)
+            );
     }
 
     [Fact]
@@ -304,6 +342,10 @@ public class CrmSettingsHandlersTests
         );
         var invalidResult = validator.Validate(invalidCmd);
         invalidResult.IsValid.Should().BeFalse();
-        invalidResult.Errors.Should().Contain(e => e.PropertyName == nameof(UpdateCrmUserPreferencesCommand.OverrideCurrencyCode));
+        invalidResult
+            .Errors.Should()
+            .Contain(e =>
+                e.PropertyName == nameof(UpdateCrmUserPreferencesCommand.OverrideCurrencyCode)
+            );
     }
 }

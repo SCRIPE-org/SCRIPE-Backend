@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Editions.RemoveEditionFeature;
 /// <summary>
 /// Validator for RemoveEditionFeatureCommand.
 /// </summary>
-public sealed class RemoveEditionFeatureCommandValidator : AbstractValidator<RemoveEditionFeatureCommand>
+public sealed class RemoveEditionFeatureCommandValidator
+    : AbstractValidator<RemoveEditionFeatureCommand>
 {
     public RemoveEditionFeatureCommandValidator()
     {

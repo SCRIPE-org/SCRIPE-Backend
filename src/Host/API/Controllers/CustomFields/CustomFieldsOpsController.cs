@@ -1,10 +1,10 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -93,9 +93,15 @@ public class CustomFieldsOpsController : ControllerBase
     [ProducesResponseType(typeof(ReconciliationReport), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ReconcileEntityFieldValues(
-        [FromQuery] string? entityTypeKey = null, [FromQuery] Guid? tenantId = null, CancellationToken ct = default)
+        [FromQuery] string? entityTypeKey = null,
+        [FromQuery] Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new ReconcileEntityFieldValuesQuery(entityTypeKey, tenantId), ct);
+        var result = await _mediator.Send(
+            new ReconcileEntityFieldValuesQuery(entityTypeKey, tenantId),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -112,7 +118,9 @@ public class CustomFieldsOpsController : ControllerBase
     [PermissionRequired("custom-fields.sweep-orphaned-twins")]
     [ProducesResponseType(typeof(OrphanSweepResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> SweepOrphanedFieldDefinitionTwins(CancellationToken ct = default)
+    public async Task<IActionResult> SweepOrphanedFieldDefinitionTwins(
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new SweepOrphanedFieldDefinitionTwinsCommand(), ct);
 
@@ -158,6 +166,7 @@ public class CustomFieldsOpsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+
     /// <summary>
     /// One-shot, re-runnable backfill of <c>FieldGroup.StableKey</c> (Wave 6 row 6.5).
     ///
@@ -183,5 +192,4 @@ public class CustomFieldsOpsController : ControllerBase
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
-
 }

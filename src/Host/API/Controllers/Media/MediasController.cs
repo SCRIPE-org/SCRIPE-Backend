@@ -1,16 +1,16 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Media.Application.Commands;
 using Media.Application.DTOs;
 using Media.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Core.Application.Abstractions;
 
 namespace API.Controllers;
 
@@ -42,10 +42,11 @@ public class MediasController : ControllerBase
     [PermissionRequired("medias.view")]
     [ProducesResponseType(typeof(PagedResult<MediasListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMedias(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? search = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -53,9 +54,7 @@ public class MediasController : ControllerBase
         var query = new GetMediasQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -70,9 +69,7 @@ public class MediasController : ControllerBase
         var query = new GetMediasByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -83,13 +80,11 @@ public class MediasController : ControllerBase
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateMedias(
-          [FromBody] CreateMediasRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateMediasRequest request,
+        CancellationToken ct = default
+    )
     {
-        var command = new CreateMediasCommand(
-        request.Name,
-        request.Description
-        );
+        var command = new CreateMediasCommand(request.Name, request.Description);
 
         var result = await _mediator.Send(command, ct);
 
@@ -109,15 +104,16 @@ public class MediasController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateMedias(
-          string id,
-          [FromBody] UpdateMediasRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateMediasRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateMediasCommand(
-        id,
-        request.Name,
-        request.Description,
-        request.IsActive ?? true
+            id,
+            request.Name,
+            request.Description,
+            request.IsActive ?? true
         );
 
         var result = await _mediator.Send(command, ct);
@@ -142,9 +138,7 @@ public class MediasController : ControllerBase
         var command = new DeleteMediasCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? NoContent()
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -170,7 +164,8 @@ public class MediasController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> StartUploadSession(
         [FromBody] StartUploadSessionRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
         var command = new StartUploadSessionCommand(
@@ -185,9 +180,7 @@ public class MediasController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -201,7 +194,8 @@ public class MediasController : ControllerBase
         [FromForm] string sessionId,
         [FromForm] int chunkIndex,
         IFormFile file,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!Guid.TryParse(sessionId, out var sessionGuid))
         {
@@ -220,9 +214,7 @@ public class MediasController : ControllerBase
         var command = new UploadChunkCommand(sessionGuid, chunkIndex, chunkData);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
 

@@ -8,18 +8,28 @@ namespace Entitlements.Domain.Interfaces;
 public interface IAnalyticsReportPreferenceRepository
 {
     /// <summary>Get preference by admin ID.</summary>
-    Task<AnalyticsReportPreference?> GetByAdminIdAsync(Guid adminId, CancellationToken ct = default);
+    Task<AnalyticsReportPreference?> GetByAdminIdAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
 
     /// <summary>Get all preferences matching a specific cadence (for scheduled job).</summary>
     Task<IReadOnlyList<AnalyticsReportPreference>> GetByCadenceAsync(
-        ReportCadence cadence, CancellationToken ct = default);
+        ReportCadence cadence,
+        CancellationToken ct = default
+    );
 
     /// <summary>Get all preferences that are due for sending.</summary>
     Task<IReadOnlyList<AnalyticsReportPreference>> GetDueForSendingAsync(
-        ReportCadence cadence, DateTime? lastSentBefore, CancellationToken ct = default);
+        ReportCadence cadence,
+        DateTime? lastSentBefore,
+        CancellationToken ct = default
+    );
 
     /// <summary>Get all preferences with cadence != None (for scheduled job).</summary>
-    Task<IReadOnlyList<AnalyticsReportPreference>> GetAllActiveAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<AnalyticsReportPreference>> GetAllActiveAsync(
+        CancellationToken ct = default
+    );
 
     /// <summary>Add a new preference.</summary>
     Task AddAsync(AnalyticsReportPreference preference, CancellationToken ct = default);

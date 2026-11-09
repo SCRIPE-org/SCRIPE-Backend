@@ -1,13 +1,12 @@
-using Asp.Versioning;
-using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 using API.Extensions;
-using Core.Infrastructure.Architecture;
-
+using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -54,11 +53,14 @@ public class PayPalWebhooksController : ControllerBase
         // Collect PayPal signature headers into a JSON object for the gateway
         var headers = new Dictionary<string, string>
         {
-            ["transmission_id"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-ID"].FirstOrDefault() ?? "",
-            ["transmission_time"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-TIME"].FirstOrDefault() ?? "",
+            ["transmission_id"] =
+                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-ID"].FirstOrDefault() ?? "",
+            ["transmission_time"] =
+                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-TIME"].FirstOrDefault() ?? "",
             ["cert_url"] = HttpContext.Request.Headers["PAYPAL-CERT-URL"].FirstOrDefault() ?? "",
             ["auth_algo"] = HttpContext.Request.Headers["PAYPAL-AUTH-ALGO"].FirstOrDefault() ?? "",
-            ["transmission_sig"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-SIG"].FirstOrDefault() ?? "",
+            ["transmission_sig"] =
+                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-SIG"].FirstOrDefault() ?? "",
         };
 
         var isMissingSignature = false;
@@ -78,8 +80,7 @@ public class PayPalWebhooksController : ControllerBase
 
         var signatureJson = System.Text.Json.JsonSerializer.Serialize(headers);
 
-        var result = await _mediator.Send(
-            new ProcessPayPalWebhookCommand(payload, signatureJson));
+        var result = await _mediator.Send(new ProcessPayPalWebhookCommand(payload, signatureJson));
 
         if (result.IsSuccess)
             return Ok(new { received = true });

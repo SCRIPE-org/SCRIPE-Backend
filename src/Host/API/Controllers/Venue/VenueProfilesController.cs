@@ -1,15 +1,15 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
-using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -39,10 +39,11 @@ public class VenueProfilesController : ControllerBase
     [PermissionRequired("venue-profiles.view")]
     [ProducesResponseType(typeof(PagedResult<VenueProfileListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetVenueProfiles(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? search = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -77,8 +78,9 @@ public class VenueProfilesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateVenueProfile(
-          [FromBody] CreateVenueProfileRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateVenueProfileRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateVenueProfileCommand(
             request.SiteId,
@@ -107,9 +109,10 @@ public class VenueProfilesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateVenueProfile(
-          string id,
-          [FromBody] UpdateVenueProfileRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateVenueProfileRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateVenueProfileCommand(
             id,
@@ -121,7 +124,7 @@ public class VenueProfilesController : ControllerBase
             request.ExposeCancellationToGuests
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
 
         var result = await _mediator.Send(command, ct);
@@ -141,8 +144,7 @@ public class VenueProfilesController : ControllerBase
     [PermissionRequired("venue-profiles.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteVenueProfile(string id, CancellationToken ct =
-          default)
+    public async Task<IActionResult> DeleteVenueProfile(string id, CancellationToken ct = default)
     {
         var command = new DeleteVenueProfileCommand(id);
         var result = await _mediator.Send(command, ct);

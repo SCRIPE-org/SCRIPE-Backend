@@ -12,30 +12,35 @@ public class CrmPipelineStageTests
     {
         // Assert: 5 active stages, no terminal outcomes in stage catalog
         DefaultStageKeys.All.Should().HaveCount(5);
-        DefaultStageKeys.All.Should().ContainInOrder(
-            DefaultStageKeys.Discovery,
-            DefaultStageKeys.Qualification,
-            DefaultStageKeys.SolutionFit,
-            DefaultStageKeys.Proposal,
-            DefaultStageKeys.Negotiation
-        );
+        DefaultStageKeys
+            .All.Should()
+            .ContainInOrder(
+                DefaultStageKeys.Discovery,
+                DefaultStageKeys.Qualification,
+                DefaultStageKeys.SolutionFit,
+                DefaultStageKeys.Proposal,
+                DefaultStageKeys.Negotiation
+            );
     }
 
     [Theory]
     [InlineData(10, 40, false)] // Discovery < Proposal
     [InlineData(20, 40, false)] // Qualification < Proposal
     [InlineData(30, 40, false)] // SolutionFit < Proposal
-    [InlineData(40, 40, true)]  // Proposal >= Proposal (Party Required!)
-    [InlineData(50, 40, true)]  // Negotiation >= Proposal (Party Required!)
+    [InlineData(40, 40, true)] // Proposal >= Proposal (Party Required!)
+    [InlineData(50, 40, true)] // Negotiation >= Proposal (Party Required!)
     public void RequiresVerifiedParty_ShouldFollowServerAuthoritativeSortOrderRule(
-        int stageSortOrder, int proposalStageSortOrder, bool expectedRequiresParty)
+        int stageSortOrder,
+        int proposalStageSortOrder,
+        bool expectedRequiresParty
+    )
     {
         // Arrange
         var stage = new CrmPipelineStage
         {
             StageKey = "test.stage",
             SortOrder = stageSortOrder,
-            LabelEn = "Test Stage"
+            LabelEn = "Test Stage",
         };
 
         // Act
@@ -51,8 +56,12 @@ public class CrmPipelineStageTests
         // Assert via reflection: CrmPipelineStage must not declare any retirement flags/fields
         var propertyNames = typeof(CrmPipelineStage).GetProperties().Select(p => p.Name).ToList();
 
-        propertyNames.Should().NotContain(p => p.Contains("Retired", StringComparison.OrdinalIgnoreCase));
-        propertyNames.Should().NotContain(p => p.Contains("Retirement", StringComparison.OrdinalIgnoreCase));
+        propertyNames
+            .Should()
+            .NotContain(p => p.Contains("Retired", StringComparison.OrdinalIgnoreCase));
+        propertyNames
+            .Should()
+            .NotContain(p => p.Contains("Retirement", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
@@ -65,7 +74,7 @@ public class CrmPipelineStageTests
         {
             StageKey = "test.stage",
             LabelEn = "Test Stage",
-            ProbabilityPercent = validProbability
+            ProbabilityPercent = validProbability,
         };
 
         stage.ProbabilityPercent.Should().Be(validProbability);
@@ -76,13 +85,11 @@ public class CrmPipelineStageTests
     [InlineData(-50)]
     [InlineData(101)]
     [InlineData(200)]
-    public void ProbabilityPercent_WithOutOfRangeValue_ShouldThrowArgumentOutOfRangeException(int invalidProbability)
+    public void ProbabilityPercent_WithOutOfRangeValue_ShouldThrowArgumentOutOfRangeException(
+        int invalidProbability
+    )
     {
-        var stage = new CrmPipelineStage
-        {
-            StageKey = "test.stage",
-            LabelEn = "Test Stage"
-        };
+        var stage = new CrmPipelineStage { StageKey = "test.stage", LabelEn = "Test Stage" };
 
         var act = () => stage.ProbabilityPercent = invalidProbability;
 
@@ -92,11 +99,7 @@ public class CrmPipelineStageTests
     [Fact]
     public void ProbabilityPercent_DefaultValue_ShouldBeNullPerC1Policy()
     {
-        var stage = new CrmPipelineStage
-        {
-            StageKey = "default.discovery",
-            LabelEn = "Discovery"
-        };
+        var stage = new CrmPipelineStage { StageKey = "default.discovery", LabelEn = "Discovery" };
 
         stage.ProbabilityPercent.Should().BeNull();
     }

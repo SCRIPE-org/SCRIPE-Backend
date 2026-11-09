@@ -1,10 +1,10 @@
-﻿using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -15,7 +15,8 @@ namespace Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 /// <summary>
 /// Represents the RemoveOverrideCostCommandHandler type.
 /// </summary>
-public sealed class RemoveOverrideCostCommandHandler : IRequestHandler<RemoveOverrideCostCommand, Result>
+public sealed class RemoveOverrideCostCommandHandler
+    : IRequestHandler<RemoveOverrideCostCommand, Result>
 {
     private readonly IOverrideCostRepository _costRepo;
     private readonly IFeatureOverrideRepository _overrideRepo;
@@ -75,8 +76,14 @@ public sealed class RemoveOverrideCostCommandHandler : IRequestHandler<RemoveOve
                 if (tracked != null)
                 {
                     tracked.AdjustmentAmount = pricing.AdjustmentAmount;
-                    tracked.TotalAmount = Math.Max(0, pricing.TotalAmount - tracked.PromotionDiscount);
-                    tracked.TotalAmountUsd = Math.Round(tracked.TotalAmount * tracked.ExchangeRateToUsd, 2);
+                    tracked.TotalAmount = Math.Max(
+                        0,
+                        pricing.TotalAmount - tracked.PromotionDiscount
+                    );
+                    tracked.TotalAmountUsd = Math.Round(
+                        tracked.TotalAmount * tracked.ExchangeRateToUsd,
+                        2
+                    );
                     await _unitOfWork.SaveChangesAsync(ct);
                 }
             }

@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.SignupContent.UpdateSignupWelcomeContent;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -32,13 +32,17 @@ public sealed class UpdateSignupWelcomeContentFieldRestrictionTests
 {
     private readonly ISignupWelcomeContentRepository _repo =
         Substitute.For<ISignupWelcomeContentRepository>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateSignupWelcomeContentCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateSignupWelcomeContentCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateSignupWelcomeContentCommand,
+        Result
+    > _behavior;
     private readonly SignupWelcomeContent _existing;
 
     private const string OriginalHeadlineEn = "Original Headline En";
@@ -66,10 +70,10 @@ public sealed class UpdateSignupWelcomeContentFieldRestrictionTests
 
         _handler = new UpdateSignupWelcomeContentCommandHandler(_repo, _unitOfWork);
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateSignupWelcomeContentCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateSignupWelcomeContentCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(params string[] fields)
@@ -80,7 +84,9 @@ public sealed class UpdateSignupWelcomeContentFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private static UpdateSignupWelcomeContentCommand BuildCommand(string headlineEn = "New Headline En") =>
+    private static UpdateSignupWelcomeContentCommand BuildCommand(
+        string headlineEn = "New Headline En"
+    ) =>
         new(
             headlineEn,
             "New Headline Ar",
@@ -148,7 +154,11 @@ public sealed class UpdateSignupWelcomeContentFieldRestrictionTests
     {
         _restrictedFieldsResolver
             .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "Email" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "Email" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         SetRestrictedFields(); // nothing restricted for "signupcontent"
 
         var command = BuildCommand("New Headline En");

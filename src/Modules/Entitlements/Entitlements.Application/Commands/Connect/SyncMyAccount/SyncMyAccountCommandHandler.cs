@@ -1,11 +1,10 @@
-using Entitlements.Application.Commands.Connect.SyncMyAccount;
-using Entitlements.Application.Queries.Connect;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
-
+using Entitlements.Application.Commands.Connect.SyncMyAccount;
+using Entitlements.Application.Queries.Connect;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -48,7 +47,8 @@ public sealed class SyncMyAccountCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ITenantInfoResolver tenantInfoResolver,
-        ILogger<SyncMyAccountCommandHandler> logger)
+        ILogger<SyncMyAccountCommandHandler> logger
+    )
     {
         _accountRepo = accountRepo;
         _connectService = connectService;
@@ -64,7 +64,8 @@ public sealed class SyncMyAccountCommandHandler
 
     public async Task<Result<ConnectAccountResponse>> Handle(
         SyncMyAccountCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
@@ -83,9 +84,12 @@ public sealed class SyncMyAccountCommandHandler
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex,
+            _logger.LogWarning(
+                ex,
                 "Failed to sync Stripe account {StripeAccountId} for tenant {TenantId}",
-                account.StripeAccountId, tenantId);
+                account.StripeAccountId,
+                tenantId
+            );
             return Error.Problem(_localizer["stripeConnect.syncFailed"]);
         }
 
@@ -121,7 +125,10 @@ public sealed class SyncMyAccountCommandHandler
 
         _logger.LogInformation(
             "Manually synced Stripe account {StripeAccountId} for tenant {TenantId} — Status: {Status}",
-            tracked.StripeAccountId, tenantId, tracked.OnboardingStatus);
+            tracked.StripeAccountId,
+            tenantId,
+            tracked.OnboardingStatus
+        );
 
         // ── Build response ──
         var effectiveRate = await ResolveCommissionRate(tracked, tenantId, ct);
@@ -152,7 +159,10 @@ public sealed class SyncMyAccountCommandHandler
     }
 
     private async Task<decimal> ResolveCommissionRate(
-        TenantStripeAccount account, Guid tenantId, CancellationToken ct)
+        TenantStripeAccount account,
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
         if (account.CommissionRate.HasValue)
             return account.CommissionRate.Value;

@@ -23,7 +23,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         _currentUser = currentUser;
     }
 
-    public async Task<Admin?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default)
+    public async Task<Admin?> GetByUsernameOrEmailAsync(
+        string identifier,
+        CancellationToken ct = default
+    )
     {
         // Do NOT use AsNoTracking here - the login handler needs to update FailedLoginAttempts
         return await AsQueryable()
@@ -31,13 +34,21 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(a => a.Username == identifier || a.Email == identifier, ct);
     }
 
-    public async Task<Admin?> GetByIdentifierForLoginAsync(string identifier, Guid? tenantId, CancellationToken ct = default)
+    public async Task<Admin?> GetByIdentifierForLoginAsync(
+        string identifier,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         // IgnoreQueryFilters: This method is called during unauthenticated login flows
         // where CurrentTenantId is null, causing the global tenant filter to silently
         // exclude ALL tenant-scoped admins. We bypass the global filter and apply our
         // own explicit tenant scoping below (lines 30-37).
-        var query = AsQueryable().IgnoreQueryFilters().Include(a => a.Tenant).Where(a => !a.IsDeleted).AsQueryable();
+        var query = AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted)
+            .AsQueryable();
 
         if (tenantId.HasValue)
         {
@@ -55,7 +66,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<Admin?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default)
+    public async Task<Admin?> GetByEmailAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
         var query = AsQueryable().Include(a => a.Tenant);
 
@@ -63,7 +78,9 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         {
             // Tenant-scoped: only return admin belonging to that tenant
             return await query.FirstOrDefaultAsync(
-                a => a.TenantId == tenantId.Value && a.Email == email, ct);
+                a => a.TenantId == tenantId.Value && a.Email == email,
+                ct
+            );
         }
 
         // No tenant specified: return platform admin first (TenantId = null), then any match
@@ -117,9 +134,16 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 Tenant = a.Tenant,
                 // Entitlement intersection: load active tenant permissions for fail-closed effective permission calculation
                 TenantPermissions = a.Tenant != null
-                    ? a.Tenant.TenantPermissions
-                        .Where(tp => !tp.IsDeleted && tp.IsActive)
-                        .Select(tp => new { tp.Id, tp.TenantId, tp.PermissionId, tp.IsActive, tp.IsDeleted })
+                    ? a
+                        .Tenant.TenantPermissions.Where(tp => !tp.IsDeleted && tp.IsActive)
+                        .Select(tp => new
+                        {
+                            tp.Id,
+                            tp.TenantId,
+                            tp.PermissionId,
+                            tp.IsActive,
+                            tp.IsDeleted,
+                        })
                         .ToList()
                     : null,
                 // Mirrors ActiveAdminRoleSpec: IsActive + !IsDeleted + not expired
@@ -182,18 +206,19 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         admin.Tenant = projection.Tenant;
         if (admin.Tenant != null)
         {
-            admin.Tenant.TenantPermissions = projection.TenantPermissions != null
-                ? projection.TenantPermissions
-                    .Select(tp => new TenantPermission
-                    {
-                        Id = tp.Id,
-                        TenantId = tp.TenantId,
-                        PermissionId = tp.PermissionId,
-                        IsActive = tp.IsActive,
-                        IsDeleted = tp.IsDeleted
-                    })
-                    .ToList()
-                : new List<TenantPermission>();
+            admin.Tenant.TenantPermissions =
+                projection.TenantPermissions != null
+                    ? projection
+                        .TenantPermissions.Select(tp => new TenantPermission
+                        {
+                            Id = tp.Id,
+                            TenantId = tp.TenantId,
+                            PermissionId = tp.PermissionId,
+                            IsActive = tp.IsActive,
+                            IsDeleted = tp.IsDeleted,
+                        })
+                        .ToList()
+                    : new List<TenantPermission>();
         }
         var adminRoles = new List<AdminRole>();
 
@@ -233,7 +258,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 TenantId = admin.TenantId,
                 IsActive = true,
                 InheritToChildren = false,
-                Role = groupRole.Role
+                Role = groupRole.Role,
             };
             syntheticAr.Role.RolePermissions = groupRole
                 .Permissions.Select(p =>
@@ -270,10 +295,12 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
-    public async Task<Admin?> GetByIdTrackedIgnoreFiltersAsync(Guid id, CancellationToken ct = default)
+    public async Task<Admin?> GetByIdTrackedIgnoreFiltersAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
     {
-        return await AsQueryableIgnoreFilters()
-            .FirstOrDefaultAsync(a => a.Id == id, ct);
+        return await AsQueryableIgnoreFilters().FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
     public async Task<Admin?> GetByIdForAccountSetupAsync(Guid id, CancellationToken ct = default)
@@ -286,10 +313,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public async Task<bool> ExistsIgnoreFiltersAsync(
         Guid id,
         Guid? tenantId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var query = AsNoTrackingIgnoreFilters()
-            .Where(a => a.Id == id && !a.IsDeleted);
+        var query = AsNoTrackingIgnoreFilters().Where(a => a.Id == id && !a.IsDeleted);
 
         if (tenantId.HasValue)
         {
@@ -302,15 +329,15 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public async Task<IReadOnlyList<Guid>> GetExistingIdsIgnoreFiltersAsync(
         IReadOnlyCollection<Guid> ids,
         Guid? tenantId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (ids.Count == 0)
         {
             return Array.Empty<Guid>();
         }
 
-        var query = AsNoTrackingIgnoreFilters()
-            .Where(a => ids.Contains(a.Id) && !a.IsDeleted);
+        var query = AsNoTrackingIgnoreFilters().Where(a => ids.Contains(a.Id) && !a.IsDeleted);
 
         if (tenantId.HasValue)
         {
@@ -335,11 +362,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(a => a.Tenant)
             .Include(a => a.AdminRoles)
-            .ThenInclude(ar => ar.Role) // Needed for RoleNames in AdminListResponse
+                .ThenInclude(ar => ar.Role) // Needed for RoleNames in AdminListResponse
             .Include(a => a.AdminRoles)
-            .ThenInclude(ar => ar.Tenant)
+                .ThenInclude(ar => ar.Tenant)
             .Include(a => a.AdminUserGroups)
-            .ThenInclude(aug => aug.UserGroup) // Needed for GroupNames in AdminListResponse
+                .ThenInclude(aug => aug.UserGroup) // Needed for GroupNames in AdminListResponse
             .AsQueryable();
 
         // If requesting system admins only (for super admin users)
@@ -382,7 +409,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public async Task<Admin?> GetLookupByIdAsync(
         Guid adminId,
         IReadOnlyList<Guid>? accessibleTenantIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTrackingIgnoreFilters();
 
@@ -448,9 +476,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         // H1: Set/clear DeactivationReason alongside IsActive
         return await query.ExecuteUpdateAsync(
-            setters => setters
-                .SetProperty(a => a.IsActive, isActive)
-                .SetProperty(a => a.DeactivationReason, isActive ? null : deactivationReason),
+            setters =>
+                setters
+                    .SetProperty(a => a.IsActive, isActive)
+                    .SetProperty(a => a.DeactivationReason, isActive ? null : deactivationReason),
             ct
         );
     }
@@ -521,7 +550,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 && tenantIds.Contains(admin.TenantId.Value)
             );
 
-        var outOfScopeAdminIds = Context.Set<AdminRole>()
+        var outOfScopeAdminIds = Context
+            .Set<AdminRole>()
             .IgnoreQueryFilters()
             .Where(role =>
                 !role.IsDeleted
@@ -755,10 +785,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             scoped = scoped.Where(a => a.TenantId == null);
         }
 
-        return await scoped
-            .OrderBy(a => a.Username)
-            .Take(maxResults)
-            .ToListAsync(ct);
+        return await scoped.OrderBy(a => a.Username).Take(maxResults).ToListAsync(ct);
     }
 
     /// <summary>
@@ -821,7 +848,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.IsProtected, ct);
     }
 
-    public async Task<Admin?> GetBySetupTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    public async Task<Admin?> GetBySetupTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    )
     {
         // Use IgnoreQueryFilters to find admins in any tenant scope.
         // Include Tenant for display purposes on the setup page.
@@ -832,7 +862,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<Admin?> GetByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    public async Task<Admin?> GetByMagicLinkTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    )
     {
         // IgnoreQueryFilters so the lookup works across all tenant scopes.
         // Include Tenant for suspension checks in the command handler.
@@ -850,7 +883,10 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     /// of them and either issue JWT directly (1 result) or show workspace picker (N).
     /// Includes Tenant + Settings navigation for workspace picker cards.
     /// </summary>
-    public async Task<IReadOnlyList<Admin>> GetAllByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Admin>> GetAllByMagicLinkTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    )
     {
         var now = DateTime.UtcNow;
         return await AsQueryable()
@@ -858,10 +894,11 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .Include(a => a.Tenant)
                 .ThenInclude(t => t!.Settings)
             .Where(a =>
-                !a.IsDeleted &&
-                a.MagicLinkTokenHash == tokenHash &&
-                a.MagicLinkTokenExpiry != null &&
-                a.MagicLinkTokenExpiry > now)
+                !a.IsDeleted
+                && a.MagicLinkTokenHash == tokenHash
+                && a.MagicLinkTokenExpiry != null
+                && a.MagicLinkTokenExpiry > now
+            )
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
             .ToListAsync(ct);
@@ -874,13 +911,14 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     /// </summary>
     public async Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(
         string email,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
-            .IgnoreQueryFilters()   // Bypass TenantId global filter to search globally
+            .IgnoreQueryFilters() // Bypass TenantId global filter to search globally
             .Include(a => a.Tenant)
             .Where(a => !a.IsDeleted && a.Email == email)
-            .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admins first
+            .OrderBy(a => a.TenantId == null ? 0 : 1) // Platform admins first
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
             .AsNoTracking()
             .ToListAsync(ct);
@@ -889,7 +927,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public async Task<Admin?> GetByEmailForPasswordResetAsync(
         string email,
         Guid? tenantId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -898,19 +937,17 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
 
         if (tenantId.HasValue)
         {
-            return await query
-                .FirstOrDefaultAsync(a => a.TenantId == tenantId.Value, ct);
+            return await query.FirstOrDefaultAsync(a => a.TenantId == tenantId.Value, ct);
         }
 
         // No tenant specified: platform admin first, then any match
-        return await query
-            .OrderBy(a => a.TenantId == null ? 0 : 1)
-            .FirstOrDefaultAsync(ct);
+        return await query.OrderBy(a => a.TenantId == null ? 0 : 1).FirstOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(
         string email,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -918,7 +955,7 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .Where(a => !a.IsDeleted && a.Email == email)
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
-            .ToListAsync(ct);   // No AsNoTracking — tracked so modifications can be saved
+            .ToListAsync(ct); // No AsNoTracking — tracked so modifications can be saved
     }
 
     /// <summary>
@@ -931,15 +968,18 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         IReadOnlyList<Guid> adminIds,
         string tokenHash,
         DateTime expiry,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         await AsQueryable()
             .IgnoreQueryFilters()
             .Where(a => adminIds.Contains(a.Id))
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(a => a.MagicLinkTokenHash, tokenHash)
-                .SetProperty(a => a.MagicLinkTokenExpiry, expiry),
-                ct);
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(a => a.MagicLinkTokenHash, tokenHash)
+                        .SetProperty(a => a.MagicLinkTokenExpiry, expiry),
+                ct
+            );
     }
 
     /// <summary>
@@ -952,16 +992,15 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     /// </summary>
     public async Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(
         string email,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
-            .IgnoreQueryFilters()   // Cross-tenant lookup — bypass global TenantId filter
+            .IgnoreQueryFilters() // Cross-tenant lookup — bypass global TenantId filter
             .Include(a => a.Tenant)
                 .ThenInclude(t => t!.Settings)
-            .Where(a =>
-                !a.IsDeleted &&
-                a.Email == email)
-            .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admin first
+            .Where(a => !a.IsDeleted && a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1) // Platform admin first
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
             .ToListAsync(ct);
     }
@@ -972,7 +1011,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     public async Task<IReadOnlyList<ExpiringAdminRoleProjection>> GetExpiringRoleAssignmentsAsync(
         IReadOnlyList<Guid>? accessibleTenantIds,
         int withinDays,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (accessibleTenantIds is { Count: 0 })
             return Array.Empty<ExpiringAdminRoleProjection>();
@@ -992,12 +1032,14 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 && ar.Admin.IsActive
                 && !ar.Admin.IsDeleted
                 && ar.Role.IsActive
-                && !ar.Role.IsDeleted);
+                && !ar.Role.IsDeleted
+            );
 
         if (accessibleTenantIds != null)
         {
             query = query.Where(ar =>
-                ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value));
+                ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value)
+            );
         }
 
         return await query
@@ -1007,7 +1049,8 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
                 ar.Admin.Username,
                 ar.Role.NameEn,
                 ar.ExpiresAt!.Value,
-                ar.Tenant != null ? ar.Tenant.Name : null))
+                ar.Tenant != null ? ar.Tenant.Name : null
+            ))
             .ToListAsync(ct);
     }
 
@@ -1019,22 +1062,24 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     /// </summary>
     public async Task<IReadOnlyList<Admin>> FindByIdentifierAcrossTenantsAsync(
         string identifier,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var normalized = identifier.Trim().ToLowerInvariant();
         return await AsQueryable()
-            .IgnoreQueryFilters()          // Bypass TenantId global filter
+            .IgnoreQueryFilters() // Bypass TenantId global filter
             .Include(a => a.Tenant)
                 .ThenInclude(t => t!.Settings)
             .Where(a =>
-                !a.IsDeleted &&
-                a.IsActive &&
-                (
-                    a.Email.ToLower() == normalized ||
-                    a.Username.ToLower() == normalized ||
-                    (a.PhoneNumber != null && a.PhoneNumber == identifier.Trim())
-                ))
-            .OrderBy(a => a.TenantId == null ? 0 : 1)   // Platform admin first
+                !a.IsDeleted
+                && a.IsActive
+                && (
+                    a.Email.ToLower() == normalized
+                    || a.Username.ToLower() == normalized
+                    || (a.PhoneNumber != null && a.PhoneNumber == identifier.Trim())
+                )
+            )
+            .OrderBy(a => a.TenantId == null ? 0 : 1) // Platform admin first
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
             .AsNoTracking()
             .ToListAsync(ct);

@@ -1,13 +1,13 @@
 using System.Reflection;
 using API.Controllers;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
 using CustomFields.Application.SchemaPortability;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
@@ -30,7 +30,8 @@ public sealed class SchemaPortabilityContainmentControllerTests
     [Fact]
     public async Task ExportSchema_ShouldMapContainmentConflictToStable409Body()
     {
-        _mediator.Send(Arg.Any<ExportSchemaQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<ExportSchemaQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<SchemaBundle>(ContainmentError()));
 
         var action = await _controller.ExportSchema(null, CancellationToken.None);
@@ -41,7 +42,8 @@ public sealed class SchemaPortabilityContainmentControllerTests
     [Fact]
     public async Task ImportSchema_ShouldMapContainmentConflictToStable409Body()
     {
-        _mediator.Send(Arg.Any<ImportSchemaBundleCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<ImportSchemaBundleCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<ImportSchemaBundleResult>(ContainmentError()));
         var bundle = new SchemaBundle(SchemaBundle.CurrentFormatVersion, null, [], []);
 
@@ -58,12 +60,14 @@ public sealed class SchemaPortabilityContainmentControllerTests
         var method = typeof(CustomFieldsController).GetMethod(methodName);
 
         method.Should().NotBeNull();
-        method!.GetCustomAttributes(typeof(ProducesResponseTypeAttribute), inherit: true)
+        method!
+            .GetCustomAttributes(typeof(ProducesResponseTypeAttribute), inherit: true)
             .Cast<ProducesResponseTypeAttribute>()
             .Should()
             .Contain(attribute =>
                 attribute.StatusCode == StatusCodes.Status409Conflict
-                && attribute.Type == typeof(ErrorResponse));
+                && attribute.Type == typeof(ErrorResponse)
+            );
     }
 
     [Fact]
@@ -72,9 +76,11 @@ public sealed class SchemaPortabilityContainmentControllerTests
         var method = Action(nameof(CustomFieldsController.ExportSchema));
 
         method.GetCustomAttribute<HttpGetAttribute>()!.Template.Should().Be("schema");
-        method.GetCustomAttributes<PermissionRequiredAttribute>(inherit: true)
+        method
+            .GetCustomAttributes<PermissionRequiredAttribute>(inherit: true)
             .Select(attribute => attribute.Permission)
-            .Should().Equal("custom-fields.export");
+            .Should()
+            .Equal("custom-fields.export");
     }
 
     [Fact]
@@ -83,9 +89,11 @@ public sealed class SchemaPortabilityContainmentControllerTests
         var method = Action(nameof(CustomFieldsController.ImportSchema));
 
         method.GetCustomAttribute<HttpPostAttribute>()!.Template.Should().Be("schema/import");
-        method.GetCustomAttributes<PermissionRequiredAttribute>(inherit: true)
+        method
+            .GetCustomAttributes<PermissionRequiredAttribute>(inherit: true)
             .Select(attribute => attribute.Permission)
-            .Should().Equal("custom-field-groups.create", "custom-fields.create");
+            .Should()
+            .Equal("custom-field-groups.create", "custom-fields.create");
     }
 
     private static Error ContainmentError() =>

@@ -10,7 +10,8 @@ public sealed record GuestFinancialSummaryResponse(
     decimal TotalAmount,
     decimal PaidAmount,
     decimal OutstandingAmount,
-    string Status);
+    string Status
+);
 
 /// <summary>
 /// Public guest reservation view response.
@@ -31,7 +32,8 @@ public sealed record GuestReservationResponse(
     GuestFinancialSummaryResponse? FinancialSummary,
     IReadOnlyList<string> AllowedActions,
     bool CanCancel,
-    string? Instructions);
+    string? Instructions
+);
 
 /// <summary>
 /// Request payload to exchange a fragment bearer token for a scoped guest session.
@@ -45,37 +47,30 @@ public sealed record ExchangeGuestSessionRequest(string Token);
 public sealed record ExchangeGuestSessionResponse(
     string GuestSessionToken,
     DateTime ExpiresAtUtc,
-    GuestReservationResponse Reservation);
+    GuestReservationResponse Reservation
+);
 
 /// <summary>
 /// Request payload to cancel a reservation from the guest experience channel.
 /// </summary>
-public sealed record CancelGuestReservationRequest(
-    string? Reason);
+public sealed record CancelGuestReservationRequest(string? Reason);
 
 /// <summary>
 /// Response returned upon successful guest cancellation.
 /// </summary>
-public sealed record CancelGuestReservationResponse(
-    string ReservationNumber,
-    string Status);
+public sealed record CancelGuestReservationResponse(string ReservationNumber, string Status);
 
 /// <summary>
 /// Operator response when generating a secure guest reservation link.
 /// </summary>
-public sealed record GenerateGuestAccessResponse(
-    string GuestAccessLink,
-    DateTime ExpiresAtUtc);
+public sealed record GenerateGuestAccessResponse(string GuestAccessLink, DateTime ExpiresAtUtc);
 
 /// <summary>
 /// Operator request to send/resend a guest link via communication channels.
 /// </summary>
-public sealed record SendGuestLinkRequest(
-    string? RecipientEmail);
+public sealed record SendGuestLinkRequest(string? RecipientEmail);
 
 /// <summary>
 /// Operator response when dispatching a guest link.
 /// </summary>
-public sealed record SendGuestLinkResponse(
-    bool Sent,
-    string? Recipient);
+public sealed record SendGuestLinkResponse(bool Sent, string? Recipient);

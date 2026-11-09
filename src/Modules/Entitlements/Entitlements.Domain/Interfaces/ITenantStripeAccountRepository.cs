@@ -11,7 +11,10 @@ public interface ITenantStripeAccountRepository
     Task<TenantStripeAccount?> GetByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>Get a tenant's Stripe Connect account by Stripe Account ID (acct_xxx).</summary>
-    Task<TenantStripeAccount?> GetByStripeAccountIdAsync(string stripeAccountId, CancellationToken ct = default);
+    Task<TenantStripeAccount?> GetByStripeAccountIdAsync(
+        string stripeAccountId,
+        CancellationToken ct = default
+    );
 
     /// <summary>Get a tenant's Stripe Connect account by its entity ID.</summary>
     Task<TenantStripeAccount?> GetByIdAsync(Guid id, CancellationToken ct = default);

@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
 
@@ -23,7 +23,8 @@ public sealed class GetCertificationByIdQueryHandler
         ICertificationRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -33,14 +34,16 @@ public sealed class GetCertificationByIdQueryHandler
 
     public async Task<Result<CertificationResponse>> Handle(
         GetCertificationByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("certification") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("certification") }]
+            );
         }
         var id = decrypted.Value;
 

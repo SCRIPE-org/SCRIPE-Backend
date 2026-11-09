@@ -1,11 +1,10 @@
-using Entitlements.Application.Queries.Connect;
-using Entitlements.Application.Queries.Connect.GetConnectAccount;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
-
+using Entitlements.Application.Queries.Connect;
+using Entitlements.Application.Queries.Connect.GetConnectAccount;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 

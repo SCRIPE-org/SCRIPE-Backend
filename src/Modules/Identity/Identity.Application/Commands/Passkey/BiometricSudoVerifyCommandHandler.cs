@@ -1,8 +1,8 @@
-using Core.Application.Localization;
 using System.Security.Cryptography;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -37,7 +37,8 @@ public sealed class BiometricSudoVerifyHandler
         IWebAuthnService webAuthnService,
         IAuditService auditService,
         ILogger<BiometricSudoVerifyHandler> logger,
-        IMemoryCache? cache = null)
+        IMemoryCache? cache = null
+    )
     {
         _currentUser = currentUser;
         _passkeyRepository = passkeyRepository;
@@ -51,35 +52,53 @@ public sealed class BiometricSudoVerifyHandler
 
     public async Task<Result<SudoVerifyResult>> Handle(
         BiometricSudoVerifyCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
-        var passkey = await _passkeyRepository.GetByCredentialIdAsync(request.CredentialIdBase64, ct);
+        var passkey = await _passkeyRepository.GetByCredentialIdAsync(
+            request.CredentialIdBase64,
+            ct
+        );
         if (passkey is null || passkey.AdminId != adminId.Value)
         {
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, "Invalid passkey credential.");
         }
 
-        var rawChallenge = WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger)
-            ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(request.ClientDataJsonBase64, _logger);
+        var rawChallenge =
+            WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(
+                request.ClientDataJsonBase64,
+                _logger
+            )
+            ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(
+                request.ClientDataJsonBase64,
+                _logger
+            );
         if (string.IsNullOrEmpty(rawChallenge))
         {
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, "Invalid ClientDataJson format.");
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                "Invalid ClientDataJson format."
+            );
         }
 
-        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(rawChallenge);
+        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(
+            rawChallenge
+        );
 
         CachedWebAuthnChallenge? cachedChallenge = null;
         if (_cache != null)
         {
-            if (!_cache.TryGetValue($"passkey_challenge:{b64Url}", out cachedChallenge)
+            if (
+                !_cache.TryGetValue($"passkey_challenge:{b64Url}", out cachedChallenge)
                 && !_cache.TryGetValue($"passkey_challenge:{padded}", out cachedChallenge)
                 && !_cache.TryGetValue($"passkey_challenge:{raw}", out cachedChallenge)
                 && !_cache.TryGetValue($"passkey_assertion_challenge:{b64Url}", out cachedChallenge)
-                && !_cache.TryGetValue($"passkey_assertion_challenge:{padded}", out cachedChallenge))
+                && !_cache.TryGetValue($"passkey_assertion_challenge:{padded}", out cachedChallenge)
+            )
             {
                 cachedChallenge = null;
             }
@@ -92,25 +111,34 @@ public sealed class BiometricSudoVerifyHandler
         {
             if (cachedChallenge.AdminId.HasValue && cachedChallenge.AdminId.Value != adminId.Value)
             {
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, "Challenge does not belong to this admin.");
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    "Challenge does not belong to this admin."
+                );
             }
             challengeBytes = cachedChallenge.ChallengeBytes;
         }
         else
         {
-            challenge = await _challengeRepository.GetByChallengeAsync(padded, "authentication", ct)
+            challenge =
+                await _challengeRepository.GetByChallengeAsync(padded, "authentication", ct)
                 ?? await _challengeRepository.GetByChallengeAsync(b64Url, "authentication", ct)
                 ?? await _challengeRepository.GetByChallengeAsync(raw, "authentication", ct);
 
             if (challenge is null)
             {
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials,
-                    "No valid authentication challenge found. Please restart verification.");
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    "No valid authentication challenge found. Please restart verification."
+                );
             }
 
             if (challenge.AdminId.HasValue && challenge.AdminId.Value != adminId.Value)
             {
-                return Error.Unauthorized(ErrorCodes.InvalidCredentials, "Challenge does not belong to this admin.");
+                return Error.Unauthorized(
+                    ErrorCodes.InvalidCredentials,
+                    "Challenge does not belong to this admin."
+                );
             }
 
             challengeBytes = Convert.FromBase64String(challenge.Challenge);
@@ -125,7 +153,8 @@ public sealed class BiometricSudoVerifyHandler
                 passkey.SignatureCounter,
                 request.AuthenticatorDataBase64,
                 request.ClientDataJsonBase64,
-                request.SignatureBase64);
+                request.SignatureBase64
+            );
 
             passkey.SignatureCounter = newSignCount;
             passkey.LastUsedAt = DateTime.UtcNow;
@@ -146,34 +175,63 @@ public sealed class BiometricSudoVerifyHandler
 
             await _unitOfWork.SaveChangesAsync(ct);
 
-            var sudoToken = "sudo_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+            var sudoToken =
+                "sudo_"
+                + Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
             var expiresAt = DateTime.UtcNow.AddMinutes(15);
 
             if (_cache != null)
             {
-                _cache.Set($"sudo_token:{adminId.Value}:{sudoToken}", true, TimeSpan.FromMinutes(15));
-                _cache.Set($"admin_sudo_active:{adminId.Value}", expiresAt, TimeSpan.FromMinutes(15));
+                _cache.Set(
+                    $"sudo_token:{adminId.Value}:{sudoToken}",
+                    true,
+                    TimeSpan.FromMinutes(15)
+                );
+                _cache.Set(
+                    $"admin_sudo_active:{adminId.Value}",
+                    expiresAt,
+                    TimeSpan.FromMinutes(15)
+                );
             }
 
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.BiometricSudoVerified,
-                System.Text.Json.JsonSerializer.Serialize(new
-                {
-                    AdminId = adminId.Value,
-                    PasskeyId = passkey.Id,
-                    DeviceName = passkey.DeviceName,
-                    ExpiresAt = expiresAt
-                }),
-                ct);
+                System.Text.Json.JsonSerializer.Serialize(
+                    new
+                    {
+                        AdminId = adminId.Value,
+                        PasskeyId = passkey.Id,
+                        DeviceName = passkey.DeviceName,
+                        ExpiresAt = expiresAt,
+                    }
+                ),
+                ct
+            );
 
-            _logger.LogInformation("Biometric sudo mode verified for admin {AdminId} using passkey {PasskeyId}", adminId.Value, passkey.Id);
+            _logger.LogInformation(
+                "Biometric sudo mode verified for admin {AdminId} using passkey {PasskeyId}",
+                adminId.Value,
+                passkey.Id
+            );
 
-            return new SudoVerifyResult(sudoToken, expiresAt, true, (int)Math.Max(1, (expiresAt - DateTime.UtcNow).TotalSeconds));
+            return new SudoVerifyResult(
+                sudoToken,
+                expiresAt,
+                true,
+                (int)Math.Max(1, (expiresAt - DateTime.UtcNow).TotalSeconds)
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Biometric sudo verification failed for admin {AdminId}", adminId.Value);
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, "Biometric assertion verification failed.");
+            _logger.LogWarning(
+                ex,
+                "Biometric sudo verification failed for admin {AdminId}",
+                adminId.Value
+            );
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                "Biometric assertion verification failed."
+            );
         }
     }
 }

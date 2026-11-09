@@ -10,7 +10,11 @@ namespace OrganizationCore.Application.Validation;
 /// </summary>
 public static class CompositionCycleGuard
 {
-    public static bool WouldCreateCycle(Guid entityId, Guid proposedParentId, IReadOnlyList<Guid> proposedParentAncestorIds)
+    public static bool WouldCreateCycle(
+        Guid entityId,
+        Guid proposedParentId,
+        IReadOnlyList<Guid> proposedParentAncestorIds
+    )
     {
         if (proposedParentId == entityId)
         {

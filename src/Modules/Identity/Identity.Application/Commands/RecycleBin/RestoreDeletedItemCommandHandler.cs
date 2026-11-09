@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -17,7 +17,8 @@ public sealed record RestoreDeletedItemCommand(
     bool RestoreAdmins = false
 ) : ICommand, IRequireFeature, Core.Application.Idempotency.IIdempotentCommand
 {
-    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
+    public string? IdempotencyKey { get; init; } =
+        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
 }
 
@@ -25,7 +26,8 @@ public sealed record RestoreDeletedItemCommand(
 /// Handler for RestoreDeletedItemCommand.
 /// Restores a single soft-deleted entity by setting IsDeleted=false.
 /// </summary>
-public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDeletedItemCommand, Result>
+public sealed class RestoreDeletedItemCommandHandler
+    : IRequestHandler<RestoreDeletedItemCommand, Result>
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -73,7 +75,12 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
             "admin" => await RestoreAdminAsync(id, callerTenantId, ct),
             "user" => await RestoreUserAsync(id, callerTenantId, ct),
             "role" => await RestoreRoleAsync(id, callerTenantId, ct),
-            "usergroup" => await RestoreUserGroupAsync(id, request.RestoreAdmins, callerTenantId, ct),
+            "usergroup" => await RestoreUserGroupAsync(
+                id,
+                request.RestoreAdmins,
+                callerTenantId,
+                ct
+            ),
             _ => Error.Validation(
                 ErrorCodes.ValidationFailed,
                 _l["recycleBin.unknownEntityType", new { type = request.EntityType }]
@@ -81,7 +88,11 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
         };
     }
 
-    private async Task<Result> RestoreTenantAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
+    private async Task<Result> RestoreTenantAsync(
+        Guid id,
+        Guid? callerTenantId,
+        CancellationToken ct
+    )
     {
         if (callerTenantId.HasValue)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
@@ -102,7 +113,11 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
         return Result.Success();
     }
 
-    private async Task<Result> RestoreAdminAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
+    private async Task<Result> RestoreAdminAsync(
+        Guid id,
+        Guid? callerTenantId,
+        CancellationToken ct
+    )
     {
         var entity = await _recycleBinRepository.RestoreAdminAsync(id, callerTenantId, ct);
         if (entity == null)
@@ -148,7 +163,12 @@ public sealed class RestoreDeletedItemCommandHandler : IRequestHandler<RestoreDe
         CancellationToken ct
     )
     {
-        var entity = await _recycleBinRepository.RestoreUserGroupAsync(id, restoreAdmins, callerTenantId, ct);
+        var entity = await _recycleBinRepository.RestoreUserGroupAsync(
+            id,
+            restoreAdmins,
+            callerTenantId,
+            ct
+        );
         if (entity == null)
             return Error.NotFound(
                 ErrorCodes.NotFound,

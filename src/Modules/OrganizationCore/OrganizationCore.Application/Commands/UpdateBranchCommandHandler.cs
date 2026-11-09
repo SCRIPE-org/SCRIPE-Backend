@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Search;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Interfaces;
@@ -27,7 +27,8 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _businessUnitRepository = businessUnitRepository;
@@ -41,7 +42,10 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
     {
         if (!MultilingualSearchNormalizer.TryNormalize(request.Name, out var normalizedName))
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Branch name is outside the supported search-text bounds.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Branch name is outside the supported search-text bounds."
+            );
         }
 
         var decrypted = _idEncryption.TryDecrypt(request.Id);
@@ -49,7 +53,8 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("branch") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -68,14 +73,16 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]
+            );
         }
 
         var businessUnitId = _idEncryption.TryDecrypt(request.BusinessUnitId);
@@ -83,7 +90,8 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]
+            );
         }
 
         var businessUnit = await _businessUnitRepository.GetByIdAsync(businessUnitId.Value, ct);

@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.Queries.Permission;
 using Identity.Domain.Interfaces;
@@ -69,8 +69,7 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
             return Error.Validation(ErrorCodes.InvalidId, _l.NotFound("tenant"));
         }
 
-        if (!_currentUser.HasPermission("tenants.view")
-            || !_currentUser.CanAccessTenant(tenantId))
+        if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
@@ -101,8 +100,9 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
 
         // Filter the full catalog down to this tenant's permissions
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
-        IEnumerable<Identity.Domain.Entities.Permission> tenantPermissions =
-            allPermissions.Where(p => permissionIdSet.Contains(p.Id));
+        IEnumerable<Identity.Domain.Entities.Permission> tenantPermissions = allPermissions.Where(
+            p => permissionIdSet.Contains(p.Id)
+        );
 
         // Apply optional search filter
         if (!string.IsNullOrWhiteSpace(request.Search))
@@ -117,7 +117,10 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         }
 
         // Reuse the shared grouping logic — consistent with all other grouped endpoints
-        var grouped = GetGroupedPermissionsQueryHandler.BuildModuleGroups(tenantPermissions, _mapper);
+        var grouped = GetGroupedPermissionsQueryHandler.BuildModuleGroups(
+            tenantPermissions,
+            _mapper
+        );
         return grouped;
     }
 }

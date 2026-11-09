@@ -18,7 +18,9 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("FinanceDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("FinanceDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
 
@@ -26,8 +28,8 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
 
         var utcNow = DateTime.UtcNow;
 
-        var existingInvoices = await context.CustomerInvoices
-            .IgnoreQueryFilters()
+        var existingInvoices = await context
+            .CustomerInvoices.IgnoreQueryFilters()
             .Select(i => i.InvoiceNumber)
             .ToListAsync(ct);
 
@@ -58,7 +60,7 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(-3),
                 Source = "VenueReservation",
                 SourceReference = "RES-AHLY-1008",
-                CreatedAt = utcNow.AddDays(-10)
+                CreatedAt = utcNow.AddDays(-10),
             };
             context.CustomerInvoices.Add(inv1);
 
@@ -74,7 +76,7 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                     UnitAmount = 3500m,
                     TotalAmount = 3500m,
                     SortOrder = 1,
-                    CreatedAt = utcNow.AddDays(-10)
+                    CreatedAt = utcNow.AddDays(-10),
                 },
                 new CustomerInvoiceLine
                 {
@@ -87,7 +89,7 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                     UnitAmount = 1000m,
                     TotalAmount = 1000m,
                     SortOrder = 2,
-                    CreatedAt = utcNow.AddDays(-10)
+                    CreatedAt = utcNow.AddDays(-10),
                 }
             );
 
@@ -108,48 +110,54 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 IdempotencyKey = "seed-pay-ahly-001",
                 ExternalReference = "TXN_CIB_8829104",
                 Reason = "Online Academy Card Payment",
-                CreatedAt = utcNow.AddDays(-9)
+                CreatedAt = utcNow.AddDays(-9),
             };
             context.RecordedPayments.Add(pay1);
 
-            context.PaymentAllocations.Add(new PaymentAllocation
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.AhlyTenantId,
-                PaymentId = pay1.Id,
-                InvoiceId = inv1.Id,
-                Amount = 4500m,
-                AllocatedAtUtc = utcNow.AddDays(-9),
-                IdempotencyKey = "seed-alloc-ahly-001",
-                CreatedAt = utcNow.AddDays(-9)
-            });
+            context.PaymentAllocations.Add(
+                new PaymentAllocation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.AhlyTenantId,
+                    PaymentId = pay1.Id,
+                    InvoiceId = inv1.Id,
+                    Amount = 4500m,
+                    AllocatedAtUtc = utcNow.AddDays(-9),
+                    IdempotencyKey = "seed-alloc-ahly-001",
+                    CreatedAt = utcNow.AddDays(-9),
+                }
+            );
 
-            context.PaymentReceipts.Add(new PaymentReceipt
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.AhlyTenantId,
-                RecordedPaymentId = pay1.Id,
-                ReceiptNumber = "REC-AHLY-2026-001",
-                IdempotencyKey = "seed-rec-ahly-001",
-                IssuedAtUtc = utcNow.AddDays(-9),
-                IssuedByActorId = DevSeedConstants.AhlySuperAdminId,
-                AcknowledgementNotes = "Paid in full via Visa credit card.",
-                CreatedAt = utcNow.AddDays(-9)
-            });
+            context.PaymentReceipts.Add(
+                new PaymentReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.AhlyTenantId,
+                    RecordedPaymentId = pay1.Id,
+                    ReceiptNumber = "REC-AHLY-2026-001",
+                    IdempotencyKey = "seed-rec-ahly-001",
+                    IssuedAtUtc = utcNow.AddDays(-9),
+                    IssuedByActorId = DevSeedConstants.AhlySuperAdminId,
+                    AcknowledgementNotes = "Paid in full via Visa credit card.",
+                    CreatedAt = utcNow.AddDays(-9),
+                }
+            );
 
-            context.CustomerInvoiceAdjustments.Add(new CustomerInvoiceAdjustment
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.AhlyTenantId,
-                CustomerInvoiceId = inv1.Id,
-                PreviousPriceSnapshotId = Guid.NewGuid(),
-                ReplacementPriceSnapshotId = Guid.NewGuid(),
-                Amount = -250m,
-                TransitionCode = "SIBLING_DISC",
-                AdjustedAtUtc = utcNow.AddDays(-9),
-                AdjustedByActorId = DevSeedConstants.AhlySuperAdminId,
-                CreatedAt = utcNow.AddDays(-9)
-            });
+            context.CustomerInvoiceAdjustments.Add(
+                new CustomerInvoiceAdjustment
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.AhlyTenantId,
+                    CustomerInvoiceId = inv1.Id,
+                    PreviousPriceSnapshotId = Guid.NewGuid(),
+                    ReplacementPriceSnapshotId = Guid.NewGuid(),
+                    Amount = -250m,
+                    TransitionCode = "SIBLING_DISC",
+                    AdjustedAtUtc = utcNow.AddDays(-9),
+                    AdjustedByActorId = DevSeedConstants.AhlySuperAdminId,
+                    CreatedAt = utcNow.AddDays(-9),
+                }
+            );
         }
 
         // Invoice 2: Clinic booking (Issued / Unpaid)
@@ -175,23 +183,25 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(5),
                 Source = "VenueReservation",
                 SourceReference = "RES-AHLY-1002",
-                CreatedAt = utcNow.AddDays(-2)
+                CreatedAt = utcNow.AddDays(-2),
             };
             context.CustomerInvoices.Add(inv2);
 
-            context.CustomerInvoiceLines.Add(new CustomerInvoiceLine
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.AhlyTenantId,
-                InvoiceId = inv2.Id,
-                Description = "Advanced Striker Clinic with Coach Tarek (4 Sessions)",
-                LineType = InvoiceLineType.Charge,
-                Quantity = 1m,
-                UnitAmount = 1200m,
-                TotalAmount = 1200m,
-                SortOrder = 1,
-                CreatedAt = utcNow.AddDays(-2)
-            });
+            context.CustomerInvoiceLines.Add(
+                new CustomerInvoiceLine
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.AhlyTenantId,
+                    InvoiceId = inv2.Id,
+                    Description = "Advanced Striker Clinic with Coach Tarek (4 Sessions)",
+                    LineType = InvoiceLineType.Charge,
+                    Quantity = 1m,
+                    UnitAmount = 1200m,
+                    TotalAmount = 1200m,
+                    SortOrder = 1,
+                    CreatedAt = utcNow.AddDays(-2),
+                }
+            );
         }
 
         // Invoice 3: Coach pitch rental (PartiallyPaid)
@@ -217,24 +227,26 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(2),
                 Source = "VenueReservation",
                 SourceReference = "RES-AHLY-1007",
-                CreatedAt = utcNow.AddDays(-5)
+                CreatedAt = utcNow.AddDays(-5),
             };
             context.CustomerInvoices.Add(inv3);
 
-            context.CustomerInvoiceLines.Add(new CustomerInvoiceLine
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.AhlyTenantId,
-                InvoiceId = inv3.Id,
-                Description = "Private Pitch Rental - Elite Tactical Masterclass",
-                LineType = InvoiceLineType.Charge,
-                Quantity = 2m,
-                UnitAmount = 1500m,
-                DiscountAmount = 500m,
-                TotalAmount = 2500m,
-                SortOrder = 1,
-                CreatedAt = utcNow.AddDays(-5)
-            });
+            context.CustomerInvoiceLines.Add(
+                new CustomerInvoiceLine
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.AhlyTenantId,
+                    InvoiceId = inv3.Id,
+                    Description = "Private Pitch Rental - Elite Tactical Masterclass",
+                    LineType = InvoiceLineType.Charge,
+                    Quantity = 2m,
+                    UnitAmount = 1500m,
+                    DiscountAmount = 500m,
+                    TotalAmount = 2500m,
+                    SortOrder = 1,
+                    CreatedAt = utcNow.AddDays(-5),
+                }
+            );
 
             var pay3 = new RecordedPayment
             {
@@ -253,21 +265,23 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 IdempotencyKey = "seed-pay-ahly-002",
                 ExternalReference = "WIRE_NBE_991204",
                 Reason = "50% advance deposit for pitch rental",
-                CreatedAt = utcNow.AddDays(-4)
+                CreatedAt = utcNow.AddDays(-4),
             };
             context.RecordedPayments.Add(pay3);
 
-            context.PaymentAllocations.Add(new PaymentAllocation
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.AhlyTenantId,
-                PaymentId = pay3.Id,
-                InvoiceId = inv3.Id,
-                Amount = 1500m,
-                AllocatedAtUtc = utcNow.AddDays(-4),
-                IdempotencyKey = "seed-alloc-ahly-002",
-                CreatedAt = utcNow.AddDays(-4)
-            });
+            context.PaymentAllocations.Add(
+                new PaymentAllocation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.AhlyTenantId,
+                    PaymentId = pay3.Id,
+                    InvoiceId = inv3.Id,
+                    Amount = 1500m,
+                    AllocatedAtUtc = utcNow.AddDays(-4),
+                    IdempotencyKey = "seed-alloc-ahly-002",
+                    CreatedAt = utcNow.AddDays(-4),
+                }
+            );
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -294,23 +308,25 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(-1),
                 Source = "Sponsorship",
                 SourceReference = "SPONSOR-PROSPORT-Q4",
-                CreatedAt = utcNow.AddDays(-8)
+                CreatedAt = utcNow.AddDays(-8),
             };
             context.CustomerInvoices.Add(invCity);
 
-            context.CustomerInvoiceLines.Add(new CustomerInvoiceLine
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.CityTenantId,
-                InvoiceId = invCity.Id,
-                Description = "Pitch-side Sponsorship & Showcase Booth - Weekend Showcase",
-                LineType = InvoiceLineType.Charge,
-                Quantity = 1m,
-                UnitAmount = 800m,
-                TotalAmount = 800m,
-                SortOrder = 1,
-                CreatedAt = utcNow.AddDays(-8)
-            });
+            context.CustomerInvoiceLines.Add(
+                new CustomerInvoiceLine
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.CityTenantId,
+                    InvoiceId = invCity.Id,
+                    Description = "Pitch-side Sponsorship & Showcase Booth - Weekend Showcase",
+                    LineType = InvoiceLineType.Charge,
+                    Quantity = 1m,
+                    UnitAmount = 800m,
+                    TotalAmount = 800m,
+                    SortOrder = 1,
+                    CreatedAt = utcNow.AddDays(-8),
+                }
+            );
 
             var payCity = new RecordedPayment
             {
@@ -328,50 +344,57 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 IdempotencyKey = "seed-pay-city-001",
                 ExternalReference = "SEPA_DB_773190",
                 Reason = "SEPA Corporate Wire Transfer",
-                CreatedAt = utcNow.AddDays(-7)
+                CreatedAt = utcNow.AddDays(-7),
             };
             context.RecordedPayments.Add(payCity);
 
-            context.PaymentAllocations.Add(new PaymentAllocation
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.CityTenantId,
-                PaymentId = payCity.Id,
-                InvoiceId = invCity.Id,
-                Amount = 800m,
-                AllocatedAtUtc = utcNow.AddDays(-7),
-                IdempotencyKey = "seed-alloc-city-001",
-                CreatedAt = utcNow.AddDays(-7)
-            });
+            context.PaymentAllocations.Add(
+                new PaymentAllocation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.CityTenantId,
+                    PaymentId = payCity.Id,
+                    InvoiceId = invCity.Id,
+                    Amount = 800m,
+                    AllocatedAtUtc = utcNow.AddDays(-7),
+                    IdempotencyKey = "seed-alloc-city-001",
+                    CreatedAt = utcNow.AddDays(-7),
+                }
+            );
 
-            context.PaymentReceipts.Add(new PaymentReceipt
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.CityTenantId,
-                RecordedPaymentId = payCity.Id,
-                ReceiptNumber = "REC-CITY-2026-001",
-                IdempotencyKey = "seed-rec-city-001",
-                IssuedAtUtc = utcNow.AddDays(-7),
-                IssuedByActorId = DevSeedConstants.CitySuperAdminId,
-                AcknowledgementNotes = "SEPA payment verified by finance desk.",
-                CreatedAt = utcNow.AddDays(-7)
-            });
+            context.PaymentReceipts.Add(
+                new PaymentReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.CityTenantId,
+                    RecordedPaymentId = payCity.Id,
+                    ReceiptNumber = "REC-CITY-2026-001",
+                    IdempotencyKey = "seed-rec-city-001",
+                    IssuedAtUtc = utcNow.AddDays(-7),
+                    IssuedByActorId = DevSeedConstants.CitySuperAdminId,
+                    AcknowledgementNotes = "SEPA payment verified by finance desk.",
+                    CreatedAt = utcNow.AddDays(-7),
+                }
+            );
 
-            context.PaymentRefunds.Add(new PaymentRefund
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.CityTenantId,
-                RecordedPaymentId = payCity.Id,
-                CustomerInvoiceId = invCity.Id,
-                CurrencyCode = "GBP",
-                Amount = 100m,
-                IdempotencyKey = "seed-ref-city-001",
-                Reason = "Partial pitch booking credit note due to heavy waterlogging / rain reschedule.",
-                RefundedAtUtc = utcNow.AddDays(-6),
-                RefundedByActorId = DevSeedConstants.CitySuperAdminId,
-                ExternalReference = "BARC_REF_99182",
-                CreatedAt = utcNow.AddDays(-6)
-            });
+            context.PaymentRefunds.Add(
+                new PaymentRefund
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.CityTenantId,
+                    RecordedPaymentId = payCity.Id,
+                    CustomerInvoiceId = invCity.Id,
+                    CurrencyCode = "GBP",
+                    Amount = 100m,
+                    IdempotencyKey = "seed-ref-city-001",
+                    Reason =
+                        "Partial pitch booking credit note due to heavy waterlogging / rain reschedule.",
+                    RefundedAtUtc = utcNow.AddDays(-6),
+                    RefundedByActorId = DevSeedConstants.CitySuperAdminId,
+                    ExternalReference = "BARC_REF_99182",
+                    CreatedAt = utcNow.AddDays(-6),
+                }
+            );
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -398,23 +421,25 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(1),
                 Source = "Booking",
                 SourceReference = "PADEL-PRIME-01",
-                CreatedAt = utcNow.AddDays(-3)
+                CreatedAt = utcNow.AddDays(-3),
             };
             context.CustomerInvoices.Add(invFalcon);
 
-            context.CustomerInvoiceLines.Add(new CustomerInvoiceLine
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.FalconTenantId,
-                InvoiceId = invFalcon.Id,
-                Description = "Padel Court 1 Prime-Time Slot (2 Hours) + Pro Rackets Rental",
-                LineType = InvoiceLineType.Charge,
-                Quantity = 1m,
-                UnitAmount = 650m,
-                TotalAmount = 650m,
-                SortOrder = 1,
-                CreatedAt = utcNow.AddDays(-3)
-            });
+            context.CustomerInvoiceLines.Add(
+                new CustomerInvoiceLine
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.FalconTenantId,
+                    InvoiceId = invFalcon.Id,
+                    Description = "Padel Court 1 Prime-Time Slot (2 Hours) + Pro Rackets Rental",
+                    LineType = InvoiceLineType.Charge,
+                    Quantity = 1m,
+                    UnitAmount = 650m,
+                    TotalAmount = 650m,
+                    SortOrder = 1,
+                    CreatedAt = utcNow.AddDays(-3),
+                }
+            );
 
             var payFalcon = new RecordedPayment
             {
@@ -432,34 +457,39 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 IdempotencyKey = "seed-pay-falcon-001",
                 ExternalReference = "ENBD_POS_44219",
                 Reason = "Clubhouse POS Tap & Pay",
-                CreatedAt = utcNow.AddDays(-3)
+                CreatedAt = utcNow.AddDays(-3),
             };
             context.RecordedPayments.Add(payFalcon);
 
-            context.PaymentAllocations.Add(new PaymentAllocation
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.FalconTenantId,
-                PaymentId = payFalcon.Id,
-                InvoiceId = invFalcon.Id,
-                Amount = 650m,
-                AllocatedAtUtc = utcNow.AddDays(-3),
-                IdempotencyKey = "seed-alloc-falcon-001",
-                CreatedAt = utcNow.AddDays(-3)
-            });
+            context.PaymentAllocations.Add(
+                new PaymentAllocation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.FalconTenantId,
+                    PaymentId = payFalcon.Id,
+                    InvoiceId = invFalcon.Id,
+                    Amount = 650m,
+                    AllocatedAtUtc = utcNow.AddDays(-3),
+                    IdempotencyKey = "seed-alloc-falcon-001",
+                    CreatedAt = utcNow.AddDays(-3),
+                }
+            );
 
-            context.PaymentReceipts.Add(new PaymentReceipt
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.FalconTenantId,
-                RecordedPaymentId = payFalcon.Id,
-                ReceiptNumber = "REC-FALCON-2026-001",
-                IdempotencyKey = "seed-rec-falcon-001",
-                IssuedAtUtc = utcNow.AddDays(-3),
-                IssuedByActorId = DevSeedConstants.FalconSuperAdminId,
-                AcknowledgementNotes = "Paid in full via Apple Pay / Card at Clubhouse front desk.",
-                CreatedAt = utcNow.AddDays(-3)
-            });
+            context.PaymentReceipts.Add(
+                new PaymentReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.FalconTenantId,
+                    RecordedPaymentId = payFalcon.Id,
+                    ReceiptNumber = "REC-FALCON-2026-001",
+                    IdempotencyKey = "seed-rec-falcon-001",
+                    IssuedAtUtc = utcNow.AddDays(-3),
+                    IssuedByActorId = DevSeedConstants.FalconSuperAdminId,
+                    AcknowledgementNotes =
+                        "Paid in full via Apple Pay / Card at Clubhouse front desk.",
+                    CreatedAt = utcNow.AddDays(-3),
+                }
+            );
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -486,23 +516,25 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 DueAtUtc = utcNow.AddDays(7),
                 Source = "FacilityBooking",
                 SourceReference = "HYDRO-SARAH-01",
-                CreatedAt = utcNow.AddDays(-1)
+                CreatedAt = utcNow.AddDays(-1),
             };
             context.CustomerInvoices.Add(invApex);
 
-            context.CustomerInvoiceLines.Add(new CustomerInvoiceLine
-            {
-                Id = Guid.NewGuid(),
-                TenantId = DevSeedConstants.ApexTenantId,
-                InvoiceId = invApex.Id,
-                Description = "Hydrotherapy & Recovery Pool Exclusive Session (3 Hours)",
-                LineType = InvoiceLineType.Charge,
-                Quantity = 1m,
-                UnitAmount = 450m,
-                TotalAmount = 450m,
-                SortOrder = 1,
-                CreatedAt = utcNow.AddDays(-1)
-            });
+            context.CustomerInvoiceLines.Add(
+                new CustomerInvoiceLine
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.ApexTenantId,
+                    InvoiceId = invApex.Id,
+                    Description = "Hydrotherapy & Recovery Pool Exclusive Session (3 Hours)",
+                    LineType = InvoiceLineType.Charge,
+                    Quantity = 1m,
+                    UnitAmount = 450m,
+                    TotalAmount = 450m,
+                    SortOrder = 1,
+                    CreatedAt = utcNow.AddDays(-1),
+                }
+            );
         }
 
         await SeedExpandedTenantInvoicesAsync(context, existingInvoices, utcNow, logger, ct);
@@ -523,11 +555,46 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
 
         var tenantConfigs = new[]
         {
-            new { TenantId = DevSeedConstants.AhlyTenantId, Code = "AHLY", Currency = "EGP", Rate = 1500m, AdminId = DevSeedConstants.AhlySuperAdminId },
-            new { TenantId = DevSeedConstants.CityTenantId, Code = "CITY", Currency = "GBP", Rate = 85m, AdminId = DevSeedConstants.CitySuperAdminId },
-            new { TenantId = DevSeedConstants.FalconTenantId, Code = "FALCON", Currency = "AED", Rate = 350m, AdminId = DevSeedConstants.FalconSuperAdminId },
-            new { TenantId = DevSeedConstants.ApexTenantId, Code = "APEX", Currency = "USD", Rate = 120m, AdminId = DevSeedConstants.ApexSuperAdminId },
-            new { TenantId = DevSeedConstants.CommunityTenantId, Code = "COMM", Currency = "EGP", Rate = 600m, AdminId = DevSeedConstants.CommunitySuperAdminId }
+            new
+            {
+                TenantId = DevSeedConstants.AhlyTenantId,
+                Code = "AHLY",
+                Currency = "EGP",
+                Rate = 1500m,
+                AdminId = DevSeedConstants.AhlySuperAdminId,
+            },
+            new
+            {
+                TenantId = DevSeedConstants.CityTenantId,
+                Code = "CITY",
+                Currency = "GBP",
+                Rate = 85m,
+                AdminId = DevSeedConstants.CitySuperAdminId,
+            },
+            new
+            {
+                TenantId = DevSeedConstants.FalconTenantId,
+                Code = "FALCON",
+                Currency = "AED",
+                Rate = 350m,
+                AdminId = DevSeedConstants.FalconSuperAdminId,
+            },
+            new
+            {
+                TenantId = DevSeedConstants.ApexTenantId,
+                Code = "APEX",
+                Currency = "USD",
+                Rate = 120m,
+                AdminId = DevSeedConstants.ApexSuperAdminId,
+            },
+            new
+            {
+                TenantId = DevSeedConstants.CommunityTenantId,
+                Code = "COMM",
+                Currency = "EGP",
+                Rate = 600m,
+                AdminId = DevSeedConstants.CommunitySuperAdminId,
+            },
         };
 
         var descriptions = new[]
@@ -539,7 +606,7 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
             "Indoor Sports Arena Group Training",
             "Performance Physio & Rehabilitation Assessment",
             "Tournament Entry Fee & Team Registration",
-            "Seasonal Kit & Gear Equipment Bundle"
+            "Seasonal Kit & Gear Equipment Bundle",
         };
 
         var newInvoices = new List<CustomerInvoice>();
@@ -552,7 +619,8 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
             for (int i = 1; i <= 20; i++)
             {
                 var invNumber = $"INV-{tc.Code}-2026-{100 + i:D3}";
-                if (existingSet.Contains(invNumber)) continue;
+                if (existingSet.Contains(invNumber))
+                    continue;
 
                 Guid custId;
                 Guid payerId;
@@ -560,12 +628,20 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 if (i <= 8)
                 {
                     custId = DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "person", i);
-                    payerId = DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "person", i + 35);
+                    payerId = DevSeedConstants.CreateDeterministicGuid(
+                        tc.TenantId,
+                        "person",
+                        i + 35
+                    );
                 }
                 else if (i <= 15)
                 {
                     int adultIdx = 71 + (i % 20);
-                    custId = DevSeedConstants.CreateDeterministicGuid(tc.TenantId, "person", adultIdx);
+                    custId = DevSeedConstants.CreateDeterministicGuid(
+                        tc.TenantId,
+                        "person",
+                        adultIdx
+                    );
                     payerId = custId;
                 }
                 else
@@ -621,26 +697,28 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                     DueAtUtc = dueAt,
                     Source = "FacilityBooking",
                     SourceReference = $"RES-{tc.Code}-EXP-{i:D3}",
-                    CreatedAt = issuedAt
+                    CreatedAt = issuedAt,
                 };
 
                 newInvoices.Add(inv);
                 existingSet.Add(invNumber);
 
                 var lineDesc = descriptions[i % descriptions.Length];
-                newLines.Add(new CustomerInvoiceLine
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tc.TenantId,
-                    InvoiceId = inv.Id,
-                    Description = lineDesc,
-                    LineType = InvoiceLineType.Charge,
-                    Quantity = 1m,
-                    UnitAmount = subtotal,
-                    TotalAmount = subtotal,
-                    SortOrder = 1,
-                    CreatedAt = issuedAt
-                });
+                newLines.Add(
+                    new CustomerInvoiceLine
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tc.TenantId,
+                        InvoiceId = inv.Id,
+                        Description = lineDesc,
+                        LineType = InvoiceLineType.Charge,
+                        Quantity = 1m,
+                        UnitAmount = subtotal,
+                        TotalAmount = subtotal,
+                        SortOrder = 1,
+                        CreatedAt = issuedAt,
+                    }
+                );
 
                 if (paidAmount > 0)
                 {
@@ -649,7 +727,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                         Id = Guid.NewGuid(),
                         TenantId = tc.TenantId,
                         PaymentNumber = $"PAY-{tc.Code}-2026-{100 + i:D3}",
-                        Status = status == InvoiceStatus.Paid ? PaymentStatus.Allocated : PaymentStatus.PartiallyAllocated,
+                        Status =
+                            status == InvoiceStatus.Paid
+                                ? PaymentStatus.Allocated
+                                : PaymentStatus.PartiallyAllocated,
                         Method = (i % 2 == 0) ? PaymentMethod.Card : PaymentMethod.BankTransfer,
                         CurrencyCode = tc.Currency,
                         Amount = paidAmount,
@@ -660,21 +741,23 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                         IdempotencyKey = $"seed-pay-{tc.Code.ToLower()}-{100 + i}",
                         ExternalReference = $"TRX-{tc.Code}-{1000 + i}",
                         Reason = $"Settlement for invoice {invNumber}",
-                        CreatedAt = issuedAt.AddDays(1)
+                        CreatedAt = issuedAt.AddDays(1),
                     };
                     newPayments.Add(pay);
 
-                    newAllocations.Add(new PaymentAllocation
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tc.TenantId,
-                        PaymentId = pay.Id,
-                        InvoiceId = inv.Id,
-                        Amount = paidAmount,
-                        AllocatedAtUtc = issuedAt.AddDays(1),
-                        IdempotencyKey = $"seed-alloc-{tc.Code.ToLower()}-{100 + i}",
-                        CreatedAt = issuedAt.AddDays(1)
-                    });
+                    newAllocations.Add(
+                        new PaymentAllocation
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tc.TenantId,
+                            PaymentId = pay.Id,
+                            InvoiceId = inv.Id,
+                            Amount = paidAmount,
+                            AllocatedAtUtc = issuedAt.AddDays(1),
+                            IdempotencyKey = $"seed-alloc-{tc.Code.ToLower()}-{100 + i}",
+                            CreatedAt = issuedAt.AddDays(1),
+                        }
+                    );
                 }
             }
         }
@@ -686,7 +769,10 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
             await context.RecordedPayments.AddRangeAsync(newPayments, ct);
             await context.PaymentAllocations.AddRangeAsync(newAllocations, ct);
             await context.SaveChangesAsync(ct);
-            logger.LogInformation("Seeded {Count} expanded multi-tenant customer invoices, lines, and payment allocations ✅", newInvoices.Count);
+            logger.LogInformation(
+                "Seeded {Count} expanded multi-tenant customer invoices, lines, and payment allocations ✅",
+                newInvoices.Count
+            );
         }
     }
 }

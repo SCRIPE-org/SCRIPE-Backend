@@ -20,7 +20,9 @@ public sealed record GetBookingRequestsQuery(
 /// <summary>
 /// Represents the GetBookingRequestByIdQuery type.
 /// </summary>
-public sealed record GetBookingRequestByIdQuery(string Id) : IQuery<Result<BookingRequestResponse>>, ICacheable
+public sealed record GetBookingRequestByIdQuery(string Id)
+    : IQuery<Result<BookingRequestResponse>>,
+        ICacheable
 {
     public string CacheKey => $"BookingRequests:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

@@ -20,8 +20,8 @@ public class Branch : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
 
-    public string Name { get; set; } =
-    null!;
+    public string Name { get; set; } = null!;
+
     /// <summary>
     /// Versioned, name-only search projection maintained by OrganizationCore. Null until the
     /// operator backfill reaches pre-existing rows; never use this value for identity comparison.
@@ -39,6 +39,12 @@ public class Branch : AggregateRoot<Guid>, ITenantAwareEntity
     /// <c>PartyKernel.Domain.Entities.PartyPerson.RaiseDeletedEvent</c> for the ordering rationale.
     /// </summary>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
-            "organization.branch", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent(
+                "organization.branch",
+                Id,
+                TenantId,
+                wasSoftDeleted
+            )
+        );
 }

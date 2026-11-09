@@ -10,7 +10,8 @@ namespace CatalogPricing.Application.Queries;
 /// Represents the GetResourceRentalPriceConfigurationQuery type.
 /// </summary>
 public sealed record GetResourceRentalPriceConfigurationQuery(string SchedulableResourceId)
-    : IQuery<Result<ResourceRentalPriceConfigurationDetailResponse>>, IRequireFeature
+    : IQuery<Result<ResourceRentalPriceConfigurationDetailResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

@@ -1,7 +1,7 @@
-using CRM.Application.Mapping;
 using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 

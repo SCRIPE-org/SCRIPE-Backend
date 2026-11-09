@@ -1,11 +1,10 @@
-using Entitlements.Application.Commands.Connect.SyncMyAccount;
-using Entitlements.Application.Queries.Connect;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Connect.SyncMyAccount;
+using Entitlements.Application.Queries.Connect;
 
 namespace Entitlements.Application.Commands.Connect.SyncMyAccount;
 
@@ -16,7 +15,8 @@ namespace Entitlements.Application.Commands.Connect.SyncMyAccount;
 /// Rate-limited per-user to prevent Stripe API abuse.
 /// </summary>
 public sealed record SyncMyAccountCommand(string TenantId)
-    : ICommand<ConnectAccountResponse>, IIdempotentCommand
+    : ICommand<ConnectAccountResponse>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

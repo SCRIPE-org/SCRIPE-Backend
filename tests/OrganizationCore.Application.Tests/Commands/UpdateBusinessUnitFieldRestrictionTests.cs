@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
@@ -31,17 +31,23 @@ using Entity = OrganizationCore.Domain.Entities.BusinessUnit;
 /// </summary>
 public sealed class UpdateBusinessUnitFieldRestrictionTests
 {
-    private readonly IBusinessUnitRepository _repository = Substitute.For<IBusinessUnitRepository>();
-    private readonly ILegalEntityRepository _legalEntityRepository = Substitute.For<ILegalEntityRepository>();
+    private readonly IBusinessUnitRepository _repository =
+        Substitute.For<IBusinessUnitRepository>();
+    private readonly ILegalEntityRepository _legalEntityRepository =
+        Substitute.For<ILegalEntityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateBusinessUnitCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateBusinessUnitCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateBusinessUnitCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _businessUnitId = Guid.NewGuid();
@@ -109,7 +115,12 @@ public sealed class UpdateBusinessUnitFieldRestrictionTests
     {
         SetRestrictedFields("businessunits"); // nothing restricted for "businessunits"
 
-        var command = new UpdateBusinessUnitCommand(EncryptedId, "New Business Unit Name", EncryptedLegalEntityId, null);
+        var command = new UpdateBusinessUnitCommand(
+            EncryptedId,
+            "New Business Unit Name",
+            EncryptedLegalEntityId,
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -124,7 +135,12 @@ public sealed class UpdateBusinessUnitFieldRestrictionTests
     {
         SetRestrictedFields("businessunits", "Name");
 
-        var command = new UpdateBusinessUnitCommand(EncryptedId, "Attacker Business Unit Name", EncryptedLegalEntityId, null);
+        var command = new UpdateBusinessUnitCommand(
+            EncryptedId,
+            "Attacker Business Unit Name",
+            EncryptedLegalEntityId,
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -147,7 +163,12 @@ public sealed class UpdateBusinessUnitFieldRestrictionTests
             .GetRestrictedFieldsAsync("businessunits", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateBusinessUnitCommand(EncryptedId, "New Business Unit Name", EncryptedLegalEntityId, null);
+        var command = new UpdateBusinessUnitCommand(
+            EncryptedId,
+            "New Business Unit Name",
+            EncryptedLegalEntityId,
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 

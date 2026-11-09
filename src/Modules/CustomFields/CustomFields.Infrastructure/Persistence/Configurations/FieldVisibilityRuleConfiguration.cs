@@ -19,7 +19,8 @@ public sealed class FieldVisibilityRuleConfiguration : IEntityTypeConfiguration<
 
         builder.Property(r => r.ConcurrencyStamp).IsConcurrencyToken();
 
-        builder.HasOne(r => r.FieldVersionNavigation)
+        builder
+            .HasOne(r => r.FieldVersionNavigation)
             .WithMany()
             .HasForeignKey(r => r.FieldVersionId)
             .OnDelete(DeleteBehavior.Cascade)

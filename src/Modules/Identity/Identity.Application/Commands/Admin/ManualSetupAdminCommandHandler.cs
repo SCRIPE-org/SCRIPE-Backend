@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -15,7 +15,8 @@ namespace Identity.Application.Commands.Admin;
 /// sets the password directly and chooses whether the admin must change it on next login,
 /// instead of waiting for the admin to click the emailed setup link.
 /// </summary>
-public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetupAdminCommand, Result>
+public sealed class ManualSetupAdminCommandHandler
+    : IRequestHandler<ManualSetupAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -103,8 +104,7 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
         }
 
         // Validate password against tenant policy
-        var tenantId = admin.AdminRoles
-            .FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var tenantId = admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
         var passwordResult = await _passwordValidator.ValidateAsync(
             request.NewPassword,
             tenantId,
@@ -160,7 +160,12 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ManualAccountSetup,
             System.Text.Json.JsonSerializer.Serialize(
-                new { AdminId = id, Username = admin.Username, request.MustChangePassword }
+                new
+                {
+                    AdminId = id,
+                    Username = admin.Username,
+                    request.MustChangePassword,
+                }
             ),
             ct
         );

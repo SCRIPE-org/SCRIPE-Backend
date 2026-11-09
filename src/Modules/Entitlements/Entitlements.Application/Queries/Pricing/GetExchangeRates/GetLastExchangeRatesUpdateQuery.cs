@@ -1,6 +1,6 @@
+using System;
 using AstraFlow.Mediator;
 using Core.Application.Common;
-using System;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 

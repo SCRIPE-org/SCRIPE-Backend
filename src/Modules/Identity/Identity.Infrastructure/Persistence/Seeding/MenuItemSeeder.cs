@@ -37,14 +37,14 @@ public static class MenuItemSeeder
     )
     {
         // Build a workspace key → DB Id map for FK resolution
-        var workspacesByKey = await context.Workspaces
-            .AsNoTracking()
+        var workspacesByKey = await context
+            .Workspaces.AsNoTracking()
             .Where(w => !w.IsDeleted)
             .ToDictionaryAsync(w => w.Key.ToLowerInvariant(), w => w.Id, ct);
 
         // Build slug → existing MenuItem map (incl. soft-deleted for upsert safety)
-        var existingBySlug = await context.MenuItems
-            .IgnoreQueryFilters()
+        var existingBySlug = await context
+            .MenuItems.IgnoreQueryFilters()
             .ToDictionaryAsync(m => m.Slug.ToLowerInvariant(), ct);
 
         var counter = new SyncCounter();
@@ -122,13 +122,41 @@ public static class MenuItemSeeder
                 {
                     var changed = false;
 
-                    if (existing.NameEn != def.NameEn) { existing.NameEn = def.NameEn; changed = true; }
-                    if (existing.NameAr != def.NameAr) { existing.NameAr = def.NameAr; changed = true; }
-                    if (existing.Icon != def.Icon) { existing.Icon = def.Icon; changed = true; }
-                    if (existing.Order != def.SortOrder) { existing.Order = def.SortOrder; changed = true; }
-                    if (existing.Href != def.Route) { existing.Href = def.Route; changed = true; }
-                    if (existing.Resource != def.Resource) { existing.Resource = def.Resource; changed = true; }
-                    if (existing.FeatureFlag != def.FeatureFlag) { existing.FeatureFlag = def.FeatureFlag; changed = true; }
+                    if (existing.NameEn != def.NameEn)
+                    {
+                        existing.NameEn = def.NameEn;
+                        changed = true;
+                    }
+                    if (existing.NameAr != def.NameAr)
+                    {
+                        existing.NameAr = def.NameAr;
+                        changed = true;
+                    }
+                    if (existing.Icon != def.Icon)
+                    {
+                        existing.Icon = def.Icon;
+                        changed = true;
+                    }
+                    if (existing.Order != def.SortOrder)
+                    {
+                        existing.Order = def.SortOrder;
+                        changed = true;
+                    }
+                    if (existing.Href != def.Route)
+                    {
+                        existing.Href = def.Route;
+                        changed = true;
+                    }
+                    if (existing.Resource != def.Resource)
+                    {
+                        existing.Resource = def.Resource;
+                        changed = true;
+                    }
+                    if (existing.FeatureFlag != def.FeatureFlag)
+                    {
+                        existing.FeatureFlag = def.FeatureFlag;
+                        changed = true;
+                    }
                     if (existing.RequiresTenantContext != def.RequiresTenantContext)
                     {
                         existing.RequiresTenantContext = def.RequiresTenantContext;
@@ -195,11 +223,13 @@ public static class MenuItemSeeder
             if (def.Children is { Count: > 0 })
             {
                 await SyncItemsAsync(
-                    context, def.Children,
+                    context,
+                    def.Children,
                     parentId: itemId,
                     workspaceId: workspaceId,
                     existingBySlug,
-                    counter, ct
+                    counter,
+                    ct
                 );
             }
         }
@@ -216,39 +246,50 @@ public static class MenuItemSeeder
         CancellationToken ct
     )
     {
-        var adminWorkspace = await context.Workspaces
-            .AsNoTracking()
+        var adminWorkspace = await context
+            .Workspaces.AsNoTracking()
             .FirstOrDefaultAsync(w => w.Key.ToLower() == "admin", ct);
 
-        if (adminWorkspace == null) return;
+        if (adminWorkspace == null)
+            return;
 
-        var overviewItem = await context.MenuItems
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(m => m.WorkspaceId == adminWorkspace.Id && m.Slug.ToLower() == "overview", ct);
+        var overviewItem = await context
+            .MenuItems.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                m => m.WorkspaceId == adminWorkspace.Id && m.Slug.ToLower() == "overview",
+                ct
+            );
 
-        if (overviewItem == null) return;
+        if (overviewItem == null)
+            return;
 
         // Legacy items to migrate: "dashboard" and "home"
         var legacySlugs = new[] { "dashboard", "home" };
-        var legacyItems = await context.MenuItems
-            .IgnoreQueryFilters()
-            .Where(m => m.WorkspaceId == adminWorkspace.Id && legacySlugs.Contains(m.Slug.ToLower()) && m.Id != overviewItem.Id && !m.IsDeleted)
+        var legacyItems = await context
+            .MenuItems.IgnoreQueryFilters()
+            .Where(m =>
+                m.WorkspaceId == adminWorkspace.Id
+                && legacySlugs.Contains(m.Slug.ToLower())
+                && m.Id != overviewItem.Id
+                && !m.IsDeleted
+            )
             .ToListAsync(ct);
 
-        if (legacyItems.Count == 0) return;
+        if (legacyItems.Count == 0)
+            return;
 
         foreach (var legacyItem in legacyItems)
         {
             // 1. Migrate RoleMenuItem associations (prevent role lockout)
-            var roleMappings = await context.RoleMenuItems
-                .IgnoreQueryFilters()
+            var roleMappings = await context
+                .RoleMenuItems.IgnoreQueryFilters()
                 .Where(rm => rm.MenuItemId == legacyItem.Id)
                 .ToListAsync(ct);
 
             foreach (var rm in roleMappings)
             {
-                var exists = await context.RoleMenuItems
-                    .IgnoreQueryFilters()
+                var exists = await context
+                    .RoleMenuItems.IgnoreQueryFilters()
                     .AnyAsync(x => x.RoleId == rm.RoleId && x.MenuItemId == overviewItem.Id, ct);
 
                 if (!exists)
@@ -262,24 +303,35 @@ public static class MenuItemSeeder
             }
 
             // 2. Migrate TenantMenuOverrides with Field-by-Field Semantics
-            var tenantOverrides = await context.TenantMenuOverrides
-                .IgnoreQueryFilters()
+            var tenantOverrides = await context
+                .TenantMenuOverrides.IgnoreQueryFilters()
                 .Where(tmo => tmo.MenuItemId == legacyItem.Id)
                 .ToListAsync(ct);
 
             foreach (var tmo in tenantOverrides)
             {
-                var existingOverviewOverride = await context.TenantMenuOverrides
-                    .IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(x => x.TenantId == tmo.TenantId && x.AdminId == tmo.AdminId && x.Scope == tmo.Scope && x.MenuItemId == overviewItem.Id, ct);
+                var existingOverviewOverride = await context
+                    .TenantMenuOverrides.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.TenantId == tmo.TenantId
+                            && x.AdminId == tmo.AdminId
+                            && x.Scope == tmo.Scope
+                            && x.MenuItemId == overviewItem.Id,
+                        ct
+                    );
 
                 if (existingOverviewOverride == null)
                 {
                     tmo.MenuItemId = overviewItem.Id;
 
                     // Clean up default names so new localized "Overview" appears
-                    if (tmo.NameEnOverride?.Trim().Equals("Dashboard", StringComparison.OrdinalIgnoreCase) == true ||
-                        tmo.NameEnOverride?.Trim().Equals("System Dashboard", StringComparison.OrdinalIgnoreCase) == true)
+                    if (
+                        tmo.NameEnOverride?.Trim()
+                            .Equals("Dashboard", StringComparison.OrdinalIgnoreCase) == true
+                        || tmo.NameEnOverride?.Trim()
+                            .Equals("System Dashboard", StringComparison.OrdinalIgnoreCase) == true
+                    )
                     {
                         tmo.NameEnOverride = null;
                         tmo.NameArOverride = null;
@@ -314,19 +366,32 @@ public static class MenuItemSeeder
         CancellationToken ct
     )
     {
-        var partyWorkspace = await context.Workspaces
-            .AsNoTracking()
+        var partyWorkspace = await context
+            .Workspaces.AsNoTracking()
             .FirstOrDefaultAsync(w => w.Key.ToLower() == "party-kernel", ct);
 
-        if (partyWorkspace == null) return;
+        if (partyWorkspace == null)
+            return;
 
-        var overviewItem = await context.MenuItems
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(m => m.WorkspaceId == partyWorkspace.Id && m.Slug.ToLower() == "contacts-overview" && !m.IsDeleted, ct);
+        var overviewItem = await context
+            .MenuItems.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                m =>
+                    m.WorkspaceId == partyWorkspace.Id
+                    && m.Slug.ToLower() == "contacts-overview"
+                    && !m.IsDeleted,
+                ct
+            );
 
-        var directoryItem = await context.MenuItems
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(m => m.WorkspaceId == partyWorkspace.Id && m.Slug.ToLower() == "parties" && !m.IsDeleted, ct);
+        var directoryItem = await context
+            .MenuItems.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                m =>
+                    m.WorkspaceId == partyWorkspace.Id
+                    && m.Slug.ToLower() == "parties"
+                    && !m.IsDeleted,
+                ct
+            );
 
         var retiredSlugs = new[]
         {
@@ -335,12 +400,17 @@ public static class MenuItemSeeder
             "party-roles",
             "party-relationships",
             "contact-points",
-            "merge-candidates"
+            "merge-candidates",
         };
 
-        var legacyItems = await context.MenuItems
-            .IgnoreQueryFilters()
-            .Where(m => m.WorkspaceId == partyWorkspace.Id && m.IsSystem && retiredSlugs.Contains(m.Slug.ToLower()) && !m.IsDeleted)
+        var legacyItems = await context
+            .MenuItems.IgnoreQueryFilters()
+            .Where(m =>
+                m.WorkspaceId == partyWorkspace.Id
+                && m.IsSystem
+                && retiredSlugs.Contains(m.Slug.ToLower())
+                && !m.IsDeleted
+            )
             .ToListAsync(ct);
 
         var changed = false;
@@ -355,8 +425,8 @@ public static class MenuItemSeeder
 
         if (overviewItem != null && directoryItem != null)
         {
-            var directoryRoles = await context.RoleMenuItems
-                .IgnoreQueryFilters()
+            var directoryRoles = await context
+                .RoleMenuItems.IgnoreQueryFilters()
                 .Where(rm => rm.MenuItemId == directoryItem.Id && !rm.IsDeleted)
                 .Select(rm => rm.RoleId)
                 .Distinct()
@@ -364,19 +434,28 @@ public static class MenuItemSeeder
 
             foreach (var roleId in directoryRoles)
             {
-                var hasOverview = await context.RoleMenuItems
-                    .IgnoreQueryFilters()
-                    .AnyAsync(rm => rm.RoleId == roleId && rm.MenuItemId == overviewItem.Id && !rm.IsDeleted, ct);
+                var hasOverview = await context
+                    .RoleMenuItems.IgnoreQueryFilters()
+                    .AnyAsync(
+                        rm =>
+                            rm.RoleId == roleId
+                            && rm.MenuItemId == overviewItem.Id
+                            && !rm.IsDeleted,
+                        ct
+                    );
 
                 if (!hasOverview)
                 {
-                    await context.RoleMenuItems.AddAsync(new RoleMenuItem
-                    {
-                        Id = Guid.NewGuid(),
-                        RoleId = roleId,
-                        MenuItemId = overviewItem.Id,
-                        CreatedAt = DateTime.UtcNow
-                    }, ct);
+                    await context.RoleMenuItems.AddAsync(
+                        new RoleMenuItem
+                        {
+                            Id = Guid.NewGuid(),
+                            RoleId = roleId,
+                            MenuItemId = overviewItem.Id,
+                            CreatedAt = DateTime.UtcNow,
+                        },
+                        ct
+                    );
                     changed = true;
                 }
             }
@@ -385,7 +464,10 @@ public static class MenuItemSeeder
         if (changed)
         {
             await context.SaveChangesAsync(ct);
-            logger.LogInformation("PartyKernel menu reconciliation complete: retired {Count} raw join-table items.", legacyItems.Count);
+            logger.LogInformation(
+                "PartyKernel menu reconciliation complete: retired {Count} raw join-table items.",
+                legacyItems.Count
+            );
         }
     }
 
@@ -406,12 +488,15 @@ public static class MenuItemSeeder
             "venue-resource-profiles",
             "venue-sites",
             "venue-setup",
-            "venue-availability"
+            "venue-availability",
         };
 
-        var legacyItems = await context.MenuItems
-            .IgnoreQueryFilters()
-            .Where(m => (legacySlugs.Contains(m.Slug) || legacySlugs.Contains(m.Slug.ToLower())) && !m.IsDeleted)
+        var legacyItems = await context
+            .MenuItems.IgnoreQueryFilters()
+            .Where(m =>
+                (legacySlugs.Contains(m.Slug) || legacySlugs.Contains(m.Slug.ToLower()))
+                && !m.IsDeleted
+            )
             .ToListAsync(ct);
 
         if (legacyItems.Count > 0)
@@ -425,7 +510,10 @@ public static class MenuItemSeeder
             }
 
             await context.SaveChangesAsync(ct);
-            logger.LogInformation("Venue menu reconciliation complete: retired {Count} legacy menu items.", legacyItems.Count);
+            logger.LogInformation(
+                "Venue menu reconciliation complete: retired {Count} legacy menu items.",
+                legacyItems.Count
+            );
         }
     }
 
@@ -435,5 +523,10 @@ public static class MenuItemSeeder
     public static Task RetireLegacyVenueMenuItemsAsync(
         IdentityDbContext context,
         CancellationToken cancellationToken = default
-    ) => RetireLegacyVenueMenuItemsAsync(context, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, cancellationToken);
+    ) =>
+        RetireLegacyVenueMenuItemsAsync(
+            context,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+            cancellationToken
+        );
 }

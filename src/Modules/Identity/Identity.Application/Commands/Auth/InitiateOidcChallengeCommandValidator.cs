@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for InitiateOidcChallengeCommand.
 /// </summary>
-public sealed class InitiateOidcChallengeCommandValidator : AbstractValidator<InitiateOidcChallengeCommand>
+public sealed class InitiateOidcChallengeCommandValidator
+    : AbstractValidator<InitiateOidcChallengeCommand>
 {
     public InitiateOidcChallengeCommandValidator()
     {

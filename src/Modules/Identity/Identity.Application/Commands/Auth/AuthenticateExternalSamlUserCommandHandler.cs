@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -75,7 +75,6 @@ public sealed class AuthenticateExternalSamlUserCommandHandler
             ct
         );
 
-
         // 2. Auto-Linking Engine
         if (externalLogin == null)
         {
@@ -87,8 +86,14 @@ public sealed class AuthenticateExternalSamlUserCommandHandler
             // GetByEmailAsync falls back to when tenantId is null is safe in that case. A
             // tenant-registered custom IdP must never resolve to an account outside its
             // own tenant. See SCRIPE_System_Recovery_Master_Ledger.md SF-1.
-            var existingAdmin = await _adminRepository.GetByEmailAsync(request.Email, provider.TenantId);
-            var existingUser = await _userRepository.GetByEmailAsync(request.Email, provider.TenantId);
+            var existingAdmin = await _adminRepository.GetByEmailAsync(
+                request.Email,
+                provider.TenantId
+            );
+            var existingUser = await _userRepository.GetByEmailAsync(
+                request.Email,
+                provider.TenantId
+            );
 
             if (existingAdmin != null || existingUser != null)
             {
@@ -117,10 +122,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandler
         // 3. Authenticate and Generate JWTs
         if (externalLogin.AdminId.HasValue)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(
-                externalLogin.AdminId.Value,
-                ct
-            );
+            var admin = await _adminRepository.GetWithRolesAsync(externalLogin.AdminId.Value, ct);
             if (admin == null)
             {
                 return Result.Failure<SamlAuthResult>(
@@ -208,10 +210,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandler
         }
         else if (externalLogin.UserId.HasValue)
         {
-            var user = await _userRepository.GetByIdAsync(
-                externalLogin.UserId.Value,
-                ct
-            );
+            var user = await _userRepository.GetByIdAsync(externalLogin.UserId.Value, ct);
             if (user == null || !user.IsActive)
             {
                 return Result.Failure<SamlAuthResult>(

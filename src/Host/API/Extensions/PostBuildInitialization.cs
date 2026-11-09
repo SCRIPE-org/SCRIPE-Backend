@@ -1,4 +1,3 @@
-
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Diagnostics;
@@ -20,6 +19,15 @@ public static class PostBuildInitialization
     /// </summary>
     public static void InitializePostBuild(this WebApplication app)
     {
+        // ═══════════════════════════════════════════════════════════
+        // Configure SecureIdEncryptResolver ambient service for convention mapping profiles
+        // ═══════════════════════════════════════════════════════════
+        var idEncryption = app.Services.GetService<IIdEncryptionService>();
+        if (idEncryption is not null)
+        {
+            Core.Application.Mapping.Resolvers.SecureIdEncryptResolver.Configure(idEncryption);
+        }
+
         // ═══════════════════════════════════════════════════════════
         // Webhook event catalogs (auto-discovery via IWebhookEventCatalog)
         // Each module registers its catalog in DI; this loop discovers and invokes them all.
@@ -48,14 +56,14 @@ public static class PostBuildInitialization
         // Findings are logged at appropriate severity levels; errors abort startup by default.
         // Behavior governed by AstraFlow:Diagnostics in appsettings.json.
         // ═══════════════════════════════════════════════════════════
-        var diagnosticsOptions = app.Services
-            .GetRequiredService<IOptions<ScripeAstraFlowDiagnosticsOptions>>()
+        var diagnosticsOptions = app
+            .Services.GetRequiredService<IOptions<ScripeAstraFlowDiagnosticsOptions>>()
             .Value;
 
         AstraFlowStartupDiagnostics.RunAndLog(app.Services, diagnosticsOptions);
 
-        var startupLogger = app.Services
-            .GetRequiredService<ILoggerFactory>()
+        var startupLogger = app
+            .Services.GetRequiredService<ILoggerFactory>()
             .CreateLogger("SCRIPE.Startup");
 
         // ═══════════════════════════════════════════════════════════
@@ -67,10 +75,10 @@ public static class PostBuildInitialization
         if (featureChecker is NoOpFeatureChecker)
         {
             startupLogger.LogCritical(
-                "ENTITLEMENTS SAFETY: IFeatureChecker is NoOpFeatureChecker. " +
-                "All features appear ENABLED and all quotas are UNLIMITED for every tenant. " +
-                "If the Entitlements module should be active, verify module loading, DB configuration, and DI registration. " +
-                "This is a production risk — subscriptions will NOT be enforced."
+                "ENTITLEMENTS SAFETY: IFeatureChecker is NoOpFeatureChecker. "
+                    + "All features appear ENABLED and all quotas are UNLIMITED for every tenant. "
+                    + "If the Entitlements module should be active, verify module loading, DB configuration, and DI registration. "
+                    + "This is a production risk — subscriptions will NOT be enforced."
             );
         }
 
@@ -93,31 +101,31 @@ public static class PostBuildInitialization
             if (publicEditionProvider is NoOpPublicEditionProvider)
             {
                 startupLogger.LogCritical(
-                    "SIGNUP SAFETY: IPublicEditionProvider is NoOpPublicEditionProvider. " +
-                    "The self-service signup flow (/api/signup/*) will return an empty editions list — " +
-                    "users cannot select a subscription plan and signup will silently fail. " +
-                    "Load the Entitlements module (MODULE_NAME=\"\" or MODULE_NAME=\"Entitlements\") " +
-                    "or register a custom IPublicEditionProvider implementation."
+                    "SIGNUP SAFETY: IPublicEditionProvider is NoOpPublicEditionProvider. "
+                        + "The self-service signup flow (/api/signup/*) will return an empty editions list — "
+                        + "users cannot select a subscription plan and signup will silently fail. "
+                        + "Load the Entitlements module (MODULE_NAME=\"\" or MODULE_NAME=\"Entitlements\") "
+                        + "or register a custom IPublicEditionProvider implementation."
                 );
             }
 
             var stripeSecret = app.Configuration["Stripe:WebhookSecret"];
             if (!string.IsNullOrWhiteSpace(stripeSecret))
             {
-                var signupSessionRepo = sp.GetService<Identity.Domain.Interfaces.ISignupSessionRepository>();
+                var signupSessionRepo =
+                    sp.GetService<Identity.Domain.Interfaces.ISignupSessionRepository>();
                 if (signupSessionRepo is null)
                 {
                     startupLogger.LogWarning(
-                        "SIGNUP SAFETY: Stripe webhooks are enabled (Stripe:WebhookSecret is set) " +
-                        "but ISignupSessionRepository is not registered. " +
-                        "Stripe checkout.session.completed events will be published as " +
-                        "SignupCheckoutCompletedEvent but no handler will activate the SignupSession. " +
-                        "Load the Identity module to enable the full self-service signup flow."
+                        "SIGNUP SAFETY: Stripe webhooks are enabled (Stripe:WebhookSecret is set) "
+                            + "but ISignupSessionRepository is not registered. "
+                            + "Stripe checkout.session.completed events will be published as "
+                            + "SignupCheckoutCompletedEvent but no handler will activate the SignupSession. "
+                            + "Load the Identity module to enable the full self-service signup flow."
                     );
                 }
             }
         }
-
 
         // ═══════════════════════════════════════════════════════════
         // Signup topology guard:
@@ -130,34 +138,40 @@ public static class PostBuildInitialization
         var signupEnabled = app.Configuration.GetValue<bool>("Signup:Enabled", true);
         if (signupEnabled && !string.IsNullOrWhiteSpace(moduleName))
         {
-            var activeServices = app.Configuration
-                .GetSection($"Architecture:ServerRoles:{moduleName}:Services")
+            var activeServices = app
+                .Configuration.GetSection($"Architecture:ServerRoles:{moduleName}:Services")
                 .GetChildren()
                 .Select(s => s.Value)
                 .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Cast<string>()
                 .ToList();
 
-            if (activeServices.Count == 0 &&
-                (moduleName.Equals("Auth", StringComparison.OrdinalIgnoreCase) ||
-                 moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase)))
+            if (
+                activeServices.Count == 0
+                && (
+                    moduleName.Equals("Auth", StringComparison.OrdinalIgnoreCase)
+                    || moduleName.Equals("Identity", StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
                 activeServices.Add("Identity");
                 activeServices.Add("Entitlements");
             }
 
-            var hasSignupTopology = activeServices.Contains("Identity", StringComparer.OrdinalIgnoreCase)
+            var hasSignupTopology =
+                activeServices.Contains("Identity", StringComparer.OrdinalIgnoreCase)
                 && activeServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase);
 
             if (!hasSignupTopology)
             {
                 startupLogger.LogCritical(
-                    "SIGNUP TOPOLOGY: Self-service signup requires monolith deployment or a composite " +
-                    "Auth/Identity server role that loads both Identity and Entitlements in the same process. " +
-                    "Current MODULE_NAME=\"{ModuleName}\". Public signup endpoints guarded by " +
-                    "RequireSignupRuntimeAttribute return 503 in this topology. This is not a true " +
-                    "distributed microservice signup flow until cross-process event delivery is implemented.",
-                    moduleName);
+                    "SIGNUP TOPOLOGY: Self-service signup requires monolith deployment or a composite "
+                        + "Auth/Identity server role that loads both Identity and Entitlements in the same process. "
+                        + "Current MODULE_NAME=\"{ModuleName}\". Public signup endpoints guarded by "
+                        + "RequireSignupRuntimeAttribute return 503 in this topology. This is not a true "
+                        + "distributed microservice signup flow until cross-process event delivery is implemented.",
+                    moduleName
+                );
             }
         }
     }
@@ -170,8 +184,8 @@ public static class PostBuildInitialization
     /// </summary>
     public static async Task InitializeDatabaseSchemasAsync(this WebApplication app)
     {
-        var startupLogger = app.Services
-            .GetRequiredService<ILoggerFactory>()
+        var startupLogger = app
+            .Services.GetRequiredService<ILoggerFactory>()
             .CreateLogger("SCRIPE.Startup.Database");
 
         using var scope = app.Services.CreateScope();
@@ -183,20 +197,33 @@ public static class PostBuildInitialization
             return;
         }
 
-        startupLogger.LogDebug("Found {Count} context types in OutboxContextRegistry.", registry.ContextTypes.Count);
+        startupLogger.LogDebug(
+            "Found {Count} context types in OutboxContextRegistry.",
+            registry.ContextTypes.Count
+        );
         foreach (var contextType in registry.ContextTypes)
         {
             try
             {
-                if (sp.GetService(contextType) is Core.Infrastructure.Database.BaseDbContext dbContext)
+                if (
+                    sp.GetService(contextType)
+                    is Core.Infrastructure.Database.BaseDbContext dbContext
+                )
                 {
                     await dbContext.EnsureSchemaCreatedAsync();
-                    startupLogger.LogInformation("Ensured schema exists for {ContextType}", contextType.Name);
+                    startupLogger.LogInformation(
+                        "Ensured schema exists for {ContextType}",
+                        contextType.Name
+                    );
                 }
             }
             catch (Exception ex)
             {
-                startupLogger.LogWarning(ex, "Failed to ensure schema for {ContextType}. Startup will continue.", contextType.Name);
+                startupLogger.LogWarning(
+                    ex,
+                    "Failed to ensure schema for {ContextType}. Startup will continue.",
+                    contextType.Name
+                );
             }
         }
 
@@ -206,11 +233,16 @@ public static class PostBuildInitialization
             try
             {
                 await outboxInitializer.EnsureAllTablesAsync();
-                startupLogger.LogInformation("Ensured outbox and inbox tables exist across all module schemas.");
+                startupLogger.LogInformation(
+                    "Ensured outbox and inbox tables exist across all module schemas."
+                );
             }
             catch (Exception ex)
             {
-                startupLogger.LogWarning(ex, "Failed to ensure outbox tables during startup database initialization.");
+                startupLogger.LogWarning(
+                    ex,
+                    "Failed to ensure outbox tables during startup database initialization."
+                );
             }
         }
         startupLogger.LogDebug("Completed InitializeDatabaseSchemasAsync.");

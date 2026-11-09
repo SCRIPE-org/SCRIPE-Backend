@@ -17,7 +17,8 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                 table: "crm_opportunities",
                 type: "nvarchar(120)",
                 maxLength: 120,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "SolutionFitConfirmed",
@@ -25,7 +26,8 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                 table: "crm_opportunities",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.CreateTable(
                 name: "crm_sales_activities",
@@ -39,20 +41,43 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                     OpportunityId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     PartyId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ActivityKind = table.Column<int>(type: "int", nullable: false),
-                    Summary = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    BodyText = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true),
-                    MetadataJson = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true),
+                    Summary = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
+                    BodyText = table.Column<string>(
+                        type: "nvarchar(4000)",
+                        maxLength: 4000,
+                        nullable: true
+                    ),
+                    MetadataJson = table.Column<string>(
+                        type: "nvarchar(4000)",
+                        maxLength: 4000,
+                        nullable: true
+                    ),
                     WorkItemRefId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    CommunicationRefId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    CommunicationRefId = table.Column<Guid>(
+                        type: "uniqueidentifier",
+                        nullable: true
+                    ),
                     ContainsPii = table.Column<bool>(type: "bit", nullable: false),
                     ActorUserId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    ActorDisplaySnapshot = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    ActorDisplaySnapshot = table.Column<string>(
+                        type: "nvarchar(200)",
+                        maxLength: 200,
+                        nullable: false
+                    ),
                     OccurredAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                 },
                 constraints: table =>
                 {
@@ -63,88 +88,100 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         principalSchema: "crm",
                         principalTable: "crm_account_party_refs",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Restrict
+                    );
                     table.ForeignKey(
                         name: "FK_crm_sales_activities_crm_leads_LeadId",
                         column: x => x.LeadId,
                         principalSchema: "crm",
                         principalTable: "crm_leads",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Restrict
+                    );
                     table.ForeignKey(
                         name: "FK_crm_sales_activities_crm_opportunities_OpportunityId",
                         column: x => x.OpportunityId,
                         principalSchema: "crm",
                         principalTable: "crm_opportunities",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_crm_sales_activities_AccountId",
                 schema: "crm",
                 table: "crm_sales_activities",
-                column: "AccountId");
+                column: "AccountId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_crm_sales_activities_LeadId",
                 schema: "crm",
                 table: "crm_sales_activities",
-                column: "LeadId");
+                column: "LeadId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_crm_sales_activities_OpportunityId",
                 schema: "crm",
                 table: "crm_sales_activities",
-                column: "OpportunityId");
+                column: "OpportunityId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_crm_sales_activities_TenantId",
                 schema: "crm",
                 table: "crm_sales_activities",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_crm_sales_activities_TenantId_AccountId",
                 schema: "crm",
                 table: "crm_sales_activities",
-                columns: new[] { "TenantId", "AccountId" });
+                columns: new[] { "TenantId", "AccountId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_crm_sales_activities_TenantId_LeadId",
                 schema: "crm",
                 table: "crm_sales_activities",
-                columns: new[] { "TenantId", "LeadId" });
+                columns: new[] { "TenantId", "LeadId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_crm_sales_activities_TenantId_OccurredAtUtc",
                 schema: "crm",
                 table: "crm_sales_activities",
-                columns: new[] { "TenantId", "OccurredAtUtc" });
+                columns: new[] { "TenantId", "OccurredAtUtc" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_crm_sales_activities_TenantId_OpportunityId",
                 schema: "crm",
                 table: "crm_sales_activities",
-                columns: new[] { "TenantId", "OpportunityId" });
+                columns: new[] { "TenantId", "OpportunityId" }
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "crm_sales_activities",
-                schema: "crm");
+            migrationBuilder.DropTable(name: "crm_sales_activities", schema: "crm");
 
             migrationBuilder.DropColumn(
                 name: "PrimaryContactRole",
                 schema: "crm",
-                table: "crm_opportunities");
+                table: "crm_opportunities"
+            );
 
             migrationBuilder.DropColumn(
                 name: "SolutionFitConfirmed",
                 schema: "crm",
-                table: "crm_opportunities");
+                table: "crm_opportunities"
+            );
         }
     }
 }

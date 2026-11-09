@@ -1,14 +1,13 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Theme;
-
 
 /// <summary>
 /// Apply a theme to the current tenant's draft branding.
@@ -20,8 +19,7 @@ namespace Identity.Application.Queries.Theme;
 /// 5. Increments usage count
 /// Does NOT auto-publish — tenant must still click Publish.
 /// </summary>
-public sealed class ApplyThemeCommandHandler
-    : IRequestHandler<ApplyThemeCommand, Result>
+public sealed class ApplyThemeCommandHandler : IRequestHandler<ApplyThemeCommand, Result>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ITenantRepository _tenantRepo;
@@ -34,7 +32,8 @@ public sealed class ApplyThemeCommandHandler
         ITenantRepository tenantRepo,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _themeRepo = themeRepo;
         _tenantRepo = tenantRepo;
@@ -48,34 +47,61 @@ public sealed class ApplyThemeCommandHandler
         // Resolve target tenant: use TenantId from command (system admin drilldown) or current user
         var targetTenantId = request.TargetTenantId ?? _currentUser.TenantId;
         if (!targetTenantId.HasValue)
-            return Result.Failure(Error.Forbidden("Theme.NoTenant",
-                "System admins must specify a target tenant or use drilldown context"));
+            return Result.Failure(
+                Error.Forbidden(
+                    "Theme.NoTenant",
+                    "System admins must specify a target tenant or use drilldown context"
+                )
+            );
 
         var theme = await _themeRepo.GetBySlugAsync(request.Slug, ct);
         if (theme == null || !theme.IsActive)
-            return Result.Failure(Error.NotFound("Theme.NotFound", $"Theme '{request.Slug}' not found"));
+            return Result.Failure(
+                Error.NotFound("Theme.NotFound", $"Theme '{request.Slug}' not found")
+            );
 
         // Business rule: cannot apply deprecated themes
         if (theme.DeprecatedAt.HasValue)
-            return Result.Failure(Error.Validation("Theme.Deprecated",
-                $"Theme '{request.Slug}' is deprecated. {theme.DeprecationNotice}"));
+            return Result.Failure(
+                Error.Validation(
+                    "Theme.Deprecated",
+                    $"Theme '{request.Slug}' is deprecated. {theme.DeprecationNotice}"
+                )
+            );
 
         // Business rule: pricing/edition gating (server-side)
         bool isSystemAdmin = !_currentUser.TenantId.HasValue;
         if (!isSystemAdmin)
         {
-            var tenantTierLevel = await _featureChecker.GetTenantTierLevelAsync(targetTenantId.Value, ct);
+            var tenantTierLevel = await _featureChecker.GetTenantTierLevelAsync(
+                targetTenantId.Value,
+                ct
+            );
             var purchasedIds = await _themeRepo.GetPurchasedThemeIdsAsync(targetTenantId.Value, ct);
 
-            if (!GetThemeMarketplaceQueryHandler.IsThemeAvailable(theme, tenantTierLevel, purchasedIds))
+            if (
+                !GetThemeMarketplaceQueryHandler.IsThemeAvailable(
+                    theme,
+                    tenantTierLevel,
+                    purchasedIds
+                )
+            )
             {
                 // Not available — check if buyable
                 if (GetThemeMarketplaceQueryHandler.IsThemeBuyable(theme))
-                    return Result.Failure(Error.Forbidden("Theme.PurchaseRequired",
-                        $"This theme requires purchase ({theme.Price} {theme.PriceCurrency})"));
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "Theme.PurchaseRequired",
+                            $"This theme requires purchase ({theme.Price} {theme.PriceCurrency})"
+                        )
+                    );
                 else
-                    return Result.Failure(Error.Forbidden("Theme.EditionRequired",
-                        $"This theme requires edition tier {theme.MinTierLevel} or higher"));
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "Theme.EditionRequired",
+                            $"This theme requires edition tier {theme.MinTierLevel} or higher"
+                        )
+                    );
             }
         }
         // System admins bypass all gating — they can apply any theme to any tenant
@@ -87,7 +113,9 @@ public sealed class ApplyThemeCommandHandler
         // Get tenant settings to apply theme
         var settings = tenant.Settings;
         if (settings == null)
-            return Result.Failure(Error.NotFound("TenantSettings.NotFound", "Tenant settings not found"));
+            return Result.Failure(
+                Error.NotFound("TenantSettings.NotFound", "Tenant settings not found")
+            );
 
         // Get previous theme slug for audit log
         var previousSlug = await _themeRepo.GetCurrentThemeSlugAsync(targetTenantId.Value, ct);
@@ -95,7 +123,10 @@ public sealed class ApplyThemeCommandHandler
         // CORE: Copy ThemeDataJson → DraftBrandingJson
         if (request.MergeWithCurrent && !string.IsNullOrEmpty(settings.DraftBrandingJson))
         {
-            settings.DraftBrandingJson = DeepMergeJson(settings.DraftBrandingJson, theme.ThemeDataJson);
+            settings.DraftBrandingJson = DeepMergeJson(
+                settings.DraftBrandingJson,
+                theme.ThemeDataJson
+            );
         }
         else
         {
@@ -128,7 +159,8 @@ public sealed class ApplyThemeCommandHandler
 
     private static string DeepMergeJson(string targetJson, string? sourceJson)
     {
-        if (string.IsNullOrEmpty(sourceJson)) return targetJson;
+        if (string.IsNullOrEmpty(sourceJson))
+            return targetJson;
 
         try
         {

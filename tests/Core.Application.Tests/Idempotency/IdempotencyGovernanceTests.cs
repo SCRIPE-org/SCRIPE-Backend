@@ -36,7 +36,9 @@ public sealed class IdempotencyGovernanceTests
     [IdempotencyExempt("boilerplate")]
     private sealed record DummyBoilerplateExemptCommand(string Metric) : ICommand<Result>;
 
-    private sealed record DummyValidIdempotentCommand(string Value) : ICommand<Result>, IIdempotentCommand
+    private sealed record DummyValidIdempotentCommand(string Value)
+        : ICommand<Result>,
+            IIdempotentCommand
     {
         public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     }
@@ -47,20 +49,27 @@ public sealed class IdempotencyGovernanceTests
     [IdempotencyExempt("Append-only telemetry/metric: High-frequency tracking")]
     private sealed record DummyValidExemptCommand(string Metric) : ICommand<Result>;
 
-    private sealed record DummyStrictKeyCommand(string Value) : ICommand<Result<Guid>>, IIdempotentCommand
+    private sealed record DummyStrictKeyCommand(string Value)
+        : ICommand<Result<Guid>>,
+            IIdempotentCommand
     {
         public string? IdempotencyKey { get; init; } = null;
         public bool RequiresIdempotencyKey => true;
     }
 
-    private sealed record DummyNonCacheableCommand(string Value) : ICommand<Result<Guid>>, IIdempotentCommand, IContainsSecretsInResponse
+    private sealed record DummyNonCacheableCommand(string Value)
+        : ICommand<Result<Guid>>,
+            IIdempotentCommand,
+            IContainsSecretsInResponse
     {
         public string? IdempotencyKey { get; init; } = "test-non-cacheable-key";
         public bool IsResponseCacheable => false;
         public bool UsesModuleReceiptStore => false;
     }
 
-    private sealed record DummyStreamCommand(string Value) : ICommand<Result<Stream>>, IIdempotentCommand
+    private sealed record DummyStreamCommand(string Value)
+        : ICommand<Result<Stream>>,
+            IIdempotentCommand
     {
         public string? IdempotencyKey { get; init; } = "stream-test-key";
         public bool UsesModuleReceiptStore => false;
@@ -70,20 +79,33 @@ public sealed class IdempotencyGovernanceTests
     {
         public readonly Dictionary<string, object> Store = new(StringComparer.Ordinal);
 
-        public Task<T?> GetAsync<T>(string key, CancellationToken ct = default) where T : class
+        public Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
+            where T : class
         {
             if (Store.TryGetValue(key, out var val) && val is T typed)
                 return Task.FromResult<T?>(typed);
             return Task.FromResult<T?>(default);
         }
 
-        public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default) where T : class
+        public Task SetAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
         {
             Store[key] = value;
             return Task.CompletedTask;
         }
 
-        public Task<bool> TryAddAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default) where T : class
+        public Task<bool> TryAddAsync<T>(
+            string key,
+            T value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class
         {
             if (Store.ContainsKey(key))
                 return Task.FromResult(false);
@@ -91,26 +113,47 @@ public sealed class IdempotencyGovernanceTests
             return Task.FromResult(true);
         }
 
-        public Task<long> SetMaxAsync(string key, long value, TimeSpan? expiration = null, CancellationToken ct = default) => Task.FromResult(value);
-        public Task<long?> GetLongAsync(string key, CancellationToken ct = default) => Task.FromResult<long?>(null);
+        public Task<long> SetMaxAsync(
+            string key,
+            long value,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        ) => Task.FromResult(value);
+
+        public Task<long?> GetLongAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult<long?>(null);
+
         public Task RemoveAsync(string key, CancellationToken ct = default)
         {
             Store.Remove(key);
             return Task.CompletedTask;
         }
-        public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<T> GetOrCreateAsync<T>(string key, Func<Task<T>> factory, TimeSpan? expiration = null, CancellationToken ct = default) where T : class => factory();
-        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) => Task.FromResult(Store.ContainsKey(key));
+
+        public Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        public Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken ct = default
+        )
+            where T : class => factory();
+
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(Store.ContainsKey(key));
     }
 
     private sealed class MockServiceProvider : IServiceProvider
     {
         private readonly ICacheService _cache;
+
         public MockServiceProvider(ICacheService cache) => _cache = cache;
 
         public object? GetService(Type serviceType)
         {
-            if (serviceType == typeof(ICacheService)) return _cache;
+            if (serviceType == typeof(ICacheService))
+                return _cache;
             return null;
         }
     }
@@ -126,8 +169,13 @@ public sealed class IdempotencyGovernanceTests
         if (type.IsAbstract || type.IsInterface)
             return violations;
 
-        bool isCommand = typeof(ICommand).IsAssignableFrom(type) ||
-            type.GetInterfaces().Any(i => i.Name == "ICommand" || (i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommand<>)));
+        bool isCommand =
+            typeof(ICommand).IsAssignableFrom(type)
+            || type.GetInterfaces()
+                .Any(i =>
+                    i.Name == "ICommand"
+                    || (i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommand<>))
+                );
 
         if (!isCommand)
             return violations;
@@ -138,7 +186,9 @@ public sealed class IdempotencyGovernanceTests
 
         if (!implementsIdempotent && naturalAttr == null && exemptAttr == null)
         {
-            violations.Add($"Command '{type.Name}' lacks an explicit idempotency policy (must implement IIdempotentCommand, [NaturallyIdempotent], or [IdempotencyExempt]).");
+            violations.Add(
+                $"Command '{type.Name}' lacks an explicit idempotency policy (must implement IIdempotentCommand, [NaturallyIdempotent], or [IdempotencyExempt])."
+            );
             return violations;
         }
 
@@ -147,14 +197,24 @@ public sealed class IdempotencyGovernanceTests
         {
             if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 10)
             {
-                violations.Add($"Command '{type.Name}' has insufficient idempotency justification reason: '{reason}' (must be >= 10 chars).");
+                violations.Add(
+                    $"Command '{type.Name}' has insufficient idempotency justification reason: '{reason}' (must be >= 10 chars)."
+                );
             }
             else
             {
                 string lower = reason.Trim().ToLowerInvariant();
-                if (lower.Contains("todo") || lower.Contains("tbd") || lower.Contains("boilerplate") || lower == "reason" || lower == "none")
+                if (
+                    lower.Contains("todo")
+                    || lower.Contains("tbd")
+                    || lower.Contains("boilerplate")
+                    || lower == "reason"
+                    || lower == "none"
+                )
                 {
-                    violations.Add($"Command '{type.Name}' has boilerplate idempotency justification reason: '{reason}'.");
+                    violations.Add(
+                        $"Command '{type.Name}' has boilerplate idempotency justification reason: '{reason}'."
+                    );
                 }
             }
         }
@@ -179,7 +239,10 @@ public sealed class IdempotencyGovernanceTests
     [InlineData(typeof(DummyTodoReasonCommand), "boilerplate")]
     [InlineData(typeof(DummyShortReasonCommand), "insufficient")]
     [InlineData(typeof(DummyBoilerplateExemptCommand), "boilerplate")]
-    public void RedProof_Boilerplate_Or_Short_Reason_Is_Flagged_As_Violation(Type commandType, string expectedErrorSubstr)
+    public void RedProof_Boilerplate_Or_Short_Reason_Is_Flagged_As_Violation(
+        Type commandType,
+        string expectedErrorSubstr
+    )
     {
         var violations = ValidateCommandType(commandType);
 
@@ -215,7 +278,11 @@ public sealed class IdempotencyGovernanceTests
 
         var command = new DummyStrictKeyCommand("MissingKey");
 
-        var response = await behavior.Handle(command, () => Task.FromResult(Result<Guid>.Success(Guid.NewGuid())), CancellationToken.None);
+        var response = await behavior.Handle(
+            command,
+            () => Task.FromResult(Result<Guid>.Success(Guid.NewGuid())),
+            CancellationToken.None
+        );
 
         response.IsFailure.Should().BeTrue();
         response.Error.Type.Should().Be(ErrorType.Validation);
@@ -228,9 +295,17 @@ public sealed class IdempotencyGovernanceTests
         var cache = new InMemoryMockCacheService();
         var provider = new MockServiceProvider(cache);
 
-        var behavior = new IdempotencyBehavior<CRM.Application.Commands.Leads.CreateLeadCommand, Result<CRM.Application.DTOs.Leads.CrmLeadDto>>(
+        var behavior = new IdempotencyBehavior<
+            CRM.Application.Commands.Leads.CreateLeadCommand,
+            Result<CRM.Application.DTOs.Leads.CrmLeadDto>
+        >(
             provider,
-            NullLogger<IdempotencyBehavior<CRM.Application.Commands.Leads.CreateLeadCommand, Result<CRM.Application.DTOs.Leads.CrmLeadDto>>>.Instance
+            NullLogger<
+                IdempotencyBehavior<
+                    CRM.Application.Commands.Leads.CreateLeadCommand,
+                    Result<CRM.Application.DTOs.Leads.CrmLeadDto>
+                >
+            >.Instance
         );
 
         var command = new CRM.Application.Commands.Leads.CreateLeadCommand(
@@ -240,7 +315,11 @@ public sealed class IdempotencyGovernanceTests
             IdempotencyKey: null
         );
 
-        var response = await behavior.Handle(command, () => Task.FromResult(Result.Success<CRM.Application.DTOs.Leads.CrmLeadDto>(null!)), CancellationToken.None);
+        var response = await behavior.Handle(
+            command,
+            () => Task.FromResult(Result.Success<CRM.Application.DTOs.Leads.CrmLeadDto>(null!)),
+            CancellationToken.None
+        );
 
         response.IsFailure.Should().BeTrue();
         response.Error.Type.Should().Be(ErrorType.Validation);
@@ -262,7 +341,11 @@ public sealed class IdempotencyGovernanceTests
         var expectedId = Guid.NewGuid();
         var command = new DummyNonCacheableCommand("NonCacheableData");
 
-        var response = await behavior.Handle(command, () => Task.FromResult(Result<Guid>.Success(expectedId)), CancellationToken.None);
+        var response = await behavior.Handle(
+            command,
+            () => Task.FromResult(Result<Guid>.Success(expectedId)),
+            CancellationToken.None
+        );
 
         response.IsSuccess.Should().BeTrue();
         response.Value.Should().Be(expectedId);
@@ -290,21 +373,29 @@ public sealed class IdempotencyGovernanceTests
         var executionCount = 0;
 
         // First call: executes handler, returns token/id
-        var firstResponse = await behavior.Handle(command, () =>
-        {
-            executionCount++;
-            return Task.FromResult(Result<Guid>.Success(firstId));
-        }, CancellationToken.None);
+        var firstResponse = await behavior.Handle(
+            command,
+            () =>
+            {
+                executionCount++;
+                return Task.FromResult(Result<Guid>.Success(firstId));
+            },
+            CancellationToken.None
+        );
 
         firstResponse.IsSuccess.Should().BeTrue();
         executionCount.Should().Be(1);
 
         // Second call with IDENTICAL key & payload: must NOT re-execute, must return 409 Conflict
-        var secondResponse = await behavior.Handle(command, () =>
-        {
-            executionCount++;
-            return Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
-        }, CancellationToken.None);
+        var secondResponse = await behavior.Handle(
+            command,
+            () =>
+            {
+                executionCount++;
+                return Task.FromResult(Result<Guid>.Success(Guid.NewGuid()));
+            },
+            CancellationToken.None
+        );
 
         // Verify side effect was NOT executed a second time!
         executionCount.Should().Be(1);
@@ -329,7 +420,11 @@ public sealed class IdempotencyGovernanceTests
         using var memoryStream = new MemoryStream();
         var command = new DummyStreamCommand("StreamTest");
 
-        var response = await behavior.Handle(command, () => Task.FromResult(Result<Stream>.Success((Stream)memoryStream)), CancellationToken.None);
+        var response = await behavior.Handle(
+            command,
+            () => Task.FromResult(Result<Stream>.Success((Stream)memoryStream)),
+            CancellationToken.None
+        );
 
         response.IsSuccess.Should().BeTrue();
 
@@ -371,32 +466,70 @@ public sealed class IdempotencyGovernanceTests
             typeof(Integrations.Application.Commands.RotateApiKeyCommand),
             typeof(Plugins.Application.Commands.Auth.ExchangePluginToken.ExchangePluginTokenCommand),
             typeof(Core.Application.Features.Webhooks.Commands.CreateWebhookSubscriptionCommand),
-            typeof(Core.Application.Features.Webhooks.Commands.RotateWebhookSecretCommand)
+            typeof(Core.Application.Features.Webhooks.Commands.RotateWebhookSecretCommand),
         };
 
         foreach (var type in secretCommandTypes)
         {
-            typeof(IContainsSecretsInResponse).IsAssignableFrom(type).Should().BeTrue(
-                because: $"Command '{type.Name}' returns secrets or access tokens and must implement IContainsSecretsInResponse to prevent cached replay.");
+            typeof(IContainsSecretsInResponse)
+                .IsAssignableFrom(type)
+                .Should()
+                .BeTrue(
+                    because: $"Command '{type.Name}' returns secrets or access tokens and must implement IContainsSecretsInResponse to prevent cached replay."
+                );
         }
     }
 
     [Fact]
     public void GenericScan_Commands_Returning_Sensitive_Properties_Must_Implement_IContainsSecretsInResponse()
     {
-        var assembliesToScan = AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => !a.IsDynamic && a.FullName != null &&
-                        (a.FullName.Contains(".Application") || a.FullName.Contains("Core.Application")))
+        var assembliesToScan = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .Where(a =>
+                !a.IsDynamic
+                && a.FullName != null
+                && (a.FullName.Contains(".Application") || a.FullName.Contains("Core.Application"))
+            )
             .Distinct()
             .ToList();
 
-        var sensitiveKeywords = new[] { "token", "secret", "password", "apikey", "code", "url", "link", "credentials" };
+        var sensitiveKeywords = new[]
+        {
+            "token",
+            "secret",
+            "password",
+            "apikey",
+            "code",
+            "url",
+            "link",
+            "credentials",
+        };
         var benignKeywords = new[]
         {
-            "errorcode", "statuscode", "reasoncode", "countrycode", "currencycode", "postalcode", "zipcode",
-            "dialcode", "callingcode", "colorcode", "sortcode", "languagecode", "avatarurl", "pitchphotourl",
-            "logourl", "documenturl", "imageurl", "fileurl", "iconurl", "photourl", "sourcecode", "commercialtiercode",
-            "count", "linked"
+            "errorcode",
+            "statuscode",
+            "reasoncode",
+            "countrycode",
+            "currencycode",
+            "postalcode",
+            "zipcode",
+            "dialcode",
+            "callingcode",
+            "colorcode",
+            "sortcode",
+            "languagecode",
+            "avatarurl",
+            "pitchphotourl",
+            "logourl",
+            "documenturl",
+            "imageurl",
+            "fileurl",
+            "iconurl",
+            "photourl",
+            "sourcecode",
+            "commercialtiercode",
+            "count",
+            "linked",
         };
 
         var reviewedSafeCommands = new HashSet<string>
@@ -440,7 +573,17 @@ public sealed class IdempotencyGovernanceTests
             // CatalogPricing: Tax category code is a business identifier (e.g. VAT20)
             "CreateTaxCategoryCommand",
             // Core Email: Attachment URL is a storage resource URL, not a credential
-            "UploadEmailAttachmentCommand"
+            "UploadEmailAttachmentCommand",
+            // Account security metadata (dates/counts, not plaintext secrets)
+            "UpdateAccountSecurityCommand",
+            // CRM Pipelines: Business codes (slugs), not credentials
+            "UpdateCrmTenantSettingsCommand",
+            "UpdateCrmUserPreferencesCommand",
+            "ActivatePipelineCommand",
+            "CreatePipelineCommand",
+            "ReplacePipelineStageCommand",
+            "UpdateDefaultPipelineCommand",
+            "UpdatePipelineCommand",
         };
 
         var violations = new List<string>();
@@ -448,30 +591,54 @@ public sealed class IdempotencyGovernanceTests
         foreach (var assembly in assembliesToScan)
         {
             Type[] types;
-            try { types = assembly.GetExportedTypes(); }
-            catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t != null).ToArray()!; }
+            try
+            {
+                types = assembly.GetExportedTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                types = ex.Types.Where(t => t != null).ToArray()!;
+            }
 
             foreach (var type in types)
             {
-                if (type.IsAbstract || type.IsInterface || type.FullName == null) continue;
-                if (type.FullName.Contains("Test") || type.FullName.Contains("<>c")) continue;
+                if (type.IsAbstract || type.IsInterface || type.FullName == null)
+                    continue;
+                if (type.FullName.Contains("Test") || type.FullName.Contains("<>c"))
+                    continue;
 
-                var cmdInterface = type.GetInterfaces().FirstOrDefault(i =>
-                    i == typeof(ICommand) || (i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommand<>)));
-                if (cmdInterface == null) continue;
+                var cmdInterface = type.GetInterfaces()
+                    .FirstOrDefault(i =>
+                        i == typeof(ICommand)
+                        || (i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommand<>))
+                    );
+                if (cmdInterface == null)
+                    continue;
 
                 Type? responseType = null;
                 if (cmdInterface.IsGenericType)
                 {
                     responseType = cmdInterface.GetGenericArguments()[0];
-                    if (responseType.IsGenericType && (responseType.Name.StartsWith("Result") || responseType.Name.StartsWith("Task")))
+                    if (
+                        responseType.IsGenericType
+                        && (
+                            responseType.Name.StartsWith("Result")
+                            || responseType.Name.StartsWith("Task")
+                        )
+                    )
                     {
                         responseType = responseType.GetGenericArguments()[0];
                     }
                 }
 
-                if (responseType == null || responseType == typeof(Result) || responseType.Name == "Unit" ||
-                    responseType.IsPrimitive || responseType == typeof(string) || responseType == typeof(Guid))
+                if (
+                    responseType == null
+                    || responseType == typeof(Result)
+                    || responseType.Name == "Unit"
+                    || responseType.IsPrimitive
+                    || responseType == typeof(string)
+                    || responseType == typeof(Guid)
+                )
                 {
                     continue;
                 }
@@ -482,7 +649,8 @@ public sealed class IdempotencyGovernanceTests
                 foreach (var prop in props)
                 {
                     var propLower = prop.Name.ToLowerInvariant();
-                    if (benignKeywords.Any(b => propLower.Contains(b))) continue;
+                    if (benignKeywords.Any(b => propLower.Contains(b)))
+                        continue;
 
                     if (sensitiveKeywords.Any(k => propLower.Contains(k)))
                     {
@@ -492,16 +660,25 @@ public sealed class IdempotencyGovernanceTests
 
                 if (flaggedProps.Count > 0)
                 {
-                    bool implementsSecret = typeof(IContainsSecretsInResponse).IsAssignableFrom(type);
+                    bool implementsSecret = typeof(IContainsSecretsInResponse).IsAssignableFrom(
+                        type
+                    );
                     if (!implementsSecret && !reviewedSafeCommands.Contains(type.Name))
                     {
-                        violations.Add($"Command '{type.Name}' returns response type '{responseType.Name}' with sensitive properties [{string.Join(", ", flaggedProps)}] but does NOT implement IContainsSecretsInResponse and is not in reviewed safe list.");
+                        violations.Add(
+                            $"Command '{type.Name}' returns response type '{responseType.Name}' with sensitive properties [{string.Join(", ", flaggedProps)}] but does NOT implement IContainsSecretsInResponse and is not in reviewed safe list."
+                        );
                     }
                 }
             }
         }
 
-        violations.Should().BeEmpty(because: "Any command returning sensitive properties must implement IContainsSecretsInResponse to prevent cached replay:\n" + string.Join("\n", violations));
+        violations
+            .Should()
+            .BeEmpty(
+                because: "Any command returning sensitive properties must implement IContainsSecretsInResponse to prevent cached replay:\n"
+                    + string.Join("\n", violations)
+            );
     }
 
     #endregion
@@ -511,9 +688,13 @@ public sealed class IdempotencyGovernanceTests
     [Fact]
     public void All_Mutating_Commands_In_Referenced_Assemblies_Must_Declare_Idempotency_Policy()
     {
-        var assembliesToScan = AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => !a.IsDynamic && a.FullName != null &&
-                        (a.FullName.Contains(".Application") || a.FullName.Contains("Core.Application")))
+        var assembliesToScan = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .Where(a =>
+                !a.IsDynamic
+                && a.FullName != null
+                && (a.FullName.Contains(".Application") || a.FullName.Contains("Core.Application"))
+            )
             .Distinct()
             .ToList();
 
@@ -533,17 +714,22 @@ public sealed class IdempotencyGovernanceTests
 
             foreach (var type in types)
             {
-                if (type.FullName != null && (type.FullName.Contains("Test") || type.FullName.Contains("<>c")))
+                if (
+                    type.FullName != null
+                    && (type.FullName.Contains("Test") || type.FullName.Contains("<>c"))
+                )
                     continue;
 
                 allViolations.AddRange(ValidateCommandType(type));
             }
         }
 
-        allViolations.Should().BeEmpty(
-            because: "Every mutating command in the platform must declare an explicit idempotency policy:\n" +
-                     string.Join("\n", allViolations)
-        );
+        allViolations
+            .Should()
+            .BeEmpty(
+                because: "Every mutating command in the platform must declare an explicit idempotency policy:\n"
+                    + string.Join("\n", allViolations)
+            );
     }
 
     #endregion

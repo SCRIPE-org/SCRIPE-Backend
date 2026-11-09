@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Domain.Interfaces;
@@ -14,7 +14,8 @@ using Entity = Venue.Domain.Entities.VenueProfile;
 /// <summary>
 /// Represents the CreateVenueProfileCommandHandler type.
 /// </summary>
-public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVenueProfileCommand, Result<string>>
+public sealed class CreateVenueProfileCommandHandler
+    : IRequestHandler<CreateVenueProfileCommand, Result<string>>
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -33,7 +34,8 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDistributedLock distributedLock,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -45,7 +47,10 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
         _scopeGuard = scopeGuard;
     }
 
-    public async Task<Result<string>> Handle(CreateVenueProfileCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateVenueProfileCommand request,
+        CancellationToken ct
+    )
     {
         // Trusted tenant context only — EffectiveTenantId honours a system admin's
         // X-Tenant-Context override; the raw TenantId claim does not. Fail closed
@@ -60,7 +65,10 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
         var siteId = _idEncryption.TryDecrypt(request.SiteId);
         if (!siteId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("site") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("site") }]
+            );
         }
 
         // Fail closed (D-25): a foreign or non-existent site returns the identical NotFound —
@@ -71,7 +79,11 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
             return siteResult.Error;
         }
 
-        var scopeResult = await _scopeGuard.EnsureCanAccessSiteAsync(tenantId.Value, siteId.Value, ct);
+        var scopeResult = await _scopeGuard.EnsureCanAccessSiteAsync(
+            tenantId.Value,
+            siteId.Value,
+            ct
+        );
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
@@ -89,7 +101,8 @@ public sealed class CreateVenueProfileCommandHandler : IRequestHandler<CreateVen
                 $"venue-profile-code:{tenantId.Value}",
                 expiry: TimeSpan.FromSeconds(10),
                 waitTimeout: TimeSpan.FromSeconds(5),
-                ct);
+                ct
+            );
         }
         catch (TimeoutException)
         {

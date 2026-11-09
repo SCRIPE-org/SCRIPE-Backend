@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using WorkManagement.Application.DTOs;
 using WorkManagement.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetWorkItemsQueryHandler
     private readonly IWorkItemRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetWorkItemsQueryHandler(
-        IWorkItemRepository repository,
-        IMapper mapper)
+    public GetWorkItemsQueryHandler(IWorkItemRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,20 +24,23 @@ public sealed class GetWorkItemsQueryHandler
 
     public async Task<Result<PagedResult<WorkItemListResponse>>> Handle(
         GetWorkItemsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             request.OwnerEntityTypeKey,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<WorkItemListResponse>>(items);
         return new PagedResult<WorkItemListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

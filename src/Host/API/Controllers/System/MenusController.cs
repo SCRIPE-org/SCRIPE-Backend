@@ -1,6 +1,6 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -8,9 +8,9 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Menu;
 using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.Queries.Menu;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -381,14 +381,20 @@ public class MenusController : ControllerBase
         {
             var decryptedItemId = _idEncryption.TryDecrypt(i.Id);
             if (decryptedItemId is null || decryptedItemId == Guid.Empty)
-                return this.BadRequestError("Invalid menu item ID in reorder list.", ErrorCodes.InvalidId);
+                return this.BadRequestError(
+                    "Invalid menu item ID in reorder list.",
+                    ErrorCodes.InvalidId
+                );
 
             Guid? decryptedParentId = null;
             if (i.ParentMenuItemId != null)
             {
                 decryptedParentId = _idEncryption.TryDecrypt(i.ParentMenuItemId);
                 if (decryptedParentId is null || decryptedParentId == Guid.Empty)
-                    return this.BadRequestError("Invalid parent menu item ID in reorder list.", ErrorCodes.InvalidId);
+                    return this.BadRequestError(
+                        "Invalid parent menu item ID in reorder list.",
+                        ErrorCodes.InvalidId
+                    );
             }
 
             items.Add(new ReorderItem(decryptedItemId.Value, i.Order, decryptedParentId));
@@ -422,8 +428,12 @@ public class MenusController : ControllerBase
     {
         var decryptedRoleId = _idEncryption.TryDecrypt(request.RoleId);
         var decryptedMenuItemId = _idEncryption.TryDecrypt(request.MenuItemId);
-        if (decryptedRoleId is null || decryptedRoleId == Guid.Empty ||
-            decryptedMenuItemId is null || decryptedMenuItemId == Guid.Empty)
+        if (
+            decryptedRoleId is null
+            || decryptedRoleId == Guid.Empty
+            || decryptedMenuItemId is null
+            || decryptedMenuItemId == Guid.Empty
+        )
             return this.BadRequestError("Invalid role or menu item ID.", ErrorCodes.InvalidId);
 
         var result = await _mediator.Send(
@@ -482,9 +492,14 @@ public class MenusController : ControllerBase
         }
         else
         {
-            var decryptedOverrideParentId = _idEncryption.TryDecrypt(request.ParentMenuItemIdOverride);
+            var decryptedOverrideParentId = _idEncryption.TryDecrypt(
+                request.ParentMenuItemIdOverride
+            );
             if (decryptedOverrideParentId is null || decryptedOverrideParentId == Guid.Empty)
-                return this.BadRequestError("Invalid parent menu item override ID.", ErrorCodes.InvalidId);
+                return this.BadRequestError(
+                    "Invalid parent menu item override ID.",
+                    ErrorCodes.InvalidId
+                );
             decryptedParentId = decryptedOverrideParentId.Value;
         }
 

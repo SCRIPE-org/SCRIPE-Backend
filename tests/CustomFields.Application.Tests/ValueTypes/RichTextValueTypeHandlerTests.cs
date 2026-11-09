@@ -305,16 +305,20 @@ public sealed class RichTextValueTypeHandlerTests
         // Only reachable if a caller invokes Validate without Parse -- a shape Parse never produces.
         // It fails closed with its own message rather than treating the value as blank, so a mis-wired
         // caller is told what is wrong instead of silently clearing a field.
-        _localizer["customFields.values.richTextInvalidShape", Arg.Any<object>()].Returns("Bad shape");
+        _localizer["customFields.values.richTextInvalidShape", Arg.Any<object>()]
+            .Returns("Bad shape");
 
         var result = CreateHandler().Validate("<p>x</p>", Definition("coaching_notes"));
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Code.Should().Be(ErrorCodes.InvalidFormat);
         // The field key, not a generic message: a save carrying twenty fields has to say which one.
-        _ = _localizer.Received(1)["customFields.values.richTextInvalidShape",
+        _ = _localizer.Received(1)[
+            "customFields.values.richTextInvalidShape",
             Arg.Is<object>(a =>
-                (string)a.GetType().GetProperty("key")!.GetValue(a)! == "coaching_notes")];
+                (string)a.GetType().GetProperty("key")!.GetValue(a)! == "coaching_notes"
+            )
+        ];
     }
 
     // ── Validate: the cap, and the order it runs in ───────────────────────────────────────────
@@ -324,8 +328,8 @@ public sealed class RichTextValueTypeHandlerTests
     {
         // Exactly at the bound: must pass. Off-by-one here is the whole risk -- same reasoning as
         // LongTextValueTypeHandlerTests' own 10,000-character test.
-        var result = CreateHandler().Validate(
-            new RichTextInput(MarkupOfLength(MaxRichTextLength)), Definition());
+        var result = CreateHandler()
+            .Validate(new RichTextInput(MarkupOfLength(MaxRichTextLength)), Definition());
 
         result.IsSuccess.Should().BeTrue();
         // The validated form IS the storable string, not the envelope -- Write persists it directly.
@@ -337,8 +341,8 @@ public sealed class RichTextValueTypeHandlerTests
     {
         _localizer["customFields.values.richTextTooLong", Arg.Any<object>()].Returns("Too long");
 
-        var result = CreateHandler().Validate(
-            new RichTextInput(MarkupOfLength(MaxRichTextLength + 1)), Definition());
+        var result = CreateHandler()
+            .Validate(new RichTextInput(MarkupOfLength(MaxRichTextLength + 1)), Definition());
 
         result.IsFailure.Should().BeTrue();
     }
@@ -348,15 +352,21 @@ public sealed class RichTextValueTypeHandlerTests
     {
         _localizer["customFields.values.richTextTooLong", Arg.Any<object>()].Returns("Too long");
 
-        var result = CreateHandler().Validate(
-            new RichTextInput(MarkupOfLength(MaxRichTextLength + 1)), Definition("coaching_notes"));
+        var result = CreateHandler()
+            .Validate(
+                new RichTextInput(MarkupOfLength(MaxRichTextLength + 1)),
+                Definition("coaching_notes")
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Code.Should().Be(ErrorCodes.MaxLength);
-        _ = _localizer.Received(1)["customFields.values.richTextTooLong",
+        _ = _localizer.Received(1)[
+            "customFields.values.richTextTooLong",
             Arg.Is<object>(a =>
-                (string)a.GetType().GetProperty("key")!.GetValue(a)! == "coaching_notes" &&
-                (int)a.GetType().GetProperty("max")!.GetValue(a)! == MaxRichTextLength)];
+                (string)a.GetType().GetProperty("key")!.GetValue(a)! == "coaching_notes"
+                && (int)a.GetType().GetProperty("max")!.GetValue(a)! == MaxRichTextLength
+            )
+        ];
     }
 
     [Fact]
@@ -442,7 +452,8 @@ public sealed class RichTextValueTypeHandlerTests
         // lets untrusted content overlay real UI chrome and a remote image URL is a tracking beacon
         // that fires for every viewer.
         var stored = Stored(
-            """<p style="position:fixed;top:0">Keep this</p><img src="https://tracker.test/p.gif">""");
+            """<p style="position:fixed;top:0">Keep this</p><img src="https://tracker.test/p.gif">"""
+        );
 
         stored.Should().Contain("Keep this");
         stored.Should().NotContain("style");
@@ -458,7 +469,8 @@ public sealed class RichTextValueTypeHandlerTests
         // a controlled editor actually produces comes through untouched. A sanitizer that trimmed
         // honest prose would make every save a small unexplained edit, which is the failure the
         // handler's own doc comment weighs reject-on-change against.
-        const string html = """<p><strong>Hello</strong> <a href="https://example.test">docs</a></p>""";
+        const string html =
+            """<p><strong>Hello</strong> <a href="https://example.test">docs</a></p>""";
 
         Stored(html).Should().Be(html);
     }
@@ -481,14 +493,33 @@ public sealed class RichTextValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetTheLongTextColumnAndNullEveryOther()
     {
-        string? text = "sentinel"; decimal? number = 1m; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = null;
-        string? currencyCode = "sentinel"; string? targetKey = "sentinel"; Guid? targetId = Guid.NewGuid();
+        string? text = "sentinel";
+        decimal? number = 1m;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = null;
+        string? currencyCode = "sentinel";
+        string? targetKey = "sentinel";
+        Guid? targetId = Guid.NewGuid();
 
-        CreateHandler().Write("<p>x</p>", new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v,
-            v => targetKey = v, v => targetId = v));
+        CreateHandler()
+            .Write(
+                "<p>x</p>",
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    v => targetKey = v,
+                    v => targetId = v
+                )
+            );
 
         longText.Should().Be("<p>x</p>");
         text.Should().BeNull();
@@ -539,8 +570,12 @@ public sealed class RichTextValueTypeHandlerTests
         string? longText = null;
         handler.Write(validated.Value, Writer(v => longText = v));
 
-        handler.Project(Reader(longText)).Should().BeOfType<RichTextProjection>()
-            .Subject.Html.Should().Be(html);
+        handler
+            .Project(Reader(longText))
+            .Should()
+            .BeOfType<RichTextProjection>()
+            .Subject.Html.Should()
+            .Be(html);
     }
 
     // ── The locale contract ───────────────────────────────────────────────────────────────────
@@ -588,12 +623,14 @@ public sealed class RichTextValueTypeHandlerTests
         foreach (var file in new[] { "en.json", "ar.json" })
         {
             Placeholders(ReadResourceValue(file, "customFields.values.richTextTooLong"))
-                .Should().Contain("max", $"{file} must render the limit it is refusing against");
+                .Should()
+                .Contain("max", $"{file} must render the limit it is refusing against");
         }
     }
 
     private static IReadOnlyCollection<string> Placeholders(string? message) =>
-        Regex.Matches(message ?? string.Empty, @"\{([A-Za-z0-9_]+)\}")
+        Regex
+            .Matches(message ?? string.Empty, @"\{([A-Za-z0-9_]+)\}")
             .Select(m => m.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -601,8 +638,14 @@ public sealed class RichTextValueTypeHandlerTests
     private static string? ReadResourceValue(string fileName, string dottedKey)
     {
         var path = Path.Combine(
-            FindRepoRoot(), "src", "Modules", "CustomFields", "CustomFields.Application",
-            "Resources", fileName);
+            FindRepoRoot(),
+            "src",
+            "Modules",
+            "CustomFields",
+            "CustomFields.Application",
+            "Resources",
+            fileName
+        );
 
         File.Exists(path).Should().BeTrue($"expected {path} to exist");
 
@@ -612,7 +655,8 @@ public sealed class RichTextValueTypeHandlerTests
         foreach (var segment in dottedKey.Split('.'))
         {
             node.TryGetProperty(segment, out var child)
-                .Should().BeTrue($"{fileName} is missing '{segment}' on the path to '{dottedKey}'");
+                .Should()
+                .BeTrue($"{fileName} is missing '{segment}' on the path to '{dottedKey}'");
             node = child;
         }
 
@@ -638,7 +682,8 @@ public sealed class RichTextValueTypeHandlerTests
         {
             throw new InvalidOperationException(
                 "Could not locate SCRIPE-Backend.slnx by walking up from the test assembly's base "
-                    + $"directory ({AppContext.BaseDirectory}).");
+                    + $"directory ({AppContext.BaseDirectory})."
+            );
         }
 
         return dir.FullName;
@@ -660,9 +705,19 @@ public sealed class RichTextValueTypeHandlerTests
     /// the round trip; <see cref="Write_ShouldSetTheLongTextColumnAndNullEveryOther"/> builds the full
     /// ten-column writer itself, because there the other nine ARE the assertion.
     /// </summary>
-    private static ValueColumnWriter Writer(Action<string?> captureLongText) => new(
-        _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { },
-        captureLongText, _ => { }, _ => { }, _ => { });
+    private static ValueColumnWriter Writer(Action<string?> captureLongText) =>
+        new(
+            _ => { },
+            _ => { },
+            _ => { },
+            _ => { },
+            _ => { },
+            _ => { },
+            captureLongText,
+            _ => { },
+            _ => { },
+            _ => { }
+        );
 
     private static ValueColumnReader Reader(string? longText) =>
         new(null, null, null, null, null, null, longText, null, null, null);

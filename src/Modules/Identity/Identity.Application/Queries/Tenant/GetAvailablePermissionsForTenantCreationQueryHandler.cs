@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
@@ -14,7 +14,10 @@ namespace Identity.Application.Queries.Tenant;
 /// Returns permissions that can be assigned when creating a child tenant
 /// </summary>
 public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
-    : IRequestHandler<GetAvailablePermissionsForTenantCreationQuery, Result<List<PermissionResponse>>>
+    : IRequestHandler<
+        GetAvailablePermissionsForTenantCreationQuery,
+        Result<List<PermissionResponse>>
+    >
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
@@ -60,7 +63,10 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
             var parentIdDecrypted = _idEncryption.TryDecrypt(request.ParentTenantId);
             if (parentIdDecrypted is null)
             {
-                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+                return Error.NotFound(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
             }
             var parentId = parentIdDecrypted.Value;
             var parent = await _tenantRepository.GetByIdAsync(parentId, cancellationToken);

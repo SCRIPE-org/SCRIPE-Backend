@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.IdentityContext;
 /// <summary>
 /// Validator for RevokeScopedAccessCommand.
 /// </summary>
-public sealed class RevokeScopedAccessCommandValidator : AbstractValidator<RevokeScopedAccessCommand>
+public sealed class RevokeScopedAccessCommandValidator
+    : AbstractValidator<RevokeScopedAccessCommand>
 {
     public RevokeScopedAccessCommandValidator()
     {

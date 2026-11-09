@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
@@ -14,7 +15,6 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -44,9 +44,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     /// filter) needs two distinct types' worth of rows to prove the filter actually filters.</summary>
     private const string SecondEntityType = "party.person";
 
-    public ReadCutoverIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public ReadCutoverIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task Get_ShouldReturnOldShapeValue_WhenCutoverConfigKillSwitchIsOff_EvenIfThePerTenantFlagIsOn()
@@ -55,9 +54,22 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            "subject",
+            "Subject",
+            CustomFieldValueType.Text
+        );
         var valueId = await SaveValueAndReturnValueIdAsync(
-            tenantId, currentUser, CanaryEntityType, ownerId, "subject", "old-shape-value");
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            ownerId,
+            "subject",
+            "old-shape-value"
+        );
 
         // Deliberately diverge the new shape from what the dual-write just wrote, so a
         // handler that mistakenly reads it would be caught red-handed instead of the
@@ -71,15 +83,19 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         // fixed: without this synchronous, guaranteed-safe check running first, an
         // unreachable/misconfigured IFeatureChecker could cut over every tenant with
         // zero operator action.
-        var featureChecker = new FakeCutoverFeatureChecker()
-            .Enable(tenantId, CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType));
+        var featureChecker = new FakeCutoverFeatureChecker().Enable(
+            tenantId,
+            CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType)
+        );
         var cutoverOptions = Options.Create(new CustomFieldsCutoverOptions()); // Enabled defaults to false
 
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildGetHandler(context, currentUser, featureChecker, cutoverOptions);
 
         var result = await handler.Handle(
-            new GetEntityCustomFieldValuesQuery(CanaryEntityType, ownerId.ToString()), CancellationToken.None);
+            new GetEntityCustomFieldValuesQuery(CanaryEntityType, ownerId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Single(f => f.Key == "subject").Value.Should().Be("old-shape-value");
@@ -92,20 +108,37 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            "subject",
+            "Subject",
+            CustomFieldValueType.Text
+        );
         var valueId = await SaveValueAndReturnValueIdAsync(
-            tenantId, currentUser, CanaryEntityType, ownerId, "subject", "old-shape-value");
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            ownerId,
+            "subject",
+            "old-shape-value"
+        );
         await DriftNewShapeValueAsync(valueId, "new-shape-value");
 
-        var featureChecker = new FakeCutoverFeatureChecker()
-            .Enable(tenantId, CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType));
+        var featureChecker = new FakeCutoverFeatureChecker().Enable(
+            tenantId,
+            CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType)
+        );
         var cutoverOptions = Options.Create(new CustomFieldsCutoverOptions { Enabled = true });
 
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildGetHandler(context, currentUser, featureChecker, cutoverOptions);
 
         var result = await handler.Handle(
-            new GetEntityCustomFieldValuesQuery(CanaryEntityType, ownerId.ToString()), CancellationToken.None);
+            new GetEntityCustomFieldValuesQuery(CanaryEntityType, ownerId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Single(f => f.Key == "subject").Value.Should().Be("new-shape-value");
@@ -119,23 +152,40 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            "subject",
+            "Subject",
+            CustomFieldValueType.Text
+        );
         var valueId = await SaveValueAndReturnValueIdAsync(
-            tenantId, currentUser, CanaryEntityType, ownerId, "subject", "old-shape-value");
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            ownerId,
+            "subject",
+            "old-shape-value"
+        );
         await DriftNewShapeValueAsync(valueId, "new-shape-value");
 
         // The config kill switch is ON and the per-tenant flag is ON -- just not for
         // THIS tenant. Proves the flag is a real per-tenant-per-entity-type gate, not
         // a global toggle that happens to be keyed by tenant in name only.
-        var featureChecker = new FakeCutoverFeatureChecker()
-            .Enable(otherTenantId, CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType));
+        var featureChecker = new FakeCutoverFeatureChecker().Enable(
+            otherTenantId,
+            CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType)
+        );
         var cutoverOptions = Options.Create(new CustomFieldsCutoverOptions { Enabled = true });
 
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildGetHandler(context, currentUser, featureChecker, cutoverOptions);
 
         var result = await handler.Handle(
-            new GetEntityCustomFieldValuesQuery(CanaryEntityType, ownerId.ToString()), CancellationToken.None);
+            new GetEntityCustomFieldValuesQuery(CanaryEntityType, ownerId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Single(f => f.Key == "subject").Value.Should().Be("old-shape-value");
@@ -150,7 +200,13 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         var ownerWithNoValue = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            "subject",
+            "Subject",
+            CustomFieldValueType.Text
+        );
         var versionId = await GetPublishedVersionIdAsync(fieldId);
 
         // A new-shape-ONLY row -- no CustomFieldValue counterpart exists for this
@@ -160,22 +216,26 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         // called end to end, not just unit-tested against a mock.
         await using (var seedContext = CreateCustomFieldsContext(tenantId))
         {
-            seedContext.EntityFieldValues.Add(new EntityFieldValue
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                EntityTypeKey = CanaryEntityType,
-                OwnerEntityId = ownerWithValue,
-                FieldDefinitionId = fieldId,
-                FieldVersionId = versionId,
-                ValueText = "bulk-new-shape-value",
-            });
+            seedContext.EntityFieldValues.Add(
+                new EntityFieldValue
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    EntityTypeKey = CanaryEntityType,
+                    OwnerEntityId = ownerWithValue,
+                    FieldDefinitionId = fieldId,
+                    FieldVersionId = versionId,
+                    ValueText = "bulk-new-shape-value",
+                }
+            );
             await seedContext.SaveChangesAsync();
         }
         // ownerWithNoValue: deliberately nothing seeded, in either shape.
 
-        var featureChecker = new FakeCutoverFeatureChecker()
-            .Enable(tenantId, CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType));
+        var featureChecker = new FakeCutoverFeatureChecker().Enable(
+            tenantId,
+            CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType)
+        );
         var cutoverOptions = Options.Create(new CustomFieldsCutoverOptions { Enabled = true });
 
         await using var context = CreateCustomFieldsContext(tenantId);
@@ -183,11 +243,17 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
         var result = await handler.Handle(
             new GetBulkEntityCustomFieldValuesQuery(
-                CanaryEntityType, new[] { ownerWithValue.ToString(), ownerWithNoValue.ToString() }),
-            CancellationToken.None);
+                CanaryEntityType,
+                new[] { ownerWithValue.ToString(), ownerWithNoValue.ToString() }
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.ValuesByOwnerId[ownerWithValue.ToString()]["subject"].Should().Be("bulk-new-shape-value");
+        result
+            .Value.ValuesByOwnerId[ownerWithValue.ToString()]["subject"]
+            .Should()
+            .Be("bulk-new-shape-value");
         result.Value.ValuesByOwnerId[ownerWithNoValue.ToString()]["subject"].Should().BeNull();
     }
 
@@ -198,7 +264,13 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         var currentUser = ValuesEditor(tenantId).WithPermissions("custom-fields.delete");
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            "subject",
+            "Subject",
+            CustomFieldValueType.Text
+        );
 
         await using (var context = CreateCustomFieldsContext(tenantId))
         {
@@ -207,17 +279,24 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             // FakeIdEncryptionService's Encrypt/Decrypt is a trivial Guid<->string
             // round trip, so the raw id doubles as its own "encrypted" form here --
             // same convention DualWriteIntegrationTests uses for owner ids.
-            var result = await handler.Handle(new DeleteCustomFieldCommand(fieldId.ToString()), CancellationToken.None);
+            var result = await handler.Handle(
+                new DeleteCustomFieldCommand(fieldId.ToString()),
+                CancellationToken.None
+            );
 
             result.IsSuccess.Should().BeTrue();
         }
 
         await using var verifyContext = CreateCustomFieldsContext(null);
 
-        var customField = await verifyContext.CustomFields.IgnoreQueryFilters().SingleAsync(c => c.Id == fieldId);
+        var customField = await verifyContext
+            .CustomFields.IgnoreQueryFilters()
+            .SingleAsync(c => c.Id == fieldId);
         customField.IsDeleted.Should().BeTrue();
 
-        var fieldDefinition = await verifyContext.FieldDefinitions.IgnoreQueryFilters().SingleAsync(d => d.Id == fieldId);
+        var fieldDefinition = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
+            .SingleAsync(d => d.Id == fieldId);
         fieldDefinition.IsDeleted.Should().BeTrue();
     }
 
@@ -229,19 +308,47 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
         // Two entity types' worth of dual-written rows -- the filtered call below
         // must only see the canary type's one row, not both types' two.
-        await CreateFieldAsync(tenantId, currentUser, CanaryEntityType, "subject", "Subject", CustomFieldValueType.Text);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            "subject",
+            "Subject",
+            CustomFieldValueType.Text
+        );
         await SaveValueAndReturnValueIdAsync(
-            tenantId, currentUser, CanaryEntityType, Guid.NewGuid(), "subject", "canary-value");
+            tenantId,
+            currentUser,
+            CanaryEntityType,
+            Guid.NewGuid(),
+            "subject",
+            "canary-value"
+        );
 
-        await CreateFieldAsync(tenantId, currentUser, SecondEntityType, "notes", "Notes", CustomFieldValueType.Text);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            SecondEntityType,
+            "notes",
+            "Notes",
+            CustomFieldValueType.Text
+        );
         await SaveValueAndReturnValueIdAsync(
-            tenantId, currentUser, SecondEntityType, Guid.NewGuid(), "notes", "other-type-value");
+            tenantId,
+            currentUser,
+            SecondEntityType,
+            Guid.NewGuid(),
+            "notes",
+            "other-type-value"
+        );
 
         await using var reconcileContext = CreateCustomFieldsContext(null);
         var reconcileHandler = BuildReconcileHandler(reconcileContext);
 
         var report = await reconcileHandler.Handle(
-            new ReconcileEntityFieldValuesQuery(CanaryEntityType), CancellationToken.None);
+            new ReconcileEntityFieldValuesQuery(CanaryEntityType),
+            CancellationToken.None
+        );
 
         report.IsSuccess.Should().BeTrue();
         report.Value.FilteredSourceValueCount.Should().Be(1);
@@ -260,15 +367,34 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     /// own CreateFieldAsync, parametrized by entity type since this file needs two.
     /// </summary>
     private async Task<Guid> CreateFieldAsync(
-        Guid tenantId, ICurrentUser currentUser, string entityTypeKey, string key, string labelEn,
-        CustomFieldValueType valueType, string? options = null)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        string entityTypeKey,
+        string key,
+        string labelEn,
+        CustomFieldValueType valueType,
+        string? options = null
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildCreateHandler(context, currentUser);
 
         var result = await handler.Handle(
-            new CreateCustomFieldCommand(entityTypeKey, key, labelEn, null, null, null, valueType, false, options, 0, false),
-            CancellationToken.None);
+            new CreateCustomFieldCommand(
+                entityTypeKey,
+                key,
+                labelEn,
+                null,
+                null,
+                null,
+                valueType,
+                false,
+                options,
+                0,
+                false
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         return Guid.Parse(result.Value);
@@ -282,7 +408,13 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     /// deliberately drift the new shape afterwards via DriftNewShapeValueAsync.
     /// </summary>
     private async Task<Guid> SaveValueAndReturnValueIdAsync(
-        Guid tenantId, ICurrentUser currentUser, string entityTypeKey, Guid ownerId, string key, object value)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        string entityTypeKey,
+        Guid ownerId,
+        string key,
+        object value
+    )
     {
         await using (var context = CreateCustomFieldsContext(tenantId))
         {
@@ -290,14 +422,19 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
             var result = await handler.Handle(
                 new SaveEntityCustomFieldValuesCommand(
-                    entityTypeKey, ownerId.ToString(), new Dictionary<string, object?> { [key] = value }),
-                CancellationToken.None);
+                    entityTypeKey,
+                    ownerId.ToString(),
+                    new Dictionary<string, object?> { [key] = value }
+                ),
+                CancellationToken.None
+            );
 
             result.IsSuccess.Should().BeTrue();
         }
 
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var row = await verifyContext.CustomFieldValues.IgnoreQueryFilters()
+        var row = await verifyContext
+            .CustomFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.OwnerEntityId == ownerId);
         return row.Id;
     }
@@ -313,7 +450,9 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     private async Task DriftNewShapeValueAsync(Guid valueId, string driftedText)
     {
         await using var context = CreateCustomFieldsContext(null);
-        var entityFieldValue = await context.EntityFieldValues.IgnoreQueryFilters().SingleAsync(v => v.Id == valueId);
+        var entityFieldValue = await context
+            .EntityFieldValues.IgnoreQueryFilters()
+            .SingleAsync(v => v.Id == valueId);
         entityFieldValue.ValueText = driftedText;
         await context.SaveChangesAsync();
     }
@@ -321,7 +460,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     private async Task<Guid> GetPublishedVersionIdAsync(Guid fieldDefinitionId)
     {
         await using var context = CreateCustomFieldsContext(null);
-        var version = await context.FieldVersions.IgnoreQueryFilters()
+        var version = await context
+            .FieldVersions.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldDefinitionId);
         return version.Id;
     }
@@ -335,7 +475,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         PostgreSqlCustomFieldsDbContext context,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
-        IOptions<CustomFieldsCutoverOptions> cutoverOptions)
+        IOptions<CustomFieldsCutoverOptions> cutoverOptions
+    )
     {
         return new GetEntityCustomFieldValuesQueryHandler(
             new CustomFieldRepository(context),
@@ -351,17 +492,23 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new[] { new FakeCanaryModuleFeatureProvider() },
             BuildValueTypeHandlerRegistry(),
             new CustomFieldRestrictionResolver(
-                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new FieldVisibilityEvaluator());
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new FieldVisibilityEvaluator()
+        );
     }
 
     private static GetBulkEntityCustomFieldValuesQueryHandler BuildBulkGetHandler(
         PostgreSqlCustomFieldsDbContext context,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
-        IOptions<CustomFieldsCutoverOptions> cutoverOptions)
+        IOptions<CustomFieldsCutoverOptions> cutoverOptions
+    )
     {
         return new GetBulkEntityCustomFieldValuesQueryHandler(
             new CustomFieldRepository(context),
@@ -377,14 +524,21 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new[] { new FakeCanaryModuleFeatureProvider() },
             BuildValueTypeHandlerRegistry(),
             new CustomFieldRestrictionResolver(
-                currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new FieldVisibilityEvaluator());
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new FieldVisibilityEvaluator()
+        );
     }
 
     private static DeleteCustomFieldCommandHandler BuildDeleteHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new DeleteCustomFieldCommandHandler(
             new CustomFieldRepository(context),
@@ -397,12 +551,16 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             // in Postgres, so a stubbed probe would report zero and quietly skip the very gate the
             // production path now runs.
             new FieldUsageProbe(
-                new EntityFieldValueRepository(context), new CustomFieldValueRepository(context)),
-            new PassthroughLocalizer());
+                new EntityFieldValueRepository(context),
+                new CustomFieldValueRepository(context)
+            ),
+            new PassthroughLocalizer()
+        );
     }
 
     private static ReconcileEntityFieldValuesQueryHandler BuildReconcileHandler(
-        PostgreSqlCustomFieldsDbContext context)
+        PostgreSqlCustomFieldsDbContext context
+    )
     {
         return new ReconcileEntityFieldValuesQueryHandler(
             new CustomFieldValueRepository(context),
@@ -417,11 +575,14 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             // reconciliation report rather than the gate. The gate itself is covered by
             // Authorization/CustomFieldsSuperAdminGateTests.
             PlatformMaintenanceUser(null),
-            new PassthroughLocalizer());
+            new PassthroughLocalizer()
+        );
     }
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
@@ -438,11 +599,14 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             registry,
             new FieldGroupRepository(context),
             new FakeFieldRestrictionQuery(),
-            new NonScopeIntegrationTestPolicy(currentUser));
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new SaveEntityCustomFieldValuesCommandHandler(
             new CustomFieldRepository(context),
@@ -459,10 +623,16 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new FieldVisibilityEvaluator());
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new FieldVisibilityEvaluator()
+        );
     }
 
     /// <summary>
@@ -474,14 +644,16 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+            }
+        );
     }
 
     /// <summary>
@@ -492,14 +664,16 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     /// <c>{resource}.update</c>.
     /// </summary>
     private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("read-cutover-integration-test")
             .ForTenant(tenantId)
             .WithPermissions(
                 "message-templates.view",
                 "message-templates.update",
                 "party-people.view",
-                "party-people.update");
+                "party-people.update"
+            );
 
     /// <summary>
     /// The elevated caller the reconciliation handler is constructed with.
@@ -507,7 +681,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     /// the only thing in this file that requires the role.
     /// </summary>
     private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
-        FakeCurrentUser.SuperAdmin()
+        FakeCurrentUser
+            .SuperAdmin()
             .WithUsername("read-cutover-integration-test")
             .ForTenant(tenantId);
 
@@ -519,8 +694,13 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            ValuesEditor(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            ValuesEditor(tenantId)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -534,15 +714,25 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 
@@ -551,12 +741,18 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     private sealed class FakeIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString();
+
         public Guid Decrypt(string encryptedId) => Guid.Parse(encryptedId);
-        public Guid? TryDecrypt(string encryptedId) => Guid.TryParse(encryptedId, out var id) ? id : null;
+
+        public Guid? TryDecrypt(string encryptedId) =>
+            Guid.TryParse(encryptedId, out var id) ? id : null;
 
         public string EncryptInt(int id) => id.ToString();
+
         public int DecryptInt(string encryptedId) => int.Parse(encryptedId);
+
         public string EncryptString(string plainText) => plainText;
+
         public string DecryptString(string encryptedText) => encryptedText;
     }
 
@@ -565,28 +761,45 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     /// type scenario 6's filter test needs to prove it filters anything at all.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem MessageTemplate =
-            new(CanaryEntityType, "Communication", "Message Template", "قالب الرسالة", "message-templates");
+        private static readonly EntityTypeItem MessageTemplate = new(
+            CanaryEntityType,
+            "Communication",
+            "Message Template",
+            "قالب الرسالة",
+            "message-templates"
+        );
 
-        private static readonly EntityTypeItem PartyPerson =
-            new(SecondEntityType, "PartyKernel", "Party Person", "الشخص", "party-people");
+        private static readonly EntityTypeItem PartyPerson = new(
+            SecondEntityType,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
 
         public void Register(
-            string key, string owningModule, string displayNameEn, string displayNameAr,
-            string permissionResource, bool hasFrontendScreen = true)
+            string key,
+            string owningModule,
+            string displayNameEn,
+            string displayNameAr,
+            string permissionResource,
+            bool hasFrontendScreen = true
+        )
         {
             // No-op: this fake's entries are fixed at construction; nothing under
             // test calls Register.
         }
 
-        public bool IsRegistered(string key) => key == MessageTemplate.Key || key == PartyPerson.Key;
+        public bool IsRegistered(string key) =>
+            key == MessageTemplate.Key || key == PartyPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key switch
-        {
-            CanaryEntityType => MessageTemplate,
-            SecondEntityType => PartyPerson,
-            _ => null,
-        };
+        public EntityTypeItem? Get(string key) =>
+            key switch
+            {
+                CanaryEntityType => MessageTemplate,
+                SecondEntityType => PartyPerson,
+                _ => null,
+            };
 
         public IReadOnlyList<EntityTypeItem> GetAll() => new[] { MessageTemplate, PartyPerson };
     }
@@ -599,8 +812,9 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         // construct a command with IsRequired: true -- those must keep succeeding,
         // which "nothing is restricted anywhere" is the correct default for.
         public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
-            string permissionResource, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+            string permissionResource,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- used for CreateCustomFieldCommandHandler's
@@ -608,11 +822,17 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
     /// convention as DualWriteIntegrationTests' own fake of this exact name.</summary>
     private sealed class FakeFeatureChecker : IFeatureChecker
     {
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);
@@ -635,11 +855,17 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             return this;
         }
 
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(_enabledFlags.Contains((tenantId, featureName)));
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_enabledFlags.Contains((tenantId, featureName)));
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);
@@ -659,10 +885,15 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         public string ModuleName => "CustomFields";
 
         public IReadOnlyList<FeatureDefinition> GetFeatures() =>
-        [
-            new(CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType),
-                "Cutover", "تحويل", ValueType: "Boolean", DefaultValue: "false"),
-        ];
+            [
+                new(
+                    CustomFieldsCutoverFlags.FlagNameFor(CanaryEntityType),
+                    "Cutover",
+                    "تحويل",
+                    ValueType: "Boolean",
+                    DefaultValue: "false"
+                ),
+            ];
     }
 
     /// <summary>Always reports the owner record as existing -- same convention as
@@ -673,11 +904,18 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         // is never the reason a value-type test fails.
         public bool CanAnswerFor(string entityTypeKey) => true;
 
-        public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult(true);
+        public Task<bool> ExistsAsync(
+            string entityTypeKey,
+            Guid entityId,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult(true);
 
         public Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-            string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
+            string entityTypeKey,
+            IReadOnlyCollection<Guid> entityIds,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
     }
 }

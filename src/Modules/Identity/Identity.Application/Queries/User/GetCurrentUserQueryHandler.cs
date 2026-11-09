@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.User;
 using Identity.Domain.Interfaces;
 
@@ -11,7 +11,8 @@ namespace Identity.Application.Queries.User;
 /// <summary>
 /// Handler for GetCurrentUserQuery - for authenticated users getting their own profile
 /// </summary>
-public sealed class GetCurrentUserQueryHandler : IRequestHandler<GetCurrentUserQuery, Result<UserResponse>>
+public sealed class GetCurrentUserQueryHandler
+    : IRequestHandler<GetCurrentUserQuery, Result<UserResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;

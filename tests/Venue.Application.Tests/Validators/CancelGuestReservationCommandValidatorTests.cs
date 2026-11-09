@@ -16,7 +16,11 @@ public sealed class CancelGuestReservationCommandValidatorTests
     [Fact]
     public void Validate_WithValidKeyAndReason_ShouldPass()
     {
-        var command = new CancelGuestReservationCommand(CreateSession(), "Valid reason", "valid-key-123");
+        var command = new CancelGuestReservationCommand(
+            CreateSession(),
+            "Valid reason",
+            "valid-key-123"
+        );
 
         var result = _validator.TestValidate(command);
 
@@ -29,11 +33,16 @@ public sealed class CancelGuestReservationCommandValidatorTests
     [InlineData("   ")]
     public void Validate_WithNullOrWhitespaceKey_ShouldHaveValidationError(string? invalidKey)
     {
-        var command = new CancelGuestReservationCommand(CreateSession(), "Valid reason", invalidKey);
+        var command = new CancelGuestReservationCommand(
+            CreateSession(),
+            "Valid reason",
+            invalidKey
+        );
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.IdempotencyKey)
+        result
+            .ShouldHaveValidationErrorFor(x => x.IdempotencyKey)
             .WithErrorMessage("A non-empty Idempotency-Key header is required.");
     }
 

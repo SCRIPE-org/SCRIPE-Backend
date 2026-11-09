@@ -9,11 +9,11 @@ namespace Hrms.Application.Commands;
 /// Create a new certification
 /// </summary>
 public sealed record CreateCertificationCommand(
-string StaffMemberId,
-string Name,
-string? Issuer,
-DateTime IssuedOn,
-DateTime? ExpiresOn
+    string StaffMemberId,
+    string Name,
+    string? Issuer,
+    DateTime IssuedOn,
+    DateTime? ExpiresOn
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -34,6 +34,7 @@ public sealed record UpdateCertificationCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -56,7 +57,11 @@ public sealed record UpdateCertificationCommand(
 /// <summary>
 /// Delete a certification (soft delete)
 /// </summary>
-public sealed record DeleteCertificationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteCertificationCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";

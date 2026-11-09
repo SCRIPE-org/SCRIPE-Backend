@@ -1,13 +1,13 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.DTOs;
-using Hrms.Application.Abstractions;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -15,7 +15,8 @@ using Entity = Hrms.Domain.Entities.StaffAvailability;
 
 public sealed class UpdateStaffAvailabilityCommandHandlerTests
 {
-    private readonly IStaffAvailabilityRepository _repository = Substitute.For<IStaffAvailabilityRepository>();
+    private readonly IStaffAvailabilityRepository _repository =
+        Substitute.For<IStaffAvailabilityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -25,7 +26,14 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
 
     public UpdateStaffAvailabilityCommandHandlerTests()
     {
-        _handler = new UpdateStaffAvailabilityCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        _handler = new UpdateStaffAvailabilityCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -47,7 +55,14 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
         _idEncryption.TryDecrypt("stf_2").Returns(Guid.NewGuid());
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdateStaffAvailabilityCommand("enc-id", "stf_2", 3, "17:00", "21:00", false);
+        var command = new UpdateStaffAvailabilityCommand(
+            "enc-id",
+            "stf_2",
+            3,
+            "17:00",
+            "21:00",
+            false
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -88,7 +103,14 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 
-        var command = new UpdateStaffAvailabilityCommand("enc-id", "stf_1", 1, "16:00", "20:00", true);
+        var command = new UpdateStaffAvailabilityCommand(
+            "enc-id",
+            "stf_1",
+            1,
+            "16:00",
+            "20:00",
+            true
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -119,7 +141,14 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
 
-        var command = new UpdateStaffAvailabilityCommand("enc-id", "not-a-real-token", 3, "17:00", "21:00", false);
+        var command = new UpdateStaffAvailabilityCommand(
+            "enc-id",
+            "not-a-real-token",
+            3,
+            "17:00",
+            "21:00",
+            false
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -127,7 +156,9 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        existing
+            .StaffMemberId.Should()
+            .Be("stf_1", "a failed validation must not mutate the entity");
         await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -154,11 +185,21 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
-        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _staffReader
+            .GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(
+                Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found.")
+            );
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdateStaffAvailabilityCommand("enc-id", "stf_foreign", 3, "17:00", "21:00", false);
+        var command = new UpdateStaffAvailabilityCommand(
+            "enc-id",
+            "stf_foreign",
+            3,
+            "17:00",
+            "21:00",
+            false
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -166,7 +207,9 @@ public sealed class UpdateStaffAvailabilityCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        existing
+            .StaffMemberId.Should()
+            .Be("stf_1", "a failed validation must not mutate the entity");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -1,12 +1,13 @@
-using FluentValidation;
 using Core.Application.Idempotency;
+using FluentValidation;
 
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
 /// Validator for BeginPasskeyRegistrationCommand.
 /// </summary>
-public sealed class BeginPasskeyRegistrationCommandValidator : AbstractValidator<BeginPasskeyRegistrationCommand>
+public sealed class BeginPasskeyRegistrationCommandValidator
+    : AbstractValidator<BeginPasskeyRegistrationCommand>
 {
     public BeginPasskeyRegistrationCommandValidator()
     {

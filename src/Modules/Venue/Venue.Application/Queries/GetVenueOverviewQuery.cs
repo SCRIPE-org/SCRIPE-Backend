@@ -8,10 +8,9 @@ namespace Venue.Application.Queries;
 /// Authoritative aggregated overview query for Venue operational dashboards.
 /// Returns complete overview projection (KPIs, load buckets, upcoming bookings, resource states) in a single CQRS query.
 /// </summary>
-public sealed record GetVenueOverviewQuery(
-    string? FacilityId = null,
-    string? Date = null)
-    : IQuery<Result<VenueOverviewDto>>, IRequireFeature
+public sealed record GetVenueOverviewQuery(string? FacilityId = null, string? Date = null)
+    : IQuery<Result<VenueOverviewDto>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Venue.Enabled";
 }

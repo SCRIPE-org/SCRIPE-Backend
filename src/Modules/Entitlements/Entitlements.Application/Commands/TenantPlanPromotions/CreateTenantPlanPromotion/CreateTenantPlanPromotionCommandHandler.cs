@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -24,11 +24,24 @@ public sealed class CreateTenantPlanPromotionCommandHandler
     private readonly ILocalizer _l;
 
     public CreateTenantPlanPromotionCommandHandler(
-        ITenantPlanPromotionRepository promos, ITenantPlanRepository plans, IIdEncryptionService enc,
-        IEntitlementsUnitOfWork uow, ILocalizer l)
-    { _promos = promos; _plans = plans; _enc = enc; _uow = uow; _l = l; }
+        ITenantPlanPromotionRepository promos,
+        ITenantPlanRepository plans,
+        IIdEncryptionService enc,
+        IEntitlementsUnitOfWork uow,
+        ILocalizer l
+    )
+    {
+        _promos = promos;
+        _plans = plans;
+        _enc = enc;
+        _uow = uow;
+        _l = l;
+    }
 
-    public async Task<Result<string>> Handle(CreateTenantPlanPromotionCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateTenantPlanPromotionCommand request,
+        CancellationToken ct
+    )
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
@@ -37,12 +50,16 @@ public sealed class CreateTenantPlanPromotionCommandHandler
         var code = request.Code.Trim().ToUpperInvariant();
 
         if (await _promos.CodeExistsAsync(tenantId, code, null, ct))
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["validation.unique", new { field = "Code" }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = "Code" }]
+            );
 
         if (!Enum.TryParse<PromotionType>(request.DiscountType, true, out var discountType))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "DiscountType" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "DiscountType" }]
+            );
 
         Guid? tenantPlanId = null;
         if (request.TenantPlanId != null)

@@ -16,13 +16,15 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                 schema: "communication",
                 table: "sent_email_logs",
                 type: "timestamp with time zone",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_CommEmail_RetryLease",
                 schema: "communication",
                 table: "sent_email_logs",
-                columns: new[] { "status", "retry_claimed_at", "created_at", "id" });
+                columns: new[] { "status", "retry_claimed_at", "created_at", "id" }
+            );
         }
 
         /// <inheritdoc />
@@ -31,12 +33,14 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_CommEmail_RetryLease",
                 schema: "communication",
-                table: "sent_email_logs");
+                table: "sent_email_logs"
+            );
 
             migrationBuilder.DropColumn(
                 name: "retry_claimed_at",
                 schema: "communication",
-                table: "sent_email_logs");
+                table: "sent_email_logs"
+            );
         }
     }
 }

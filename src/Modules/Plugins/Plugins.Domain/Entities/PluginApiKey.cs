@@ -11,8 +11,10 @@ public class PluginApiKey : AuditableEntity<Guid>
 {
     public Guid PluginInstallationId { get; set; }
     public Guid TenantId { get; set; }
+
     [Core.Domain.Abstractions.AuditRedacted]
     public string KeyHash { get; set; } = string.Empty;
+
     [Core.Domain.Abstractions.AuditRedacted]
     public string KeyPrefix { get; set; } = string.Empty;
     public new bool IsActive { get; set; } = true;

@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.EditionVersions.CreateEditionVersion
 /// <summary>
 /// Validator for CreateEditionVersionCommand.
 /// </summary>
-public sealed class CreateEditionVersionCommandValidator : AbstractValidator<CreateEditionVersionCommand>
+public sealed class CreateEditionVersionCommandValidator
+    : AbstractValidator<CreateEditionVersionCommand>
 {
     public CreateEditionVersionCommandValidator()
     {

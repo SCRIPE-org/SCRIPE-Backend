@@ -1,9 +1,9 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Domain.Enums;
-using Core.Application.Idempotency;
 
 namespace CRM.Application.Commands.Opportunities;
 
@@ -25,8 +25,14 @@ public sealed record CreateOpportunityCommand(
     string? DirectCreateSource = null,
     string? DirectCreateRationale = null,
     string IdempotencyKey = ""
-) : ICommand<CrmOpportunityDto>, IRequireFeature, IHasRestrictableFields, Core.Application.Idempotency.IIdempotentCommand{
-    public string IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+)
+    : ICommand<CrmOpportunityDto>,
+        IRequireFeature,
+        IHasRestrictableFields,
+        Core.Application.Idempotency.IIdempotentCommand
+{
+    public string IdempotencyKey { get; init; } =
+        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string RestrictableResource => "crm.opportunities";
 }

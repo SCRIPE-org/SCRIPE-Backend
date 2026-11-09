@@ -10,7 +10,7 @@ public sealed partial class CurrencyValueTypeHandler
     /// <summary>
     /// Extracts the two-piece currency payload: amount (decimal) and ISO 4217 currency code.
     /// Wire shape is a JSON object: { "amount": 100.50, "currencyCode": "USD" }.
-    /// 
+    ///
     /// Bare numbers/strings are rejected because currency values require both an amount and a currency unit.
     /// Direct in-process construction via <see cref="CurrencyInput"/> is supported.
     /// </summary>
@@ -49,8 +49,10 @@ public sealed partial class CurrencyValueTypeHandler
             return (null, false);
         }
 
-        if (!element.TryGetProperty("currencyCode", out var codeElement)
-            || codeElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        if (
+            !element.TryGetProperty("currencyCode", out var codeElement)
+            || codeElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+        )
         {
             return (new CurrencyInput(amount, null), true);
         }
@@ -80,7 +82,8 @@ public sealed partial class CurrencyValueTypeHandler
             return false;
         }
 
-        var amountMissing = input.Amount is null || (input.Amount is string s && string.IsNullOrWhiteSpace(s));
+        var amountMissing =
+            input.Amount is null || (input.Amount is string s && string.IsNullOrWhiteSpace(s));
         var codeMissing = string.IsNullOrWhiteSpace(input.CurrencyCode);
         return amountMissing && codeMissing;
     }

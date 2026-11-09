@@ -10,13 +10,17 @@ namespace WorkManagement.Application.Services;
 /// interface consistency but the ambient filter already does the real
 /// enforcement. Same pattern as PartyKernelEntityExistenceChecker.
 /// </summary>
-public sealed class WorkManagementEntityExistenceChecker(
-    IWorkItemRepository workItems
-) : IEntityExistenceChecker
+public sealed class WorkManagementEntityExistenceChecker(IWorkItemRepository workItems)
+    : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } = ["workmanagement.work-item"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
@@ -26,7 +30,11 @@ public sealed class WorkManagementEntityExistenceChecker(
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -35,8 +43,11 @@ public sealed class WorkManagementEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "workmanagement.work-item" => (await workItems.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+            "workmanagement.work-item" => (
+                await workItems.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 

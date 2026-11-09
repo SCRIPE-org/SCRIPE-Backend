@@ -42,7 +42,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
         IValueTypeHandlerRegistry registry,
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customFieldValues = customFieldValues;
         _entityFieldValues = entityFieldValues;
@@ -58,18 +59,27 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     }
 
     public async Task<Result<ReconciliationReport>> Handle(
-        ReconcileEntityFieldValuesQuery request, CancellationToken ct)
+        ReconcileEntityFieldValuesQuery request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+            );
         }
 
-        if (request.EntityTypeKey is { } requestedEntityTypeKey && _entityTypes.Get(requestedEntityTypeKey) is null)
+        if (
+            request.EntityTypeKey is { } requestedEntityTypeKey
+            && _entityTypes.Get(requestedEntityTypeKey) is null
+        )
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = requestedEntityTypeKey }]);
+                _l["customFields.unknownEntityType", new { key = requestedEntityTypeKey }]
+            );
         }
 
         var sourceValues = await _customFieldValues.AsNoTrackingIgnoreFilters().ToListAsync(ct);
@@ -83,13 +93,18 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
 
         if (request.TenantId is { } tenantId)
         {
-            sourceValues = sourceValues.Where(v => v.TenantId == tenantId || v.TenantId == null).ToList();
-            targetValues = targetValues.Where(v => v.TenantId == tenantId || v.TenantId == null).ToList();
+            sourceValues = sourceValues
+                .Where(v => v.TenantId == tenantId || v.TenantId == null)
+                .ToList();
+            targetValues = targetValues
+                .Where(v => v.TenantId == tenantId || v.TenantId == null)
+                .ToList();
         }
 
         var targetById = targetValues.ToDictionary(v => v.Id);
 
-        var definitionIds = sourceValues.Select(v => v.CustomFieldId)
+        var definitionIds = sourceValues
+            .Select(v => v.CustomFieldId)
             .Concat(targetValues.Select(v => v.FieldDefinitionId))
             .Distinct()
             .ToList();
@@ -106,13 +121,17 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             .Where(v => definitionIdsWithPublishedVersion.Contains(v.CustomFieldId))
             .ToList();
 
-        var sourceValuesExcludedNoDefinitionTwin = unfilteredSourceValueCount - filteredSource.Count;
+        var sourceValuesExcludedNoDefinitionTwin =
+            unfilteredSourceValueCount - filteredSource.Count;
         var valueTypeByVersionId = versions.ToDictionary(v => v.Id, v => v.ValueType);
 
-        var targetOptionLabels = (await _fieldOptions.AsNoTrackingIgnoreFilters().ToListAsync(ct))
-            .ToDictionary(o => o.Id, o => o.LabelEn);
+        var targetOptionLabels = (
+            await _fieldOptions.AsNoTrackingIgnoreFilters().ToListAsync(ct)
+        ).ToDictionary(o => o.Id, o => o.LabelEn);
 
-        var childOptionsByParentId = (await _entityFieldValueOptions.AsNoTrackingIgnoreFilters().ToListAsync(ct))
+        var childOptionsByParentId = (
+            await _entityFieldValueOptions.AsNoTrackingIgnoreFilters().ToListAsync(ct)
+        )
             .GroupBy(o => o.EntityFieldValueId)
             .ToDictionary(g => g.Key, g => g.OrderBy(o => o.SortOrder).ToList());
 
@@ -121,7 +140,8 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             targetById,
             valueTypeByVersionId,
             targetOptionLabels,
-            childOptionsByParentId);
+            childOptionsByParentId
+        );
 
         return _verdictEvaluator.Evaluate(
             request,
@@ -131,6 +151,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
             sourceValues,
             targetValues,
             targetById,
-            comparison);
+            comparison
+        );
     }
 }

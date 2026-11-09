@@ -17,7 +17,8 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
         string? search = null,
         IReadOnlyCollection<Guid>? facilityResourceProfileIds = null,
         IReadOnlyCollection<Guid>? allowedIds = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
 
@@ -45,10 +46,15 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
     /// The physical restrictive foreign key remains until the reservation is purged, so allowing
     /// the resource to be soft-deleted first would leave a row the purge job can never remove.
     /// </summary>
-    Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default);
+    Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 
     Task<bool> HasReservationsAsync(Guid schedulableResourceId, CancellationToken ct = default);
 
-    Task<IReadOnlyList<Entity>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    );
 }
-

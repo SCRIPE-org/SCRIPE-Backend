@@ -40,9 +40,7 @@ public class DealContactRolesController : ControllerBase
     /// </summary>
     [HttpGet("{id}/contact-roles")]
     [PermissionRequired("crm.opportunities.read")]
-    public async Task<IActionResult> GetContactRoles(
-        string id,
-        CancellationToken ct = default)
+    public async Task<IActionResult> GetContactRoles(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetDealContactRolesQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -56,7 +54,8 @@ public class DealContactRolesController : ControllerBase
     public async Task<IActionResult> AddContactRole(
         string id,
         [FromBody] AddDealContactRoleRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new AddDealContactRoleCommand(
             OpportunityId: id,
@@ -77,9 +76,12 @@ public class DealContactRolesController : ControllerBase
     public async Task<IActionResult> RemoveContactRole(
         string id,
         string roleId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RemoveDealContactRoleCommand(id, roleId), ct);
-        return result.IsSuccess ? Ok(new { deleted = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { deleted = result.Value })
+            : this.ErrorResult(result.Error);
     }
 }

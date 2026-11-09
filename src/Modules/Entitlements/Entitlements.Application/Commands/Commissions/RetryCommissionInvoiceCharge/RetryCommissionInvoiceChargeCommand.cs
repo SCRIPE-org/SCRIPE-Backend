@@ -8,7 +8,9 @@ namespace Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCh
 /// <summary>
 /// Represents the RetryCommissionInvoiceChargeCommand type.
 /// </summary>
-public sealed record RetryCommissionInvoiceChargeCommand(string InvoiceId) : ICommand, IIdempotentCommand
+public sealed record RetryCommissionInvoiceChargeCommand(string InvoiceId)
+    : ICommand,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

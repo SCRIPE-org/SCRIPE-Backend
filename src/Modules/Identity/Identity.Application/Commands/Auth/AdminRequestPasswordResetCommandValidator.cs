@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for AdminRequestPasswordResetCommand.
 /// </summary>
-public sealed class AdminRequestPasswordResetCommandValidator : AbstractValidator<AdminRequestPasswordResetCommand>
+public sealed class AdminRequestPasswordResetCommandValidator
+    : AbstractValidator<AdminRequestPasswordResetCommand>
 {
     public AdminRequestPasswordResetCommandValidator()
     {

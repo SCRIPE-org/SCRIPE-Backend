@@ -1,6 +1,6 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Auth;
@@ -13,7 +13,8 @@ namespace Identity.Application.Queries.Auth;
 /// Given an email address, discover all tenants this admin belongs to.
 /// Used by the workspace picker on the login page for multi-tenant users.
 /// </summary>
-public sealed record DiscoverWorkspacesQuery(string Email) : IQuery<Result<DiscoverWorkspacesResponse>>;
+public sealed record DiscoverWorkspacesQuery(string Email)
+    : IQuery<Result<DiscoverWorkspacesResponse>>;
 
 /// <summary>Result of workspace discovery for a given email.</summary>
 /// <summary>
@@ -29,11 +30,11 @@ public sealed record DiscoverWorkspacesResponse(
 /// Represents the WorkspaceInfo type.
 /// </summary>
 public sealed record WorkspaceInfo(
-    string TenantCode,     // Used to build login URL: /login?_tenant={TenantCode}
+    string TenantCode, // Used to build login URL: /login?_tenant={TenantCode}
     string TenantName,
     string? LogoUrl,
-    bool IsPlatformAdmin,  // true = this is the platform (system) admin account
-    bool IsActivated       // false = setup email pending
+    bool IsPlatformAdmin, // true = this is the platform (system) admin account
+    bool IsActivated // false = setup email pending
 );
 
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -81,26 +82,30 @@ public sealed class DiscoverWorkspacesQueryHandler
             if (admin.TenantId == null && admin.IsSuperAdmin)
             {
                 hasPlatformAccess = true;
-                workspaces.Add(new WorkspaceInfo(
-                    TenantCode: "__platform__",
-                    TenantName: "Platform",
-                    LogoUrl: null,
-                    IsPlatformAdmin: true,
-                    IsActivated: admin.IsAccountActivated
-                ));
+                workspaces.Add(
+                    new WorkspaceInfo(
+                        TenantCode: "__platform__",
+                        TenantName: "Platform",
+                        LogoUrl: null,
+                        IsPlatformAdmin: true,
+                        IsActivated: admin.IsAccountActivated
+                    )
+                );
                 continue;
             }
 
             // Tenant admin
             if (admin.Tenant != null)
             {
-                workspaces.Add(new WorkspaceInfo(
-                    TenantCode: admin.Tenant.Code,
-                    TenantName: admin.Tenant.Name,
-                    LogoUrl: null, // Could add logo URL from TenantSettings if needed
-                    IsPlatformAdmin: false,
-                    IsActivated: admin.IsAccountActivated
-                ));
+                workspaces.Add(
+                    new WorkspaceInfo(
+                        TenantCode: admin.Tenant.Code,
+                        TenantName: admin.Tenant.Name,
+                        LogoUrl: null, // Could add logo URL from TenantSettings if needed
+                        IsPlatformAdmin: false,
+                        IsActivated: admin.IsAccountActivated
+                    )
+                );
             }
         }
 

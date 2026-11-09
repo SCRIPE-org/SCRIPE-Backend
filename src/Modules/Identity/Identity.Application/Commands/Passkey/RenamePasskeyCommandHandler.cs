@@ -11,8 +11,7 @@ namespace Identity.Application.Commands.Passkey;
 /// <summary>
 /// Rename a passkey (update the friendly device name).
 /// </summary>
-public sealed class RenamePasskeyHandler
-    : IRequestHandler<RenamePasskeyCommand, Result>
+public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IAdminPasskeyRepository _passkeyRepository;
@@ -25,7 +24,8 @@ public sealed class RenamePasskeyHandler
         IAdminPasskeyRepository passkeyRepository,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ILogger<RenamePasskeyHandler> logger)
+        ILogger<RenamePasskeyHandler> logger
+    )
     {
         _currentUser = currentUser;
         _passkeyRepository = passkeyRepository;
@@ -53,7 +53,11 @@ public sealed class RenamePasskeyHandler
 
         _logger.LogInformation(
             "Passkey {PasskeyId} renamed from '{OldName}' to '{NewName}' by admin {AdminId}",
-            request.PasskeyId, oldName, request.NewName, adminId.Value);
+            request.PasskeyId,
+            oldName,
+            request.NewName,
+            adminId.Value
+        );
 
         return Result.Success();
     }

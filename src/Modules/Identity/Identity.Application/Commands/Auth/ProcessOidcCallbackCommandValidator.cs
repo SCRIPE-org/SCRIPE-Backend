@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for ProcessOidcCallbackCommand.
 /// </summary>
-public sealed class ProcessOidcCallbackCommandValidator : AbstractValidator<ProcessOidcCallbackCommand>
+public sealed class ProcessOidcCallbackCommandValidator
+    : AbstractValidator<ProcessOidcCallbackCommand>
 {
     public ProcessOidcCallbackCommandValidator()
     {

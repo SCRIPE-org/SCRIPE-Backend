@@ -13,9 +13,20 @@ namespace CRM.Application.Commands.Settings;
 public sealed class UpdateCrmTenantSettingsCommandHandler
     : IRequestHandler<UpdateCrmTenantSettingsCommand, Result<CrmSettingsResponseDto>>
 {
-    private static readonly HashSet<string> SupportedCurrencies = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> SupportedCurrencies = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        "SAR", "EGP", "USD", "EUR", "AED", "GBP", "KWD", "QAR", "BHD", "OMR"
+        "SAR",
+        "EGP",
+        "USD",
+        "EUR",
+        "AED",
+        "GBP",
+        "KWD",
+        "QAR",
+        "BHD",
+        "OMR",
     };
 
     private readonly ICrmSettingsRepository _settingsRepository;
@@ -28,7 +39,8 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
     public UpdateCrmTenantSettingsCommandHandler(
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
-        ICurrencyExchangeService? currencyExchangeService = null)
+        ICurrencyExchangeService? currencyExchangeService = null
+    )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
@@ -40,12 +52,16 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
     /// </summary>
     public async Task<Result<CrmSettingsResponseDto>> Handle(
         UpdateCrmTenantSettingsCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var baseCurr = (request.BaseCurrencyCode ?? "SAR").Trim().ToUpperInvariant();
@@ -53,30 +69,58 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
 
         if (!SupportedCurrencies.Contains(baseCurr))
         {
-            return Error.Validation("CRM_INVALID_BASE_CURRENCY", $"Unsupported base currency '{baseCurr}'.");
+            return Error.Validation(
+                "CRM_INVALID_BASE_CURRENCY",
+                $"Unsupported base currency '{baseCurr}'."
+            );
         }
 
         if (!SupportedCurrencies.Contains(dealCurr))
         {
-            return Error.Validation("CRM_INVALID_DEAL_CURRENCY", $"Unsupported default deal currency '{dealCurr}'.");
+            return Error.Validation(
+                "CRM_INVALID_DEAL_CURRENCY",
+                $"Unsupported default deal currency '{dealCurr}'."
+            );
         }
 
-        var strictness = string.Equals(request.StageGateStrictness, "advisory", StringComparison.OrdinalIgnoreCase)
-            ? "advisory"
-            : string.Equals(request.StageGateStrictness, "custom", StringComparison.OrdinalIgnoreCase)
+        var strictness =
+            string.Equals(
+                request.StageGateStrictness,
+                "advisory",
+                StringComparison.OrdinalIgnoreCase
+            )
+                ? "advisory"
+            : string.Equals(
+                request.StageGateStrictness,
+                "custom",
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? "custom"
-                : "strict";
+            : "strict";
 
-        var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId.Value, ct);
+        var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(
+            tenantId.Value,
+            ct
+        );
 
-        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && tenantSettings.RowVersion is { Length: > 0 })
+        if (
+            !string.IsNullOrWhiteSpace(request.ExpectedRowVersion)
+            && tenantSettings.RowVersion is { Length: > 0 }
+        )
         {
             var currentRowVersion = Convert.ToBase64String(tenantSettings.RowVersion);
-            if (!string.Equals(currentRowVersion, request.ExpectedRowVersion.Trim(), StringComparison.Ordinal))
+            if (
+                !string.Equals(
+                    currentRowVersion,
+                    request.ExpectedRowVersion.Trim(),
+                    StringComparison.Ordinal
+                )
+            )
             {
                 return Error.Conflict(
                     "CRM_CONCURRENCY_CONFLICT",
-                    "The tenant CRM settings were modified by another administrator. Please reload and try again.");
+                    "The tenant CRM settings were modified by another administrator. Please reload and try again."
+                );
             }
         }
 
@@ -85,7 +129,8 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
         tenantSettings.AutoConvertAmountsToBase = request.AutoConvertAmountsToBase;
         tenantSettings.ShowDualCurrencyBadges = request.ShowDualCurrencyBadges;
         tenantSettings.AllowUserCurrencyOverride = request.AllowUserCurrencyOverride;
-        tenantSettings.SnapshotExchangeRateOnDealCreation = request.SnapshotExchangeRateOnDealCreation;
+        tenantSettings.SnapshotExchangeRateOnDealCreation =
+            request.SnapshotExchangeRateOnDealCreation;
         tenantSettings.StageGateStrictness = strictness;
         tenantSettings.RequireVerifiedPartyOnProposal = request.RequireVerifiedPartyOnProposal;
         tenantSettings.RequireCloseNotesOnWin = request.RequireCloseNotesOnWin;
@@ -93,17 +138,28 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
             ? "Inbound"
             : request.DefaultLeadSource.Trim();
         tenantSettings.SlaLeadResponseHours = Math.Clamp(request.SlaLeadResponseHours, 1, 720);
-        tenantSettings.StalledDealThresholdDays = Math.Clamp(request.StalledDealThresholdDays, 1, 365);
-        tenantSettings.DuplicateDetectionMode = string.IsNullOrWhiteSpace(request.DuplicateDetectionMode)
+        tenantSettings.StalledDealThresholdDays = Math.Clamp(
+            request.StalledDealThresholdDays,
+            1,
+            365
+        );
+        tenantSettings.DuplicateDetectionMode = string.IsNullOrWhiteSpace(
+            request.DuplicateDetectionMode
+        )
             ? "strict"
             : request.DuplicateDetectionMode.Trim().ToLowerInvariant();
-        tenantSettings.LeadAutoAssignmentRule = string.IsNullOrWhiteSpace(request.LeadAutoAssignmentRule)
+        tenantSettings.LeadAutoAssignmentRule = string.IsNullOrWhiteSpace(
+            request.LeadAutoAssignmentRule
+        )
             ? "round_robin"
             : request.LeadAutoAssignmentRule.Trim().ToLowerInvariant();
         tenantSettings.EnableCatalogPricingQuoteHandoff = request.EnableCatalogPricingQuoteHandoff;
-        tenantSettings.EnableVenueAcademyCommercialHandoff = request.EnableVenueAcademyCommercialHandoff;
+        tenantSettings.EnableVenueAcademyCommercialHandoff =
+            request.EnableVenueAcademyCommercialHandoff;
         tenantSettings.AutoCreateWorkItemsOnStageMove = request.AutoCreateWorkItemsOnStageMove;
-        tenantSettings.DefaultCommunicationChannel = string.IsNullOrWhiteSpace(request.DefaultCommunicationChannel)
+        tenantSettings.DefaultCommunicationChannel = string.IsNullOrWhiteSpace(
+            request.DefaultCommunicationChannel
+        )
             ? "email"
             : request.DefaultCommunicationChannel.Trim().ToLowerInvariant();
         tenantSettings.AutoSyncPartyKernelOnConvert = request.AutoSyncPartyKernelOnConvert;
@@ -113,19 +169,29 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
         tenantSettings.DefaultPipelineCode = string.IsNullOrWhiteSpace(request.DefaultPipelineCode)
             ? "default"
             : request.DefaultPipelineCode.Trim();
-        tenantSettings.CardDensity = string.Equals(request.CardDensity, "Compact", StringComparison.OrdinalIgnoreCase)
+        tenantSettings.CardDensity = string.Equals(
+            request.CardDensity,
+            "Compact",
+            StringComparison.OrdinalIgnoreCase
+        )
             ? "Compact"
             : "Comfortable";
 
         if (request.CustomFieldsConfigJson is not null)
         {
-            if (HasCrmRolesChanged(tenantSettings.CustomFieldsConfigJson, request.CustomFieldsConfigJson)
+            if (
+                HasCrmRolesChanged(
+                    tenantSettings.CustomFieldsConfigJson,
+                    request.CustomFieldsConfigJson
+                )
                 && !_currentUser.IsSystemProtectedAdmin
-                && !_currentUser.HasPermission("crm.workflow_roles.manage"))
+                && !_currentUser.HasPermission("crm.workflow_roles.manage")
+            )
             {
                 return Error.Forbidden(
                     "CRM_WORKFLOW_ROLES_MANAGE_FORBIDDEN",
-                    "Modifying CRM workflow roles and principals requires the 'crm.workflow_roles.manage' permission.");
+                    "Modifying CRM workflow roles and principals requires the 'crm.workflow_roles.manage' permission."
+                );
             }
 
             tenantSettings.CustomFieldsConfigJson = request.CustomFieldsConfigJson;
@@ -134,12 +200,17 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
         await _settingsRepository.UpdateTenantSettingsAsync(tenantSettings, ct);
 
         var userId = _currentUser.Id ?? Guid.Empty;
-        var userPrefs = await _settingsRepository.GetOrCreateUserPreferencesAsync(tenantId.Value, userId, ct);
+        var userPrefs = await _settingsRepository.GetOrCreateUserPreferencesAsync(
+            tenantId.Value,
+            userId,
+            ct
+        );
 
         return await GetCrmSettingsQueryHandler.BuildResponseAsync(
             tenantSettings,
             userPrefs,
-            _currencyExchangeService);
+            _currencyExchangeService
+        );
     }
 
     private static bool HasCrmRolesChanged(string? currentJson, string incomingJson)
@@ -169,8 +240,10 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
         try
         {
             using var doc = System.Text.Json.JsonDocument.Parse(json);
-            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
-                && doc.RootElement.TryGetProperty("crmRoles", out var rolesEl))
+            if (
+                doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("crmRoles", out var rolesEl)
+            )
             {
                 return rolesEl.GetRawText();
             }

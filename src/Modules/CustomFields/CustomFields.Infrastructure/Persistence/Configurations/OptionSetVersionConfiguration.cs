@@ -20,7 +20,8 @@ public sealed class OptionSetVersionConfiguration : IEntityTypeConfiguration<Opt
 
         // Same module and DbContext, so a real FK is legal. Cascade is safe here: this is the only
         // cascading path into this table.
-        builder.HasOne(v => v.OptionSetNavigation)
+        builder
+            .HasOne(v => v.OptionSetNavigation)
             .WithMany()
             .HasForeignKey(v => v.OptionSetId)
             .OnDelete(DeleteBehavior.Cascade)

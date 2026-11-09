@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using Venue.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence;
 
@@ -14,10 +14,9 @@ public abstract class VenueDbContext : BaseDbContext
     public VenueDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -32,7 +31,8 @@ public abstract class VenueDbContext : BaseDbContext
     // ── Physical Facilities & Venues ──
     public DbSet<VenueProfile> VenueProfiles => Set<VenueProfile>();
     public DbSet<Facility> Facilities => Set<Facility>();
-    public DbSet<FacilityResourceProfile> FacilityResourceProfiles => Set<FacilityResourceProfile>();
+    public DbSet<FacilityResourceProfile> FacilityResourceProfiles =>
+        Set<FacilityResourceProfile>();
 
     // ── Scheduling & Resources ──
     public DbSet<SchedulableResource> SchedulableResources => Set<SchedulableResource>();
@@ -49,7 +49,8 @@ public abstract class VenueDbContext : BaseDbContext
     public DbSet<ResourceCapacityBucket> ResourceCapacityBuckets => Set<ResourceCapacityBucket>();
     public DbSet<CapacityLedgerEntry> CapacityLedgerEntries => Set<CapacityLedgerEntry>();
     public DbSet<BookingStatusHistory> BookingStatusHistories => Set<BookingStatusHistory>();
-    public DbSet<BookingIdempotencyRecord> BookingIdempotencyRecords => Set<BookingIdempotencyRecord>();
+    public DbSet<BookingIdempotencyRecord> BookingIdempotencyRecords =>
+        Set<BookingIdempotencyRecord>();
     public DbSet<GuestReservationAccess> GuestReservationAccesses => Set<GuestReservationAccess>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -68,7 +69,11 @@ public abstract class VenueDbContext : BaseDbContext
                 if (rowVersion?.ClrType == typeof(byte[]))
                 {
                     rowVersion.IsConcurrencyToken = true;
-                    rowVersion.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
+                    rowVersion.ValueGenerated = Microsoft
+                        .EntityFrameworkCore
+                        .Metadata
+                        .ValueGenerated
+                        .Never;
                 }
             }
         }
@@ -97,7 +102,8 @@ public abstract class VenueDbContext : BaseDbContext
             return;
         }
 
-        var entries = ChangeTracker.Entries()
+        var entries = ChangeTracker
+            .Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified);
 
         foreach (var entry in entries)
@@ -114,14 +120,17 @@ public abstract class VenueDbContext : BaseDbContext
     {
         var entity = modelBuilder.Entity<ResourceCapacityBucket>();
 
-        var column = entity.Metadata
-            .FindProperty(nameof(ResourceCapacityBucket.ConsumedQuantity))!
+        var column = entity
+            .Metadata.FindProperty(nameof(ResourceCapacityBucket.ConsumedQuantity))!
             .GetColumnName();
 
         var quoted = Provider == DatabaseProvider.SqlServer ? $"[{column}]" : $"\"{column}\"";
 
-        entity.ToTable(t => t.HasCheckConstraint(
-            "CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative",
-            $"{quoted} >= 0"));
+        entity.ToTable(t =>
+            t.HasCheckConstraint(
+                "CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative",
+                $"{quoted} >= 0"
+            )
+        );
     }
 }

@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -8,7 +7,8 @@ namespace Entitlements.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for CommissionLedgerEntry records.
 /// </summary>
-public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguration<CommissionLedgerEntry>
+public sealed class CommissionLedgerEntryConfiguration
+    : IEntityTypeConfiguration<CommissionLedgerEntry>
 {
     public void Configure(EntityTypeBuilder<CommissionLedgerEntry> builder)
     {
@@ -23,14 +23,11 @@ public sealed class CommissionLedgerEntryConfiguration : IEntityTypeConfiguratio
 
         builder.Property(e => e.CommissionAmount).HasPrecision(18, 4).IsRequired();
 
-        builder.Property(e => e.Currency)
-            .HasConversion<string>().HasMaxLength(10).IsRequired();
+        builder.Property(e => e.Currency).HasConversion<string>().HasMaxLength(10).IsRequired();
 
-        builder.Property(e => e.Gateway)
-            .HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(e => e.Gateway).HasConversion<string>().HasMaxLength(30).IsRequired();
 
-        builder.Property(e => e.Status)
-            .HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
 
         builder.Property(e => e.Notes).HasMaxLength(500);
 
@@ -53,31 +50,27 @@ public sealed class CommissionInvoiceConfiguration : IEntityTypeConfiguration<Co
 
         builder.Property(i => i.TenantId).IsRequired();
 
-        builder.Property(i => i.InvoiceNumber)
-            .HasMaxLength(30).IsRequired();
+        builder.Property(i => i.InvoiceNumber).HasMaxLength(30).IsRequired();
 
         builder.Property(i => i.SequenceNumber).IsRequired();
 
         builder.Property(i => i.TotalCommission).HasPrecision(18, 4).IsRequired();
 
-        builder.Property(i => i.Currency)
-            .HasConversion<string>().HasMaxLength(10).IsRequired();
+        builder.Property(i => i.Currency).HasConversion<string>().HasMaxLength(10).IsRequired();
 
-        builder.Property(i => i.Status)
-            .HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(i => i.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
 
-        builder.Property(i => i.Trigger)
-            .HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(i => i.Trigger).HasConversion<string>().HasMaxLength(20).IsRequired();
 
-        builder.Property(i => i.ChargeGateway)
-            .HasConversion<string>().HasMaxLength(30);
+        builder.Property(i => i.ChargeGateway).HasConversion<string>().HasMaxLength(30);
 
         builder.Property(i => i.ChargeGatewayTxId).HasMaxLength(200);
         builder.Property(i => i.LastChargeFailureReason).HasMaxLength(200);
         builder.Property(i => i.ConcurrencyStamp).IsConcurrencyToken();
 
         // One-to-many: CommissionInvoice → CommissionLedgerEntries
-        builder.HasMany(i => i.LedgerEntries)
+        builder
+            .HasMany(i => i.LedgerEntries)
             .WithOne(e => e.CommissionInvoice)
             .HasForeignKey(e => e.CommissionInvoiceId)
             .OnDelete(DeleteBehavior.SetNull);
@@ -102,8 +95,7 @@ public sealed class GatewayPriceMappingConfiguration : IEntityTypeConfiguration<
         builder.Property(m => m.GatewayPlanId).HasMaxLength(200).IsRequired();
         builder.Property(m => m.GatewayMetadata).HasMaxLength(500);
 
-        builder.Property(m => m.Gateway)
-            .HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(m => m.Gateway).HasConversion<string>().HasMaxLength(30).IsRequired();
 
         // Unique active mapping per edition price + gateway.
         // No HasFilter here: a hand-written filter string is copied verbatim into every
@@ -112,14 +104,14 @@ public sealed class GatewayPriceMappingConfiguration : IEntityTypeConfiguration<
         // boolean-literal comparison against the post-DatabaseConventions column name.
         // The real provider-specific filter is layered on in
         // EntitlementsDbContext.ApplyProviderSpecificIndexFilters.
-        builder.HasIndex(m => new { m.EditionPriceId, m.Gateway })
-            .IsUnique();
+        builder.HasIndex(m => new { m.EditionPriceId, m.Gateway }).IsUnique();
 
         builder.HasIndex(m => m.GatewayProductId);
         builder.HasIndex(m => m.GatewayPlanId);
 
         // FK: EditionPrice
-        builder.HasOne(m => m.EditionPrice)
+        builder
+            .HasOne(m => m.EditionPrice)
             .WithMany()
             .HasForeignKey(m => m.EditionPriceId)
             .OnDelete(DeleteBehavior.Cascade);

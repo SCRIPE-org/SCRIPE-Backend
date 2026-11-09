@@ -9,12 +9,12 @@ namespace Identity.Application.DTOs.Admin;
 /// 2. Manual password (SendSetupEmail=false): Password required, optional MustChangePassword
 /// </summary>
 public sealed record CreateAdminRequest(
-    [Required][MaxLength(100)] string Username,
+    [Required] [MaxLength(100)] string Username,
     string? Password,
     [MaxLength(100)] string? FirstName,
     [MaxLength(100)] string? LastName,
-    [Phone][MaxLength(20)] string? PhoneNumber,
-    [EmailAddress][MaxLength(200)] string? Email,
+    [Phone] [MaxLength(20)] string? PhoneNumber,
+    [EmailAddress] [MaxLength(200)] string? Email,
     string? Notes,
     List<string>? RoleIds, // Optional - validated by FluentValidation
     List<string>? UserGroupIds, // Optional - validated by FluentValidation

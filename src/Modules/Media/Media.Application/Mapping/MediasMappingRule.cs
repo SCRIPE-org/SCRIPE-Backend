@@ -13,7 +13,7 @@ public sealed class MediasMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, MediasResponse>(),
-        ObjectMappingPair.Create<Entity, MediasListResponse>()
+        ObjectMappingPair.Create<Entity, MediasListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class MediasMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -43,7 +45,8 @@ public sealed class MediasMappingRule : IDeclaredObjectMappingRule
                 entity.Description,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         if (destinationType == typeof(MediasListResponse))
@@ -53,10 +56,12 @@ public sealed class MediasMappingRule : IDeclaredObjectMappingRule
                 entity.Name,
                 entity.Description,
                 entity.IsActive,
-                entity.CreatedAt);
+                entity.CreatedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No Medias mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No Medias mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.OAuthApplication;
 /// <summary>
 /// Validator for RegenerateOAuthSecretCommand.
 /// </summary>
-public sealed class RegenerateOAuthSecretCommandValidator : AbstractValidator<RegenerateOAuthSecretCommand>
+public sealed class RegenerateOAuthSecretCommandValidator
+    : AbstractValidator<RegenerateOAuthSecretCommand>
 {
     public RegenerateOAuthSecretCommandValidator()
     {

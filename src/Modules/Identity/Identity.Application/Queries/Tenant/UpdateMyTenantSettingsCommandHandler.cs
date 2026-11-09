@@ -1,11 +1,11 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
-using Identity.Domain.Interfaces;
+using Identity.Application.Abstractions;
 using Identity.Application.Validation;
+using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -111,7 +111,9 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         if (request.DashboardThemeJson != null)
         {
             settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DashboardThemeJson, out _);
+                request.DashboardThemeJson,
+                out _
+            );
         }
         if (request.AllowedLayoutsJson != null)
             settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
@@ -142,7 +144,9 @@ public sealed class UpdateMyTenantSettingsCommandHandler
             // frontend writes those values straight into CSS custom properties
             // and data-* attributes (dom-applicator.ts), which is a styling sink.
             settings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DraftDashboardThemeJson, out _);
+                request.DraftDashboardThemeJson,
+                out _
+            );
         }
 
         tenant.Settings = settings;
@@ -193,7 +197,9 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         if (request.DashboardThemeJson != null)
         {
             sysSettings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DashboardThemeJson, out _);
+                request.DashboardThemeJson,
+                out _
+            );
         }
         if (request.SlotConfigJson != null)
             sysSettings.SlotConfigJson = request.SlotConfigJson;
@@ -201,7 +207,9 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         {
             // Same reasoning as the tenant branch above.
             sysSettings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DraftDashboardThemeJson, out _);
+                request.DraftDashboardThemeJson,
+                out _
+            );
         }
 
         await _customizationRepo.UpsertSystemSettingsAsync(sysSettings, ct);

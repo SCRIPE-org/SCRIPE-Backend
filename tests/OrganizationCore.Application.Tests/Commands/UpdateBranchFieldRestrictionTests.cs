@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
@@ -30,9 +30,11 @@ using Entity = OrganizationCore.Domain.Entities.Branch;
 public sealed class UpdateBranchFieldRestrictionTests
 {
     private readonly IBranchRepository _repository = Substitute.For<IBranchRepository>();
-    private readonly IBusinessUnitRepository _businessUnitRepository = Substitute.For<IBusinessUnitRepository>();
+    private readonly IBusinessUnitRepository _businessUnitRepository =
+        Substitute.For<IBusinessUnitRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -107,7 +109,12 @@ public sealed class UpdateBranchFieldRestrictionTests
     {
         SetRestrictedFields("branches"); // nothing restricted for "branches"
 
-        var command = new UpdateBranchCommand(EncryptedId, "New Branch Name", EncryptedBusinessUnitId, null);
+        var command = new UpdateBranchCommand(
+            EncryptedId,
+            "New Branch Name",
+            EncryptedBusinessUnitId,
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -122,7 +129,12 @@ public sealed class UpdateBranchFieldRestrictionTests
     {
         SetRestrictedFields("branches", "Name");
 
-        var command = new UpdateBranchCommand(EncryptedId, "Attacker Branch Name", EncryptedBusinessUnitId, null);
+        var command = new UpdateBranchCommand(
+            EncryptedId,
+            "Attacker Branch Name",
+            EncryptedBusinessUnitId,
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -145,7 +157,12 @@ public sealed class UpdateBranchFieldRestrictionTests
             .GetRestrictedFieldsAsync("branches", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateBranchCommand(EncryptedId, "New Branch Name", EncryptedBusinessUnitId, null);
+        var command = new UpdateBranchCommand(
+            EncryptedId,
+            "New Branch Name",
+            EncryptedBusinessUnitId,
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 

@@ -1,7 +1,7 @@
+using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
@@ -23,67 +23,45 @@ public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
         builder.HasIndex(e => new { e.TenantId, e.Email });
         builder.HasIndex(e => new { e.TenantId, e.CreatedAt });
 
-        builder.Property(e => e.Title)
-            .HasMaxLength(200);
+        builder.Property(e => e.Title).HasMaxLength(200);
 
-        builder.Property(e => e.FirstName)
-            .HasMaxLength(100);
+        builder.Property(e => e.FirstName).HasMaxLength(100);
 
-        builder.Property(e => e.LastName)
-            .HasMaxLength(100);
+        builder.Property(e => e.LastName).HasMaxLength(100);
 
-        builder.Property(e => e.CompanyName)
-            .HasMaxLength(200);
+        builder.Property(e => e.CompanyName).HasMaxLength(200);
 
-        builder.Property(e => e.SubmissionCompanyName)
-            .HasMaxLength(200);
+        builder.Property(e => e.SubmissionCompanyName).HasMaxLength(200);
 
-        builder.Property(e => e.SubmissionContactName)
-            .HasMaxLength(200);
+        builder.Property(e => e.SubmissionContactName).HasMaxLength(200);
 
-        builder.Property(e => e.Email)
-            .HasMaxLength(254);
+        builder.Property(e => e.Email).HasMaxLength(254);
 
-        builder.Property(e => e.SubmissionEmail)
-            .HasMaxLength(254);
+        builder.Property(e => e.SubmissionEmail).HasMaxLength(254);
 
-        builder.Property(e => e.Phone)
-            .HasMaxLength(50);
+        builder.Property(e => e.Phone).HasMaxLength(50);
 
-        builder.Property(e => e.SubmissionPhone)
-            .HasMaxLength(50);
+        builder.Property(e => e.SubmissionPhone).HasMaxLength(50);
 
-        builder.Property(e => e.SubmissionMessage)
-            .HasMaxLength(4000);
+        builder.Property(e => e.SubmissionMessage).HasMaxLength(4000);
 
-        builder.Property(e => e.Source)
-            .HasMaxLength(100);
+        builder.Property(e => e.Source).HasMaxLength(100);
 
-        builder.Property(e => e.SourceCode)
-            .HasMaxLength(64);
+        builder.Property(e => e.SourceCode).HasMaxLength(64);
 
-        builder.Property(e => e.SourceReference)
-            .HasMaxLength(256);
+        builder.Property(e => e.SourceReference).HasMaxLength(256);
 
-        builder.Property(e => e.Currency)
-            .IsRequired()
-            .HasMaxLength(10)
-            .HasDefaultValue("SAR");
+        builder.Property(e => e.Currency).IsRequired().HasMaxLength(10).HasDefaultValue("SAR");
 
-        builder.Property(e => e.EstimatedValue)
-            .HasPrecision(18, 2);
+        builder.Property(e => e.EstimatedValue).HasPrecision(18, 2);
 
-        builder.Property(e => e.Notes)
-            .HasMaxLength(4000);
+        builder.Property(e => e.Notes).HasMaxLength(4000);
 
-        builder.Property(e => e.DisqualificationReason)
-            .HasMaxLength(2000);
+        builder.Property(e => e.DisqualificationReason).HasMaxLength(2000);
 
-        builder.Property(e => e.DisqualificationReasonCode)
-            .HasMaxLength(100);
+        builder.Property(e => e.DisqualificationReasonCode).HasMaxLength(100);
 
-        builder.Property(e => e.QualificationNotes)
-            .HasMaxLength(2000);
+        builder.Property(e => e.QualificationNotes).HasMaxLength(2000);
 
         builder.Property(e => e.OrganizationPartyId);
         builder.Property(e => e.PersonPartyId);
@@ -93,7 +71,12 @@ public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
         builder.HasIndex(e => new { e.TenantId, e.OrganizationPartyId });
         builder.HasIndex(e => new { e.TenantId, e.PersonPartyId });
         builder.HasIndex(e => new { e.TenantId, e.ConvertedAccountId });
-        builder.HasIndex(e => new { e.TenantId, e.PipelineId, e.StageKey });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.PipelineId,
+            e.StageKey,
+        });
 
         builder.Property(e => e.PipelineId);
         builder.Property(e => e.StageId);
@@ -102,9 +85,7 @@ public class CrmLeadConfiguration : IEntityTypeConfiguration<CrmLead>
         builder.Property(e => e.StageLabelArSnapshot).HasMaxLength(120);
         builder.Property(e => e.EnteredStageAtUtc);
 
-        builder.Property(e => e.RowVersion)
-            .HasMaxLength(16)
-            .IsConcurrencyToken();
+        builder.Property(e => e.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasQueryFilter(e => !e.IsDeleted);
     }

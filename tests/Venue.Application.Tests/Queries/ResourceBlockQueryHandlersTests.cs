@@ -1,8 +1,8 @@
-﻿using Core.Application.Abstractions;
+﻿using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using Venue.Application.Authorization;
 using Venue.Application.Queries;
@@ -14,22 +14,37 @@ namespace Venue.Application.Tests.Queries;
 public sealed class ResourceBlockQueryHandlersTests
 {
     private readonly IBlackoutRepository _blackouts = Substitute.For<IBlackoutRepository>();
-    private readonly IMaintenanceBlockRepository _maintenance = Substitute.For<IMaintenanceBlockRepository>();
-    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
+    private readonly IMaintenanceBlockRepository _maintenance =
+        Substitute.For<IMaintenanceBlockRepository>();
+    private readonly ISchedulableResourceRepository _resources =
+        Substitute.For<ISchedulableResourceRepository>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly Guid _resourceId = Guid.NewGuid();
 
     private ResourceBlockQueryHandlers Create(VenueOperationalScopeGuard? scope = null)
     {
-        _resources.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = _resourceId, TenantId = Guid.NewGuid(), Name = "Court" });
+        _resources
+            .GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResource
+                {
+                    Id = _resourceId,
+                    TenantId = Guid.NewGuid(),
+                    Name = "Court",
+                }
+            );
         _l[Arg.Any<string>()].Returns("localized");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
         _ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc-{call.Arg<Guid>():N}");
         return new ResourceBlockQueryHandlers(
-            _blackouts, _maintenance, _resources, _ids, _l,
-            scope ?? VenueOperationalScopeGuardTestDouble.Allow());
+            _blackouts,
+            _maintenance,
+            _resources,
+            _ids,
+            _l,
+            scope ?? VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     [Fact]
@@ -48,11 +63,15 @@ public sealed class ResourceBlockQueryHandlersTests
             Version = 4,
         };
         _ids.TryDecrypt("resource-id").Returns(_resourceId);
-        _blackouts.GetPagedAsync(1, 20, _resourceId, Arg.Any<CancellationToken>())
+        _blackouts
+            .GetPagedAsync(1, 20, _resourceId, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Blackout>)[block], 1));
         var handler = Create();
 
-        var result = await handler.Handle(new GetBlackoutsQuery("resource-id"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetBlackoutsQuery("resource-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var item = result.Value.Items.Should().ContainSingle().Subject;
@@ -67,19 +86,26 @@ public sealed class ResourceBlockQueryHandlersTests
     {
         var blockId = Guid.NewGuid();
         _ids.TryDecrypt("block-id").Returns(blockId);
-        _blackouts.GetSnapshotAsync(blockId, Arg.Any<CancellationToken>()).Returns(new Blackout
-        {
-            Id = blockId,
-            ResourceId = _resourceId,
-            TenantId = Guid.NewGuid(),
-            StartUtc = DateTime.UtcNow,
-            EndUtc = DateTime.UtcNow.AddHours(1),
-            TimeZoneId = "UTC",
-            Reason = "Private",
-        });
+        _blackouts
+            .GetSnapshotAsync(blockId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Blackout
+                {
+                    Id = blockId,
+                    ResourceId = _resourceId,
+                    TenantId = Guid.NewGuid(),
+                    StartUtc = DateTime.UtcNow,
+                    EndUtc = DateTime.UtcNow.AddHours(1),
+                    TimeZoneId = "UTC",
+                    Reason = "Private",
+                }
+            );
         var handler = Create(VenueOperationalScopeGuardTestDouble.Deny());
 
-        var result = await handler.Handle(new GetBlackoutByIdQuery("block-id"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetBlackoutByIdQuery("block-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -92,4 +118,3 @@ public sealed class ResourceBlockQueryHandlersTests
         new GetMaintenanceBlockByIdQuery("block-id").Should().NotBeAssignableTo<ICacheable>();
     }
 }
-

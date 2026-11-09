@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests.Idempotency;
@@ -83,7 +83,9 @@ public sealed class IdempotencyKeyTests
 
         var baseline = IdempotencyKey.Create(tenantA, "Booking.CreateHold", "token-1").Value;
         var differentTenant = IdempotencyKey.Create(tenantB, "Booking.CreateHold", "token-1").Value;
-        var differentOperation = IdempotencyKey.Create(tenantA, "Booking.ConfirmReservation", "token-1").Value;
+        var differentOperation = IdempotencyKey
+            .Create(tenantA, "Booking.ConfirmReservation", "token-1")
+            .Value;
         var differentKey = IdempotencyKey.Create(tenantA, "Booking.CreateHold", "token-2").Value;
         var identical = IdempotencyKey.Create(tenantA, "Booking.CreateHold", "token-1").Value;
 
@@ -96,9 +98,24 @@ public sealed class IdempotencyKeyTests
     [Fact]
     public void Fingerprint_ComputeFromFields_ProducesDeterministicLowercaseHex()
     {
-        var h1 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "party-1", 100.50m, true);
-        var h2 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "  party-1  ", 100.5000m, true);
-        var h3 = IdempotencyFingerprint.ComputeFromFields("CreateAccount", "party-2", 100.50m, true);
+        var h1 = IdempotencyFingerprint.ComputeFromFields(
+            "CreateAccount",
+            "party-1",
+            100.50m,
+            true
+        );
+        var h2 = IdempotencyFingerprint.ComputeFromFields(
+            "CreateAccount",
+            "  party-1  ",
+            100.5000m,
+            true
+        );
+        var h3 = IdempotencyFingerprint.ComputeFromFields(
+            "CreateAccount",
+            "party-2",
+            100.50m,
+            true
+        );
 
         h1.Should().HaveLength(64);
         IdempotencyFingerprint.HashesMatch(h1, h2).Should().BeTrue();

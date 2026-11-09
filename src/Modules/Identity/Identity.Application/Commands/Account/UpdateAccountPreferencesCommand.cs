@@ -14,7 +14,3 @@ public sealed record UpdateAccountPreferencesCommand(UpdateAccountPreferencesReq
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-
-
-

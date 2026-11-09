@@ -15,7 +15,4 @@ public sealed record GetOnboardingRecommendationQuery(
 /// <summary>
 /// Represents the AnswerInput type.
 /// </summary>
-public sealed record AnswerInput(
-    string QuestionKey,
-    IReadOnlyList<string> SelectedValues
-);
+public sealed record AnswerInput(string QuestionKey, IReadOnlyList<string> SelectedValues);

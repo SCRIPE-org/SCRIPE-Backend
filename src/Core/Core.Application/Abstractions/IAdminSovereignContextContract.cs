@@ -11,7 +11,10 @@ public interface IAdminSovereignContextContract
     /// <summary>
     /// Retrieves the administrator's B2B operational context, timezone, and preferences.
     /// </summary>
-    Task<AdminSovereignContextDto?> GetAdminContextAsync(Guid adminId, CancellationToken ct = default);
+    Task<AdminSovereignContextDto?> GetAdminContextAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>

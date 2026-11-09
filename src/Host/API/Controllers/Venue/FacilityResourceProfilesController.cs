@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,11 +37,12 @@ public class FacilityResourceProfilesController : ControllerBase
     [HttpGet]
     [PermissionRequired("facility-resource-profiles.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          [FromQuery] string? facilityId = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? facilityId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -71,22 +72,23 @@ public class FacilityResourceProfilesController : ControllerBase
     [HttpPost]
     [PermissionRequired("facility-resource-profiles.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateFacilityResourceProfileRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateFacilityResourceProfileRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateFacilityResourceProfileCommand(
-        request.FacilityId,
-        request.Code,
-        request.Name,
-        request.Description,
-        request.ResourceKindCode,
-        request.TimeZoneId,
-        request.Days,
-        request.OpensAt,
-        request.ClosesAt,
-        request.SetupBufferMinutes,
-        request.CleanupBufferMinutes,
-        request.UsageTypes ?? Array.Empty<UsageTypeInput>()
+            request.FacilityId,
+            request.Code,
+            request.Name,
+            request.Description,
+            request.ResourceKindCode,
+            request.TimeZoneId,
+            request.Days,
+            request.OpensAt,
+            request.ClosesAt,
+            request.SetupBufferMinutes,
+            request.CleanupBufferMinutes,
+            request.UsageTypes ?? Array.Empty<UsageTypeInput>()
         );
         var result = await _mediator.Send(command, ct);
 
@@ -95,7 +97,11 @@ public class FacilityResourceProfilesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -104,9 +110,10 @@ public class FacilityResourceProfilesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("facility-resource-profiles.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateFacilityResourceProfileRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateFacilityResourceProfileRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateFacilityResourceProfileCommand(
             id,
@@ -123,7 +130,7 @@ public class FacilityResourceProfilesController : ControllerBase
             request.UsageTypes ?? Array.Empty<UsageTypeInput>()
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 

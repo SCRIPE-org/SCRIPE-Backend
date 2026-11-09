@@ -8,23 +8,17 @@ namespace PartyKernel.Application.DTOs;
 public sealed class UpdateContactPointRequest
 {
     [Required]
-
     /// <summary>Opaque encrypted canonical Party ID returned by the Party API.</summary>
     public string PartyId { get; set; } = string.Empty;
 
     [Required]
-
     public ContactPointType Type { get; set; }
 
     [Required]
-
     [MaxLength(300)]
-
     public string Value { get; set; } = null!;
 
-
     public bool IsPrimary { get; set; }
-
 
     /// <summary>
     /// Concurrency token for optimistic concurrency control.

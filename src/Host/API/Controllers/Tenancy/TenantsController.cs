@@ -1,11 +1,10 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-
 using global::Identity.Application.Commands.Tenant;
 using global::Identity.Application.Commands.TenantDomain;
 using global::Identity.Application.DTOs.Admin;
@@ -14,8 +13,8 @@ using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Tenant;
 using global::Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
 
 namespace API.Controllers;
@@ -76,10 +75,19 @@ public class TenantsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> AddTenantDomain(string id, [FromBody] AddTenantDomainRequest request)
+    public async Task<IActionResult> AddTenantDomain(
+        string id,
+        [FromBody] AddTenantDomainRequest request
+    )
     {
-        var result = await _mediator.Send(new AddTenantDomainCommand(
-            id, request.Domain, request.RedirectTo, request.RedirectStatusCode));
+        var result = await _mediator.Send(
+            new AddTenantDomainCommand(
+                id,
+                request.Domain,
+                request.RedirectTo,
+                request.RedirectStatusCode
+            )
+        );
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetTenantDomains), new { id }, result.Value)
             : this.ErrorResult(result.Error);
@@ -96,10 +104,18 @@ public class TenantsController : ControllerBase
     public async Task<IActionResult> UpdateTenantDomain(
         string id,
         string domainId,
-        [FromBody] UpdateTenantDomainRequest request)
+        [FromBody] UpdateTenantDomainRequest request
+    )
     {
-        var result = await _mediator.Send(new UpdateTenantDomainCommand(
-            id, domainId, request.RowVersion, request.RedirectTo, request.RedirectStatusCode));
+        var result = await _mediator.Send(
+            new UpdateTenantDomainCommand(
+                id,
+                domainId,
+                request.RowVersion,
+                request.RedirectTo,
+                request.RedirectStatusCode
+            )
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -302,7 +318,8 @@ public class TenantsController : ControllerBase
         if (!targetTenantId.HasValue)
             return NotFound();
 
-        bool isOwnTenant = _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
+        bool isOwnTenant =
+            _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
         bool hasSelfView = _currentUser.HasPermission("tenants.view_self");
         bool hasDetailsView = _currentUser.HasPermission("tenants.view_details");
 
@@ -335,10 +352,17 @@ public class TenantsController : ControllerBase
         if (!targetTenantId.HasValue)
             return NotFound();
 
-        bool isOwnTenant = _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
+        bool isOwnTenant =
+            _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
         bool hasAccess = isOwnTenant
-            ? (_currentUser.HasPermission("dashboard.view") || _currentUser.HasPermission("tenants.view_details"))
-            : (_currentUser.HasPermission("tenants.view_details") && _currentUser.CanAccessTenant(targetTenantId.Value));
+            ? (
+                _currentUser.HasPermission("dashboard.view")
+                || _currentUser.HasPermission("tenants.view_details")
+            )
+            : (
+                _currentUser.HasPermission("tenants.view_details")
+                && _currentUser.CanAccessTenant(targetTenantId.Value)
+            );
 
         if (!hasAccess)
             return Forbid();
@@ -615,8 +639,6 @@ public class TenantsController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(new { url = result.Value })
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(new { url = result.Value }) : this.ErrorResult(result.Error);
     }
 }

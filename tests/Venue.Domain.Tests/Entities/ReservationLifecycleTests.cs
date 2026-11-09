@@ -26,12 +26,45 @@ public sealed class ReservationLifecycleTests
     /// </summary>
     private static readonly Dictionary<ReservationStatus, ReservationStatus[]> Expected = new()
     {
-        [ReservationStatus.Draft] = [ReservationStatus.Requested, ReservationStatus.Held, ReservationStatus.Cancelled],
-        [ReservationStatus.Requested] = [ReservationStatus.Held, ReservationStatus.Rejected, ReservationStatus.Cancelled],
-        [ReservationStatus.Held] = [ReservationStatus.PendingApproval, ReservationStatus.Confirmed, ReservationStatus.Rejected, ReservationStatus.Expired, ReservationStatus.Cancelled],
-        [ReservationStatus.PendingApproval] = [ReservationStatus.Confirmed, ReservationStatus.Rejected, ReservationStatus.Cancelled],
-        [ReservationStatus.Confirmed] = [ReservationStatus.CheckedIn, ReservationStatus.PartiallyFulfilled, ReservationStatus.NoShow, ReservationStatus.Cancelled],
-        [ReservationStatus.CheckedIn] = [ReservationStatus.Completed, ReservationStatus.PartiallyFulfilled, ReservationStatus.Cancelled],
+        [ReservationStatus.Draft] =
+        [
+            ReservationStatus.Requested,
+            ReservationStatus.Held,
+            ReservationStatus.Cancelled,
+        ],
+        [ReservationStatus.Requested] =
+        [
+            ReservationStatus.Held,
+            ReservationStatus.Rejected,
+            ReservationStatus.Cancelled,
+        ],
+        [ReservationStatus.Held] =
+        [
+            ReservationStatus.PendingApproval,
+            ReservationStatus.Confirmed,
+            ReservationStatus.Rejected,
+            ReservationStatus.Expired,
+            ReservationStatus.Cancelled,
+        ],
+        [ReservationStatus.PendingApproval] =
+        [
+            ReservationStatus.Confirmed,
+            ReservationStatus.Rejected,
+            ReservationStatus.Cancelled,
+        ],
+        [ReservationStatus.Confirmed] =
+        [
+            ReservationStatus.CheckedIn,
+            ReservationStatus.PartiallyFulfilled,
+            ReservationStatus.NoShow,
+            ReservationStatus.Cancelled,
+        ],
+        [ReservationStatus.CheckedIn] =
+        [
+            ReservationStatus.Completed,
+            ReservationStatus.PartiallyFulfilled,
+            ReservationStatus.Cancelled,
+        ],
         [ReservationStatus.NoShow] = [ReservationStatus.CheckedIn],
         [ReservationStatus.Completed] = [],
         [ReservationStatus.PartiallyFulfilled] = [],
@@ -45,8 +78,11 @@ public sealed class ReservationLifecycleTests
     /// <summary>D-01: "Terminal states: Rejected, Expired, Cancelled, Completed, PartiallyFulfilled."</summary>
     private static readonly ReservationStatus[] TerminalStatuses =
     [
-        ReservationStatus.Rejected, ReservationStatus.Expired, ReservationStatus.Cancelled,
-        ReservationStatus.Completed, ReservationStatus.PartiallyFulfilled,
+        ReservationStatus.Rejected,
+        ReservationStatus.Expired,
+        ReservationStatus.Cancelled,
+        ReservationStatus.Completed,
+        ReservationStatus.PartiallyFulfilled,
     ];
 
     [Fact]
@@ -101,7 +137,10 @@ public sealed class ReservationLifecycleTests
     {
         foreach (var status in AllStatuses.Except(TerminalStatuses))
         {
-            ReservationLifecycle.IsTerminal(status).Should().BeFalse($"{status} is not terminal per D-01");
+            ReservationLifecycle
+                .IsTerminal(status)
+                .Should()
+                .BeFalse($"{status} is not terminal per D-01");
         }
     }
 
@@ -112,7 +151,10 @@ public sealed class ReservationLifecycleTests
         // status is not a transition, and permitting one would let a double-confirm read as success.
         foreach (var status in AllStatuses)
         {
-            ReservationLifecycle.IsAllowed(status, status).Should().BeFalse($"{status} must not self-loop");
+            ReservationLifecycle
+                .IsAllowed(status, status)
+                .Should()
+                .BeFalse($"{status} must not self-loop");
         }
     }
 
@@ -121,8 +163,10 @@ public sealed class ReservationLifecycleTests
     {
         // The specific case behind the general rule above: D-01 lists T14/T15 as Confirmed ->
         // Confirmed, and this pins the decision to model them as data mutations instead.
-        ReservationLifecycle.IsAllowed(ReservationStatus.Confirmed, ReservationStatus.Confirmed)
-            .Should().BeFalse();
+        ReservationLifecycle
+            .IsAllowed(ReservationStatus.Confirmed, ReservationStatus.Confirmed)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -130,8 +174,10 @@ public sealed class ReservationLifecycleTests
     {
         // D-01 footnote 1: "Confirmed is reversible only via Cancelled (T13) or Rescheduled (T14)
         // — never back to Held."
-        ReservationLifecycle.IsAllowed(ReservationStatus.Confirmed, ReservationStatus.Held)
-            .Should().BeFalse();
+        ReservationLifecycle
+            .IsAllowed(ReservationStatus.Confirmed, ReservationStatus.Held)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -140,18 +186,27 @@ public sealed class ReservationLifecycleTests
         // D-01 footnote 2, plus the 2026-07-27 amendment removing generic CheckedIn -> Cancelled:
         // the Cancelled edge here is T17 (separately authorized), never the ordinary T13 path.
         // Authorization for that distinction is the command's job; the matrix only says the edge exists.
-        ReservationLifecycle.AllowedFrom(ReservationStatus.CheckedIn).Should().BeEquivalentTo(new[]
-        {
-            ReservationStatus.Completed, ReservationStatus.PartiallyFulfilled, ReservationStatus.Cancelled,
-        });
+        ReservationLifecycle
+            .AllowedFrom(ReservationStatus.CheckedIn)
+            .Should()
+            .BeEquivalentTo(
+                new[]
+                {
+                    ReservationStatus.Completed,
+                    ReservationStatus.PartiallyFulfilled,
+                    ReservationStatus.Cancelled,
+                }
+            );
     }
 
     [Fact]
     public void NoShow_IsCorrectableOnlyToCheckedIn()
     {
         // D-01 footnote 3.
-        ReservationLifecycle.AllowedFrom(ReservationStatus.NoShow)
-            .Should().BeEquivalentTo(new[] { ReservationStatus.CheckedIn });
+        ReservationLifecycle
+            .AllowedFrom(ReservationStatus.NoShow)
+            .Should()
+            .BeEquivalentTo(new[] { ReservationStatus.CheckedIn });
     }
 
     [Theory]
@@ -194,4 +249,3 @@ public sealed class ReservationLifecycleTests
         reached.Should().BeEquivalentTo(AllStatuses);
     }
 }
-

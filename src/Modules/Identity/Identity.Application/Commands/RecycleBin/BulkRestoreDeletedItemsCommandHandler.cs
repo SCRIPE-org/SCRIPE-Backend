@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -16,7 +16,8 @@ public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
         IRequireFeature,
         Core.Application.Idempotency.IIdempotentCommand
 {
-    public string? IdempotencyKey { get; init; } = Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
+    public string? IdempotencyKey { get; init; } =
+        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
 }
 
@@ -82,9 +83,18 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
                 "admin" => await RestoreAsync(() =>
                     _recycleBinRepository.RestoreAdminAsync(id, callerTenantId, ct)
                 ),
-                "user" => await RestoreAsync(() => _recycleBinRepository.RestoreUserAsync(id, callerTenantId, ct)),
-                "role" => await RestoreAsync(() => _recycleBinRepository.RestoreRoleAsync(id, callerTenantId, ct)),
-                "usergroup" => await RestoreUserGroupAsync(id, item.RestoreAdmins, callerTenantId, ct),
+                "user" => await RestoreAsync(() =>
+                    _recycleBinRepository.RestoreUserAsync(id, callerTenantId, ct)
+                ),
+                "role" => await RestoreAsync(() =>
+                    _recycleBinRepository.RestoreRoleAsync(id, callerTenantId, ct)
+                ),
+                "usergroup" => await RestoreUserGroupAsync(
+                    id,
+                    item.RestoreAdmins,
+                    callerTenantId,
+                    ct
+                ),
                 _ => false,
             };
 
@@ -107,7 +117,11 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
         return entity != null;
     }
 
-    private async Task<bool> RestoreTenantWithCascadeAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
+    private async Task<bool> RestoreTenantWithCascadeAsync(
+        Guid id,
+        Guid? callerTenantId,
+        CancellationToken ct
+    )
     {
         if (callerTenantId.HasValue)
             return false; // Platform-admin only — see class remarks.
@@ -128,7 +142,12 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
         CancellationToken ct
     )
     {
-        var userGroup = await _recycleBinRepository.RestoreUserGroupAsync(id, restoreAdmins, callerTenantId, ct);
+        var userGroup = await _recycleBinRepository.RestoreUserGroupAsync(
+            id,
+            restoreAdmins,
+            callerTenantId,
+            ct
+        );
         return userGroup != null;
     }
 }

@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -46,8 +46,12 @@ public sealed class RemovePermissionFromRoleCommandHandler
         var roleIdDecrypted = _idEncryption.TryDecrypt(request.RoleId);
         var permissionIdDecrypted = _idEncryption.TryDecrypt(request.PermissionId);
 
-        if (roleIdDecrypted is null || roleIdDecrypted == Guid.Empty
-            || permissionIdDecrypted is null || permissionIdDecrypted == Guid.Empty)
+        if (
+            roleIdDecrypted is null
+            || roleIdDecrypted == Guid.Empty
+            || permissionIdDecrypted is null
+            || permissionIdDecrypted == Guid.Empty
+        )
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,

@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Application.Services;
@@ -20,7 +20,8 @@ using Entity = Venue.Domain.Entities.Reservation;
 /// id fail-closed (D-25) before writing anything, then creates the single Reservation row that
 /// carries the booking through its entire lifecycle (Decision Register, 2026-08-07 changelog).
 /// </summary>
-public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBookingDraftCommand, Result<string>>
+public sealed class CreateBookingDraftCommandHandler
+    : IRequestHandler<CreateBookingDraftCommand, Result<string>>
 {
     /// <summary>Only the actions this work package's 3 commands actually use are seeded (ResourceSchedulingBookingPermissionProvider) — see that provider for the naming-convention rationale (D-02 2026-08-07 changelog entry).</summary>
     private const string CreatePermission = "reservations.create";
@@ -51,7 +52,8 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         VenueOperationalScopeGuard scope,
         IFeatureChecker featureChecker,
         IBookingIdempotencyRecordRepository idempotencyRepository,
-        IBookingSlotPolicyValidator? slotPolicyValidator = null)
+        IBookingSlotPolicyValidator? slotPolicyValidator = null
+    )
     {
         _reservationRepository = reservationRepository;
         _resourceRepository = resourceRepository;
@@ -67,7 +69,10 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         _slotPolicyValidator = slotPolicyValidator;
     }
 
-    public async Task<Result<string>> Handle(CreateBookingDraftCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateBookingDraftCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -84,7 +89,11 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
 
         if (request.IdempotencyKey is not null)
         {
-            var keyResult = IdempotencyKey.Create(tenantId.Value, IdempotencyOperationName, request.IdempotencyKey);
+            var keyResult = IdempotencyKey.Create(
+                tenantId.Value,
+                IdempotencyOperationName,
+                request.IdempotencyKey
+            );
             if (!keyResult.IsSuccess)
             {
                 return Result.Failure<string>(keyResult.Error);
@@ -94,7 +103,10 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         var resourceId = _idEncryption.TryDecrypt(request.ResourceId);
         if (!resourceId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+            );
         }
 
         var resource = await _resourceRepository.GetByIdAsync(resourceId.Value, ct);
@@ -107,9 +119,18 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        if (resource.ArchivedAtUtc.HasValue || resource.PublicationStatus != PublicationStatus.Published)
+        if (
+            resource.ArchivedAtUtc.HasValue
+            || resource.PublicationStatus != PublicationStatus.Published
+        )
         {
-            return Error.Validation("resource.notPublished", _l["booking.resourceNotPublished", "This court or space is not ready for bookings. Please complete setup first."]);
+            return Error.Validation(
+                "resource.notPublished",
+                _l[
+                    "booking.resourceNotPublished",
+                    "This court or space is not ready for bookings. Please complete setup first."
+                ]
+            );
         }
 
         if (request.Quantity < 1)
@@ -153,11 +174,16 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
             payerResult.Value,
             startUtc,
             endUtc,
-            request.Quantity);
+            request.Quantity
+        );
 
         if (request.IdempotencyKey is not null)
         {
-            var existing = await _idempotencyRepository.GetAsync(IdempotencyOperationName, request.IdempotencyKey, ct);
+            var existing = await _idempotencyRepository.GetAsync(
+                IdempotencyOperationName,
+                request.IdempotencyKey,
+                ct
+            );
             if (existing is not null)
             {
                 return ReplayDraft(existing, requestFingerprint);
@@ -166,20 +192,32 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
 
         if (_slotPolicyValidator is not null)
         {
-            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(resource, startUtc, endUtc, ct);
+            var slotValidation = await _slotPolicyValidator.ValidateSlotAsync(
+                resource,
+                startUtc,
+                endUtc,
+                ct
+            );
             if (!slotValidation.IsSuccess)
             {
                 return slotValidation.Error;
             }
         }
 
-        var maxAdvanceDays = await _featureChecker.GetLimitAsync(tenantId.Value, "Venue.MaxBookingDaysInAdvance", ct);
+        var maxAdvanceDays = await _featureChecker.GetLimitAsync(
+            tenantId.Value,
+            "Venue.MaxBookingDaysInAdvance",
+            ct
+        );
         if (maxAdvanceDays > 0)
         {
             var daysInAdvance = (startUtc.Date - DateTime.UtcNow.Date).TotalDays;
             if (daysInAdvance > maxAdvanceDays)
             {
-                return Error.Validation(ErrorCodes.QuotaExceeded, _l["booking.maxAdvanceDaysExceeded", new { maxDays = maxAdvanceDays }]);
+                return Error.Validation(
+                    ErrorCodes.QuotaExceeded,
+                    _l["booking.maxAdvanceDaysExceeded", new { maxDays = maxAdvanceDays }]
+                );
             }
         }
 
@@ -204,18 +242,21 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
 
         await _reservationRepository.AddAsync(reservation, ct);
 
-        await _historyRepository.AddAsync(new BookingStatusHistory
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            ReservationId = reservation.Id,
-            FromStatus = null,
-            ToStatus = ReservationStatus.Draft,
-            TransitionCode = "T01",
-            ActorId = _currentUser.Id,
-            ActorType = "Staff",
-            CorrelationId = Guid.NewGuid(),
-        }, ct);
+        await _historyRepository.AddAsync(
+            new BookingStatusHistory
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                ReservationId = reservation.Id,
+                FromStatus = null,
+                ToStatus = ReservationStatus.Draft,
+                TransitionCode = "T01",
+                ActorId = _currentUser.Id,
+                ActorType = "Staff",
+                CorrelationId = Guid.NewGuid(),
+            },
+            ct
+        );
 
         var encryptedReservationId = _idEncryption.Encrypt(reservation.Id);
 
@@ -225,14 +266,20 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         }
         else
         {
-            var receipt = new BookingDraftIdempotencyReceipt(1, requestFingerprint, encryptedReservationId);
+            var receipt = new BookingDraftIdempotencyReceipt(
+                1,
+                requestFingerprint,
+                encryptedReservationId
+            );
             await _idempotencyRepository.AddAsync(
                 BookingIdempotencyRecordMapper.ToRecord(
                     tenantId.Value,
                     IdempotencyOperationName,
                     request.IdempotencyKey,
-                    Result.Success(receipt)),
-                ct);
+                    Result.Success(receipt)
+                ),
+                ct
+            );
 
             try
             {
@@ -248,7 +295,8 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
                 var winningReceipt = await _idempotencyRepository.GetAsync(
                     IdempotencyOperationName,
                     request.IdempotencyKey,
-                    ct);
+                    ct
+                );
                 if (winningReceipt is null)
                 {
                     throw;
@@ -263,22 +311,36 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
 
     private Result<string> ReplayDraft(BookingIdempotencyRecord record, string requestFingerprint)
     {
-        var receiptResult = BookingIdempotencyRecordMapper.Deserialize<BookingDraftIdempotencyReceipt>(record);
+        var receiptResult =
+            BookingIdempotencyRecordMapper.Deserialize<BookingDraftIdempotencyReceipt>(record);
         if (!receiptResult.IsSuccess)
         {
             return Result.Failure<string>(receiptResult.Error);
         }
 
         var receipt = receiptResult.Value;
-        if (!FingerprintsMatch(receipt.FingerprintVersion, receipt.RequestFingerprint, requestFingerprint))
+        if (
+            !FingerprintsMatch(
+                receipt.FingerprintVersion,
+                receipt.RequestFingerprint,
+                requestFingerprint
+            )
+        )
         {
-            return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.idempotencyKeyPayloadConflict"]);
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                _l["booking.idempotencyKeyPayloadConflict"]
+            );
         }
 
         return Result.Replay(receipt.EncryptedReservationId);
     }
 
-    private static bool FingerprintsMatch(int version, string storedFingerprint, string requestFingerprint)
+    private static bool FingerprintsMatch(
+        int version,
+        string storedFingerprint,
+        string requestFingerprint
+    )
     {
         if (version != 1 || storedFingerprint.Length != 64 || requestFingerprint.Length != 64)
         {
@@ -289,7 +351,8 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         {
             return CryptographicOperations.FixedTimeEquals(
                 Convert.FromHexString(storedFingerprint),
-                Convert.FromHexString(requestFingerprint));
+                Convert.FromHexString(requestFingerprint)
+            );
         }
         catch (FormatException)
         {
@@ -304,7 +367,8 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         Guid payerPartyId,
         DateTime startUtc,
         DateTime endUtc,
-        int quantity)
+        int quantity
+    )
     {
         var canonicalRequest = new DraftRequestFingerprintV1(
             1,
@@ -314,8 +378,11 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
             payerPartyId,
             startUtc.Ticks,
             endUtc.Ticks,
-            quantity);
-        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonicalRequest)));
+            quantity
+        );
+        return Convert.ToHexString(
+            SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonicalRequest))
+        );
     }
 
     private sealed record DraftRequestFingerprintV1(
@@ -326,15 +393,23 @@ public sealed class CreateBookingDraftCommandHandler : IRequestHandler<CreateBoo
         Guid PayerPartyId,
         long RequestedStartUtcTicks,
         long RequestedEndUtcTicks,
-        int Quantity);
+        int Quantity
+    );
 
     /// <summary>Decrypts and validates a party id fail-closed via IPartyReader (D-25) — a foreign or missing party id returns the identical NotFound as a malformed one, enumeration-safe.</summary>
-    private async Task<Result<Guid>> ResolvePartyAsync(Guid tenantId, string encryptedPartyId, CancellationToken ct)
+    private async Task<Result<Guid>> ResolvePartyAsync(
+        Guid tenantId,
+        string encryptedPartyId,
+        CancellationToken ct
+    )
     {
         var partyId = _idEncryption.TryDecrypt(encryptedPartyId);
         if (!partyId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("party") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+            );
         }
 
         var partyResult = await _partyReader.GetByIdAsync(tenantId, partyId.Value, ct);

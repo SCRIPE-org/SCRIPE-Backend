@@ -2,12 +2,12 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using Core.Application.Idempotency;
 
 namespace CustomFields.Application.FieldVersions;
 
@@ -21,7 +21,10 @@ namespace CustomFields.Application.FieldVersions;
 /// Represents the PublishFieldVersionCommand type.
 /// </summary>
 public sealed record PublishFieldVersionCommand(string FieldId)
-    : ICommand<PublishFieldVersionResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<PublishFieldVersionResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -51,7 +54,8 @@ public sealed record PublishFieldVersionResult(
     Guid PublishedVersionId,
     int VersionNumber,
     Guid? DeprecatedVersionId,
-    int RulesOnPublishedVersion);
+    int RulesOnPublishedVersion
+);
 
 /// <summary>
 /// Publishes the draft. Follows the shape of <c>PublishTenantPlanCommandHandler</c> in Entitlements —
@@ -102,7 +106,8 @@ public sealed class PublishFieldVersionCommandHandler
         ICurrentUser currentUser,
         IDateTimeProvider clock,
         ILogger<PublishFieldVersionCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _definitions = definitions;
@@ -117,12 +122,16 @@ public sealed class PublishFieldVersionCommandHandler
     }
 
     public async Task<Result<PublishFieldVersionResult>> Handle(
-        PublishFieldVersionCommand request, CancellationToken ct)
+        PublishFieldVersionCommand request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
-                ErrorCodes.Forbidden, "Publishing a field version requires a Super Admin.");
+                ErrorCodes.Forbidden,
+                "Publishing a field version requires a Super Admin."
+            );
         }
 
         var fieldId = _enc.TryDecrypt(request.FieldId);
@@ -138,7 +147,9 @@ public sealed class PublishFieldVersionCommandHandler
         }
 
         var twins = await _definitions.FindAsync(
-            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key, ct);
+            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
+            ct
+        );
         var twin = twins.FirstOrDefault();
         if (twin is null)
         {
@@ -151,11 +162,12 @@ public sealed class PublishFieldVersionCommandHandler
         if (draft is null)
         {
             return Error.NotFound(
-                ErrorCodes.NotFound, "There is no draft version to publish for this field.");
+                ErrorCodes.NotFound,
+                "There is no draft version to publish for this field."
+            );
         }
 
-        var incumbent = all
-            .Where(v => v.Status == FieldVersionStatus.Published)
+        var incumbent = all.Where(v => v.Status == FieldVersionStatus.Published)
             .OrderByDescending(v => v.VersionNumber)
             .FirstOrDefault();
 
@@ -164,29 +176,43 @@ public sealed class PublishFieldVersionCommandHandler
 
         if (incumbent is not null)
         {
-            var incumbentRules = await _rules.GetByVersionIdsIgnoringTenantAsync([incumbent.Id], ct);
+            var incumbentRules = await _rules.GetByVersionIdsIgnoringTenantAsync(
+                [incumbent.Id],
+                ct
+            );
 
             if (incumbentRules.Count > 0 && draftRules.Count == 0)
             {
                 _logger.LogError(
                     "Publish refused for field {FieldId}: v{Incumbent} carries {Count} visibility "
-                    + "rule(s) and the draft v{Draft} carries none. Publishing would disable rule "
-                    + "enforcement for this field entirely.",
-                    field.Id, incumbent.VersionNumber, incumbentRules.Count, draft.VersionNumber);
+                        + "rule(s) and the draft v{Draft} carries none. Publishing would disable rule "
+                        + "enforcement for this field entirely.",
+                    field.Id,
+                    incumbent.VersionNumber,
+                    incumbentRules.Count,
+                    draft.VersionNumber
+                );
 
                 return Error.Conflict(
                     ErrorCodes.ValidationFailed,
                     $"The current version has {incumbentRules.Count} visibility rule(s) and the draft "
-                    + "has none. Publishing would make every conditionally hidden field on this "
-                    + "definition unconditionally visible. Copy the rules onto the draft, or delete "
-                    + "them from the current version deliberately, before publishing.");
+                        + "has none. Publishing would make every conditionally hidden field on this "
+                        + "definition unconditionally visible. Copy the rules onto the draft, or delete "
+                        + "them from the current version deliberately, before publishing."
+                );
             }
 
-            if (!FieldStatusTransitions.CanTransition(incumbent.Status, FieldVersionStatus.Deprecated))
+            if (
+                !FieldStatusTransitions.CanTransition(
+                    incumbent.Status,
+                    FieldVersionStatus.Deprecated
+                )
+            )
             {
                 return Error.Conflict(
                     ErrorCodes.ValidationFailed,
-                    $"The current version cannot move from {incumbent.Status} to Deprecated.");
+                    $"The current version cannot move from {incumbent.Status} to Deprecated."
+                );
             }
 
             // Deprecated, not Archived: values captured under it stay valid and readable, and the
@@ -200,7 +226,8 @@ public sealed class PublishFieldVersionCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.ValidationFailed,
-                $"A version cannot move from {draft.Status} to Published.");
+                $"A version cannot move from {draft.Status} to Published."
+            );
         }
 
         draft.Status = FieldVersionStatus.Published;
@@ -215,14 +242,20 @@ public sealed class PublishFieldVersionCommandHandler
 
         _logger.LogWarning(
             "Field {FieldId} published v{Version} carrying {Rules} visibility rule(s); "
-            + "v{Previous} deprecated.",
-            field.Id, draft.VersionNumber, draftRules.Count,
-            incumbent?.VersionNumber.ToString() ?? "(none)");
+                + "v{Previous} deprecated.",
+            field.Id,
+            draft.VersionNumber,
+            draftRules.Count,
+            incumbent?.VersionNumber.ToString() ?? "(none)"
+        );
 
-        return Result.Success(new PublishFieldVersionResult(
-            PublishedVersionId: draft.Id,
-            VersionNumber: draft.VersionNumber,
-            DeprecatedVersionId: incumbent?.Id,
-            RulesOnPublishedVersion: draftRules.Count));
+        return Result.Success(
+            new PublishFieldVersionResult(
+                PublishedVersionId: draft.Id,
+                VersionNumber: draft.VersionNumber,
+                DeprecatedVersionId: incumbent?.Id,
+                RulesOnPublishedVersion: draftRules.Count
+            )
+        );
     }
 }

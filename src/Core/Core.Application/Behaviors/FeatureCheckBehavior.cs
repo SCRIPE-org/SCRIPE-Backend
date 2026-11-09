@@ -1,7 +1,7 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 
 namespace Core.Application.Behaviors;
 
@@ -72,7 +72,8 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         if (!_currentUser.TenantId.HasValue)
         {
             return CreateFailureResult(
-                Error.Forbidden("Tenant context is required for feature-gated requests."));
+                Error.Forbidden("Tenant context is required for feature-gated requests.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -121,10 +122,7 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         }
 
         var resultType = typeof(TResponse);
-        if (
-            resultType.IsGenericType
-            && resultType.GetGenericTypeDefinition() == typeof(Result<>)
-        )
+        if (resultType.IsGenericType && resultType.GetGenericTypeDefinition() == typeof(Result<>))
         {
             var valueType = resultType.GetGenericArguments()[0];
             var failureMethod = typeof(Result)

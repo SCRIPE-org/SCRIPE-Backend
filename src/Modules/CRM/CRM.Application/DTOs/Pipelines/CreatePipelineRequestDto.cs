@@ -7,10 +7,10 @@ using CRM.Application.DTOs.Pipelines;
 using FluentValidation;
 
 namespace CRM.Application.DTOs.Pipelines;
+
 /// <summary>
 /// Represents CreatePipelineRequestDto in the CRM module.
 /// </summary>
-
 public record CreatePipelineRequestDto(
     string NameEn,
     string? NameAr = null,

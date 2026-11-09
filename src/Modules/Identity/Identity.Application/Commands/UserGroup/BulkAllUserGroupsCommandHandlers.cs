@@ -1,10 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.UserGroup;
 
@@ -53,14 +53,19 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
 
         var accessibleTenantIds = await dataScopeService.GetAccessibleTenantIdsAsync(
             permission,
-            cancellationToken);
+            cancellationToken
+        );
         if (!tenantId.HasValue && accessibleTenantIds is null && currentUser.TenantId.HasValue)
             tenantId = currentUser.TenantId;
 
         if (!tenantId.HasValue && accessibleTenantIds is null && !currentUser.CanAccessTenant(null))
             return Error.NotFound(ErrorCodes.NotFound, "User groups not found");
 
-        if (tenantId.HasValue && accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value))
+        if (
+            tenantId.HasValue
+            && accessibleTenantIds != null
+            && !accessibleTenantIds.Contains(tenantId.Value)
+        )
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
 
         var ids = new List<Guid>();
@@ -134,14 +139,19 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
 
         var accessibleTenantIds = await dataScopeService.GetAccessibleTenantIdsAsync(
             permission,
-            cancellationToken);
+            cancellationToken
+        );
         if (!tenantId.HasValue && accessibleTenantIds is null && currentUser.TenantId.HasValue)
             tenantId = currentUser.TenantId;
 
         if (!tenantId.HasValue && accessibleTenantIds is null && !currentUser.CanAccessTenant(null))
             return Error.NotFound(ErrorCodes.NotFound, "User groups not found");
 
-        if (tenantId.HasValue && accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value))
+        if (
+            tenantId.HasValue
+            && accessibleTenantIds != null
+            && !accessibleTenantIds.Contains(tenantId.Value)
+        )
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
 
         var ids = new List<Guid>();

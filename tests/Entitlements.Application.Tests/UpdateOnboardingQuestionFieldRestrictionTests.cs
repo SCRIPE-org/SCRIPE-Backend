@@ -1,14 +1,14 @@
 using System.Linq.Expressions;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQuestion;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardingQuestion;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using NSubstitute;
@@ -36,7 +36,8 @@ public sealed class UpdateOnboardingQuestionFieldRestrictionTests
     private readonly IOnboardingQuestionRepository _questionRepo =
         Substitute.For<IOnboardingQuestionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     private readonly UpdateOnboardingQuestionCommandHandler _handler;
@@ -75,7 +76,9 @@ public sealed class UpdateOnboardingQuestionFieldRestrictionTests
             Options = new List<OnboardingAnswerOption>(),
         };
 
-        _questionRepo.AsQueryable().Returns(new TestAsyncEnumerable<OnboardingQuestion>(new[] { _question }));
+        _questionRepo
+            .AsQueryable()
+            .Returns(new TestAsyncEnumerable<OnboardingQuestion>(new[] { _question }));
         _questionRepo
             .KeyExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(false);
@@ -102,12 +105,15 @@ public sealed class UpdateOnboardingQuestionFieldRestrictionTests
     )
     {
         var set = new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
-        resolver.GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>()).Returns(Task.FromResult(set));
+        resolver
+            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(set));
     }
 
-    private FieldRestrictionEnforcementBehavior<UpdateOnboardingQuestionCommand, Result> BuildBehavior(
-        IRestrictedFieldsResolver resolver
-    ) => new(resolver, _localizer);
+    private FieldRestrictionEnforcementBehavior<
+        UpdateOnboardingQuestionCommand,
+        Result
+    > BuildBehavior(IRestrictedFieldsResolver resolver) => new(resolver, _localizer);
 
     private static UpdateOnboardingQuestionCommand BuildCommand(
         string labelEn = "New label",
@@ -271,7 +277,8 @@ public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
         _inner = inner;
     }
 
-    public IQueryable CreateQuery(Expression expression) => new TestAsyncEnumerable<TEntity>(expression);
+    public IQueryable CreateQuery(Expression expression) =>
+        new TestAsyncEnumerable<TEntity>(expression);
 
     public IQueryable<TElement> CreateQuery<TElement>(Expression expression) =>
         new TestAsyncEnumerable<TElement>(expression);
@@ -285,13 +292,17 @@ public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
         var expectedResultType = typeof(TResult).GetGenericArguments()[0];
         var executionResult = typeof(IQueryProvider)
             .GetMethods()
-            .First(method => method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod)
+            .First(method =>
+                method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod
+            )
             .MakeGenericMethod(expectedResultType)
             .Invoke(_inner, new[] { expression });
 
-        return (TResult)typeof(Task).GetMethod(nameof(Task.FromResult))!
-            .MakeGenericMethod(expectedResultType)
-            .Invoke(null, new[] { executionResult })!;
+        return (TResult)
+            typeof(Task)
+                .GetMethod(nameof(Task.FromResult))!
+                .MakeGenericMethod(expectedResultType)
+                .Invoke(null, new[] { executionResult })!;
     }
 }
 

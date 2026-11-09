@@ -11,7 +11,8 @@ public sealed partial class FieldVisibilityEvaluator : IFieldVisibilityEvaluator
 {
     public FieldVisibilityResult Evaluate(
         IReadOnlyList<FieldVisibilityRuleInput> rules,
-        IReadOnlyDictionary<string, object?> valuesByFieldKey)
+        IReadOnlyDictionary<string, object?> valuesByFieldKey
+    )
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(valuesByFieldKey);
@@ -30,19 +31,33 @@ public sealed partial class FieldVisibilityEvaluator : IFieldVisibilityEvaluator
             if (rule.RuleType != FieldVisibilityRuleType.Context)
             {
                 hidden.Add(rule.TargetFieldKey);
-                diagnostics.Add(new FieldVisibilityDiagnostic(
-                    rule.TargetFieldKey,
-                    rule.RuleId,
-                    $"rule type '{rule.RuleType}' is not evaluated here — per-caller visibility is "
-                    + "governed by field-level security, not by visibility rules"));
+                diagnostics.Add(
+                    new FieldVisibilityDiagnostic(
+                        rule.TargetFieldKey,
+                        rule.RuleId,
+                        $"rule type '{rule.RuleType}' is not evaluated here — per-caller visibility is "
+                            + "governed by field-level security, not by visibility rules"
+                    )
+                );
                 continue;
             }
 
-            if (!FieldVisibilityExpression.TryParse(rule.ExpressionJson, out var expression, out var reason))
+            if (
+                !FieldVisibilityExpression.TryParse(
+                    rule.ExpressionJson,
+                    out var expression,
+                    out var reason
+                )
+            )
             {
                 hidden.Add(rule.TargetFieldKey);
-                diagnostics.Add(new FieldVisibilityDiagnostic(
-                    rule.TargetFieldKey, rule.RuleId, $"rule could not be read: {reason}"));
+                diagnostics.Add(
+                    new FieldVisibilityDiagnostic(
+                        rule.TargetFieldKey,
+                        rule.RuleId,
+                        $"rule could not be read: {reason}"
+                    )
+                );
                 continue;
             }
 
@@ -56,11 +71,15 @@ public sealed partial class FieldVisibilityEvaluator : IFieldVisibilityEvaluator
             }
 
             hidden.Add(rule.TargetFieldKey);
-            diagnostics.Add(new FieldVisibilityDiagnostic(
-                rule.TargetFieldKey,
-                rule.RuleId,
-                failure ?? $"'{condition.FieldKey}' does not satisfy "
-                           + $"{FieldVisibilityExpression.ToWireOperator(condition.Operator)}"));
+            diagnostics.Add(
+                new FieldVisibilityDiagnostic(
+                    rule.TargetFieldKey,
+                    rule.RuleId,
+                    failure
+                        ?? $"'{condition.FieldKey}' does not satisfy "
+                            + $"{FieldVisibilityExpression.ToWireOperator(condition.Operator)}"
+                )
+            );
         }
 
         return hidden.Count == 0
@@ -72,7 +91,9 @@ public sealed partial class FieldVisibilityEvaluator : IFieldVisibilityEvaluator
     /// Evaluates whether a specific field visibility condition is satisfied by the current operand value.
     /// </summary>
     private static (bool Satisfied, string? Failure) IsSatisfied(
-        object? operand, FieldVisibilityCondition condition)
+        object? operand,
+        FieldVisibilityCondition condition
+    )
     {
         switch (condition.Operator)
         {
@@ -84,42 +105,47 @@ public sealed partial class FieldVisibilityEvaluator : IFieldVisibilityEvaluator
 
             case FieldVisibilityOperator.Equals:
             case FieldVisibilityOperator.NotEquals:
-                {
-                    var equal = AreEqual(operand, condition.Value!.Value);
-                    var wanted = condition.Operator == FieldVisibilityOperator.Equals;
-                    return (equal == wanted, null);
-                }
+            {
+                var equal = AreEqual(operand, condition.Value!.Value);
+                var wanted = condition.Operator == FieldVisibilityOperator.Equals;
+                return (equal == wanted, null);
+            }
 
             case FieldVisibilityOperator.In:
             case FieldVisibilityOperator.NotIn:
+            {
+                var anyMatch = false;
+                foreach (var candidate in condition.Value!.Value.EnumerateArray())
                 {
-                    var anyMatch = false;
-                    foreach (var candidate in condition.Value!.Value.EnumerateArray())
+                    if (AreEqual(operand, candidate))
                     {
-                        if (AreEqual(operand, candidate))
-                        {
-                            anyMatch = true;
-                            break;
-                        }
+                        anyMatch = true;
+                        break;
                     }
-                    var wanted = condition.Operator == FieldVisibilityOperator.In;
-                    return (anyMatch == wanted, null);
                 }
+                var wanted = condition.Operator == FieldVisibilityOperator.In;
+                return (anyMatch == wanted, null);
+            }
 
             case FieldVisibilityOperator.GreaterThan:
             case FieldVisibilityOperator.LessThan:
+            {
+                if (!TryCompareOrdered(operand, condition.Value!.Value, out var comparison))
                 {
-                    if (!TryCompareOrdered(operand, condition.Value!.Value, out var comparison))
-                    {
-                        return (false,
-                            $"'{condition.FieldKey}' cannot be ordered against the rule's value "
-                            + "(the operand is absent, or the two are not both numeric or both dates)");
-                    }
-
-                    return (condition.Operator == FieldVisibilityOperator.GreaterThan
-                        ? comparison > 0
-                        : comparison < 0, null);
+                    return (
+                        false,
+                        $"'{condition.FieldKey}' cannot be ordered against the rule's value "
+                            + "(the operand is absent, or the two are not both numeric or both dates)"
+                    );
                 }
+
+                return (
+                    condition.Operator == FieldVisibilityOperator.GreaterThan
+                        ? comparison > 0
+                        : comparison < 0,
+                    null
+                );
+            }
 
             default:
                 return (false, "the rule uses an operator this build cannot evaluate");

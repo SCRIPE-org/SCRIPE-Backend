@@ -22,7 +22,15 @@ public class DataInventoryItemConfiguration : IEntityTypeConfiguration<DataInven
 
         // Tenant-aware unique constraint: same field can exist across tenants,
         // but cannot be duplicated within a single tenant (or within global entries).
-        builder.HasIndex(x => new { x.TenantId, x.ModuleName, x.EntityName, x.FieldName }).IsUnique();
+        builder
+            .HasIndex(x => new
+            {
+                x.TenantId,
+                x.ModuleName,
+                x.EntityName,
+                x.FieldName,
+            })
+            .IsUnique();
         builder.HasIndex(x => x.TenantId);
     }
 }

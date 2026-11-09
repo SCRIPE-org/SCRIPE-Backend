@@ -9,4 +9,5 @@ public sealed record RescheduleReservationRequest(
     [Required] string ResourceId,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
-    string? PriceQuoteId = null);
+    string? PriceQuoteId = null
+);

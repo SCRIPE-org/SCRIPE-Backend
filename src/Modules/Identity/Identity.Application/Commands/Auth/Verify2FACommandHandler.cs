@@ -1,7 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -10,7 +11,6 @@ using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
-using AstraFlow.Mapper;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -19,7 +19,8 @@ namespace Identity.Application.Commands.Auth;
 /// Completes the login flow for accounts with 2FA enabled.
 /// Generates lean JWT and primes permission cache.
 /// </summary>
-public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, Result<Verify2FAResult>>
+public sealed class Verify2FACommandHandler
+    : IRequestHandler<Verify2FACommand, Result<Verify2FAResult>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -79,12 +80,17 @@ public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, 
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
             requestedTenantId = _idEncryption.TryDecrypt(request.TenantId);
-            if (requestedTenantId == Guid.Empty) requestedTenantId = null;
+            if (requestedTenantId == Guid.Empty)
+                requestedTenantId = null;
         }
 
         // Find admin using deterministic tenant-aware resolution
         // Same isolation as login handler: root domain → system admins only, subdomain → tenant admins only
-        var admin = await _adminRepository.GetByIdentifierForLoginAsync(request.Identifier, requestedTenantId, ct);
+        var admin = await _adminRepository.GetByIdentifierForLoginAsync(
+            request.Identifier,
+            requestedTenantId,
+            ct
+        );
         if (admin == null)
         {
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -216,7 +222,9 @@ public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, 
             ct
         );
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+            adminWithRoles
+        );
 
         // Enrich with subscription status for tenant admins (same as login handler)
         string? subscriptionStatus = null;
@@ -226,7 +234,9 @@ public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, 
         if (admin.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value, ct);
+                admin.TenantId.Value,
+                ct
+            );
             if (subInfo != null)
             {
                 subscriptionStatus = subInfo.Status;

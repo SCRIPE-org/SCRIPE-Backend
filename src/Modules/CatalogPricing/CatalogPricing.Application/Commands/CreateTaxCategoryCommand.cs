@@ -13,8 +13,8 @@ public sealed record CreateTaxCategoryCommand(
     string Name,
     string Code,
     decimal RatePercentage,
-    bool IsInclusive)
-    : ICommand<TaxCategoryResponse>, IRequireFeature, IIdempotentCommand
+    bool IsInclusive
+) : ICommand<TaxCategoryResponse>, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CatalogPricing.Enabled";

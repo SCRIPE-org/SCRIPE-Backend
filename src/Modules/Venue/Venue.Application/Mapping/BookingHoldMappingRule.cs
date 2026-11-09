@@ -14,7 +14,7 @@ public sealed class BookingHoldMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, BookingHoldResponse>(),
-        ObjectMappingPair.Create<Entity, BookingHoldListResponse>()
+        ObjectMappingPair.Create<Entity, BookingHoldListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -27,7 +27,9 @@ public sealed class BookingHoldMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -43,7 +45,8 @@ public sealed class BookingHoldMappingRule : IDeclaredObjectMappingRule
                 _ids.Encrypt(entity.ReservationId),
                 entity.Status,
                 entity.ExpiresAtUtc,
-                entity.CreatedAt);
+                entity.CreatedAt
+            );
         }
 
         if (destinationType == typeof(BookingHoldResponse))
@@ -51,15 +54,19 @@ public sealed class BookingHoldMappingRule : IDeclaredObjectMappingRule
             return new BookingHoldResponse(
                 _ids.Encrypt(entity.Id),
                 _ids.Encrypt(entity.ReservationId),
-                entity.BookingRequestId.HasValue ? _ids.Encrypt(entity.BookingRequestId.Value) : null,
+                entity.BookingRequestId.HasValue
+                    ? _ids.Encrypt(entity.BookingRequestId.Value)
+                    : null,
                 entity.IdempotencyKey,
                 entity.Status,
                 entity.ExpiresAtUtc,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No BookingHold mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No BookingHold mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

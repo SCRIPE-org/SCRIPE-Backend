@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using WorkManagement.Application.Abstractions;
 using WorkManagement.Domain.Interfaces;
 
@@ -23,7 +23,8 @@ public sealed class DeleteWorkItemCommandHandler : IRequestHandler<DeleteWorkIte
         IIdEncryptionService idEncryption,
         IWorkManagementUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -39,7 +40,8 @@ public sealed class DeleteWorkItemCommandHandler : IRequestHandler<DeleteWorkIte
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]
+            );
         }
         var id = decryptedId.Value;
 

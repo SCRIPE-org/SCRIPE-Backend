@@ -12,7 +12,9 @@ namespace CRM.Application.Queries.Pipelines;
 /// <summary>
 /// Query retrieving all Deal and Lead pipelines for the current tenant with relational stages, transitions, and rules.
 /// </summary>
-public sealed record GetAllPipelinesQuery : IQuery<Result<IReadOnlyList<PipelineDefinitionDto>>>, IRequireFeature
+public sealed record GetAllPipelinesQuery
+    : IQuery<Result<IReadOnlyList<PipelineDefinitionDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";
 }

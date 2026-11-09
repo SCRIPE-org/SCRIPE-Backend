@@ -1,14 +1,13 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Theme;
-
 
 /// <summary>
 /// Duplicate a theme with a new slug (for creating variants).
@@ -21,22 +20,31 @@ public sealed class DuplicateThemeCommandHandler
 
     public DuplicateThemeCommandHandler(
         ILoginThemeRepository themeRepo,
-        IIdentityUnitOfWork unitOfWork)
+        IIdentityUnitOfWork unitOfWork
+    )
     {
         _themeRepo = themeRepo;
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result<ThemeDetailDto>> Handle(DuplicateThemeCommand request, CancellationToken ct)
+    public async Task<Result<ThemeDetailDto>> Handle(
+        DuplicateThemeCommand request,
+        CancellationToken ct
+    )
     {
         var source = await _themeRepo.GetBySlugAsync(request.SourceSlug, ct);
         if (source == null)
-            return Result.Failure<ThemeDetailDto>(Error.NotFound("Theme.NotFound",
-                $"Source theme '{request.SourceSlug}' not found"));
+            return Result.Failure<ThemeDetailDto>(
+                Error.NotFound("Theme.NotFound", $"Source theme '{request.SourceSlug}' not found")
+            );
 
         if (await _themeRepo.SlugExistsAsync(request.NewSlug, ct: ct))
-            return Result.Failure<ThemeDetailDto>(Error.Conflict("Theme.SlugExists",
-                $"A theme with slug '{request.NewSlug}' already exists"));
+            return Result.Failure<ThemeDetailDto>(
+                Error.Conflict(
+                    "Theme.SlugExists",
+                    $"A theme with slug '{request.NewSlug}' already exists"
+                )
+            );
 
         var duplicate = new LoginTheme
         {
@@ -76,34 +84,36 @@ public sealed class DuplicateThemeCommandHandler
         await _themeRepo.AddAsync(duplicate, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return Result.Success(new ThemeDetailDto
-        {
-            Id = duplicate.Id.ToString(),
-            Slug = duplicate.Slug,
-            Name = duplicate.Name,
-            Description = duplicate.Description,
-            LongDescription = duplicate.LongDescription,
-            Category = duplicate.Category,
-            ThemeDataJson = duplicate.ThemeDataJson,
-            ThemeSchemaVersion = duplicate.ThemeSchemaVersion,
-            IsFree = duplicate.IsFree,
-            PricingType = duplicate.PricingType.ToString(),
-            MinTierLevel = duplicate.MinTierLevel,
-            IsAlsoBuyable = duplicate.IsAlsoBuyable,
-            Price = duplicate.Price,
-            PriceCurrency = duplicate.PriceCurrency,
-            IsSystem = false,
-            HasDarkMode = duplicate.HasDarkMode,
-            HasAccessibilityPreset = duplicate.HasAccessibilityPreset,
-            HasContentBlocks = duplicate.HasContentBlocks,
-            PublishedAt = duplicate.PublishedAt,
-            AuthorName = duplicate.AuthorName,
-            Version = duplicate.Version,
-            CompatibleLayouts = duplicate.CompatibleLayouts,
-            DisplayOrder = duplicate.DisplayOrder,
-            IsFavorited = false,
-            IsApplied = false,
-            IsAvailable = true,
-        });
+        return Result.Success(
+            new ThemeDetailDto
+            {
+                Id = duplicate.Id.ToString(),
+                Slug = duplicate.Slug,
+                Name = duplicate.Name,
+                Description = duplicate.Description,
+                LongDescription = duplicate.LongDescription,
+                Category = duplicate.Category,
+                ThemeDataJson = duplicate.ThemeDataJson,
+                ThemeSchemaVersion = duplicate.ThemeSchemaVersion,
+                IsFree = duplicate.IsFree,
+                PricingType = duplicate.PricingType.ToString(),
+                MinTierLevel = duplicate.MinTierLevel,
+                IsAlsoBuyable = duplicate.IsAlsoBuyable,
+                Price = duplicate.Price,
+                PriceCurrency = duplicate.PriceCurrency,
+                IsSystem = false,
+                HasDarkMode = duplicate.HasDarkMode,
+                HasAccessibilityPreset = duplicate.HasAccessibilityPreset,
+                HasContentBlocks = duplicate.HasContentBlocks,
+                PublishedAt = duplicate.PublishedAt,
+                AuthorName = duplicate.AuthorName,
+                Version = duplicate.Version,
+                CompatibleLayouts = duplicate.CompatibleLayouts,
+                DisplayOrder = duplicate.DisplayOrder,
+                IsFavorited = false,
+                IsApplied = false,
+                IsAvailable = true,
+            }
+        );
     }
 }

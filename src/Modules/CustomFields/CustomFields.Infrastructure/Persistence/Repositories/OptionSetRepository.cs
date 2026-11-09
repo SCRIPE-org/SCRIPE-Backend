@@ -17,16 +17,18 @@ public class OptionSetRepository : Repository<OptionSet, Guid>, IOptionSetReposi
     public async Task<bool> StableKeyExistsAsync(
         string stableKey,
         Guid? excludeId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // DbSet directly, NOT the base AsNoTracking() helper: that helper appends Where(!IsDeleted),
         // which is precisely the exclusion this check must not have -- see the interface doc. The
         // tenant global filter still applies, which is what scopes this to (TenantId, StableKey).
-        return await DbSet.AsNoTracking()
+        return await DbSet
+            .AsNoTracking()
             .AnyAsync(
-                s => s.StableKey == stableKey
-                    && (!excludeId.HasValue || s.Id != excludeId.Value),
-                ct);
+                s => s.StableKey == stableKey && (!excludeId.HasValue || s.Id != excludeId.Value),
+                ct
+            );
     }
 
     public async Task<IReadOnlyList<OptionSet>> GetAllVisibleAsync(CancellationToken ct = default)

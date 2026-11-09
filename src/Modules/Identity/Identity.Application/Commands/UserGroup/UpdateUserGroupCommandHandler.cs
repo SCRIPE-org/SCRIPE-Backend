@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
@@ -9,14 +9,13 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
 
-
 // ═══════════════════════════════════════════════════════════════
 // UPDATE
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
 /// Command handler that coordinates updates to existing User Group definitions.
-/// 
+///
 /// Process Flow:
 /// 1. Decrypts the incoming group identifier using <see cref="IIdEncryptionService"/>.
 /// 2. Validates existence of the group record from the repository, returning a localized not-found error if missing.
@@ -94,7 +93,14 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 .ToList();
 
             var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-                _roleRepository, _adminRepository, _currentUser, roleIds, group.TenantId, _l, ct);
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                roleIds,
+                group.TenantId,
+                _l,
+                ct
+            );
             if (roleValidation.IsFailure)
                 return roleValidation.Error;
 

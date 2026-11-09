@@ -1,7 +1,7 @@
-﻿using Compliance.Domain.Enums;
-using AstraFlow.Mediator;
-using Core.Application.Common;
+﻿using AstraFlow.Mediator;
+using Compliance.Domain.Enums;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.Dsr;
@@ -30,4 +30,4 @@ public sealed record SubmitDsrCommand(
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Compliance.Enabled";
-}  // Returns encrypted DSR ID
+} // Returns encrypted DSR ID

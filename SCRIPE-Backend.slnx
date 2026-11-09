@@ -99,12 +99,12 @@
     <Project Path="src/Modules/WorkManagement/WorkManagement.Domain/WorkManagement.Domain.csproj" />
     <Project Path="src/Modules/WorkManagement/WorkManagement.Infrastructure/WorkManagement.Infrastructure.csproj" />
   </Folder>
-    <Folder Name="/src/Modules/CRM/">
+  <Folder Name="/src/Modules/CRM/">
     <Project Path="src/Modules/CRM/CRM.Application/CRM.Application.csproj" />
     <Project Path="src/Modules/CRM/CRM.Domain/CRM.Domain.csproj" />
     <Project Path="src/Modules/CRM/CRM.Infrastructure/CRM.Infrastructure.csproj" />
   </Folder>
-<Folder Name="/tests/">
+  <Folder Name="/tests/">
     <Project Path="tests/Analytics.Application.Tests/Analytics.Application.Tests.csproj" />
     <Project Path="tests/API.IntegrationTests/API.IntegrationTests.csproj" />
     <Project Path="tests/API.UnitTests/API.UnitTests.csproj" />
@@ -130,6 +130,6 @@
     <Project Path="tests/Venue.Application.Tests/Venue.Application.Tests.csproj" />
     <Project Path="tests/Venue.Domain.Tests/Venue.Domain.Tests.csproj" />
     <Project Path="tests/WorkManagement.Application.Tests/WorkManagement.Application.Tests.csproj" />
-      <Project Path="tests/CRM.Application.Tests/CRM.Application.Tests.csproj" />
-</Folder>
+    <Project Path="tests/CRM.Application.Tests/CRM.Application.Tests.csproj" />
+  </Folder>
 </Solution>

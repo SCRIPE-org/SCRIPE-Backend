@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 
 namespace Entitlements.Application.Tests.Quota;
 
@@ -40,11 +40,25 @@ public sealed class QuotaReconciliationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 40, reserved: 3, max: 500, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 40,
+            reserved: 3,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 42, reserved: 3, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 42,
+                    reserved: 3,
+                    periodStartUtc: April
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -60,11 +74,25 @@ public sealed class QuotaReconciliationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 10, reserved: 5, max: 500, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 10,
+            reserved: 5,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 10, reserved: 0, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 10,
+                    reserved: 0,
+                    periodStartUtc: April
+                );
         }
 
         (await harness.ReadAsync(tenantId, ResourceType))!.Reserved.Should().Be(0);
@@ -81,11 +109,25 @@ public sealed class QuotaReconciliationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 480, reserved: 2, max: 500, usagePeriodStartUtc: March);
+            tenantId,
+            ResourceType,
+            used: 480,
+            reserved: 2,
+            max: 500,
+            usagePeriodStartUtc: March
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 7, reserved: 2, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 7,
+                    reserved: 2,
+                    periodStartUtc: April
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -100,11 +142,25 @@ public sealed class QuotaReconciliationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 12, reserved: 1, max: 500, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 12,
+            reserved: 1,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 19, reserved: 1, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 19,
+                    reserved: 1,
+                    periodStartUtc: April
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -120,11 +176,25 @@ public sealed class QuotaReconciliationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 3, reserved: 0, max: 500, usagePeriodStartUtc: null);
+            tenantId,
+            ResourceType,
+            used: 3,
+            reserved: 0,
+            max: 500,
+            usagePeriodStartUtc: null
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 5, reserved: 1, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 5,
+                    reserved: 1,
+                    periodStartUtc: April
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -144,13 +214,26 @@ public sealed class QuotaReconciliationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 9, reserved: 1, max: 500, usagePeriodStartUtc: May);
+            tenantId,
+            ResourceType,
+            used: 9,
+            reserved: 1,
+            max: 500,
+            usagePeriodStartUtc: May
+        );
 
         int applied;
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            applied = await harness.CreateRepository(ctx)
-                .ReconcileAsync(tenantId, ResourceType, used: 480, reserved: 4, periodStartUtc: April);
+            applied = await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 480,
+                    reserved: 4,
+                    periodStartUtc: April
+                );
         }
 
         applied.Should().Be(0, "an older period must not be applied over a newer one");
@@ -166,10 +249,17 @@ public sealed class QuotaReconciliationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 1, reserved: 0, max: 500, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 1,
+            reserved: 0,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
-        var applied = await harness.CreateRepository(ctx)
+        var applied = await harness
+            .CreateRepository(ctx)
             .ReconcileAsync(tenantId, ResourceType, used: 2, reserved: 0, periodStartUtc: April);
 
         applied.Should().Be(1);
@@ -184,7 +274,8 @@ public sealed class QuotaReconciliationTests
         var tenantId = Guid.NewGuid();
 
         await using var ctx = harness.CreateContext(tenantId);
-        var applied = await harness.CreateRepository(ctx)
+        var applied = await harness
+            .CreateRepository(ctx)
             .ReconcileAsync(tenantId, ResourceType, used: 5, reserved: 1, periodStartUtc: April);
 
         applied.Should().Be(0);
@@ -201,12 +292,27 @@ public sealed class QuotaReconciliationTests
         var tenantId = Guid.NewGuid();
         var poolRoot = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 5, reserved: 1, max: 500,
-            poolRootTenantId: poolRoot, poolMax: 2000, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 5,
+            reserved: 1,
+            max: 500,
+            poolRootTenantId: poolRoot,
+            poolMax: 2000,
+            usagePeriodStartUtc: April
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 6, reserved: 2, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 6,
+                    reserved: 2,
+                    periodStartUtc: April
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -221,17 +327,47 @@ public sealed class QuotaReconciliationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         var otherTenant = Guid.NewGuid();
-        await harness.SeedCounterAsync(tenantId, ResourceType, used: 5, max: 500, usagePeriodStartUtc: April);
-        await harness.SeedCounterAsync(tenantId, "admin", used: 2, max: 10, usagePeriodStartUtc: April);
-        await harness.SeedCounterAsync(otherTenant, ResourceType, used: 9, max: 500, usagePeriodStartUtc: April);
+        await harness.SeedCounterAsync(
+            tenantId,
+            ResourceType,
+            used: 5,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
+        await harness.SeedCounterAsync(
+            tenantId,
+            "admin",
+            used: 2,
+            max: 10,
+            usagePeriodStartUtc: April
+        );
+        await harness.SeedCounterAsync(
+            otherTenant,
+            ResourceType,
+            used: 9,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 6, reserved: 0, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 6,
+                    reserved: 0,
+                    periodStartUtc: April
+                );
         }
 
-        (await harness.ReadAsync(tenantId, "admin"))!.Used.Should().Be(2, "another resource type is untouched");
-        (await harness.ReadAsync(otherTenant, ResourceType))!.Used.Should().Be(9, "another tenant is untouched");
+        (await harness.ReadAsync(tenantId, "admin"))!
+            .Used.Should()
+            .Be(2, "another resource type is untouched");
+        (await harness.ReadAsync(otherTenant, ResourceType))!
+            .Used.Should()
+            .Be(9, "another tenant is untouched");
     }
 
     [Fact]
@@ -242,14 +378,38 @@ public sealed class QuotaReconciliationTests
         // boundary makes the cause legible instead.
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
-        await harness.SeedCounterAsync(tenantId, ResourceType, used: 5, max: 500, usagePeriodStartUtc: April);
+        await harness.SeedCounterAsync(
+            tenantId,
+            ResourceType,
+            used: 5,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
         var repo = harness.CreateRepository(ctx);
 
-        await repo.Invoking(r => r.ReconcileAsync(tenantId, ResourceType, used: -1, reserved: 0, periodStartUtc: April))
-            .Should().ThrowAsync<ArgumentOutOfRangeException>();
-        await repo.Invoking(r => r.ReconcileAsync(tenantId, ResourceType, used: 0, reserved: -1, periodStartUtc: April))
-            .Should().ThrowAsync<ArgumentOutOfRangeException>();
+        await repo.Invoking(r =>
+                r.ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: -1,
+                    reserved: 0,
+                    periodStartUtc: April
+                )
+            )
+            .Should()
+            .ThrowAsync<ArgumentOutOfRangeException>();
+        await repo.Invoking(r =>
+                r.ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 0,
+                    reserved: -1,
+                    periodStartUtc: April
+                )
+            )
+            .Should()
+            .ThrowAsync<ArgumentOutOfRangeException>();
     }
 }

@@ -36,7 +36,8 @@ public class DataScopeService : IDataScopeService
         {
             return _currentUser.HasPermissionForTenant(
                 permissionCode,
-                _currentUser.ContextTenantId.Value)
+                _currentUser.ContextTenantId.Value
+            )
                 ? DataScope.ContextTenant
                 : DataScope.Own;
         }
@@ -47,7 +48,10 @@ public class DataScopeService : IDataScopeService
         if (_scopeGrantResolver is not null && _currentUser.Id.HasValue)
         {
             var grantedScope = await _scopeGrantResolver.GetActiveGrantAsync(
-                _currentUser.Id.Value, permissionCode, ct);
+                _currentUser.Id.Value,
+                permissionCode,
+                ct
+            );
             if (grantedScope is not null)
             {
                 return NormalizeScope(grantedScope.Scope);

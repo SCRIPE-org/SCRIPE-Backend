@@ -6,13 +6,15 @@ namespace Identity.Domain.Events;
 /// Identity context domain events for tenant-context switching,
 /// scoped access grants, and device registration.
 /// </summary>
-
 /// <summary>Event raised when an admin switches their active tenant drill-down context.</summary>
 /// <summary>
 /// Represents the TenantContextSwitchedEvent type.
 /// </summary>
-public sealed record TenantContextSwitchedEvent(Guid AdminId, Guid? PreviousTenantId, Guid? NewTenantId)
-    : DomainEvent;
+public sealed record TenantContextSwitchedEvent(
+    Guid AdminId,
+    Guid? PreviousTenantId,
+    Guid? NewTenantId
+) : DomainEvent;
 
 /// <summary>Event raised when an ad-hoc ScopeGrant is issued to an admin.</summary>
 /// <summary>
@@ -30,8 +32,11 @@ public sealed record ScopedAccessGrantedEvent(
 /// <summary>
 /// Represents the ScopedAccessRevokedEvent type.
 /// </summary>
-public sealed record ScopedAccessRevokedEvent(Guid AdminId, Guid PermissionId, Guid RevokedByAdminId)
-    : DomainEvent;
+public sealed record ScopedAccessRevokedEvent(
+    Guid AdminId,
+    Guid PermissionId,
+    Guid RevokedByAdminId
+) : DomainEvent;
 
 /// <summary>Event raised when a device registration is revoked (signed out remotely).</summary>
 /// <summary>

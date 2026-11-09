@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetQualificationsQueryHandler
     private readonly IQualificationRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetQualificationsQueryHandler(
-        IQualificationRepository repository,
-        IMapper mapper)
+    public GetQualificationsQueryHandler(IQualificationRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,7 +24,8 @@ public sealed class GetQualificationsQueryHandler
 
     public async Task<Result<PagedResult<QualificationListResponse>>> Handle(
         GetQualificationsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
@@ -34,13 +33,15 @@ public sealed class GetQualificationsQueryHandler
             request.Search,
             request.SortBy,
             request.SortDirection,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<QualificationListResponse>>(items);
         return new PagedResult<QualificationListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

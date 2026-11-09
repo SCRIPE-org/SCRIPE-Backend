@@ -13,7 +13,7 @@ public sealed class LegalEntityMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, LegalEntityResponse>(),
-        ObjectMappingPair.Create<Entity, LegalEntityListResponse>()
+        ObjectMappingPair.Create<Entity, LegalEntityListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class LegalEntityMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -55,10 +57,12 @@ public sealed class LegalEntityMappingRule : IDeclaredObjectMappingRule
                 entity.Country,
                 entity.DefaultTimeZone,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No LegalEntity mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No LegalEntity mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

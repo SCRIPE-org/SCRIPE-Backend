@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetTeamsQueryHandler
     private readonly ITeamRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetTeamsQueryHandler(
-        ITeamRepository repository,
-        IMapper mapper)
+    public GetTeamsQueryHandler(ITeamRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,19 +24,17 @@ public sealed class GetTeamsQueryHandler
 
     public async Task<Result<PagedResult<TeamListResponse>>> Handle(
         GetTeamsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<TeamListResponse>>(items);
-        return new PagedResult<TeamListResponse>(
-            dtos,
-            totalCount,
-            request.Page,
-            request.PageSize);
+        return new PagedResult<TeamListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }

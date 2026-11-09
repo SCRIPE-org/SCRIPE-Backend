@@ -1,5 +1,5 @@
-using Core.Application.Caching;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Idempotency;
 using CRM.Application.DTOs.Settings;
 
@@ -37,7 +37,8 @@ public sealed record UpdateCrmTenantSettingsCommand(
     string? IdempotencyKey = null
 ) : ICommand<CrmSettingsResponseDto>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string[] CachePrefixesToInvalidate => ["Crm:"];
 }

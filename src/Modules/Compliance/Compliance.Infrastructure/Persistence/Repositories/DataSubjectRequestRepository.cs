@@ -16,7 +16,8 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Represents the DataSubjectRequestRepository type.
 /// </summary>
 public class DataSubjectRequestRepository(ComplianceDbContext context)
-    : Repository<DataSubjectRequest, Guid>(context), IDataSubjectRequestRepository
+    : Repository<DataSubjectRequest, Guid>(context),
+        IDataSubjectRequestRepository
 {
     /// <summary>
     /// Retrieves a batch of approved Data Subject Requests ready for automated module execution.
@@ -25,8 +26,12 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     /// <param name="batchSize">Maximum number of requests to retrieve.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Batch of approved requests with included status history.</returns>
-    public async Task<List<DataSubjectRequest>> GetApprovedForExecutionAsync(int batchSize, CancellationToken ct = default)
-        => await context.Set<DataSubjectRequest>()
+    public async Task<List<DataSubjectRequest>> GetApprovedForExecutionAsync(
+        int batchSize,
+        CancellationToken ct = default
+    ) =>
+        await context
+            .Set<DataSubjectRequest>()
             .IgnoreQueryFilters()
             .Include(d => d.StatusHistory)
             .Where(d => d.Status == DsrStatus.Approved && !d.IsDeleted)
@@ -40,10 +45,14 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of requests approaching deadline, ordered chronologically by deadline.</returns>
-    public async Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(CancellationToken ct = default)
-        => await AsNoTrackingIgnoreFilters()
+    public async Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(
+        CancellationToken ct = default
+    ) =>
+        await AsNoTrackingIgnoreFilters()
             .Include(d => d.StatusHistory)
-            .Where(d => (d.Status == DsrStatus.Pending || d.Status == DsrStatus.InReview) && !d.IsDeleted)
+            .Where(d =>
+                (d.Status == DsrStatus.Pending || d.Status == DsrStatus.InReview) && !d.IsDeleted
+            )
             .Where(d => d.Deadline > DateTime.UtcNow)
             .OrderBy(d => d.Deadline)
             .ToListAsync(ct);
@@ -55,10 +64,16 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     /// <param name="threshold">Cut-off timestamp before which exports are deemed expired.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of requests with expired export files.</returns>
-    public async Task<List<DataSubjectRequest>> GetExpiredExportsAsync(DateTime threshold, CancellationToken ct = default)
-        => await context.Set<DataSubjectRequest>()
+    public async Task<List<DataSubjectRequest>> GetExpiredExportsAsync(
+        DateTime threshold,
+        CancellationToken ct = default
+    ) =>
+        await context
+            .Set<DataSubjectRequest>()
             .IgnoreQueryFilters()
-            .Where(d => d.ExportFileUrl != null && d.CompletedAt.HasValue && d.CompletedAt.Value < threshold)
+            .Where(d =>
+                d.ExportFileUrl != null && d.CompletedAt.HasValue && d.CompletedAt.Value < threshold
+            )
             .ToListAsync(ct);
 
     /// <summary>
@@ -68,8 +83,11 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     /// <param name="id">The unique identifier of the request.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The matching request with history, or null if not found.</returns>
-    public async Task<DataSubjectRequest?> GetWithHistoryAsync(Guid id, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<DataSubjectRequest?> GetWithHistoryAsync(
+        Guid id,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
             .FirstOrDefaultAsync(d => d.Id == id, ct);
 
@@ -80,8 +98,12 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
     /// <param name="id">The unique identifier of the request.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The tracked request entity, or null if not found.</returns>
-    public async Task<DataSubjectRequest?> GetWithHistoryForUpdateAsync(Guid id, CancellationToken ct = default)
-        => await context.Set<DataSubjectRequest>()
+    public async Task<DataSubjectRequest?> GetWithHistoryForUpdateAsync(
+        Guid id,
+        CancellationToken ct = default
+    ) =>
+        await context
+            .Set<DataSubjectRequest>()
             .IgnoreQueryFilters()
             .Include(d => d.StatusHistory.OrderByDescending(h => h.OccurredAt))
             .FirstOrDefaultAsync(d => d.Id == id, ct);
@@ -95,7 +117,8 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
 /// Represents the DsrModuleExecutionRepository type.
 /// </summary>
 public class DsrModuleExecutionRepository(ComplianceDbContext context)
-    : Repository<DsrModuleExecution, Guid>(context), IDsrModuleExecutionRepository
+    : Repository<DsrModuleExecution, Guid>(context),
+        IDsrModuleExecutionRepository
 {
     /// <summary>
     /// Retrieves all module execution records associated with a specific Data Subject Request.
@@ -103,8 +126,12 @@ public class DsrModuleExecutionRepository(ComplianceDbContext context)
     /// <param name="dsrId">The unique identifier of the parent Data Subject Request.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of module execution records.</returns>
-    public async Task<List<DsrModuleExecution>> GetByDsrAsync(Guid dsrId, CancellationToken ct = default)
-        => await context.Set<DsrModuleExecution>()
+    public async Task<List<DsrModuleExecution>> GetByDsrAsync(
+        Guid dsrId,
+        CancellationToken ct = default
+    ) =>
+        await context
+            .Set<DsrModuleExecution>()
             .Where(e => e.DataSubjectRequestId == dsrId)
             .ToListAsync(ct);
 
@@ -114,8 +141,12 @@ public class DsrModuleExecutionRepository(ComplianceDbContext context)
     /// <param name="dsrId">The unique identifier of the parent Data Subject Request.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of failed executions with retry counts below maximum threshold.</returns>
-    public async Task<List<DsrModuleExecution>> GetFailedForRetryAsync(Guid dsrId, CancellationToken ct = default)
-        => await context.Set<DsrModuleExecution>()
+    public async Task<List<DsrModuleExecution>> GetFailedForRetryAsync(
+        Guid dsrId,
+        CancellationToken ct = default
+    ) =>
+        await context
+            .Set<DsrModuleExecution>()
             .Where(e => e.DataSubjectRequestId == dsrId && !e.IsCompleted && e.RetryCount < 3)
             .ToListAsync(ct);
 }

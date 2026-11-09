@@ -14,7 +14,7 @@ public sealed class AvailabilityExceptionMappingRule : IDeclaredObjectMappingRul
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, AvailabilityExceptionResponse>(),
-        ObjectMappingPair.Create<Entity, AvailabilityExceptionListResponse>()
+        ObjectMappingPair.Create<Entity, AvailabilityExceptionListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -27,7 +27,9 @@ public sealed class AvailabilityExceptionMappingRule : IDeclaredObjectMappingRul
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -45,7 +47,8 @@ public sealed class AvailabilityExceptionMappingRule : IDeclaredObjectMappingRul
                 entity.EndUtc,
                 entity.Mode,
                 entity.Priority,
-                entity.CreatedAt);
+                entity.CreatedAt
+            );
         }
 
         if (destinationType == typeof(AvailabilityExceptionResponse))
@@ -61,10 +64,12 @@ public sealed class AvailabilityExceptionMappingRule : IDeclaredObjectMappingRul
                 entity.Priority,
                 entity.Source,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No AvailabilityException mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No AvailabilityException mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

@@ -13,15 +13,16 @@ public class TenantAdminEmailResolver : ITenantAdminEmailResolver
     private readonly IAdminRepository _adminRepo;
     private readonly ITenantRepository _tenantRepo;
 
-    public TenantAdminEmailResolver(
-        IAdminRepository adminRepo,
-        ITenantRepository tenantRepo)
+    public TenantAdminEmailResolver(IAdminRepository adminRepo, ITenantRepository tenantRepo)
     {
         _adminRepo = adminRepo;
         _tenantRepo = tenantRepo;
     }
 
-    public async Task<TenantAdminContact?> ResolveAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<TenantAdminContact?> ResolveAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         var admin = await _adminRepo.GetProtectedAdminAsync(tenantId, ct);
         if (admin == null || string.IsNullOrWhiteSpace(admin.Email))

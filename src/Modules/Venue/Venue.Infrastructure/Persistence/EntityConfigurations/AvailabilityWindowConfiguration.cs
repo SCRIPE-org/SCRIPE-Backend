@@ -19,7 +19,8 @@ public class AvailabilityWindowConfiguration : IEntityTypeConfiguration<Availabi
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.ResourceId).IsRequired();
-        builder.HasOne<SchedulableResource>()
+        builder
+            .HasOne<SchedulableResource>()
             .WithMany()
             .HasForeignKey(e => e.ResourceId)
             .OnDelete(DeleteBehavior.Restrict);

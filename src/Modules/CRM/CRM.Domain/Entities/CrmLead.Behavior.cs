@@ -1,14 +1,18 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using CRM.Domain.Interfaces;
 using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
 
 namespace CRM.Domain.Entities;
 
 /// <summary>
 /// Domain lifecycle state transitions and qualification behaviors for <see cref="CrmLead"/>.
 /// </summary>
-public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedRecord, IConcurrencyAwareEntity
+public partial class CrmLead
+    : AuditableEntity<Guid>,
+        ITenantAwareEntity,
+        ICrmScopedRecord,
+        IConcurrencyAwareEntity
 {
     /// <summary>
     /// Advances the concurrency token when mutating lead state.
@@ -50,7 +54,9 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
     {
         if (IsTerminal)
         {
-            throw new InvalidOperationException($"Cannot disqualify lead in terminal state {Status}.");
+            throw new InvalidOperationException(
+                $"Cannot disqualify lead in terminal state {Status}."
+            );
         }
         Status = LeadStatus.Disqualified;
         QualificationDecision = Enums.QualificationDecision.Disqualified;
@@ -67,7 +73,9 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
     {
         if (IsTerminal)
         {
-            throw new InvalidOperationException($"Cannot link party to lead in terminal state {Status}.");
+            throw new InvalidOperationException(
+                $"Cannot link party to lead in terminal state {Status}."
+            );
         }
         OrganizationPartyId = organizationPartyId;
         PersonPartyId = personPartyId;
@@ -105,11 +113,19 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
     /// <summary>
     /// Reverts a previously converted lead back to an active or disqualified status.
     /// </summary>
-    public void RevertConversion(LeadStatus targetStatus, Guid? actorUserId = null, string? notes = null, string? disqualificationReason = null, string? disqualificationReasonCode = null)
+    public void RevertConversion(
+        LeadStatus targetStatus,
+        Guid? actorUserId = null,
+        string? notes = null,
+        string? disqualificationReason = null,
+        string? disqualificationReasonCode = null
+    )
     {
         if (Status != LeadStatus.Converted)
         {
-            throw new InvalidOperationException($"Cannot revert conversion on lead in state {Status}.");
+            throw new InvalidOperationException(
+                $"Cannot revert conversion on lead in state {Status}."
+            );
         }
 
         ConvertedOpportunityId = null;
@@ -156,7 +172,8 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
         {
             Status = LeadStatus.Disqualified;
             QualificationDecision = Enums.QualificationDecision.Disqualified;
-            DisqualificationReason = disqualificationReason ?? disqualificationReasonCode ?? "Reverted and disqualified";
+            DisqualificationReason =
+                disqualificationReason ?? disqualificationReasonCode ?? "Reverted and disqualified";
             DisqualificationReasonCode = disqualificationReasonCode;
             DisqualifiedAtUtc = DateTime.UtcNow;
             if (!string.IsNullOrWhiteSpace(notes))
@@ -196,7 +213,9 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
     {
         if (Status == LeadStatus.Converted)
         {
-            throw new InvalidOperationException("Cannot transition a lead that has already been converted.");
+            throw new InvalidOperationException(
+                "Cannot transition a lead that has already been converted."
+            );
         }
 
         if (targetStatus == LeadStatus.Working)
@@ -250,7 +269,8 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
         string? labelEn = null,
         string? labelAr = null,
         Guid? pipelineId = null,
-        Guid? stageId = null)
+        Guid? stageId = null
+    )
     {
         StageKey = stageKey.Trim();
         StageLabelEnSnapshot = labelEn ?? stageKey;
@@ -264,13 +284,19 @@ public partial class CrmLead : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSc
         {
             Status = LeadStatus.New;
         }
-        else if (normCategory == "lost" || stageKey.EndsWith(".disqualified", StringComparison.OrdinalIgnoreCase))
+        else if (
+            normCategory == "lost"
+            || stageKey.EndsWith(".disqualified", StringComparison.OrdinalIgnoreCase)
+        )
         {
             Status = LeadStatus.Disqualified;
             QualificationDecision = Enums.QualificationDecision.Disqualified;
             DisqualifiedAtUtc ??= DateTime.UtcNow;
         }
-        else if (normCategory == "done" || stageKey.EndsWith(".converted", StringComparison.OrdinalIgnoreCase))
+        else if (
+            normCategory == "done"
+            || stageKey.EndsWith(".converted", StringComparison.OrdinalIgnoreCase)
+        )
         {
             Status = LeadStatus.Converted;
             ConvertedAtUtc ??= DateTime.UtcNow;

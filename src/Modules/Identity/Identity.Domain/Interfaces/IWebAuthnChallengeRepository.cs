@@ -14,7 +14,8 @@ public interface IWebAuthnChallengeRepository : IRepository<WebAuthnChallenge, G
     Task<WebAuthnChallenge?> GetValidChallengeAsync(
         Guid? adminId,
         string ceremonyType,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get a valid challenge by the exact challenge string.
@@ -22,7 +23,8 @@ public interface IWebAuthnChallengeRepository : IRepository<WebAuthnChallenge, G
     Task<WebAuthnChallenge?> GetByChallengeAsync(
         string challengeBase64,
         string ceremonyType,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Mark a challenge as used (single-use enforcement).

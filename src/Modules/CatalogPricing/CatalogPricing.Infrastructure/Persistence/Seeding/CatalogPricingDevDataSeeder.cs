@@ -1,5 +1,5 @@
-using Core.Infrastructure.Architecture;
 using CatalogPricing.Domain.Entities;
+using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,7 +18,9 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CatalogPricingDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("CatalogPricingDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CatalogPricingDbContext>();
 
@@ -40,7 +42,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 PriceBookId = DevSeedConstants.AhlyStandardPriceBookId,
                 PriceBookCode = "PB-AHLY-STD",
                 PriceBookName = "Al-Ahly Standard Pitch Rates 2026",
-                ResourceId = DevSeedConstants.AhlyCourt1Id // linked court resource
+                ResourceId = DevSeedConstants.AhlyCourt1Id, // linked court resource
             },
             new
             {
@@ -58,7 +60,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 PriceBookId = DevSeedConstants.CityStandardPriceBookId,
                 PriceBookCode = "PB-CITY-STD",
                 PriceBookName = "City FC Performance Ground Rates 2026",
-                ResourceId = DevSeedConstants.CityPitchFacilityId
+                ResourceId = DevSeedConstants.CityPitchFacilityId,
             },
             new
             {
@@ -76,7 +78,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 PriceBookId = DevSeedConstants.FalconStandardPriceBookId,
                 PriceBookCode = "PB-FALCON-STD",
                 PriceBookName = "Desert Falcons Racquet Rates 2026",
-                ResourceId = DevSeedConstants.FalconRacquetFacilityId
+                ResourceId = DevSeedConstants.FalconRacquetFacilityId,
             },
             new
             {
@@ -94,7 +96,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 PriceBookId = DevSeedConstants.ApexStandardPriceBookId,
                 PriceBookCode = "PB-APEX-STD",
                 PriceBookName = "Apex Aquatics Standard Rates 2026",
-                ResourceId = DevSeedConstants.ApexAquaticsFacilityId
+                ResourceId = DevSeedConstants.ApexAquaticsFacilityId,
             },
             new
             {
@@ -112,15 +114,15 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 PriceBookId = Guid.Parse("55555555-cb01-cb01-cb01-555555555555"),
                 PriceBookCode = "PB-COMM-STD",
                 PriceBookName = "Community Subsidized Rates 2026",
-                ResourceId = DevSeedConstants.CommunityHubFacilityId
-            }
+                ResourceId = DevSeedConstants.CommunityHubFacilityId,
+            },
         };
 
         foreach (var c in tenantCatalogConfigs)
         {
             // 1. Tax Category
-            var tax = await context.TaxCategories
-                .IgnoreQueryFilters()
+            var tax = await context
+                .TaxCategories.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(t => t.TenantId == c.TenantId && t.Code == c.TaxCode, ct);
             if (tax == null)
             {
@@ -133,16 +135,19 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                     RatePercentage = c.TaxRate,
                     IsInclusive = c.IsTaxInclusive,
                     Status = TaxCategoryStatus.Active,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.TaxCategories.AddAsync(tax, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 2. Catalog Item
-            var catalogItem = await context.CatalogItems
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(ci => ci.TenantId == c.TenantId && ci.Code == c.CatalogCode, ct);
+            var catalogItem = await context
+                .CatalogItems.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    ci => ci.TenantId == c.TenantId && ci.Code == c.CatalogCode,
+                    ct
+                );
             if (catalogItem == null)
             {
                 catalogItem = new CatalogItem
@@ -154,16 +159,19 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                     Description = $"Catalog item for {c.CatalogName}",
                     Category = "Facility Rental",
                     Status = CatalogItemStatus.Active,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.CatalogItems.AddAsync(catalogItem, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 3. Offering
-            var offering = await context.Offerings
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(o => o.TenantId == c.TenantId && o.CatalogItemId == catalogItem.Id, ct);
+            var offering = await context
+                .Offerings.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    o => o.TenantId == c.TenantId && o.CatalogItemId == catalogItem.Id,
+                    ct
+                );
             if (offering == null)
             {
                 offering = new Offering
@@ -178,16 +186,19 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                     DefaultCurrencyCode = c.Currency,
                     TaxCategoryId = tax.Id,
                     PricingUnit = PricingUnit.PerHour,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-8),
                 };
                 await context.Offerings.AddAsync(offering, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 4. Price Book
-            var priceBook = await context.PriceBooks
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(pb => pb.TenantId == c.TenantId && pb.Code == c.PriceBookCode, ct);
+            var priceBook = await context
+                .PriceBooks.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    pb => pb.TenantId == c.TenantId && pb.Code == c.PriceBookCode,
+                    ct
+                );
             if (priceBook == null)
             {
                 priceBook = new PriceBook
@@ -199,16 +210,19 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                     Description = $"Commercial price book for {c.PriceBookName}",
                     DefaultCurrencyCode = c.Currency,
                     Status = PriceBookStatus.Active,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.PriceBooks.AddAsync(priceBook, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 5. Price Book Version
-            var version = await context.PriceBookVersions
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(v => v.PriceBookId == priceBook.Id && v.VersionNumber == 1, ct);
+            var version = await context
+                .PriceBookVersions.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    v => v.PriceBookId == priceBook.Id && v.VersionNumber == 1,
+                    ct
+                );
             if (version == null)
             {
                 version = new PriceBookVersion
@@ -221,16 +235,19 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                     EffectiveFromUtc = DateTime.UtcNow.AddMonths(-12),
                     EffectiveToUtc = null,
                     PublishedAtUtc = DateTime.UtcNow.AddMonths(-9),
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.PriceBookVersions.AddAsync(version, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 6. Price Entry
-            var priceEntry = await context.PriceEntries
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(pe => pe.PriceBookVersionId == version.Id && pe.OfferingId == offering.Id, ct);
+            var priceEntry = await context
+                .PriceEntries.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    pe => pe.PriceBookVersionId == version.Id && pe.OfferingId == offering.Id,
+                    ct
+                );
             if (priceEntry == null)
             {
                 priceEntry = new PriceEntry
@@ -242,16 +259,19 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                     Priority = 10,
                     UnitPrice = c.UnitPrice,
                     CurrencyCode = c.Currency,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.PriceEntries.AddAsync(priceEntry, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 7. Resource Rental Offering
-            var rentalOffering = await context.ResourceRentalOfferings
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(r => r.TenantId == c.TenantId && r.OfferingId == offering.Id, ct);
+            var rentalOffering = await context
+                .ResourceRentalOfferings.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    r => r.TenantId == c.TenantId && r.OfferingId == offering.Id,
+                    ct
+                );
             if (rentalOffering == null)
             {
                 rentalOffering = new ResourceRentalOffering
@@ -265,7 +285,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                     MaxDurationMinutes = 240,
                     IncrementMinutes = 30,
                     Version = 1,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-8),
                 };
                 await context.ResourceRentalOfferings.AddAsync(rentalOffering, ct);
                 await context.SaveChangesAsync(ct);
@@ -277,21 +297,49 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
         }
 
         // Seed rental offerings for all other Ahly court resources
-        var ahlyTax = await context.TaxCategories.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(t => t.TenantId == DevSeedConstants.AhlyTenantId && t.Code == "VAT14", ct);
-        var ahlyCatalogItem = await context.CatalogItems.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(ci => ci.TenantId == DevSeedConstants.AhlyTenantId && ci.Code == "CAT-AHLY-PITCH", ct);
-        var ahlyPriceBook = await context.PriceBooks.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(pb => pb.TenantId == DevSeedConstants.AhlyTenantId && pb.Code == "PB-AHLY-STD", ct);
-        var ahlyVersion = ahlyPriceBook == null ? null : await context.PriceBookVersions.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(v => v.PriceBookId == ahlyPriceBook.Id && v.VersionNumber == 1, ct);
+        var ahlyTax = await context
+            .TaxCategories.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                t => t.TenantId == DevSeedConstants.AhlyTenantId && t.Code == "VAT14",
+                ct
+            );
+        var ahlyCatalogItem = await context
+            .CatalogItems.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                ci => ci.TenantId == DevSeedConstants.AhlyTenantId && ci.Code == "CAT-AHLY-PITCH",
+                ct
+            );
+        var ahlyPriceBook = await context
+            .PriceBooks.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                pb => pb.TenantId == DevSeedConstants.AhlyTenantId && pb.Code == "PB-AHLY-STD",
+                ct
+            );
+        var ahlyVersion =
+            ahlyPriceBook == null
+                ? null
+                : await context
+                    .PriceBookVersions.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        v => v.PriceBookId == ahlyPriceBook.Id && v.VersionNumber == 1,
+                        ct
+                    );
 
-        if (ahlyTax != null && ahlyCatalogItem != null && ahlyPriceBook != null && ahlyVersion != null)
+        if (
+            ahlyTax != null
+            && ahlyCatalogItem != null
+            && ahlyPriceBook != null
+            && ahlyVersion != null
+        )
         {
             foreach (var courtId in DevSeedConstants.AllAhlyCourtIds)
             {
-                var existingRental = await context.ResourceRentalOfferings.IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(r => r.TenantId == DevSeedConstants.AhlyTenantId && r.ResourceId == courtId, ct);
+                var existingRental = await context
+                    .ResourceRentalOfferings.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        r => r.TenantId == DevSeedConstants.AhlyTenantId && r.ResourceId == courtId,
+                        ct
+                    );
 
                 if (existingRental == null)
                 {
@@ -307,7 +355,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                         DefaultCurrencyCode = "EGP",
                         TaxCategoryId = ahlyTax.Id,
                         PricingUnit = PricingUnit.PerHour,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8),
                     };
                     await context.Offerings.AddAsync(courtOffering, ct);
                     await context.SaveChangesAsync(ct);
@@ -321,7 +369,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                         Priority = 10,
                         UnitPrice = 1200.00m,
                         CurrencyCode = "EGP",
-                        CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                        CreatedAt = DateTime.UtcNow.AddMonths(-9),
                     };
                     await context.PriceEntries.AddAsync(courtPriceEntry, ct);
 
@@ -336,7 +384,7 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                         MaxDurationMinutes = 240,
                         IncrementMinutes = 30,
                         Version = 1,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8),
                     };
                     await context.ResourceRentalOfferings.AddAsync(courtRental, ct);
                     await context.SaveChangesAsync(ct);

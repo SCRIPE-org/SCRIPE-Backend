@@ -1,10 +1,9 @@
-using Entitlements.Application.Commands.Connect.CreateConnectAccount;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 
 namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 
@@ -13,7 +12,9 @@ namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 /// Feature-gated: requires StripeConnect.Enabled edition feature.
 /// </summary>
 public sealed record CreateConnectAccountCommand(string TenantId)
-    : ICommand<ConnectAccountResult>, IRequireFeature, IIdempotentCommand
+    : ICommand<ConnectAccountResult>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Entitlements.StripeConnect.Enabled";

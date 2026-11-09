@@ -1,23 +1,21 @@
-
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using AwesomeAssertions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
 using Marketplace.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Persistence.Repositories;
-using TestCommon.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using TestCommon.Authorization;
 
 namespace API.IntegrationTests.Persistence;
 
 [Collection("DatabaseCollection")]
 public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
 {
-    public MarketplaceCategoryRepositoryTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public MarketplaceCategoryRepositoryTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task GetBySlugAsync_ShouldNotEagerLoadCategoryMappings()
@@ -162,8 +160,8 @@ public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
 
             result.IsSuccess.Should().BeTrue();
             var listingId = result.Value;
-            var mappings = await context.AppCategoryMappings
-                .Where(mapping => mapping.AppListingId == listingId)
+            var mappings = await context
+                .AppCategoryMappings.Where(mapping => mapping.AppListingId == listingId)
                 .Select(mapping => mapping.AppCategoryId)
                 .ToListAsync();
 
@@ -268,14 +266,13 @@ public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
     /// asking for a permission. Granting one would misrepresent what that handler checks.
     /// </summary>
     private static FakeCurrentUser MarketplaceCategoryUser(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("marketplace-category-test")
             .WithRequestOrigin("127.0.0.1", "marketplace-category-test")
             .ForTenant(tenantId);
 
-    private PostgreSqlMarketplaceDbContext CreateContext(
-        Guid? tenantId = null
-    )
+    private PostgreSqlMarketplaceDbContext CreateContext(Guid? tenantId = null)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlMarketplaceDbContext>()
             .UseNpgsql(Factory.ConnectionString)
@@ -324,12 +321,7 @@ public sealed class MarketplaceCategoryRepositoryTests : BaseIntegrationTest
         };
     }
 
-    private static AppCategory CreateCategory(
-        Guid id,
-        string name,
-        string slug,
-        int sortOrder
-    )
+    private static AppCategory CreateCategory(Guid id, string name, string slug, int sortOrder)
     {
         return new AppCategory
         {

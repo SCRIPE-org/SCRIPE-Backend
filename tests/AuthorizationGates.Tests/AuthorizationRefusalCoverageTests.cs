@@ -104,8 +104,10 @@ public sealed class AuthorizationRefusalCoverageTests
 
     private static bool IsRequestHandlerOrController(Type type) =>
         typeof(ControllerBase).IsAssignableFrom(type)
-        || type.GetInterfaces().Any(i =>
-            i.IsGenericType && i.Name.StartsWith("IRequestHandler", StringComparison.Ordinal));
+        || type.GetInterfaces()
+            .Any(i =>
+                i.IsGenericType && i.Name.StartsWith("IRequestHandler", StringComparison.Ordinal)
+            );
 
     /// <summary>
     /// Every <c>*.Application</c> assembly reachable from the API host, plus the host itself.
@@ -169,29 +171,40 @@ public sealed class AuthorizationRefusalCoverageTests
         // Both collections empty would make the difference below empty too, and the gate would
         // pass while proving nothing -- the same vacuity guard EntityExistenceRegistryCompletenessTests
         // puts on its own inputs.
-        surface.Should().NotBeEmpty(
-            "the scanner must find the in-code authority gates that are known to exist " +
-            "(CustomFields' Super Admin gates, DownloadsController's medias.view gate, " +
-            "ResourceSchedulingBooking's create gates, Identity's tenant cascade-delete gate)");
-        covered.Should().NotBeEmpty(
-            "at least the Custom Fields refusal suites should be declaring coverage via " +
-            $"[{nameof(AuthorizationRefusalAttribute)}]");
+        surface
+            .Should()
+            .NotBeEmpty(
+                "the scanner must find the in-code authority gates that are known to exist "
+                    + "(CustomFields' Super Admin gates, DownloadsController's medias.view gate, "
+                    + "ResourceSchedulingBooking's create gates, Identity's tenant cascade-delete gate)"
+            );
+        covered
+            .Should()
+            .NotBeEmpty(
+                "at least the Custom Fields refusal suites should be declaring coverage via "
+                    + $"[{nameof(AuthorizationRefusalAttribute)}]"
+            );
 
         var uncovered = surface
-            .Where(entry => !covered.Contains(entry.Type)
-                            && !KnownUncoveredRefusals.ContainsKey(entry.Type)
-                            && !RefusalCoveredInAModuleTestProject.ContainsKey(entry.Type))
+            .Where(entry =>
+                !covered.Contains(entry.Type)
+                && !KnownUncoveredRefusals.ContainsKey(entry.Type)
+                && !RefusalCoveredInAModuleTestProject.ContainsKey(entry.Type)
+            )
             .Select(entry => entry.Describe())
             .ToList();
 
-        uncovered.Should().BeEmpty(
-            "every type that refuses a request based on the caller's authority must have a test " +
-            $"proving the refusal fires, marked [{nameof(AuthorizationRefusalAttribute)}" +
-            "(typeof(TheType), \"what is refused\")]. Write one, or -- if it genuinely cannot be " +
-            $"written yet -- add the type to {nameof(KnownUncoveredRefusals)} with a reason, which " +
-            "is a visible admission of untested authorization, not a suppression. " +
-            $"Uncovered ({uncovered.Count}):{Environment.NewLine}  " +
-            string.Join(Environment.NewLine + "  ", uncovered));
+        uncovered
+            .Should()
+            .BeEmpty(
+                "every type that refuses a request based on the caller's authority must have a test "
+                    + $"proving the refusal fires, marked [{nameof(AuthorizationRefusalAttribute)}"
+                    + "(typeof(TheType), \"what is refused\")]. Write one, or -- if it genuinely cannot be "
+                    + $"written yet -- add the type to {nameof(KnownUncoveredRefusals)} with a reason, which "
+                    + "is a visible admission of untested authorization, not a suppression. "
+                    + $"Uncovered ({uncovered.Count}):{Environment.NewLine}  "
+                    + string.Join(Environment.NewLine + "  ", uncovered)
+            );
     }
 
     [Fact]
@@ -203,16 +216,19 @@ public sealed class AuthorizationRefusalCoverageTests
         // which is how an allow-list turns into the hidden suppression it was meant not to be.
         var covered = CoveredTypes();
 
-        var stale = KnownUncoveredRefusals.Keys
-            .Where(covered.Contains)
+        var stale = KnownUncoveredRefusals
+            .Keys.Where(covered.Contains)
             .Select(type => type.FullName!)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
 
-        stale.Should().BeEmpty(
-            $"these types now have refusal coverage and must be removed from " +
-            $"{nameof(KnownUncoveredRefusals)}:{Environment.NewLine}  " +
-            string.Join(Environment.NewLine + "  ", stale));
+        stale
+            .Should()
+            .BeEmpty(
+                $"these types now have refusal coverage and must be removed from "
+                    + $"{nameof(KnownUncoveredRefusals)}:{Environment.NewLine}  "
+                    + string.Join(Environment.NewLine + "  ", stale)
+            );
     }
 
     [Fact]
@@ -225,20 +241,23 @@ public sealed class AuthorizationRefusalCoverageTests
         // somewhere the scanner no longer attributes to it. Both need a human to look.
         var surface = Surface().Select(entry => entry.Type).ToHashSet();
 
-        var departed = KnownUncoveredRefusals.Keys
-            .Concat(ScopeOnlyDecisions.Keys)
+        var departed = KnownUncoveredRefusals
+            .Keys.Concat(ScopeOnlyDecisions.Keys)
             .Concat(RefusalCoveredInAModuleTestProject.Keys)
             .Where(type => !surface.Contains(type))
             .Select(type => type.FullName!)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
 
-        departed.Should().BeEmpty(
-            "these types are inventoried as consulting the caller's authority but no longer do. " +
-            "If the check was deliberately removed, that is a security change: say so and delete " +
-            "the entry. If it moved, re-inventory it. " +
-            $"Departed:{Environment.NewLine}  " +
-            string.Join(Environment.NewLine + "  ", departed));
+        departed
+            .Should()
+            .BeEmpty(
+                "these types are inventoried as consulting the caller's authority but no longer do. "
+                    + "If the check was deliberately removed, that is a security change: say so and delete "
+                    + "the entry. If it moved, re-inventory it. "
+                    + $"Departed:{Environment.NewLine}  "
+                    + string.Join(Environment.NewLine + "  ", departed)
+            );
     }
 
     [Fact]
@@ -256,14 +275,17 @@ public sealed class AuthorizationRefusalCoverageTests
             .Select(entry => entry.Describe())
             .ToList();
 
-        uninventoried.Should().BeEmpty(
-            "these types read the caller's authority but produce no refusal of their own. Confirm " +
-            "the decision only scopes data (and add it to " +
-            $"{nameof(ScopeOnlyDecisions)} with that reasoning), or -- if it does refuse, through a " +
-            $"helper the scanner cannot see -- give it a refusal test and add it to " +
-            $"{nameof(KnownUncoveredRefusals)} meanwhile. " +
-            $"Uninventoried ({uninventoried.Count}):{Environment.NewLine}  " +
-            string.Join(Environment.NewLine + "  ", uninventoried));
+        uninventoried
+            .Should()
+            .BeEmpty(
+                "these types read the caller's authority but produce no refusal of their own. Confirm "
+                    + "the decision only scopes data (and add it to "
+                    + $"{nameof(ScopeOnlyDecisions)} with that reasoning), or -- if it does refuse, through a "
+                    + $"helper the scanner cannot see -- give it a refusal test and add it to "
+                    + $"{nameof(KnownUncoveredRefusals)} meanwhile. "
+                    + $"Uninventoried ({uninventoried.Count}):{Environment.NewLine}  "
+                    + string.Join(Environment.NewLine + "  ", uninventoried)
+            );
     }
 
     [Fact]
@@ -280,10 +302,14 @@ public sealed class AuthorizationRefusalCoverageTests
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
 
-        unmatched.Should().BeEmpty(
-            $"these types are claimed as refusal-covered by an [{nameof(AuthorizationRefusalAttribute)}] " +
-            "but do not consult the caller's authority, so the claim proves nothing: " +
-            $"{Environment.NewLine}  " + string.Join(Environment.NewLine + "  ", unmatched));
+        unmatched
+            .Should()
+            .BeEmpty(
+                $"these types are claimed as refusal-covered by an [{nameof(AuthorizationRefusalAttribute)}] "
+                    + "but do not consult the caller's authority, so the claim proves nothing: "
+                    + $"{Environment.NewLine}  "
+                    + string.Join(Environment.NewLine + "  ", unmatched)
+            );
     }
 
     // ── Coverage discovery ──────────────────────────────────────────────────────
@@ -301,12 +327,21 @@ public sealed class AuthorizationRefusalCoverageTests
     /// </para>
     /// </summary>
     private static HashSet<Type> CoveredTypes() =>
-        [.. typeof(AuthorizationRefusalCoverageTests).Assembly
-            .GetTypes()
-            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic
-                | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            .SelectMany(m => m.GetCustomAttributes<AuthorizationRefusalAttribute>())
-            .Select(a => a.CoveredType)];
+        [
+            .. typeof(AuthorizationRefusalCoverageTests)
+                .Assembly.GetTypes()
+                .SelectMany(t =>
+                    t.GetMethods(
+                        BindingFlags.Public
+                            | BindingFlags.NonPublic
+                            | BindingFlags.Instance
+                            | BindingFlags.Static
+                            | BindingFlags.DeclaredOnly
+                    )
+                )
+                .SelectMany(m => m.GetCustomAttributes<AuthorizationRefusalAttribute>())
+                .Select(a => a.CoveredType),
+        ];
 
     // ── The inventories ────────────────────────────────────────────────────────
 
@@ -316,34 +351,41 @@ public sealed class AuthorizationRefusalCoverageTests
     /// </summary>
     private static readonly Dictionary<Type, string> KnownUncoveredRefusals = new()
     {
-        [typeof(Core.Application.Features.Webhooks.Commands.CreateWebhookSubscriptionCommandHandler)] =
-            "Refuses a platform caller with no tenant unless it is the system protected admin. " +
-            "Untested: no webhook suite constructs a caller at all.",
+        [
+            typeof(Core.Application.Features.Webhooks.Commands.CreateWebhookSubscriptionCommandHandler)
+        ] =
+            "Refuses a platform caller with no tenant unless it is the system protected admin. "
+            + "Untested: no webhook suite constructs a caller at all.",
 
-        [typeof(Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport.GenerateAnalyticsReportCommandHandler)] =
-            "Same two ownership refusals as ExportAnalyticsCommandHandler (cross-tenant masked as " +
-            "NotFound, platform-wide Forbidden), untested. Next in line after the export.",
+        [
+            typeof(Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport.GenerateAnalyticsReportCommandHandler)
+        ] =
+            "Same two ownership refusals as ExportAnalyticsCommandHandler (cross-tenant masked as "
+            + "NotFound, platform-wide Forbidden), untested. Next in line after the export.",
 
-        [typeof(Entitlements.Application.Queries.Analytics.GetMrrMovement.GetMrrMovementQueryHandler)] =
-            "Cross-tenant ownership gate via IPermissionChecker.CanAccessTenantAsync, untested.",
+        [
+            typeof(Entitlements.Application.Queries.Analytics.GetMrrMovement.GetMrrMovementQueryHandler)
+        ] = "Cross-tenant ownership gate via IPermissionChecker.CanAccessTenantAsync, untested.",
 
-        [typeof(Entitlements.Application.Queries.Analytics.GetRevenueAnalytics.GetRevenueAnalyticsQueryHandler)] =
-            "Cross-tenant ownership gate via IPermissionChecker.CanAccessTenantAsync, untested.",
+        [
+            typeof(Entitlements.Application.Queries.Analytics.GetRevenueAnalytics.GetRevenueAnalyticsQueryHandler)
+        ] = "Cross-tenant ownership gate via IPermissionChecker.CanAccessTenantAsync, untested.",
 
-        [typeof(Entitlements.Application.Queries.Analytics.GetRevenueForecast.GetRevenueForecastQueryHandler)] =
-            "Cross-tenant ownership gate via IPermissionChecker.CanAccessTenantAsync, untested.",
+        [
+            typeof(Entitlements.Application.Queries.Analytics.GetRevenueForecast.GetRevenueForecastQueryHandler)
+        ] = "Cross-tenant ownership gate via IPermissionChecker.CanAccessTenantAsync, untested.",
 
         [typeof(Identity.Application.Commands.Menu.ToggleWorkspacePinCommandHandler)] =
-            "Refuses a non-Super-Admin pinning a workspace outside its own set. Its suite exists " +
-            "and asserts no refusal.",
+            "Refuses a non-Super-Admin pinning a workspace outside its own set. Its suite exists "
+            + "and asserts no refusal.",
 
         [typeof(Identity.Application.Commands.Role.BulkDeleteAllRolesCommandHandler)] =
-            "System-protected-admin-only bulk role deletion. No suite at all -- and a bulk role " +
-            "delete is the single most destructive permission operation in Identity.",
+            "System-protected-admin-only bulk role deletion. No suite at all -- and a bulk role "
+            + "delete is the single most destructive permission operation in Identity.",
 
         [typeof(Identity.Application.Queries.Tenant.GetTenantHierarchyQueryHandler)] =
-            "Restricts the visible hierarchy to the caller's own subtree unless it is the system " +
-            "protected admin, and refuses otherwise. Untested.",
+            "Restricts the visible hierarchy to the caller's own subtree unless it is the system "
+            + "protected admin, and refuses otherwise. Untested.",
 
         [typeof(CatalogPricing.Application.Commands.CalculatePriceQuoteCommandHandler)] =
             "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
@@ -357,7 +399,9 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(CatalogPricing.Application.Commands.OverridePriceQuoteCommandHandler)] =
             "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
 
-        [typeof(CatalogPricing.Application.Queries.GetResourceRentalPriceConfigurationQueryHandler)] =
+        [
+            typeof(CatalogPricing.Application.Queries.GetResourceRentalPriceConfigurationQueryHandler)
+        ] =
             "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
 
         [typeof(CatalogPricing.Application.Queries.GetTaxCategoriesQueryHandler)] =
@@ -382,6 +426,18 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(CRM.Application.Commands.Opportunities.ReopenOpportunityCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
         [typeof(CRM.Application.Commands.Opportunities.UpdateOpportunityCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Commands.Leads.MoveLeadStageCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Commands.Opportunities.AddDealContactRoleCommandHandler)] =
+            "IsSystemProtectedAdmin check in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Commands.Opportunities.RemoveDealContactRoleCommandHandler)] =
+            "IsSystemProtectedAdmin check in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Commands.Settings.UpdateCrmTenantSettingsCommandHandler)] =
+            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Queries.Opportunities.GetDealContactRolesQueryHandler)] =
+            "IsSystemProtectedAdmin check in handler, awaiting dedicated refusal test.",
+        [typeof(CRM.Application.Queries.Pipelines.GetAllPipelinesQueryHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
         [typeof(Identity.Application.Commands.Role.BulkDeleteRolesCommandHandler)] =
             "HasPermissionForTenant check in handler, awaiting dedicated refusal test.",
@@ -420,7 +476,9 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CustomFields.Application.Tests/Commands/MoveDateValuesToDateOnlyCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
         [typeof(CustomFields.Application.Commands.RepairFieldDefinitionTwinsCommandHandler)] =
             "tests/CustomFields.Application.Tests/Commands/RepairFieldDefinitionTwinsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
-        [typeof(CustomFields.Application.Commands.SweepOrphanedFieldDefinitionTwinsCommandHandler)] =
+        [
+            typeof(CustomFields.Application.Commands.SweepOrphanedFieldDefinitionTwinsCommandHandler)
+        ] =
             "tests/CustomFields.Application.Tests/Commands/SweepOrphanedFieldDefinitionTwinsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
         [typeof(CustomFields.Application.Queries.ReconcileEntityFieldValuesQueryHandler)] =
             "tests/CustomFields.Application.Tests/Queries/ReconcileEntityFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
@@ -456,9 +514,13 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Media.Application.Tests/Commands/StartUploadSessionCommandOwnerPairTests.cs::WithoutUpdatePermissionOnTheOwningRecord_IsRefused",
 
         // Operational scope grant management commands.
-        [typeof(Identity.Application.Commands.IdentityContext.GrantOperationalScopeCommandHandler)] =
+        [
+            typeof(Identity.Application.Commands.IdentityContext.GrantOperationalScopeCommandHandler)
+        ] =
             "tests/Identity.Application.Tests/OperationalScopeGrantCommandHandlerTests.cs::Grant_RejectsDirectDispatchWithoutScopeManagementPermission",
-        [typeof(Identity.Application.Commands.IdentityContext.RevokeOperationalScopeCommandHandler)] =
+        [
+            typeof(Identity.Application.Commands.IdentityContext.RevokeOperationalScopeCommandHandler)
+        ] =
             "tests/Identity.Application.Tests/OperationalScopeGrantCommandHandlerTests.cs::Revoke_RejectsDirectDispatchWithoutScopeManagementPermission",
 
         // TenantsController self-tenant PBAC boundary refusal.
@@ -488,7 +550,9 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkDeleteAll_DeniesTenantlessNonProtectedCallerBeforeBroadQuery",
         [typeof(Identity.Application.Commands.UserGroup.BulkDeleteUserGroupsCommandHandler)] =
             "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkDelete_DeniesTenantlessNonProtectedCallerBeforeRepositoryWrite",
-        [typeof(Identity.Application.Commands.UserGroup.BulkUpdateAllUserGroupsStatusCommandHandler)] =
+        [
+            typeof(Identity.Application.Commands.UserGroup.BulkUpdateAllUserGroupsStatusCommandHandler)
+        ] =
             "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkUpdateAll_DeniesTenantlessNonProtectedCallerBeforeBroadQuery",
         [typeof(Identity.Application.Commands.UserGroup.BulkUpdateUserGroupsStatusCommandHandler)] =
             "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkUpdate_DeniesTenantlessNonProtectedCallerBeforeRepositoryWrite",
@@ -538,10 +602,10 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(CustomFields.Application.Queries.GetTenantEncryptionStatusQueryHandler)] =
             "IsSuperAdmin determines whether Platform Master Keyring status is returned when tenant context is null.",
         [typeof(CustomFields.Application.Commands.ImportSchemaBundleCommandHandler)] =
-            "IsSuperAdmin decides whether a Global field group, or a Global field within it, may be " +
-            "created from the imported bundle. Covered by " +
-            "tests/CustomFields.Application.Tests/Commands/ImportSchemaBundleCommandHandlerTests.cs" +
-            "::Handle_ShouldFailTheGroup_WhenItRequestsGlobal_AndTheCallerIsNotSuperAdmin.",
+            "IsSuperAdmin decides whether a Global field group, or a Global field within it, may be "
+            + "created from the imported bundle. Covered by "
+            + "tests/CustomFields.Application.Tests/Commands/ImportSchemaBundleCommandHandlerTests.cs"
+            + "::Handle_ShouldFailTheGroup_WhenItRequestsGlobal_AndTheCallerIsNotSuperAdmin.",
         [typeof(Entitlements.Application.Queries.Editions.GetEditions.GetEditionsQueryHandler)] =
             "IsSystemProtectedAdmin decides whether unpublished editions are listed.",
         [typeof(Identity.Application.Queries.Workspace.GetAllWorkspacesQueryHandler)] =
@@ -562,16 +626,20 @@ public sealed class AuthorizationRefusalCoverageTests
             "Reports the caller's own IsSuperAdmin/IsSystemProtectedAdmin back to it as context.",
 
         // ── Filtering by reachable tenant ───────────────────────────────────────
-        [typeof(Entitlements.Application.Commands.Billing.SendInvoiceEmail.SendInvoiceEmailCommandHandler)] =
-            "CanAccessTenantAsync decides whether the invoice is in scope before sending.",
-        [typeof(Entitlements.Application.Queries.Analytics.GetTenantHealthById.GetTenantHealthByIdQueryHandler)] =
-            "CanAccessTenantAsync narrows the health lookup to reachable tenants.",
-        [typeof(Entitlements.Application.Queries.Billing.GetInvoiceById.GetInvoiceByIdQueryHandler)] =
-            "CanAccessTenantAsync narrows the invoice lookup to reachable tenants.",
+        [
+            typeof(Entitlements.Application.Commands.Billing.SendInvoiceEmail.SendInvoiceEmailCommandHandler)
+        ] = "CanAccessTenantAsync decides whether the invoice is in scope before sending.",
+        [
+            typeof(Entitlements.Application.Queries.Analytics.GetTenantHealthById.GetTenantHealthByIdQueryHandler)
+        ] = "CanAccessTenantAsync narrows the health lookup to reachable tenants.",
+        [
+            typeof(Entitlements.Application.Queries.Billing.GetInvoiceById.GetInvoiceByIdQueryHandler)
+        ] = "CanAccessTenantAsync narrows the invoice lookup to reachable tenants.",
         [typeof(Entitlements.Application.Queries.Billing.GetInvoicePdf.GetInvoicePdfQueryHandler)] =
             "CanAccessTenantAsync narrows the invoice PDF lookup to reachable tenants.",
-        [typeof(Identity.Application.Queries.Tenant.GetAvailablePermissionsForTenantCreationQueryHandler)] =
-            "CanAccessTenant filters the offered permission list to reachable tenants.",
+        [
+            typeof(Identity.Application.Queries.Tenant.GetAvailablePermissionsForTenantCreationQueryHandler)
+        ] = "CanAccessTenant filters the offered permission list to reachable tenants.",
 
         // ── Role and admin movement ─────────────────────────────────────────────
         [typeof(Identity.Application.Commands.Role.CloneRoleCommandHandler)] =
@@ -579,121 +647,133 @@ public sealed class AuthorizationRefusalCoverageTests
 
         // ── Refusals the scanner cannot see: NotFound, not Forbidden ────────────
         [typeof(CustomFields.Application.Commands.UpdateFieldVisibilityRuleCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
-            "caller editing a platform-owned rule. Covered by " +
-            "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs" +
-            "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller editing a platform-owned rule. Covered by "
+            + "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs"
+            + "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.Commands.DeleteFieldVisibilityRuleCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
-            "caller deleting a platform-owned rule. Covered by " +
-            "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs" +
-            "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller deleting a platform-owned rule. Covered by "
+            + "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs"
+            + "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
 
         // ── The 2026-08-27 null-tenant ownership-guard fix, NotFound-surface handlers ────────
         [typeof(Identity.Application.Commands.Admin.RemoveRoleFromAdminCommandHandler)] =
-            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
-            "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs" +
-            "::RemoveRoleFromAdmin_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
+            + "::RemoveRoleFromAdmin_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
         [typeof(Identity.Application.Commands.Admin.TransferProtectionCommandHandler)] =
-            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
-            "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs" +
-            "::TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
+            + "::TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
         [typeof(Identity.Application.Commands.TenantDomain.GetTenantDomainsQueryHandler)] =
-            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
-            "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs" +
-            "::GetTenantDomains_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
+            + "::GetTenantDomains_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
 
         [typeof(Compliance.Application.Queries.Dsr.GetDsrByIdQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs" +
-            "::GetDsrById_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs"
+            + "::GetDsrById_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(Compliance.Application.Queries.Dsr.GetDsrExportDownloadQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs" +
-            "::GetDsrExportDownload_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
-        [typeof(Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge.RetryCommissionInvoiceChargeCommandHandler)] =
-            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context " +
-            "caller. Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs" +
-            "::RetryCommissionInvoiceCharge_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtectedAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs"
+            + "::GetDsrExportDownload_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [
+            typeof(Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge.RetryCommissionInvoiceChargeCommandHandler)
+        ] =
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller. Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs"
+            + "::RetryCommissionInvoiceCharge_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtectedAdmin.",
 
         [typeof(CustomFields.Application.Commands.DeleteFieldGroupCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::DeleteFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::DeleteFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.Commands.ReorderFieldGroupsCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::ReorderFieldGroups_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::ReorderFieldGroups_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.Commands.UpdateFieldGroupCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::UpdateFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::UpdateFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.FieldVersions.GetFieldVersionsQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::GetFieldVersions_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::GetFieldVersions_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.OptionSets.CreateOptionSetVersionCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::CreateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::CreateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.OptionSets.DeleteOptionSetCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::DeleteOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::DeleteOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.OptionSets.GetOptionSetByIdQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::GetOptionSetById_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::GetOptionSetById_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.OptionSets.GetOptionSetVersionQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::GetOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::GetOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.OptionSets.PublishOptionSetVersionCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::PublishOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::PublishOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.OptionSets.UnbindOptionSetCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::UnbindOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::UnbindOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.OptionSets.UpdateOptionSetCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::UpdateOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::UpdateOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(CustomFields.Application.OptionSets.UpdateOptionSetVersionCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs" +
-            "::UpdateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
+            + "::UpdateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
 
-        [typeof(Communication.Application.Commands.Templates.ArchiveMessageTemplateCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
-            "::ArchiveMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
-        [typeof(Communication.Application.Commands.Templates.PublishMessageTemplateCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
-            "::PublishMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [
+            typeof(Communication.Application.Commands.Templates.ArchiveMessageTemplateCommandHandler)
+        ] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs"
+            + "::ArchiveMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [
+            typeof(Communication.Application.Commands.Templates.PublishMessageTemplateCommandHandler)
+        ] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs"
+            + "::PublishMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(WorkManagement.Application.Commands.DeleteWorkItemCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
-            "::DeleteWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs"
+            + "::DeleteWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
         [typeof(WorkManagement.Application.Commands.UpdateWorkItemCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs" +
-            "::UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs"
+            + "::UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
 
-        [typeof(Core.Application.Features.MessageTemplates.Commands.UpdateMessageTemplateCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs" +
-            "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
-        [typeof(Core.Application.Features.MessageTemplates.Commands.DeleteMessageTemplateCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs" +
-            "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
-        [typeof(Core.Application.Features.MessageTemplates.Commands.ResetMessageTemplateDesignCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. " +
-            "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs" +
-            "::ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [
+            typeof(Core.Application.Features.MessageTemplates.Commands.UpdateMessageTemplateCommandHandler)
+        ] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs"
+            + "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [
+            typeof(Core.Application.Features.MessageTemplates.Commands.DeleteMessageTemplateCommandHandler)
+        ] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs"
+            + "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [
+            typeof(Core.Application.Features.MessageTemplates.Commands.ResetMessageTemplateDesignCommandHandler)
+        ] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs"
+            + "::ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
 
         [typeof(CustomFields.Application.Commands.StartTenantRewrapMigrationCommandHandler)] =
             "IsSuperAdmin decides whether cross-tenant migration is allowed without error.",
@@ -786,7 +866,10 @@ public sealed class AuthorizationRefusalCoverageTests
 
             var relativePath = claim[..separator];
             var testMethod = claim[(separator + 2)..];
-            var fullPath = Path.Combine(backendRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            var fullPath = Path.Combine(
+                backendRoot,
+                relativePath.Replace('/', Path.DirectorySeparatorChar)
+            );
 
             if (!File.Exists(fullPath))
             {
@@ -794,27 +877,38 @@ public sealed class AuthorizationRefusalCoverageTests
             }
             else if (!File.ReadAllText(fullPath).Contains(testMethod, StringComparison.Ordinal))
             {
-                broken.Add($"{type.Name}: {relativePath} no longer contains a test named {testMethod}");
+                broken.Add(
+                    $"{type.Name}: {relativePath} no longer contains a test named {testMethod}"
+                );
             }
         }
 
-        broken.Should().BeEmpty(
-            "each remotely-covered type must still name a real test. If the test moved, update the " +
-            "claim; if it was deleted, the type is uncovered and belongs in " +
-            $"{nameof(KnownUncoveredRefusals)}:{Environment.NewLine}  " +
-            string.Join(Environment.NewLine + "  ", broken));
+        broken
+            .Should()
+            .BeEmpty(
+                "each remotely-covered type must still name a real test. If the test moved, update the "
+                    + "claim; if it was deleted, the type is uncovered and belongs in "
+                    + $"{nameof(KnownUncoveredRefusals)}:{Environment.NewLine}  "
+                    + string.Join(Environment.NewLine + "  ", broken)
+            );
     }
 
     /// <summary>Walks up from the test binaries to the directory holding the solution file.</summary>
     private static string FindBackendRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx")) && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx")))
+        while (
+            directory is not null
+            && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx"))
+            && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx"))
+        )
         {
             directory = directory.Parent;
         }
 
-        directory.Should().NotBeNull("the test binaries must sit under the backend solution directory");
+        directory
+            .Should()
+            .NotBeNull("the test binaries must sit under the backend solution directory");
         return directory!.FullName;
     }
 }

@@ -1,4 +1,3 @@
-
 using AstraFlow.Mapper;
 using AwesomeAssertions;
 
@@ -121,14 +120,14 @@ public sealed class AstraFlowObjectMapperTests
     [Fact]
     public void Validate_WithDuplicateDeclaredPair_FailsClearly()
     {
-        var validator = new AstraFlowObjectMappingValidator(
-            [new SampleMappingRule(), new DuplicateSampleMappingRule()]);
+        var validator = new AstraFlowObjectMappingValidator([
+            new SampleMappingRule(),
+            new DuplicateSampleMappingRule(),
+        ]);
 
         var act = () => validator.Validate(new MappingOptions());
 
-        act.Should()
-            .Throw<InvalidOperationException>()
-            .WithMessage("*declared by multiple rules*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*declared by multiple rules*");
     }
 
     [Fact]
@@ -157,9 +156,7 @@ public sealed class AstraFlowObjectMapperTests
     private class SampleMappingRule : IDeclaredObjectMappingRule
     {
         public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings { get; } =
-        [
-            ObjectMappingPair.Create<SampleEntity, SampleResponse>()
-        ];
+        [ObjectMappingPair.Create<SampleEntity, SampleResponse>()];
 
         public bool CanMap(Type sourceType, Type destinationType)
         {
@@ -173,9 +170,7 @@ public sealed class AstraFlowObjectMapperTests
         }
     }
 
-    private sealed class DuplicateSampleMappingRule : SampleMappingRule
-    {
-    }
+    private sealed class DuplicateSampleMappingRule : SampleMappingRule { }
 
     private sealed class UndeclaredSampleMappingRule : IObjectMappingRule
     {

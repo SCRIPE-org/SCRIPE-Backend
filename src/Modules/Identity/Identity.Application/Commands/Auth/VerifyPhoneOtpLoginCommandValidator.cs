@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for VerifyPhoneOtpLoginCommand.
 /// </summary>
-public sealed class VerifyPhoneOtpLoginCommandValidator : AbstractValidator<VerifyPhoneOtpLoginCommand>
+public sealed class VerifyPhoneOtpLoginCommandValidator
+    : AbstractValidator<VerifyPhoneOtpLoginCommand>
 {
     public VerifyPhoneOtpLoginCommandValidator()
     {

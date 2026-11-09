@@ -13,7 +13,8 @@ public sealed record VenueAttentionSignalResponse(
     string? BlockId,
     DateTime? StartUtc,
     DateTime? EndUtc,
-    DateTime OccurredAtUtc);
+    DateTime OccurredAtUtc
+);
 
 /// <summary>
 /// Represents the VenueAttentionPageResponse type.
@@ -23,4 +24,5 @@ public sealed record VenueAttentionPageResponse(
     int TotalCount,
     int Page,
     int PageSize,
-    DateTime AsOfUtc);
+    DateTime AsOfUtc
+);

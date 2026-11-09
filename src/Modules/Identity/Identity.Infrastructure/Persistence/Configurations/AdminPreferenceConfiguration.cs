@@ -23,6 +23,7 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPrefer
         builder.Property(x => x.NumeralSystem).HasMaxLength(32);
         builder.Property(x => x.CalendarSystem).HasMaxLength(32);
         builder.Property(x => x.FirstDayOfWeek).HasMaxLength(16);
+        builder.Property(x => x.ToastPosition).HasMaxLength(32).HasDefaultValue("top-right");
         builder.Property(x => x.NotificationMatrixJson).HasMaxLength(4000);
         builder.Property(x => x.LaunchpadHotkeysJson).HasMaxLength(4000);
         builder.Property(x => x.SavedPresetsJson).HasMaxLength(4000);

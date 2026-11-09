@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Menu;
 using Core.Application.Common;
+using Identity.Application.DTOs.Menu;
 
 namespace Identity.Application.Queries.Menu;
 

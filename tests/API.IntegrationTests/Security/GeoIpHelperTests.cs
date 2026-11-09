@@ -1,7 +1,7 @@
 using System.Net;
 using API.Helpers;
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
 
@@ -25,16 +25,20 @@ public class GeoIpHelperTests
     public void CfHeader_TrustedWhenOriginVerified()
     {
         var req = BuildRequest(c => c.Request.Headers["CF-IPCountry"] = "EG");
-        GeoIpHelper.DetectCountryFromHeaders(req, new GeoIpOptions(), originVerified: true)
-            .Should().Be("EG");
+        GeoIpHelper
+            .DetectCountryFromHeaders(req, new GeoIpOptions(), originVerified: true)
+            .Should()
+            .Be("EG");
     }
 
     [Fact]
     public void CfHeader_IgnoredWhenNotVerified_SpoofProtection()
     {
         var req = BuildRequest(c => c.Request.Headers["CF-IPCountry"] = "EG");
-        GeoIpHelper.DetectCountryFromHeaders(req, new GeoIpOptions(), originVerified: false)
-            .Should().BeNull();
+        GeoIpHelper
+            .DetectCountryFromHeaders(req, new GeoIpOptions(), originVerified: false)
+            .Should()
+            .BeNull();
     }
 
     [Fact]
@@ -42,35 +46,58 @@ public class GeoIpHelperTests
     {
         var req = BuildRequest(c => c.Request.Headers["X-Country-Code"] = "SA");
 
-        GeoIpHelper.DetectCountryFromHeaders(req, new GeoIpOptions { TrustProxyHeaders = false }, true)
-            .Should().BeNull();
-        GeoIpHelper.DetectCountryFromHeaders(req, new GeoIpOptions { TrustProxyHeaders = true }, true)
-            .Should().Be("SA");
-        GeoIpHelper.DetectCountryFromHeaders(req, new GeoIpOptions { TrustProxyHeaders = true }, false)
-            .Should().BeNull();
+        GeoIpHelper
+            .DetectCountryFromHeaders(req, new GeoIpOptions { TrustProxyHeaders = false }, true)
+            .Should()
+            .BeNull();
+        GeoIpHelper
+            .DetectCountryFromHeaders(req, new GeoIpOptions { TrustProxyHeaders = true }, true)
+            .Should()
+            .Be("SA");
+        GeoIpHelper
+            .DetectCountryFromHeaders(req, new GeoIpOptions { TrustProxyHeaders = true }, false)
+            .Should()
+            .BeNull();
     }
 
     [Fact]
     public void DebugOverride_HonoredOnlyWhenAllowed()
     {
-        var req = BuildRequest(c => c.Request.Query =
-            new QueryCollection(new Dictionary<string, StringValues> { ["debugCountry"] = "eg" }));
+        var req = BuildRequest(c =>
+            c.Request.Query = new QueryCollection(
+                new Dictionary<string, StringValues> { ["debugCountry"] = "eg" }
+            )
+        );
 
         // Dev/QA: enabled ⇒ used (even without origin verification).
-        GeoIpHelper.DetectCountryFromHeaders(req, new GeoIpOptions { AllowDebugCountryOverride = true }, false)
-            .Should().Be("EG");
+        GeoIpHelper
+            .DetectCountryFromHeaders(
+                req,
+                new GeoIpOptions { AllowDebugCountryOverride = true },
+                false
+            )
+            .Should()
+            .Be("EG");
 
         // Production: disabled ⇒ ignored entirely.
-        GeoIpHelper.DetectCountryFromHeaders(req, new GeoIpOptions { AllowDebugCountryOverride = false }, false)
-            .Should().BeNull();
+        GeoIpHelper
+            .DetectCountryFromHeaders(
+                req,
+                new GeoIpOptions { AllowDebugCountryOverride = false },
+                false
+            )
+            .Should()
+            .BeNull();
     }
 
     [Fact]
     public void InvalidCountryCodes_Rejected()
     {
         var req = BuildRequest(c => c.Request.Headers["CF-IPCountry"] = "XX"); // CF "unknown"
-        GeoIpHelper.DetectCountryFromHeaders(req, new GeoIpOptions(), originVerified: true)
-            .Should().BeNull();
+        GeoIpHelper
+            .DetectCountryFromHeaders(req, new GeoIpOptions(), originVerified: true)
+            .Should()
+            .BeNull();
     }
 
     [Fact]

@@ -19,7 +19,7 @@ public static class IdempotencyFingerprint
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-        WriteIndented = false
+        WriteIndented = false,
     };
 
     private static readonly string[] ExcludedMetadataProperties =
@@ -39,7 +39,7 @@ public static class IdempotencyFingerprint
         "allowNonceFallback",
         "AllowNonceFallback",
         "allowRequestNonceFallback",
-        "AllowRequestNonceFallback"
+        "AllowRequestNonceFallback",
     ];
 
     /// <summary>
@@ -112,17 +112,18 @@ public static class IdempotencyFingerprint
         return left.Length == right.Length && CryptographicOperations.FixedTimeEquals(left, right);
     }
 
-    private static string FormatField(object? value) => value switch
-    {
-        null => string.Empty,
-        string s => s.Trim(),
-        DateTime dt => dt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-        DateTimeOffset dto => dto.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
-        decimal dec => dec.ToString("0.0000", CultureInfo.InvariantCulture),
-        double dbl => dbl.ToString("R", CultureInfo.InvariantCulture),
-        float flt => flt.ToString("R", CultureInfo.InvariantCulture),
-        bool b => b ? "true" : "false",
-        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-        _ => value.ToString() ?? string.Empty
-    };
+    private static string FormatField(object? value) =>
+        value switch
+        {
+            null => string.Empty,
+            string s => s.Trim(),
+            DateTime dt => dt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+            DateTimeOffset dto => dto.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+            decimal dec => dec.ToString("0.0000", CultureInfo.InvariantCulture),
+            double dbl => dbl.ToString("R", CultureInfo.InvariantCulture),
+            float flt => flt.ToString("R", CultureInfo.InvariantCulture),
+            bool b => b ? "true" : "false",
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            _ => value.ToString() ?? string.Empty,
+        };
 }

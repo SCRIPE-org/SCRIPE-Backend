@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.Audit;
 
@@ -53,7 +53,10 @@ public sealed class GetHubActivitySummaryQueryHandler
 
         // Get distinct module count via analytics summary
         var todaySummary = await _auditLogRepository.GetAnalyticsSummaryAsync(
-            tenantIds, todayUtc, todayUtc.AddDays(1), ct
+            tenantIds,
+            todayUtc,
+            todayUtc.AddDays(1),
+            ct
         );
         var todayModuleCount = todaySummary.ModuleBreakdown.Count;
 

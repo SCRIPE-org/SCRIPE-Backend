@@ -1,10 +1,9 @@
-
+using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
-using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
-using AstraFlow.Mediator;
 using NSubstitute;
 using TestCommon.Helpers;
 

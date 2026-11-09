@@ -16,7 +16,8 @@ public sealed record IssueCustomerInvoiceRequest(
     DateTime? DueAtUtc,
     string? Source,
     string? SourceReference,
-    IReadOnlyList<FinanceInvoiceLineInput> Lines);
+    IReadOnlyList<FinanceInvoiceLineInput> Lines
+);
 
 /// <summary>
 /// Represents the RecordExternalPaymentRequest type.
@@ -30,14 +31,13 @@ public sealed record RecordExternalPaymentRequest(
     string CurrencyCode,
     decimal Amount,
     string? ExternalReference,
-    string? Reason);
+    string? Reason
+);
 
 /// <summary>
 /// Represents the AllocatePaymentRequest type.
 /// </summary>
-public sealed record AllocatePaymentRequest(
-    string InvoiceId,
-    decimal Amount);
+public sealed record AllocatePaymentRequest(string InvoiceId, decimal Amount);
 
 /// <summary>
 /// Represents the IssuePaymentReceiptRequest type.
@@ -51,7 +51,8 @@ public sealed record RefundPaymentRequest(
     string InvoiceId,
     decimal Amount,
     string Reason,
-    string? ExternalReference);
+    string? ExternalReference
+);
 
 /// <summary>
 /// Represents the FinanceInvoiceLineInput type.
@@ -63,7 +64,8 @@ public sealed record FinanceInvoiceLineInput(
     decimal UnitAmount,
     decimal DiscountAmount,
     decimal TaxAmount,
-    string? PriceSnapshotLineId = null);
+    string? PriceSnapshotLineId = null
+);
 
 /// <summary>
 /// Represents the CustomerInvoiceResponse type.
@@ -92,7 +94,8 @@ public sealed record CustomerInvoiceResponse(
     DateTime? DueAtUtc,
     string? Source,
     string? SourceReference,
-    IReadOnlyList<CustomerInvoiceLineResponse> Lines);
+    IReadOnlyList<CustomerInvoiceLineResponse> Lines
+);
 
 /// <summary>
 /// Represents the CustomerInvoiceLineResponse type.
@@ -108,7 +111,8 @@ public sealed record CustomerInvoiceLineResponse(
     decimal TaxAmount,
     decimal TotalAmount,
     int SortOrder,
-    string? PriceSnapshotLineId);
+    string? PriceSnapshotLineId
+);
 
 /// <summary>
 /// Represents the CustomerInvoiceListResponse type.
@@ -128,7 +132,8 @@ public sealed record CustomerInvoiceListResponse(
     decimal OutstandingAmount,
     decimal CreditAmount,
     DateTime IssuedAtUtc,
-    DateTime? DueAtUtc);
+    DateTime? DueAtUtc
+);
 
 /// <summary>
 /// Represents the RecordedPaymentResponse type.
@@ -149,7 +154,8 @@ public sealed record RecordedPaymentResponse(
     DateTime RecordedAtUtc,
     string? ExternalReference,
     string? Reason,
-    bool WasIdempotentReplay = false);
+    bool WasIdempotentReplay = false
+);
 
 /// <summary>
 /// Represents the PaymentAllocationResponse type.
@@ -160,7 +166,8 @@ public sealed record PaymentAllocationResponse(
     string InvoiceId,
     decimal Amount,
     DateTime AllocatedAtUtc,
-    bool WasIdempotentReplay = false);
+    bool WasIdempotentReplay = false
+);
 
 /// <summary>
 /// Represents the PaymentReceiptResponse type.
@@ -170,7 +177,8 @@ public sealed record PaymentReceiptResponse(
     string PaymentId,
     string ReceiptNumber,
     DateTime IssuedAtUtc,
-    bool WasIdempotentReplay = false);
+    bool WasIdempotentReplay = false
+);
 
 /// <summary>
 /// Represents the PaymentRefundResponse type.
@@ -183,7 +191,8 @@ public sealed record PaymentRefundResponse(
     decimal Amount,
     string Reason,
     DateTime RefundedAtUtc,
-    bool WasIdempotentReplay = false);
+    bool WasIdempotentReplay = false
+);
 
 /// <summary>
 /// Represents the RecordedPaymentTimelineResponse type.
@@ -192,4 +201,5 @@ public sealed record RecordedPaymentTimelineResponse(
     RecordedPaymentResponse Payment,
     IReadOnlyList<PaymentAllocationResponse> Allocations,
     IReadOnlyList<PaymentReceiptResponse> Receipts,
-    IReadOnlyList<PaymentRefundResponse> Refunds);
+    IReadOnlyList<PaymentRefundResponse> Refunds
+);

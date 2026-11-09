@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,10 +37,11 @@ public class SitesController : ControllerBase
     [HttpGet]
     [PermissionRequired("sites.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -70,14 +71,15 @@ public class SitesController : ControllerBase
     [HttpPost]
     [PermissionRequired("sites.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateSiteRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateSiteRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateSiteCommand(
-        request.Name,
-        request.BranchId,
-        request.Address,
-        request.TimeZone
+            request.Name,
+            request.BranchId,
+            request.Address,
+            request.TimeZone
         );
         var result = await _mediator.Send(command, ct);
 
@@ -86,7 +88,11 @@ public class SitesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -95,16 +101,17 @@ public class SitesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("sites.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateSiteRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateSiteRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateSiteCommand(
-        id,
-        request.Name,
-        request.BranchId,
-        request.Address,
-        request.TimeZone
+            id,
+            request.Name,
+            request.BranchId,
+            request.Address,
+            request.TimeZone
         );
         var result = await _mediator.Send(command, ct);
 

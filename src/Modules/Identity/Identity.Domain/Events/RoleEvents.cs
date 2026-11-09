@@ -4,7 +4,6 @@ namespace Identity.Domain.Events;
 /// Audit events for role assignment changes - used for compliance logging.
 /// These are separate from the domain events used for event sourcing.
 /// </summary>
-
 /// <summary>
 /// Audit event raised when a role is assigned to an admin
 /// </summary>
@@ -66,4 +65,3 @@ public sealed record AdminRolesSyncAuditEvent(
     Guid? PerformedBy,
     DateTime OccurredAt
 );
-

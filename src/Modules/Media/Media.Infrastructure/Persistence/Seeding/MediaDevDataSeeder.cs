@@ -17,7 +17,9 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("MediaDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("MediaDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<MediaDbContext>();
 
@@ -28,25 +30,27 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
             {
                 Id = DevSeedConstants.AhlyDocsFolderId,
                 TenantId = DevSeedConstants.AhlyTenantId,
-                Name = "Ahly Club Documents & Assets"
+                Name = "Ahly Club Documents & Assets",
             },
             new
             {
                 Id = DevSeedConstants.FalconDocsFolderId,
                 TenantId = DevSeedConstants.FalconTenantId,
-                Name = "Falcon Padel & Tennis Media"
+                Name = "Falcon Padel & Tennis Media",
             },
             new
             {
                 Id = Guid.NewGuid(),
                 TenantId = DevSeedConstants.CityTenantId,
-                Name = "City FC Match Analysis & Media"
-            }
+                Name = "City FC Match Analysis & Media",
+            },
         };
 
         foreach (var f in rootFolders)
         {
-            var existing = await context.MediaFolders.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == f.TenantId && x.Name == f.Name, ct);
+            var existing = await context
+                .MediaFolders.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.TenantId == f.TenantId && x.Name == f.Name, ct);
             if (existing == null)
             {
                 var folder = new MediaFolder
@@ -55,17 +59,31 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                     TenantId = f.TenantId,
                     Name = f.Name,
                     ParentFolderId = null,
-                    CreatedAt = DateTime.UtcNow.AddDays(-10)
+                    CreatedAt = DateTime.UtcNow.AddDays(-10),
                 };
                 await context.MediaFolders.AddAsync(folder, ct);
                 await context.SaveChangesAsync(ct);
             }
         }
 
-        var ahlyDocsFolder = await context.MediaFolders.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == DevSeedConstants.AhlyTenantId && x.Name == "Ahly Club Documents & Assets", ct);
+        var ahlyDocsFolder = await context
+            .MediaFolders.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                x =>
+                    x.TenantId == DevSeedConstants.AhlyTenantId
+                    && x.Name == "Ahly Club Documents & Assets",
+                ct
+            );
         if (ahlyDocsFolder != null)
         {
-            var existingSub = await context.MediaFolders.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == DevSeedConstants.AhlyTenantId && x.Name == "Contracts & Player Profiles", ct);
+            var existingSub = await context
+                .MediaFolders.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    x =>
+                        x.TenantId == DevSeedConstants.AhlyTenantId
+                        && x.Name == "Contracts & Player Profiles",
+                    ct
+                );
             if (existingSub == null)
             {
                 var subFolder = new MediaFolder
@@ -74,14 +92,21 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                     TenantId = DevSeedConstants.AhlyTenantId,
                     Name = "Contracts & Player Profiles",
                     ParentFolderId = ahlyDocsFolder.Id,
-                    CreatedAt = DateTime.UtcNow.AddDays(-10)
+                    CreatedAt = DateTime.UtcNow.AddDays(-10),
                 };
                 await context.MediaFolders.AddAsync(subFolder, ct);
                 await context.SaveChangesAsync(ct);
             }
         }
 
-        var contractsSubFolder = await context.MediaFolders.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == DevSeedConstants.AhlyTenantId && x.Name == "Contracts & Player Profiles", ct);
+        var contractsSubFolder = await context
+            .MediaFolders.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                x =>
+                    x.TenantId == DevSeedConstants.AhlyTenantId
+                    && x.Name == "Contracts & Player Profiles",
+                ct
+            );
 
         // ── 2. Media Files ──
         var files = new[]
@@ -97,7 +122,7 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 StoragePath = "tenants/ahly/branding/crest.png",
                 PublicUrl = "https://cdn.scripe.io/tenants/ahly/branding/crest.png",
                 OwnerEntityTypeKey = (string?)null,
-                OwnerEntityId = (Guid?)null
+                OwnerEntityId = (Guid?)null,
             },
             new
             {
@@ -110,7 +135,7 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 StoragePath = "tenants/ahly/staff/tarek_contract.pdf",
                 PublicUrl = "https://cdn.scripe.io/tenants/ahly/staff/tarek_contract.pdf",
                 OwnerEntityTypeKey = (string?)"hrms.staff-member",
-                OwnerEntityId = (Guid?)DevSeedConstants.CoachTarekStaffId
+                OwnerEntityId = (Guid?)DevSeedConstants.CoachTarekStaffId,
             },
             new
             {
@@ -123,7 +148,7 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 StoragePath = "tenants/ahly/athletes/omar_medical.pdf",
                 PublicUrl = "https://cdn.scripe.io/tenants/ahly/athletes/omar_medical.pdf",
                 OwnerEntityTypeKey = (string?)"compliance.consent",
-                OwnerEntityId = (Guid?)DevSeedConstants.AthleteOmarPartyId
+                OwnerEntityId = (Guid?)DevSeedConstants.AthleteOmarPartyId,
             },
             new
             {
@@ -136,13 +161,15 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 StoragePath = "tenants/falcon/facilities/padel_schematic.dwg",
                 PublicUrl = "https://cdn.scripe.io/tenants/falcon/facilities/padel_schematic.dwg",
                 OwnerEntityTypeKey = (string?)"venue.facility",
-                OwnerEntityId = (Guid?)DevSeedConstants.FalconRacquetFacilityId
-            }
+                OwnerEntityId = (Guid?)DevSeedConstants.FalconRacquetFacilityId,
+            },
         };
 
         foreach (var mf in files)
         {
-            var existing = await context.MediaFiles.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.StoragePath == mf.StoragePath, ct);
+            var existing = await context
+                .MediaFiles.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.StoragePath == mf.StoragePath, ct);
             if (existing == null)
             {
                 var file = new MediaFile
@@ -158,7 +185,7 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                     PublicUrl = mf.PublicUrl,
                     OwnerEntityTypeKey = mf.OwnerEntityTypeKey,
                     OwnerEntityId = mf.OwnerEntityId,
-                    CreatedAt = DateTime.UtcNow.AddDays(-8)
+                    CreatedAt = DateTime.UtcNow.AddDays(-8),
                 };
                 await context.MediaFiles.AddAsync(file, ct);
                 await context.SaveChangesAsync(ct);
@@ -172,19 +199,21 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = (Guid?)DevSeedConstants.AhlyTenantId,
                 Name = "Ahly 2026 Season Launch Assets",
-                Description = "Brand guidelines, logos, vector crests and kickoff presentation kits"
+                Description = "Brand guidelines, logos, vector crests and kickoff presentation kits",
             },
             new
             {
                 TenantId = (Guid?)DevSeedConstants.FalconTenantId,
                 Name = "Falcon Racquet Club Padel Open Media Kit",
-                Description = "Promotional graphics, court schedules, and sponsor asset packs"
-            }
+                Description = "Promotional graphics, court schedules, and sponsor asset packs",
+            },
         };
 
         foreach (var mc in mediasConfigs)
         {
-            var existing = await context.Medias.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == mc.TenantId && x.Name == mc.Name, ct);
+            var existing = await context
+                .Medias.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.TenantId == mc.TenantId && x.Name == mc.Name, ct);
             if (existing == null)
             {
                 var medias = new Medias
@@ -193,7 +222,7 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                     TenantId = mc.TenantId,
                     Name = mc.Name,
                     Description = mc.Description,
-                    CreatedAt = DateTime.UtcNow.AddDays(-7)
+                    CreatedAt = DateTime.UtcNow.AddDays(-7),
                 };
                 await context.Medias.AddAsync(medias, ct);
                 await context.SaveChangesAsync(ct);
@@ -201,8 +230,15 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
         }
 
         // ── 4. Media Access Grants ──
-        var omarMedicalFile = await context.MediaFiles.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.StoragePath == "tenants/ahly/athletes/omar_medical.pdf", ct);
-        var tarekContractFile = await context.MediaFiles.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.StoragePath == "tenants/ahly/staff/tarek_contract.pdf", ct);
+        var omarMedicalFile = await context
+            .MediaFiles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                x => x.StoragePath == "tenants/ahly/athletes/omar_medical.pdf",
+                ct
+            );
+        var tarekContractFile = await context
+            .MediaFiles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.StoragePath == "tenants/ahly/staff/tarek_contract.pdf", ct);
 
         if (omarMedicalFile != null && tarekContractFile != null)
         {
@@ -213,20 +249,27 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                     MediaFileId = omarMedicalFile.Id,
                     TenantId = DevSeedConstants.AhlyTenantId,
                     GrantedToUserId = DevSeedConstants.CoachTarekStaffId,
-                    ExpiresAt = (DateTime?)DateTime.UtcNow.AddMonths(6)
+                    ExpiresAt = (DateTime?)DateTime.UtcNow.AddMonths(6),
                 },
                 new
                 {
                     MediaFileId = tarekContractFile.Id,
                     TenantId = DevSeedConstants.AhlyTenantId,
                     GrantedToUserId = DevSeedConstants.AhlySuperAdminId,
-                    ExpiresAt = (DateTime?)DateTime.UtcNow.AddYears(1)
-                }
+                    ExpiresAt = (DateTime?)DateTime.UtcNow.AddYears(1),
+                },
             };
 
             foreach (var g in grants)
             {
-                var existing = await context.MediaAccessGrants.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.MediaFileId == g.MediaFileId && x.GrantedToUserId == g.GrantedToUserId, ct);
+                var existing = await context
+                    .MediaAccessGrants.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        x =>
+                            x.MediaFileId == g.MediaFileId
+                            && x.GrantedToUserId == g.GrantedToUserId,
+                        ct
+                    );
                 if (existing == null)
                 {
                     var grant = new MediaAccessGrant
@@ -236,7 +279,7 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                         TenantId = g.TenantId,
                         GrantedToUserId = g.GrantedToUserId,
                         ExpiresAt = g.ExpiresAt,
-                        CreatedAt = DateTime.UtcNow.AddDays(-7)
+                        CreatedAt = DateTime.UtcNow.AddDays(-7),
                     };
                     await context.MediaAccessGrants.AddAsync(grant, ct);
                     await context.SaveChangesAsync(ct);

@@ -16,7 +16,13 @@ public sealed class EntitlementsEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("entitlements.tenant-plan", "Entitlements", "Tenant Plan", "خطة المستأجر", "tenant_plans");
+        registry.Register(
+            "entitlements.tenant-plan",
+            "Entitlements",
+            "Tenant Plan",
+            "خطة المستأجر",
+            "tenant_plans"
+        );
         // hasFrontendScreen: false — registered since Phase 5, but no screen sets
         // entityTypeKey: "entitlements.tenant-plan-promotion" for custom fields
         // (verified 2026-08-15: only TenantPlanPromotionsController's own REST
@@ -24,13 +30,51 @@ public sealed class EntitlementsEntityTypeCatalog : IEntityTypeCatalog
         // tenant-plan-promotions; neither wires the customFields entityTypeKey).
         // Works over the values API today. Same pattern as tenant-payment-gateway
         // above.
-        registry.Register("entitlements.tenant-plan-promotion", "Entitlements", "Tenant Plan Promotion", "عرض ترويجي لخطة المستأجر", "tenant_plan_promotions", hasFrontendScreen: false);
-        registry.Register("entitlements.tenant-feature-definition", "Entitlements", "Tenant Feature Definition", "تعريف ميزة المستأجر", "tenant_feature_definitions");
-        registry.Register("entitlements.user-subscription", "Entitlements", "User Subscription", "اشتراك المستخدم", "user_subscriptions");
+        registry.Register(
+            "entitlements.tenant-plan-promotion",
+            "Entitlements",
+            "Tenant Plan Promotion",
+            "عرض ترويجي لخطة المستأجر",
+            "tenant_plan_promotions",
+            hasFrontendScreen: false
+        );
+        registry.Register(
+            "entitlements.tenant-feature-definition",
+            "Entitlements",
+            "Tenant Feature Definition",
+            "تعريف ميزة المستأجر",
+            "tenant_feature_definitions"
+        );
+        registry.Register(
+            "entitlements.user-subscription",
+            "Entitlements",
+            "User Subscription",
+            "اشتراك المستخدم",
+            "user_subscriptions"
+        );
         // hasFrontendScreen: false — registered since Phase 5, but no screen was
         // ever found for it in the frontend sweep. Works over the values API today.
-        registry.Register("entitlements.tenant-payment-gateway", "Entitlements", "Tenant Payment Gateway", "بوابة دفع المستأجر", "tenant_payment_gateways", hasFrontendScreen: false);
-        registry.Register("entitlements.onboarding-question", "Entitlements", "Onboarding Question", "سؤال الإعداد", "onboarding_questions");
-        registry.Register("entitlements.onboarding-rule", "Entitlements", "Onboarding Recommendation Rule", "قاعدة توصية الإعداد", "onboarding_rules");
+        registry.Register(
+            "entitlements.tenant-payment-gateway",
+            "Entitlements",
+            "Tenant Payment Gateway",
+            "بوابة دفع المستأجر",
+            "tenant_payment_gateways",
+            hasFrontendScreen: false
+        );
+        registry.Register(
+            "entitlements.onboarding-question",
+            "Entitlements",
+            "Onboarding Question",
+            "سؤال الإعداد",
+            "onboarding_questions"
+        );
+        registry.Register(
+            "entitlements.onboarding-rule",
+            "Entitlements",
+            "Onboarding Recommendation Rule",
+            "قاعدة توصية الإعداد",
+            "onboarding_rules"
+        );
     }
 }

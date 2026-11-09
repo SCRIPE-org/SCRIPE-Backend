@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
-using AwesomeAssertions;
 using Media.Application.Queries;
 using Media.Domain.Entities;
 using NSubstitute;
@@ -26,14 +26,17 @@ public class CanAccessFileOwnerAuthorizationTests
     private const string OwnerType = "hrms.staff-member";
     private static readonly Guid OwnerId = Guid.NewGuid();
 
-    private readonly IRepository<MediaFile, Guid> _files = Substitute.For<IRepository<MediaFile, Guid>>();
+    private readonly IRepository<MediaFile, Guid> _files = Substitute.For<
+        IRepository<MediaFile, Guid>
+    >();
     private readonly IEntityReadAuthorizer _authorizer = Substitute.For<IEntityReadAuthorizer>();
     private readonly IDownloadService _downloads = Substitute.For<IDownloadService>();
 
     private DownloadQueryHandler Handler() => new(_downloads, _files, _authorizer);
 
     private void Rows(params MediaFile[] rows) =>
-        _files.FindAsync(Arg.Any<Expression<Func<MediaFile, bool>>>(), Arg.Any<CancellationToken>())
+        _files
+            .FindAsync(Arg.Any<Expression<Func<MediaFile, bool>>>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<MediaFile>)rows);
 
     private static MediaFile File(string? ownerType = null, Guid? ownerId = null) =>
@@ -57,8 +60,9 @@ public class CanAccessFileOwnerAuthorizationTests
         Rows(File());
 
         (await Ask()).Should().BeTrue();
-        await _authorizer.DidNotReceive().CanReadAsync(
-            Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _authorizer
+            .DidNotReceive()
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -97,12 +101,15 @@ public class CanAccessFileOwnerAuthorizationTests
         // Not by the file's id, and not by a hardcoded type. Passing the wrong identifiers would make
         // every check answer about the wrong record.
         Rows(File(OwnerType, OwnerId));
-        _authorizer.CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _authorizer
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         await Ask();
 
-        await _authorizer.Received(1).CanReadAsync(OwnerType, OwnerId, Arg.Any<CancellationToken>());
+        await _authorizer
+            .Received(1)
+            .CanReadAsync(OwnerType, OwnerId, Arg.Any<CancellationToken>());
     }
 
     // ── Deny by default ──────────────────────────────────────────────────────────────────────
@@ -113,7 +120,9 @@ public class CanAccessFileOwnerAuthorizationTests
     [InlineData("", true)]
     [InlineData("   ", true)]
     public async Task A_half_recorded_owner_is_refused_rather_than_treated_as_ownerless(
-        string? ownerType, bool? hasId)
+        string? ownerType,
+        bool? hasId
+    )
     {
         // The opposite of the obvious reading, and deliberately so. A row with one half of an owner
         // plainly INTENDS to be owned, so falling back to "no owner, allow" would let a half-written
@@ -123,7 +132,8 @@ public class CanAccessFileOwnerAuthorizationTests
         // MediaFileOwner makes this unreachable through the registration API; this covers a direct
         // database write or a future bug on some other path.
         Rows(File(ownerType, hasId == true ? OwnerId : null));
-        _authorizer.CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _authorizer
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         (await Ask()).Should().BeFalse();
@@ -133,7 +143,8 @@ public class CanAccessFileOwnerAuthorizationTests
     public async Task An_owner_id_of_all_zeroes_is_refused()
     {
         Rows(File(OwnerType, Guid.Empty));
-        _authorizer.CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _authorizer
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         (await Ask()).Should().BeFalse();
@@ -144,8 +155,9 @@ public class CanAccessFileOwnerAuthorizationTests
     {
         (await Handler().Handle(new CanAccessFileQuery("  "), default)).Should().BeFalse();
 
-        await _files.DidNotReceive().FindAsync(
-            Arg.Any<Expression<Func<MediaFile, bool>>>(), Arg.Any<CancellationToken>());
+        await _files
+            .DidNotReceive()
+            .FindAsync(Arg.Any<Expression<Func<MediaFile, bool>>>(), Arg.Any<CancellationToken>());
     }
 
     // ── More than one row can match one path ─────────────────────────────────────────────────
@@ -156,7 +168,8 @@ public class CanAccessFileOwnerAuthorizationTests
         // StoragePath can match one row while PublicUrl matches another. Considering only the first
         // candidate would deny a caller who is entitled through the second.
         Rows(File(OwnerType, OwnerId), File());
-        _authorizer.CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _authorizer
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
         (await Ask()).Should().BeTrue();
@@ -177,7 +190,8 @@ public class CanAccessFileOwnerAuthorizationTests
     public async Task Several_unreachable_owners_are_all_refused()
     {
         Rows(File(OwnerType, OwnerId), File(OwnerType, Guid.NewGuid()));
-        _authorizer.CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _authorizer
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
         (await Ask()).Should().BeFalse();

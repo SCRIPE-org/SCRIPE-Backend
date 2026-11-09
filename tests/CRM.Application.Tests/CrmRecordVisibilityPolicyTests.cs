@@ -5,8 +5,8 @@ using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Services;
-using FluentAssertions = AwesomeAssertions;
 using Xunit;
+using FluentAssertions = AwesomeAssertions;
 
 namespace CRM.Application.Tests;
 
@@ -31,7 +31,7 @@ public class CrmRecordVisibilityPolicyTests
         {
             TenantId = _tenantId,
             IsDeleted = false,
-            OwnerUserId = _callerUserId
+            OwnerUserId = _callerUserId,
         };
 
         // Act
@@ -50,11 +50,17 @@ public class CrmRecordVisibilityPolicyTests
             TenantId = _tenantId,
             IsDeleted = false,
             OwnerUserId = Guid.NewGuid(),
-            OwnerTeamId = _callerTeamId
+            OwnerTeamId = _callerTeamId,
         };
 
         // Act
-        var result = _policy.IsVisible(record, _tenantId, _callerUserId, [_callerTeamId], CrmActiveGrants.Empty);
+        var result = _policy.IsVisible(
+            record,
+            _tenantId,
+            _callerUserId,
+            [_callerTeamId],
+            CrmActiveGrants.Empty
+        );
 
         // Assert
         result.Should().BeTrue();
@@ -70,13 +76,14 @@ public class CrmRecordVisibilityPolicyTests
             TenantId = _tenantId,
             IsDeleted = false,
             OwnerUserId = Guid.NewGuid(),
-            OwnerTeamId = targetTeamId
+            OwnerTeamId = targetTeamId,
         };
 
         var grants = new CrmActiveGrants(
             GrantedTeamIds: new HashSet<Guid> { targetTeamId },
             GrantedOwnerUserIds: new HashSet<Guid>(),
-            GrantedRecordIds: new HashSet<Guid>());
+            GrantedRecordIds: new HashSet<Guid>()
+        );
 
         // Act
         var result = _policy.IsVisible(record, _tenantId, _callerUserId, [], grants);
@@ -95,13 +102,14 @@ public class CrmRecordVisibilityPolicyTests
             TenantId = _tenantId,
             IsDeleted = false,
             OwnerUserId = targetOwnerId,
-            OwnerTeamId = Guid.NewGuid()
+            OwnerTeamId = Guid.NewGuid(),
         };
 
         var grants = new CrmActiveGrants(
             GrantedTeamIds: new HashSet<Guid>(),
             GrantedOwnerUserIds: new HashSet<Guid> { targetOwnerId },
-            GrantedRecordIds: new HashSet<Guid>());
+            GrantedRecordIds: new HashSet<Guid>()
+        );
 
         // Act
         var result = _policy.IsVisible(record, _tenantId, _callerUserId, [], grants);
@@ -119,13 +127,14 @@ public class CrmRecordVisibilityPolicyTests
             TenantId = _tenantId,
             IsDeleted = false,
             OwnerUserId = Guid.NewGuid(),
-            OwnerTeamId = Guid.NewGuid()
+            OwnerTeamId = Guid.NewGuid(),
         };
 
         var grants = new CrmActiveGrants(
             GrantedTeamIds: new HashSet<Guid>(),
             GrantedOwnerUserIds: new HashSet<Guid>(),
-            GrantedRecordIds: new HashSet<Guid> { record.Id });
+            GrantedRecordIds: new HashSet<Guid> { record.Id }
+        );
 
         // Act
         var result = _policy.IsVisible(record, _tenantId, _callerUserId, [], grants);
@@ -143,11 +152,17 @@ public class CrmRecordVisibilityPolicyTests
             TenantId = _tenantId,
             IsDeleted = false,
             OwnerUserId = Guid.NewGuid(),
-            OwnerTeamId = Guid.NewGuid()
+            OwnerTeamId = Guid.NewGuid(),
         };
 
         // Act
-        var result = _policy.IsVisible(record, _tenantId, _callerUserId, [_callerTeamId], CrmActiveGrants.Empty);
+        var result = _policy.IsVisible(
+            record,
+            _tenantId,
+            _callerUserId,
+            [_callerTeamId],
+            CrmActiveGrants.Empty
+        );
 
         // Assert
         result.Should().BeFalse();
@@ -161,11 +176,17 @@ public class CrmRecordVisibilityPolicyTests
         {
             TenantId = Guid.NewGuid(), // Foreign tenant
             IsDeleted = false,
-            OwnerUserId = _callerUserId
+            OwnerUserId = _callerUserId,
         };
 
         // Act
-        var result = _policy.IsVisible(record, _tenantId, _callerUserId, [_callerTeamId], CrmActiveGrants.Empty);
+        var result = _policy.IsVisible(
+            record,
+            _tenantId,
+            _callerUserId,
+            [_callerTeamId],
+            CrmActiveGrants.Empty
+        );
 
         // Assert: Multi-tenancy fail-closed invariant
         result.Should().BeFalse();
@@ -179,11 +200,17 @@ public class CrmRecordVisibilityPolicyTests
         {
             TenantId = _tenantId,
             IsDeleted = true,
-            OwnerUserId = _callerUserId
+            OwnerUserId = _callerUserId,
         };
 
         // Act
-        var result = _policy.IsVisible(record, _tenantId, _callerUserId, [_callerTeamId], CrmActiveGrants.Empty);
+        var result = _policy.IsVisible(
+            record,
+            _tenantId,
+            _callerUserId,
+            [_callerTeamId],
+            CrmActiveGrants.Empty
+        );
 
         // Assert
         result.Should().BeFalse();
@@ -196,21 +223,64 @@ public class CrmRecordVisibilityPolicyTests
         var targetRecordId = Guid.NewGuid();
         var records = new List<TestCrmScopedRecord>
         {
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OwnerUserId = _callerUserId, IsDeleted = false }, // Visible: owner
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OwnerUserId = Guid.NewGuid(), OwnerTeamId = _callerTeamId, IsDeleted = false }, // Visible: team
-            new() { Id = targetRecordId, TenantId = _tenantId, OwnerUserId = Guid.NewGuid(), IsDeleted = false }, // Visible: grant
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OwnerUserId = Guid.NewGuid(), IsDeleted = false }, // Hidden: ungranted
-            new() { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), OwnerUserId = _callerUserId, IsDeleted = false }, // Hidden: foreign tenant
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OwnerUserId = _callerUserId, IsDeleted = true } // Hidden: deleted
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OwnerUserId = _callerUserId,
+                IsDeleted = false,
+            }, // Visible: owner
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OwnerUserId = Guid.NewGuid(),
+                OwnerTeamId = _callerTeamId,
+                IsDeleted = false,
+            }, // Visible: team
+            new()
+            {
+                Id = targetRecordId,
+                TenantId = _tenantId,
+                OwnerUserId = Guid.NewGuid(),
+                IsDeleted = false,
+            }, // Visible: grant
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OwnerUserId = Guid.NewGuid(),
+                IsDeleted = false,
+            }, // Hidden: ungranted
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = Guid.NewGuid(),
+                OwnerUserId = _callerUserId,
+                IsDeleted = false,
+            }, // Hidden: foreign tenant
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OwnerUserId = _callerUserId,
+                IsDeleted = true,
+            }, // Hidden: deleted
         };
 
         var grants = new CrmActiveGrants(
             GrantedTeamIds: new HashSet<Guid>(),
             GrantedOwnerUserIds: new HashSet<Guid>(),
-            GrantedRecordIds: new HashSet<Guid> { targetRecordId });
+            GrantedRecordIds: new HashSet<Guid> { targetRecordId }
+        );
 
         // Act
-        var predicate = _policy.BuildVisibilityPredicate<TestCrmScopedRecord>(_tenantId, _callerUserId, [_callerTeamId], grants);
+        var predicate = _policy.BuildVisibilityPredicate<TestCrmScopedRecord>(
+            _tenantId,
+            _callerUserId,
+            [_callerTeamId],
+            grants
+        );
         var visibleRecords = records.AsQueryable().Where(predicate).ToList();
 
         // Assert: Exactly 3 records visible

@@ -12,7 +12,8 @@ public interface IOperationalScopeGrantRepository : IRepository<OperationalScope
     Task<IReadOnlyList<OperationalScopeGrant>> GetActiveForAdminAndTenantAsync(
         Guid adminId,
         Guid tenantId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Checks the exact tenant-context grant tuple. The implementation bypasses ambient tenant
@@ -22,5 +23,6 @@ public interface IOperationalScopeGrantRepository : IRepository<OperationalScope
     Task<bool> HasActiveTenantContextGrantAsync(
         Guid adminId,
         Guid tenantId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

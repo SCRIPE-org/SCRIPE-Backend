@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Analytics.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Analytics.Domain.Entities;
 
 namespace Analytics.Infrastructure.Persistence.Configurations;
 
@@ -16,28 +16,25 @@ public class AnalyticsEventConfiguration : IEntityTypeConfiguration<AnalyticsEve
         // Tenant-scoped query index (global tenant filter runs on every read).
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.EventName)
-            .IsRequired()
-            .HasMaxLength(150);
+        builder.Property(e => e.EventName).IsRequired().HasMaxLength(150);
 
-        builder.Property(e => e.SourceModule)
-            .IsRequired()
-            .HasMaxLength(100);
+        builder.Property(e => e.SourceModule).IsRequired().HasMaxLength(100);
 
-        builder.Property(e => e.SubjectEntityTypeKey)
-            .HasMaxLength(100);
+        builder.Property(e => e.SubjectEntityTypeKey).HasMaxLength(100);
 
-        builder.Property(e => e.Unit)
-            .HasMaxLength(32);
+        builder.Property(e => e.Unit).HasMaxLength(32);
 
-        builder.Property(e => e.IdempotencyKey)
-            .HasMaxLength(200);
+        builder.Property(e => e.IdempotencyKey).HasMaxLength(200);
 
-        builder.Property(e => e.Value)
-            .HasPrecision(18, 4);
+        builder.Property(e => e.Value).HasPrecision(18, 4);
 
         // Primary read path: the event stream filtered by name, most recent first.
-        builder.HasIndex(e => new { e.TenantId, e.EventName, e.OccurredAt });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.EventName,
+            e.OccurredAt,
+        });
 
         // Subject lookups (all events about one host entity).
         builder.HasIndex(e => new { e.SubjectEntityTypeKey, e.SubjectEntityId });
@@ -55,7 +52,6 @@ public class AnalyticsEventConfiguration : IEntityTypeConfiguration<AnalyticsEve
         // racing on the in-app lookup. AnalyticsRecorder.RecordAsync catches the
         // resulting DbUpdateException on the losing insert and treats it as an expected,
         // ignorable duplicate rather than an error.
-        builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey })
-            .IsUnique();
+        builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
     }
 }

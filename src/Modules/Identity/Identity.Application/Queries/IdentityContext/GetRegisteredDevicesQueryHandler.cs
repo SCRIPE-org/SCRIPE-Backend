@@ -19,7 +19,8 @@ public sealed class GetRegisteredDevicesQueryHandler
     public GetRegisteredDevicesQueryHandler(
         IDeviceRegistrationRepository devices,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _devices = devices;
         _currentUser = currentUser;
@@ -27,7 +28,9 @@ public sealed class GetRegisteredDevicesQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<DeviceRegistrationResponse>>> Handle(
-        GetRegisteredDevicesQuery request, CancellationToken ct)
+        GetRegisteredDevicesQuery request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.Id.HasValue)
         {
@@ -46,7 +49,8 @@ public sealed class GetRegisteredDevicesQueryHandler
                 d.Platform,
                 d.RegisteredAt,
                 d.LastSeenAt,
-                d.IsRevoked))
+                d.IsRevoked
+            ))
             .ToList();
     }
 }

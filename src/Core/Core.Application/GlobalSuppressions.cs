@@ -29,5 +29,13 @@
 
 using System.Diagnostics.CodeAnalysis;
 
-[assembly: SuppressMessage("Performance", "CA1848:Use the LoggerMessage delegates", Justification = "Logging performance refactoring is deferred — see sprint backlog.")]
-[assembly: SuppressMessage("Performance", "CA1873:Avoid potentially expensive string concatenation with LoggerExtensions", Justification = "Related to CA1848 — will be fixed in the same logging performance sprint.")]
+[assembly: SuppressMessage(
+    "Performance",
+    "CA1848:Use the LoggerMessage delegates",
+    Justification = "Logging performance refactoring is deferred — see sprint backlog."
+)]
+[assembly: SuppressMessage(
+    "Performance",
+    "CA1873:Avoid potentially expensive string concatenation with LoggerExtensions",
+    Justification = "Related to CA1848 — will be fixed in the same logging performance sprint."
+)]

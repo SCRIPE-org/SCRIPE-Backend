@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -30,5 +30,3 @@ public sealed record AuthenticateExternalSamlUserCommand(
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-

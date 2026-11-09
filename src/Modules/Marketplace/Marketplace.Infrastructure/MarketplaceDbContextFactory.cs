@@ -9,16 +9,19 @@ namespace Marketplace.Infrastructure;
 /// <summary>
 /// Base Design-time factory for Marketplace Module DbContexts.
 /// </summary>
-public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
-            where TContext : DbContext
+public abstract class BaseMarketplaceDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
@@ -39,8 +42,10 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -49,7 +54,8 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -60,7 +66,8 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Marketplace");
@@ -71,7 +78,7 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -89,12 +96,19 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions,
-        null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -127,50 +141,64 @@ public abstract class BaseMarketplaceDbContextFactory<TContext> : IDesignTimeDbC
 /// <summary>
 /// Defines utility methods and parameters for the Sql Server Marketplace Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class SqlServerMarketplaceDbContextFactory : BaseMarketplaceDbContextFactory
-<SqlServerMarketplaceDbContext>
+public class SqlServerMarketplaceDbContextFactory
+    : BaseMarketplaceDbContextFactory<SqlServerMarketplaceDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-        o.MigrationsAssembly(typeof(SqlServerMarketplaceDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(SqlServerMarketplaceDbContext).Assembly.GetName().Name)
+        );
     }
 }
 
 /// <summary>
 /// Defines utility methods and parameters for the Oracle Marketplace Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class OracleMarketplaceDbContextFactory : BaseMarketplaceDbContextFactory
-<OracleMarketplaceDbContext>
+public class OracleMarketplaceDbContextFactory
+    : BaseMarketplaceDbContextFactory<OracleMarketplaceDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleMarketplaceDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleMarketplaceDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Defines utility methods and parameters for the Postgre Sql Marketplace Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class PostgreSqlMarketplaceDbContextFactory :
-BaseMarketplaceDbContextFactory<PostgreSqlMarketplaceDbContext>
+public class PostgreSqlMarketplaceDbContextFactory
+    : BaseMarketplaceDbContextFactory<PostgreSqlMarketplaceDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder,
-    string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-        o.MigrationsAssembly(typeof(PostgreSqlMarketplaceDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(typeof(PostgreSqlMarketplaceDbContext).Assembly.GetName().Name)
+        );
     }
 }

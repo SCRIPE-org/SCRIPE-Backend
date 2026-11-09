@@ -1,4 +1,5 @@
 using CRM.Domain.Entities;
+
 namespace CRM.Domain.Enums;
 
 /// <summary>
@@ -19,5 +20,5 @@ public enum ManagerGrantScopeKind
     /// <summary>
     /// Grant visibility over a specific individual record.
     /// </summary>
-    Record = 3
+    Record = 3,
 }

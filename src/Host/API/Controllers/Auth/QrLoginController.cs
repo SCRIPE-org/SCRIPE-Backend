@@ -1,11 +1,10 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.QrLogin;
 using Identity.Application.DTOs.Auth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -42,14 +41,16 @@ public class QrLoginController : ControllerBase
     [ProducesResponseType(typeof(QrSessionCreatedResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> CreateSession(
         [FromBody] CreateQrSessionRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var userAgent = Request.Headers.UserAgent.ToString();
 
         var result = await _mediator.Send(
             new CreateQrSessionCommand(body.TenantId, ip, userAgent),
-            ct);
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -63,13 +64,9 @@ public class QrLoginController : ControllerBase
     [ProducesResponseType(typeof(QrSessionStatusResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> CheckStatus(
-        string sessionId,
-        CancellationToken ct)
+    public async Task<IActionResult> CheckStatus(string sessionId, CancellationToken ct)
     {
-        var result = await _mediator.Send(
-            new CheckQrSessionStatusQuery(sessionId),
-            ct);
+        var result = await _mediator.Send(new CheckQrSessionStatusQuery(sessionId), ct);
 
         if (!result.IsSuccess)
         {
@@ -92,13 +89,15 @@ public class QrLoginController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ApproveSession(
         [FromBody] ApproveQrSessionRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
 
         var result = await _mediator.Send(
             new ApproveQrSessionCommand(body.SessionToken, body.DeviceInfo, ip),
-            ct);
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -117,11 +116,10 @@ public class QrLoginController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RejectSession(
         [FromBody] RejectQrSessionRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(
-            new RejectQrSessionCommand(body.SessionToken),
-            ct);
+        var result = await _mediator.Send(new RejectQrSessionCommand(body.SessionToken), ct);
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);

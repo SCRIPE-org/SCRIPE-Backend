@@ -5,7 +5,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for UpdateVenueProfileCommand.
 /// </summary>
-public sealed class UpdateVenueProfileCommandValidator : AbstractValidator<UpdateVenueProfileCommand>
+public sealed class UpdateVenueProfileCommandValidator
+    : AbstractValidator<UpdateVenueProfileCommand>
 {
     public UpdateVenueProfileCommandValidator()
     {

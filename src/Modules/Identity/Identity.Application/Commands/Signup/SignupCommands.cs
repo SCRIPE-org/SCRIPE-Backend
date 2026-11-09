@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
-using Identity.Application.DTOs.Auth;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -9,7 +9,9 @@ namespace Identity.Application.Commands.Signup;
 /// Always returns success (enumeration-safe — never reveals if email exists).
 /// Rate-limited: 3 per 15 minutes per email.
 /// </summary>
-public sealed record SendSignupOtpCommand(string Email) : ICommand<OtpSendResponse>, IIdempotentCommand
+public sealed record SendSignupOtpCommand(string Email)
+    : ICommand<OtpSendResponse>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -20,7 +22,9 @@ public sealed record SendSignupOtpCommand(string Email) : ICommand<OtpSendRespon
 /// On failure, increments attempt counter (max 5 attempts).
 /// </summary>
 public sealed record VerifySignupOtpCommand(string Email, string Code)
-    : ICommand<SignupOtpVerificationResult>, IIdempotentCommand, IContainsSecretsInResponse
+    : ICommand<SignupOtpVerificationResult>,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -117,5 +121,3 @@ public sealed record GetPublicEditionsQuery(
     string? DebugCountryHeaderOrQuery,
     bool IsCloudflareOriginVerified
 ) : IQuery<IReadOnlyList<PublicEditionDto>>;
-
-

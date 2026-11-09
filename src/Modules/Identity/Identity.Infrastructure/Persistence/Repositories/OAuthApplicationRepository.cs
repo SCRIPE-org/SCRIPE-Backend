@@ -32,8 +32,8 @@ public class OAuthApplicationRepository
         // apply the scope explicitly here. Ignore the ambient EF filters only for this
         // exact client lookup; never let a tenant-specific client be used by another
         // tenant, and preserve soft-delete filtering explicitly.
-        return await _context.OAuthApplications
-            .IgnoreQueryFilters()
+        return await _context
+            .OAuthApplications.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 application =>
@@ -94,8 +94,6 @@ public class OAuthApplicationRepository
 
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .Where(new OAuthAppByTenantSpec(tenantId))
-            .CountAsync(ct);
+        return await AsNoTracking().Where(new OAuthAppByTenantSpec(tenantId)).CountAsync(ct);
     }
 }

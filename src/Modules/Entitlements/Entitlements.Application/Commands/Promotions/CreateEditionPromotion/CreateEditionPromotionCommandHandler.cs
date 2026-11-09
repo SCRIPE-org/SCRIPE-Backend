@@ -1,10 +1,10 @@
-using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -79,7 +79,9 @@ public sealed class CreateEditionPromotionCommandHandler
                     ErrorCodes.ValidationFailed,
                     "Currency is required for fixed amount discounts."
                 );
-            if (!Enum.TryParse<Currency>(request.DiscountCurrency, ignoreCase: true, out var parsed))
+            if (
+                !Enum.TryParse<Currency>(request.DiscountCurrency, ignoreCase: true, out var parsed)
+            )
                 return Error.Validation(ErrorCodes.ValidationFailed, "Invalid discount currency.");
             discountCurrency = parsed;
         }
@@ -88,14 +90,23 @@ public sealed class CreateEditionPromotionCommandHandler
         var durationType = PromotionDurationType.Once; // default
         if (!string.IsNullOrWhiteSpace(request.DurationType))
         {
-            if (!Enum.TryParse<PromotionDurationType>(request.DurationType, ignoreCase: true, out durationType))
+            if (
+                !Enum.TryParse<PromotionDurationType>(
+                    request.DurationType,
+                    ignoreCase: true,
+                    out durationType
+                )
+            )
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
                     "Invalid duration type. Use 'Once', 'Forever', or 'Months'."
                 );
         }
 
-        if (durationType == PromotionDurationType.Months && (!request.DurationMonths.HasValue || request.DurationMonths <= 0))
+        if (
+            durationType == PromotionDurationType.Months
+            && (!request.DurationMonths.HasValue || request.DurationMonths <= 0)
+        )
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
                 "DurationMonths is required and must be greater than 0 when DurationType is 'Months'."
@@ -105,7 +116,13 @@ public sealed class CreateEditionPromotionCommandHandler
         BillingCycle? applicableCycle = null;
         if (!string.IsNullOrEmpty(request.ApplicableCycle))
         {
-            if (!Enum.TryParse<BillingCycle>(request.ApplicableCycle, ignoreCase: true, out var cycle))
+            if (
+                !Enum.TryParse<BillingCycle>(
+                    request.ApplicableCycle,
+                    ignoreCase: true,
+                    out var cycle
+                )
+            )
                 return Error.Validation(ErrorCodes.ValidationFailed, "Invalid billing cycle.");
             applicableCycle = cycle;
         }
@@ -118,13 +135,16 @@ public sealed class CreateEditionPromotionCommandHandler
             if (applicableCycle.HasValue)
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "ApplicableCycle cannot be set for promotions on self-service editions. " +
-                    "Stripe v1 coupons apply to all billing cycles. Remove the cycle restriction, " +
-                    "or use a contact-sales edition for cycle-specific discounts."
+                    "ApplicableCycle cannot be set for promotions on self-service editions. "
+                        + "Stripe v1 coupons apply to all billing cycles. Remove the cycle restriction, "
+                        + "or use a contact-sales edition for cycle-specific discounts."
                 );
 
             // DurationType=Months without DurationMonths (already caught above but guarded here for self-service clarity)
-            if (durationType == PromotionDurationType.Months && (!request.DurationMonths.HasValue || request.DurationMonths <= 0))
+            if (
+                durationType == PromotionDurationType.Months
+                && (!request.DurationMonths.HasValue || request.DurationMonths <= 0)
+            )
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
                     "DurationMonths is required when DurationType is 'Months' for self-service editions."
@@ -134,8 +154,8 @@ public sealed class CreateEditionPromotionCommandHandler
             if (promoType == PromotionType.FixedAmount && discountCurrency == null)
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "FixedAmount promotions on self-service editions must specify a DiscountCurrency " +
-                    "so Stripe can create the coupon."
+                    "FixedAmount promotions on self-service editions must specify a DiscountCurrency "
+                        + "so Stripe can create the coupon."
                 );
         }
 
@@ -166,7 +186,13 @@ public sealed class CreateEditionPromotionCommandHandler
         }
 
         // ── Determine initial SyncStatus (§2.4 / U16) ──
-        var syncStatus = DetermineInitialSyncStatus(edition, promoType, discountCurrency, applicableCycle, durationType);
+        var syncStatus = DetermineInitialSyncStatus(
+            edition,
+            promoType,
+            discountCurrency,
+            applicableCycle,
+            durationType
+        );
 
         var promotion = new EditionPromotion
         {
@@ -178,8 +204,9 @@ public sealed class CreateEditionPromotionCommandHandler
             DiscountValue = request.DiscountValue,
             DiscountCurrency = discountCurrency,
             DurationType = durationType,
-            DurationMonths = durationType == PromotionDurationType.Months ? request.DurationMonths : null,
-            DurationDays = request.DurationDays,   // legacy — stored but not read
+            DurationMonths =
+                durationType == PromotionDurationType.Months ? request.DurationMonths : null,
+            DurationDays = request.DurationDays, // legacy — stored but not read
             ApplicableCycle = applicableCycle,
             PromoCode = request.PromoCode?.Trim().ToUpperInvariant(),
             RequiresCode = request.RequiresCode,
@@ -190,9 +217,10 @@ public sealed class CreateEditionPromotionCommandHandler
             FirstTimeOnly = request.FirstTimeOnly,
             IsActive = true,
             SyncStatus = syncStatus,
-            SyncError = syncStatus == PromoSyncStatus.NotSyncable
-                ? BuildNotSyncableReason(edition, promoType, discountCurrency, applicableCycle)
-                : null,
+            SyncError =
+                syncStatus == PromoSyncStatus.NotSyncable
+                    ? BuildNotSyncableReason(edition, promoType, discountCurrency, applicableCycle)
+                    : null,
         };
 
         await _promoRepo.AddAsync(promotion, ct);
@@ -214,7 +242,8 @@ public sealed class CreateEditionPromotionCommandHandler
         PromotionType type,
         Currency? discountCurrency,
         BillingCycle? applicableCycle,
-        PromotionDurationType durationType)
+        PromotionDurationType durationType
+    )
     {
         // Free / Ultimate / contact-sales editions never sync
         if (!edition.IsSelfServiceEnabled || edition.IsContactSalesOnly)
@@ -235,7 +264,8 @@ public sealed class CreateEditionPromotionCommandHandler
         Edition edition,
         PromotionType type,
         Currency? discountCurrency,
-        BillingCycle? applicableCycle)
+        BillingCycle? applicableCycle
+    )
     {
         if (!edition.IsSelfServiceEnabled)
             return "Edition is not self-service — promotions are not synced to Stripe.";

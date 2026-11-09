@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
@@ -29,7 +29,8 @@ using Entity = Hrms.Domain.Entities.EmploymentRecord;
 /// </summary>
 public sealed class UpdateEmploymentRecordFieldRestrictionTests
 {
-    private readonly IEmploymentRecordRepository _repository = Substitute.For<IEmploymentRecordRepository>();
+    private readonly IEmploymentRecordRepository _repository =
+        Substitute.For<IEmploymentRecordRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -39,7 +40,10 @@ public sealed class UpdateEmploymentRecordFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateEmploymentRecordCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateEmploymentRecordCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateEmploymentRecordCommand,
+        Result
+    > _behavior;
     private readonly Entity _employmentRecord;
 
     private readonly Guid _employmentRecordId = Guid.NewGuid();
@@ -63,7 +67,9 @@ public sealed class UpdateEmploymentRecordFieldRestrictionTests
             StartDate = new DateTime(2022, 9, 10),
             EndDate = null,
         };
-        _repository.GetByIdAsync(_employmentRecordId, Arg.Any<CancellationToken>()).Returns(_employmentRecord);
+        _repository
+            .GetByIdAsync(_employmentRecordId, Arg.Any<CancellationToken>())
+            .Returns(_employmentRecord);
 
         _handler = new UpdateEmploymentRecordCommandHandler(
             _repository,
@@ -96,13 +102,7 @@ public sealed class UpdateEmploymentRecordFieldRestrictionTests
         );
 
     private static UpdateEmploymentRecordCommand MakeCommand(string employmentType) =>
-        new(
-            EncryptedId,
-            "stf_1",
-            employmentType,
-            new DateTime(2023, 3, 15),
-            null
-        );
+        new(EncryptedId, "stf_1", employmentType, new DateTime(2023, 3, 15), null);
 
     // (a) EmploymentType restricted for "employment-records", real non-default value sent ->
     // Forbidden, employment record left unchanged, nothing saved.

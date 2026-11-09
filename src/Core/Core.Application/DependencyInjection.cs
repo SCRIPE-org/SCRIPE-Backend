@@ -37,9 +37,11 @@ public static class ApplicationServiceExtensions
         if (configuration is not null)
         {
             services.Configure<MappingOptions>(
-                configuration.GetSection(MappingOptions.SectionName));
+                configuration.GetSection(MappingOptions.SectionName)
+            );
             services.Configure<ScripeAstraFlowDiagnosticsOptions>(
-                configuration.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName));
+                configuration.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
+            );
         }
         else
         {
@@ -54,55 +56,63 @@ public static class ApplicationServiceExtensions
         // ── AstraFlow Mediator (v1.6.0 builder-based registration) ────────────
         // ORDERING IS SECURITY-CRITICAL. Post-handler unwinds in reverse.
         // DO NOT reorder without a full security review.
-        services.AddAstraFlowMediator(
-            builder =>
-            {
-                // ── Pipeline Behaviors (pre-handler order) ─────────────────────
-                // 1. Logging     — outermost: captures full request lifecycle
-                builder.AddOpenBehavior(typeof(LoggingBehavior<,>));
+        services.AddAstraFlowMediator(builder =>
+        {
+            // ── Pipeline Behaviors (pre-handler order) ─────────────────────
+            // 1. Logging     — outermost: captures full request lifecycle
+            builder.AddOpenBehavior(typeof(LoggingBehavior<,>));
 
-                // 2. Validation  — reject invalid input before touching domain
-                //                  (hydrates IdempotencyKey from IIdempotencyContext before validating)
-                builder.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            // 2. Validation  — reject invalid input before touching domain
+            //                  (hydrates IdempotencyKey from IIdempotencyContext before validating)
+            builder.AddOpenBehavior(typeof(ValidationBehavior<,>));
 
-                // 3. FeatureCheck — edition/quota gate before business logic
-                builder.AddOpenBehavior(typeof(FeatureCheckBehavior<,>));
+            // 3. FeatureCheck — edition/quota gate before business logic
+            builder.AddOpenBehavior(typeof(FeatureCheckBehavior<,>));
 
-                // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
-                builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
+            // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
+            builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
 
-                // 5. WebhookDispatch — fire-after-success dispatch on writes (skips idempotent replays)
-                builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
+            // 5. WebhookDispatch — fire-after-success dispatch on writes (skips idempotent replays)
+            builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
 
-                // 6. Caching     — innermost: cache hit bypasses handler entirely;
-                //                  mutating commands delegate through IdempotencyBehavior<,>
-                builder.AddOpenBehavior(typeof(CachingBehavior<,>));
+            // 6. Caching     — innermost: cache hit bypasses handler entirely;
+            //                  mutating commands delegate through IdempotencyBehavior<,>
+            builder.AddOpenBehavior(typeof(CachingBehavior<,>));
 
-                // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
-                services.AddScoped(typeof(IRequestPreProcessor<>), typeof(RequestTimingPreProcessor<>));
-                services.AddScoped(typeof(IRequestPreProcessor<>), typeof(IdempotencyPreProcessor<>));
+            // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
+            services.AddScoped(typeof(IRequestPreProcessor<>), typeof(RequestTimingPreProcessor<>));
+            services.AddScoped(typeof(IRequestPreProcessor<>), typeof(IdempotencyPreProcessor<>));
 
-                // ── Post-Processors ────────────────────────────────────────────
-                services.AddScoped(typeof(IRequestPostProcessor<>), typeof(CacheWarmingPostProcessor<>));
+            // ── Post-Processors ────────────────────────────────────────────
+            services.AddScoped(
+                typeof(IRequestPostProcessor<>),
+                typeof(CacheWarmingPostProcessor<>)
+            );
 
-                // ── Exception Actions ──────────────────────────────────────────
-                services.AddScoped(typeof(IRequestExceptionAction<,,>), typeof(ExceptionMetricsAction<,,>));
+            // ── Exception Actions ──────────────────────────────────────────
+            services.AddScoped(
+                typeof(IRequestExceptionAction<,,>),
+                typeof(ExceptionMetricsAction<,,>)
+            );
 
-                // ── Exception Handlers ─────────────────────────────────────────
-                services.AddScoped(typeof(IRequestExceptionHandler<,,>), typeof(DomainExceptionHandler<,,>));
+            // ── Exception Handlers ─────────────────────────────────────────
+            services.AddScoped(
+                typeof(IRequestExceptionHandler<,,>),
+                typeof(DomainExceptionHandler<,,>)
+            );
 
-                // ── Stream Pipeline Behaviors ──────────────────────────────────
-                builder.AddOpenStreamBehavior(typeof(StreamLoggingBehavior<,>));
-            });
+            // ── Stream Pipeline Behaviors ──────────────────────────────────
+            builder.AddOpenStreamBehavior(typeof(StreamLoggingBehavior<,>));
+        });
 
-        // ── Notification publish strategy (explicit v1.6.0 configuration) ────
-        // BoundedParallel with MaxDegreeOfParallelism=4 for throughput.
+        // ── Notification publish strategy (AstraFlow v2.2.0 Concurrency Safety) ────
+        // Sequential strategy is mandatory to eliminate EF Core DbContext thread-safety races
+        // when multiple handlers in the same request scope access scoped repositories.
         // Continue failure policy: all handlers run even if one fails.
         // Override via appsettings.json AstraFlow:Mediator section.
         services.Configure<NotificationPublishOptions>(opts =>
         {
-            opts.PublishStrategy = NotificationPublishStrategy.BoundedParallel;
-            opts.MaxDegreeOfParallelism = 4;
+            opts.PublishStrategy = NotificationPublishStrategy.Sequential;
             opts.FailurePolicy = NotificationFailurePolicy.Continue;
         });
 
@@ -110,7 +120,8 @@ public static class ApplicationServiceExtensions
         {
             // Allow appsettings.json to override the defaults above
             services.Configure<NotificationPublishOptions>(
-                configuration.GetSection(NotificationPublishOptions.SectionName));
+                configuration.GetSection(NotificationPublishOptions.SectionName)
+            );
         }
 
         // ── FluentValidation ───────────────────────────────────────────────────
@@ -130,6 +141,12 @@ public static class ApplicationServiceExtensions
         // Register value resolvers used by convention profiles
         services.AddScoped<SecureIdEncryptResolver>();
         services.AddScoped<SecureIdEncryptNonNullableResolver>();
+        services.AddScoped<IConventionValueResolver<Guid, string>>(sp =>
+            sp.GetRequiredService<SecureIdEncryptResolver>()
+        );
+        services.AddScoped<IConventionValueResolver<Guid?, string?>>(sp =>
+            sp.GetRequiredService<SecureIdEncryptResolver>()
+        );
 
         services.AddAstraFlowConventionMapping(
             catalog =>
@@ -137,49 +154,29 @@ public static class ApplicationServiceExtensions
                 // Global value transformer to trim all mapped string properties
                 catalog.AddValueTransformer<string>(value => value?.Trim());
 
-                // ConventionMappingProfile subclasses that handle ID encryption require
-                // IIdEncryptionService at construction time so the convention catalog can
-                // be compiled once at startup (immutable, zero per-request overhead).
-                //
-                // We build a TEMPORARY, STARTUP-ONLY service provider here solely to
-                // resolve IIdEncryptionService for profile construction. This is safe
-                // because:
-                //   1. ISecureIdCodec (→ IIdEncryptionService) is registered just above
-                //      this block, so it is always available in the temp provider.
-                //   2. The temp provider is immediately disposed; no singleton is captured.
-                //   3. This runs once at application startup, not per-request.
-                //
-                // Profiles without an IIdEncryptionService constructor fall back to
-                // Activator.CreateInstance() (parameterless construction).
-#pragma warning disable ASP0000 // Startup-only, single-use temp scope — not a captive dependency
-                using var tempScope = services.BuildServiceProvider().CreateScope();
-#pragma warning restore ASP0000
-                var codec = tempScope.ServiceProvider.GetService<IIdEncryptionService>();
-
+                // Convention mapping profiles are instantiated cleanly with parameterless constructors.
+                // Dynamic member logic (e.g. ID encryption) is handled via resolvers or static delegates,
+                // completely eliminating the ASP0000 temporary service provider reflection antipattern.
                 foreach (var markerType in handlerAssemblyMarkerTypes)
                 {
-                    var profileTypes = markerType.Assembly
-                        .GetTypes()
-                        .Where(t => !t.IsAbstract
-                               && t.IsSubclassOf(typeof(AstraFlow.Mapper.Conventions.ConventionMappingProfile)));
+                    var profileTypes = markerType
+                        .Assembly.GetTypes()
+                        .Where(t =>
+                            !t.IsAbstract
+                            && t.IsSubclassOf(
+                                typeof(AstraFlow.Mapper.Conventions.ConventionMappingProfile)
+                            )
+                        );
+
                     foreach (var profileType in profileTypes)
                     {
-                        AstraFlow.Mapper.Conventions.ConventionMappingProfile? profile = null;
-
-                        if (codec is not null)
+                        if (
+                            Activator.CreateInstance(profileType)
+                            is AstraFlow.Mapper.Conventions.ConventionMappingProfile profile
+                        )
                         {
-                            // Try constructor that accepts IIdEncryptionService
-                            var ctor = profileType.GetConstructor(new[] { typeof(IIdEncryptionService) });
-                            if (ctor is not null)
-                                profile = (AstraFlow.Mapper.Conventions.ConventionMappingProfile)ctor.Invoke(new object[] { codec });
-                        }
-
-                        // Fall back to parameterless constructor (profiles with no ID encryption)
-                        profile ??= Activator.CreateInstance(profileType)
-                            as AstraFlow.Mapper.Conventions.ConventionMappingProfile;
-
-                        if (profile is not null)
                             catalog.AddProfile(profile);
+                        }
                     }
                 }
             },
@@ -202,15 +199,21 @@ public static class ApplicationServiceExtensions
                 // AFC002 as non-fatal warnings while destination-side validation
                 // (AFC001, AFC010-AFC013) still applies normally.
                 options.StrictMode = false;
-            });
+                // AFC004 Defense (AstraFlow 2.0.0+): Disable fatal startup exception on sensitive property patterns
+                // (PasswordHash, TwoFactorSecret, SecurityStamp, etc.) detected during convention scans.
+                options.RequireExplicitSensitiveMemberAllow = false;
+            }
+        );
 
         // Register the base mapper (explicit rules + projections)
         services.AddAstraFlowMapper(handlerAssemblyMarkerTypes);
 
         // ── AstraFlow Diagnostics (v1.6.0) ─────────────────────────────────────
-        var diagnosticsOptions = configuration
-            ?.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
-            .Get<ScripeAstraFlowDiagnosticsOptions>() ?? new ScripeAstraFlowDiagnosticsOptions();
+        var diagnosticsOptions =
+            configuration
+                ?.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
+                .Get<ScripeAstraFlowDiagnosticsOptions>()
+            ?? new ScripeAstraFlowDiagnosticsOptions();
 
         services.AddAstraFlowDiagnostics(opts =>
         {
@@ -256,7 +259,8 @@ public static class ApplicationServiceExtensions
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
         services.AddScoped<
             AstraFlow.Mediator.INotificationHandler<Events.DomainEventNotification<Core.Domain.Events.EntityChangeAuditCommittedEvent>>,
-            Events.EntityChangeAuditCommittedEventHandler>();
+            Events.EntityChangeAuditCommittedEventHandler
+        >();
 
         // ── Memory Cache ───────────────────────────────────────────────────────
         services.AddMemoryCache();

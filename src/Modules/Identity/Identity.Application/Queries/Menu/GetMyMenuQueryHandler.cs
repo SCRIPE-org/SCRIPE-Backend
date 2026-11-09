@@ -1,8 +1,8 @@
 // FILE-EXCEPTION: file length
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Interfaces;
 
@@ -16,7 +16,9 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 {
     // Permissions that indicate the admin can manage subscriptions/upgrades.
     // Only admins with one of these see locked (unlicensed) workspaces.
-    private static readonly HashSet<string> SubscriptionManagementPermissions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> SubscriptionManagementPermissions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "subscriptions.manage",
         "subscriptions.assign",
@@ -97,7 +99,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             menuFeatureFlags,
             adminTenantId,
             isSuperAdmin,
-            ct);
+            ct
+        );
 
         // 4. Filter by permissions, tenant scope, and role visibility
         var visibleItems = allMenuItems
@@ -148,21 +151,39 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             //   Platform (no tenant): Both + PlatformOnly (+ TenantOnly module workspaces if billing-capable admin)
             //   Tenant (drilled/native): Both + TenantOnly
             var hasTenantContext = adminTenantId.HasValue;
-            var canManageSubscriptions = isSuperAdmin
+            var canManageSubscriptions =
+                isSuperAdmin
                 || adminPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
 
-            var contextFiltered = ordered.Where(w =>
-                w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both ||
-                (hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly) ||
-                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly) ||
-                (!hasTenantContext && w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
-                    && w.Type == Identity.Domain.Entities.WorkspaceType.Module && canManageSubscriptions)
-            ).ToList();
+            var contextFiltered = ordered
+                .Where(w =>
+                    w.ContextScope == Identity.Domain.Entities.WorkspaceContextScope.Both
+                    || (
+                        hasTenantContext
+                        && w.ContextScope
+                            == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
+                    )
+                    || (
+                        !hasTenantContext
+                        && w.ContextScope
+                            == Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly
+                    )
+                    || (
+                        !hasTenantContext
+                        && w.ContextScope
+                            == Identity.Domain.Entities.WorkspaceContextScope.TenantOnly
+                        && w.Type == Identity.Domain.Entities.WorkspaceType.Module
+                        && canManageSubscriptions
+                    )
+                )
+                .ToList();
 
             // ── Pre-compute module unlock status (async) ──────────────────────────────
             var moduleWorkspaces = contextFiltered
-                .Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Module
-                            && !string.IsNullOrEmpty(w.FeatureFlag))
+                .Where(w =>
+                    w.Type == Identity.Domain.Entities.WorkspaceType.Module
+                    && !string.IsNullOrEmpty(w.FeatureFlag)
+                )
                 .ToList();
 
             // Resolve module unlock status from Entitlements-owned feature definitions only.
@@ -170,11 +191,14 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 moduleWorkspaces.Select(w => w.FeatureFlag),
                 adminTenantId,
                 isSuperAdmin,
-                ct);
+                ct
+            );
 
             // The default workspace is the first Admin-type workspace with no FeatureFlag.
             // Fall back to first workspace if none found.
-            var adminWorkspaces = contextFiltered.Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Admin).ToList();
+            var adminWorkspaces = contextFiltered
+                .Where(w => w.Type == Identity.Domain.Entities.WorkspaceType.Admin)
+                .ToList();
             var defaultWorkspace =
                 adminWorkspaces.FirstOrDefault(w => string.IsNullOrEmpty(w.FeatureFlag))
                 ?? adminWorkspaces.FirstOrDefault()
@@ -186,12 +210,16 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             // ── Build menu only for the default workspace ────────────────────────────
             var defaultWorkspaceItems = visibleItems
                 .Where(m =>
-                    m.WorkspaceId == defaultWorkspace.Id
-                    || m.WorkspaceId is null          // legacy items with no workspace FK
+                    m.WorkspaceId == defaultWorkspace.Id || m.WorkspaceId is null // legacy items with no workspace FK
                 )
                 .ToList();
 
-            var defaultTree = BuildTree(defaultWorkspaceItems, null, adminPermissions, isSuperAdmin);
+            var defaultTree = BuildTree(
+                defaultWorkspaceItems,
+                null,
+                adminPermissions,
+                isSuperAdmin
+            );
             var defaultPruned = PruneEmptyParents(defaultTree);
             var defaultRoutes = ExtractRoutes(defaultPruned);
 
@@ -250,8 +278,11 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     else
                     {
                         accessibleItemCount = leafItems.Count(m =>
-                            string.IsNullOrEmpty(m.Resource) ||
-                            MenuPermissionEvaluator.HasResourceViewPermission(m.Resource, adminPermissions)
+                            string.IsNullOrEmpty(m.Resource)
+                            || MenuPermissionEvaluator.HasResourceViewPermission(
+                                m.Resource,
+                                adminPermissions
+                            )
                         );
                         if (accessibleItemCount == 0)
                             continue; // Skip — zero accessible menu items in this workspace
@@ -272,26 +303,28 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     // Other unlocked workspaces are JIT-loaded when the user navigates to them
                 }
 
-                workspaceGroups.Add(new WorkspaceMenuGroup(
-                    _idEncryption.Encrypt(w.Id),
-                    w.Key,
-                    w.NameEn,
-                    w.NameAr,
-                    w.Icon,
-                    w.SortOrder,
-                    w.ColorHue,
-                    w.ColorChroma,
-                    w.Type.ToString(),
-                    wsMenuItems,
-                    wsRoutes,
-                    IsLocked: isLocked,
-                    ContextScope: w.ContextScope.ToString(),
-                    HomeRoute: w.HomeRoute,
-                    PlatformHomeRoute: w.PlatformHomeRoute,
-                    IsPinned: pinDict.ContainsKey(w.Id),
-                    PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null,
-                    AccessibleItemCount: accessibleItemCount
-                ));
+                workspaceGroups.Add(
+                    new WorkspaceMenuGroup(
+                        _idEncryption.Encrypt(w.Id),
+                        w.Key,
+                        w.NameEn,
+                        w.NameAr,
+                        w.Icon,
+                        w.SortOrder,
+                        w.ColorHue,
+                        w.ColorChroma,
+                        w.Type.ToString(),
+                        wsMenuItems,
+                        wsRoutes,
+                        IsLocked: isLocked,
+                        ContextScope: w.ContextScope.ToString(),
+                        HomeRoute: w.HomeRoute,
+                        PlatformHomeRoute: w.PlatformHomeRoute,
+                        IsPinned: pinDict.ContainsKey(w.Id),
+                        PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null,
+                        AccessibleItemCount: accessibleItemCount
+                    )
+                );
             }
 
             return new MyMenuResponse(defaultPruned, defaultRoutes, workspaceGroups);
@@ -317,7 +350,11 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         // Check 2: FeatureFlag — use Entitlements feature resolution.
         if (!string.IsNullOrEmpty(targetWorkspace.FeatureFlag))
         {
-            var isUnlocked = await IsModuleUnlockedAsync(targetWorkspace.FeatureFlag, adminTenantId, ct);
+            var isUnlocked = await IsModuleUnlockedAsync(
+                targetWorkspace.FeatureFlag,
+                adminTenantId,
+                ct
+            );
             if (!isUnlocked)
                 return new MyMenuResponse([], [], []);
         }
@@ -329,9 +366,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 return new MyMenuResponse([], [], []);
         }
 
-        visibleItems = visibleItems
-            .Where(m => m.WorkspaceId == targetWorkspace.Id)
-            .ToList();
+        visibleItems = visibleItems.Where(m => m.WorkspaceId == targetWorkspace.Id).ToList();
 
         var singleTree = BuildTree(visibleItems, null, adminPermissions, isSuperAdmin);
         var singlePruned = PruneEmptyParents(singleTree);
@@ -358,7 +393,9 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             HomeRoute: targetWorkspace.HomeRoute,
             PlatformHomeRoute: targetWorkspace.PlatformHomeRoute,
             IsPinned: pinDict.ContainsKey(targetWorkspace.Id),
-            PinSortOrder: pinDict.TryGetValue(targetWorkspace.Id, out var jitOrder) ? jitOrder : null,
+            PinSortOrder: pinDict.TryGetValue(targetWorkspace.Id, out var jitOrder)
+                ? jitOrder
+                : null,
             AccessibleItemCount: CountAllMenuItems(singlePruned)
         );
 
@@ -369,7 +406,8 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         IEnumerable<string?> featureFlags,
         Guid? tenantId,
         bool isSuperAdmin,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var flags = featureFlags
             .Where(flag => !string.IsNullOrWhiteSpace(flag))
@@ -398,6 +436,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
         return enabled;
     }
+
     private bool IsVisible(
         Identity.Domain.Entities.MenuItem item,
         HashSet<string> permissions,
@@ -423,12 +462,14 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         if (explicitlyVisible.Contains(item.Id))
             return true;
 
-        if (!string.IsNullOrEmpty(item.FeatureFlag) && !enabledFeatureFlags.Contains(item.FeatureFlag))
+        if (
+            !string.IsNullOrEmpty(item.FeatureFlag)
+            && !enabledFeatureFlags.Contains(item.FeatureFlag)
+        )
             return false;
 
         if (!string.IsNullOrEmpty(item.Resource))
         {
-
             if (!MenuPermissionEvaluator.HasResourceViewPermission(item.Resource, permissions))
                 return false;
         }
@@ -496,9 +537,12 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
         return new ActionsDto(
             CanView: MenuPermissionEvaluator.HasResourceViewPermission(resource, permissions),
-            CanCreate: !string.IsNullOrEmpty(baseResource) && permissions.Contains($"{baseResource}.create"),
-            CanUpdate: !string.IsNullOrEmpty(baseResource) && permissions.Contains($"{baseResource}.update"),
-            CanDelete: !string.IsNullOrEmpty(baseResource) && permissions.Contains($"{baseResource}.delete")
+            CanCreate: !string.IsNullOrEmpty(baseResource)
+                && permissions.Contains($"{baseResource}.create"),
+            CanUpdate: !string.IsNullOrEmpty(baseResource)
+                && permissions.Contains($"{baseResource}.update"),
+            CanDelete: !string.IsNullOrEmpty(baseResource)
+                && permissions.Contains($"{baseResource}.delete")
         );
     }
 
@@ -601,9 +645,12 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             // this is safe, but cloning makes the intent explicit and guards against
             // future repository changes that might re-enable tracking.
             var clone = item.ShallowClone();
-            if (!string.IsNullOrEmpty(ov.NameEnOverride)) clone.NameEn = ov.NameEnOverride;
-            if (!string.IsNullOrEmpty(ov.NameArOverride)) clone.NameAr = ov.NameArOverride;
-            if (ov.OrderOverride.HasValue) clone.Order = ov.OrderOverride.Value;
+            if (!string.IsNullOrEmpty(ov.NameEnOverride))
+                clone.NameEn = ov.NameEnOverride;
+            if (!string.IsNullOrEmpty(ov.NameArOverride))
+                clone.NameAr = ov.NameArOverride;
+            if (ov.OrderOverride.HasValue)
+                clone.Order = ov.OrderOverride.Value;
             if (ov.ParentMenuItemIdOverride.HasValue)
             {
                 clone.ParentMenuItemId =

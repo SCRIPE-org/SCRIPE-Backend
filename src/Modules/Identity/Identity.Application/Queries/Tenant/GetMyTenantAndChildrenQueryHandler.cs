@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -44,8 +44,10 @@ public sealed class GetMyTenantAndChildrenQueryHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.HasPermission("admins.transfer")
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue))
+        if (
+            !_currentUser.HasPermission("admins.transfer")
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+        )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
@@ -56,21 +58,26 @@ public sealed class GetMyTenantAndChildrenQueryHandler
         // For System Protected Admin (no tenant), add "System" pseudo-tenant
         if (myTenantId == null && isSuperAdmin)
         {
-            result.Add(new TenantTreeNode
-            {
-                Id = null, // null = System (Super Admin scope)
-                Name = "System",
-                Code = "SYSTEM",
-                Level = 0,
-                IsActive = true,
-                Description = "System-level administration (Super Admin)",
-                ParentId = null,
-                Children = []
-            });
+            result.Add(
+                new TenantTreeNode
+                {
+                    Id = null, // null = System (Super Admin scope)
+                    Name = "System",
+                    Code = "SYSTEM",
+                    Level = 0,
+                    IsActive = true,
+                    Description = "System-level administration (Super Admin)",
+                    ParentId = null,
+                    Children = [],
+                }
+            );
         }
 
         // Get accessible tenant IDs based on user's scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("admins.transfer", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.transfer",
+            ct
+        );
 
         // Get all tenants
         var allTenants = await _tenantRepository.GetAllAsync(ct);
@@ -94,9 +101,12 @@ public sealed class GetMyTenantAndChildrenQueryHandler
 
         // Get ALL descendants of current user's tenant (or root tenants for system admin)
         var descendants = accessibleTenants
-            .Where(t => myTenantId == null
-                ? t.ParentTenantId == null  // System admin: get root tenants
-                : t.ParentTenantId == myTenantId || IsDescendantOf(t, myTenantId.Value, accessibleTenants))
+            .Where(t =>
+                myTenantId == null
+                    ? t.ParentTenantId == null // System admin: get root tenants
+                    : t.ParentTenantId == myTenantId
+                        || IsDescendantOf(t, myTenantId.Value, accessibleTenants)
+            )
             .OrderBy(t => t.Name)
             .ToList();
 
@@ -105,8 +115,9 @@ public sealed class GetMyTenantAndChildrenQueryHandler
         {
             var searchLower = request.Search.ToLower();
             descendants = descendants
-                .Where(t => t.Name.ToLower().Contains(searchLower) ||
-                            t.Code.ToLower().Contains(searchLower))
+                .Where(t =>
+                    t.Name.ToLower().Contains(searchLower) || t.Code.ToLower().Contains(searchLower)
+                )
                 .ToList();
         }
 
@@ -114,9 +125,11 @@ public sealed class GetMyTenantAndChildrenQueryHandler
         if (myTenant != null)
         {
             // Apply search filter to own tenant as well
-            if (string.IsNullOrEmpty(request.Search) ||
-                myTenant.Name.ToLower().Contains(request.Search.ToLower()) ||
-                myTenant.Code.ToLower().Contains(request.Search.ToLower()))
+            if (
+                string.IsNullOrEmpty(request.Search)
+                || myTenant.Name.ToLower().Contains(request.Search.ToLower())
+                || myTenant.Code.ToLower().Contains(request.Search.ToLower())
+            )
             {
                 var myTenantNode = _mapper.Map<TenantTreeNode>(myTenant);
                 result.Add(myTenantNode with { Children = [] }); // Flatten, no nested children
@@ -136,7 +149,11 @@ public sealed class GetMyTenantAndChildrenQueryHandler
     /// <summary>
     /// Check if a tenant is a descendant of the given ancestor
     /// </summary>
-    private bool IsDescendantOf(Identity.Domain.Entities.Tenant tenant, Guid ancestorId, List<Identity.Domain.Entities.Tenant> allTenants)
+    private bool IsDescendantOf(
+        Identity.Domain.Entities.Tenant tenant,
+        Guid ancestorId,
+        List<Identity.Domain.Entities.Tenant> allTenants
+    )
     {
         var current = tenant;
         while (current.ParentTenantId != null)

@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
+using AwesomeAssertions;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Services;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 
@@ -12,7 +12,9 @@ namespace CustomFields.Application.Tests.Security;
 public sealed class FieldEncryptionServiceTests
 {
     private readonly IKeyManagementProvider _keyProvider = Substitute.For<IKeyManagementProvider>();
-    private readonly ILogger<FieldEncryptionService> _logger = Substitute.For<ILogger<FieldEncryptionService>>();
+    private readonly ILogger<FieldEncryptionService> _logger = Substitute.For<
+        ILogger<FieldEncryptionService>
+    >();
     private readonly FieldEncryptionService _service;
     private readonly byte[] _masterKey1;
     private readonly byte[] _masterKey2;
@@ -26,11 +28,9 @@ public sealed class FieldEncryptionServiceTests
         _keyProvider.GetMasterKey(1).Returns(_masterKey1);
         _keyProvider.GetMasterKey(2).Returns(_masterKey2);
         _keyProvider.GetMinDecryptionVersion().Returns(1);
-        _keyProvider.GetKeyCatalog().Returns(new Dictionary<int, string>
-        {
-            [1] = "Primary-2026",
-            [2] = "Secondary-2026"
-        });
+        _keyProvider
+            .GetKeyCatalog()
+            .Returns(new Dictionary<int, string> { [1] = "Primary-2026", [2] = "Secondary-2026" });
 
         _service = new FieldEncryptionService(_keyProvider, _logger);
     }
@@ -46,14 +46,29 @@ public sealed class FieldEncryptionServiceTests
         var tenantSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         var plaintext = "TopSecretCustomerMedicalData#2026";
 
-        var cipher = _service.Encrypt(plaintext, tenantId, tenantCode, ownerId, fieldId, tenantVersion, tenantSecret);
+        var cipher = _service.Encrypt(
+            plaintext,
+            tenantId,
+            tenantCode,
+            ownerId,
+            fieldId,
+            tenantVersion,
+            tenantSecret
+        );
 
         cipher.Should().NotBeNullOrEmpty();
         _service.DetectFormat(cipher).Should().Be(EncryptionPayloadFormat.EnvelopeV2Binary);
         _service.ParsePlatformKeyId(cipher).Should().Be(1);
         _service.ParseTenantKeyVersion(cipher).Should().Be(1);
 
-        var decrypted = _service.Decrypt(cipher, tenantId, tenantCode, ownerId, fieldId, tenantSecret);
+        var decrypted = _service.Decrypt(
+            cipher,
+            tenantId,
+            tenantCode,
+            ownerId,
+            fieldId,
+            tenantSecret
+        );
         decrypted.Should().Be(plaintext);
     }
 
@@ -68,13 +83,31 @@ public sealed class FieldEncryptionServiceTests
         var tenantSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         var plaintext = "ConfidentialSalaryData-85000";
 
-        var cipher = _service.Encrypt(plaintext, tenantId, tenantCode, ownerId, fieldId, tenantVersion, tenantSecret);
+        var cipher = _service.Encrypt(
+            plaintext,
+            tenantId,
+            tenantCode,
+            ownerId,
+            fieldId,
+            tenantVersion,
+            tenantSecret
+        );
 
         // Attempt decryption with wrong ownerId (AAD mismatch)
         var tamperedOwnerId = Guid.NewGuid();
-        var decrypted = _service.Decrypt(cipher, tenantId, tenantCode, tamperedOwnerId, fieldId, tenantSecret);
+        var decrypted = _service.Decrypt(
+            cipher,
+            tenantId,
+            tenantCode,
+            tamperedOwnerId,
+            fieldId,
+            tenantSecret
+        );
         decrypted.Should().Be("[ENCRYPTED_VALUE_UNREADABLE]");
-        _service.CanDecrypt(cipher, tenantId, tenantCode, tamperedOwnerId, fieldId, tenantSecret).Should().BeFalse();
+        _service
+            .CanDecrypt(cipher, tenantId, tenantCode, tamperedOwnerId, fieldId, tenantSecret)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -87,12 +120,30 @@ public sealed class FieldEncryptionServiceTests
         var tenantVersion = 1;
         var tenantSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
-        var cipher = _service.Encrypt("BankRouting987654321", tenantId, tenantCode, ownerId, fieldId, tenantVersion, tenantSecret);
+        var cipher = _service.Encrypt(
+            "BankRouting987654321",
+            tenantId,
+            tenantCode,
+            ownerId,
+            fieldId,
+            tenantVersion,
+            tenantSecret
+        );
 
         var tamperedFieldId = Guid.NewGuid();
-        var decrypted = _service.Decrypt(cipher, tenantId, tenantCode, ownerId, tamperedFieldId, tenantSecret);
+        var decrypted = _service.Decrypt(
+            cipher,
+            tenantId,
+            tenantCode,
+            ownerId,
+            tamperedFieldId,
+            tenantSecret
+        );
         decrypted.Should().Be("[ENCRYPTED_VALUE_UNREADABLE]");
-        _service.CanDecrypt(cipher, tenantId, tenantCode, ownerId, tamperedFieldId, tenantSecret).Should().BeFalse();
+        _service
+            .CanDecrypt(cipher, tenantId, tenantCode, ownerId, tamperedFieldId, tenantSecret)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -119,13 +170,28 @@ public sealed class FieldEncryptionServiceTests
         var plaintext = "PreservedDataAcrossRotation";
 
         // Encrypt with platform key 1
-        var cipher = _service.Encrypt(plaintext, tenantId, tenantCode, ownerId, fieldId, tenantVersion, tenantSecret);
+        var cipher = _service.Encrypt(
+            plaintext,
+            tenantId,
+            tenantCode,
+            ownerId,
+            fieldId,
+            tenantVersion,
+            tenantSecret
+        );
 
         // Now simulate platform rotating to active key 2
         _keyProvider.GetActiveKeyId().Returns(2);
 
         // Decryption of cipher (which has keyId 1) should still succeed because key 1 is in catalog and >= MinDecryptionVersion
-        var decrypted = _service.Decrypt(cipher, tenantId, tenantCode, ownerId, fieldId, tenantSecret);
+        var decrypted = _service.Decrypt(
+            cipher,
+            tenantId,
+            tenantCode,
+            ownerId,
+            fieldId,
+            tenantSecret
+        );
         decrypted.Should().Be(plaintext);
     }
 
@@ -134,7 +200,9 @@ public sealed class FieldEncryptionServiceTests
     {
         _service.IsEncrypted(null).Should().BeFalse();
         _service.IsEncrypted("regular plain string").Should().BeFalse();
-        _service.Decrypt("regular plain string", Guid.NewGuid(), "T1", Guid.NewGuid(), Guid.NewGuid())
-            .Should().Be("regular plain string");
+        _service
+            .Decrypt("regular plain string", Guid.NewGuid(), "T1", Guid.NewGuid(), Guid.NewGuid())
+            .Should()
+            .Be("regular plain string");
     }
 }

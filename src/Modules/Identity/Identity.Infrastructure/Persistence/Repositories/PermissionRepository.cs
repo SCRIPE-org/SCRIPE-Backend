@@ -55,9 +55,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
         if (distinctIds.Length == 0)
             return Array.Empty<Permission>();
 
-        return await AsNoTracking()
-            .Where(p => distinctIds.Contains(p.Id))
-            .ToListAsync(ct);
+        return await AsNoTracking().Where(p => distinctIds.Contains(p.Id)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Guid>> GetIdsByRequiredModuleAsync(
@@ -90,7 +88,12 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .Where(p =>
                 p.RequiredModule != null && moduleList.Contains(p.RequiredModule) && !p.IsDeleted
             )
-            .Select(p => new { p.Id, p.RequiredFeature, p.PlatformOnly })
+            .Select(p => new
+            {
+                p.Id,
+                p.RequiredFeature,
+                p.PlatformOnly,
+            })
             .ToListAsync(ct);
 
         return results.Select(r => (r.Id, r.RequiredFeature, r.PlatformOnly)).ToList();

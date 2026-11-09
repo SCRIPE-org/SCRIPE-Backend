@@ -14,10 +14,9 @@ public class PluginsSoftDeleteCleanupJob : SoftDeleteCleanupJob<PluginsDbContext
     public PluginsSoftDeleteCleanupJob(
         PluginsDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<PluginsSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<PluginsSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "plugins-soft-delete-cleanup";
 }

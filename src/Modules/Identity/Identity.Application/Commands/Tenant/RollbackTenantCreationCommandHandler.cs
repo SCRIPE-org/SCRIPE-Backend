@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -15,7 +15,8 @@ namespace Identity.Application.Commands.Tenant;
 /// just-committed transaction, so it must not depend on the caller separately
 /// holding "tenants.delete".
 /// </summary>
-public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<RollbackTenantCreationCommand, Result>
+public sealed class RollbackTenantCreationCommandHandler
+    : IRequestHandler<RollbackTenantCreationCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;
@@ -67,16 +68,8 @@ public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<Rollb
 
         var parentTenantId = tenant.ParentTenantId;
 
-        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(
-            [id],
-            null,
-            ct
-        );
-        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync(
-            [id],
-            null,
-            ct
-        );
+        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync([id], null, ct);
+        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync([id], null, ct);
 
         await _tenantPermissionRepository.RemoveAllDirectAsync(id, ct);
         await _tenantDomainRepository.SoftDeleteAllForTenantAsync(id, ct);
@@ -97,9 +90,9 @@ public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<Rollb
         {
             await _auditService.LogSecurityEventAsync(
                 "tenant.creation_rolled_back",
-                $"Tenant '{tenant.Name}' ({tenant.Code}) auto-rolled-back after edition assignment " +
-                $"failed during creation ({adminsDeleted} admin(s), {rolesDeleted} role(s) removed). " +
-                "No subscription-less tenant was left behind.",
+                $"Tenant '{tenant.Name}' ({tenant.Code}) auto-rolled-back after edition assignment "
+                    + $"failed during creation ({adminsDeleted} admin(s), {rolesDeleted} role(s) removed). "
+                    + "No subscription-less tenant was left behind.",
                 ct
             );
         }

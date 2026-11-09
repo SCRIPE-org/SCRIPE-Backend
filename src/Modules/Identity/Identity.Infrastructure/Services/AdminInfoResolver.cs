@@ -12,9 +12,7 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
     private readonly IAdminRepository _adminRepository;
     private readonly IDataScopeService _dataScopeService;
 
-    public AdminInfoResolver(
-        IAdminRepository adminRepository,
-        IDataScopeService dataScopeService)
+    public AdminInfoResolver(IAdminRepository adminRepository, IDataScopeService dataScopeService)
     {
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
@@ -23,7 +21,8 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
     public async Task<AdminBasicInfo?> GetAccessibleActiveAdminAsync(
         Guid adminId,
         string permissionCode,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
         if (admin is null || admin.IsDeleted || !admin.IsActive)
@@ -31,7 +30,8 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             permissionCode,
-            ct);
+            ct
+        );
 
         if (!CanAccessAdmin(admin, accessibleTenantIds))
             return null;
@@ -43,7 +43,8 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
             admin.Email,
             admin.TenantId,
             admin.Tenant?.Name,
-            admin.TenantId is null && admin.IsSuperAdmin);
+            admin.TenantId is null && admin.IsSuperAdmin
+        );
     }
 
     private static bool CanAccessAdmin(Admin admin, IReadOnlyList<Guid>? accessibleTenantIds)

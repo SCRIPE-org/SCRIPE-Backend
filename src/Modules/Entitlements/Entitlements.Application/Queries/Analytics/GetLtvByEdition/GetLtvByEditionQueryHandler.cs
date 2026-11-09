@@ -1,8 +1,8 @@
-using Core.Application.Abstractions;
-using Entitlements.Application.Queries.Analytics.GetLtvByEdition;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.GetLtvByEdition;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.GetLtvByEdition;
@@ -22,7 +22,8 @@ public sealed class GetLtvByEditionQueryHandler
     public GetLtvByEditionQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IEditionRepository editionRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
@@ -30,7 +31,9 @@ public sealed class GetLtvByEditionQueryHandler
     }
 
     public async Task<Result<LtvAnalysisResponse>> Handle(
-        GetLtvByEditionQuery request, CancellationToken ct)
+        GetLtvByEditionQuery request,
+        CancellationToken ct
+    )
     {
         var now = DateTime.UtcNow;
         var allSubs = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
@@ -60,51 +63,78 @@ public sealed class GetLtvByEditionQueryHandler
 
             if (!hasEnoughData)
             {
-                editionLtvs.Add(new EditionLtv(
-                    _idEncryption.Encrypt(editionId), editionName, 0, 0, 0, subsList.Count, true));
+                editionLtvs.Add(
+                    new EditionLtv(
+                        _idEncryption.Encrypt(editionId),
+                        editionName,
+                        0,
+                        0,
+                        0,
+                        subsList.Count,
+                        true
+                    )
+                );
                 continue;
             }
 
             // Calculate average lifetime (months)
-            var lifetimes = subsList.Select(s =>
-            {
-                var end = s.EndDate ?? now;
-                return Math.Max(1, (end - s.StartDate).TotalDays / 30.0);
-            }).ToList();
+            var lifetimes = subsList
+                .Select(s =>
+                {
+                    var end = s.EndDate ?? now;
+                    return Math.Max(1, (end - s.StartDate).TotalDays / 30.0);
+                })
+                .ToList();
 
             var avgLifetime = (decimal)lifetimes.Average();
             var hasMinDuration = avgLifetime >= minMonths;
 
             if (!hasMinDuration)
             {
-                editionLtvs.Add(new EditionLtv(
-                    _idEncryption.Encrypt(editionId), editionName, 0, 0, 0, subsList.Count, true));
+                editionLtvs.Add(
+                    new EditionLtv(
+                        _idEncryption.Encrypt(editionId),
+                        editionName,
+                        0,
+                        0,
+                        0,
+                        subsList.Count,
+                        true
+                    )
+                );
                 continue;
             }
 
             // Calculate average monthly revenue (using TotalAmountUsd for normalization)
             var avgMonthlyRevenue = subsList.Average(s =>
             {
-                var months = Math.Max(1, (decimal)((s.EndDate ?? now) - s.StartDate).TotalDays / 30m);
+                var months = Math.Max(
+                    1,
+                    (decimal)((s.EndDate ?? now) - s.StartDate).TotalDays / 30m
+                );
                 return s.TotalAmountUsd / months;
             });
 
             var avgLtv = Math.Round(avgMonthlyRevenue * avgLifetime, 2);
 
-            editionLtvs.Add(new EditionLtv(
-                _idEncryption.Encrypt(editionId),
-                editionName,
-                avgLtv,
-                Math.Round(avgMonthlyRevenue, 2),
-                Math.Round(avgLifetime, 1),
-                subsList.Count,
-                false
-            ));
+            editionLtvs.Add(
+                new EditionLtv(
+                    _idEncryption.Encrypt(editionId),
+                    editionName,
+                    avgLtv,
+                    Math.Round(avgMonthlyRevenue, 2),
+                    Math.Round(avgLifetime, 1),
+                    subsList.Count,
+                    false
+                )
+            );
         }
 
-        return Result.Success<LtvAnalysisResponse>(new LtvAnalysisResponse
-        {
-            Editions = editionLtvs.OrderByDescending(e => e.AverageLtv).ToList(),
-        });
+        return Result.Success<LtvAnalysisResponse>(
+            new LtvAnalysisResponse
+            {
+                Editions = editionLtvs.OrderByDescending(e => e.AverageLtv).ToList(),
+            }
+        );
     }
 }

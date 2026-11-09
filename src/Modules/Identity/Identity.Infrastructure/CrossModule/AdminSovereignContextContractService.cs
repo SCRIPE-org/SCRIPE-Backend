@@ -21,16 +21,16 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
         CancellationToken ct = default
     )
     {
-        var admin = await _dbContext.Admins
-            .IgnoreQueryFilters()
+        var admin = await _dbContext
+            .Admins.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin is null)
             return null;
 
-        var pref = await _dbContext.AdminPreferences
-            .IgnoreQueryFilters()
+        var pref = await _dbContext
+            .AdminPreferences.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
 

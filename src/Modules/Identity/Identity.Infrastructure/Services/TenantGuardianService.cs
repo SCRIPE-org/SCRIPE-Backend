@@ -145,7 +145,7 @@ public class TenantGuardianService : ITenantGuardianService
         var admin = await _db
             .Admins.AsNoTracking()
             .Include(a => a.AdminRoles)
-            .ThenInclude(ar => ar.Role)
+                .ThenInclude(ar => ar.Role)
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)

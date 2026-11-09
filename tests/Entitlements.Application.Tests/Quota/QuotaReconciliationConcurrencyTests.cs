@@ -1,7 +1,7 @@
-using Core.Application.Abstractions;
-using AwesomeAssertions;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Data.Common;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Entitlements.Application.Tests.Quota;
 
@@ -33,23 +33,40 @@ public sealed class QuotaReconciliationConcurrencyTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 10, reserved: 0, max: 500, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 10,
+            reserved: 0,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         var gate = new ReconcileUpdateGateInterceptor();
         var reconcileTask = Task.Run(async () =>
         {
             await using var ctx = harness.CreateContext(tenantId, gate);
-            return await harness.CreateRepository(ctx)
-                .ReconcileAsync(tenantId, ResourceType, used: 10, reserved: 0, periodStartUtc: April);
+            return await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 10,
+                    reserved: 0,
+                    periodStartUtc: April
+                );
         });
 
         await gate.UpdateReached.WaitAsync(TimeSpan.FromSeconds(5));
         try
         {
             await using var reserveContext = harness.CreateContext(tenantId);
-            (await harness.CreateRepository(reserveContext)
-                    .TryReserveSlotAsync(tenantId, ResourceType))
-                .Should().BeTrue();
+            (
+                await harness
+                    .CreateRepository(reserveContext)
+                    .TryReserveSlotAsync(tenantId, ResourceType)
+            )
+                .Should()
+                .BeTrue();
         }
         finally
         {
@@ -57,9 +74,9 @@ public sealed class QuotaReconciliationConcurrencyTests
         }
 
         (await reconcileTask).Should().Be(0, "the source snapshot became stale before its write");
-        (await harness.ReadAsync(tenantId, ResourceType))!.Reserved.Should().Be(
-            1,
-            "the concurrent reserve delta must survive reconciliation");
+        (await harness.ReadAsync(tenantId, ResourceType))!
+            .Reserved.Should()
+            .Be(1, "the concurrent reserve delta must survive reconciliation");
     }
 
     [Fact]
@@ -70,33 +87,51 @@ public sealed class QuotaReconciliationConcurrencyTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 10, reserved: 0, max: 500, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 10,
+            reserved: 0,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         var start = new TaskCompletionSource();
 
-        var reserves = Enumerable.Range(0, 20).Select(async _ =>
-        {
-            await start.Task;
-            await using var ctx = harness.CreateContext(tenantId);
-            await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType);
-        });
+        var reserves = Enumerable
+            .Range(0, 20)
+            .Select(async _ =>
+            {
+                await start.Task;
+                await using var ctx = harness.CreateContext(tenantId);
+                await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType);
+            });
 
         var reconcile = Task.Run(async () =>
         {
             await start.Task;
             await using var ctx = harness.CreateContext(tenantId);
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 12, reserved: 5, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 12,
+                    reserved: 5,
+                    periodStartUtc: April
+                );
         });
 
         start.SetResult();
         await Task.WhenAll(reserves.Append(reconcile));
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
-        counter!.Reserved.Should().BeGreaterThanOrEqualTo(0, "the non-negative invariant is absolute");
+        counter!
+            .Reserved.Should()
+            .BeGreaterThanOrEqualTo(0, "the non-negative invariant is absolute");
         counter.Used.Should().BeGreaterThanOrEqualTo(0);
-        counter.Used.Should().BeOneOf(
-            [10, 12],
-            "Used is only written by the reconcile in this scenario");
+        counter
+            .Used.Should()
+            .BeOneOf([10, 12], "Used is only written by the reconcile in this scenario");
     }
 
     [Fact]
@@ -108,12 +143,26 @@ public sealed class QuotaReconciliationConcurrencyTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 10, reserved: 0, max: 500, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 10,
+            reserved: 0,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         // A sweep whose counts were already stale when it wrote them.
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 12, reserved: 2, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 12,
+                    reserved: 2,
+                    periodStartUtc: April
+                );
         }
 
         // Reserves landed after the count was taken and are now unrepresented.
@@ -126,7 +175,15 @@ public sealed class QuotaReconciliationConcurrencyTests
         // The next sweep re-derives from source — four live holds — and the counter is correct again.
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 12, reserved: 4, periodStartUtc: April);
+            await harness
+                .CreateRepository(ctx)
+                .ReconcileAsync(
+                    tenantId,
+                    ResourceType,
+                    used: 12,
+                    reserved: 4,
+                    periodStartUtc: April
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -141,15 +198,32 @@ public sealed class QuotaReconciliationConcurrencyTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(
-            tenantId, ResourceType, used: 1, reserved: 1, max: 500, usagePeriodStartUtc: April);
+            tenantId,
+            ResourceType,
+            used: 1,
+            reserved: 1,
+            max: 500,
+            usagePeriodStartUtc: April
+        );
 
         var start = new TaskCompletionSource();
-        var sweeps = Enumerable.Range(0, 8).Select(async _ =>
-        {
-            await start.Task;
-            await using var ctx = harness.CreateContext(tenantId);
-            await harness.CreateRepository(ctx).ReconcileAsync(tenantId, ResourceType, used: 20, reserved: 3, periodStartUtc: April);
-        }).ToList();
+        var sweeps = Enumerable
+            .Range(0, 8)
+            .Select(async _ =>
+            {
+                await start.Task;
+                await using var ctx = harness.CreateContext(tenantId);
+                await harness
+                    .CreateRepository(ctx)
+                    .ReconcileAsync(
+                        tenantId,
+                        ResourceType,
+                        used: 20,
+                        reserved: 3,
+                        periodStartUtc: April
+                    );
+            })
+            .ToList();
 
         start.SetResult();
         await Task.WhenAll(sweeps);
@@ -162,10 +236,12 @@ public sealed class QuotaReconciliationConcurrencyTests
 
     private sealed class ReconcileUpdateGateInterceptor : DbCommandInterceptor
     {
-        private readonly TaskCompletionSource _updateReached =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _continue =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _updateReached = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _continue = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private int _intercepted;
 
         public Task UpdateReached => _updateReached.Task;
@@ -176,12 +252,21 @@ public sealed class QuotaReconciliationConcurrencyTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             var isReconcileUpdate =
                 command.CommandText.Contains("UPDATE", StringComparison.OrdinalIgnoreCase)
-                && (command.CommandText.Contains("UsagePeriodStartUtc", StringComparison.OrdinalIgnoreCase)
-                    || command.CommandText.Contains("usage_period_start_utc", StringComparison.OrdinalIgnoreCase));
+                && (
+                    command.CommandText.Contains(
+                        "UsagePeriodStartUtc",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || command.CommandText.Contains(
+                        "usage_period_start_utc",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
 
             if (isReconcileUpdate && Interlocked.Exchange(ref _intercepted, 1) == 0)
             {

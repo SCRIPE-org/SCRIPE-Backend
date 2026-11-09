@@ -34,6 +34,6 @@ public class FacilityResourceProfile : AuditableEntity<Guid>, ITenantAwareEntity
 
     public virtual OperatingPolicy? OperatingPolicy { get; set; }
 
-    public virtual ICollection<FacilityResourceUsageType> UsageTypes { get; set; } = new List<FacilityResourceUsageType>();
-
+    public virtual ICollection<FacilityResourceUsageType> UsageTypes { get; set; } =
+        new List<FacilityResourceUsageType>();
 }

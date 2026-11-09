@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Menu;
 /// <summary>
 /// Validator for DeleteMenuOverrideCommand.
 /// </summary>
-public sealed class DeleteMenuOverrideCommandValidator : AbstractValidator<DeleteMenuOverrideCommand>
+public sealed class DeleteMenuOverrideCommandValidator
+    : AbstractValidator<DeleteMenuOverrideCommand>
 {
     public DeleteMenuOverrideCommandValidator()
     {

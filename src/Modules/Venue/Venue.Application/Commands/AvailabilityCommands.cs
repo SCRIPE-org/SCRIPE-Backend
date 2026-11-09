@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using Venue.Domain.Entities;
 using Core.Application.Idempotency;
+using Venue.Domain.Entities;
 
 namespace Venue.Application.Commands;
 

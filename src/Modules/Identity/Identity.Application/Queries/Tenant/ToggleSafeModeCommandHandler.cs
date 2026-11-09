@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
-
 
 // ═══════════════════════════════════════════════════════════
 // TOGGLE SAFE MODE (system admin only)
@@ -18,8 +17,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Executes the business operations for processing the <see cref="ToggleSafeMode"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class ToggleSafeModeCommandHandler
-    : IRequestHandler<ToggleSafeModeCommand, Result>
+public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeModeCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepo;
@@ -34,7 +32,8 @@ public sealed class ToggleSafeModeCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _tenantRepository = tenantRepository;
         _customizationRepo = customizationRepo;
@@ -48,7 +47,10 @@ public sealed class ToggleSafeModeCommandHandler
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         var tenantId = tenantIdDecrypted.Value;
 
         // This handler's own header comment states "system admin only." Tenant has no
@@ -69,17 +71,20 @@ public sealed class ToggleSafeModeCommandHandler
         settings.IsSafeMode = request.Enable;
 
         // Audit log for safe mode toggle
-        await _customizationRepo.AddAuditLogAsync(new SettingsAuditLog
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ChangedByAdminId = _currentUser.Id!.Value,
-            ChangeType = request.Enable ? "safe-mode-on" : "safe-mode-off",
-            PreviousValueJson = null,
-            NewValueJson = null,
-            VersionNumber = settings.SettingsVersion,
-            ChangedAt = DateTime.UtcNow
-        }, ct);
+        await _customizationRepo.AddAuditLogAsync(
+            new SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangeType = request.Enable ? "safe-mode-on" : "safe-mode-off",
+                PreviousValueJson = null,
+                NewValueJson = null,
+                VersionNumber = settings.SettingsVersion,
+                ChangedAt = DateTime.UtcNow,
+            },
+            ct
+        );
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);

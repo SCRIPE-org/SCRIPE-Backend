@@ -16,7 +16,10 @@ public interface IBookingRequestRepository : IRepository<Entity, Guid>
 
     /// <summary>Paged bookingRequests, optionally scoped to one reservation (the natural filter — a BookingRequest belongs to exactly one Reservation and has no ResourceId of its own).</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, Guid? reservationId = null, IReadOnlyCollection<Guid>? allowedResourceIds = null, CancellationToken ct = default);
+        int page,
+        int pageSize,
+        Guid? reservationId = null,
+        IReadOnlyCollection<Guid>? allowedResourceIds = null,
+        CancellationToken ct = default
+    );
 }
-
-

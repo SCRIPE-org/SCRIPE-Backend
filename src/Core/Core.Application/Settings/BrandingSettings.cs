@@ -8,6 +8,7 @@ namespace Core.Application.Settings;
 public class BrandingSettings
 {
     public const string SectionName = "Branding";
+
     /// <summary>Display name of the platform (e.g. "SCRIPE", "MyPlatform")</summary>
     public string PlatformName { get; set; } = "SCRIPE";
 

@@ -1,8 +1,8 @@
-using Entitlements.Application.Queries.EditionCategories.GetEditionCategories;
+using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.EditionCategories.GetEditionCategories;
 
 namespace Entitlements.Application.Queries.EditionCategories.GetEditionCategories;
 

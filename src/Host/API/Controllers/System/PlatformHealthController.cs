@@ -1,13 +1,13 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Identity.Application.DTOs.PlatformHealth;
 using Identity.Application.Queries.PlatformHealth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -48,4 +48,3 @@ public class PlatformHealthController : ControllerBase
         return Ok(result);
     }
 }
-

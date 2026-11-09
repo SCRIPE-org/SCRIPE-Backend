@@ -74,11 +74,7 @@ public sealed class GetAccountPreferencesQueryHandler
                             : null;
                         var combo = el.TryGetProperty("combo", out var pCmb)
                             ? pCmb.GetString()
-                            : (
-                                el.TryGetProperty("keyCombo", out var pKc)
-                                    ? pKc.GetString()
-                                    : null
-                            );
+                            : (el.TryGetProperty("keyCombo", out var pKc) ? pKc.GetString() : null);
                         if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(label))
                             parsed.Add(new AccountHotkeyItemDto(id, label, combo ?? "Ctrl+K"));
                     }
@@ -106,9 +102,7 @@ public sealed class GetAccountPreferencesQueryHandler
                     foreach (var el in doc.RootElement.EnumerateArray())
                     {
                         var id = el.TryGetProperty("id", out var pId) ? pId.GetString() : null;
-                        var name = el.TryGetProperty("name", out var pNm)
-                            ? pNm.GetString()
-                            : null;
+                        var name = el.TryGetProperty("name", out var pNm) ? pNm.GetString() : null;
                         var mod = el.TryGetProperty("module", out var pMod)
                             ? pMod.GetString()
                             : "Identity";
@@ -140,6 +134,7 @@ public sealed class GetAccountPreferencesQueryHandler
             pref.NumeralSystem,
             pref.CalendarSystem,
             pref.FirstDayOfWeek,
+            pref.ToastPosition ?? "top-right",
             hotkeys,
             presets
         );

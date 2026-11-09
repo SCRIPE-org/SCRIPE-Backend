@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Interfaces;
 
@@ -12,5 +12,8 @@ using Entity = Entities.DiscountRule;
 public interface IDiscountRuleRepository : IRepository<Entity, Guid>
 {
     /// <summary>Discount rules configured for a given offering, priority descending.</summary>
-    Task<IReadOnlyList<Entity>> GetByOfferingIdAsync(Guid offeringId, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByOfferingIdAsync(
+        Guid offeringId,
+        CancellationToken ct = default
+    );
 }

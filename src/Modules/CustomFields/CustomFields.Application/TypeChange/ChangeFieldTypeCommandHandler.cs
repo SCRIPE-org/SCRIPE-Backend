@@ -71,7 +71,8 @@ public sealed partial class ChangeFieldTypeCommandHandler
         ICurrentUser currentUser,
         IDateTimeProvider clock,
         ILogger<ChangeFieldTypeCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _definitions = definitions;
@@ -88,14 +89,19 @@ public sealed partial class ChangeFieldTypeCommandHandler
     }
 
     public async Task<Result<ChangeFieldTypeResult>> Handle(
-        ChangeFieldTypeCommand request, CancellationToken ct)
+        ChangeFieldTypeCommand request,
+        CancellationToken ct
+    )
     {
         // Defence in depth. The endpoint is permission-gated, but a one-shot operation that rewrites
         // stored data across every tenant re-checks authority server-side, the same idiom the two
         // backfill handlers use.
         if (!_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, "Changing a field type requires a Super Admin.");
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Changing a field type requires a Super Admin."
+            );
         }
 
         var fieldId = _enc.TryDecrypt(request.FieldId);
@@ -117,7 +123,8 @@ public sealed partial class ChangeFieldTypeCommandHandler
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                $"This field is already {sourceType}.");
+                $"This field is already {sourceType}."
+            );
         }
 
         if (kind == ConversionKind.Impossible)
@@ -127,7 +134,8 @@ public sealed partial class ChangeFieldTypeCommandHandler
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
                 $"A {sourceType} field cannot be changed to {request.TargetType}. "
-                + "No conversion is defined between those types.");
+                    + "No conversion is defined between those types."
+            );
         }
 
         if (kind == ConversionKind.Lossy && !request.ConfirmDataLoss)
@@ -135,7 +143,8 @@ public sealed partial class ChangeFieldTypeCommandHandler
             return Error.Conflict(
                 ErrorCodes.ValidationFailed,
                 $"Changing {sourceType} to {request.TargetType} can lose data for some records. "
-                + "Re-send with confirmation to proceed.");
+                    + "Re-send with confirmation to proceed."
+            );
         }
 
         var total = await _values.CountByDefinitionIgnoringTenantAsync(field.Id, ct);
@@ -146,17 +155,25 @@ public sealed partial class ChangeFieldTypeCommandHandler
         {
             _logger.LogInformation(
                 "Type change refused for field {FieldId} ({From} to {To}): {Count} of {Total} values "
-                + "cannot convert.",
-                field.Id, sourceType, request.TargetType, refusals.Count, total);
+                    + "cannot convert.",
+                field.Id,
+                sourceType,
+                request.TargetType,
+                refusals.Count,
+                total
+            );
 
-            return Result.Success(new ChangeFieldTypeResult(
-                JobRunId: Guid.Empty,
-                Kind: kind,
-                Examined: total,
-                Converted: 0,
-                Refusals: refusals.Take(ChangeFieldTypeResult.MaxReportedRefusals).ToList(),
-                TotalRefusals: refusals.Count,
-                Applied: false));
+            return Result.Success(
+                new ChangeFieldTypeResult(
+                    JobRunId: Guid.Empty,
+                    Kind: kind,
+                    Examined: total,
+                    Converted: 0,
+                    Refusals: refusals.Take(ChangeFieldTypeResult.MaxReportedRefusals).ToList(),
+                    TotalRefusals: refusals.Count,
+                    Applied: false
+                )
+            );
         }
 
         // ── Phase two: apply. ────────────────────────────────────────────────────────────────
@@ -168,14 +185,20 @@ public sealed partial class ChangeFieldTypeCommandHandler
         for (var skip = 0; skip < total; skip += BatchSize)
         {
             var batch = await _values.GetPageByDefinitionIgnoringTenantAsync(
-                field.Id, skip, BatchSize, ct);
+                field.Id,
+                skip,
+                BatchSize,
+                ct
+            );
             if (batch.Count == 0)
             {
                 break;
             }
 
             var optionIds = await _valueOptions.GetOptionIdsByValueIdsIgnoringTenantAsync(
-                batch.Select(v => v.Id).ToList(), ct);
+                batch.Select(v => v.Id).ToList(),
+                ct
+            );
 
             foreach (var value in batch)
             {
@@ -184,20 +207,29 @@ public sealed partial class ChangeFieldTypeCommandHandler
                 // Snapshot BEFORE converting. Capturing afterwards would store the converted state and
                 // make the rollback a no-op that reported success -- the single worst failure available
                 // to this feature, because it looks like it worked.
-                await _snapshots.AddAsync(new FieldValueSnapshot
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = value.TenantId,
-                    JobRunId = jobRunId,
-                    EntityFieldValueId = value.Id,
-                    FieldDefinitionId = field.Id,
-                    PriorStateJson = FieldValuePriorState.Capture(value, selected, sourceType).Serialize(),
-                    CapturedAtUtc = now,
-                    ExpiresAtUtc = expiresAt,
-                }, ct);
+                await _snapshots.AddAsync(
+                    new FieldValueSnapshot
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = value.TenantId,
+                        JobRunId = jobRunId,
+                        EntityFieldValueId = value.Id,
+                        FieldDefinitionId = field.Id,
+                        PriorStateJson = FieldValuePriorState
+                            .Capture(value, selected, sourceType)
+                            .Serialize(),
+                        CapturedAtUtc = now,
+                        ExpiresAtUtc = expiresAt,
+                    },
+                    ct
+                );
 
                 var outcome = ValueTypeConversion.Convert(
-                    value, sourceType, request.TargetType, selected);
+                    value,
+                    sourceType,
+                    request.TargetType,
+                    selected
+                );
 
                 if (!outcome.Converted)
                 {
@@ -208,7 +240,8 @@ public sealed partial class ChangeFieldTypeCommandHandler
                     return Error.Conflict(
                         ErrorCodes.ValidationFailed,
                         $"Value {value.Id} became unconvertible after the check passed "
-                        + $"({outcome.Reason}). Nothing has been changed.");
+                            + $"({outcome.Reason}). Nothing has been changed."
+                    );
                 }
 
                 _values.Update(value);
@@ -227,17 +260,25 @@ public sealed partial class ChangeFieldTypeCommandHandler
 
         _logger.LogWarning(
             "Field {FieldId} type changed from {From} to {To}. {Converted} values converted. "
-            + "Rollback handle {JobRunId}, valid until {ExpiresAt:O}.",
-            field.Id, sourceType, request.TargetType, converted, jobRunId, expiresAt);
+                + "Rollback handle {JobRunId}, valid until {ExpiresAt:O}.",
+            field.Id,
+            sourceType,
+            request.TargetType,
+            converted,
+            jobRunId,
+            expiresAt
+        );
 
-        return Result.Success(new ChangeFieldTypeResult(
-            JobRunId: jobRunId,
-            Kind: kind,
-            Examined: total,
-            Converted: converted,
-            Refusals: [],
-            TotalRefusals: 0,
-            Applied: true));
+        return Result.Success(
+            new ChangeFieldTypeResult(
+                JobRunId: jobRunId,
+                Kind: kind,
+                Examined: total,
+                Converted: converted,
+                Refusals: [],
+                TotalRefusals: 0,
+                Applied: true
+            )
+        );
     }
 }
-

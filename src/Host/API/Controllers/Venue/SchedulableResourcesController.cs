@@ -1,15 +1,15 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
-using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -37,26 +37,33 @@ public class SchedulableResourcesController : ControllerBase
     /// </summary>
     [HttpGet]
     [PermissionRequired("schedulable-resources.view")]
-    [ProducesResponseType(typeof(PagedResult<SchedulableResourceListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<SchedulableResourceListResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetSchedulableResources(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? search = null,
-                [FromQuery] string[]? facilityResourceProfileIds = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string[]? facilityResourceProfileIds = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var profileIds = facilityResourceProfileIds?
-            .SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var profileIds = facilityResourceProfileIds
+            ?.SelectMany(value =>
+                value.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+            )
             .ToArray();
         var query = new GetSchedulableResourcesQuery(page, pageSize, search, profileIds);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -66,14 +73,15 @@ public class SchedulableResourcesController : ControllerBase
     [PermissionRequired("schedulable-resources.view")]
     [ProducesResponseType(typeof(SchedulableResourceResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetSchedulableResource(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetSchedulableResource(
+        string id,
+        CancellationToken ct = default
+    )
     {
         var query = new GetSchedulableResourceByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -86,22 +94,23 @@ public class SchedulableResourcesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateSchedulableResource(
-          [FromBody] CreateSchedulableResourceRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateSchedulableResourceRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateSchedulableResourceCommand(
-        request.FacilityResourceProfileId,
-        request.Name,
-        request.Description,
-        request.ParentSchedulableResourceId,
-        request.IsComposite,
-        request.NamedUnitLabel,
-        request.UnitCount,
-        request.AllocationMode,
-        request.MaxConcurrentUsage,
-        request.SlotPolicy,
-        request.ImageUrl,
-        request.PhotoMetadata
+            request.FacilityResourceProfileId,
+            request.Name,
+            request.Description,
+            request.ParentSchedulableResourceId,
+            request.IsComposite,
+            request.NamedUnitLabel,
+            request.UnitCount,
+            request.AllocationMode,
+            request.MaxConcurrentUsage,
+            request.SlotPolicy,
+            request.ImageUrl,
+            request.PhotoMetadata
         );
 
         var result = await _mediator.Send(command, ct);
@@ -122,9 +131,10 @@ public class SchedulableResourcesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateSchedulableResource(
-          string id,
-          [FromBody] UpdateSchedulableResourceRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateSchedulableResourceRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateSchedulableResourceCommand(
             id,
@@ -137,11 +147,11 @@ public class SchedulableResourcesController : ControllerBase
             request.AllocationMode,
             request.MaxConcurrentUsage,
             request.SlotPolicy,
-        request.ImageUrl,
-        request.PhotoMetadata
+            request.ImageUrl,
+            request.PhotoMetadata
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
 
         var result = await _mediator.Send(command, ct);
@@ -161,15 +171,15 @@ public class SchedulableResourcesController : ControllerBase
     [PermissionRequired("schedulable-resources.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteSchedulableResource(string id, CancellationToken ct =
-          default)
+    public async Task<IActionResult> DeleteSchedulableResource(
+        string id,
+        CancellationToken ct = default
+    )
     {
         var command = new DeleteSchedulableResourceCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-        ? NoContent()
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get the full publication checklist for a schedulable resource.</summary>
@@ -177,14 +187,15 @@ public class SchedulableResourcesController : ControllerBase
     [PermissionRequired("schedulable-resources.view")]
     [ProducesResponseType(typeof(PublicationChecklistReport), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetPublicationChecklist(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetPublicationChecklist(
+        string id,
+        CancellationToken ct = default
+    )
     {
         var query = new GetSchedulableResourcePublicationChecklistQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Publish a schedulable resource for operational scheduling.</summary>
@@ -194,7 +205,10 @@ public class SchedulableResourcesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> PublishSchedulableResource(string id, CancellationToken ct = default)
+    public async Task<IActionResult> PublishSchedulableResource(
+        string id,
+        CancellationToken ct = default
+    )
     {
         var command = new PublishSchedulableResourceCommand(id);
         var result = await _mediator.Send(command, ct);

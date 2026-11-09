@@ -17,14 +17,19 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class MultiSelectValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private MultiSelectValueTypeHandler CreateHandler() => new(_localizer);
 
-    private static CustomField Definition(string options = "Red\nGreen\nBlue", string key = "colors") => new()
-    {
-        ValueType = CustomFieldValueType.MultiSelect,
-        Key = key,
-        Options = options,
-    };
+    private static CustomField Definition(
+        string options = "Red\nGreen\nBlue",
+        string key = "colors"
+    ) =>
+        new()
+        {
+            ValueType = CustomFieldValueType.MultiSelect,
+            Key = key,
+            Options = options,
+        };
 
     [Fact]
     public void Type_ShouldBeMultiSelect() =>
@@ -71,8 +76,11 @@ public sealed class MultiSelectValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        scalar.Should().BeAssignableTo<IReadOnlyList<string>>()
-            .Which.Should().Equal("Blue", "Red", "Green");
+        scalar
+            .Should()
+            .BeAssignableTo<IReadOnlyList<string>>()
+            .Which.Should()
+            .Equal("Blue", "Red", "Green");
     }
 
     [Fact]
@@ -173,7 +181,11 @@ public sealed class MultiSelectValueTypeHandlerTests
         var result = CreateHandler().Validate(new List<string> { "Blue", "Red" }, Definition());
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().Equal("Blue", "Red");
+        result
+            .Value.Should()
+            .BeAssignableTo<IReadOnlyList<string>>()
+            .Which.Should()
+            .Equal("Blue", "Red");
     }
 
     [Fact]
@@ -182,7 +194,11 @@ public sealed class MultiSelectValueTypeHandlerTests
         var result = CreateHandler().Validate(new List<string> { " Red ", "Blue" }, Definition());
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().Equal("Red", "Blue");
+        result
+            .Value.Should()
+            .BeAssignableTo<IReadOnlyList<string>>()
+            .Which.Should()
+            .Equal("Red", "Blue");
     }
 
     [Fact]
@@ -197,7 +213,8 @@ public sealed class MultiSelectValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldFail_ForALabelNotInAllowedOptions()
     {
-        _localizer["customFields.values.selectInvalidOption", Arg.Any<object>()].Returns("Invalid option");
+        _localizer["customFields.values.selectInvalidOption", Arg.Any<object>()]
+            .Returns("Invalid option");
 
         var result = CreateHandler().Validate(new List<string> { "Purple" }, Definition());
 
@@ -208,7 +225,8 @@ public sealed class MultiSelectValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldPreserveCaseSensitivity_RejectingDifferentCasing()
     {
-        _localizer["customFields.values.selectInvalidOption", Arg.Any<object>()].Returns("Invalid option");
+        _localizer["customFields.values.selectInvalidOption", Arg.Any<object>()]
+            .Returns("Invalid option");
 
         var result = CreateHandler().Validate(new List<string> { "red" }, Definition());
 
@@ -219,9 +237,11 @@ public sealed class MultiSelectValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldFail_ForADuplicateSelection()
     {
-        _localizer["customFields.values.multiSelectDuplicateOption", Arg.Any<object>()].Returns("Duplicate");
+        _localizer["customFields.values.multiSelectDuplicateOption", Arg.Any<object>()]
+            .Returns("Duplicate");
 
-        var result = CreateHandler().Validate(new List<string> { "Red", "Blue", "Red" }, Definition());
+        var result = CreateHandler()
+            .Validate(new List<string> { "Red", "Blue", "Red" }, Definition());
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Code.Should().Be(ErrorCodes.Unique);
@@ -230,11 +250,14 @@ public sealed class MultiSelectValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldFail_WhenSelectionCountExceedsTheCeiling()
     {
-        _localizer["customFields.values.multiSelectTooManySelections", Arg.Any<object>()].Returns("Too many");
+        _localizer["customFields.values.multiSelectTooManySelections", Arg.Any<object>()]
+            .Returns("Too many");
         var manyOptions = string.Join('\n', Enumerable.Range(1, 25).Select(i => $"Option{i}"));
         var definition = Definition(options: manyOptions);
-        var submitted = Enumerable.Range(1, MultiSelectValueTypeHandler.MaxSelections + 1)
-            .Select(i => $"Option{i}").ToList();
+        var submitted = Enumerable
+            .Range(1, MultiSelectValueTypeHandler.MaxSelections + 1)
+            .Select(i => $"Option{i}")
+            .ToList();
 
         var result = CreateHandler().Validate(submitted, definition);
 
@@ -245,11 +268,15 @@ public sealed class MultiSelectValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldSucceed_WhenSelectionCountEqualsTheCeilingExactly()
     {
-        var manyOptions = string.Join('\n', Enumerable.Range(1, MultiSelectValueTypeHandler.MaxSelections)
-            .Select(i => $"Option{i}"));
+        var manyOptions = string.Join(
+            '\n',
+            Enumerable.Range(1, MultiSelectValueTypeHandler.MaxSelections).Select(i => $"Option{i}")
+        );
         var definition = Definition(options: manyOptions);
-        var submitted = Enumerable.Range(1, MultiSelectValueTypeHandler.MaxSelections)
-            .Select(i => $"Option{i}").ToList();
+        var submitted = Enumerable
+            .Range(1, MultiSelectValueTypeHandler.MaxSelections)
+            .Select(i => $"Option{i}")
+            .ToList();
 
         var result = CreateHandler().Validate(submitted, definition);
 
@@ -270,12 +297,31 @@ public sealed class MultiSelectValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetTextColumnToNewlineJoinedLabels_AndNullEveryOtherColumn()
     {
-        string? text = "sentinel"; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = "sentinel";
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write(new List<string> { "Red", "Blue" }, new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                new List<string> { "Red", "Blue" },
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().Be("Red\nBlue");
         number.Should().BeNull();
@@ -292,16 +338,32 @@ public sealed class MultiSelectValueTypeHandlerTests
     {
         string? text = "sentinel";
 
-        CreateHandler().Write(new List<string>(), new ValueColumnWriter(
-            v => text = v, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                new List<string>(),
+                new ValueColumnWriter(
+                    v => text = v,
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().BeNull();
     }
 
     [Fact]
     public void SerializeLabels_ShouldJoinWithNewlines_InGivenOrder() =>
-        MultiSelectValueTypeHandler.SerializeLabels(new List<string> { "Red", "Green", "Blue" })
-            .Should().Be("Red\nGreen\nBlue");
+        MultiSelectValueTypeHandler
+            .SerializeLabels(new List<string> { "Red", "Green", "Blue" })
+            .Should()
+            .Be("Red\nGreen\nBlue");
 
     [Fact]
     public void SerializeLabels_ShouldReturnNull_ForNullOrEmpty()
@@ -314,16 +376,54 @@ public sealed class MultiSelectValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldSplitValueTextBackIntoLabels_InStoredOrder() =>
-        CreateHandler().Project(new ValueColumnReader("Red\nGreen\nBlue", null, null, null, null, null, null, null, null, null))
-            .Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().Equal("Red", "Green", "Blue");
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    "Red\nGreen\nBlue",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .BeAssignableTo<IReadOnlyList<string>>()
+            .Which.Should()
+            .Equal("Red", "Green", "Blue");
 
     [Fact]
     public void Project_ShouldReturnNull_ForNullValueText() =>
-        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null, null, null, null)).Should().BeNull();
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(null, null, null, null, null, null, null, null, null, null)
+            )
+            .Should()
+            .BeNull();
 
     [Fact]
     public void Project_ShouldReturnNull_ForEmptyValueText() =>
-        CreateHandler().Project(new ValueColumnReader(string.Empty, null, null, null, null, null, null, null, null, null)).Should().BeNull();
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    string.Empty,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .BeNull();
 
     [Fact]
     public void Project_RoundTrips_WriteThenProject_ForTheSameLabelSet()
@@ -332,9 +432,24 @@ public sealed class MultiSelectValueTypeHandlerTests
         string? text = null;
         var labels = new List<string> { "Red", "Green", "Blue" };
 
-        handler.Write(labels, new ValueColumnWriter(
-            v => text = v, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }));
-        var projected = handler.Project(new ValueColumnReader(text, null, null, null, null, null, null, null, null, null));
+        handler.Write(
+            labels,
+            new ValueColumnWriter(
+                v => text = v,
+                _ => { },
+                _ => { },
+                _ => { },
+                _ => { },
+                _ => { },
+                _ => { },
+                _ => { },
+                _ => { },
+                _ => { }
+            )
+        );
+        var projected = handler.Project(
+            new ValueColumnReader(text, null, null, null, null, null, null, null, null, null)
+        );
 
         projected.Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().Equal(labels);
     }

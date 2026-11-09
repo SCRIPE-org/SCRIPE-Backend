@@ -26,7 +26,8 @@ public sealed record OptionSetBindingResult(
     int Updated,
     int Deactivated,
     int Untouched,
-    int PreservedLocalOptions);
+    int PreservedLocalOptions
+);
 
 /// <summary>
 /// Bind a field version to a published option-set version for the FIRST time, materialising the set's
@@ -47,7 +48,10 @@ public sealed record OptionSetBindingResult(
 /// </para>
 /// </summary>
 public sealed record BindOptionSetCommand(string FieldVersionId, string OptionSetVersionId)
-    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<OptionSetBindingResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -66,7 +70,10 @@ public sealed record BindOptionSetCommand(string FieldVersionId, string OptionSe
 /// </para>
 /// </summary>
 public sealed record RebindOptionSetCommand(string FieldVersionId, string OptionSetVersionId)
-    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<OptionSetBindingResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -93,7 +100,10 @@ public sealed record RebindOptionSetCommand(string FieldVersionId, string Option
 /// </para>
 /// </summary>
 public sealed record UnbindOptionSetCommand(string FieldVersionId)
-    : ICommand<OptionSetBindingResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<OptionSetBindingResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";

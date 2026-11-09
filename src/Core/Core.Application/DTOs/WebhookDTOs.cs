@@ -206,6 +206,4 @@ public sealed record UpdateWebhookRequest(
 /// <summary>
 /// Request body for bulk toggle operations.
 /// </summary>
-public sealed record BulkToggleWebhookRequest(
-    bool IsActive
-);
+public sealed record BulkToggleWebhookRequest(bool IsActive);

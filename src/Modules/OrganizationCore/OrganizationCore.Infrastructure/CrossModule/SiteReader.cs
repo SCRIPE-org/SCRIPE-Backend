@@ -22,7 +22,11 @@ public sealed class SiteReader : ISiteReader
         _repository = repository;
     }
 
-    public async Task<Result<SiteSummary>> GetByIdAsync(Guid tenantId, Guid siteId, CancellationToken ct = default)
+    public async Task<Result<SiteSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid siteId,
+        CancellationToken ct = default
+    )
     {
         var site = await _repository.GetByIdAsync(siteId, ct);
 
@@ -36,14 +40,22 @@ public sealed class SiteReader : ISiteReader
         return new SiteSummary(site.Id, tenantId, site.Name, site.TimeZone);
     }
 
-    public async Task<IReadOnlyList<Result<SiteSummary>>> GetByIdsAsync(Guid tenantId, IEnumerable<Guid> siteIds, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Result<SiteSummary>>> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> siteIds,
+        CancellationToken ct = default
+    )
     {
         var distinctIds = siteIds.Distinct().ToList();
-        if (distinctIds.Count == 0) return [];
+        if (distinctIds.Count == 0)
+            return [];
 
         var query = _repository.AsNoTracking();
-        var sites = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
-            System.Linq.Queryable.Where(query, s => distinctIds.Contains(s.Id)), ct);
+        var sites =
+            await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
+                System.Linq.Queryable.Where(query, s => distinctIds.Contains(s.Id)),
+                ct
+            );
 
         var results = new List<Result<SiteSummary>>(distinctIds.Count);
         foreach (var id in distinctIds)
@@ -51,7 +63,9 @@ public sealed class SiteReader : ISiteReader
             var site = sites.FirstOrDefault(s => s.Id == id);
             if (site is null || site.TenantId != tenantId)
             {
-                results.Add(Error.NotFound(ErrorCodes.NotFound, "The referenced site was not found."));
+                results.Add(
+                    Error.NotFound(ErrorCodes.NotFound, "The referenced site was not found.")
+                );
             }
             else
             {

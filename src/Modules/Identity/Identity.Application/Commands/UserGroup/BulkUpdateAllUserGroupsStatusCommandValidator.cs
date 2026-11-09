@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Validator for BulkUpdateAllUserGroupsStatusCommand.
 /// </summary>
-public sealed class BulkUpdateAllUserGroupsStatusCommandValidator : AbstractValidator<BulkUpdateAllUserGroupsStatusCommand>
+public sealed class BulkUpdateAllUserGroupsStatusCommandValidator
+    : AbstractValidator<BulkUpdateAllUserGroupsStatusCommand>
 {
     public BulkUpdateAllUserGroupsStatusCommandValidator()
     {

@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
-using AwesomeAssertions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
@@ -62,16 +62,18 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     // ── Branch ──────────────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(UpdateBranchCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a branch unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(UpdateBranchCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a branch unless they are a Super Admin"
+    )]
     public async Task UpdateBranch_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var branchId = Guid.NewGuid();
         var entity = new Branch { Id = branchId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildUpdateBranchHandler(caller, entity).Handle(
-            NewUpdateBranchCommand(branchId), CancellationToken.None);
+        var result = await BuildUpdateBranchHandler(caller, entity)
+            .Handle(NewUpdateBranchCommand(branchId), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -84,23 +86,25 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Branch { Id = branchId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildUpdateBranchHandler(caller, entity).Handle(
-            NewUpdateBranchCommand(branchId), CancellationToken.None);
+        var result = await BuildUpdateBranchHandler(caller, entity)
+            .Handle(NewUpdateBranchCommand(branchId), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteBranchCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a branch unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(DeleteBranchCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a branch unless they are a Super Admin"
+    )]
     public async Task DeleteBranch_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var branchId = Guid.NewGuid();
         var entity = new Branch { Id = branchId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildDeleteBranchHandler(caller, entity).Handle(
-            new DeleteBranchCommand(branchId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteBranchHandler(caller, entity)
+            .Handle(new DeleteBranchCommand(branchId.ToString()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -113,8 +117,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Branch { Id = branchId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildDeleteBranchHandler(caller, entity).Handle(
-            new DeleteBranchCommand(branchId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteBranchHandler(caller, entity)
+            .Handle(new DeleteBranchCommand(branchId.ToString()), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
@@ -122,16 +126,18 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     // ── BusinessUnit ────────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(UpdateBusinessUnitCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a business unit unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(UpdateBusinessUnitCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a business unit unless they are a Super Admin"
+    )]
     public async Task UpdateBusinessUnit_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var businessUnitId = Guid.NewGuid();
         var entity = new BusinessUnit { Id = businessUnitId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildUpdateBusinessUnitHandler(caller, entity).Handle(
-            NewUpdateBusinessUnitCommand(businessUnitId), CancellationToken.None);
+        var result = await BuildUpdateBusinessUnitHandler(caller, entity)
+            .Handle(NewUpdateBusinessUnitCommand(businessUnitId), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -144,23 +150,28 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new BusinessUnit { Id = businessUnitId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildUpdateBusinessUnitHandler(caller, entity).Handle(
-            NewUpdateBusinessUnitCommand(businessUnitId), CancellationToken.None);
+        var result = await BuildUpdateBusinessUnitHandler(caller, entity)
+            .Handle(NewUpdateBusinessUnitCommand(businessUnitId), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteBusinessUnitCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a business unit unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(DeleteBusinessUnitCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a business unit unless they are a Super Admin"
+    )]
     public async Task DeleteBusinessUnit_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var businessUnitId = Guid.NewGuid();
         var entity = new BusinessUnit { Id = businessUnitId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildDeleteBusinessUnitHandler(caller, entity).Handle(
-            new DeleteBusinessUnitCommand(businessUnitId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteBusinessUnitHandler(caller, entity)
+            .Handle(
+                new DeleteBusinessUnitCommand(businessUnitId.ToString()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -173,8 +184,11 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new BusinessUnit { Id = businessUnitId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildDeleteBusinessUnitHandler(caller, entity).Handle(
-            new DeleteBusinessUnitCommand(businessUnitId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteBusinessUnitHandler(caller, entity)
+            .Handle(
+                new DeleteBusinessUnitCommand(businessUnitId.ToString()),
+                CancellationToken.None
+            );
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
@@ -182,16 +196,18 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     // ── Department ──────────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(UpdateDepartmentCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a department unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(UpdateDepartmentCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a department unless they are a Super Admin"
+    )]
     public async Task UpdateDepartment_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var departmentId = Guid.NewGuid();
         var entity = new Department { Id = departmentId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildUpdateDepartmentHandler(caller, entity).Handle(
-            NewUpdateDepartmentCommand(departmentId), CancellationToken.None);
+        var result = await BuildUpdateDepartmentHandler(caller, entity)
+            .Handle(NewUpdateDepartmentCommand(departmentId), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -204,23 +220,25 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Department { Id = departmentId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildUpdateDepartmentHandler(caller, entity).Handle(
-            NewUpdateDepartmentCommand(departmentId), CancellationToken.None);
+        var result = await BuildUpdateDepartmentHandler(caller, entity)
+            .Handle(NewUpdateDepartmentCommand(departmentId), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteDepartmentCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a department unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(DeleteDepartmentCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a department unless they are a Super Admin"
+    )]
     public async Task DeleteDepartment_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var departmentId = Guid.NewGuid();
         var entity = new Department { Id = departmentId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildDeleteDepartmentHandler(caller, entity).Handle(
-            new DeleteDepartmentCommand(departmentId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteDepartmentHandler(caller, entity)
+            .Handle(new DeleteDepartmentCommand(departmentId.ToString()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -233,8 +251,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Department { Id = departmentId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildDeleteDepartmentHandler(caller, entity).Handle(
-            new DeleteDepartmentCommand(departmentId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteDepartmentHandler(caller, entity)
+            .Handle(new DeleteDepartmentCommand(departmentId.ToString()), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
@@ -242,16 +260,18 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     // ── LegalEntity ─────────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(UpdateLegalEntityCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a legal entity unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(UpdateLegalEntityCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a legal entity unless they are a Super Admin"
+    )]
     public async Task UpdateLegalEntity_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var legalEntityId = Guid.NewGuid();
         var entity = new LegalEntity { Id = legalEntityId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildUpdateLegalEntityHandler(caller, entity).Handle(
-            NewUpdateLegalEntityCommand(legalEntityId), CancellationToken.None);
+        var result = await BuildUpdateLegalEntityHandler(caller, entity)
+            .Handle(NewUpdateLegalEntityCommand(legalEntityId), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -264,23 +284,25 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new LegalEntity { Id = legalEntityId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildUpdateLegalEntityHandler(caller, entity).Handle(
-            NewUpdateLegalEntityCommand(legalEntityId), CancellationToken.None);
+        var result = await BuildUpdateLegalEntityHandler(caller, entity)
+            .Handle(NewUpdateLegalEntityCommand(legalEntityId), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteLegalEntityCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a legal entity unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(DeleteLegalEntityCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a legal entity unless they are a Super Admin"
+    )]
     public async Task DeleteLegalEntity_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var legalEntityId = Guid.NewGuid();
         var entity = new LegalEntity { Id = legalEntityId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildDeleteLegalEntityHandler(caller, entity).Handle(
-            new DeleteLegalEntityCommand(legalEntityId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteLegalEntityHandler(caller, entity)
+            .Handle(new DeleteLegalEntityCommand(legalEntityId.ToString()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -293,8 +315,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new LegalEntity { Id = legalEntityId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildDeleteLegalEntityHandler(caller, entity).Handle(
-            new DeleteLegalEntityCommand(legalEntityId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteLegalEntityHandler(caller, entity)
+            .Handle(new DeleteLegalEntityCommand(legalEntityId.ToString()), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
@@ -302,16 +324,18 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     // ── Site ────────────────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(UpdateSiteCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a site unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(UpdateSiteCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a site unless they are a Super Admin"
+    )]
     public async Task UpdateSite_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var siteId = Guid.NewGuid();
         var entity = new Site { Id = siteId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildUpdateSiteHandler(caller, entity).Handle(
-            NewUpdateSiteCommand(siteId), CancellationToken.None);
+        var result = await BuildUpdateSiteHandler(caller, entity)
+            .Handle(NewUpdateSiteCommand(siteId), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -324,23 +348,25 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Site { Id = siteId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildUpdateSiteHandler(caller, entity).Handle(
-            NewUpdateSiteCommand(siteId), CancellationToken.None);
+        var result = await BuildUpdateSiteHandler(caller, entity)
+            .Handle(NewUpdateSiteCommand(siteId), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteSiteCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a site unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(DeleteSiteCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a site unless they are a Super Admin"
+    )]
     public async Task DeleteSite_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var siteId = Guid.NewGuid();
         var entity = new Site { Id = siteId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildDeleteSiteHandler(caller, entity).Handle(
-            new DeleteSiteCommand(siteId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteSiteHandler(caller, entity)
+            .Handle(new DeleteSiteCommand(siteId.ToString()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -353,8 +379,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Site { Id = siteId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildDeleteSiteHandler(caller, entity).Handle(
-            new DeleteSiteCommand(siteId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteSiteHandler(caller, entity)
+            .Handle(new DeleteSiteCommand(siteId.ToString()), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
@@ -362,16 +388,18 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     // ── Team ────────────────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(UpdateTeamCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a team unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(UpdateTeamCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a team unless they are a Super Admin"
+    )]
     public async Task UpdateTeam_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var teamId = Guid.NewGuid();
         var entity = new Team { Id = teamId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildUpdateTeamHandler(caller, entity).Handle(
-            NewUpdateTeamCommand(teamId), CancellationToken.None);
+        var result = await BuildUpdateTeamHandler(caller, entity)
+            .Handle(NewUpdateTeamCommand(teamId), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -384,23 +412,25 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Team { Id = teamId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildUpdateTeamHandler(caller, entity).Handle(
-            NewUpdateTeamCommand(teamId), CancellationToken.None);
+        var result = await BuildUpdateTeamHandler(caller, entity)
+            .Handle(NewUpdateTeamCommand(teamId), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteTeamCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a team unless they are a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(DeleteTeamCommandHandler),
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a team unless they are a Super Admin"
+    )]
     public async Task DeleteTeam_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
     {
         var teamId = Guid.NewGuid();
         var entity = new Team { Id = teamId };
         var caller = FakeCurrentUser.Authenticated();
 
-        var result = await BuildDeleteTeamHandler(caller, entity).Handle(
-            new DeleteTeamCommand(teamId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteTeamHandler(caller, entity)
+            .Handle(new DeleteTeamCommand(teamId.ToString()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.TenantAccessDenied);
@@ -413,8 +443,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
         var entity = new Team { Id = teamId };
         var caller = FakeCurrentUser.SuperAdmin();
 
-        var result = await BuildDeleteTeamHandler(caller, entity).Handle(
-            new DeleteTeamCommand(teamId.ToString()), CancellationToken.None);
+        var result = await BuildDeleteTeamHandler(caller, entity)
+            .Handle(new DeleteTeamCommand(teamId.ToString()), CancellationToken.None);
 
         result.Error?.Code.Should().NotBe(ErrorCodes.TenantAccessDenied);
     }
@@ -451,72 +481,104 @@ public sealed class OrganizationCoreOwnershipRefusalTests
     // below is configured only with the one row the command's id resolves to, exactly as much as
     // the gate itself needs to be reached.
 
-    private UpdateBranchCommandHandler BuildUpdateBranchHandler(ICurrentUser caller, Branch entity) =>
+    private UpdateBranchCommandHandler BuildUpdateBranchHandler(
+        ICurrentUser caller,
+        Branch entity
+    ) =>
         new(
             BranchRepoReturning(entity),
             Substitute.For<IBusinessUnitRepository>(),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
-    private DeleteBranchCommandHandler BuildDeleteBranchHandler(ICurrentUser caller, Branch entity) =>
+    private DeleteBranchCommandHandler BuildDeleteBranchHandler(
+        ICurrentUser caller,
+        Branch entity
+    ) =>
         new(
             BranchRepoReturning(entity),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
-    private UpdateBusinessUnitCommandHandler BuildUpdateBusinessUnitHandler(ICurrentUser caller, BusinessUnit entity) =>
+    private UpdateBusinessUnitCommandHandler BuildUpdateBusinessUnitHandler(
+        ICurrentUser caller,
+        BusinessUnit entity
+    ) =>
         new(
             BusinessUnitRepoReturning(entity),
             Substitute.For<ILegalEntityRepository>(),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
-    private DeleteBusinessUnitCommandHandler BuildDeleteBusinessUnitHandler(ICurrentUser caller, BusinessUnit entity) =>
+    private DeleteBusinessUnitCommandHandler BuildDeleteBusinessUnitHandler(
+        ICurrentUser caller,
+        BusinessUnit entity
+    ) =>
         new(
             BusinessUnitRepoReturning(entity),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
-    private UpdateDepartmentCommandHandler BuildUpdateDepartmentHandler(ICurrentUser caller, Department entity) =>
+    private UpdateDepartmentCommandHandler BuildUpdateDepartmentHandler(
+        ICurrentUser caller,
+        Department entity
+    ) =>
         new(
             DepartmentRepoReturning(entity),
             Substitute.For<IBranchRepository>(),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
-    private DeleteDepartmentCommandHandler BuildDeleteDepartmentHandler(ICurrentUser caller, Department entity) =>
+    private DeleteDepartmentCommandHandler BuildDeleteDepartmentHandler(
+        ICurrentUser caller,
+        Department entity
+    ) =>
         new(
             DepartmentRepoReturning(entity),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
-    private UpdateLegalEntityCommandHandler BuildUpdateLegalEntityHandler(ICurrentUser caller, LegalEntity entity) =>
+    private UpdateLegalEntityCommandHandler BuildUpdateLegalEntityHandler(
+        ICurrentUser caller,
+        LegalEntity entity
+    ) =>
         new(
             LegalEntityRepoReturning(entity),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
-    private DeleteLegalEntityCommandHandler BuildDeleteLegalEntityHandler(ICurrentUser caller, LegalEntity entity) =>
+    private DeleteLegalEntityCommandHandler BuildDeleteLegalEntityHandler(
+        ICurrentUser caller,
+        LegalEntity entity
+    ) =>
         new(
             LegalEntityRepoReturning(entity),
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
     private UpdateSiteCommandHandler BuildUpdateSiteHandler(ICurrentUser caller, Site entity) =>
         new(
@@ -525,7 +587,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
     private DeleteSiteCommandHandler BuildDeleteSiteHandler(ICurrentUser caller, Site entity) =>
         new(
@@ -533,7 +596,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
     private UpdateTeamCommandHandler BuildUpdateTeamHandler(ICurrentUser caller, Team entity) =>
         new(
@@ -542,7 +606,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
     private DeleteTeamCommandHandler BuildDeleteTeamHandler(ICurrentUser caller, Team entity) =>
         new(
@@ -550,7 +615,8 @@ public sealed class OrganizationCoreOwnershipRefusalTests
             _enc,
             Substitute.For<IOrganizationCoreUnitOfWork>(),
             _l,
-            caller);
+            caller
+        );
 
     // ── Repository substitutes ────────────────────────────────────────────────────
 

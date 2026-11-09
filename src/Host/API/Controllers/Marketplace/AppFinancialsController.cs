@@ -1,16 +1,16 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
-using Core.Application.Authorization;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Marketplace.Application.Commands;
 using Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 using Marketplace.Application.DTOs;
 using Marketplace.Application.Queries;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers.Marketplace;
 
@@ -32,10 +32,8 @@ namespace API.Controllers.Marketplace;
 [Authorize]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
-public class AppFinancialsController(
-    ISender mediator,
-    IIdEncryptionService idEncryption
-) : ControllerBase
+public class AppFinancialsController(ISender mediator, IIdEncryptionService idEncryption)
+    : ControllerBase
 {
     /// <summary>
     /// Returns a paginated list of all app purchases, optionally filtered by tenant.
@@ -48,7 +46,8 @@ public class AppFinancialsController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? tenantId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         Guid? decryptedTenantId = null;
         if (!string.IsNullOrWhiteSpace(tenantId))
@@ -59,7 +58,9 @@ public class AppFinancialsController(
         }
 
         var result = await mediator.Send(
-            new GetAppPurchasesQuery(page, Math.Min(pageSize, 100), decryptedTenantId), ct);
+            new GetAppPurchasesQuery(page, Math.Min(pageSize, 100), decryptedTenantId),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -76,19 +77,30 @@ public class AppFinancialsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Purchase([FromBody] CreateAppPurchaseRequest request, CancellationToken ct)
+    public async Task<IActionResult> Purchase(
+        [FromBody] CreateAppPurchaseRequest request,
+        CancellationToken ct
+    )
     {
         var decryptedListingId = idEncryption.TryDecrypt(request.AppListingId);
         var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
-        if (decryptedListingId is null || decryptedListingId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedListingId is null
+            || decryptedListingId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return this.BadRequestError("Invalid app listing or tenant ID.");
 
         var command = new PurchaseAppCommand(decryptedListingId.Value, decryptedTenantId.Value);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
-        return Created($"api/v1/marketplace/financials/purchases/{encryptedId}", new { id = encryptedId });
+        return Created(
+            $"api/v1/marketplace/financials/purchases/{encryptedId}",
+            new { id = encryptedId }
+        );
     }
 
     /// <summary>
@@ -102,13 +114,20 @@ public class AppFinancialsController(
         [FromQuery] string developerProfileId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var decryptedDeveloperProfileId = idEncryption.TryDecrypt(developerProfileId);
         if (decryptedDeveloperProfileId is null || decryptedDeveloperProfileId == Guid.Empty)
             return this.BadRequestError("Invalid developer profile ID.");
         var result = await mediator.Send(
-            new GetDeveloperPayoutsQuery(decryptedDeveloperProfileId.Value, page, Math.Min(pageSize, 100)), ct);
+            new GetDeveloperPayoutsQuery(
+                decryptedDeveloperProfileId.Value,
+                page,
+                Math.Min(pageSize, 100)
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -123,14 +142,19 @@ public class AppFinancialsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> ProcessPayout(string id, [FromBody] ProcessPayoutRequest request, CancellationToken ct)
+    public async Task<IActionResult> ProcessPayout(
+        string id,
+        [FromBody] ProcessPayoutRequest request,
+        CancellationToken ct
+    )
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.NotFoundError("Invalid payout ID.");
         var command = new ProcessPayoutCommand(decryptedId.Value, request.ExternalReference);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -147,14 +171,19 @@ public class AppFinancialsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> RetryPayout(string id, [FromBody] ProcessPayoutRequest request, CancellationToken ct)
+    public async Task<IActionResult> RetryPayout(
+        string id,
+        [FromBody] ProcessPayoutRequest request,
+        CancellationToken ct
+    )
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
             return this.NotFoundError("Invalid payout ID.");
         var command = new RetryFailedPayoutCommand(decryptedId.Value, request.ExternalReference);
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -181,10 +210,16 @@ public class AppFinancialsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateCommissionSettings(
-        [FromBody] UpdateMarketplaceCommissionSettingsRequest request, CancellationToken ct)
+        [FromBody] UpdateMarketplaceCommissionSettingsRequest request,
+        CancellationToken ct
+    )
     {
-        var result = await mediator.Send(new UpdateMarketplaceCommissionRateCommand(request.GlobalCommissionRate), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        var result = await mediator.Send(
+            new UpdateMarketplaceCommissionRateCommand(request.GlobalCommissionRate),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

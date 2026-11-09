@@ -20,7 +20,10 @@ public sealed class GetActorContextQueryHandler
         _idEncryption = idEncryption;
     }
 
-    public Task<Result<ActorContextResponse>> Handle(GetActorContextQuery request, CancellationToken ct)
+    public Task<Result<ActorContextResponse>> Handle(
+        GetActorContextQuery request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.Id.HasValue)
         {
@@ -29,8 +32,12 @@ public sealed class GetActorContextQueryHandler
 
         var response = new ActorContextResponse(
             AdminId: _idEncryption.Encrypt(_currentUser.Id.Value),
-            HomeTenantId: _currentUser.ClaimTenantId.HasValue ? _idEncryption.Encrypt(_currentUser.ClaimTenantId.Value) : null,
-            EffectiveTenantId: _currentUser.EffectiveTenantId.HasValue ? _idEncryption.Encrypt(_currentUser.EffectiveTenantId.Value) : null,
+            HomeTenantId: _currentUser.ClaimTenantId.HasValue
+                ? _idEncryption.Encrypt(_currentUser.ClaimTenantId.Value)
+                : null,
+            EffectiveTenantId: _currentUser.EffectiveTenantId.HasValue
+                ? _idEncryption.Encrypt(_currentUser.EffectiveTenantId.Value)
+                : null,
             IsSystemProtectedAdmin: _currentUser.IsSystemProtectedAdmin,
             IsSuperAdmin: _currentUser.IsSuperAdmin,
             TenantHierarchyPath: _currentUser.TenantHierarchyPath

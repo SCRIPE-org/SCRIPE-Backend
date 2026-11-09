@@ -16,7 +16,13 @@ namespace Identity.Application.Commands.IdentityContext;
 public sealed class GrantScopedAccessCommandHandler
     : IRequestHandler<GrantScopedAccessCommand, Result<string>>
 {
-    private static readonly string[] ValidScopes = ["own", "own_tenant", "hierarchy", "all_tenants"];
+    private static readonly string[] ValidScopes =
+    [
+        "own",
+        "own_tenant",
+        "hierarchy",
+        "all_tenants",
+    ];
 
     private readonly IScopeGrantRepository _scopeGrants;
     private readonly IPermissionRepository _permissions;
@@ -35,7 +41,8 @@ public sealed class GrantScopedAccessCommandHandler
         IIdEncryptionService idEncryption,
         IAdminPermissionCache permissionCache,
         IPublisher publisher,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         _scopeGrants = scopeGrants;
         _permissions = permissions;
@@ -56,20 +63,33 @@ public sealed class GrantScopedAccessCommandHandler
 
         if (!ValidScopes.Contains(request.Scope))
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["validation.invalidValue", new { field = "Scope" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "Scope" }]
+            );
         }
 
         var adminIdDecrypted = _idEncryption.TryDecrypt(request.AdminId);
         if (adminIdDecrypted is null || adminIdDecrypted == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("admin") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
         var adminId = adminIdDecrypted.Value;
 
-        var permission = await _permissions.GetByCodeAsync(request.PermissionResource, request.PermissionAction, ct);
+        var permission = await _permissions.GetByCodeAsync(
+            request.PermissionResource,
+            request.PermissionAction,
+            ct
+        );
         if (permission is null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["entity.notFound", new { entity = _l.Entity("permission") }]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("permission") }]
+            );
         }
 
         var grant = new ScopeGrant

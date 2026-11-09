@@ -1,5 +1,5 @@
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Identity.Application.DTOs.UserGroup;
 
 namespace Identity.Application.Queries.UserGroup;

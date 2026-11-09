@@ -41,7 +41,13 @@ public sealed class PricingEngineAgreementRateTests
         var agreements = new[] { AgreementRate(_offeringId, Guid.NewGuid(), 80m) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
         result.Amount.Should().Be(60m);
@@ -54,7 +60,13 @@ public sealed class PricingEngineAgreementRateTests
         var agreements = new[] { AgreementRate(Guid.NewGuid(), _partyId, 80m) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -66,7 +78,13 @@ public sealed class PricingEngineAgreementRateTests
         var agreements = new[] { AgreementRate(_offeringId, _partyId, 80m, currency: "EUR") };
         var books = new[] { PriceBook(_offeringId, 60m, currency: "USD") };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -75,10 +93,19 @@ public sealed class PricingEngineAgreementRateTests
     public void Evaluate_AgreementRate_NotYetEffective_IsIgnored()
     {
         var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
-        var agreements = new[] { AgreementRate(_offeringId, _partyId, 80m, effectiveFromUtc: AsOf.AddDays(1)) };
+        var agreements = new[]
+        {
+            AgreementRate(_offeringId, _partyId, 80m, effectiveFromUtc: AsOf.AddDays(1)),
+        };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -89,11 +116,23 @@ public sealed class PricingEngineAgreementRateTests
         var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
         var agreements = new[]
         {
-            AgreementRate(_offeringId, _partyId, 80m, effectiveFromUtc: FarPast, effectiveToUtc: AsOf.AddDays(-1)),
+            AgreementRate(
+                _offeringId,
+                _partyId,
+                80m,
+                effectiveFromUtc: FarPast,
+                effectiveToUtc: AsOf.AddDays(-1)
+            ),
         };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -103,10 +142,25 @@ public sealed class PricingEngineAgreementRateTests
     {
         // Half-open [from, to): AsOfUtc == EffectiveToUtc means the rate is no longer effective.
         var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
-        var agreements = new[] { AgreementRate(_offeringId, _partyId, 80m, effectiveFromUtc: FarPast, effectiveToUtc: AsOf) };
+        var agreements = new[]
+        {
+            AgreementRate(
+                _offeringId,
+                _partyId,
+                80m,
+                effectiveFromUtc: FarPast,
+                effectiveToUtc: AsOf
+            ),
+        };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PriceBook);
     }
@@ -119,11 +173,29 @@ public sealed class PricingEngineAgreementRateTests
         var newerId = Guid.NewGuid();
         var agreements = new[]
         {
-            AgreementRate(_offeringId, _partyId, 80m, effectiveFromUtc: AsOf.AddYears(-2), id: olderId),
-            AgreementRate(_offeringId, _partyId, 95m, effectiveFromUtc: AsOf.AddYears(-1), id: newerId),
+            AgreementRate(
+                _offeringId,
+                _partyId,
+                80m,
+                effectiveFromUtc: AsOf.AddYears(-2),
+                id: olderId
+            ),
+            AgreementRate(
+                _offeringId,
+                _partyId,
+                95m,
+                effectiveFromUtc: AsOf.AddYears(-1),
+                id: newerId
+            ),
         };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, NoPriceBooks, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            NoPriceBooks,
+            NoDiscounts
+        );
 
         result.WinningCandidateId.Should().Be(newerId);
         result.Amount.Should().Be(95m);
@@ -135,7 +207,13 @@ public sealed class PricingEngineAgreementRateTests
         var request = Request(_offeringId, _partyId, quantity: 3);
         var agreements = new[] { AgreementRate(_offeringId, _partyId, 25m) };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, NoPriceBooks, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            NoPriceBooks,
+            NoDiscounts
+        );
 
         result.Subtotal.Should().Be(75m);
         result.Amount.Should().Be(75m);
@@ -150,7 +228,13 @@ public sealed class PricingEngineAgreementRateTests
         var agreements = new[] { AgreementRate(_offeringId, _partyId, 80m, id: agreementRateId) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.50m, id: discountId) };
 
-        var result = PricingEvaluator.Evaluate(request, agreements, NoPricingRules, NoPriceBooks, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            agreements,
+            NoPricingRules,
+            NoPriceBooks,
+            discounts
+        );
 
         var discountEntry = result.Trace.Single(t => t.CandidateId == discountId);
         discountEntry.Applied.Should().BeFalse();

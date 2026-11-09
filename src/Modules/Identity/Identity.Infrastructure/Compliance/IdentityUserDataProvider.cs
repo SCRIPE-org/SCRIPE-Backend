@@ -18,14 +18,17 @@ public class IdentityUserDataProvider(
     public string ModuleName => "Identity";
 
     public async Task<UserDataExportSection> ExportUserDataAsync(
-        Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    )
     {
         var data = new Dictionary<string, object?>();
 
         if (subjectType == SubjectType.Admin)
         {
-            var admin = await context.Admins
-                .AsNoTracking()
+            var admin = await context
+                .Admins.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Id == subjectId, ct);
 
             if (admin is not null)
@@ -41,19 +44,30 @@ public class IdentityUserDataProvider(
                 };
             }
 
-            var refreshTokens = await context.RefreshTokens
-                .AsNoTracking()
+            var refreshTokens = await context
+                .RefreshTokens.AsNoTracking()
                 .Where(t => t.AdminId == subjectId)
-                .Select(t => new { t.CreatedAt, t.ExpiresAt, t.IpAddress, IsRevoked = t.RevokedAt != null })
+                .Select(t => new
+                {
+                    t.CreatedAt,
+                    t.ExpiresAt,
+                    t.IpAddress,
+                    IsRevoked = t.RevokedAt != null,
+                })
                 .ToListAsync(ct);
 
             if (refreshTokens.Count > 0)
                 data["loginHistory"] = refreshTokens;
 
-            var externalLogins = await context.ExternalLogins
-                .AsNoTracking()
+            var externalLogins = await context
+                .ExternalLogins.AsNoTracking()
                 .Where(e => e.AdminId == subjectId)
-                .Select(e => new { Provider = e.ProviderName, e.Email, CreatedAt = e.LinkedAt })
+                .Select(e => new
+                {
+                    Provider = e.ProviderName,
+                    e.Email,
+                    CreatedAt = e.LinkedAt,
+                })
                 .ToListAsync(ct);
 
             if (externalLogins.Count > 0)
@@ -61,8 +75,8 @@ public class IdentityUserDataProvider(
         }
         else
         {
-            var user = await context.Users
-                .AsNoTracking()
+            var user = await context
+                .Users.AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == subjectId, ct);
 
             if (user is not null)

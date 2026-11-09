@@ -17,6 +17,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class RatingValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private RatingValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
@@ -67,8 +68,13 @@ public sealed class RatingValueTypeHandlerTests
     [InlineData(4.99)]
     public void Validate_Rejects_FractionalValues_EvenWithinRange(decimal input)
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Rating, Key = "satisfaction" };
-        _localizer["customFields.values.ratingOutOfRange", Arg.Any<object>()].Returns("Out of range");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Rating,
+            Key = "satisfaction",
+        };
+        _localizer["customFields.values.ratingOutOfRange", Arg.Any<object>()]
+            .Returns("Out of range");
 
         var result = CreateHandler().Validate(input, definition);
 
@@ -87,8 +93,13 @@ public sealed class RatingValueTypeHandlerTests
     [InlineData(100)]
     public void Validate_Rejects_ZeroAndOutOfRangeWholeNumbers(decimal input)
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Rating, Key = "satisfaction" };
-        _localizer["customFields.values.ratingOutOfRange", Arg.Any<object>()].Returns("Out of range");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Rating,
+            Key = "satisfaction",
+        };
+        _localizer["customFields.values.ratingOutOfRange", Arg.Any<object>()]
+            .Returns("Out of range");
 
         var result = CreateHandler().Validate(input, definition);
 
@@ -99,8 +110,13 @@ public sealed class RatingValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldFail_ForNonNumericString()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Rating, Key = "satisfaction" };
-        _localizer["customFields.values.ratingExpected", Arg.Any<object>()].Returns("Number expected");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Rating,
+            Key = "satisfaction",
+        };
+        _localizer["customFields.values.ratingExpected", Arg.Any<object>()]
+            .Returns("Number expected");
 
         var result = CreateHandler().Validate("not-a-number", definition);
 
@@ -125,12 +141,31 @@ public sealed class RatingValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetNumberColumnOnly()
     {
-        string? text = "x"; decimal? number = null; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = "x";
+        decimal? number = null;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write(4m, new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                4m,
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         number.Should().Be(4m);
         text.Should().BeNull();
@@ -144,8 +179,12 @@ public sealed class RatingValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnNumberColumn() =>
-        CreateHandler().Project(new ValueColumnReader(null, 4m, null, null, null, null, null, null, null, null))
-            .Should().Be(4m);
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(null, 4m, null, null, null, null, null, null, null, null)
+            )
+            .Should()
+            .Be(4m);
 
     [Fact]
     public void Parse_ShouldDelegateToExtractScalar_ForAPlainNumber()

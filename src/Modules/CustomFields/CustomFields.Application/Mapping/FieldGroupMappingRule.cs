@@ -12,7 +12,7 @@ public sealed class FieldGroupMappingRule : IDeclaredObjectMappingRule
 {
     private static readonly ObjectMappingPair[] MappingPairs =
     [
-        ObjectMappingPair.Create<Entity, FieldGroupResponse>()
+        ObjectMappingPair.Create<Entity, FieldGroupResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -25,7 +25,9 @@ public sealed class FieldGroupMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -43,10 +45,12 @@ public sealed class FieldGroupMappingRule : IDeclaredObjectMappingRule
                 entity.LabelEn,
                 entity.LabelAr,
                 entity.SortOrder,
-                entity.TenantId is null);
+                entity.TenantId is null
+            );
         }
 
         throw new InvalidOperationException(
-            $"No FieldGroup mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No FieldGroup mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

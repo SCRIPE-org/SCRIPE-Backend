@@ -11,5 +11,8 @@ using Entity = Entities.AvailabilityWindow;
 /// </summary>
 public interface IAvailabilityWindowRepository : IRepository<Entity, Guid>
 {
-    Task<IReadOnlyList<Entity>> GetByCalendarIdAsync(Guid calendarId, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByCalendarIdAsync(
+        Guid calendarId,
+        CancellationToken ct = default
+    );
 }

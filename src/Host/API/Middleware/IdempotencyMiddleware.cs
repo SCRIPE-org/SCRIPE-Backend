@@ -52,8 +52,7 @@ public sealed class IdempotencyMiddleware
                     context.Items.TryGetValue(
                         IdempotencyConstants.HttpContextReplayedItem,
                         out var flag
-                    )
-                    && flag is true
+                    ) && flag is true
                 );
 
             if (isReplay)
@@ -72,8 +71,7 @@ public sealed class IdempotencyMiddleware
                 context.Items.TryGetValue(
                     IdempotencyConstants.HttpContextReplayedItem,
                     out var postFlag
-                )
-                && postFlag is true
+                ) && postFlag is true
             );
 
         if (completedAsReplay)
@@ -93,7 +91,9 @@ public sealed class IdempotencyMiddleware
             return IdempotencyContext.Current?.IdempotencyKey;
         }
 
-        var ambient = context.RequestServices?.GetService<IIdempotencyContext>() ?? IdempotencyContext.Current;
+        var ambient =
+            context.RequestServices?.GetService<IIdempotencyContext>()
+            ?? IdempotencyContext.Current;
         if (!string.IsNullOrWhiteSpace(ambient?.IdempotencyKey))
         {
             return ambient.IdempotencyKey;

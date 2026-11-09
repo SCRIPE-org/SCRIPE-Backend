@@ -1,10 +1,9 @@
-
+using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application;
 using Core.Application.Behaviors;
 using Core.Application.Events;
 using Core.Domain.Events;
-using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Tests;
@@ -29,13 +28,16 @@ public sealed class ApplicationServiceExtensionsTests
             .ToArray();
 
         // Order is hardcoded in DependencyInjection.cs — do not reorder without security review.
-        pipelineTypes.Should().Equal(
-            typeof(LoggingBehavior<,>),
-            typeof(ValidationBehavior<,>),
-            typeof(FeatureCheckBehavior<,>),
-            typeof(FieldRestrictionEnforcementBehavior<,>),
-            typeof(WebhookDispatchBehavior<,>),
-            typeof(CachingBehavior<,>));
+        pipelineTypes
+            .Should()
+            .Equal(
+                typeof(LoggingBehavior<,>),
+                typeof(ValidationBehavior<,>),
+                typeof(FeatureCheckBehavior<,>),
+                typeof(FieldRestrictionEnforcementBehavior<,>),
+                typeof(WebhookDispatchBehavior<,>),
+                typeof(CachingBehavior<,>)
+            );
     }
 
     [Fact]
@@ -52,8 +54,12 @@ public sealed class ApplicationServiceExtensionsTests
         var validationIdx = pipelineTypes.IndexOf(typeof(ValidationBehavior<,>));
         var cachingIdx = pipelineTypes.IndexOf(typeof(CachingBehavior<,>));
 
-        validationIdx.Should().BeLessThan(cachingIdx,
-            "Validation must run before Caching to prevent returning cached results for invalid requests.");
+        validationIdx
+            .Should()
+            .BeLessThan(
+                cachingIdx,
+                "Validation must run before Caching to prevent returning cached results for invalid requests."
+            );
     }
 
     [Fact]
@@ -70,8 +76,12 @@ public sealed class ApplicationServiceExtensionsTests
         var featureCheckIdx = pipelineTypes.IndexOf(typeof(FeatureCheckBehavior<,>));
         var cachingIdx = pipelineTypes.IndexOf(typeof(CachingBehavior<,>));
 
-        featureCheckIdx.Should().BeLessThan(cachingIdx,
-            "FeatureCheck must run before Caching to prevent serving cached responses to unauthorised feature requests.");
+        featureCheckIdx
+            .Should()
+            .BeLessThan(
+                cachingIdx,
+                "FeatureCheck must run before Caching to prevent serving cached responses to unauthorised feature requests."
+            );
     }
 
     [Fact]
@@ -80,12 +90,15 @@ public sealed class ApplicationServiceExtensionsTests
         var services = new ServiceCollection();
         services.AddCoreApplication();
 
-        var pipelineCount = services
-            .Count(d => d.ServiceType == typeof(IPipelineBehavior<,>));
+        var pipelineCount = services.Count(d => d.ServiceType == typeof(IPipelineBehavior<,>));
 
-        pipelineCount.Should().Be(6,
-            "the pipeline must contain exactly: Logging, Validation, FeatureCheck, " +
-            "FieldRestrictionEnforcement, WebhookDispatch, Caching.");
+        pipelineCount
+            .Should()
+            .Be(
+                6,
+                "the pipeline must contain exactly: Logging, Validation, FeatureCheck, "
+                    + "FieldRestrictionEnforcement, WebhookDispatch, Caching."
+            );
     }
 
     /// <summary>Confirms Core Application registers the committed entity-audit handler exactly once.</summary>
@@ -96,12 +109,16 @@ public sealed class ApplicationServiceExtensionsTests
 
         services.AddCoreApplication();
 
-        var handlerType = typeof(INotificationHandler<DomainEventNotification<EntityChangeAuditCommittedEvent>>);
+        var handlerType = typeof(INotificationHandler<
+            DomainEventNotification<EntityChangeAuditCommittedEvent>
+        >);
         var registrations = services
             .Where(descriptor => descriptor.ServiceType == handlerType)
             .ToArray();
 
         registrations.Should().ContainSingle();
-        registrations[0].ImplementationType.Should().Be(typeof(EntityChangeAuditCommittedEventHandler));
+        registrations[0]
+            .ImplementationType.Should()
+            .Be(typeof(EntityChangeAuditCommittedEventHandler));
     }
 }

@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -8,7 +9,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.SetEditionFeature;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 
@@ -35,7 +35,8 @@ public sealed class SetEditionFeatureFieldRestrictionTests
     private readonly IEditionRepository _editionRepo = Substitute.For<IEditionRepository>();
     private readonly IFeatureRepository _featureRepo = Substitute.For<IFeatureRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IFeatureCache _featureCache = Substitute.For<IFeatureCache>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -82,7 +83,9 @@ public sealed class SetEditionFeatureFieldRestrictionTests
     {
         var resolver = Substitute.For<IRestrictedFieldsResolver>();
         var set = new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
-        resolver.GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>()).Returns(Task.FromResult(set));
+        resolver
+            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(set));
         return resolver;
     }
 
@@ -103,7 +106,9 @@ public sealed class SetEditionFeatureFieldRestrictionTests
     [Fact]
     public async Task Handle_NothingRestrictedOnEditions_BehavesExactlyAsBefore()
     {
-        var resolver = BuildResolver("editions" /* nothing restricted */);
+        var resolver = BuildResolver(
+            "editions" /* nothing restricted */
+        );
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand("25");
 
@@ -116,7 +121,16 @@ public sealed class SetEditionFeatureFieldRestrictionTests
         result.ShouldBeSuccess();
         await _editionRepo
             .Received(1)
-            .UpsertFeatureValueAsync(EditionId, FeatureId, "25", null, null, null, null, Arg.Any<CancellationToken>());
+            .UpsertFeatureValueAsync(
+                EditionId,
+                FeatureId,
+                "25",
+                null,
+                null,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -163,7 +177,11 @@ public sealed class SetEditionFeatureFieldRestrictionTests
         var resolver = Substitute.For<IRestrictedFieldsResolver>();
         resolver
             .GetRestrictedFieldsAsync("features", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "Value" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "Value" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         resolver
             .GetRestrictedFieldsAsync("editions", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
@@ -179,6 +197,15 @@ public sealed class SetEditionFeatureFieldRestrictionTests
         result.ShouldBeSuccess();
         await _editionRepo
             .Received(1)
-            .UpsertFeatureValueAsync(EditionId, FeatureId, "25", null, null, null, null, Arg.Any<CancellationToken>());
+            .UpsertFeatureValueAsync(
+                EditionId,
+                FeatureId,
+                "25",
+                null,
+                null,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 }

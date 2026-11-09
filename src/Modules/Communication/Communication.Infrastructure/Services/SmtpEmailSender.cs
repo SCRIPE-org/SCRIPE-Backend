@@ -2,10 +2,10 @@ using System.Net;
 using System.Net.Mail;
 using System.Net.Mime;
 using System.Text;
+using Communication.Infrastructure.Settings;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Settings;
-using Communication.Infrastructure.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -73,14 +73,7 @@ public sealed class SmtpEmailSender : IEmailSender
     {
         var roleName = role.ToString();
         var resolved = _settings.ResolveFrom(roleName);
-        return new SmtpEmailSender(
-            _settings,
-            _templateService,
-            _logoUrl,
-            _logger,
-            resolved,
-            role
-        );
+        return new SmtpEmailSender(_settings, _templateService, _logoUrl, _logger, resolved, role);
     }
 
     public async Task SendEmailAsync(
@@ -157,7 +150,11 @@ public sealed class SmtpEmailSender : IEmailSender
             )
         );
         message.AlternateViews.Add(
-            AlternateView.CreateAlternateViewFromString(body, Encoding.UTF8, MediaTypeNames.Text.Html)
+            AlternateView.CreateAlternateViewFromString(
+                body,
+                Encoding.UTF8,
+                MediaTypeNames.Text.Html
+            )
         );
 
         var bodyByteCount = Encoding.UTF8.GetByteCount(body);
@@ -193,7 +190,11 @@ public sealed class SmtpEmailSender : IEmailSender
         }
         catch (Exception ex)
         {
-            _logger.LogError("Failed to send email via SMTP to {Recipient}: {Reason}", recipient, ex.Message);
+            _logger.LogError(
+                "Failed to send email via SMTP to {Recipient}: {Reason}",
+                recipient,
+                ex.Message
+            );
             throw;
         }
     }

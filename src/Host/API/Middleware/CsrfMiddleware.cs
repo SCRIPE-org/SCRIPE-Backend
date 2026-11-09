@@ -1,4 +1,3 @@
-
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
@@ -86,11 +85,11 @@ public class CsrfOptions
     /// </summary>
     public string[] ExcludedPathPrefixes { get; set; } =
     [
-        "/hubs/",           // SignalR — uses connection negotiation
-        "/api/v1/oidc/",    // OIDC — uses `state` parameter for CSRF
-        "/api/v1/saml/",    // SAML — uses RelayState for CSRF
-        "/.well-known/",    // OpenID discovery (GET-only, excluded for safety)
-        "/connect/",        // OpenIddict — uses consent_ticket for CSRF
+        "/hubs/", // SignalR — uses connection negotiation
+        "/api/v1/oidc/", // OIDC — uses `state` parameter for CSRF
+        "/api/v1/saml/", // SAML — uses RelayState for CSRF
+        "/.well-known/", // OpenID discovery (GET-only, excluded for safety)
+        "/connect/", // OpenIddict — uses consent_ticket for CSRF
         "/api/v1/webhooks/incoming/", // Incoming webhooks — use HMAC signature auth
     ];
 
@@ -140,11 +139,7 @@ public sealed class CsrfMiddleware
     private readonly CsrfOptions _options;
     private readonly byte[] _hmacKeyBytes;
 
-    public CsrfMiddleware(
-        RequestDelegate next,
-        ILogger<CsrfMiddleware> logger,
-        CsrfOptions options
-    )
+    public CsrfMiddleware(RequestDelegate next, ILogger<CsrfMiddleware> logger, CsrfOptions options)
     {
         _next = next;
         _logger = logger;
@@ -169,9 +164,11 @@ public sealed class CsrfMiddleware
         IssueSignedCsrfToken(context);
 
         // ── Layer 0: Skip safe methods ──────────────────────────────────────
-        if (HttpMethods.IsGet(method)
+        if (
+            HttpMethods.IsGet(method)
             || HttpMethods.IsHead(method)
-            || HttpMethods.IsOptions(method))
+            || HttpMethods.IsOptions(method)
+        )
         {
             await _next(context);
             return;
@@ -230,7 +227,9 @@ public sealed class CsrfMiddleware
                         // Fall through to Layer 2/3 for additional validation.
                         _logger.LogDebug(
                             "CSRF Layer 1: Allowed cross-site CORS request from trusted origin {Origin} for {Method} {Path}",
-                            origin, method, path
+                            origin,
+                            method,
+                            path
                         );
                     }
                     else
@@ -239,10 +238,15 @@ public sealed class CsrfMiddleware
                         // CORS policy would block this anyway, but we fail early with a clear message.
                         _logger.LogWarning(
                             "CSRF blocked: cross-site CORS request from untrusted origin {Origin} for {Method} {Path}",
-                            context.Request.Headers.Origin.FirstOrDefault() ?? "(none)", method, path
+                            context.Request.Headers.Origin.FirstOrDefault() ?? "(none)",
+                            method,
+                            path
                         );
-                        await WriteForbiddenAsync(context, "CSRF_UNTRUSTED_ORIGIN",
-                            "Request origin is not in the trusted origins list.");
+                        await WriteForbiddenAsync(
+                            context,
+                            "CSRF_UNTRUSTED_ORIGIN",
+                            "Request origin is not in the trusted origins list."
+                        );
                         return;
                     }
                 }
@@ -254,10 +258,15 @@ public sealed class CsrfMiddleware
                     // - websocket: WebSocket connection from another site
                     _logger.LogWarning(
                         "CSRF blocked by Sec-Fetch-Metadata: cross-site + {Mode} for {Method} {Path}",
-                        secFetchMode ?? "(none)", method, path
+                        secFetchMode ?? "(none)",
+                        method,
+                        path
                     );
-                    await WriteForbiddenAsync(context, "CSRF_CROSS_SITE_BLOCKED",
-                        "Cross-site non-CORS requests are not allowed.");
+                    await WriteForbiddenAsync(
+                        context,
+                        "CSRF_CROSS_SITE_BLOCKED",
+                        "Cross-site non-CORS requests are not allowed."
+                    );
                     return;
                 }
             }
@@ -272,8 +281,10 @@ public sealed class CsrfMiddleware
         // attacker's page cannot read or attach it to cross-origin requests.
         // Reference: OWASP CSRF Cheat Sheet — "Employing Custom Request Headers"
         var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
-        if (!string.IsNullOrEmpty(authHeader)
-            && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrEmpty(authHeader)
+            && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        )
         {
             await _next(context);
             return;
@@ -298,27 +309,36 @@ public sealed class CsrfMiddleware
         {
             _logger.LogWarning(
                 "CSRF validation failed: missing X-CSRF-Token header for {Method} {Path}",
-                method, path
+                method,
+                path
             );
-            await WriteForbiddenAsync(context, "CSRF_TOKEN_MISSING",
-                "CSRF token header is required for this request.");
+            await WriteForbiddenAsync(
+                context,
+                "CSRF_TOKEN_MISSING",
+                "CSRF token header is required for this request."
+            );
             return;
         }
 
         // Extract the jti from the current authenticated user's JWT, if available.
         // If not authenticated, use a zero-session binding (still validates nonce format).
-        var sessionJti = context.User.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
-                      ?? context.User.FindFirst("jti")?.Value
-                      ?? string.Empty;
+        var sessionJti =
+            context.User.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
+            ?? context.User.FindFirst("jti")?.Value
+            ?? string.Empty;
 
         if (!ValidateHmacToken(headerToken, sessionJti))
         {
             _logger.LogWarning(
                 "CSRF HMAC validation failed: invalid token for {Method} {Path}",
-                method, path
+                method,
+                path
             );
-            await WriteForbiddenAsync(context, "CSRF_TOKEN_INVALID",
-                "CSRF token is invalid or has expired. Please refresh the page.");
+            await WriteForbiddenAsync(
+                context,
+                "CSRF_TOKEN_INVALID",
+                "CSRF token is invalid or has expired. Please refresh the page."
+            );
             return;
         }
 
@@ -351,9 +371,11 @@ public sealed class CsrfMiddleware
                 {
                     var prefix = parts[0]; // e.g., "https://"
                     var suffix = parts[1]; // e.g., ".admin.scripe.org"
-                    if (origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    if (
+                        origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                         && origin.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
-                        && origin.Length > prefix.Length + suffix.Length)
+                        && origin.Length > prefix.Length + suffix.Length
+                    )
                     {
                         return true;
                     }
@@ -376,12 +398,14 @@ public sealed class CsrfMiddleware
     /// </summary>
     private void IssueSignedCsrfToken(HttpContext context)
     {
-        if (context.Response.HasStarted) return;
+        if (context.Response.HasStarted)
+            return;
 
         // Extract jti from current JWT if authenticated
-        var sessionJti = context.User.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
-                      ?? context.User.FindFirst("jti")?.Value
-                      ?? string.Empty;
+        var sessionJti =
+            context.User.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
+            ?? context.User.FindFirst("jti")?.Value
+            ?? string.Empty;
 
         var (token, _) = GenerateHmacToken(sessionJti);
 
@@ -391,10 +415,10 @@ public sealed class CsrfMiddleware
             token,
             new CookieOptions
             {
-                HttpOnly = false,       // Frontend JS must be able to read it (same-origin)
-                Secure = true,          // __Host- REQUIRES Secure=true
+                HttpOnly = false, // Frontend JS must be able to read it (same-origin)
+                Secure = true, // __Host- REQUIRES Secure=true
                 SameSite = SameSiteMode.None, // Required for cross-origin with credentials
-                Path = "/",             // __Host- REQUIRES Path=/
+                Path = "/", // __Host- REQUIRES Path=/
                 // Domain intentionally NOT set — __Host- prefix forbids it
                 MaxAge = _options.CookieMaxAge,
             }
@@ -409,10 +433,11 @@ public sealed class CsrfMiddleware
         var existingExpose = context.Response.Headers["Access-Control-Expose-Headers"].ToString();
         if (!existingExpose.Contains("X-CSRF-Token", StringComparison.OrdinalIgnoreCase))
         {
-            context.Response.Headers["Access-Control-Expose-Headers"] =
-                string.IsNullOrEmpty(existingExpose)
-                    ? "X-CSRF-Token"
-                    : $"{existingExpose}, X-CSRF-Token";
+            context.Response.Headers["Access-Control-Expose-Headers"] = string.IsNullOrEmpty(
+                existingExpose
+            )
+                ? "X-CSRF-Token"
+                : $"{existingExpose}, X-CSRF-Token";
         }
     }
 
@@ -474,7 +499,8 @@ public sealed class CsrfMiddleware
                 return false;
 
             // Recompute expected HMAC using server secret + session jti + nonce from request
-            var message = $"{sessionJti.Length}!{sessionJti}!{nonceFromRequest.Length}!{nonceFromRequest}";
+            var message =
+                $"{sessionJti.Length}!{sessionJti}!{nonceFromRequest.Length}!{nonceFromRequest}";
             var messageBytes = Encoding.UTF8.GetBytes(message);
 
             using var hmac = new HMACSHA256(_hmacKeyBytes);
@@ -495,9 +521,14 @@ public sealed class CsrfMiddleware
 
     // ── Response Helpers ────────────────────────────────────────────────────
 
-    private static async Task WriteForbiddenAsync(HttpContext context, string errorCode, string message)
+    private static async Task WriteForbiddenAsync(
+        HttpContext context,
+        string errorCode,
+        string message
+    )
     {
-        if (context.Response.HasStarted) return;
+        if (context.Response.HasStarted)
+            return;
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         context.Response.ContentType = "application/json";
         await context.Response.WriteAsync(
@@ -528,8 +559,9 @@ public static class CsrfMiddlewareExtensions
         var config = app.ApplicationServices.GetRequiredService<IConfiguration>();
 
         // Resolve HMAC secret
-        var csrfConfig = config.GetSection(CsrfConfiguration.SectionName).Get<CsrfConfiguration>()
-                         ?? new CsrfConfiguration();
+        var csrfConfig =
+            config.GetSection(CsrfConfiguration.SectionName).Get<CsrfConfiguration>()
+            ?? new CsrfConfiguration();
 
         // Resolve trusted origins from CORS configuration (Cors:AllowedOrigins)
         var corsSettings = config.GetSection("Cors").Get<CorsSettings>();
@@ -551,7 +583,8 @@ public static class CsrfMiddlewareExtensions
 
         configure?.Invoke(options);
 
-        var logger = app.ApplicationServices.GetRequiredService<ILoggerFactory>()
+        var logger = app
+            .ApplicationServices.GetRequiredService<ILoggerFactory>()
             .CreateLogger("CsrfMiddleware");
         logger.LogInformation(
             "CSRF middleware initialized with {Count} trusted origins: {Origins}",

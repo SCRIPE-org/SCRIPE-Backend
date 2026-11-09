@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Domain.Interfaces;
 
@@ -23,7 +23,8 @@ public sealed class GetTeamByIdQueryHandler
         ITeamRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -31,16 +32,15 @@ public sealed class GetTeamByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<TeamResponse>> Handle(
-        GetTeamByIdQuery request,
-        CancellationToken ct)
+    public async Task<Result<TeamResponse>> Handle(GetTeamByIdQuery request, CancellationToken ct)
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("team") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("team") }]
+            );
         }
         var id = decrypted.Value;
 

@@ -8,8 +8,11 @@ namespace Venue.Application.Queries;
 /// <summary>
 /// Represents the GetVenueAttentionSignalsQuery type.
 /// </summary>
-public sealed record GetVenueAttentionSignalsQuery(int Page = 1, int PageSize = 20, string? Kind = null)
-    : IQuery<Result<VenueAttentionPageResponse>>, IRequireFeature
+public sealed record GetVenueAttentionSignalsQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Kind = null
+) : IQuery<Result<VenueAttentionPageResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Venue.Enabled";
 }

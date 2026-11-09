@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -6,7 +7,6 @@ using CustomFields.Application.FieldVersions;
 using CustomFields.Application.TypeChange;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using TestCommon.Authorization;
@@ -46,20 +46,25 @@ public sealed class CustomFieldsSuperAdminGateTests
     // ── Type change ─────────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(ChangeFieldTypeCommandHandler),
-        "only a Super Admin may rewrite a field's stored value type across every tenant")]
+    [AuthorizationRefusal(
+        typeof(ChangeFieldTypeCommandHandler),
+        "only a Super Admin may rewrite a field's stored value type across every tenant"
+    )]
     public async Task ChangeFieldType_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         // Deliberately over-endowed short of the one thing that matters: this caller holds every
         // custom-field permission there is. Only the Super Admin role is missing, so a refusal
         // can only be the IsSuperAdmin gate and not some incidental lack of authority.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantId)
             .WithPermissions("custom-fields.view", "custom-fields.update", "custom-fields.delete");
 
-        var result = await BuildChangeFieldTypeHandler(caller).Handle(
-            new ChangeFieldTypeCommand(Guid.NewGuid().ToString(), CustomFieldValueType.Number),
-            CancellationToken.None);
+        var result = await BuildChangeFieldTypeHandler(caller)
+            .Handle(
+                new ChangeFieldTypeCommand(Guid.NewGuid().ToString(), CustomFieldValueType.Number),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -70,9 +75,11 @@ public sealed class CustomFieldsSuperAdminGateTests
     {
         var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
 
-        var result = await BuildChangeFieldTypeHandler(caller).Handle(
-            new ChangeFieldTypeCommand(Guid.NewGuid().ToString(), CustomFieldValueType.Number),
-            CancellationToken.None);
+        var result = await BuildChangeFieldTypeHandler(caller)
+            .Handle(
+                new ChangeFieldTypeCommand(Guid.NewGuid().ToString(), CustomFieldValueType.Number),
+                CancellationToken.None
+            );
 
         // It still fails -- no such field exists behind these substitutes -- but it fails on the
         // NEXT check, which is the whole point: the Super Admin got past the gate.
@@ -81,16 +88,19 @@ public sealed class CustomFieldsSuperAdminGateTests
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(RollbackFieldTypeChangeCommandHandler),
-        "only a Super Admin may restore stored values from a pre-type-change snapshot")]
+    [AuthorizationRefusal(
+        typeof(RollbackFieldTypeChangeCommandHandler),
+        "only a Super Admin may restore stored values from a pre-type-change snapshot"
+    )]
     public async Task RollbackFieldTypeChange_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantId)
             .WithPermissions("custom-fields.view", "custom-fields.update", "custom-fields.delete");
 
-        var result = await BuildRollbackHandler(caller).Handle(
-            new RollbackFieldTypeChangeCommand(Guid.NewGuid()), CancellationToken.None);
+        var result = await BuildRollbackHandler(caller)
+            .Handle(new RollbackFieldTypeChangeCommand(Guid.NewGuid()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -101,8 +111,8 @@ public sealed class CustomFieldsSuperAdminGateTests
     {
         var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
 
-        var result = await BuildRollbackHandler(caller).Handle(
-            new RollbackFieldTypeChangeCommand(Guid.NewGuid()), CancellationToken.None);
+        var result = await BuildRollbackHandler(caller)
+            .Handle(new RollbackFieldTypeChangeCommand(Guid.NewGuid()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
@@ -111,16 +121,22 @@ public sealed class CustomFieldsSuperAdminGateTests
     // ── Field versions ──────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(PublishFieldVersionCommandHandler),
-        "only a Super Admin may publish a field version to every tenant reading that field")]
+    [AuthorizationRefusal(
+        typeof(PublishFieldVersionCommandHandler),
+        "only a Super Admin may publish a field version to every tenant reading that field"
+    )]
     public async Task PublishFieldVersion_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantId)
             .WithPermissions("custom-fields.view", "custom-fields.update", "custom-fields.delete");
 
-        var result = await BuildPublishHandler(caller).Handle(
-            new PublishFieldVersionCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+        var result = await BuildPublishHandler(caller)
+            .Handle(
+                new PublishFieldVersionCommand(Guid.NewGuid().ToString()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -131,24 +147,33 @@ public sealed class CustomFieldsSuperAdminGateTests
     {
         var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
 
-        var result = await BuildPublishHandler(caller).Handle(
-            new PublishFieldVersionCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+        var result = await BuildPublishHandler(caller)
+            .Handle(
+                new PublishFieldVersionCommand(Guid.NewGuid().ToString()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(CreateFieldVersionDraftCommandHandler),
-        "only a Super Admin may open a new draft version of a field definition")]
+    [AuthorizationRefusal(
+        typeof(CreateFieldVersionDraftCommandHandler),
+        "only a Super Admin may open a new draft version of a field definition"
+    )]
     public async Task CreateFieldVersionDraft_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantId)
             .WithPermissions("custom-fields.view", "custom-fields.update", "custom-fields.delete");
 
-        var result = await BuildDraftHandler(caller).Handle(
-            new CreateFieldVersionDraftCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+        var result = await BuildDraftHandler(caller)
+            .Handle(
+                new CreateFieldVersionDraftCommand(Guid.NewGuid().ToString()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -159,27 +184,36 @@ public sealed class CustomFieldsSuperAdminGateTests
     {
         var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
 
-        var result = await BuildDraftHandler(caller).Handle(
-            new CreateFieldVersionDraftCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+        var result = await BuildDraftHandler(caller)
+            .Handle(
+                new CreateFieldVersionDraftCommand(Guid.NewGuid().ToString()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DiscardFieldVersionDraftCommandHandler),
-        "only a Super Admin may abandon a draft carrying every tenant's visibility rules")]
+    [AuthorizationRefusal(
+        typeof(DiscardFieldVersionDraftCommandHandler),
+        "only a Super Admin may abandon a draft carrying every tenant's visibility rules"
+    )]
     public async Task DiscardFieldVersionDraft_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         // The same authority the other two verbs of this lifecycle require, and for the same reason:
         // a draft on a platform-owned field was cloned with rules belonging to tenants other than the
         // caller, so discarding it throws away configuration the caller does not own.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantId)
             .WithPermissions("custom-fields.view", "custom-fields.update", "custom-fields.delete");
 
-        var result = await BuildDiscardHandler(caller).Handle(
-            new DiscardFieldVersionDraftCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+        var result = await BuildDiscardHandler(caller)
+            .Handle(
+                new DiscardFieldVersionDraftCommand(Guid.NewGuid().ToString()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -190,8 +224,11 @@ public sealed class CustomFieldsSuperAdminGateTests
     {
         var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
 
-        var result = await BuildDiscardHandler(caller).Handle(
-            new DiscardFieldVersionDraftCommand(Guid.NewGuid().ToString()), CancellationToken.None);
+        var result = await BuildDiscardHandler(caller)
+            .Handle(
+                new DiscardFieldVersionDraftCommand(Guid.NewGuid().ToString()),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
@@ -205,17 +242,25 @@ public sealed class CustomFieldsSuperAdminGateTests
         // The distinction production actually draws: HasPermission is a lookup in the permission
         // set and IsSuperAdmin is derived from roles, so no quantity of permissions adds up to a
         // Super Admin. A fake that conflated the two would let this pass and hide the gate.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantId)
             .WithPermissions(
-                "custom-fields.view", "custom-fields.create", "custom-fields.update",
-                "custom-fields.delete", "custom-fields.publish", "tenants.drill_down");
+                "custom-fields.view",
+                "custom-fields.create",
+                "custom-fields.update",
+                "custom-fields.delete",
+                "custom-fields.publish",
+                "tenants.drill_down"
+            );
 
         caller.IsSuperAdmin.Should().BeFalse();
 
-        var result = await BuildChangeFieldTypeHandler(caller).Handle(
-            new ChangeFieldTypeCommand(Guid.NewGuid().ToString(), CustomFieldValueType.Number),
-            CancellationToken.None);
+        var result = await BuildChangeFieldTypeHandler(caller)
+            .Handle(
+                new ChangeFieldTypeCommand(Guid.NewGuid().ToString(), CustomFieldValueType.Number),
+                CancellationToken.None
+            );
 
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
     }
@@ -240,7 +285,8 @@ public sealed class CustomFieldsSuperAdminGateTests
             caller,
             Substitute.For<IDateTimeProvider>(),
             NullLogger<ChangeFieldTypeCommandHandler>.Instance,
-            _l);
+            _l
+        );
 
     private RollbackFieldTypeChangeCommandHandler BuildRollbackHandler(ICurrentUser caller) =>
         new(
@@ -251,7 +297,8 @@ public sealed class CustomFieldsSuperAdminGateTests
             Substitute.For<IFieldVersionRepository>(),
             Substitute.For<ICustomFieldsUnitOfWork>(),
             caller,
-            NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance);
+            NullLogger<RollbackFieldTypeChangeCommandHandler>.Instance
+        );
 
     private PublishFieldVersionCommandHandler BuildPublishHandler(ICurrentUser caller) =>
         new(
@@ -264,7 +311,8 @@ public sealed class CustomFieldsSuperAdminGateTests
             caller,
             Substitute.For<IDateTimeProvider>(),
             NullLogger<PublishFieldVersionCommandHandler>.Instance,
-            _l);
+            _l
+        );
 
     private CreateFieldVersionDraftCommandHandler BuildDraftHandler(ICurrentUser caller) =>
         new(
@@ -277,7 +325,8 @@ public sealed class CustomFieldsSuperAdminGateTests
             _enc,
             caller,
             NullLogger<CreateFieldVersionDraftCommandHandler>.Instance,
-            _l);
+            _l
+        );
 
     private DiscardFieldVersionDraftCommandHandler BuildDiscardHandler(ICurrentUser caller) =>
         new(
@@ -290,5 +339,6 @@ public sealed class CustomFieldsSuperAdminGateTests
             _enc,
             caller,
             NullLogger<DiscardFieldVersionDraftCommandHandler>.Instance,
-            _l);
+            _l
+        );
 }

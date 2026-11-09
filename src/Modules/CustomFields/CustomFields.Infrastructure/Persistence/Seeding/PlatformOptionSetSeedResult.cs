@@ -20,7 +20,8 @@ public sealed record PlatformOptionSetSeedResult(
     int Inserted,
     int Updated,
     int Deactivated,
-    int Unchanged)
+    int Unchanged
+)
 {
     /// <summary>True when the database already matched the vendored revision exactly.</summary>
     public bool IsNoOp =>

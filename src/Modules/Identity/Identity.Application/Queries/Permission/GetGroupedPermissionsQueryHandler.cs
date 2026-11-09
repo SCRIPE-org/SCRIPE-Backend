@@ -1,6 +1,6 @@
 using AstraFlow.Mapper;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
 
@@ -57,7 +57,9 @@ public sealed class GetGroupedPermissionsQueryHandler
     {
         // Group by module (RequiredModule), then by category
         var byModule = permissions
-            .GroupBy(p => string.IsNullOrWhiteSpace(p.RequiredModule) ? "General" : p.RequiredModule)
+            .GroupBy(p =>
+                string.IsNullOrWhiteSpace(p.RequiredModule) ? "General" : p.RequiredModule
+            )
             .OrderBy(g => g.Key);
 
         var result = new List<PermissionModuleGroup>();

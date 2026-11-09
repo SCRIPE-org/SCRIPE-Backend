@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Application.Services;
-using AwesomeAssertions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -45,11 +45,13 @@ public class IdentityAdminLookupProviderTests
     /// test which forgets to think about tenancy is still running against the boundary rather than
     /// against the most permissive case.
     /// </summary>
-    private static readonly EntityLookupScope TenantScope =
-        EntityLookupScope.ForTenants([CallerTenant]);
+    private static readonly EntityLookupScope TenantScope = EntityLookupScope.ForTenants([
+        CallerTenant,
+    ]);
 
     private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
-    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _restrictedFields =
+        Substitute.For<IRestrictedFieldsResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
 
@@ -65,7 +67,8 @@ public class IdentityAdminLookupProviderTests
 
     public IdentityAdminLookupProviderTests()
     {
-        _restrictedFields.GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+        _restrictedFields
+            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         new IdentityEntityTypeCatalog().Register(_entityTypes);
         ScopedTo(DataScope.OwnTenant, CallerTenant);
@@ -74,28 +77,43 @@ public class IdentityAdminLookupProviderTests
     private IdentityAdminLookupProvider Provider() => new(_admins, _restrictedFields);
 
     private void Restrict(params string[] fields) =>
-        _restrictedFields.GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
+        _restrictedFields
+            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase))
+            );
 
     [Theory]
     [InlineData(nameof(Admin.Email))]
     [InlineData(nameof(Admin.FirstName))]
     [InlineData(nameof(Admin.Username))]
     [InlineData(nameof(Admin.IsActive))]
-    public async Task Search_fails_closed_before_matching_or_counting_restricted_fields(string field)
+    public async Task Search_fails_closed_before_matching_or_counting_restricted_fields(
+        string field
+    )
     {
         Restrict(field);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, "protected", 1, 20),
-            EntityLookupScope.ForTenants([CallerTenant]),
-            default);
+        var page = await Provider()
+            .SearchAsync(
+                new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, "protected", 1, 20),
+                EntityLookupScope.ForTenants([CallerTenant]),
+                default
+            );
 
         page.Items.Should().BeEmpty();
         page.TotalCount.Should().Be(0);
-        await _admins.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _admins
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -103,25 +121,48 @@ public class IdentityAdminLookupProviderTests
     {
         Restrict(nameof(Admin.FirstName));
         var admin = MakeAdmin();
-        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
+        _admins
+            .GetLookupByIdAsync(
+                admin.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(admin);
 
-        var row = await Provider().ResolveAsync(
-            IdentityAdminLookupProvider.AdminKey, admin.Id,
-            EntityLookupScope.ForTenants([CallerTenant]), default);
+        var row = await Provider()
+            .ResolveAsync(
+                IdentityAdminLookupProvider.AdminKey,
+                admin.Id,
+                EntityLookupScope.ForTenants([CallerTenant]),
+                default
+            );
 
         row.Should().BeNull();
-        await _admins.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        await _admins
+            .DidNotReceive()
+            .GetLookupByIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
-    private EntityLookupRegistry Registry() => new(
-        [Provider()], _entityTypes, _currentUser, _dataScope,
-        NullLogger<EntityLookupRegistry>.Instance);
+    private EntityLookupRegistry Registry() =>
+        new(
+            [Provider()],
+            _entityTypes,
+            _currentUser,
+            _dataScope,
+            NullLogger<EntityLookupRegistry>.Instance
+        );
 
     private void ScopedTo(string scope, params Guid[] tenantIds)
     {
-        _dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(scope);
-        _dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)tenantIds);
     }
 
@@ -131,9 +172,11 @@ public class IdentityAdminLookupProviderTests
     /// </summary>
     private void ScopedToPlatform()
     {
-        _dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(DataScope.AllTenants);
-        _dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
     }
 
@@ -141,7 +184,8 @@ public class IdentityAdminLookupProviderTests
         string? first = "Sara",
         string? last = "Nabil",
         string username = "snabil",
-        Guid? tenantId = null) =>
+        Guid? tenantId = null
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -172,9 +216,16 @@ public class IdentityAdminLookupProviderTests
     private void Paged(params Admin[] items) => Paged(items.Length, items);
 
     private void Paged(int totalCount, params Admin[] items) =>
-        _admins.GetPagedAsync(
-                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-                Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _admins
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Admin>)items, totalCount));
 
     // ── The provider's own contract ───────────────────────────────────────────────────────────
@@ -207,11 +258,20 @@ public class IdentityAdminLookupProviderTests
         // that the picker cannot drift wider than the screen, because there is only one query.
         Paged(MakeAdmin());
 
-        await Provider().SearchAsync(new EntityLookupRequest(AdminKey, "sar", 2, 15), TenantScope, default);
+        await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, "sar", 2, 15), TenantScope, default);
 
-        await _admins.Received(1).GetPagedAsync(
-            2, 15, "sar", Arg.Any<bool?>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(),
-            Arg.Any<CancellationToken>());
+        await _admins
+            .Received(1)
+            .GetPagedAsync(
+                2,
+                15,
+                "sar",
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -222,12 +282,22 @@ public class IdentityAdminLookupProviderTests
         // on the query. Pass null and the SQL returns every admin in every tenant.
         Paged(MakeAdmin());
 
-        await Provider().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
-        await _admins.Received(1).GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.Count == 1 && ids[0] == CallerTenant),
-            Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _admins
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Is<IReadOnlyList<Guid>?>(ids =>
+                    ids != null && ids.Count == 1 && ids[0] == CallerTenant
+                ),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -238,13 +308,24 @@ public class IdentityAdminLookupProviderTests
         // substituting some tenant id would be a fabrication.
         Paged(MakeAdmin());
 
-        await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), EntityLookupScope.PlatformWide, default);
+        await Provider()
+            .SearchAsync(
+                new EntityLookupRequest(AdminKey, null, 1, 20),
+                EntityLookupScope.PlatformWide,
+                default
+            );
 
-        await _admins.Received(1).GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
-            Arg.Any<bool?>(), accessibleTenantIds: null, systemAdminsOnly: Arg.Any<bool>(),
-            ct: Arg.Any<CancellationToken>());
+        await _admins
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                accessibleTenantIds: null,
+                systemAdminsOnly: Arg.Any<bool>(),
+                ct: Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -256,11 +337,20 @@ public class IdentityAdminLookupProviderTests
         // the one set of rows that must never reach a tenant caller, chosen deliberately.
         Paged(MakeAdmin());
 
-        await Provider().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
-        await _admins.Received(1).GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), systemAdminsOnly: false, ct: Arg.Any<CancellationToken>());
+        await _admins
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                systemAdminsOnly: false,
+                ct: Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -270,12 +360,20 @@ public class IdentityAdminLookupProviderTests
         // would make an existing reference unresolvable rather than merely dormant.
         Paged(MakeAdmin());
 
-        await Provider().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
-        await _admins.Received(1).GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), isActive: null,
-            accessibleTenantIds: Arg.Any<IReadOnlyList<Guid>?>(), systemAdminsOnly: Arg.Any<bool>(),
-            ct: Arg.Any<CancellationToken>());
+        await _admins
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                isActive: null,
+                accessibleTenantIds: Arg.Any<IReadOnlyList<Guid>?>(),
+                systemAdminsOnly: Arg.Any<bool>(),
+                ct: Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -283,8 +381,8 @@ public class IdentityAdminLookupProviderTests
     {
         Paged(MakeAdmin());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.TenantId.Should().Be(CallerTenant);
     }
@@ -297,8 +395,8 @@ public class IdentityAdminLookupProviderTests
         // land in a tenant admin's dropdown -- so this assertion is the provider's half of that guard.
         Paged(PlatformAdmin());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.TenantId.Should().BeNull();
     }
@@ -308,8 +406,8 @@ public class IdentityAdminLookupProviderTests
     {
         Paged(412, MakeAdmin());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         page.TotalCount.Should().Be(412);
     }
@@ -317,13 +415,25 @@ public class IdentityAdminLookupProviderTests
     [Fact]
     public async Task It_declines_a_key_it_does_not_handle_without_querying()
     {
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest("identity.user", null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(
+                new EntityLookupRequest("identity.user", null, 1, 20),
+                TenantScope,
+                default
+            );
 
         page.Items.Should().BeEmpty();
-        await _admins.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _admins
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -340,8 +450,12 @@ public class IdentityAdminLookupProviderTests
     {
         Paged(MakeAdmin());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest("IDENTITY.ADMIN", null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(
+                new EntityLookupRequest("IDENTITY.ADMIN", null, 1, 20),
+                TenantScope,
+                default
+            );
 
         page.Items.Should().ContainSingle();
     }
@@ -353,8 +467,8 @@ public class IdentityAdminLookupProviderTests
     {
         Paged(MakeAdmin("Sara", "Nabil", "snabil"));
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         var item = page.Items.Should().ContainSingle().Subject.Item;
         item.DisplayName.Should().Be("Sara Nabil");
@@ -371,8 +485,8 @@ public class IdentityAdminLookupProviderTests
         admin.PhoneNumber = "+201234567890";
         Paged(admin);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         var item = page.Items.Should().ContainSingle().Subject.Item;
         item.DisplayName.Should().NotContain("@").And.NotContain("+2");
@@ -393,12 +507,12 @@ public class IdentityAdminLookupProviderTests
         elevated.IsLastSuperAdminInTenant = true;
 
         Paged(ordinary);
-        var ordinaryPage = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var ordinaryPage = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         Paged(elevated);
-        var elevatedPage = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var elevatedPage = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         var ordinaryItem = ordinaryPage.Items.Should().ContainSingle().Subject.Item;
         var elevatedItem = elevatedPage.Items.Should().ContainSingle().Subject.Item;
@@ -422,8 +536,8 @@ public class IdentityAdminLookupProviderTests
         admin.MustChangePassword = true;
         Paged(admin);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.Item.IsActive.Should().BeTrue();
     }
@@ -435,7 +549,13 @@ public class IdentityAdminLookupProviderTests
         // the reference is not broken -- but flagged so a picker can grey it out.
         var admin = MakeAdmin();
         admin.IsActive = false;
-        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
+        _admins
+            .GetLookupByIdAsync(
+                admin.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(admin);
 
         var row = await Provider().ResolveAsync(AdminKey, admin.Id, TenantScope, default);
 
@@ -454,8 +574,8 @@ public class IdentityAdminLookupProviderTests
         var admin = MakeAdmin("", "   ", "snabil");
         Paged(admin);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.Item.DisplayName.Should().Be("snabil");
     }
@@ -466,8 +586,8 @@ public class IdentityAdminLookupProviderTests
         var admin = MakeAdmin("", "", username: "   ");
         Paged(admin);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.Item.DisplayName.Should().Be(admin.Id.ToString());
     }
@@ -478,14 +598,32 @@ public class IdentityAdminLookupProviderTests
     public async Task Resolve_reads_through_the_same_repository_and_projects_the_same_shape()
     {
         var admin = MakeAdmin("Sara", "Nabil", "snabil");
-        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
+        _admins
+            .GetLookupByIdAsync(
+                admin.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(admin);
         Paged(admin);
 
-        var pagedItem = (await Provider().SearchAsync(
-            new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default)).Items[0].Item;
-        var resolvedItem = (await Provider().ResolveAsync(AdminKey, admin.Id, TenantScope, default))!.Item;
+        var pagedItem = (
+            await Provider()
+                .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default)
+        )
+            .Items[0]
+            .Item;
+        var resolvedItem = (
+            await Provider().ResolveAsync(AdminKey, admin.Id, TenantScope, default)
+        )!.Item;
 
-        await _admins.Received(1).GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        await _admins
+            .Received(1)
+            .GetLookupByIdAsync(
+                admin.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
 
         // The two paths share one Project method; this asserts the OBSERVABLE consequence, so that
         // splitting them into two inline projections later has to break a test rather than merely
@@ -497,7 +635,13 @@ public class IdentityAdminLookupProviderTests
     public async Task Resolve_reports_the_tenant_that_owns_the_row_too()
     {
         var admin = PlatformAdmin();
-        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
+        _admins
+            .GetLookupByIdAsync(
+                admin.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(admin);
 
         var row = await Provider().ResolveAsync(AdminKey, admin.Id, TenantScope, default);
 
@@ -509,7 +653,13 @@ public class IdentityAdminLookupProviderTests
     [Fact]
     public async Task Resolve_returns_null_when_the_repository_does_not_return_the_row()
     {
-        _admins.GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns((Admin?)null);
+        _admins
+            .GetLookupByIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((Admin?)null);
 
         var row = await Provider().ResolveAsync(AdminKey, Guid.NewGuid(), TenantScope, default);
 
@@ -519,10 +669,17 @@ public class IdentityAdminLookupProviderTests
     [Fact]
     public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
     {
-        var row = await Provider().ResolveAsync("identity.user", Guid.NewGuid(), TenantScope, default);
+        var row = await Provider()
+            .ResolveAsync("identity.user", Guid.NewGuid(), TenantScope, default);
 
         row.Should().BeNull();
-        await _admins.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        await _admins
+            .DidNotReceive()
+            .GetLookupByIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -535,7 +692,13 @@ public class IdentityAdminLookupProviderTests
     public async Task Resolve_matches_its_key_without_regard_to_case()
     {
         var admin = MakeAdmin();
-        _admins.GetLookupByIdAsync(admin.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(admin);
+        _admins
+            .GetLookupByIdAsync(
+                admin.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(admin);
 
         var row = await Provider().ResolveAsync("IDENTITY.ADMIN", admin.Id, TenantScope, default);
 
@@ -555,7 +718,8 @@ public class IdentityAdminLookupProviderTests
         var mine = MakeAdmin("Tenant", "Admin");
         Paged(mine);
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(mine.Id);
@@ -572,7 +736,8 @@ public class IdentityAdminLookupProviderTests
         var platform = PlatformAdmin();
         Paged(platform);
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(platform.Id);
@@ -588,7 +753,8 @@ public class IdentityAdminLookupProviderTests
         var mine = MakeAdmin("Mine", "Admin");
         Paged(mine);
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(mine.Id);
@@ -602,13 +768,22 @@ public class IdentityAdminLookupProviderTests
         _currentUser.HasPermission(Arg.Any<string>()).Returns(false);
         Paged(MakeAdmin());
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _admins.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _admins
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -620,7 +795,8 @@ public class IdentityAdminLookupProviderTests
         _currentUser.HasPermission(AdminPermission).Returns(true);
         ScopedTo(DataScope.Own);
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -635,7 +811,13 @@ public class IdentityAdminLookupProviderTests
         // platform.
         _currentUser.HasPermission(AdminPermission).Returns(true);
         var platform = PlatformAdmin();
-        _admins.GetLookupByIdAsync(platform.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(platform);
+        _admins
+            .GetLookupByIdAsync(
+                platform.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(platform);
 
         var result = await Registry().ResolveAsync(AdminKey, platform.Id, default);
 
@@ -648,8 +830,19 @@ public class IdentityAdminLookupProviderTests
     {
         _currentUser.HasPermission(AdminPermission).Returns(true);
         var theirs = MakeAdmin("Foreign", "Admin", "fadmin", ForeignTenant);
-        _admins.GetLookupByIdAsync(theirs.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(theirs);
-        _admins.GetLookupByIdAsync(Arg.Is<Guid>(id => id != theirs.Id), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+        _admins
+            .GetLookupByIdAsync(
+                theirs.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(theirs);
+        _admins
+            .GetLookupByIdAsync(
+                Arg.Is<Guid>(id => id != theirs.Id),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((Admin?)null);
 
         var foreign = await Registry().ResolveAsync(AdminKey, theirs.Id, default);
@@ -668,7 +861,13 @@ public class IdentityAdminLookupProviderTests
         // The grant direction, so the refusals above are not passing because everything is refused.
         _currentUser.HasPermission(AdminPermission).Returns(true);
         var mine = MakeAdmin("Sara", "Nabil", "snabil");
-        _admins.GetLookupByIdAsync(mine.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(mine);
+        _admins
+            .GetLookupByIdAsync(
+                mine.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(mine);
 
         var result = await Registry().ResolveAsync(AdminKey, mine.Id, default);
 
@@ -686,6 +885,12 @@ public class IdentityAdminLookupProviderTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _admins.DidNotReceive().GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        await _admins
+            .DidNotReceive()
+            .GetLookupByIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

@@ -1,10 +1,9 @@
-﻿using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 
 namespace Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 
@@ -25,7 +24,10 @@ namespace Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 /// Represents the UpdateGlobalCommissionRateCommand type.
 /// </summary>
 public sealed record UpdateGlobalCommissionRateCommand(decimal Rate)
-    : ICommand, IInvalidatesCache, IBlanketRestrictedWrite, IIdempotentCommand
+    : ICommand,
+        IInvalidatesCache,
+        IBlanketRestrictedWrite,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }

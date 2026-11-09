@@ -75,7 +75,4 @@ public class AuthenticatedAttribute : AuthorizeAttribute
 /// Requires a valid internal API key in the 'X-Internal-Key' header.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
-public class InternalServiceOnlyAttribute : Attribute
-{
-}
-
+public class InternalServiceOnlyAttribute : Attribute { }

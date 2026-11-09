@@ -1,12 +1,12 @@
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
+using AwesomeAssertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Regulations;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
-using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -29,13 +29,17 @@ namespace Compliance.Application.Tests;
 public sealed class UpdateConsentPurposeFieldRestrictionTests
 {
     private readonly IComplianceUnitOfWork _unitOfWork = Substitute.For<IComplianceUnitOfWork>();
-    private readonly IConsentPurposeRepository _repository = Substitute.For<IConsentPurposeRepository>();
+    private readonly IConsentPurposeRepository _repository =
+        Substitute.For<IConsentPurposeRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateConsentPurposeCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateConsentPurposeCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateConsentPurposeCommand,
+        Result
+    > _behavior;
     private readonly ConsentPurpose _purpose;
 
     private static readonly Guid PurposeId = Guid.NewGuid();

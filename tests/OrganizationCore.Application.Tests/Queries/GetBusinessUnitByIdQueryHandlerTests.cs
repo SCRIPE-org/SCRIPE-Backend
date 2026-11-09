@@ -1,11 +1,11 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using OrganizationCore.Application.Queries;
 using OrganizationCore.Application.DTOs;
+using OrganizationCore.Application.Queries;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
 
@@ -15,7 +15,8 @@ using Entity = OrganizationCore.Domain.Entities.BusinessUnit;
 
 public sealed class GetBusinessUnitByIdQueryHandlerTests
 {
-    private readonly IBusinessUnitRepository _repository = Substitute.For<IBusinessUnitRepository>();
+    private readonly IBusinessUnitRepository _repository =
+        Substitute.For<IBusinessUnitRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -39,10 +40,13 @@ public sealed class GetBusinessUnitByIdQueryHandlerTests
             "encrypted-legal-entity-id",
             null,
             DateTime.UtcNow,
-            null);
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<BusinessUnitResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
@@ -76,7 +80,9 @@ public sealed class GetBusinessUnitByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

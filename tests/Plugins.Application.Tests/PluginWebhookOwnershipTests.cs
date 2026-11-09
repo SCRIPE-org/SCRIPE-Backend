@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AwesomeAssertions;
+using NSubstitute;
 using Plugins.Application.Abstractions;
 // SubscribePluginWebhookCommand(Handler)/UnsubscribePluginWebhookCommand(Handler) live under
 // Commands/WebhookSubscription/ on disk but declare `namespace Plugins.Application.Commands.PluginDataStore`
@@ -9,8 +11,6 @@ using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
-using AwesomeAssertions;
-using NSubstitute;
 using Xunit;
 
 namespace Plugins.Application.Tests;
@@ -26,8 +26,10 @@ namespace Plugins.Application.Tests;
 /// </summary>
 public sealed class PluginWebhookOwnershipTests
 {
-    private readonly IPluginInstallationRepository _installationRepo = Substitute.For<IPluginInstallationRepository>();
-    private readonly IPluginWebhookSubscriptionRepository _subscriptionRepo = Substitute.For<IPluginWebhookSubscriptionRepository>();
+    private readonly IPluginInstallationRepository _installationRepo =
+        Substitute.For<IPluginInstallationRepository>();
+    private readonly IPluginWebhookSubscriptionRepository _subscriptionRepo =
+        Substitute.For<IPluginWebhookSubscriptionRepository>();
     private readonly IPluginsUnitOfWork _uow = Substitute.For<IPluginsUnitOfWork>();
 
     // ── SubscribePluginWebhookCommandHandler ────────────────────────────────────
@@ -39,17 +41,29 @@ public sealed class PluginWebhookOwnershipTests
         var targetInstallationId = Guid.NewGuid();
         var attackerInstallationId = Guid.NewGuid();
 
-        _installationRepo.GetByIdAsync(targetInstallationId, Arg.Any<CancellationToken>())
-            .Returns(new PluginInstallation
-            {
-                Id = targetInstallationId,
-                TenantId = tenantId,
-                Status = InstallationStatus.Active,
-            });
+        _installationRepo
+            .GetByIdAsync(targetInstallationId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PluginInstallation
+                {
+                    Id = targetInstallationId,
+                    TenantId = tenantId,
+                    Status = InstallationStatus.Active,
+                }
+            );
 
-        var handler = new SubscribePluginWebhookCommandHandler(_installationRepo, _subscriptionRepo, _uow);
+        var handler = new SubscribePluginWebhookCommandHandler(
+            _installationRepo,
+            _subscriptionRepo,
+            _uow
+        );
         var command = new SubscribePluginWebhookCommand(
-            targetInstallationId, tenantId, "some.event", "https://example.com/hook", attackerInstallationId);
+            targetInstallationId,
+            tenantId,
+            "some.event",
+            "https://example.com/hook",
+            attackerInstallationId
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -65,22 +79,36 @@ public sealed class PluginWebhookOwnershipTests
         var tenantId = Guid.NewGuid();
         var installationId = Guid.NewGuid();
 
-        _installationRepo.GetByIdAsync(installationId, Arg.Any<CancellationToken>())
-            .Returns(new PluginInstallation
-            {
-                Id = installationId,
-                TenantId = tenantId,
-                Status = InstallationStatus.Active,
-            });
+        _installationRepo
+            .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PluginInstallation
+                {
+                    Id = installationId,
+                    TenantId = tenantId,
+                    Status = InstallationStatus.Active,
+                }
+            );
 
-        var handler = new SubscribePluginWebhookCommandHandler(_installationRepo, _subscriptionRepo, _uow);
+        var handler = new SubscribePluginWebhookCommandHandler(
+            _installationRepo,
+            _subscriptionRepo,
+            _uow
+        );
         var command = new SubscribePluginWebhookCommand(
-            installationId, tenantId, "some.event", "https://example.com/hook", installationId);
+            installationId,
+            tenantId,
+            "some.event",
+            "https://example.com/hook",
+            installationId
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _subscriptionRepo.Received(1).AddAsync(Arg.Any<PluginWebhookSubscription>(), Arg.Any<CancellationToken>());
+        await _subscriptionRepo
+            .Received(1)
+            .AddAsync(Arg.Any<PluginWebhookSubscription>(), Arg.Any<CancellationToken>());
     }
 
     // ── UnsubscribePluginWebhookCommandHandler ──────────────────────────────────
@@ -93,18 +121,25 @@ public sealed class PluginWebhookOwnershipTests
         var ownerInstallationId = Guid.NewGuid();
         var attackerInstallationId = Guid.NewGuid(); // different installation, same tenant
 
-        _subscriptionRepo.GetByIdAsync(subscriptionId, Arg.Any<CancellationToken>())
-            .Returns(new PluginWebhookSubscription
-            {
-                Id = subscriptionId,
-                PluginInstallationId = ownerInstallationId,
-                TenantId = tenantId,
-                EventType = "some.event",
-                CallbackUrl = "https://example.com/hook",
-            });
+        _subscriptionRepo
+            .GetByIdAsync(subscriptionId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PluginWebhookSubscription
+                {
+                    Id = subscriptionId,
+                    PluginInstallationId = ownerInstallationId,
+                    TenantId = tenantId,
+                    EventType = "some.event",
+                    CallbackUrl = "https://example.com/hook",
+                }
+            );
 
         var handler = new UnsubscribePluginWebhookCommandHandler(_subscriptionRepo, _uow);
-        var command = new UnsubscribePluginWebhookCommand(subscriptionId, tenantId, attackerInstallationId);
+        var command = new UnsubscribePluginWebhookCommand(
+            subscriptionId,
+            tenantId,
+            attackerInstallationId
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -124,18 +159,25 @@ public sealed class PluginWebhookOwnershipTests
         var subscriptionId = Guid.NewGuid();
         var installationId = Guid.NewGuid();
 
-        _subscriptionRepo.GetByIdAsync(subscriptionId, Arg.Any<CancellationToken>())
-            .Returns(new PluginWebhookSubscription
-            {
-                Id = subscriptionId,
-                PluginInstallationId = installationId,
-                TenantId = ownerTenantId,
-                EventType = "some.event",
-                CallbackUrl = "https://example.com/hook",
-            });
+        _subscriptionRepo
+            .GetByIdAsync(subscriptionId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PluginWebhookSubscription
+                {
+                    Id = subscriptionId,
+                    PluginInstallationId = installationId,
+                    TenantId = ownerTenantId,
+                    EventType = "some.event",
+                    CallbackUrl = "https://example.com/hook",
+                }
+            );
 
         var handler = new UnsubscribePluginWebhookCommandHandler(_subscriptionRepo, _uow);
-        var command = new UnsubscribePluginWebhookCommand(subscriptionId, callerTenantId, installationId);
+        var command = new UnsubscribePluginWebhookCommand(
+            subscriptionId,
+            callerTenantId,
+            installationId
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -160,7 +202,8 @@ public sealed class PluginWebhookOwnershipTests
             CallbackUrl = "https://example.com/hook",
         };
 
-        _subscriptionRepo.GetByIdAsync(subscriptionId, Arg.Any<CancellationToken>())
+        _subscriptionRepo
+            .GetByIdAsync(subscriptionId, Arg.Any<CancellationToken>())
             .Returns(subscription);
 
         var handler = new UnsubscribePluginWebhookCommandHandler(_subscriptionRepo, _uow);

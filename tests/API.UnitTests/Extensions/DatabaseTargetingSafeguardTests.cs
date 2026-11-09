@@ -31,31 +31,38 @@ public sealed class DatabaseTargetingSafeguardTests : IDisposable
         Environment.SetEnvironmentVariable("PLAYWRIGHT_TEST", null);
     }
 
-    private static WebApplicationBuilder CreateBuilder(string environmentName, string connectionString)
+    private static WebApplicationBuilder CreateBuilder(
+        string environmentName,
+        string connectionString
+    )
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            EnvironmentName = environmentName,
-            Args = [],
-        });
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = environmentName, Args = [] }
+        );
         builder.Configuration.Sources.Clear();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Database:ConnectionString"] = connectionString,
-            ["Database:Provider"] = "PostgreSql",
-            ["Database:Mode"] = "Single"
-        });
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Database:ConnectionString"] = connectionString,
+                ["Database:Provider"] = "PostgreSql",
+                ["Database:Mode"] = "Single",
+            }
+        );
         return builder;
     }
 
     [Fact]
     public void ValidateDatabaseTargetingSafeguards_InTestingEnvironment_WhenTargetingScripeShared_ThrowsInvalidOperationException()
     {
-        var builder = CreateBuilder("Testing", "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=secret;");
+        var builder = CreateBuilder(
+            "Testing",
+            "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=secret;"
+        );
 
         var act = () => builder.ValidateDatabaseTargetingSafeguards();
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should()
+            .Throw<InvalidOperationException>()
             .WithMessage("*CRITICAL DATABASE TARGETING SAFEGUARD*SCRIPE_SHARED*");
     }
 
@@ -63,11 +70,15 @@ public sealed class DatabaseTargetingSafeguardTests : IDisposable
     public void ValidateDatabaseTargetingSafeguards_WithTestSuiteFlag_WhenTargetingScripeShared_ThrowsInvalidOperationException()
     {
         Environment.SetEnvironmentVariable("SCRIPE_TEST_SUITE", "true");
-        var builder = CreateBuilder(Environments.Development, "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=secret;");
+        var builder = CreateBuilder(
+            Environments.Development,
+            "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=secret;"
+        );
 
         var act = () => builder.ValidateDatabaseTargetingSafeguards();
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should()
+            .Throw<InvalidOperationException>()
             .WithMessage("*CRITICAL DATABASE TARGETING SAFEGUARD*SCRIPE_SHARED*");
     }
 
@@ -75,29 +86,40 @@ public sealed class DatabaseTargetingSafeguardTests : IDisposable
     public void ValidateDatabaseTargetingSafeguards_WithE2ESafeguardFlag_WhenTargetingScripeShared_ThrowsInvalidOperationException()
     {
         Environment.SetEnvironmentVariable("E2E_SAFEGUARD_MODE", "true");
-        var builder = CreateBuilder(Environments.Development, "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=secret;");
+        var builder = CreateBuilder(
+            Environments.Development,
+            "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=secret;"
+        );
 
         var act = () => builder.ValidateDatabaseTargetingSafeguards();
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should()
+            .Throw<InvalidOperationException>()
             .WithMessage("*CRITICAL DATABASE TARGETING SAFEGUARD*SCRIPE_SHARED*");
     }
 
     [Fact]
     public void ValidateDatabaseTargetingSafeguards_InTestingEnvironment_WhenTargetingUnauthorizedDatabase_ThrowsInvalidOperationException()
     {
-        var builder = CreateBuilder("Testing", "Host=localhost;Port=5432;Database=ProductionMirrorDb;Username=postgres;Password=secret;");
+        var builder = CreateBuilder(
+            "Testing",
+            "Host=localhost;Port=5432;Database=ProductionMirrorDb;Username=postgres;Password=secret;"
+        );
 
         var act = () => builder.ValidateDatabaseTargetingSafeguards();
 
-        act.Should().Throw<InvalidOperationException>()
+        act.Should()
+            .Throw<InvalidOperationException>()
             .WithMessage("*not recognized as an authorized isolated test database*");
     }
 
     [Fact]
     public void ValidateDatabaseTargetingSafeguards_InTestingEnvironment_WhenTargetingScripeUat_Succeeds()
     {
-        var builder = CreateBuilder("Testing", "Host=localhost;Port=5432;Database=SCRIPE_UAT;Username=postgres;Password=secret;");
+        var builder = CreateBuilder(
+            "Testing",
+            "Host=localhost;Port=5432;Database=SCRIPE_UAT;Username=postgres;Password=secret;"
+        );
 
         var act = () => builder.ValidateDatabaseTargetingSafeguards();
 
@@ -107,7 +129,10 @@ public sealed class DatabaseTargetingSafeguardTests : IDisposable
     [Fact]
     public void ValidateDatabaseTargetingSafeguards_InDevelopment_WithoutTestFlags_Succeeds()
     {
-        var builder = CreateBuilder(Environments.Development, "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=secret;");
+        var builder = CreateBuilder(
+            Environments.Development,
+            "Host=localhost;Port=5432;Database=SCRIPE_SHARED;Username=postgres;Password=secret;"
+        );
 
         var act = () => builder.ValidateDatabaseTargetingSafeguards();
 
@@ -117,14 +142,21 @@ public sealed class DatabaseTargetingSafeguardTests : IDisposable
     [Fact]
     public void GetActiveDatabaseTarget_ParsesPostgreSqlConnectionString_Correctly()
     {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Database:ConnectionString"] = "Host=127.0.0.1;Port=5433;Database=SCRIPE_UAT;Username=postgres;Password=secret;",
-            ["Database:Provider"] = "PostgreSql",
-            ["Database:Mode"] = "Single"
-        }).Build();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Database:ConnectionString"] =
+                        "Host=127.0.0.1;Port=5433;Database=SCRIPE_UAT;Username=postgres;Password=secret;",
+                    ["Database:Provider"] = "PostgreSql",
+                    ["Database:Mode"] = "Single",
+                }
+            )
+            .Build();
 
-        var (database, server, port, provider, mode) = HostConfiguration.GetActiveDatabaseTarget(config);
+        var (database, server, port, provider, mode) = HostConfiguration.GetActiveDatabaseTarget(
+            config
+        );
 
         database.Should().Be("SCRIPE_UAT");
         server.Should().Be("127.0.0.1");
@@ -136,12 +168,17 @@ public sealed class DatabaseTargetingSafeguardTests : IDisposable
     [Fact]
     public void SystemDiagnosticsController_GetDatabaseTarget_ReturnsOkWithExpectedPayload()
     {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Database:ConnectionString"] = "Host=localhost;Port=5432;Database=SCRIPE_UAT;Username=postgres;Password=1598741258;",
-            ["Database:Provider"] = "PostgreSql",
-            ["Database:Mode"] = "Single"
-        }).Build();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Database:ConnectionString"] =
+                        "Host=localhost;Port=5432;Database=SCRIPE_UAT;Username=postgres;Password=1598741258;",
+                    ["Database:Provider"] = "PostgreSql",
+                    ["Database:Mode"] = "Single",
+                }
+            )
+            .Build();
 
         var env = Substitute.For<IWebHostEnvironment>();
         env.EnvironmentName.Returns("Testing");

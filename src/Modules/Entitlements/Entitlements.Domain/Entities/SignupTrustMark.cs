@@ -68,5 +68,5 @@ public enum TrustMarkKind
     Award = 1,
 
     /// <summary>A headline metric (uptime, customers, etc.).</summary>
-    Metric = 2
+    Metric = 2,
 }

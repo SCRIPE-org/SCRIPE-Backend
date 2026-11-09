@@ -35,7 +35,10 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         if (profile is null)
             return (true, null);
 
-        if (string.IsNullOrWhiteSpace(profile.AllowedCidrsJson) || string.IsNullOrWhiteSpace(clientIpAddress))
+        if (
+            string.IsNullOrWhiteSpace(profile.AllowedCidrsJson)
+            || string.IsNullOrWhiteSpace(clientIpAddress)
+        )
             return (true, null);
 
         List<string>? cidrs;
@@ -48,7 +51,12 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
             return (true, null);
         }
 
-        if (cidrs is null || cidrs.Count == 0 || cidrs.Contains("0.0.0.0/0") || cidrs.Contains("::/0"))
+        if (
+            cidrs is null
+            || cidrs.Count == 0
+            || cidrs.Contains("0.0.0.0/0")
+            || cidrs.Contains("::/0")
+        )
             return (true, null);
 
         if (!IPAddress.TryParse(clientIpAddress, out var clientIp))
@@ -63,7 +71,10 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
                 return (true, null);
         }
 
-        return (false, $"Client IP '{clientIpAddress}' is not within the configured CIDR allowlist.");
+        return (
+            false,
+            $"Client IP '{clientIpAddress}' is not within the configured CIDR allowlist."
+        );
     }
 
     public DateTime GrantSudoElevation(Guid adminId)
@@ -75,7 +86,10 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
 
     public (bool IsActive, DateTime? ExpiresAtUtc) GetSudoElevationStatus(Guid adminId)
     {
-        if (_cache is not null && _cache.TryGetValue<DateTime>($"sovereign:sudo:{adminId}", out var expiresAt))
+        if (
+            _cache is not null
+            && _cache.TryGetValue<DateTime>($"sovereign:sudo:{adminId}", out var expiresAt)
+        )
         {
             if (expiresAt > DateTime.UtcNow)
                 return (true, expiresAt);

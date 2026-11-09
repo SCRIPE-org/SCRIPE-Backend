@@ -1,5 +1,5 @@
-﻿using Core.Application.Common;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
+using Core.Application.Common;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
@@ -32,10 +32,8 @@ public sealed record GetTenantByIdQuery(string Id) : IQuery<Result<TenantRespons
 /// <summary>
 /// Represents the GetTenantChildrenQuery type.
 /// </summary>
-public sealed record GetTenantChildrenQuery(
-    string ParentTenantId,
-    string? Search = null
-) : IQuery<Result<List<TenantTreeNode>>>;
+public sealed record GetTenantChildrenQuery(string ParentTenantId, string? Search = null)
+    : IQuery<Result<List<TenantTreeNode>>>;
 
 /// <summary>Get full tenant hierarchy tree.</summary>
 /// <summary>
@@ -70,20 +68,16 @@ public sealed record GetTenantRolesQuery(
 /// <summary>
 /// Represents the GetTenantPermissionsQuery type.
 /// </summary>
-public sealed record GetTenantPermissionsQuery(
-    string TenantId,
-    string? Search = null
-) : IQuery<Result<List<PermissionResponse>>>;
+public sealed record GetTenantPermissionsQuery(string TenantId, string? Search = null)
+    : IQuery<Result<List<PermissionResponse>>>;
 
 /// <summary>
 /// Get available permissions for a specific tenant grouped by Module â†’ Category.
 /// Backend-driven hierarchy — eliminates client-side useMemo+reduce grouping.
 /// Used by RolePermissionsDialog when assigning permissions for a tenant's roles.
 /// </summary>
-public sealed record GetTenantPermissionsGroupedQuery(
-    string TenantId,
-    string? Search = null
-) : IQuery<Result<List<PermissionModuleGroup>>>;
+public sealed record GetTenantPermissionsGroupedQuery(string TenantId, string? Search = null)
+    : IQuery<Result<List<PermissionModuleGroup>>>;
 
 /// <summary>Get dashboard statistics for a tenant.</summary>
 /// <summary>
@@ -95,7 +89,8 @@ public sealed record GetTenantStatsQuery(string TenantId) : IQuery<Result<Tenant
 /// <summary>
 /// Represents the GetTenantSettingsQuery type.
 /// </summary>
-public sealed record GetTenantSettingsQuery(string TenantId) : IQuery<Result<TenantSettingsResponse>>;
+public sealed record GetTenantSettingsQuery(string TenantId)
+    : IQuery<Result<TenantSettingsResponse>>;
 
 /// <summary>Get settings for the current user's tenant (self-service).</summary>
 /// <summary>
@@ -107,19 +102,15 @@ public sealed record GetMyTenantSettingsQuery() : IQuery<Result<TenantSettingsRe
 /// <summary>
 /// Represents the GetMyChildrenQuery type.
 /// </summary>
-public sealed record GetMyChildrenQuery(
-    int Page = 1,
-    int PageSize = 20,
-    string? Search = null
-) : IQuery<Result<PagedResult<TenantTreeNode>>>;
+public sealed record GetMyChildrenQuery(int Page = 1, int PageSize = 20, string? Search = null)
+    : IQuery<Result<PagedResult<TenantTreeNode>>>;
 
 /// <summary>Get the current user's tenant and its children as a flat list.</summary>
 /// <summary>
 /// Represents the GetMyTenantAndChildrenQuery type.
 /// </summary>
-public sealed record GetMyTenantAndChildrenQuery(
-    string? Search = null
-) : IQuery<Result<List<TenantTreeNode>>>;
+public sealed record GetMyTenantAndChildrenQuery(string? Search = null)
+    : IQuery<Result<List<TenantTreeNode>>>;
 
 /// <summary>Get available permissions for tenant creation (subset of parent's permissions).</summary>
 /// <summary>
@@ -160,7 +151,8 @@ public sealed record GetMyAdminSettingsQuery() : IQuery<Result<AdminSettingsResp
 /// <summary>
 /// Represents the GetSettingsAuditLogQuery type.
 /// </summary>
-public sealed record GetSettingsAuditLogQuery(int Page = 1, int PageSize = 20) : IQuery<Result<PagedResult<SettingsAuditLogEntry>>>;
+public sealed record GetSettingsAuditLogQuery(int Page = 1, int PageSize = 20)
+    : IQuery<Result<PagedResult<SettingsAuditLogEntry>>>;
 
 /// <summary>Get count of descendant tenants.</summary>
 /// <summary>
@@ -173,5 +165,3 @@ public sealed record GetTenantDescendantCountQuery(string Id) : IQuery<Result<in
 /// Represents the GetMyTenantBrandingQuery type.
 /// </summary>
 public sealed record GetMyTenantBrandingQuery() : IQuery<Result<PublicTenantBrandingDto>>;
-
-

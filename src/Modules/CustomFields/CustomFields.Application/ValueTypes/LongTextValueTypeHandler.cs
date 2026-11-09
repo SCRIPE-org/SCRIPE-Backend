@@ -29,12 +29,14 @@ public sealed class LongTextValueTypeHandler : IValueTypeHandler
     public CustomFieldValueType Type => CustomFieldValueType.LongText;
 
     /// <summary>Mirrors VALUE_TYPE_CATALOG.LongText (valueTypeRegistry.ts, Wave 3.1 frontend Task 10) exactly.</summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.longText",
-        BadgeVariant: "secondary",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "textarea");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.longText",
+            BadgeVariant: "secondary",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "textarea"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -72,8 +74,11 @@ public sealed class LongTextValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                _l["customFields.values.longTextTooLong",
-                    new { key = definition.Key, max = MaxLongTextLength }]);
+                _l[
+                    "customFields.values.longTextTooLong",
+                    new { key = definition.Key, max = MaxLongTextLength }
+                ]
+            );
         }
 
         return text;

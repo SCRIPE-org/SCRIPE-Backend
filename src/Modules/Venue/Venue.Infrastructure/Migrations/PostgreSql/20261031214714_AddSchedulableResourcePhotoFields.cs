@@ -16,14 +16,16 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                 table: "schedulable_resources",
                 type: "character varying(1000)",
                 maxLength: 1000,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "photo_metadata",
                 schema: "venue",
                 table: "schedulable_resources",
                 type: "text",
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -32,12 +34,14 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "image_url",
                 schema: "venue",
-                table: "schedulable_resources");
+                table: "schedulable_resources"
+            );
 
             migrationBuilder.DropColumn(
                 name: "photo_metadata",
                 schema: "venue",
-                table: "schedulable_resources");
+                table: "schedulable_resources"
+            );
         }
     }
 }

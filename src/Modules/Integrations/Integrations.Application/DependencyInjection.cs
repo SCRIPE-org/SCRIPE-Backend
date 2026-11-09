@@ -14,8 +14,7 @@ public static class DependencyInjection
     /// <summary>
     /// Add Integrations Application services.
     /// </summary>
-    public static IServiceCollection AddIntegrationsApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddIntegrationsApplication(this IServiceCollection services)
     {
         // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
         services.AddSingleton<IEntityTypeCatalog, IntegrationsEntityTypeCatalog>();

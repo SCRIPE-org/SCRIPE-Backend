@@ -1,7 +1,6 @@
-
 using System.Globalization;
-using Core.Infrastructure.Localization;
 using AwesomeAssertions;
+using Core.Infrastructure.Localization;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -15,7 +14,10 @@ public class LocalizationTests
     [Theory]
     [InlineData("en", "Invalid username or password")]
     [InlineData("ar", "اسم المستخدم أو كلمة المرور غير صحيحة")]
-    public void SharedLocalizer_ShouldResolveLocalizedInvalidCredentials(string cultureName, string expectedTranslation)
+    public void SharedLocalizer_ShouldResolveLocalizedInvalidCredentials(
+        string cultureName,
+        string expectedTranslation
+    )
     {
         // Arrange
         var cache = new MemoryCache(new MemoryCacheOptions());
@@ -24,7 +26,7 @@ public class LocalizationTests
             ResourcesPath = "Resources",
             DefaultCulture = "en",
             FallbackToParentCulture = true,
-            EnableHotReload = false
+            EnableHotReload = false,
         };
         var ioptions = Options.Create(options);
         var loggerFactory = NullLoggerFactory.Instance;
@@ -35,7 +37,13 @@ public class LocalizationTests
         var baseDir = AppContext.BaseDirectory;
         envAccessor.ContentRootPath.Returns(baseDir);
 
-        var factory = new JsonStringLocalizerFactory(cache, ioptions, loggerFactory, logger, envAccessor);
+        var factory = new JsonStringLocalizerFactory(
+            cache,
+            ioptions,
+            loggerFactory,
+            logger,
+            envAccessor
+        );
 
         // Act
         var localizer = factory.CreateSharedLocalizer();
@@ -53,7 +61,9 @@ public class LocalizationTests
             var localizedString = localizer["auth.invalidCredentials"];
 
             // Assert
-            localizedString.ResourceNotFound.Should().BeFalse($"Should find key in {cultureName} resource file");
+            localizedString
+                .ResourceNotFound.Should()
+                .BeFalse($"Should find key in {cultureName} resource file");
             localizedString.Value.Should().Be(expectedTranslation);
         }
         finally
@@ -74,7 +84,7 @@ public class LocalizationTests
             ResourcesPath = "Resources",
             DefaultCulture = "en",
             FallbackToParentCulture = true,
-            EnableHotReload = false
+            EnableHotReload = false,
         };
         var ioptions = Options.Create(options);
         var loggerFactory = NullLoggerFactory.Instance;
@@ -85,7 +95,13 @@ public class LocalizationTests
         var dummyPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         envAccessor.ContentRootPath.Returns(dummyPath);
 
-        var factory = new JsonStringLocalizerFactory(cache, ioptions, loggerFactory, logger, envAccessor);
+        var factory = new JsonStringLocalizerFactory(
+            cache,
+            ioptions,
+            loggerFactory,
+            logger,
+            envAccessor
+        );
 
         // Act
         var localizer = factory.CreateSharedLocalizer();
@@ -103,7 +119,9 @@ public class LocalizationTests
 
             // Assert
             // Since the dummy path doesn't exist, it must have resolved via AppContext.BaseDirectory (Tier 1)
-            localizedString.ResourceNotFound.Should().BeFalse("Should find resource file via Tier 1 (AppContext.BaseDirectory)");
+            localizedString
+                .ResourceNotFound.Should()
+                .BeFalse("Should find resource file via Tier 1 (AppContext.BaseDirectory)");
             localizedString.Value.Should().Be("Invalid username or password");
         }
         finally
@@ -124,7 +142,7 @@ public class LocalizationTests
             ResourcesPath = "Resources",
             DefaultCulture = "en",
             FallbackToParentCulture = true,
-            EnableHotReload = false
+            EnableHotReload = false,
         };
         var ioptions = Options.Create(options);
         var loggerFactory = NullLoggerFactory.Instance;
@@ -133,7 +151,14 @@ public class LocalizationTests
         // Set up temporary source tree
         var tempPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         var hostApiDir = Path.Combine(tempPath, "src", "Host", "API");
-        var fakeModuleResourcesDir = Path.Combine(tempPath, "src", "Modules", "FakeModule", "FakeModule.Application", "Resources");
+        var fakeModuleResourcesDir = Path.Combine(
+            tempPath,
+            "src",
+            "Modules",
+            "FakeModule",
+            "FakeModule.Application",
+            "Resources"
+        );
 
         Directory.CreateDirectory(hostApiDir);
         Directory.CreateDirectory(fakeModuleResourcesDir);
@@ -144,7 +169,13 @@ public class LocalizationTests
         var envAccessor = Substitute.For<IWebHostEnvironmentAccessor>();
         envAccessor.ContentRootPath.Returns(hostApiDir);
 
-        var factory = new JsonStringLocalizerFactory(cache, ioptions, loggerFactory, logger, envAccessor);
+        var factory = new JsonStringLocalizerFactory(
+            cache,
+            ioptions,
+            loggerFactory,
+            logger,
+            envAccessor
+        );
 
         try
         {
@@ -164,7 +195,9 @@ public class LocalizationTests
                 var localizedString = localizer["test.key"];
 
                 // Assert
-                localizedString.ResourceNotFound.Should().BeFalse("Should find resource file via Tier 2 source tree dynamic scanning");
+                localizedString
+                    .ResourceNotFound.Should()
+                    .BeFalse("Should find resource file via Tier 2 source tree dynamic scanning");
                 localizedString.Value.Should().Be("Hello Tier 2");
             }
             finally

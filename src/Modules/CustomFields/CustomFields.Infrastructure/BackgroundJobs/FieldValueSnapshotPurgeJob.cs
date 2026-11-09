@@ -64,8 +64,8 @@ public class FieldValueSnapshotPurgeJob(
         // The consequence, stated rather than discovered later: the EF in-memory provider cannot execute
         // ExecuteDeleteAsync, so this method is not exercisable by the in-memory unit tests. The
         // expiry QUERY is testable and is tested; the delete itself needs a real provider.
-        var deleted = await context.FieldValueSnapshots
-            .IgnoreQueryFilters()
+        var deleted = await context
+            .FieldValueSnapshots.IgnoreQueryFilters()
             .Where(s => s.ExpiresAtUtc <= now)
             .OrderBy(s => s.ExpiresAtUtc)
             .Take(BatchSize)
@@ -83,6 +83,7 @@ public class FieldValueSnapshotPurgeJob(
             now,
             deleted == BatchSize
                 ? "The batch was full, so a backlog remains and the next pass will continue it."
-                : "No backlog remains.");
+                : "No backlog remains."
+        );
     }
 }

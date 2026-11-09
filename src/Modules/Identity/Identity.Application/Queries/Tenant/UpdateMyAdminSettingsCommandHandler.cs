@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
-
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="UpdateMyAdminSettings"/> command.
@@ -26,7 +25,8 @@ public sealed class UpdateMyAdminSettingsCommandHandler
         IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _adminRepository = adminRepository;
         _unitOfWork = unitOfWork;
@@ -36,7 +36,10 @@ public sealed class UpdateMyAdminSettingsCommandHandler
 
     public async Task<Result> Handle(UpdateMyAdminSettingsCommand request, CancellationToken ct)
     {
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id!.Value, ct);
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+            _currentUser.Id!.Value,
+            ct
+        );
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 

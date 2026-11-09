@@ -20,51 +20,29 @@ public class CrmTenantSettingsConfiguration : IEntityTypeConfiguration<CrmTenant
         builder.Property(e => e.TenantId).IsRequired();
         builder.HasIndex(e => e.TenantId).IsUnique();
 
-        builder.Property(e => e.BaseCurrencyCode)
-            .IsRequired()
-            .HasMaxLength(10);
+        builder.Property(e => e.BaseCurrencyCode).IsRequired().HasMaxLength(10);
 
-        builder.Property(e => e.DefaultDealCurrencyCode)
-            .IsRequired()
-            .HasMaxLength(10);
+        builder.Property(e => e.DefaultDealCurrencyCode).IsRequired().HasMaxLength(10);
 
-        builder.Property(e => e.StageGateStrictness)
-            .IsRequired()
-            .HasMaxLength(32);
+        builder.Property(e => e.StageGateStrictness).IsRequired().HasMaxLength(32);
 
-        builder.Property(e => e.DefaultLeadSource)
-            .IsRequired()
-            .HasMaxLength(64);
+        builder.Property(e => e.DefaultLeadSource).IsRequired().HasMaxLength(64);
 
-        builder.Property(e => e.DuplicateDetectionMode)
-            .IsRequired()
-            .HasMaxLength(32);
+        builder.Property(e => e.DuplicateDetectionMode).IsRequired().HasMaxLength(32);
 
-        builder.Property(e => e.LeadAutoAssignmentRule)
-            .IsRequired()
-            .HasMaxLength(32);
+        builder.Property(e => e.LeadAutoAssignmentRule).IsRequired().HasMaxLength(32);
 
-        builder.Property(e => e.DefaultCommunicationChannel)
-            .IsRequired()
-            .HasMaxLength(32);
+        builder.Property(e => e.DefaultCommunicationChannel).IsRequired().HasMaxLength(32);
 
         builder.Property(e => e.CustomFieldsConfigJson);
 
-        builder.Property(e => e.DefaultDealViewMode)
-            .IsRequired()
-            .HasMaxLength(32);
+        builder.Property(e => e.DefaultDealViewMode).IsRequired().HasMaxLength(32);
 
-        builder.Property(e => e.DefaultPipelineCode)
-            .IsRequired()
-            .HasMaxLength(64);
+        builder.Property(e => e.DefaultPipelineCode).IsRequired().HasMaxLength(64);
 
-        builder.Property(e => e.CardDensity)
-            .IsRequired()
-            .HasMaxLength(32);
+        builder.Property(e => e.CardDensity).IsRequired().HasMaxLength(32);
 
-        builder.Property(e => e.RowVersion)
-            .HasMaxLength(16)
-            .IsConcurrencyToken();
+        builder.Property(e => e.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasQueryFilter(e => !e.IsDeleted);
     }

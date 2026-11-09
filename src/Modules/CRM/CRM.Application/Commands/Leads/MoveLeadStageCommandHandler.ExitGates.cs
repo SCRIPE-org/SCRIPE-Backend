@@ -5,10 +5,10 @@ using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
 namespace CRM.Application.Commands.Leads;
+
 /// <summary>
 /// Represents MoveLeadStageCommandHandler in the CRM module.
 /// </summary>
-
 public sealed partial class MoveLeadStageCommandHandler
 {
     private static Error? ValidateLeadExitGates(
@@ -142,9 +142,7 @@ public sealed partial class MoveLeadStageCommandHandler
     {
         var recordFields = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["leadPhoneOrEmail"] = !string.IsNullOrWhiteSpace(lead.Email)
-                ? lead.Email
-                : lead.Phone,
+            ["leadPhoneOrEmail"] = !string.IsNullOrWhiteSpace(lead.Email) ? lead.Email : lead.Phone,
             ["leadSource"] = lead.Source,
             ["leadBantNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
                 ? lead.QualificationNotes

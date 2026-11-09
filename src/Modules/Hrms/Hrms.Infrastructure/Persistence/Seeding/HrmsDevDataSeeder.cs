@@ -18,7 +18,9 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("HrmsDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("HrmsDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<HrmsDbContext>();
 
@@ -35,7 +37,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                 EmploymentType = "FullTime",
                 QualificationTitle = "UEFA Pro Coaching License",
                 Institution = "UEFA / Royal Dutch Football Association (KNVB)",
-                UnitId = "ORG-AHLY-FOOTBALL-ACADEMY"
+                UnitId = "ORG-AHLY-FOOTBALL-ACADEMY",
             },
             new
             {
@@ -48,7 +50,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                 EmploymentType = "FullTime",
                 QualificationTitle = "Doctor of Physical Therapy (DPT)",
                 Institution = "King's College London - Sports Medicine Institute",
-                UnitId = "ORG-FALCON-MED-PERF"
+                UnitId = "ORG-FALCON-MED-PERF",
             },
             new
             {
@@ -61,14 +63,16 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                 EmploymentType = "Contract",
                 QualificationTitle = "FIP Master Padel Coach Certification",
                 Institution = "International Padel Federation (FIP)",
-                UnitId = "ORG-FALCON-RACQUET-DEPT"
-            }
+                UnitId = "ORG-FALCON-RACQUET-DEPT",
+            },
         };
 
         foreach (var sc in staffConfigs)
         {
             // 1. Staff Member
-            var staff = await context.StaffMembers.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == sc.Id, ct);
+            var staff = await context
+                .StaffMembers.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(s => s.Id == sc.Id, ct);
             if (staff == null)
             {
                 staff = new StaffMember
@@ -80,7 +84,7 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                     Email = sc.Email,
                     JobTitle = sc.JobTitle,
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-12)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-12),
                 };
                 await context.StaffMembers.AddAsync(staff, ct);
                 await context.SaveChangesAsync(ct);
@@ -88,9 +92,12 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
 
             // 2. Employment Record
             var staffIdStr = sc.Id.ToString();
-            var empRecord = await context.EmploymentRecords
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(e => e.StaffMemberId == staffIdStr && e.TenantId == sc.TenantId, ct);
+            var empRecord = await context
+                .EmploymentRecords.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    e => e.StaffMemberId == staffIdStr && e.TenantId == sc.TenantId,
+                    ct
+                );
             if (empRecord == null)
             {
                 empRecord = new EmploymentRecord
@@ -101,16 +108,19 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                     EmploymentType = sc.EmploymentType,
                     StartDate = DateTime.UtcNow.AddYears(-2),
                     EndDate = null,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-12)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-12),
                 };
                 await context.EmploymentRecords.AddAsync(empRecord, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 3. Qualification
-            var qualification = await context.Qualifications
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(q => q.StaffMemberId == staffIdStr && q.Title == sc.QualificationTitle, ct);
+            var qualification = await context
+                .Qualifications.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    q => q.StaffMemberId == staffIdStr && q.Title == sc.QualificationTitle,
+                    ct
+                );
             if (qualification == null)
             {
                 qualification = new Qualification
@@ -121,16 +131,19 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                     Title = sc.QualificationTitle,
                     Institution = sc.Institution,
                     AwardedOn = DateTime.UtcNow.AddYears(-3),
-                    CreatedAt = DateTime.UtcNow.AddMonths(-12)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-12),
                 };
                 await context.Qualifications.AddAsync(qualification, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 4. Staff Assignment
-            var assignment = await context.StaffAssignments
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(a => a.StaffMemberId == staffIdStr && a.OrganizationUnitId == sc.UnitId, ct);
+            var assignment = await context
+                .StaffAssignments.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    a => a.StaffMemberId == staffIdStr && a.OrganizationUnitId == sc.UnitId,
+                    ct
+                );
             if (assignment == null)
             {
                 assignment = new StaffAssignment
@@ -142,93 +155,162 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                     AssignmentType = "PrimaryDepartment",
                     ValidFrom = DateTime.UtcNow.AddYears(-2),
                     ValidTo = null,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-12)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-12),
                 };
                 await context.StaffAssignments.AddAsync(assignment, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 5. Certifications
-            var certs = sc.Id == DevSeedConstants.CoachTarekStaffId
-                ? new[]
-                {
-                    new { Name = "CPR & AED First Responder for Sports", Issuer = "Egyptian Red Crescent", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)DateTime.UtcNow.AddYears(1) },
-                    new { Name = "Safeguarding Children in Athletics", Issuer = "FIFA Guardian Safeguarding", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)null }
-                }
+            var certs =
+                sc.Id == DevSeedConstants.CoachTarekStaffId
+                    ? new[]
+                    {
+                        new
+                        {
+                            Name = "CPR & AED First Responder for Sports",
+                            Issuer = "Egyptian Red Crescent",
+                            Issued = DateTime.UtcNow.AddYears(-1),
+                            Expires = (DateTime?)DateTime.UtcNow.AddYears(1),
+                        },
+                        new
+                        {
+                            Name = "Safeguarding Children in Athletics",
+                            Issuer = "FIFA Guardian Safeguarding",
+                            Issued = DateTime.UtcNow.AddYears(-1),
+                            Expires = (DateTime?)null,
+                        },
+                    }
                 : sc.Id == DevSeedConstants.PhysioSarahStaffId
                     ? new[]
                     {
-                        new { Name = "FIFA Diploma in Football Medicine", Issuer = "FIFA Medical Network", Issued = DateTime.UtcNow.AddYears(-2), Expires = (DateTime?)null },
-                        new { Name = "Dry Needling & Sports Acupuncture Certification", Issuer = "Dry Needling Institute UK", Issued = DateTime.UtcNow.AddYears(-1), Expires = (DateTime?)DateTime.UtcNow.AddYears(2) }
+                        new
+                        {
+                            Name = "FIFA Diploma in Football Medicine",
+                            Issuer = "FIFA Medical Network",
+                            Issued = DateTime.UtcNow.AddYears(-2),
+                            Expires = (DateTime?)null,
+                        },
+                        new
+                        {
+                            Name = "Dry Needling & Sports Acupuncture Certification",
+                            Issuer = "Dry Needling Institute UK",
+                            Issued = DateTime.UtcNow.AddYears(-1),
+                            Expires = (DateTime?)DateTime.UtcNow.AddYears(2),
+                        },
                     }
-                    : new[]
+                : new[]
+                {
+                    new
                     {
-                        new { Name = "Certified Professional Tennis Instructor", Issuer = "PTR (Professional Tennis Registry)", Issued = DateTime.UtcNow.AddYears(-2), Expires = (DateTime?)null }
-                    };
+                        Name = "Certified Professional Tennis Instructor",
+                        Issuer = "PTR (Professional Tennis Registry)",
+                        Issued = DateTime.UtcNow.AddYears(-2),
+                        Expires = (DateTime?)null,
+                    },
+                };
 
             foreach (var cert in certs)
             {
-                if (!await context.Certifications.IgnoreQueryFilters().AnyAsync(c => c.StaffMemberId == staffIdStr && c.Name == cert.Name, ct))
+                if (
+                    !await context
+                        .Certifications.IgnoreQueryFilters()
+                        .AnyAsync(c => c.StaffMemberId == staffIdStr && c.Name == cert.Name, ct)
+                )
                 {
-                    await context.Certifications.AddAsync(new Certification
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = sc.TenantId,
-                        StaffMemberId = staffIdStr,
-                        Name = cert.Name,
-                        Issuer = cert.Issuer,
-                        IssuedOn = cert.Issued,
-                        ExpiresOn = cert.Expires,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
-                    }, ct);
+                    await context.Certifications.AddAsync(
+                        new Certification
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = sc.TenantId,
+                            StaffMemberId = staffIdStr,
+                            Name = cert.Name,
+                            Issuer = cert.Issuer,
+                            IssuedOn = cert.Issued,
+                            ExpiresOn = cert.Expires,
+                            CreatedAt = DateTime.UtcNow.AddMonths(-10),
+                        },
+                        ct
+                    );
                 }
             }
 
             // 6. Staff Competencies
-            var comps = sc.Id == DevSeedConstants.CoachTarekStaffId
-                ? new[] { ("Tactical Match Analysis", "Expert"), ("Youth Player Development", "Master") }
+            var comps =
+                sc.Id == DevSeedConstants.CoachTarekStaffId
+                    ? new[]
+                    {
+                        ("Tactical Match Analysis", "Expert"),
+                        ("Youth Player Development", "Master"),
+                    }
                 : sc.Id == DevSeedConstants.PhysioSarahStaffId
-                    ? new[] { ("ACL Rehabilitation & Return-to-Play", "Expert"), ("Musculoskeletal Ultrasound", "Advanced") }
-                    : new[] { ("Padel Shot Mechanics & Strategy", "Master"), ("Tournament Organization", "Advanced") };
+                    ? new[]
+                    {
+                        ("ACL Rehabilitation & Return-to-Play", "Expert"),
+                        ("Musculoskeletal Ultrasound", "Advanced"),
+                    }
+                : new[]
+                {
+                    ("Padel Shot Mechanics & Strategy", "Master"),
+                    ("Tournament Organization", "Advanced"),
+                };
 
             foreach (var (compName, level) in comps)
             {
-                if (!await context.StaffCompetencies.IgnoreQueryFilters().AnyAsync(c => c.StaffMemberId == staffIdStr && c.CompetencyName == compName, ct))
+                if (
+                    !await context
+                        .StaffCompetencies.IgnoreQueryFilters()
+                        .AnyAsync(
+                            c => c.StaffMemberId == staffIdStr && c.CompetencyName == compName,
+                            ct
+                        )
+                )
                 {
-                    await context.StaffCompetencies.AddAsync(new StaffCompetency
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = sc.TenantId,
-                        StaffMemberId = staffIdStr,
-                        CompetencyName = compName,
-                        Level = level,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
-                    }, ct);
+                    await context.StaffCompetencies.AddAsync(
+                        new StaffCompetency
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = sc.TenantId,
+                            StaffMemberId = staffIdStr,
+                            CompetencyName = compName,
+                            Level = level,
+                            CreatedAt = DateTime.UtcNow.AddMonths(-10),
+                        },
+                        ct
+                    );
                 }
             }
 
             // 7. Staff Availabilities
-            var windows = sc.Id == DevSeedConstants.CoachTarekStaffId
-                ? new[] { (0, "16:00", "21:00"), (2, "16:00", "21:00"), (4, "16:00", "21:00") }
+            var windows =
+                sc.Id == DevSeedConstants.CoachTarekStaffId
+                    ? new[] { (0, "16:00", "21:00"), (2, "16:00", "21:00"), (4, "16:00", "21:00") }
                 : sc.Id == DevSeedConstants.PhysioSarahStaffId
                     ? new[] { (1, "09:00", "17:00"), (3, "09:00", "17:00") }
-                    : new[] { (1, "15:00", "22:00"), (5, "10:00", "18:00") };
+                : new[] { (1, "15:00", "22:00"), (5, "10:00", "18:00") };
 
             foreach (var (day, start, end) in windows)
             {
-                if (!await context.StaffAvailabilities.IgnoreQueryFilters().AnyAsync(a => a.StaffMemberId == staffIdStr && a.DayOfWeek == day, ct))
+                if (
+                    !await context
+                        .StaffAvailabilities.IgnoreQueryFilters()
+                        .AnyAsync(a => a.StaffMemberId == staffIdStr && a.DayOfWeek == day, ct)
+                )
                 {
-                    await context.StaffAvailabilities.AddAsync(new StaffAvailability
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = sc.TenantId,
-                        StaffMemberId = staffIdStr,
-                        DayOfWeek = day,
-                        StartTime = start,
-                        EndTime = end,
-                        IsAvailable = true,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-10)
-                    }, ct);
+                    await context.StaffAvailabilities.AddAsync(
+                        new StaffAvailability
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = sc.TenantId,
+                            StaffMemberId = staffIdStr,
+                            DayOfWeek = day,
+                            StartTime = start,
+                            EndTime = end,
+                            IsAvailable = true,
+                            CreatedAt = DateTime.UtcNow.AddMonths(-10),
+                        },
+                        ct
+                    );
                 }
             }
 

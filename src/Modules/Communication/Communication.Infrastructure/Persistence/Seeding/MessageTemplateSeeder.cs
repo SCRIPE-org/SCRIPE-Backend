@@ -35,7 +35,8 @@ public static class MessageTemplateSeeder
     {
         logger.LogInformation("Syncing/Seeding message templates...");
         var templates = GetAll(logoUrl);
-        var existingTemplates = await context.Set<MessageTemplate>()
+        var existingTemplates = await context
+            .Set<MessageTemplate>()
             .Where(t => t.TenantId == null) // only touch global templates
             .ToListAsync(ct);
 
@@ -97,7 +98,11 @@ public static class MessageTemplateSeeder
             await context.SaveChangesAsync(ct);
         }
 
-        logger.LogInformation("Message templates seeding complete ({Created} created, {Updated} updated)", created, updated);
+        logger.LogInformation(
+            "Message templates seeding complete ({Created} created, {Updated} updated)",
+            created,
+            updated
+        );
     }
 
     private const string DesignVarsEn =
@@ -149,26 +154,38 @@ public static class MessageTemplateSeeder
             "Welcome aboard! 🎉",
             "Your workspace is ready to go",
             P("Hello " + Strong("{{Name}}") + ",")
-                + P("Great news — your account has been created successfully and your workspace is ready. Here are your sign-in details:")
-                + Card(Rows(
-                        Row("Username", "{{Username}}"),
-                        Row("Organization", "{{CompanyName}}")),
-                    "Account Details")
+                + P(
+                    "Great news — your account has been created successfully and your workspace is ready. Here are your sign-in details:"
+                )
+                + Card(
+                    Rows(Row("Username", "{{Username}}"), Row("Organization", "{{CompanyName}}")),
+                    "Account Details"
+                )
                 + Button("{{LoginUrl}}", "Open Your Dashboard →")
-                + Muted("Need a hand getting started? Just reply to this email — we're happy to help."),
+                + Muted(
+                    "Need a hand getting started? Just reply to this email — we're happy to help."
+                ),
             "Your account is ready — sign in to get started."
         );
         var welcomeAr = Ar(
             "مرحبًا بك! 🎉",
             "مساحة عملك جاهزة للانطلاق",
             P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("أخبار رائعة — تم إنشاء حسابك بنجاح ومساحة عملك جاهزة. إليك بيانات تسجيل الدخول:")
-                + Card(Rows(
+                + P(
+                    "أخبار رائعة — تم إنشاء حسابك بنجاح ومساحة عملك جاهزة. إليك بيانات تسجيل الدخول:"
+                )
+                + Card(
+                    Rows(
                         Row("اسم المستخدم", "{{Username}}", rtl: true),
-                        Row("المؤسسة", "{{CompanyName}}", rtl: true)),
-                    "بيانات الحساب", rtl: true)
+                        Row("المؤسسة", "{{CompanyName}}", rtl: true)
+                    ),
+                    "بيانات الحساب",
+                    rtl: true
+                )
                 + Button("{{LoginUrl}}", "فتح لوحة التحكم ←")
-                + Muted("هل تحتاج إلى مساعدة للبدء؟ ما عليك سوى الرد على هذه الرسالة — يسعدنا مساعدتك."),
+                + Muted(
+                    "هل تحتاج إلى مساعدة للبدء؟ ما عليك سوى الرد على هذه الرسالة — يسعدنا مساعدتك."
+                ),
             "حسابك جاهز — سجّل دخولك للبدء."
         );
 
@@ -177,20 +194,35 @@ public static class MessageTemplateSeeder
             "Reset your password",
             "A secure link to get you back in",
             P("Hello " + Strong("{{Name}}") + ",")
-                + P("We received a request to reset the password for your account. Click the button below to choose a new password:")
+                + P(
+                    "We received a request to reset the password for your account. Click the button below to choose a new password:"
+                )
                 + Button("{{ResetUrl}}", "Reset Password")
-                + Callout("⏳ For your security, this link expires in <strong>{{ExpiryHours}} hour(s)</strong> and can only be used once.", Tone.Brand)
-                + Muted("Didn't request this? You can safely ignore this email — your password will not change."),
+                + Callout(
+                    "⏳ For your security, this link expires in <strong>{{ExpiryHours}} hour(s)</strong> and can only be used once.",
+                    Tone.Brand
+                )
+                + Muted(
+                    "Didn't request this? You can safely ignore this email — your password will not change."
+                ),
             "Reset your password — this link expires soon."
         );
         var resetAr = Ar(
             "إعادة تعيين كلمة المرور",
             "رابط آمن لاستعادة الوصول إلى حسابك",
             P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("تلقينا طلبًا لإعادة تعيين كلمة المرور الخاصة بحسابك. اضغط على الزر أدناه لاختيار كلمة مرور جديدة:")
+                + P(
+                    "تلقينا طلبًا لإعادة تعيين كلمة المرور الخاصة بحسابك. اضغط على الزر أدناه لاختيار كلمة مرور جديدة:"
+                )
                 + Button("{{ResetUrl}}", "إعادة تعيين كلمة المرور")
-                + Callout("⏳ لحمايتك، تنتهي صلاحية هذا الرابط خلال <strong>{{ExpiryHours}} ساعة/ساعتين/ساعات</strong> ويمكن استخدامه مرة واحدة فقط.", Tone.Brand, rtl: true)
-                + Muted("لم تطلب ذلك؟ يمكنك تجاهل هذه الرسالة بأمان — لن يتم تغيير كلمة المرور الخاصة بك."),
+                + Callout(
+                    "⏳ لحمايتك، تنتهي صلاحية هذا الرابط خلال <strong>{{ExpiryHours}} ساعة/ساعتين/ساعات</strong> ويمكن استخدامه مرة واحدة فقط.",
+                    Tone.Brand,
+                    rtl: true
+                )
+                + Muted(
+                    "لم تطلب ذلك؟ يمكنك تجاهل هذه الرسالة بأمان — لن يتم تغيير كلمة المرور الخاصة بك."
+                ),
             "إعادة تعيين كلمة المرور — تنتهي صلاحية الرابط قريبًا."
         );
 
@@ -220,13 +252,18 @@ public static class MessageTemplateSeeder
             "Your payment receipt is ready",
             P("Hello " + Strong("{{Name}}") + ",")
                 + P("Thank you for your payment. Here's a summary of your invoice:")
-                + Card(Rows(
+                + Card(
+                    Rows(
                         Row("Invoice No.", "{{InvoiceNumber}}"),
                         Row("Due Date", "{{DueDate}}"),
-                        Row("Amount", "{{Amount}}", highlight: true)),
-                    "Invoice Summary")
+                        Row("Amount", "{{Amount}}", highlight: true)
+                    ),
+                    "Invoice Summary"
+                )
                 + Button("{{DownloadUrl}}", "Download PDF Invoice")
-                + Muted("Keep this email for your records. Questions about billing? Reply and we'll sort it out."),
+                + Muted(
+                    "Keep this email for your records. Questions about billing? Reply and we'll sort it out."
+                ),
             "Your invoice {{InvoiceNumber}} is ready to download."
         );
         var invoiceAr = Ar(
@@ -234,13 +271,19 @@ public static class MessageTemplateSeeder
             "إيصال الدفع الخاص بك جاهز",
             P("مرحبًا " + Strong("{{Name}}") + "،")
                 + P("شكرًا لك على الدفع. إليك ملخص الفاتورة:")
-                + Card(Rows(
+                + Card(
+                    Rows(
                         Row("رقم الفاتورة", "{{InvoiceNumber}}", rtl: true),
                         Row("تاريخ الاستحقاق", "{{DueDate}}", rtl: true),
-                        Row("المبلغ", "{{Amount}}", highlight: true, rtl: true)),
-                    "ملخص الفاتورة", rtl: true)
+                        Row("المبلغ", "{{Amount}}", highlight: true, rtl: true)
+                    ),
+                    "ملخص الفاتورة",
+                    rtl: true
+                )
                 + Button("{{DownloadUrl}}", "تحميل الفاتورة PDF")
-                + Muted("احتفظ بهذه الرسالة لسجلاتك. لديك سؤال حول الفوترة؟ رُد على الرسالة وسنساعدك."),
+                + Muted(
+                    "احتفظ بهذه الرسالة لسجلاتك. لديك سؤال حول الفوترة؟ رُد على الرسالة وسنساعدك."
+                ),
             "فاتورتك {{InvoiceNumber}} جاهزة للتحميل."
         );
 
@@ -249,12 +292,17 @@ public static class MessageTemplateSeeder
             "Your account was updated",
             "A recent change was made to your account",
             P("Hello " + Strong("{{Name}}") + ",")
-                + P("We're letting you know that the following change was just made to your account:")
-                + Card(Rows(
-                        Row("Change", "{{ChangeDescription}}"),
-                        Row("Date", "{{ChangedAt}}")),
-                    "Change Details")
-                + Callout("🛡️ If you did not make this change, please contact support immediately and secure your account.", Tone.Danger),
+                + P(
+                    "We're letting you know that the following change was just made to your account:"
+                )
+                + Card(
+                    Rows(Row("Change", "{{ChangeDescription}}"), Row("Date", "{{ChangedAt}}")),
+                    "Change Details"
+                )
+                + Callout(
+                    "🛡️ If you did not make this change, please contact support immediately and secure your account.",
+                    Tone.Danger
+                ),
             "A change was made to your account — review the details."
         );
         var accountAr = Ar(
@@ -262,11 +310,19 @@ public static class MessageTemplateSeeder
             "تم إجراء تغيير حديث على حسابك",
             P("مرحبًا " + Strong("{{Name}}") + "،")
                 + P("نود إعلامك بأن التغيير التالي قد تم على حسابك للتو:")
-                + Card(Rows(
+                + Card(
+                    Rows(
                         Row("التغيير", "{{ChangeDescription}}", rtl: true),
-                        Row("التاريخ", "{{ChangedAt}}", rtl: true)),
-                    "تفاصيل التغيير", rtl: true)
-                + Callout("🛡️ إذا لم تقم بهذا التغيير، يرجى التواصل مع الدعم فورًا وتأمين حسابك.", Tone.Danger, rtl: true),
+                        Row("التاريخ", "{{ChangedAt}}", rtl: true)
+                    ),
+                    "تفاصيل التغيير",
+                    rtl: true
+                )
+                + Callout(
+                    "🛡️ إذا لم تقم بهذا التغيير، يرجى التواصل مع الدعم فورًا وتأمين حسابك.",
+                    Tone.Danger,
+                    rtl: true
+                ),
             "تم إجراء تغيير على حسابك — راجع التفاصيل."
         );
 
@@ -293,9 +349,17 @@ public static class MessageTemplateSeeder
             "You're invited! 🤝",
             "Join your team on {{CompanyName}}",
             P("Hello " + Strong("{{Name}}") + ",")
-                + P(Strong("{{InviterName}}") + " has invited you to join " + Em("{{CompanyName}}") + ". Accept the invitation to set up your account and start collaborating:")
+                + P(
+                    Strong("{{InviterName}}")
+                        + " has invited you to join "
+                        + Em("{{CompanyName}}")
+                        + ". Accept the invitation to set up your account and start collaborating:"
+                )
                 + Button("{{InviteUrl}}", "Accept Invitation")
-                + Callout("⏳ This invitation expires in <strong>{{ExpiryDays}} day(s)</strong>. After that, you'll need to request a new one.", Tone.Brand)
+                + Callout(
+                    "⏳ This invitation expires in <strong>{{ExpiryDays}} day(s)</strong>. After that, you'll need to request a new one.",
+                    Tone.Brand
+                )
                 + Muted("Not expecting this invite? You can safely ignore this email."),
             "{{InviterName}} invited you to join {{CompanyName}}."
         );
@@ -303,9 +367,19 @@ public static class MessageTemplateSeeder
             "لقد تمت دعوتك! 🤝",
             "انضم إلى فريقك في {{CompanyName}}",
             P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("قام " + Strong("{{InviterName}}") + " بدعوتك للانضمام إلى " + Em("{{CompanyName}}") + ". اقبل الدعوة لإعداد حسابك وبدء التعاون:")
+                + P(
+                    "قام "
+                        + Strong("{{InviterName}}")
+                        + " بدعوتك للانضمام إلى "
+                        + Em("{{CompanyName}}")
+                        + ". اقبل الدعوة لإعداد حسابك وبدء التعاون:"
+                )
                 + Button("{{InviteUrl}}", "قبول الدعوة")
-                + Callout("⏳ تنتهي هذه الدعوة خلال <strong>{{ExpiryDays}} يوم/يومين/أيام</strong>. بعد ذلك ستحتاج إلى طلب دعوة جديدة.", Tone.Brand, rtl: true)
+                + Callout(
+                    "⏳ تنتهي هذه الدعوة خلال <strong>{{ExpiryDays}} يوم/يومين/أيام</strong>. بعد ذلك ستحتاج إلى طلب دعوة جديدة.",
+                    Tone.Brand,
+                    rtl: true
+                )
                 + Muted("لم تتوقع هذه الدعوة؟ يمكنك تجاهل هذه الرسالة بأمان."),
             "دعاك {{InviterName}} للانضمام إلى {{CompanyName}}."
         );
@@ -316,13 +390,18 @@ public static class MessageTemplateSeeder
             "A quick heads-up about your plan",
             P("Hello " + Strong("{{Name}}") + ",")
                 + P("Your subscription is approaching its renewal date. Here's a quick summary:")
-                + Card(Rows(
+                + Card(
+                    Rows(
                         Row("Plan", "{{PlanName}}"),
                         Row("Renewal Date", "{{RenewalDate}}"),
-                        Row("Amount", "{{Amount}}", highlight: true)),
-                    "Subscription Summary")
+                        Row("Amount", "{{Amount}}", highlight: true)
+                    ),
+                    "Subscription Summary"
+                )
                 + Button("{{RenewUrl}}", "Manage Subscription")
-                + Muted("No action is needed if you'd like to keep your current plan — it will renew automatically."),
+                + Muted(
+                    "No action is needed if you'd like to keep your current plan — it will renew automatically."
+                ),
             "Your {{PlanName}} plan renews on {{RenewalDate}}."
         );
         var subAr = Ar(
@@ -330,13 +409,19 @@ public static class MessageTemplateSeeder
             "تنبيه سريع بخصوص خطتك",
             P("مرحبًا " + Strong("{{Name}}") + "،")
                 + P("يقترب اشتراكك من تاريخ التجديد. إليك ملخص سريع:")
-                + Card(Rows(
+                + Card(
+                    Rows(
                         Row("الخطة", "{{PlanName}}", rtl: true),
                         Row("تاريخ التجديد", "{{RenewalDate}}", rtl: true),
-                        Row("المبلغ", "{{Amount}}", highlight: true, rtl: true)),
-                    "ملخص الاشتراك", rtl: true)
+                        Row("المبلغ", "{{Amount}}", highlight: true, rtl: true)
+                    ),
+                    "ملخص الاشتراك",
+                    rtl: true
+                )
                 + Button("{{RenewUrl}}", "إدارة الاشتراك")
-                + Muted("لا حاجة لأي إجراء إذا كنت ترغب في الاحتفاظ بخطتك الحالية — سيتم التجديد تلقائيًا."),
+                + Muted(
+                    "لا حاجة لأي إجراء إذا كنت ترغب في الاحتفاظ بخطتك الحالية — سيتم التجديد تلقائيًا."
+                ),
             "خطتك {{PlanName}} ستتجدد في {{RenewalDate}}."
         );
 
@@ -347,8 +432,13 @@ public static class MessageTemplateSeeder
             P("Hello " + Strong("{{Name}}") + ",")
                 + P("Use the code below to complete your sign-in:")
                 + CodeBox("{{OtpCode}}")
-                + Callout("⏳ This code expires in <strong>{{ExpiryMinutes}} minutes</strong> and can only be used once. Never share it with anyone.", Tone.Brand)
-                + Muted("Didn't request this code? Someone may be trying to access your account — secure it immediately."),
+                + Callout(
+                    "⏳ This code expires in <strong>{{ExpiryMinutes}} minutes</strong> and can only be used once. Never share it with anyone.",
+                    Tone.Brand
+                )
+                + Muted(
+                    "Didn't request this code? Someone may be trying to access your account — secure it immediately."
+                ),
             "Your one-time verification code is inside."
         );
         var otpAr = Ar(
@@ -357,7 +447,11 @@ public static class MessageTemplateSeeder
             P("مرحبًا " + Strong("{{Name}}") + "،")
                 + P("استخدم الرمز أدناه لإكمال تسجيل دخولك:")
                 + CodeBox("{{OtpCode}}")
-                + Callout("⏳ تنتهي صلاحية هذا الرمز خلال <strong>{{ExpiryMinutes}} دقيقة/دقيقتين/دقائق</strong> ويمكن استخدامه مرة واحدة فقط. لا تشاركه مع أي شخص.", Tone.Brand, rtl: true)
+                + Callout(
+                    "⏳ تنتهي صلاحية هذا الرمز خلال <strong>{{ExpiryMinutes}} دقيقة/دقيقتين/دقائق</strong> ويمكن استخدامه مرة واحدة فقط. لا تشاركه مع أي شخص.",
+                    Tone.Brand,
+                    rtl: true
+                )
                 + Muted("لم تطلب هذا الرمز؟ قد يحاول شخص ما الوصول إلى حسابك — قم بتأمينه فورًا."),
             "رمز التحقق لمرة واحدة بالداخل."
         );
@@ -367,13 +461,20 @@ public static class MessageTemplateSeeder
             "Your {{MonthName}} {{Year}} report 📊",
             "Here's how your platform performed",
             P("Hello " + Strong("{{Name}}") + ",")
-                + P("Your monthly activity summary for " + Strong("{{MonthName}} {{Year}}") + " is ready:")
+                + P(
+                    "Your monthly activity summary for "
+                        + Strong("{{MonthName}} {{Year}}")
+                        + " is ready:"
+                )
                 + Metrics(
                     ("{{TotalUsers}}", "Total Users", Tone.Brand),
                     ("+{{NewUsers}}", "New Users", Tone.Success),
-                    ("{{TotalEmails}}", "Emails Sent", Tone.Info))
+                    ("{{TotalEmails}}", "Emails Sent", Tone.Info)
+                )
                 + Button("{{DashboardUrl}}", "View Full Dashboard →")
-                + Muted("Want deeper insights? Open the analytics dashboard for trends, breakdowns and exports."),
+                + Muted(
+                    "Want deeper insights? Open the analytics dashboard for trends, breakdowns and exports."
+                ),
             "Your {{MonthName}} {{Year}} activity report is ready."
         );
         var reportAr = Ar(
@@ -384,9 +485,12 @@ public static class MessageTemplateSeeder
                 + Metrics(
                     ("{{TotalUsers}}", "إجمالي المستخدمين", Tone.Brand),
                     ("+{{NewUsers}}", "مستخدمون جدد", Tone.Success),
-                    ("{{TotalEmails}}", "رسائل مرسلة", Tone.Info))
+                    ("{{TotalEmails}}", "رسائل مرسلة", Tone.Info)
+                )
                 + Button("{{DashboardUrl}}", "عرض لوحة التحكم ←")
-                + Muted("هل تريد رؤى أعمق؟ افتح لوحة التحليلات للاطلاع على الاتجاهات والتفاصيل والتصدير."),
+                + Muted(
+                    "هل تريد رؤى أعمق؟ افتح لوحة التحليلات للاطلاع على الاتجاهات والتفاصيل والتصدير."
+                ),
             "تقرير نشاطك لشهر {{MonthName}} {{Year}} جاهز."
         );
 

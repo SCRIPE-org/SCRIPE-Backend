@@ -1,5 +1,4 @@
-﻿
-using Core.Infrastructure.Database;
+﻿using Core.Infrastructure.Database;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -10,16 +9,19 @@ namespace Entitlements.Infrastructure;
 /// <summary>
 /// Base Design-time factory for Entitlements Module DbContexts.
 /// </summary>
-public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
-            where TContext : DbContext
+public abstract class BaseEntitlementsDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
@@ -40,8 +42,10 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -50,7 +54,8 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -61,7 +66,8 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Entitlements");
@@ -72,7 +78,7 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -90,12 +96,19 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions,
-        null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -128,50 +141,67 @@ public abstract class BaseEntitlementsDbContextFactory<TContext> : IDesignTimeDb
 /// <summary>
 /// Defines utility methods and parameters for the Sql Server Entitlements Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class SqlServerEntitlementsDbContextFactory : BaseEntitlementsDbContextFactory
-<SqlServerEntitlementsDbContext>
+public class SqlServerEntitlementsDbContextFactory
+    : BaseEntitlementsDbContextFactory<SqlServerEntitlementsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-        o.MigrationsAssembly(typeof(SqlServerEntitlementsDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(typeof(SqlServerEntitlementsDbContext).Assembly.GetName().Name)
+        );
     }
 }
 
 /// <summary>
 /// Defines utility methods and parameters for the Oracle Entitlements Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class OracleEntitlementsDbContextFactory : BaseEntitlementsDbContextFactory
-<OracleEntitlementsDbContext>
+public class OracleEntitlementsDbContextFactory
+    : BaseEntitlementsDbContextFactory<OracleEntitlementsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleEntitlementsDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleEntitlementsDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Defines utility methods and parameters for the Postgre Sql Entitlements Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class PostgreSqlEntitlementsDbContextFactory :
-BaseEntitlementsDbContextFactory<PostgreSqlEntitlementsDbContext>
+public class PostgreSqlEntitlementsDbContextFactory
+    : BaseEntitlementsDbContextFactory<PostgreSqlEntitlementsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder,
-    string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-        o.MigrationsAssembly(typeof(PostgreSqlEntitlementsDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(
+                    typeof(PostgreSqlEntitlementsDbContext).Assembly.GetName().Name
+                )
+        );
     }
 }

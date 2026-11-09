@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -49,7 +49,10 @@ public sealed class GetRolesQueryHandler
         }
 
         if (!_currentUser.HasPermission("roles.view"))
-            return Error.Forbidden(ErrorCodes.Forbidden, "You do not have permission to view roles.");
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "You do not have permission to view roles."
+            );
 
         // Get accessible tenant IDs based on user's scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
@@ -59,11 +62,16 @@ public sealed class GetRolesQueryHandler
 
         if (tenantId.HasValue)
         {
-            if (!_currentUser.CanAccessTenant(tenantId.Value)
-                || (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value)))
+            if (
+                !_currentUser.CanAccessTenant(tenantId.Value)
+                || (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value))
+            )
                 return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
         }
-        else if ((request.Strict || accessibleTenantIds is null || !_currentUser.TenantId.HasValue) && !_currentUser.CanAccessTenant(null))
+        else if (
+            (request.Strict || accessibleTenantIds is null || !_currentUser.TenantId.HasValue)
+            && !_currentUser.CanAccessTenant(null)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, "Roles not found");
         }

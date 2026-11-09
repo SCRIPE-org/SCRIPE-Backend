@@ -56,7 +56,12 @@ public class AdminWorkspacePin : AuditableEntity<Guid>
 
     // ── Factory ──────────────────────────────────────────────────────────
 
-    public static AdminWorkspacePin Create(Guid adminId, Guid? tenantId, Guid workspaceId, int sortOrder = 0) =>
+    public static AdminWorkspacePin Create(
+        Guid adminId,
+        Guid? tenantId,
+        Guid workspaceId,
+        int sortOrder = 0
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),

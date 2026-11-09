@@ -12,6 +12,3 @@ public sealed record GetAccountActivityQuery(
     string? Category = null,
     int PageSize = 50
 ) : IQuery<Result<AccountActivityDto>>;
-
-
-

@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.InstallPlugin;

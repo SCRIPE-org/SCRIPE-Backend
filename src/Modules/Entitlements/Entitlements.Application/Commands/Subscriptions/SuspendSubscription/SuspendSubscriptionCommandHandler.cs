@@ -1,14 +1,14 @@
-﻿using Entitlements.Application.Commands.Subscriptions;
-using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -19,7 +19,8 @@ namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 /// <summary>
 /// Represents the SuspendSubscriptionCommandHandler type.
 /// </summary>
-public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendSubscriptionCommand, Result>
+public sealed class SuspendSubscriptionCommandHandler
+    : IRequestHandler<SuspendSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -81,9 +82,13 @@ public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendS
         if (request.UseFallback)
         {
             var fallbackResult = await _fallbackService.TryDowngradeToFallbackAsync(
-                subscription, tenantId,
-                request.RefundType, request.CustomRefundAmount,
-                request.Reason, ct);
+                subscription,
+                tenantId,
+                request.RefundType,
+                request.CustomRefundAmount,
+                request.Reason,
+                ct
+            );
 
             if (fallbackResult.IsSuccess)
                 return Result.Success();

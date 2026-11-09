@@ -1,13 +1,13 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Entitlements.Application.Commands.Onboarding.Rules.UpdateRecommendationRule;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Onboarding.Rules.UpdateRecommendationRule;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -34,7 +34,8 @@ public sealed class UpdateRecommendationRuleFieldRestrictionTests
     private readonly IRecommendationRuleRepository _rulesRepo =
         Substitute.For<IRecommendationRuleRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     private readonly UpdateRecommendationRuleCommandHandler _handler;
@@ -94,28 +95,20 @@ public sealed class UpdateRecommendationRuleFieldRestrictionTests
     )
     {
         var set = new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
-        resolver.GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>()).Returns(Task.FromResult(set));
+        resolver
+            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(set));
     }
 
-    private FieldRestrictionEnforcementBehavior<UpdateRecommendationRuleCommand, Result> BuildBehavior(
-        IRestrictedFieldsResolver resolver
-    ) => new(resolver, _localizer);
+    private FieldRestrictionEnforcementBehavior<
+        UpdateRecommendationRuleCommand,
+        Result
+    > BuildBehavior(IRestrictedFieldsResolver resolver) => new(resolver, _localizer);
 
     private static UpdateRecommendationRuleCommand BuildCommand(
         string name = "base-solo-free",
         string reasonEn = "New reason"
-    ) =>
-        new(
-            EncodedId,
-            name,
-            null,
-            "{\"team_size\":\"solo\"}",
-            null,
-            10,
-            reasonEn,
-            "سبب جديد",
-            2
-        );
+    ) => new(EncodedId, name, null, "{\"team_size\":\"solo\"}", null, 10, reasonEn, "سبب جديد", 2);
 
     [Fact]
     public void Command_ImplementsHasRestrictableFields_ForOnboardingRulesResource()

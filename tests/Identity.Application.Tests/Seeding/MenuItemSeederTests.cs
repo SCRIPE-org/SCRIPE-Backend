@@ -1,5 +1,5 @@
-using Core.Application.Abstractions.Seeding;
 using AwesomeAssertions;
+using Core.Application.Abstractions.Seeding;
 using Identity.Application.Tests.TestSupport;
 using Identity.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +27,9 @@ public sealed class MenuItemSeederTests
         private readonly IReadOnlyList<MenuItemDefinition> _items;
         public string ModuleName => "Fake";
         public WorkspaceDefinition Workspace { get; } = new("fake-workspace", "Fake", "وهمي");
+
         public FakeMenuProvider(IReadOnlyList<MenuItemDefinition> items) => _items = items;
+
         public IReadOnlyList<MenuItemDefinition> GetMenuItems() => _items;
     }
 
@@ -37,12 +39,21 @@ public sealed class MenuItemSeederTests
     public async Task Sync_ShouldPersistFeatureFlag_OnANewlyInsertedMenuItem()
     {
         await using var context = IdentityTestDbContextFactory.Create(tenantId: null);
-        var provider = new FakeMenuProvider(
-        [
-            new MenuItemDefinition("fake-item", "Fake Item", "بند وهمي", FeatureFlag: "Fake.Enabled"),
+        var provider = new FakeMenuProvider([
+            new MenuItemDefinition(
+                "fake-item",
+                "Fake Item",
+                "بند وهمي",
+                FeatureFlag: "Fake.Enabled"
+            ),
         ]);
 
-        await MenuItemSeeder.SyncFromProvidersAsync(context, [provider], Logger, CancellationToken.None);
+        await MenuItemSeeder.SyncFromProvidersAsync(
+            context,
+            [provider],
+            Logger,
+            CancellationToken.None
+        );
 
         var saved = await context.MenuItems.SingleAsync(m => m.Slug == "fake-item");
         saved.FeatureFlag.Should().Be("Fake.Enabled");
@@ -56,18 +67,29 @@ public sealed class MenuItemSeederTests
         // FeatureFlag (or sets one where there previously was none) must have that change actually
         // reach the row -- not just the first-ever insert, which a narrower fix could have covered
         // while leaving this path broken.
-        await using var context = IdentityTestDbContextFactory.Create(tenantId: null, databaseName: "menu-flag-update");
-        var v1 = new FakeMenuProvider(
-        [
+        await using var context = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "menu-flag-update"
+        );
+        var v1 = new FakeMenuProvider([
             new MenuItemDefinition("fake-item", "Fake Item", "بند وهمي", FeatureFlag: null),
         ]);
         await MenuItemSeeder.SyncFromProvidersAsync(context, [v1], Logger, CancellationToken.None);
-        (await context.MenuItems.SingleAsync(m => m.Slug == "fake-item")).FeatureFlag.Should().BeNull();
+        (await context.MenuItems.SingleAsync(m => m.Slug == "fake-item"))
+            .FeatureFlag.Should()
+            .BeNull();
 
-        await using var context2 = IdentityTestDbContextFactory.Create(tenantId: null, databaseName: "menu-flag-update");
-        var v2 = new FakeMenuProvider(
-        [
-            new MenuItemDefinition("fake-item", "Fake Item", "بند وهمي", FeatureFlag: "Fake.Enabled"),
+        await using var context2 = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "menu-flag-update"
+        );
+        var v2 = new FakeMenuProvider([
+            new MenuItemDefinition(
+                "fake-item",
+                "Fake Item",
+                "بند وهمي",
+                FeatureFlag: "Fake.Enabled"
+            ),
         ]);
         await MenuItemSeeder.SyncFromProvidersAsync(context2, [v2], Logger, CancellationToken.None);
 
@@ -78,14 +100,17 @@ public sealed class MenuItemSeederTests
     [Fact]
     public async Task MigrateLegacyDashboard_ShouldRePointRolesAndOverridesAndSoftDeleteLegacyDashboard()
     {
-        await using var context = IdentityTestDbContextFactory.Create(tenantId: null, databaseName: "dashboard-migration-test");
+        await using var context = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "dashboard-migration-test"
+        );
         var adminWorkspace = new Identity.Domain.Entities.Workspace
         {
             Id = Guid.NewGuid(),
             Key = "admin",
             NameEn = "Administration",
             NameAr = "الإدارة",
-            IsActive = true
+            IsActive = true,
         };
         await context.Workspaces.AddAsync(adminWorkspace);
 
@@ -97,7 +122,7 @@ public sealed class MenuItemSeederTests
             NameAr = "نظرة عامة",
             WorkspaceId = adminWorkspace.Id,
             IsSystem = true,
-            IsActive = true
+            IsActive = true,
         };
         var dashboardItem = new Identity.Domain.Entities.MenuItem
         {
@@ -107,7 +132,7 @@ public sealed class MenuItemSeederTests
             NameAr = "لوحة مراقبة النظام",
             WorkspaceId = adminWorkspace.Id,
             IsSystem = true,
-            IsActive = true
+            IsActive = true,
         };
         await context.MenuItems.AddRangeAsync(overviewItem, dashboardItem);
 
@@ -116,7 +141,7 @@ public sealed class MenuItemSeederTests
         {
             Id = Guid.NewGuid(),
             RoleId = roleId,
-            MenuItemId = dashboardItem.Id
+            MenuItemId = dashboardItem.Id,
         };
         await context.RoleMenuItems.AddAsync(roleMenuItem);
 
@@ -128,16 +153,22 @@ public sealed class MenuItemSeederTests
             MenuItemId = dashboardItem.Id,
             Scope = Identity.Domain.Entities.MenuOverrideScope.Tenant,
             NameEnOverride = "System Dashboard",
-            IsHidden = true
+            IsHidden = true,
         };
         await context.TenantMenuOverrides.AddAsync(tenantOverride);
         await context.SaveChangesAsync();
 
         // Act
-        await MenuItemSeeder.MigrateLegacyDashboardMenuItemAsync(context, Logger, CancellationToken.None);
+        await MenuItemSeeder.MigrateLegacyDashboardMenuItemAsync(
+            context,
+            Logger,
+            CancellationToken.None
+        );
 
         // Assert
-        var migratedDashboard = await context.MenuItems.IgnoreQueryFilters().SingleAsync(m => m.Id == dashboardItem.Id);
+        var migratedDashboard = await context
+            .MenuItems.IgnoreQueryFilters()
+            .SingleAsync(m => m.Id == dashboardItem.Id);
         migratedDashboard.IsDeleted.Should().BeTrue();
         migratedDashboard.IsActive.Should().BeFalse();
 

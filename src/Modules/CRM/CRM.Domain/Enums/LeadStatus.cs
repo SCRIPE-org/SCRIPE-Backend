@@ -29,5 +29,5 @@ public enum LeadStatus
     /// <summary>
     /// Lead disqualified or declined with a recorded rationale (terminal state).
     /// </summary>
-    Disqualified = 4
+    Disqualified = 4,
 }

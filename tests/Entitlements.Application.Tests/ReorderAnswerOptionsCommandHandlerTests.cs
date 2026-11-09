@@ -1,17 +1,19 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;
 
 public sealed class ReorderAnswerOptionsCommandHandlerTests
 {
-    private readonly IOnboardingAnswerOptionRepository _optionRepo = Substitute.For<IOnboardingAnswerOptionRepository>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IOnboardingAnswerOptionRepository _optionRepo =
+        Substitute.For<IOnboardingAnswerOptionRepository>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
 
     private ReorderAnswerOptionsCommandHandler CreateSut() =>
@@ -27,12 +29,15 @@ public sealed class ReorderAnswerOptionsCommandHandlerTests
         _idEncryption.TryDecrypt("question").Returns(questionId);
         _idEncryption.TryDecrypt("first").Returns(first.Id);
         _idEncryption.TryDecrypt("second").Returns(second.Id);
-        _optionRepo.GetTrackedByQuestionAsync(questionId, Arg.Any<CancellationToken>())
+        _optionRepo
+            .GetTrackedByQuestionAsync(questionId, Arg.Any<CancellationToken>())
             .Returns([first, second]);
 
-        var result = await CreateSut().Handle(
-            new ReorderAnswerOptionsCommand("question", ["second", "first"]),
-            CancellationToken.None);
+        var result = await CreateSut()
+            .Handle(
+                new ReorderAnswerOptionsCommand("question", ["second", "first"]),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         second.SortOrder.Should().Be(0);
@@ -49,9 +54,11 @@ public sealed class ReorderAnswerOptionsCommandHandlerTests
         _idEncryption.TryDecrypt("question").Returns(questionId);
         _idEncryption.TryDecrypt("same").Returns(optionId);
 
-        var result = await CreateSut().Handle(
-            new ReorderAnswerOptionsCommand("question", ["same", "same"]),
-            CancellationToken.None);
+        var result = await CreateSut()
+            .Handle(
+                new ReorderAnswerOptionsCommand("question", ["same", "same"]),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("duplicate_option_id");
@@ -68,12 +75,15 @@ public sealed class ReorderAnswerOptionsCommandHandlerTests
         _idEncryption.TryDecrypt("question").Returns(questionId);
         _idEncryption.TryDecrypt("first").Returns(first.Id);
         _idEncryption.TryDecrypt("missing").Returns(missing);
-        _optionRepo.GetTrackedByQuestionAsync(questionId, Arg.Any<CancellationToken>())
+        _optionRepo
+            .GetTrackedByQuestionAsync(questionId, Arg.Any<CancellationToken>())
             .Returns([first]);
 
-        var result = await CreateSut().Handle(
-            new ReorderAnswerOptionsCommand("question", ["first", "missing"]),
-            CancellationToken.None);
+        var result = await CreateSut()
+            .Handle(
+                new ReorderAnswerOptionsCommand("question", ["first", "missing"]),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("option_order_mismatch");

@@ -1,9 +1,8 @@
-
 using System.Diagnostics;
+using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
-using AwesomeAssertions;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 

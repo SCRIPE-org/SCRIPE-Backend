@@ -42,5 +42,6 @@ public interface ICrmAccountPartyRefRepository : IRepository<CrmAccountPartyRef,
         Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter = null,
         string? search = null,
         string? tierCode = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

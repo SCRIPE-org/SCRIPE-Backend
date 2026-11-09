@@ -8,5 +8,6 @@ public interface ITenantContextGrantVerifier
     Task<bool> HasActiveGrantAsync(
         Guid adminId,
         Guid targetTenantId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

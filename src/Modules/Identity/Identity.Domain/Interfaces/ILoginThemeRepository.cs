@@ -41,7 +41,8 @@ public interface ILoginThemeRepository
         ThemeMarketplaceFilter filter,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get featured themes for the hero carousel.
@@ -79,7 +80,10 @@ public interface ILoginThemeRepository
     /// <summary>
     /// Get all theme IDs favorited by a specific admin (for batch enrichment).
     /// </summary>
-    Task<IReadOnlyList<Guid>> GetFavoriteThemeIdsAsync(Guid adminId, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetFavoriteThemeIdsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get all favorite themes for an admin with full theme data (paginated).
@@ -88,7 +92,8 @@ public interface ILoginThemeRepository
         Guid adminId,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     // ─── Apply Log ─────────────────────────────────────────
 
@@ -121,7 +126,11 @@ public interface ILoginThemeRepository
     /// <summary>
     /// Get a specific purchase record for a tenant + theme combination.
     /// </summary>
-    Task<LoginThemePurchase?> GetPurchaseAsync(Guid tenantId, Guid themeId, CancellationToken ct = default);
+    Task<LoginThemePurchase?> GetPurchaseAsync(
+        Guid tenantId,
+        Guid themeId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Add a new purchase record.

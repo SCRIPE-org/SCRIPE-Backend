@@ -36,19 +36,20 @@ public sealed class WorkManagementMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "WorkManagement";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "hrms",
-        NameEn: "Staff Management",
-        NameAr: "إدارة الموارد البشرية",
-        Icon: "Users",
-        SortOrder: 10,
-        ColorHue: 179,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "Hrms.Access",
-        HomeRoute: "/hrms"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "hrms",
+            NameEn: "Staff Management",
+            NameAr: "إدارة الموارد البشرية",
+            Icon: "Users",
+            SortOrder: 10,
+            ColorHue: 179,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "Hrms.Access",
+            HomeRoute: "/hrms"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -66,10 +67,15 @@ public sealed class WorkManagementMenuProvider : IModuleMenuProvider
                 FeatureFlag: "WorkManagement.Access",
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "work-items", NameEn: "Work Items",
+                    new(
+                        Slug: "work-items",
+                        NameEn: "Work Items",
                         NameAr: "عناصر العمل",
-                        Route: "/work-items", Icon: "List", SortOrder: 1,
-                        Resource: "work-items"),
+                        Route: "/work-items",
+                        Icon: "List",
+                        SortOrder: 1,
+                        Resource: "work-items"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

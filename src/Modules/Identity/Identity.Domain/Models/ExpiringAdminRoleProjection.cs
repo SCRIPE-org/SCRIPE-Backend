@@ -14,4 +14,5 @@ public sealed record ExpiringAdminRoleProjection(
     string AdminUsername,
     string RoleName,
     DateTime ExpiresAt,
-    string? TenantName);
+    string? TenantName
+);

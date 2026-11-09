@@ -1,8 +1,8 @@
-using Entitlements.Application.Queries.Analytics.GetReportPreference;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.GetReportPreference;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -19,14 +19,17 @@ public sealed class GetReportPreferenceQueryHandler
 
     public GetReportPreferenceQueryHandler(
         IAnalyticsReportPreferenceRepository prefRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _prefRepo = prefRepo;
         _currentUser = currentUser;
     }
 
     public async Task<Result<ReportPreferenceResponse>> Handle(
-        GetReportPreferenceQuery request, CancellationToken ct)
+        GetReportPreferenceQuery request,
+        CancellationToken ct
+    )
     {
         var adminId = _currentUser.Id ?? Guid.Empty;
         var pref = await _prefRepo.GetByAdminIdAsync(adminId, ct);
@@ -34,29 +37,35 @@ public sealed class GetReportPreferenceQueryHandler
         if (pref == null)
         {
             // Return defaults
-            return Result.Success<ReportPreferenceResponse>(new ReportPreferenceResponse
-            {
-                Cadence = "None",
-                Email = _currentUser.Username ?? string.Empty,
-                IncludeTenantBreakdown = true,
-                IncludeCohortAnalysis = true,
-                IncludeHealthScores = true,
-                IncludeForecasting = true,
-                Currency = "USD",
-                LastSentAt = null,
-            });
+            return Result.Success<ReportPreferenceResponse>(
+                new ReportPreferenceResponse
+                {
+                    Cadence = "None",
+                    Email = _currentUser.Username ?? string.Empty,
+                    IncludeTenantBreakdown = true,
+                    IncludeCohortAnalysis = true,
+                    IncludeHealthScores = true,
+                    IncludeForecasting = true,
+                    Currency = "USD",
+                    LastSentAt = null,
+                }
+            );
         }
 
-        return Result.Success<ReportPreferenceResponse>(new ReportPreferenceResponse
-        {
-            Cadence = pref.Cadence.ToString(),
-            Email = string.IsNullOrEmpty(pref.Email) ? (_currentUser.Username ?? string.Empty) : pref.Email,
-            IncludeTenantBreakdown = pref.IncludeTenantBreakdown,
-            IncludeCohortAnalysis = pref.IncludeCohortAnalysis,
-            IncludeHealthScores = pref.IncludeHealthScores,
-            IncludeForecasting = pref.IncludeForecasting,
-            Currency = pref.Currency,
-            LastSentAt = pref.LastSentAt,
-        });
+        return Result.Success<ReportPreferenceResponse>(
+            new ReportPreferenceResponse
+            {
+                Cadence = pref.Cadence.ToString(),
+                Email = string.IsNullOrEmpty(pref.Email)
+                    ? (_currentUser.Username ?? string.Empty)
+                    : pref.Email,
+                IncludeTenantBreakdown = pref.IncludeTenantBreakdown,
+                IncludeCohortAnalysis = pref.IncludeCohortAnalysis,
+                IncludeHealthScores = pref.IncludeHealthScores,
+                IncludeForecasting = pref.IncludeForecasting,
+                Currency = pref.Currency,
+                LastSentAt = pref.LastSentAt,
+            }
+        );
     }
 }

@@ -1,9 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -11,7 +11,8 @@ namespace Identity.Application.Commands.Auth;
 /// Executes the business operations for processing the <see cref="ConfirmUser2FA"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class ConfirmUser2FACommandHandler : IRequestHandler<ConfirmUser2FACommand, Result<bool>>
+public sealed class ConfirmUser2FACommandHandler
+    : IRequestHandler<ConfirmUser2FACommand, Result<bool>>
 {
     private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;

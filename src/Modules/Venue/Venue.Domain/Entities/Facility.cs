@@ -25,6 +25,6 @@ public class Facility : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVersio
 
     public string? Description { get; set; }
 
-    public virtual ICollection<FacilityResourceProfile> ResourceProfiles { get; set; } = new List<FacilityResourceProfile>();
-
+    public virtual ICollection<FacilityResourceProfile> ResourceProfiles { get; set; } =
+        new List<FacilityResourceProfile>();
 }

@@ -16,16 +16,15 @@ public class DepartmentConfiguration : IEntityTypeConfiguration<Department>
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.Name)
-            .IsRequired()
-            .HasMaxLength(200);
-        builder.Property(e => e.BranchId)
-            .IsRequired();
-        builder.HasOne(e => e.BranchNavigation)
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.BranchId).IsRequired();
+        builder
+            .HasOne(e => e.BranchNavigation)
             .WithMany()
             .HasForeignKey(e => e.BranchId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne(e => e.ParentDepartmentNavigation)
+        builder
+            .HasOne(e => e.ParentDepartmentNavigation)
             .WithMany()
             .HasForeignKey(e => e.ParentDepartmentId)
             .OnDelete(DeleteBehavior.Restrict);

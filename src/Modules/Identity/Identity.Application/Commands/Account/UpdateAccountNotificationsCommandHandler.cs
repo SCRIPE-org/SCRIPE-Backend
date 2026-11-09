@@ -50,15 +50,25 @@ public sealed class UpdateAccountNotificationsCommandHandler
 
         if (p.QuietHoursEnabled != false)
         {
-            if (!string.IsNullOrWhiteSpace(p.QuietHoursStart) && TimeSpan.TryParse(p.QuietHoursStart, out var qs))
+            if (
+                !string.IsNullOrWhiteSpace(p.QuietHoursStart)
+                && TimeSpan.TryParse(p.QuietHoursStart, out var qs)
+            )
                 quietStart = qs;
             else
-                quietStart = existingPrefs.FirstOrDefault(x => x.QuietHoursStart.HasValue)?.QuietHoursStart ?? new TimeSpan(23, 0, 0);
+                quietStart =
+                    existingPrefs.FirstOrDefault(x => x.QuietHoursStart.HasValue)?.QuietHoursStart
+                    ?? new TimeSpan(23, 0, 0);
 
-            if (!string.IsNullOrWhiteSpace(p.QuietHoursEnd) && TimeSpan.TryParse(p.QuietHoursEnd, out var qe))
+            if (
+                !string.IsNullOrWhiteSpace(p.QuietHoursEnd)
+                && TimeSpan.TryParse(p.QuietHoursEnd, out var qe)
+            )
                 quietEnd = qe;
             else
-                quietEnd = existingPrefs.FirstOrDefault(x => x.QuietHoursEnd.HasValue)?.QuietHoursEnd ?? new TimeSpan(7, 0, 0);
+                quietEnd =
+                    existingPrefs.FirstOrDefault(x => x.QuietHoursEnd.HasValue)?.QuietHoursEnd
+                    ?? new TimeSpan(7, 0, 0);
         }
 
         if (p.CategoryRules is { Count: > 0 })

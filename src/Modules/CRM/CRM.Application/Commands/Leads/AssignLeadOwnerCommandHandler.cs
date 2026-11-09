@@ -1,4 +1,3 @@
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -6,6 +5,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -16,7 +16,8 @@ namespace CRM.Application.Commands.Leads;
 /// Handles assigning owner user or team to a CRM lead with optimistic concurrency,
 /// durable idempotency, and D4 RLS.
 /// </summary>
-public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOwnerCommand, Result<CrmLeadDto>>
+public sealed class AssignLeadOwnerCommandHandler
+    : IRequestHandler<AssignLeadOwnerCommand, Result<CrmLeadDto>>
 {
     public const string OperationKey = "crm.leads.assign_owner";
 
@@ -35,7 +36,8 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ICrmIdempotencyStore? idempotencyStore = null)
+        ICrmIdempotencyStore? idempotencyStore = null
+    )
     {
         _leadRepository = leadRepository;
         _unitOfWork = unitOfWork;
@@ -46,18 +48,27 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
         _idempotencyStore = idempotencyStore;
     }
 
-    public async Task<Result<CrmLeadDto>> Handle(AssignLeadOwnerCommand request, CancellationToken ct)
+    public async Task<Result<CrmLeadDto>> Handle(
+        AssignLeadOwnerCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
@@ -89,11 +100,19 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
             var trimmedKey = request.IdempotencyKey.Trim();
             if (trimmedKey.Length > 255)
             {
-                return Error.Validation("CRM_VALIDATION_FAILED", "IdempotencyKey cannot exceed 255 characters.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "IdempotencyKey cannot exceed 255 characters."
+                );
             }
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(trimmedKey);
-            payloadHash = ComputePayloadHash(decryptedLeadId.Value, decryptedOwnerId.Value, decryptedTeamId, request);
+            payloadHash = ComputePayloadHash(
+                decryptedLeadId.Value,
+                decryptedOwnerId.Value,
+                decryptedTeamId,
+                request
+            );
 
             if (_idempotencyStore is not null)
             {
@@ -101,7 +120,8 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
                     tenantId.Value,
                     OperationKey,
                     keyHash,
-                    ct);
+                    ct
+                );
 
                 if (existingReceipt is not null)
                 {
@@ -110,7 +130,11 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
                         return CrmIdempotencyHelper.PayloadMismatchError();
                     }
 
-                    return await RehydrateReplayResponseAsync(existingReceipt, decryptedLeadId.Value, ct);
+                    return await RehydrateReplayResponseAsync(
+                        existingReceipt,
+                        decryptedLeadId.Value,
+                        ct
+                    );
                 }
             }
         }
@@ -129,7 +153,8 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
             callerTeamIds,
             DateTime.UtcNow,
             CrmGrantEntityType.Lead,
-            ct);
+            ct
+        );
 
         if (!canView)
         {
@@ -139,24 +164,44 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
         // Optimistic concurrency check
         if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
         {
-            return Error.Validation("CRM_VALIDATION_FAILED", "ExpectedRowVersion is required for concurrency control.");
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "ExpectedRowVersion is required for concurrency control."
+            );
         }
 
-        var currentBase64 = lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
+        var currentBase64 =
+            lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
         if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
         {
-            return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The lead was modified by another operation.");
+            return Error.Conflict(
+                "CRM_CONCURRENCY_CONFLICT",
+                "The lead was modified by another operation."
+            );
         }
 
         lead.AssignOwner(decryptedOwnerId.Value, decryptedTeamId);
         lead.RowVersion = Guid.NewGuid().ToByteArray();
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-        var responseDto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
+        var responseDto = CrmLeadDtoMapper.MapToDto(
+            lead,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false
+        );
 
         if (!string.IsNullOrEmpty(keyHash) && _idempotencyStore is not null)
         {
-            var replayDto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: true);
+            var replayDto = CrmLeadDtoMapper.MapToDto(
+                lead,
+                restrictedFields,
+                _idEncryption,
+                isReplay: true
+            );
             var receipt = new CrmIdempotencyReceipt
             {
                 Id = Guid.NewGuid(),
@@ -168,7 +213,7 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
                 StatusCode = 200,
                 ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(replayDto),
                 ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
-                ReplayCount = 0
+                ReplayCount = 0,
             };
             _idempotencyStore.AddReceipt(receipt);
         }
@@ -180,8 +225,10 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
             OperationKey,
             keyHash,
             payloadHash,
-            winningReceipt => RehydrateReplayResponseAsync(winningReceipt, decryptedLeadId.Value, ct),
-            ct);
+            winningReceipt =>
+                RehydrateReplayResponseAsync(winningReceipt, decryptedLeadId.Value, ct),
+            ct
+        );
 
         if (raceOutcome.HasValue)
         {
@@ -194,14 +241,17 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
     private async Task<Result<CrmLeadDto>> RehydrateReplayResponseAsync(
         CrmIdempotencyReceipt receipt,
         Guid fallbackLeadId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (_idempotencyStore is not null)
         {
             await _idempotencyStore.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
         }
 
-        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmLeadDto>(receipt.ResponsePayloadJson);
+        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmLeadDto>(
+            receipt.ResponsePayloadJson
+        );
         if (cachedDto is not null)
         {
             return Result.Replay(cachedDto with { IsReplay = true });
@@ -211,8 +261,18 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
         var existingLead = await _leadRepository.GetByIdAsync(targetId, ct);
         if (existingLead is not null)
         {
-            var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-            return Result.Replay(CrmLeadDtoMapper.MapToDto(existingLead, restrictedFields, _idEncryption, isReplay: true));
+            var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                "crm.leads",
+                ct
+            );
+            return Result.Replay(
+                CrmLeadDtoMapper.MapToDto(
+                    existingLead,
+                    restrictedFields,
+                    _idEncryption,
+                    isReplay: true
+                )
+            );
         }
 
         return Error.NotFound("NotFound", "Lead was not found.");
@@ -222,14 +282,16 @@ public sealed class AssignLeadOwnerCommandHandler : IRequestHandler<AssignLeadOw
         Guid leadId,
         Guid ownerUserId,
         Guid? ownerTeamId,
-        AssignLeadOwnerCommand request)
+        AssignLeadOwnerCommand request
+    )
     {
         var raw = string.Join(
             "|",
             leadId.ToString("N"),
             ownerUserId.ToString("N"),
             ownerTeamId?.ToString("N") ?? string.Empty,
-            request.AssignmentReason?.Trim() ?? string.Empty);
+            request.AssignmentReason?.Trim() ?? string.Empty
+        );
 
         return CrmIdempotencyHelper.ComputeSha256(raw);
     }

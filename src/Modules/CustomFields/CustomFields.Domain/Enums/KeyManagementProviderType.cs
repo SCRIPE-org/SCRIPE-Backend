@@ -15,5 +15,5 @@ public enum KeyManagementProviderType
     AzureKeyVault = 2,
 
     /// <summary>HashiCorp Vault Transit Secrets Engine.</summary>
-    HashiCorpVault = 3
+    HashiCorpVault = 3,
 }

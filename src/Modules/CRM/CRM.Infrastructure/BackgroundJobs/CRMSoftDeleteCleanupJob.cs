@@ -22,10 +22,9 @@ public class CRMSoftDeleteCleanupJob : SoftDeleteCleanupJob<CRMDbContext>
     public CRMSoftDeleteCleanupJob(
         CRMDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<CRMSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<CRMSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "crm-soft-delete-cleanup";
 

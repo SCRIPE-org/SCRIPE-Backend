@@ -63,7 +63,6 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 Category: "OrganizationCore Management",
                 RequiredModule: "OrganizationCore"
             ),
-
             // ── Business Units ──
             new(
                 Resource: "business-units",
@@ -105,7 +104,6 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 Category: "OrganizationCore Management",
                 RequiredModule: "OrganizationCore"
             ),
-
             // ── Branches ──
             new(
                 Resource: "branches",
@@ -147,7 +145,6 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 Category: "OrganizationCore Management",
                 RequiredModule: "OrganizationCore"
             ),
-
             // ── Sites ──
             new(
                 Resource: "sites",
@@ -189,7 +186,6 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 Category: "OrganizationCore Management",
                 RequiredModule: "OrganizationCore"
             ),
-
             // ── Departments ──
             new(
                 Resource: "departments",
@@ -231,7 +227,6 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 Category: "OrganizationCore Management",
                 RequiredModule: "OrganizationCore"
             ),
-
             // ── Teams ──
             new(
                 Resource: "teams",
@@ -272,6 +267,6 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameAr: "حذف الفرق",
                 Category: "OrganizationCore Management",
                 RequiredModule: "OrganizationCore"
-            )
+            ),
         }.AsReadOnly();
 }

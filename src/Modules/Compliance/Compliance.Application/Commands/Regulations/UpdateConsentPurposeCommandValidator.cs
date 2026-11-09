@@ -5,7 +5,8 @@ namespace Compliance.Application.Commands.Regulations;
 /// <summary>
 /// Validator for UpdateConsentPurposeCommand.
 /// </summary>
-public sealed class UpdateConsentPurposeCommandValidator : AbstractValidator<UpdateConsentPurposeCommand>
+public sealed class UpdateConsentPurposeCommandValidator
+    : AbstractValidator<UpdateConsentPurposeCommand>
 {
     public UpdateConsentPurposeCommandValidator()
     {

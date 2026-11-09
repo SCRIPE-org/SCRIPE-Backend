@@ -89,8 +89,7 @@ public class DatabaseSeeder : IHostedService
             );
 
             var isSeedingEnabled =
-                _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
-                || isCliSeedMode;
+                _configuration.GetValue<bool>("SeedDatabase:Enabled", true) || isCliSeedMode;
 
             if (!isSeedingEnabled)
             {
@@ -111,7 +110,8 @@ public class DatabaseSeeder : IHostedService
             );
 
             // ── 0. Outbox & Inbox Tables — ensure exist across all module schemas ──
-            var outboxInitializer = scope.ServiceProvider.GetService<Core.Infrastructure.Outbox.OutboxTableInitializer>();
+            var outboxInitializer =
+                scope.ServiceProvider.GetService<Core.Infrastructure.Outbox.OutboxTableInitializer>();
             if (outboxInitializer != null)
             {
                 await outboxInitializer.EnsureAllTablesAsync(cancellationToken);
@@ -177,7 +177,8 @@ public class DatabaseSeeder : IHostedService
             await DashboardPresetSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
 
             // ── 9. Module Seeders — discover and run all registered IModuleSeeder instances ──────
-            var moduleSeeders = scope.ServiceProvider.GetServices<Core.Infrastructure.Architecture.IModuleSeeder>()
+            var moduleSeeders = scope
+                .ServiceProvider.GetServices<Core.Infrastructure.Architecture.IModuleSeeder>()
                 .OrderBy(s => s.Order)
                 .ToList();
 
@@ -189,7 +190,8 @@ public class DatabaseSeeder : IHostedService
                 );
                 foreach (var moduleSeeder in moduleSeeders)
                 {
-                    if (cancellationToken.IsCancellationRequested) break;
+                    if (cancellationToken.IsCancellationRequested)
+                        break;
 
                     _logger.LogInformation(
                         "Executing module seeder: {ModuleName} (Order: {Order})...",
@@ -225,11 +227,13 @@ public class DatabaseSeeder : IHostedService
             // or configuration setting: SeedDatabase:SeedDevData = true (or SeedDatabase:IncludeDevData = true).
             var isDevSeedCli = System.Array.Exists(
                 args,
-                arg => arg.Equals("--seed-dev", System.StringComparison.OrdinalIgnoreCase)
+                arg =>
+                    arg.Equals("--seed-dev", System.StringComparison.OrdinalIgnoreCase)
                     || arg.StartsWith("--seed-dev=", System.StringComparison.OrdinalIgnoreCase)
             );
 
-            var isDevSeedConfig = _configuration.GetValue<bool>("SeedDatabase:SeedDevData", false)
+            var isDevSeedConfig =
+                _configuration.GetValue<bool>("SeedDatabase:SeedDevData", false)
                 || _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
 
             string? devSeedTargetModule = null;
@@ -249,7 +253,8 @@ public class DatabaseSeeder : IHostedService
             {
                 var moduleArg = System.Array.Find(
                     args,
-                    arg => arg.StartsWith("--seed-module=", System.StringComparison.OrdinalIgnoreCase)
+                    arg =>
+                        arg.StartsWith("--seed-module=", System.StringComparison.OrdinalIgnoreCase)
                 );
                 if (!string.IsNullOrWhiteSpace(moduleArg))
                 {
@@ -263,7 +268,10 @@ public class DatabaseSeeder : IHostedService
 
             if (devSeedTargetModule == null && isDevSeedConfig)
             {
-                devSeedTargetModule = _configuration.GetValue<string?>("SeedDatabase:TargetModule", null);
+                devSeedTargetModule = _configuration.GetValue<string?>(
+                    "SeedDatabase:TargetModule",
+                    null
+                );
             }
 
             if (isDevSeedCli || isDevSeedConfig)
@@ -282,7 +290,9 @@ public class DatabaseSeeder : IHostedService
                 }
                 else
                 {
-                    _logger.LogWarning("DevDataSeederRunner is not registered in DI container. Skipping dev seed execution.");
+                    _logger.LogWarning(
+                        "DevDataSeederRunner is not registered in DI container. Skipping dev seed execution."
+                    );
                 }
             }
 

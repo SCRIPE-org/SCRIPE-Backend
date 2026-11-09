@@ -1,13 +1,12 @@
-using Asp.Versioning;
 using API.Extensions;
-using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
-using Core.Infrastructure.Architecture;
-
+using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -51,16 +50,16 @@ public class PaymobWebhooksController : ControllerBase
         var payload = await reader.ReadToEndAsync(HttpContext.RequestAborted);
 
         // Paymob sends HMAC in a query parameter or header
-        var hmac = HttpContext.Request.Query["hmac"].FirstOrDefault()
-                ?? HttpContext.Request.Headers["X-Paymob-HMAC"].FirstOrDefault();
+        var hmac =
+            HttpContext.Request.Query["hmac"].FirstOrDefault()
+            ?? HttpContext.Request.Headers["X-Paymob-HMAC"].FirstOrDefault();
 
         if (string.IsNullOrWhiteSpace(hmac))
         {
             return this.BadRequestError("Missing Paymob HMAC signature");
         }
 
-        var result = await _mediator.Send(
-            new ProcessPaymobWebhookCommand(payload, hmac));
+        var result = await _mediator.Send(new ProcessPaymobWebhookCommand(payload, hmac));
 
         if (result.IsSuccess)
             return Ok(new { received = true });
@@ -80,17 +79,31 @@ public class PaymobWebhooksController : ControllerBase
         // Collapsing this into ErrorResult would drop the 200-to-avoid-retry cases entirely and
         // would only be able to pick one status per ErrorType. See ProcessPaymobWebhookCommandHandler
         // for the Error sources.
-        if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent" or "Webhook.InvalidTenantContext")
+        if (
+            result.Error.Code
+            is "Webhook.InvalidSignature"
+                or "Webhook.InvalidEvent"
+                or "Webhook.InvalidTenantContext"
+        )
             return this.BadRequestError("Invalid Paymob webhook");
 
-        if (result.Error.Code is "Billing.DirectCheckoutFulfillmentFailed" or "Billing.DirectCheckoutRecoveryFailed")
+        if (
+            result.Error.Code
+            is "Billing.DirectCheckoutFulfillmentFailed"
+                or "Billing.DirectCheckoutRecoveryFailed"
+        )
             return Ok(new { received = true, requiresReview = true });
 
-        if (result.Error.Code is "Billing.DirectCheckoutRecoveryPending" or "Billing.DirectCheckoutAlreadyProcessing")
+        if (
+            result.Error.Code
+            is "Billing.DirectCheckoutRecoveryPending"
+                or "Billing.DirectCheckoutAlreadyProcessing"
+        )
             return Ok(new { received = true, recoveryPending = true });
 
         return StatusCode(
             StatusCodes.Status503ServiceUnavailable,
-            new { error = "Paymob webhook processing unavailable; retry required" });
+            new { error = "Paymob webhook processing unavailable; retry required" }
+        );
     }
 }

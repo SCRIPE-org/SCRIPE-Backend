@@ -33,7 +33,16 @@ public interface IAppListingRepository : IRepository<AppListing, Guid>
     /// <param name="sortBy">Optional sort key: "popular" (installs), "rating", "price", or "newest"/null (featured then creation date).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple of matching items and total count for pagination.</returns>
-    Task<(List<AppListing> Items, int Total)> GetPagedAsync(int page, int pageSize, string? search, Guid? categoryId, bool? publishedOnly, PricingModel? pricingModel, string? sortBy, CancellationToken ct = default);
+    Task<(List<AppListing> Items, int Total)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? categoryId,
+        bool? publishedOnly,
+        PricingModel? pricingModel,
+        string? sortBy,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves the top featured app listings for the storefront hero section.

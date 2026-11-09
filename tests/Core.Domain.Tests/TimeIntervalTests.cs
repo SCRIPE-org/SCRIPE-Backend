@@ -1,5 +1,5 @@
-using Core.Domain.Primitives;
 using AwesomeAssertions;
+using Core.Domain.Primitives;
 using Xunit;
 
 namespace Core.Domain.Tests;

@@ -1,8 +1,8 @@
 ﻿using System.Reflection;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 
 namespace Core.Application.Behaviors;
 
@@ -145,10 +145,7 @@ public sealed class FieldRestrictionEnforcementBehavior<TRequest, TResponse>
         }
 
         var resultType = typeof(TResponse);
-        if (
-            resultType.IsGenericType
-            && resultType.GetGenericTypeDefinition() == typeof(Result<>)
-        )
+        if (resultType.IsGenericType && resultType.GetGenericTypeDefinition() == typeof(Result<>))
         {
             var valueType = resultType.GetGenericArguments()[0];
             var failureMethod = typeof(Result)

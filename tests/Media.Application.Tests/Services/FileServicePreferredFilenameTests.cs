@@ -13,7 +13,8 @@ public sealed class FileServicePreferredFilenameTests : IDisposable
 {
     private readonly string _contentRoot = Path.Combine(
         Path.GetTempPath(),
-        "scripe-file-service-tests-" + Guid.NewGuid().ToString("N"));
+        "scripe-file-service-tests-" + Guid.NewGuid().ToString("N")
+    );
 
     public void Dispose()
     {
@@ -31,11 +32,13 @@ public sealed class FileServicePreferredFilenameTests : IDisposable
         environment.WebRootPath.Returns(Path.Combine(_contentRoot, "wwwroot"));
 
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["TenantLogoSettings:StoragePath"] = "FileHost/tenant-logos",
-                ["TenantLogoSettings:RequestPath"] = "/api/files/tenant-logos",
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["TenantLogoSettings:StoragePath"] = "FileHost/tenant-logos",
+                    ["TenantLogoSettings:RequestPath"] = "/api/files/tenant-logos",
+                }
+            )
             .Build();
 
         return new FileService(
@@ -44,7 +47,8 @@ public sealed class FileServicePreferredFilenameTests : IDisposable
             Substitute.For<ILogger<FileService>>(),
             configuration,
             Substitute.For<IBlobStorage>(),
-            Options.Create(new BlobStorageSettings { Provider = "Local" }));
+            Options.Create(new BlobStorageSettings { Provider = "Local" })
+        );
     }
 
     [Theory]
@@ -54,10 +58,13 @@ public sealed class FileServicePreferredFilenameTests : IDisposable
     public async Task SaveFileAsync_RejectsPathSyntaxInPreferredFileName(string preferredFileName)
     {
         var service = BuildFileService();
-        using var stream = new MemoryStream(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+        using var stream = new MemoryStream(
+            new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }
+        );
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.SaveFileAsync(stream, "logo.png", "tenant-logo", preferredFileName));
+            service.SaveFileAsync(stream, "logo.png", "tenant-logo", preferredFileName)
+        );
 
         error.Message.Should().Be("Preferred file name must be a single file name.");
         Directory.GetFiles(_contentRoot, "*", SearchOption.AllDirectories).Should().BeEmpty();
@@ -67,18 +74,29 @@ public sealed class FileServicePreferredFilenameTests : IDisposable
     public async Task SaveFileAsync_WritesASafePreferredFileNameInsideItsSchemeDirectory()
     {
         var service = BuildFileService();
-        using var stream = new MemoryStream(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+        using var stream = new MemoryStream(
+            new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }
+        );
 
-        var result = await service.SaveFileAsync(stream, "logo.png", "tenant-logo", "tenant-id_logo.png");
+        var result = await service.SaveFileAsync(
+            stream,
+            "logo.png",
+            "tenant-logo",
+            "tenant-id_logo.png"
+        );
 
         result.Should().Be("/api/files/tenant-logos/tenant-id_logo.png");
-        File.Exists(Path.Combine(_contentRoot, "FileHost", "tenant-logos", "tenant-id_logo.png")).Should().BeTrue();
+        File.Exists(Path.Combine(_contentRoot, "FileHost", "tenant-logos", "tenant-id_logo.png"))
+            .Should()
+            .BeTrue();
     }
 
     [Theory]
     [InlineData("../outside.png")]
     [InlineData("..\\outside.png")]
-    public void GenerateUniqueFileName_RemovesPathSeparatorsFromUserControlledNames(string originalName)
+    public void GenerateUniqueFileName_RemovesPathSeparatorsFromUserControlledNames(
+        string originalName
+    )
     {
         var service = BuildFileService();
 

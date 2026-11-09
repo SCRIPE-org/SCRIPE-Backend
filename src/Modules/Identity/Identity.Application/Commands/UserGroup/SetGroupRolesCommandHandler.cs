@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
-
 
 // ═══════════════════════════════════════════════════════════════
 // SET ROLES
@@ -76,7 +75,14 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             .ToList();
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-            _roleRepository, _adminRepository, _currentUser, roleIds, group.TenantId, _l, ct);
+            _roleRepository,
+            _adminRepository,
+            _currentUser,
+            roleIds,
+            group.TenantId,
+            _l,
+            ct
+        );
         if (roleValidation.IsFailure)
             return roleValidation.Error;
 

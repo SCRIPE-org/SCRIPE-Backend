@@ -3,16 +3,16 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Enums;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 using Marketplace.Domain.Entities;
 using Marketplace.Domain.Interfaces;
-using AwesomeAssertions;
-using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -43,10 +43,14 @@ public sealed class UpdateMarketplaceCommissionRateFieldRestrictionTests
     private readonly ILogger<UpdateMarketplaceCommissionRateCommandHandler> _logger =
         Substitute.For<ILogger<UpdateMarketplaceCommissionRateCommandHandler>>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateMarketplaceCommissionRateCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateMarketplaceCommissionRateCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateMarketplaceCommissionRateCommand,
+        Result
+    > _behavior;
 
     public UpdateMarketplaceCommissionRateFieldRestrictionTests()
     {
@@ -54,10 +58,10 @@ public sealed class UpdateMarketplaceCommissionRateFieldRestrictionTests
             .Returns("Field is restricted for this resource");
 
         _handler = new UpdateMarketplaceCommissionRateCommandHandler(_settingsRepo, _uow, _logger);
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateMarketplaceCommissionRateCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateMarketplaceCommissionRateCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)
@@ -138,7 +142,9 @@ public sealed class UpdateMarketplaceCommissionRateFieldRestrictionTests
     [Fact]
     public async Task Handle_NothingRestricted_UpdatesRateSuccessfully()
     {
-        SetRestrictedFields("appfinancials" /* nothing restricted */);
+        SetRestrictedFields(
+            "appfinancials" /* nothing restricted */
+        );
         var settings = new MarketplaceCommissionSettings
         {
             Id = MarketplaceCommissionSettings.SingletonId,
@@ -160,7 +166,9 @@ public sealed class UpdateMarketplaceCommissionRateFieldRestrictionTests
     public async Task Handle_RestrictedOnUnrelatedResource_PassesThrough()
     {
         SetRestrictedFields("someotherresource", "StripeTransferId");
-        SetRestrictedFields("appfinancials" /* nothing restricted for the real resource key */);
+        SetRestrictedFields(
+            "appfinancials" /* nothing restricted for the real resource key */
+        );
         var settings = new MarketplaceCommissionSettings
         {
             Id = MarketplaceCommissionSettings.SingletonId,

@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for RegenerateBackupCodesCommand.
 /// </summary>
-public sealed class RegenerateBackupCodesCommandValidator : AbstractValidator<RegenerateBackupCodesCommand>
+public sealed class RegenerateBackupCodesCommandValidator
+    : AbstractValidator<RegenerateBackupCodesCommand>
 {
     public RegenerateBackupCodesCommandValidator()
     {

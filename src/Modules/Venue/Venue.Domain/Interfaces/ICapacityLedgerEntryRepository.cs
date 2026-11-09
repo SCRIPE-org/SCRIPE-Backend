@@ -17,7 +17,9 @@ public interface ICapacityLedgerEntryRepository : IRepository<Entity, Guid>
     /// read as the authoritative list of bucket deltas to reverse on terminal operational actions.
     /// </summary>
     Task<IReadOnlyList<Entity>> GetAllocationEntriesByReservationIdAsync(
-        Guid reservationId, CancellationToken ct = default);
+        Guid reservationId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// The <see cref="CapacityLedgerEntryReason.HoldCreated"/> entries a specific
@@ -27,5 +29,8 @@ public interface ICapacityLedgerEntryRepository : IRepository<Entity, Guid>
     /// job); the explicit <paramref name="tenantId"/> predicate scopes the result correctly.
     /// </summary>
     Task<IReadOnlyList<Entity>> GetByBookingHoldIdIgnoreFiltersAsync(
-        Guid tenantId, Guid bookingHoldId, CancellationToken ct = default);
+        Guid tenantId,
+        Guid bookingHoldId,
+        CancellationToken ct = default
+    );
 }

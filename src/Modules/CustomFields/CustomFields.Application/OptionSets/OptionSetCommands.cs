@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using CustomFields.Domain.Enums;
 using Core.Application.Idempotency;
+using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.OptionSets;
 
@@ -22,7 +22,8 @@ public sealed record OptionSetItemInput(
     string? Color = null,
     string? IconKey = null,
     int SortOrder = 0,
-    FieldOptionStatus Status = FieldOptionStatus.Active);
+    FieldOptionStatus Status = FieldOptionStatus.Active
+);
 
 /// <summary>
 /// Create a shared option set (P-4) -- the mutable parent of a version chain, not a list of options
@@ -86,7 +87,11 @@ public sealed record UpdateOptionSetCommand(
 /// have to be unbound first.
 /// </para>
 /// </summary>
-public sealed record DeleteOptionSetCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteOptionSetCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -142,7 +147,10 @@ public sealed record UpdateOptionSetVersionCommand(
 /// </para>
 /// </summary>
 public sealed record PublishOptionSetVersionCommand(string Id)
-    : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";

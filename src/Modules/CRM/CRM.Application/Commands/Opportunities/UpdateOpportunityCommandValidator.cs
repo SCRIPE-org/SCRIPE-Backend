@@ -9,9 +9,7 @@ public sealed class UpdateOpportunityCommandValidator : AbstractValidator<Update
 {
     public UpdateOpportunityCommandValidator()
     {
-        RuleFor(x => x.OpportunityId)
-            .NotEmpty()
-            .WithMessage("Opportunity ID is required.");
+        RuleFor(x => x.OpportunityId).NotEmpty().WithMessage("Opportunity ID is required.");
 
         RuleFor(x => x.Title)
             .NotEmpty()

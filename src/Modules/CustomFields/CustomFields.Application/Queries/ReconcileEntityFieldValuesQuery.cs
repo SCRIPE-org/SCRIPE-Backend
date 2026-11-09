@@ -57,8 +57,10 @@ namespace CustomFields.Application.Queries;
 /// full reasoning on both.
 /// </para>
 /// </summary>
-public sealed record ReconcileEntityFieldValuesQuery(string? EntityTypeKey = null, Guid? TenantId = null)
-    : IQuery<Result<ReconciliationReport>>;
+public sealed record ReconcileEntityFieldValuesQuery(
+    string? EntityTypeKey = null,
+    Guid? TenantId = null
+) : IQuery<Result<ReconciliationReport>>;
 
 /// <summary>
 /// Whether the scope this report covers is safe to advance toward dropping the
@@ -142,4 +144,5 @@ public sealed record ReconciliationReport(
     // never produce it (see DropReadinessVerdict's own doc comment and R3 in
     // reports/SCRIPE_CustomFields_Wave1_Closure_Feasibility_Ruling.md).
     DropReadinessVerdict Verdict,
-    IReadOnlyList<string> BlockingReasons);
+    IReadOnlyList<string> BlockingReasons
+);

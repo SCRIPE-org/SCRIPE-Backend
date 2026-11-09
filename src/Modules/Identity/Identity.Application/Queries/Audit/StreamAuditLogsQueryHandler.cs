@@ -1,7 +1,7 @@
+using System.Runtime.CompilerServices;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
-using System.Runtime.CompilerServices;
 
 namespace Identity.Application.Queries.Audit;
 
@@ -25,7 +25,8 @@ public sealed class StreamAuditLogsQueryHandler
     public StreamAuditLogsQueryHandler(
         IAuditLogRepository auditLogRepository,
         IDataScopeService dataScopeService,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _auditLogRepository = auditLogRepository;
         _dataScopeService = dataScopeService;
@@ -34,9 +35,13 @@ public sealed class StreamAuditLogsQueryHandler
 
     public async IAsyncEnumerable<AuditLogListResponse> Handle(
         StreamAuditLogsQuery request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
     {
-        var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("audit.view", cancellationToken);
+        var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "audit.view",
+            cancellationToken
+        );
 
         var filter = new AuditLogFilter
         {
@@ -66,7 +71,8 @@ public sealed class StreamAuditLogsQueryHandler
                 entry.IsSuccess,
                 entry.ErrorMessage,
                 entry.Timestamp,
-                entry.TenantId.HasValue ? _idEncryption.Encrypt(entry.TenantId.Value) : null);
+                entry.TenantId.HasValue ? _idEncryption.Encrypt(entry.TenantId.Value) : null
+            );
         }
     }
 }

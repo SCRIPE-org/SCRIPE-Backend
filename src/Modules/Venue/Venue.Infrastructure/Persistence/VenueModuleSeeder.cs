@@ -17,7 +17,9 @@ public class VenueModuleSeeder : IModuleSeeder
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("VenueSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("VenueSeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<VenueDbContext>();
@@ -30,15 +32,22 @@ public class VenueModuleSeeder : IModuleSeeder
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Venue migrations warning (tables may already exist): {Message}", ex.Message);
+            logger.LogWarning(
+                ex,
+                "Venue migrations warning (tables may already exist): {Message}",
+                ex.Message
+            );
         }
     }
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
+        var devSeeder = serviceProvider
+            .GetServices<IModuleDevDataSeeder>()
+            .FirstOrDefault(s =>
+                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
+            );
         if (devSeeder != null)
         {
             await devSeeder.SeedDevAsync(serviceProvider, ct);

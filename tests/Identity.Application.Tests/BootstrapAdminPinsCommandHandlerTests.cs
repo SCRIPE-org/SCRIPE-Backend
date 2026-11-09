@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Menu;
 using Identity.Domain.Entities;
@@ -12,18 +12,24 @@ namespace Identity.Application.Tests;
 public sealed class BootstrapAdminPinsCommandHandlerTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IWorkspaceRepository _workspaceRepository = Substitute.For<IWorkspaceRepository>();
-    private readonly IMenuItemRepository _menuItemRepository = Substitute.For<IMenuItemRepository>();
-    private readonly IAdminWorkspacePinRepository _pinRepository = Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IWorkspaceRepository _workspaceRepository =
+        Substitute.For<IWorkspaceRepository>();
+    private readonly IMenuItemRepository _menuItemRepository =
+        Substitute.For<IMenuItemRepository>();
+    private readonly IAdminWorkspacePinRepository _pinRepository =
+        Substitute.For<IAdminWorkspacePinRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly BootstrapAdminPinsCommandHandler _handler;
 
     public BootstrapAdminPinsCommandHandlerTests()
     {
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem>());
-        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
         _currentUser.Permissions.Returns(Array.Empty<string>());
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
 
@@ -33,7 +39,8 @@ public sealed class BootstrapAdminPinsCommandHandlerTests
             _menuItemRepository,
             _pinRepository,
             _unitOfWork,
-            _featureChecker);
+            _featureChecker
+        );
     }
 
     [Fact]
@@ -69,12 +76,18 @@ public sealed class BootstrapAdminPinsCommandHandlerTests
         _currentUser.Id.Returns((Guid?)adminId);
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
-        _pinRepository.HasAnyPinsAsync(adminId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(false);
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _pinRepository
+            .HasAnyPinsAsync(adminId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { moduleWorkspace, adminWorkspace });
 
         AdminWorkspacePin? captured = null;
-        await _pinRepository.AddAsync(Arg.Do<AdminWorkspacePin>(p => captured = p), Arg.Any<CancellationToken>());
+        await _pinRepository.AddAsync(
+            Arg.Do<AdminWorkspacePin>(p => captured = p),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(new BootstrapAdminPinsCommand(), CancellationToken.None);
 

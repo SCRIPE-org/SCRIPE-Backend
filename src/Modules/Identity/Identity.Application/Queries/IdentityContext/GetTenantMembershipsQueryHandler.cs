@@ -19,7 +19,8 @@ public sealed class GetTenantMembershipsQueryHandler
     public GetTenantMembershipsQueryHandler(
         ITenantMembershipRepository memberships,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _memberships = memberships;
         _currentUser = currentUser;
@@ -27,7 +28,9 @@ public sealed class GetTenantMembershipsQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<TenantMembershipResponse>>> Handle(
-        GetTenantMembershipsQuery request, CancellationToken ct)
+        GetTenantMembershipsQuery request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.Id.HasValue)
         {
@@ -42,7 +45,8 @@ public sealed class GetTenantMembershipsQueryHandler
                 _idEncryption.Encrypt(m.MemberTenantId),
                 m.EffectiveRoleCode,
                 m.GrantedAt,
-                m.ExpiresAt))
+                m.ExpiresAt
+            ))
             .ToList();
     }
 }

@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Integrations.Application.DTOs;
 using Integrations.Domain.Interfaces;
 
@@ -23,7 +23,8 @@ public sealed class GetIntegrationByIdQueryHandler
         IIntegrationRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -33,14 +34,16 @@ public sealed class GetIntegrationByIdQueryHandler
 
     public async Task<Result<IntegrationResponse>> Handle(
         GetIntegrationByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("integration") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("integration") }]
+            );
         }
         var id = decryptedId.Value;
 

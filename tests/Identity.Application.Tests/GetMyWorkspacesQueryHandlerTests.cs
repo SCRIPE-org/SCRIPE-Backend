@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using Identity.Application.Queries.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -10,22 +10,29 @@ namespace Identity.Application.Tests;
 
 public sealed class GetMyWorkspacesQueryHandlerTests
 {
-    private readonly IWorkspaceRepository _workspaceRepository = Substitute.For<IWorkspaceRepository>();
-    private readonly IMenuItemRepository _menuItemRepository = Substitute.For<IMenuItemRepository>();
+    private readonly IWorkspaceRepository _workspaceRepository =
+        Substitute.For<IWorkspaceRepository>();
+    private readonly IMenuItemRepository _menuItemRepository =
+        Substitute.For<IMenuItemRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IAdminWorkspacePinRepository _pinRepository = Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IAdminWorkspacePinRepository _pinRepository =
+        Substitute.For<IAdminWorkspacePinRepository>();
     private readonly GetMyWorkspacesQueryHandler _handler;
 
     public GetMyWorkspacesQueryHandlerTests()
     {
-        _menuItemRepository.GetAllActiveAsync(Arg.Any<CancellationToken>())
+        _menuItemRepository
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem>());
-        _pinRepository.GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _pinRepository
+            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<AdminWorkspacePin>());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
-        _featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
         _currentUser.Permissions.Returns(Array.Empty<string>());
         _currentUser.Id.Returns((Guid?)null);
 
@@ -35,7 +42,8 @@ public sealed class GetMyWorkspacesQueryHandlerTests
             _currentUser,
             _featureChecker,
             _idEncryption,
-            _pinRepository);
+            _pinRepository
+        );
     }
 
     [Fact]
@@ -54,7 +62,8 @@ public sealed class GetMyWorkspacesQueryHandlerTests
             ContextScope = WorkspaceContextScope.TenantOnly,
             SortOrder = 0,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
@@ -62,8 +71,11 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainSingle(w => w.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should().BeTrue();
+        result
+            .Value.Should()
+            .ContainSingle(w => w.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should()
+            .BeTrue();
         result.Value.First().LockReason.Should().Be("TenantContextRequired");
     }
 
@@ -82,7 +94,8 @@ public sealed class GetMyWorkspacesQueryHandlerTests
             ContextScope = WorkspaceContextScope.TenantOnly,
             SortOrder = 0,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "some.other.permission" });
@@ -109,7 +122,8 @@ public sealed class GetMyWorkspacesQueryHandlerTests
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
@@ -117,8 +131,11 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainSingle(w => w.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should().BeTrue();
+        result
+            .Value.Should()
+            .ContainSingle(w => w.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -137,7 +154,8 @@ public sealed class GetMyWorkspacesQueryHandlerTests
             ContextScope = WorkspaceContextScope.TenantOnly,
             SortOrder = 0,
         };
-        _workspaceRepository.GetAllEnabledAsync(Arg.Any<CancellationToken>())
+        _workspaceRepository
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
         _currentUser.IsSuperAdmin.Returns(true);
         var tenantId = Guid.NewGuid();
@@ -147,7 +165,10 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainSingle(w => w.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should().BeFalse();
+        result
+            .Value.Should()
+            .ContainSingle(w => w.WorkspaceKey == workspace.Key)
+            .Which.IsLocked.Should()
+            .BeFalse();
     }
 }

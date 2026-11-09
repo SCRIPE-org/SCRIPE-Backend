@@ -10,7 +10,11 @@ namespace Compliance.Application.Commands.Regulations;
 /// Command payload record used to execute state changes for delete regulation command.
 /// Contains fields such as Id.
 /// </summary>
-public sealed record DeleteRegulationCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteRegulationCommand(Guid Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Regulation:"];

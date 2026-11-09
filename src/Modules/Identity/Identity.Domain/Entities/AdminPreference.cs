@@ -61,6 +61,14 @@ public class AdminPreference : AuditableEntity<Guid>
     [MaxLength(16)]
     public string FirstDayOfWeek { get; set; } = "saturday";
 
+    /// <summary>
+    /// Viewport position for Sileo toasts:
+    /// "top-right", "top-left", "top-center", "bottom-right", "bottom-left", "bottom-center".
+    /// Supports logical auto-mirroring in RTL layout.
+    /// </summary>
+    [MaxLength(32)]
+    public string ToastPosition { get; set; } = "top-right";
+
     /// <summary>JSON-serialized notification channel matrix and quiet hours mirror.</summary>
     [MaxLength(4000)]
     public string? NotificationMatrixJson { get; set; }

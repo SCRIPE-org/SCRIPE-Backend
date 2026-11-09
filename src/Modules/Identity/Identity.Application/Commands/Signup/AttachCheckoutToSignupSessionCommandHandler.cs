@@ -24,23 +24,31 @@ public sealed class AttachCheckoutToSignupSessionCommandHandler(
 ) : IRequestHandler<AttachCheckoutToSignupSessionCommand, Result>
 {
     public async Task<Result> Handle(
-        AttachCheckoutToSignupSessionCommand request, CancellationToken ct)
+        AttachCheckoutToSignupSessionCommand request,
+        CancellationToken ct
+    )
     {
         var session = await sessions.GetByRefAsync(request.SignupRef, ct);
         if (session == null)
         {
             logger.LogError(
-                "AttachCheckoutToSignupSession: no session for ref hash {RefHash} — " +
-                "checkout {CheckoutSessionId} has no pollable session.",
-                request.SignupRef.GetHashCode(), request.CheckoutSessionId);
+                "AttachCheckoutToSignupSession: no session for ref hash {RefHash} — "
+                    + "checkout {CheckoutSessionId} has no pollable session.",
+                request.SignupRef.GetHashCode(),
+                request.CheckoutSessionId
+            );
             return Error.NotFound("session_not_found", "Signup session not found.");
         }
 
-        if (session.Status is not (SignupSessionStatus.Pending or SignupSessionStatus.AwaitingPayment))
+        if (
+            session.Status
+            is not (SignupSessionStatus.Pending or SignupSessionStatus.AwaitingPayment)
+        )
         {
             logger.LogWarning(
                 "AttachCheckoutToSignupSession: session is {Status} — refusing to attach checkout.",
-                session.Status);
+                session.Status
+            );
             return Error.Conflict("invalid_state", "Signup session is not awaiting checkout.");
         }
 
@@ -52,7 +60,11 @@ public sealed class AttachCheckoutToSignupSessionCommandHandler(
             session.SubscriptionId = subscriptionId.Value;
 
         // Opaque snapshot of Entitlements' BillingCycle enum (Monthly=1, Yearly=2) — no cross-module reference
-        session.BillingCycle = string.Equals(request.BillingCycle, "yearly", StringComparison.OrdinalIgnoreCase)
+        session.BillingCycle = string.Equals(
+            request.BillingCycle,
+            "yearly",
+            StringComparison.OrdinalIgnoreCase
+        )
             ? 2
             : 1;
 
@@ -64,7 +76,9 @@ public sealed class AttachCheckoutToSignupSessionCommandHandler(
 
         logger.LogInformation(
             "SignupSession {SessionId} → AwaitingPayment (checkout {CheckoutSessionId})",
-            session.Id, request.CheckoutSessionId);
+            session.Id,
+            request.CheckoutSessionId
+        );
 
         return Result.Success();
     }

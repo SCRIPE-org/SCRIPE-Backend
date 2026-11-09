@@ -27,7 +27,8 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IPublisher publisher,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         _devices = devices;
         _unitOfWork = unitOfWork;
@@ -47,7 +48,10 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
         var deviceIdDecrypted = _idEncryption.TryDecrypt(request.DeviceRegistrationId);
         if (deviceIdDecrypted is null || deviceIdDecrypted == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("device") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("device") }]
+            );
         }
         var deviceId = deviceIdDecrypted.Value;
 
@@ -59,8 +63,9 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
 
         // Owner check: an admin/user may only revoke their own device unless they are a
         // system protected admin managing devices on another admin's behalf.
-        var isOwner = (device.AdminId.HasValue && device.AdminId == _currentUser.Id)
-                   || (device.UserId.HasValue && device.UserId == _currentUser.Id);
+        var isOwner =
+            (device.AdminId.HasValue && device.AdminId == _currentUser.Id)
+            || (device.UserId.HasValue && device.UserId == _currentUser.Id);
         if (!isOwner && !_currentUser.IsSystemProtectedAdmin)
         {
             return Error.Forbidden();

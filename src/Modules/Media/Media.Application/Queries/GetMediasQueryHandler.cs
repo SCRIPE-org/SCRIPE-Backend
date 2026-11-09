@@ -1,7 +1,7 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Media.Application.DTOs;
 using Media.Domain.Interfaces;
 
@@ -16,9 +16,7 @@ public sealed class GetMediasQueryHandler
     private readonly IMediasRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetMediasQueryHandler(
-        IMediasRepository repository,
-        IMapper mapper)
+    public GetMediasQueryHandler(IMediasRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
@@ -26,19 +24,22 @@ public sealed class GetMediasQueryHandler
 
     public async Task<Result<PagedResult<MediasListResponse>>> Handle(
         GetMediasQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<MediasListResponse>>(items);
         return new PagedResult<MediasListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

@@ -15,9 +15,12 @@ namespace Venue.Application.Tests.Queries;
 public sealed class GetVenueOverviewQueryHandlerTests
 {
     private readonly IFacilityRepository _facilities = Substitute.For<IFacilityRepository>();
-    private readonly IFacilityResourceProfileRepository _profiles = Substitute.For<IFacilityResourceProfileRepository>();
-    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
-    private readonly IReservationRepository _reservations = Substitute.For<IReservationRepository>();
+    private readonly IFacilityResourceProfileRepository _profiles =
+        Substitute.For<IFacilityResourceProfileRepository>();
+    private readonly ISchedulableResourceRepository _resources =
+        Substitute.For<ISchedulableResourceRepository>();
+    private readonly IReservationRepository _reservations =
+        Substitute.For<IReservationRepository>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
@@ -34,29 +37,34 @@ public sealed class GetVenueOverviewQueryHandlerTests
         _clock.UtcNow.Returns(new DateTime(2026, 9, 12, 10, 0, 0, DateTimeKind.Utc));
 
         _ids.Encrypt(Arg.Any<Guid>()).Returns(callInfo => $"enc_{callInfo.Arg<Guid>()}");
-        _ids.TryDecrypt(Arg.Any<string>()).Returns(callInfo =>
-        {
-            var str = callInfo.Arg<string>();
-            if (str.StartsWith("enc_") && Guid.TryParse(str[4..], out var g)) return g;
-            if (Guid.TryParse(str, out var directG)) return directG;
-            return null;
-        });
+        _ids.TryDecrypt(Arg.Any<string>())
+            .Returns(callInfo =>
+            {
+                var str = callInfo.Arg<string>();
+                if (str.StartsWith("enc_") && Guid.TryParse(str[4..], out var g))
+                    return g;
+                if (Guid.TryParse(str, out var directG))
+                    return directG;
+                return null;
+            });
 
         var facility = new Facility
         {
             Id = _facilityId,
             Name = "Downtown Sports Club",
             VenueProfileId = Guid.NewGuid(),
-            Code = "DSC"
+            Code = "DSC",
         };
 
         _facilities.GetByIdAsync(_facilityId, Arg.Any<CancellationToken>()).Returns(facility);
-        _facilities.GetPagedAsync(
+        _facilities
+            .GetPagedAsync(
                 Arg.Any<int>(),
                 Arg.Any<int>(),
                 Arg.Any<string>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Facility>)[facility], 1));
 
         var profile = new FacilityResourceProfile
@@ -65,15 +73,17 @@ public sealed class GetVenueOverviewQueryHandlerTests
             FacilityId = _facilityId,
             Name = "Padel Courts",
             Code = "PADEL",
-            OperatingPolicy = new OperatingPolicy { TimeZoneId = "UTC" }
+            OperatingPolicy = new OperatingPolicy { TimeZoneId = "UTC" },
         };
-        _profiles.GetPagedAsync(
+        _profiles
+            .GetPagedAsync(
                 Arg.Any<int>(),
                 Arg.Any<int>(),
                 Arg.Any<string>(),
                 Arg.Any<Guid?>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<FacilityResourceProfile>)[profile], 1));
 
         var resource = new SchedulableResource
@@ -82,15 +92,17 @@ public sealed class GetVenueOverviewQueryHandlerTests
             Name = "Padel Court 1",
             FacilityResourceProfileId = _profileId,
             PublicationStatus = PublicationStatus.Published,
-            IsComposite = false
+            IsComposite = false,
         };
-        _resources.GetPagedAsync(
+        _resources
+            .GetPagedAsync(
                 Arg.Any<int>(),
                 Arg.Any<int>(),
                 Arg.Any<string>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<SchedulableResource>)[resource], 1));
 
         var reservation = new Reservation
@@ -100,14 +112,21 @@ public sealed class GetVenueOverviewQueryHandlerTests
             ResourceId = _resourceId,
             RequestedStartUtc = new DateTime(2026, 9, 12, 12, 0, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 9, 12, 13, 0, 0, DateTimeKind.Utc),
-            CustomerPartyId = Guid.NewGuid()
+            CustomerPartyId = Guid.NewGuid(),
         };
         reservation.TransitionTo(ReservationStatus.Held);
         reservation.TransitionTo(ReservationStatus.Confirmed);
 
         var allocation = new OperationsCalendarAllocation(reservation, null);
-        _reservations.GetOperationsCalendarAllocationsAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _reservations
+            .GetOperationsCalendarAllocationsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new OperationsCalendarAllocationPage([allocation], false));
 
         _handler = new GetVenueOverviewQueryHandler(
@@ -119,13 +138,17 @@ public sealed class GetVenueOverviewQueryHandlerTests
             _currentUser,
             _clock,
             _localizer,
-            FacilityOperationalScopeGuardTestDouble.Allow());
+            FacilityOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     [Fact]
     public async Task Handle_ReturnsAggregatedOverview_InSingleExecution()
     {
-        var result = await _handler.Handle(new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var dto = result.Value;
@@ -155,15 +178,20 @@ public sealed class GetVenueOverviewQueryHandlerTests
     [Fact]
     public async Task Handle_WhenNoFacilitiesExist_ReturnsCleanEmptyState()
     {
-        _facilities.GetPagedAsync(
+        _facilities
+            .GetPagedAsync(
                 Arg.Any<int>(),
                 Arg.Any<int>(),
                 Arg.Any<string>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Facility>)Array.Empty<Facility>(), 0));
 
-        var result = await _handler.Handle(new GetVenueOverviewQuery(null, "2026-09-12"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetVenueOverviewQuery(null, "2026-09-12"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Stage.Should().Be("empty");
@@ -181,17 +209,27 @@ public sealed class GetVenueOverviewQueryHandlerTests
             ResourceId = _resourceId,
             RequestedStartUtc = new DateTime(2026, 9, 12, 9, 30, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 9, 12, 11, 0, 0, DateTimeKind.Utc),
-            CustomerPartyId = Guid.NewGuid()
+            CustomerPartyId = Guid.NewGuid(),
         };
         activeRes.TransitionTo(ReservationStatus.Held);
         activeRes.TransitionTo(ReservationStatus.Confirmed);
 
         var allocation = new OperationsCalendarAllocation(activeRes, null);
-        _reservations.GetOperationsCalendarAllocationsAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _reservations
+            .GetOperationsCalendarAllocationsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new OperationsCalendarAllocationPage([allocation], false));
 
-        var result = await _handler.Handle(new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var dto = result.Value;
@@ -208,8 +246,13 @@ public sealed class GetVenueOverviewQueryHandlerTests
     {
         var partyReader = Substitute.For<IPartyReader>();
         var customerId = Guid.NewGuid();
-        partyReader.GetByIdAsync(Arg.Any<Guid>(), customerId, Arg.Any<CancellationToken>())
-            .Returns(Result<PartySummary>.Success(new PartySummary(customerId, Guid.NewGuid(), "Mohamed Salah")));
+        partyReader
+            .GetByIdAsync(Arg.Any<Guid>(), customerId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result<PartySummary>.Success(
+                    new PartySummary(customerId, Guid.NewGuid(), "Mohamed Salah")
+                )
+            );
 
         var handlerWithParty = new GetVenueOverviewQueryHandler(
             _facilities,
@@ -221,7 +264,8 @@ public sealed class GetVenueOverviewQueryHandlerTests
             _clock,
             _localizer,
             FacilityOperationalScopeGuardTestDouble.Allow(),
-            partyReader);
+            partyReader
+        );
 
         var activeRes = new Reservation
         {
@@ -230,17 +274,27 @@ public sealed class GetVenueOverviewQueryHandlerTests
             ResourceId = _resourceId,
             RequestedStartUtc = new DateTime(2026, 9, 12, 9, 30, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 9, 12, 11, 0, 0, DateTimeKind.Utc),
-            CustomerPartyId = customerId
+            CustomerPartyId = customerId,
         };
         activeRes.TransitionTo(ReservationStatus.Held);
         activeRes.TransitionTo(ReservationStatus.Confirmed);
 
         var allocation = new OperationsCalendarAllocation(activeRes, null);
-        _reservations.GetOperationsCalendarAllocationsAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _reservations
+            .GetOperationsCalendarAllocationsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new OperationsCalendarAllocationPage([allocation], false));
 
-        var result = await handlerWithParty.Handle(new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"), CancellationToken.None);
+        var result = await handlerWithParty.Handle(
+            new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var dto = result.Value;
@@ -249,4 +303,3 @@ public sealed class GetVenueOverviewQueryHandlerTests
         dto.ResourceActivity[0].ReservationNumber.Should().Be("RES-ACTIVE-SALAH");
     }
 }
-

@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Commands.UserGroup;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -36,15 +36,21 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         new(_repo, _idEncryption, _currentUser, _l, _requiredFields);
 
     private static UserGroup SomeGroup(Guid id) =>
-        new() { Id = id, NameEn = "HR", NameAr = "الموارد البشرية", Code = "HR" };
+        new()
+        {
+            Id = id,
+            NameEn = "HR",
+            NameAr = "الموارد البشرية",
+            Code = "HR",
+        };
 
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenTheGroupIdDoesNotDecrypt()
     {
         _idEncryption.TryDecrypt("bad-token").Returns((Guid?)null);
 
-        var result = await CreateHandler().Handle(
-            new SetGroupRestrictionsCommand("bad-token", []), CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(new SetGroupRestrictionsCommand("bad-token", []), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
@@ -57,8 +63,8 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns((UserGroup?)null);
 
-        var result = await CreateHandler().Handle(
-            new SetGroupRestrictionsCommand("group-token", []), CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(new SetGroupRestrictionsCommand("group-token", []), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -70,20 +76,25 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         var groupId = Guid.NewGuid();
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(SomeGroup(groupId));
-        _requiredFields.GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
+        _requiredFields
+            .GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         IEnumerable<UserGroupRestriction>? persisted = null;
         await _repo.SetRestrictionsAsync(
             groupId,
             Arg.Do<IEnumerable<UserGroupRestriction>>(r => persisted = r),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>()
+        );
 
-        var result = await CreateHandler().Handle(
-            new SetGroupRestrictionsCommand(
-                "group-token",
-                [new GroupRestrictionInput("employees", ["salary"])]),
-            CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(
+                new SetGroupRestrictionsCommand(
+                    "group-token",
+                    [new GroupRestrictionInput("employees", ["salary"])]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         persisted.Should().ContainSingle(r => r.PermissionCode == "employees");
@@ -97,19 +108,22 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         var groupId = Guid.NewGuid();
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(SomeGroup(groupId));
-        _requiredFields.GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
+        _requiredFields
+            .GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "nationalId" });
 
-        var result = await CreateHandler().Handle(
-            new SetGroupRestrictionsCommand(
-                "group-token",
-                [new GroupRestrictionInput("employees", ["nationalId"])]),
-            CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(
+                new SetGroupRestrictionsCommand(
+                    "group-token",
+                    [new GroupRestrictionInput("employees", ["nationalId"])]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _repo.DidNotReceiveWithAnyArgs()
-            .SetRestrictionsAsync(default, default!, default);
+        await _repo.DidNotReceiveWithAnyArgs().SetRestrictionsAsync(default, default!, default);
     }
 
     [Fact]
@@ -122,18 +136,23 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         var groupId = Guid.NewGuid();
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(SomeGroup(groupId));
-        _requiredFields.GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
+        _requiredFields
+            .GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "nationalId" });
 
-        var result = await CreateHandler().Handle(
-            new SetGroupRestrictionsCommand(
-                "group-token",
-                [new GroupRestrictionInput("employees.view", ["nationalId"])]),
-            CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(
+                new SetGroupRestrictionsCommand(
+                    "group-token",
+                    [new GroupRestrictionInput("employees.view", ["nationalId"])]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _requiredFields.Received(1)
+        await _requiredFields
+            .Received(1)
             .GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>());
     }
 
@@ -144,14 +163,18 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(SomeGroup(groupId));
 
-        var result = await CreateHandler().Handle(
-            new SetGroupRestrictionsCommand(
-                "group-token",
-                [new GroupRestrictionInput("employees", [])]),
-            CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(
+                new SetGroupRestrictionsCommand(
+                    "group-token",
+                    [new GroupRestrictionInput("employees", [])]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
-        await _requiredFields.DidNotReceiveWithAnyArgs()
+        await _requiredFields
+            .DidNotReceiveWithAnyArgs()
             .GetRequiredFieldKeysAsync(default!, default);
     }
 
@@ -161,23 +184,27 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         var groupId = Guid.NewGuid();
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(SomeGroup(groupId));
-        _requiredFields.GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
+        _requiredFields
+            .GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-        _requiredFields.GetRequiredFieldKeysAsync("admins", Arg.Any<CancellationToken>())
+        _requiredFields
+            .GetRequiredFieldKeysAsync("admins", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "notes" });
 
-        var result = await CreateHandler().Handle(
-            new SetGroupRestrictionsCommand(
-                "group-token",
-                [
-                    new GroupRestrictionInput("employees", ["salary"]),
-                    new GroupRestrictionInput("admins", ["notes"]),
-                ]),
-            CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(
+                new SetGroupRestrictionsCommand(
+                    "group-token",
+                    [
+                        new GroupRestrictionInput("employees", ["salary"]),
+                        new GroupRestrictionInput("admins", ["notes"]),
+                    ]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _repo.DidNotReceiveWithAnyArgs()
-            .SetRestrictionsAsync(default, default!, default);
+        await _repo.DidNotReceiveWithAnyArgs().SetRestrictionsAsync(default, default!, default);
     }
 }

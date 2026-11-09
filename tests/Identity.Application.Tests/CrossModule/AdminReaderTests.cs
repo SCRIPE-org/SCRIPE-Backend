@@ -1,5 +1,5 @@
-using Core.Application.Localization;
 using AwesomeAssertions;
+using Core.Application.Localization;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.CrossModule;
@@ -69,12 +69,24 @@ public sealed class AdminReaderTests
         _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(foreignAdmin);
         _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((Admin?)null);
 
-        var foreignResult = await _reader.GetByIdAsync(callerTenantId, adminId, CancellationToken.None);
-        var absentResult = await _reader.GetByIdAsync(callerTenantId, Guid.Empty, CancellationToken.None);
+        var foreignResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            adminId,
+            CancellationToken.None
+        );
+        var absentResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            Guid.Empty,
+            CancellationToken.None
+        );
 
         foreignResult.IsSuccess.Should().BeFalse();
-        foreignResult.Error.Should().Be(absentResult.Error,
-            "a foreign admin and a non-existent one must be enumeration-safe: identical to the caller");
+        foreignResult
+            .Error.Should()
+            .Be(
+                absentResult.Error,
+                "a foreign admin and a non-existent one must be enumeration-safe: identical to the caller"
+            );
     }
 
     [Fact]

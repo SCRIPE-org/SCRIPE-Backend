@@ -30,8 +30,12 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
     IIdEncryptionService ids,
     IDateTimeProvider clock,
     ILocalizer localizer,
-    ILogger<ConfigureResourceRentalPriceCommandHandler> logger)
-    : IRequestHandler<ConfigureResourceRentalPriceCommand, Result<ResourceRentalPriceConfigurationResponse>>
+    ILogger<ConfigureResourceRentalPriceCommandHandler> logger
+)
+    : IRequestHandler<
+        ConfigureResourceRentalPriceCommand,
+        Result<ResourceRentalPriceConfigurationResponse>
+    >
 {
     private static readonly string[] RequiredPermissions =
     [
@@ -42,13 +46,20 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
 
     public async Task<Result<ResourceRentalPriceConfigurationResponse>> Handle(
         ConfigureResourceRentalPriceCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, localizer["pricing.tenantRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                localizer["pricing.tenantRequired"]
+            );
         if (RequiredPermissions.Any(permission => !currentUser.HasPermission(permission)))
-            return Error.Forbidden(ErrorCodes.Forbidden, localizer["pricing.configurationPermissionDenied"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                localizer["pricing.configurationPermissionDenied"]
+            );
 
         var resourceId = ids.TryDecrypt(request.SchedulableResourceId);
         var displayName = request.DisplayName?.Trim();
@@ -57,19 +68,48 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
         var taxCategoryId = string.IsNullOrWhiteSpace(request.TaxCategoryId)
             ? (Guid?)null
             : ids.TryDecrypt(request.TaxCategoryId);
-        if (!resourceId.HasValue || resourceId.Value == Guid.Empty || string.IsNullOrWhiteSpace(displayName) ||
-            displayName.Length > 200 || request.UnitPrice < 0m || currency is null || currency.Length != 3 ||
-            !currency.All(char.IsLetter) || string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 120 ||
-            (!string.IsNullOrWhiteSpace(request.TaxCategoryId) && (!taxCategoryId.HasValue || taxCategoryId == Guid.Empty)) ||
-            request.EffectiveFromUtc.Kind != DateTimeKind.Utc || request.EffectiveFromUtc < clock.UtcNow.AddMinutes(-5) ||
-            !ValidDurationBounds(request.MinDurationMinutes, request.MaxDurationMinutes, request.IncrementMinutes))
+        if (
+            !resourceId.HasValue
+            || resourceId.Value == Guid.Empty
+            || string.IsNullOrWhiteSpace(displayName)
+            || displayName.Length > 200
+            || request.UnitPrice < 0m
+            || currency is null
+            || currency.Length != 3
+            || !currency.All(char.IsLetter)
+            || string.IsNullOrWhiteSpace(idempotencyKey)
+            || idempotencyKey.Length > 120
+            || (
+                !string.IsNullOrWhiteSpace(request.TaxCategoryId)
+                && (!taxCategoryId.HasValue || taxCategoryId == Guid.Empty)
+            )
+            || request.EffectiveFromUtc.Kind != DateTimeKind.Utc
+            || request.EffectiveFromUtc < clock.UtcNow.AddMinutes(-5)
+            || !ValidDurationBounds(
+                request.MinDurationMinutes,
+                request.MaxDurationMinutes,
+                request.IncrementMinutes
+            )
+        )
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, localizer["pricing.configurationInputInvalid"]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                localizer["pricing.configurationInputInvalid"]
+            );
         }
 
         var resource = await resources.GetByIdAsync(tenantId.Value, resourceId.Value, ct);
-        if (!resource.IsSuccess || !resource.Value.IsPublished ||
-            !(await scope.EnsureCanAccessAsync(tenantId.Value, resource.Value.FacilityResourceProfileId, ct)).IsSuccess)
+        if (
+            !resource.IsSuccess
+            || !resource.Value.IsPublished
+            || !(
+                await scope.EnsureCanAccessAsync(
+                    tenantId.Value,
+                    resource.Value.FacilityResourceProfileId,
+                    ct
+                )
+            ).IsSuccess
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, localizer["pricing.configurationNotFound"]);
         }
@@ -78,13 +118,27 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
         if (taxCategoryId.HasValue)
         {
             tax = await taxes.GetByIdAsync(taxCategoryId.Value, ct);
-            if (tax is null || tax.IsDeleted || tax.TenantId != tenantId.Value || tax.Status != TaxCategoryStatus.Active)
-                return Error.NotFound(ErrorCodes.NotFound, localizer["pricing.configurationNotFound"]);
+            if (
+                tax is null
+                || tax.IsDeleted
+                || tax.TenantId != tenantId.Value
+                || tax.Status != TaxCategoryStatus.Active
+            )
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    localizer["pricing.configurationNotFound"]
+                );
             if (!currentUser.HasPermission("catalog-pricing.apply-discount-tax.manage"))
-                return Error.Forbidden(ErrorCodes.Forbidden, localizer["pricing.taxPermissionDenied"]);
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    localizer["pricing.taxPermissionDenied"]
+                );
         }
 
-        var replay = await priceBookVersions.GetByConfigurationIdempotencyKeyAsync(idempotencyKey, ct);
+        var replay = await priceBookVersions.GetByConfigurationIdempotencyKeyAsync(
+            idempotencyKey,
+            ct
+        );
         if (replay is not null)
             return await ReplayAsync(replay, resourceId.Value, request, currency, ct);
 
@@ -94,9 +148,16 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
         var currentRentals = existingRentals.Where(item => item.PriceBookId.HasValue).ToArray();
         if (currentRentals.Length > 1)
         {
-            logger.LogError("Resource rental price configuration is ambiguous. TenantId={TenantId} ResourceId={ResourceId} Count={Count}",
-                tenantId.Value, resourceId.Value, currentRentals.Length);
-            return Error.Conflict(ErrorCodes.OperationConflict, localizer["pricing.configurationAmbiguous"]);
+            logger.LogError(
+                "Resource rental price configuration is ambiguous. TenantId={TenantId} ResourceId={ResourceId} Count={Count}",
+                tenantId.Value,
+                resourceId.Value,
+                currentRentals.Length
+            );
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                localizer["pricing.configurationAmbiguous"]
+            );
         }
 
         ResourceRentalOffering rental;
@@ -107,27 +168,48 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
             rental = currentRentals[0];
             var fetchedOffering = await offerings.GetByIdAsync(rental.OfferingId, ct);
             if (fetchedOffering is null)
-                return Error.NotFound(ErrorCodes.NotFound, $"Rental offering {rental.Id} has no CatalogPricing offering.");
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    $"Rental offering {rental.Id} has no CatalogPricing offering."
+                );
             offering = fetchedOffering;
             if (offering.TenantId != tenantId.Value || offering.Status != OfferingStatus.Published)
-                return Error.Conflict(ErrorCodes.OperationConflict, localizer["pricing.configurationNotFound"]);
-            if (offering.TaxCategoryId != taxCategoryId && !currentUser.HasPermission("catalog-pricing.apply-discount-tax.manage"))
-                return Error.Forbidden(ErrorCodes.Forbidden, localizer["pricing.taxPermissionDenied"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    localizer["pricing.configurationNotFound"]
+                );
+            if (
+                offering.TaxCategoryId != taxCategoryId
+                && !currentUser.HasPermission("catalog-pricing.apply-discount-tax.manage")
+            )
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    localizer["pricing.taxPermissionDenied"]
+                );
             priorBook = await priceBooks.GetByIdAsync(rental.PriceBookId!.Value, ct);
             if (priorBook is null || priorBook.TenantId != tenantId.Value)
-                return Error.Conflict(ErrorCodes.OperationConflict, localizer["pricing.configurationAmbiguous"]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    localizer["pricing.configurationAmbiguous"]
+                );
         }
         else if (existingRentals.Count > 0)
         {
             // Legacy unconfigured rentals are deliberately not guessed over; an operator must
             // repair the ambiguity rather than attach a price book to an arbitrary row.
-            return Error.Conflict(ErrorCodes.OperationConflict, localizer["pricing.configurationAmbiguous"]);
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                localizer["pricing.configurationAmbiguous"]
+            );
         }
         else
         {
             var code = $"CAT-{resourceId.Value:N}";
             if (await catalogItems.CodeExistsAsync(code, ct))
-                return Error.Conflict(ErrorCodes.AlreadyExists, localizer["pricing.configurationConcurrent"]);
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    localizer["pricing.configurationConcurrent"]
+                );
 
             var catalogItem = new CatalogItem
             {
@@ -214,52 +296,111 @@ public sealed class ConfigureResourceRentalPriceCommandHandler(
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Error.Conflict(ErrorCodes.ConcurrencyConflict, localizer["pricing.configurationConcurrent"]);
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                localizer["pricing.configurationConcurrent"]
+            );
         }
         catch (DbUpdateException)
         {
-            var concurrentReplay = await priceBookVersions.GetByConfigurationIdempotencyKeyAsync(idempotencyKey, ct);
+            var concurrentReplay = await priceBookVersions.GetByConfigurationIdempotencyKeyAsync(
+                idempotencyKey,
+                ct
+            );
             if (concurrentReplay is not null)
                 return await ReplayAsync(concurrentReplay, resourceId.Value, request, currency, ct);
-            return Error.Conflict(ErrorCodes.OperationConflict, localizer["pricing.configurationConcurrent"]);
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                localizer["pricing.configurationConcurrent"]
+            );
         }
 
         logger.LogInformation(
             "Resource rental price configured. TenantId={TenantId} ResourceId={ResourceId} OfferingId={OfferingId} PriceBookId={PriceBookId} VersionId={VersionId} ActorId={ActorId}",
-            tenantId.Value, resourceId.Value, offering.Id, book.Id, version.Id, currentUser.Id);
+            tenantId.Value,
+            resourceId.Value,
+            offering.Id,
+            book.Id,
+            version.Id,
+            currentUser.Id
+        );
         return ToResponse(rental, offering, book, version, entry, ids, wasReplay: false);
     }
 
     private async Task<Result<ResourceRentalPriceConfigurationResponse>> ReplayAsync(
-        PriceBookVersion version, Guid resourceId, ConfigureResourceRentalPriceCommand request,
-        string currency, CancellationToken ct)
+        PriceBookVersion version,
+        Guid resourceId,
+        ConfigureResourceRentalPriceCommand request,
+        string currency,
+        CancellationToken ct
+    )
     {
         var rentalsForResource = await rentals.GetByResourceIdAsync(resourceId, ct);
-        var rental = rentalsForResource.SingleOrDefault(item => item.PriceBookId == version.PriceBookId);
-        var entry = rental is null ? null : await priceEntries.GetByVersionAndOfferingAsync(version.Id, rental.OfferingId, ct);
+        var rental = rentalsForResource.SingleOrDefault(item =>
+            item.PriceBookId == version.PriceBookId
+        );
+        var entry = rental is null
+            ? null
+            : await priceEntries.GetByVersionAndOfferingAsync(version.Id, rental.OfferingId, ct);
         var offering = rental is null ? null : await offerings.GetByIdAsync(rental.OfferingId, ct);
         var book = await priceBooks.GetByIdAsync(version.PriceBookId, ct);
-        if (rental is null || entry is null || offering is null || book is null ||
-            entry.UnitPrice != request.UnitPrice || !string.Equals(entry.CurrencyCode, currency, StringComparison.Ordinal) ||
-            version.EffectiveFromUtc != request.EffectiveFromUtc || rental.MinDurationMinutes != request.MinDurationMinutes ||
-            rental.MaxDurationMinutes != request.MaxDurationMinutes || rental.IncrementMinutes != request.IncrementMinutes ||
-            offering.TaxCategoryId != (string.IsNullOrWhiteSpace(request.TaxCategoryId) ? null : ids.TryDecrypt(request.TaxCategoryId)))
+        if (
+            rental is null
+            || entry is null
+            || offering is null
+            || book is null
+            || entry.UnitPrice != request.UnitPrice
+            || !string.Equals(entry.CurrencyCode, currency, StringComparison.Ordinal)
+            || version.EffectiveFromUtc != request.EffectiveFromUtc
+            || rental.MinDurationMinutes != request.MinDurationMinutes
+            || rental.MaxDurationMinutes != request.MaxDurationMinutes
+            || rental.IncrementMinutes != request.IncrementMinutes
+            || offering.TaxCategoryId
+                != (
+                    string.IsNullOrWhiteSpace(request.TaxCategoryId)
+                        ? null
+                        : ids.TryDecrypt(request.TaxCategoryId)
+                )
+        )
         {
-            return Error.Conflict(ErrorCodes.OperationConflict, localizer["pricing.configurationIdempotencyMismatch"]);
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                localizer["pricing.configurationIdempotencyMismatch"]
+            );
         }
 
         return ToResponse(rental, offering, book, version, entry, ids, wasReplay: true);
     }
 
     private static bool ValidDurationBounds(int? minimum, int? maximum, int? increment) =>
-        (!minimum.HasValue || minimum > 0) && (!maximum.HasValue || maximum > 0) &&
-        (!increment.HasValue || increment > 0) && (!minimum.HasValue || !maximum.HasValue || minimum <= maximum);
+        (!minimum.HasValue || minimum > 0)
+        && (!maximum.HasValue || maximum > 0)
+        && (!increment.HasValue || increment > 0)
+        && (!minimum.HasValue || !maximum.HasValue || minimum <= maximum);
 
     private static ResourceRentalPriceConfigurationResponse ToResponse(
-        ResourceRentalOffering rental, Offering offering, PriceBook book, PriceBookVersion version,
-        PriceEntry entry, IIdEncryptionService ids, bool wasReplay) => new(
-            ids.Encrypt(rental.Id), ids.Encrypt(rental.ResourceId), ids.Encrypt(offering.Id), ids.Encrypt(book.Id),
-            ids.Encrypt(version.Id), offering.Name, entry.CurrencyCode, entry.UnitPrice, version.EffectiveFromUtc,
-            rental.MinDurationMinutes, rental.MaxDurationMinutes, rental.IncrementMinutes,
-            offering.TaxCategoryId.HasValue ? ids.Encrypt(offering.TaxCategoryId.Value) : null, wasReplay);
+        ResourceRentalOffering rental,
+        Offering offering,
+        PriceBook book,
+        PriceBookVersion version,
+        PriceEntry entry,
+        IIdEncryptionService ids,
+        bool wasReplay
+    ) =>
+        new(
+            ids.Encrypt(rental.Id),
+            ids.Encrypt(rental.ResourceId),
+            ids.Encrypt(offering.Id),
+            ids.Encrypt(book.Id),
+            ids.Encrypt(version.Id),
+            offering.Name,
+            entry.CurrencyCode,
+            entry.UnitPrice,
+            version.EffectiveFromUtc,
+            rental.MinDurationMinutes,
+            rental.MaxDurationMinutes,
+            rental.IncrementMinutes,
+            offering.TaxCategoryId.HasValue ? ids.Encrypt(offering.TaxCategoryId.Value) : null,
+            wasReplay
+        );
 }

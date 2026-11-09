@@ -20,8 +20,10 @@ public sealed record CalculatePriceQuoteCommand(
     DateTime RequestedEndUtc,
     string CurrencyCode,
     DateTime ExpiresAtUtc,
-    string IdempotencyKey = "")
-    : ICommand<PriceQuoteResponse>, IRequireFeature, IIdempotentCommand{
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    string IdempotencyKey = ""
+) : ICommand<PriceQuoteResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "CatalogPricing.Enabled";
 }

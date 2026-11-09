@@ -34,10 +34,7 @@ public interface IAdminWorkspacePinRepository
     Task<bool> HasAnyPinsAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default);
 
     /// <summary>Persists a new pin.</summary>
-    Task AddAsync(
-        Identity.Domain.Entities.AdminWorkspacePin pin,
-        CancellationToken ct = default
-    );
+    Task AddAsync(Identity.Domain.Entities.AdminWorkspacePin pin, CancellationToken ct = default);
 
     /// <summary>Permanently removes a pin (no soft delete — pin state is ephemeral).</summary>
     void Remove(Identity.Domain.Entities.AdminWorkspacePin pin);

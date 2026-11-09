@@ -1,5 +1,5 @@
-using Core.Infrastructure.Persistence;
 using Communication.Application.Abstractions;
+using Core.Infrastructure.Persistence;
 
 namespace Communication.Infrastructure.Persistence;
 
@@ -9,7 +9,6 @@ namespace Communication.Infrastructure.Persistence;
 /// </summary>
 public sealed class CommunicationUnitOfWork : UnitOfWork, ICommunicationUnitOfWork
 {
-    public CommunicationUnitOfWork(CommunicationDbContext context) : base(context)
-    {
-    }
+    public CommunicationUnitOfWork(CommunicationDbContext context)
+        : base(context) { }
 }

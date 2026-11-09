@@ -388,9 +388,7 @@ public sealed class SovereignAccountWorldTests
             PasswordHash = "hash",
             IsAccountActivated = true,
         };
-        _adminRepo
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _sovereignRepo
             .GetOrCreatePreferenceAsync(adminId, tenantId, Arg.Any<CancellationToken>())
@@ -401,7 +399,12 @@ public sealed class SovereignAccountWorldTests
 
         var customFieldService = Substitute.For<ISetupAccountCustomFieldService>();
         customFieldService
-            .GetFieldsForSetupAsync("identity.admin", adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetFieldsForSetupAsync(
+                "identity.admin",
+                adminId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new List<SetupCustomFieldDto>
                 {
@@ -507,9 +510,7 @@ public sealed class SovereignAccountWorldTests
             PasswordHash = "hash",
         };
 
-        _adminRepo
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(platformAdmin);
+        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(platformAdmin);
         _sovereignRepo
             .GetOrCreateSecurityProfileAsync(
                 adminId,
@@ -547,7 +548,10 @@ public sealed class SovereignAccountWorldTests
             "Platform Sovereign Tier — Unrestricted System Access",
             result.Value.EditionDisplayName
         );
-        Assert.Contains(result.Value.Quotas, q => q.QuotaCode == "Identity.MaxAdmins" && q.IsUnlimited);
+        Assert.Contains(
+            result.Value.Quotas,
+            q => q.QuotaCode == "Identity.MaxAdmins" && q.IsUnlimited
+        );
     }
 
     [Fact]
@@ -642,7 +646,10 @@ public sealed class SovereignAccountWorldTests
             },
         };
 
-        var actual = NotificationService.IsWithinQuietHours(prefs, new TimeSpan(nowHour, nowMin, 0));
+        var actual = NotificationService.IsWithinQuietHours(
+            prefs,
+            new TimeSpan(nowHour, nowMin, 0)
+        );
         Assert.Equal(expectedQuiet, actual);
     }
 
@@ -692,7 +699,9 @@ public sealed class SovereignAccountWorldTests
         );
         _sender
             .Send(Arg.Any<GetAccountNotificationsQuery>(), Arg.Any<CancellationToken>())
-            .Returns(ci => queryHandler.Handle(ci.Arg<GetAccountNotificationsQuery>(), CancellationToken.None));
+            .Returns(ci =>
+                queryHandler.Handle(ci.Arg<GetAccountNotificationsQuery>(), CancellationToken.None)
+            );
 
         var updateHandler = new UpdateAccountNotificationsCommandHandler(
             _currentUser,
@@ -811,7 +820,9 @@ public sealed class SovereignAccountWorldTests
             .Received(1)
             .SendAsync(
                 Arg.Is<string>(s => s.Contains("Verified Account Identifier Updated")),
-                Arg.Is<string>(s => s.Contains("alex.executive@al-ahly.org") && s.Contains("alex.executive")),
+                Arg.Is<string>(s =>
+                    s.Contains("alex.executive@al-ahly.org") && s.Contains("alex.executive")
+                ),
                 NotificationType.Warning,
                 NotificationTarget.User,
                 adminId,
@@ -854,7 +865,12 @@ public sealed class SovereignAccountWorldTests
 
         _sender
             .Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => getHandler.Handle(callInfo.Arg<GetAccountPreferencesQuery>(), CancellationToken.None));
+            .Returns(callInfo =>
+                getHandler.Handle(
+                    callInfo.Arg<GetAccountPreferencesQuery>(),
+                    CancellationToken.None
+                )
+            );
 
         var updateHandler = new UpdateAccountPreferencesCommandHandler(
             _currentUser,

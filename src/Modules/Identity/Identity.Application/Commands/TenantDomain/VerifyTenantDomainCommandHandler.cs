@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
@@ -10,7 +10,6 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.TenantDomain;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  VERIFY TENANT DOMAIN (DNS TXT record check)
@@ -36,7 +35,8 @@ public sealed class VerifyTenantDomainCommandHandler
         IIdEncryptionService idEncryption,
         IDnsVerificationService dnsVerifier,
         ILocalizer l,
-        IOptions<TenancySettings> tenancySettings)
+        IOptions<TenancySettings> tenancySettings
+    )
     {
         _domainRepo = domainRepo;
         _unitOfWork = unitOfWork;
@@ -47,12 +47,18 @@ public sealed class VerifyTenantDomainCommandHandler
     }
 
     public async Task<Result<TenantDomainResponse>> Handle(
-        VerifyTenantDomainCommand request, CancellationToken ct)
+        VerifyTenantDomainCommand request,
+        CancellationToken ct
+    )
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         var domainIdDecrypted = _idEncryption.TryDecrypt(request.DomainId);
-        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty
-            || domainIdDecrypted is null || domainIdDecrypted == Guid.Empty)
+        if (
+            tenantIdDecrypted is null
+            || tenantIdDecrypted == Guid.Empty
+            || domainIdDecrypted is null
+            || domainIdDecrypted == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
         var tenantId = tenantIdDecrypted.Value;
         var domainId = domainIdDecrypted.Value;
@@ -67,7 +73,8 @@ public sealed class VerifyTenantDomainCommandHandler
             domain.VerificationToken ?? string.Empty,
             _tenancySettings.VerificationPrefix,
             _tenancySettings.CnameTarget,
-            ct);
+            ct
+        );
 
         if (verificationResult.IsVerified)
         {

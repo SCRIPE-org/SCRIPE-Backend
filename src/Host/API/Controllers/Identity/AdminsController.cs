@@ -343,10 +343,7 @@ public class AdminsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> ManualSetup(
-        string id,
-        [FromBody] ManualSetupRequest request
-    )
+    public async Task<IActionResult> ManualSetup(string id, [FromBody] ManualSetupRequest request)
     {
         var command = new ManualSetupAdminCommand(
             id,
@@ -480,8 +477,7 @@ public class AdminsController : ControllerBase
 
     private List<Guid> DecryptIds(IEnumerable<string> ids)
     {
-        return ids
-            .Select(id => _idEncryption.TryDecrypt(id) ?? Guid.Empty)
+        return ids.Select(id => _idEncryption.TryDecrypt(id) ?? Guid.Empty)
             .Where(g => g != Guid.Empty)
             .Distinct()
             .ToList();
@@ -605,7 +601,7 @@ public class AdminsController : ControllerBase
         [FromQuery] string? Search,
         [FromQuery] bool? IsActive,
         [FromQuery] bool? IsSuperAdmin,
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
+        [FromQuery] [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken
     )
     {

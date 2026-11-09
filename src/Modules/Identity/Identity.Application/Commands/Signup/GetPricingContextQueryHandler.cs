@@ -5,8 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using Core.Domain.Enums;
 using Core.Application.Helpers;
+using Core.Domain.Enums;
 using Identity.Application.DTOs.Auth;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -29,7 +29,8 @@ public sealed class GetPricingContextQueryHandler
         ICurrencyExchangeService exchangeService,
         IGeoLocationService geoLocation,
         IOptions<GeoIpOptions> geoOptions,
-        ILogger<GetPricingContextQueryHandler> logger)
+        ILogger<GetPricingContextQueryHandler> logger
+    )
     {
         _exchangeService = exchangeService;
         _geoLocation = geoLocation;
@@ -39,7 +40,8 @@ public sealed class GetPricingContextQueryHandler
 
     public async Task<PricingContextResponse> Handle(
         GetPricingContextQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var countryCode = GeoIpApplicationHelper.DetectCountry(
             request.CfCountryHeader,
@@ -64,22 +66,27 @@ public sealed class GetPricingContextQueryHandler
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to fetch exchange rates for pricing-context; using 1:1 fallback");
+            _logger.LogWarning(
+                ex,
+                "Failed to fetch exchange rates for pricing-context; using 1:1 fallback"
+            );
             ratesFromUsd = [];
         }
 
-        var supportedCurrencies = CurrencyMeta.All.Select(c =>
-        {
-            var currencyEnum = Enum.TryParse<Currency>(c.Code, out var e) ? e : Currency.USD;
-            var rateFromUsd = ratesFromUsd.TryGetValue(currencyEnum, out var r) ? r : 1m;
-            return new SupportedCurrencyDto(
-                Code: c.Code,
-                Symbol: c.Symbol,
-                NameEn: c.NameEn,
-                NameAr: c.NameAr,
-                RateFromUsd: rateFromUsd
-            );
-        }).ToList();
+        var supportedCurrencies = CurrencyMeta
+            .All.Select(c =>
+            {
+                var currencyEnum = Enum.TryParse<Currency>(c.Code, out var e) ? e : Currency.USD;
+                var rateFromUsd = ratesFromUsd.TryGetValue(currencyEnum, out var r) ? r : 1m;
+                return new SupportedCurrencyDto(
+                    Code: c.Code,
+                    Symbol: c.Symbol,
+                    NameEn: c.NameEn,
+                    NameAr: c.NameAr,
+                    RateFromUsd: rateFromUsd
+                );
+            })
+            .ToList();
 
         return new PricingContextResponse(
             DetectedCountry: countryCode,

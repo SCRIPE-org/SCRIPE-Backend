@@ -80,7 +80,9 @@ public class ArchitectureOptions
 
         // Under Microservice mode, check if the role is composite (loads multiple services)
         var services = new List<string>();
-        var servicesSection = configuration.GetSection($"Architecture:ServerRoles:{moduleName}:Services");
+        var servicesSection = configuration.GetSection(
+            $"Architecture:ServerRoles:{moduleName}:Services"
+        );
         if (servicesSection.Exists())
         {
             services.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
@@ -92,8 +94,10 @@ public class ArchitectureOptions
             // actually registers. This copy only affects Monolith/ServerRole/Microservice
             // classification below, but a mismatch here would misreport a composite role
             // (e.g. CustomFields alone, which also pulls in Identity) as Microservice.
-            if (string.Equals(moduleName, "Identity", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(moduleName, "Auth", StringComparison.OrdinalIgnoreCase))
+            if (
+                string.Equals(moduleName, "Identity", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(moduleName, "Auth", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 services.Add("Identity");
                 services.Add("Entitlements");
@@ -129,4 +133,3 @@ public class ArchitectureOptions
     /// </summary>
     public bool IsMicroservice => GetMode() == ArchitectureMode.Microservice;
 }
-

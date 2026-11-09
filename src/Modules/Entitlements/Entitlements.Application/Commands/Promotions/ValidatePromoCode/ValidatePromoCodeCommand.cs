@@ -1,8 +1,8 @@
-﻿using Entitlements.Application.Commands.Promotions.ValidatePromoCode;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 
 namespace Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 
@@ -11,7 +11,8 @@ namespace Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 /// Represents the ValidatePromoCodeCommand type.
 /// </summary>
 public sealed record ValidatePromoCodeCommand(string EditionId, string PromoCode)
-    : ICommand<PromoCodeValidationResult>, IIdempotentCommand
+    : ICommand<PromoCodeValidationResult>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

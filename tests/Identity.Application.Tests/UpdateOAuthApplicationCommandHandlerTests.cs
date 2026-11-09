@@ -1,10 +1,10 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.OAuthApplication;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using OpenIddict.Abstractions;
 
@@ -19,10 +19,12 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class UpdateOAuthApplicationCommandHandlerTests
 {
-    private readonly IOpenIddictApplicationManager _applicationManager = Substitute.For<IOpenIddictApplicationManager>();
+    private readonly IOpenIddictApplicationManager _applicationManager =
+        Substitute.For<IOpenIddictApplicationManager>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IOAuthApplicationRepository _repository = Substitute.For<IOAuthApplicationRepository>();
+    private readonly IOAuthApplicationRepository _repository =
+        Substitute.For<IOAuthApplicationRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly UpdateOAuthApplicationCommandHandler _handler;
 
@@ -34,7 +36,12 @@ public sealed class UpdateOAuthApplicationCommandHandlerTests
         _idEncryption.TryDecrypt("app-id").Returns(AppId);
 
         _handler = new UpdateOAuthApplicationCommandHandler(
-            _applicationManager, _idEncryption, _l, _repository, _unitOfWork);
+            _applicationManager,
+            _idEncryption,
+            _l,
+            _repository,
+            _unitOfWork
+        );
     }
 
     private static UpdateOAuthApplicationCommand BuildCommand() =>
@@ -62,21 +69,34 @@ public sealed class UpdateOAuthApplicationCommandHandlerTests
     {
         // Foreign-tenant and nonexistent both surface identically: our own repository's
         // GetByIdAsync is tenant-filtered and returns null for either case.
-        _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>()).Returns((OAuthApplication?)null);
+        _repository
+            .GetByIdAsync(AppId, Arg.Any<CancellationToken>())
+            .Returns((OAuthApplication?)null);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await _applicationManager.DidNotReceive().FindByIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _applicationManager
+            .DidNotReceive()
+            .FindByIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_SameTenantApplication_ButMissingFromOpenIddictStore_ReturnsNotFound()
     {
-        _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>())
-            .Returns(new OAuthApplication { Id = AppId, DisplayName = "App", ClientId = "client-1" });
-        _applicationManager.FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
+        _repository
+            .GetByIdAsync(AppId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OAuthApplication
+                {
+                    Id = AppId,
+                    DisplayName = "App",
+                    ClientId = "client-1",
+                }
+            );
+        _applicationManager
+            .FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
             .Returns((object?)null);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
@@ -108,21 +128,34 @@ public sealed class UpdateOAuthApplicationCommandHandlerTests
         OpenIddictApplicationDescriptor? capturedDescriptor = null;
 
         _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>()).Returns(customApp);
-        _applicationManager.FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>()).Returns(appHandle);
+        _applicationManager
+            .FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
+            .Returns(appHandle);
         _ = _applicationManager.UpdateAsync(
             appHandle,
             Arg.Do<OpenIddictApplicationDescriptor>(d => capturedDescriptor = d),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>()
+        );
 
         // AllowedGrantTypes is deliberately left null -- only scopes are being changed.
-        var command = BuildCommand() with { AllowedGrantTypes = null, AllowedScopes = "openid" };
+        var command = BuildCommand() with
+        {
+            AllowedGrantTypes = null,
+            AllowedScopes = "openid",
+        };
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         capturedDescriptor.Should().NotBeNull();
-        capturedDescriptor!.Permissions.Should().Contain(OpenIddictConstants.Permissions.GrantTypes.ClientCredentials);
-        capturedDescriptor.Permissions.Should().Contain(OpenIddictConstants.Permissions.GrantTypes.RefreshToken);
-        capturedDescriptor.Permissions.Should().NotContain(OpenIddictConstants.Permissions.GrantTypes.AuthorizationCode);
+        capturedDescriptor!
+            .Permissions.Should()
+            .Contain(OpenIddictConstants.Permissions.GrantTypes.ClientCredentials);
+        capturedDescriptor
+            .Permissions.Should()
+            .Contain(OpenIddictConstants.Permissions.GrantTypes.RefreshToken);
+        capturedDescriptor
+            .Permissions.Should()
+            .NotContain(OpenIddictConstants.Permissions.GrantTypes.AuthorizationCode);
     }
 }

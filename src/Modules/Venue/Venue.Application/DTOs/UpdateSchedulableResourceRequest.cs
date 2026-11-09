@@ -8,7 +8,7 @@ namespace Venue.Application.DTOs;
 /// Represents the UpdateSchedulableResourceRequest type.
 /// </summary>
 public sealed record UpdateSchedulableResourceRequest(
-    [Required][MaxLength(200)] string Name,
+    [Required] [MaxLength(200)] string Name,
     [MaxLength(1000)] string? Description,
     string? ParentSchedulableResourceId,
     bool IsComposite,

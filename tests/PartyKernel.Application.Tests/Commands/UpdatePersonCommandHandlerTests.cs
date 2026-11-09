@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
@@ -24,18 +24,32 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        var party = new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Preferred label" };
+        var party = new Party
+        {
+            Id = partyId,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Preferred label",
+        };
         var initialVersion = party.RowVersion!.ToArray();
-        var person = new PartyPerson { Id = Guid.NewGuid(), TenantId = tenantId, PartyId = partyId, FullName = "مريم" };
+        var person = new PartyPerson
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PartyId = partyId,
+            FullName = "مريم",
+        };
         var handler = CreateHandler(tenantId);
         _parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(party);
         _people.GetByPartyIdForUpdateAsync(partyId, Arg.Any<CancellationToken>()).Returns(person);
 
-        var result = await handler.Handle(new UpdatePersonCommand(
-            partyId, "مريم أحمد", null, "مريم", null, "أحمد")
-        {
-            RowVersion = initialVersion
-        }, CancellationToken.None);
+        var result = await handler.Handle(
+            new UpdatePersonCommand(partyId, "مريم أحمد", null, "مريم", null, "أحمد")
+            {
+                RowVersion = initialVersion,
+            },
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         person.FullName.Should().Be("مريم أحمد");
@@ -55,19 +69,27 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        var party = new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Current" };
+        var party = new Party
+        {
+            Id = partyId,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Current",
+        };
         _parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(party);
 
         var command = new UpdatePersonCommand(partyId, "New value", null, null, null, null)
         {
-            RowVersion = versionLength is null ? null : new byte[versionLength.Value]
+            RowVersion = versionLength is null ? null : new byte[versionLength.Value],
         };
 
         var result = await CreateHandler(tenantId).Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _people.DidNotReceive().GetByPartyIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _people
+            .DidNotReceive()
+            .GetByPartyIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -76,14 +98,26 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        var party = new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Current" };
-        var person = new PartyPerson { Id = Guid.NewGuid(), TenantId = tenantId, PartyId = partyId, FullName = "Current" };
+        var party = new Party
+        {
+            Id = partyId,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Current",
+        };
+        var person = new PartyPerson
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PartyId = partyId,
+            FullName = "Current",
+        };
         _parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(party);
         _people.GetByPartyIdForUpdateAsync(partyId, Arg.Any<CancellationToken>()).Returns(person);
         var staleVersion = Guid.NewGuid().ToByteArray();
         var command = new UpdatePersonCommand(partyId, "Stale write", null, null, null, null)
         {
-            RowVersion = staleVersion
+            RowVersion = staleVersion,
         };
 
         var result = await CreateHandler(tenantId).Handle(command, CancellationToken.None);
@@ -100,16 +134,31 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        var party = new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "One name" };
-        var person = new PartyPerson { Id = Guid.NewGuid(), TenantId = tenantId, PartyId = partyId, FullName = "One name" };
+        var party = new Party
+        {
+            Id = partyId,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "One name",
+        };
+        var person = new PartyPerson
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PartyId = partyId,
+            FullName = "One name",
+        };
         _parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(party);
         _people.GetByPartyIdForUpdateAsync(partyId, Arg.Any<CancellationToken>()).Returns(person);
 
-        var result = await CreateHandler(tenantId).Handle(
-            new UpdatePersonCommand(partyId, "مريم", null, null, null, null)
-            {
-                RowVersion = party.RowVersion!.ToArray()
-            }, CancellationToken.None);
+        var result = await CreateHandler(tenantId)
+            .Handle(
+                new UpdatePersonCommand(partyId, "مريم", null, null, null, null)
+                {
+                    RowVersion = party.RowVersion!.ToArray(),
+                },
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         party.DisplayName.Should().Be("مريم");
@@ -121,15 +170,29 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        _parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
-            .Returns(new Party { Id = partyId, TenantId = Guid.NewGuid(), Type = PartyType.Person, DisplayName = "Private" });
+        _parties
+            .GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = Guid.NewGuid(),
+                    Type = PartyType.Person,
+                    DisplayName = "Private",
+                }
+            );
 
-        var result = await CreateHandler(tenantId).Handle(
-            new UpdatePersonCommand(partyId, "Name", null, null, null, null), CancellationToken.None);
+        var result = await CreateHandler(tenantId)
+            .Handle(
+                new UpdatePersonCommand(partyId, "Name", null, null, null, null),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _people.DidNotReceive().GetByPartyIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _people
+            .DidNotReceive()
+            .GetByPartyIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -138,23 +201,40 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        _parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
-            .Returns(new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Organization, DisplayName = "Org" });
+        _parties
+            .GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Organization,
+                    DisplayName = "Org",
+                }
+            );
 
-        var result = await CreateHandler(tenantId).Handle(
-            new UpdatePersonCommand(partyId, "Name", null, null, null, null), CancellationToken.None);
+        var result = await CreateHandler(tenantId)
+            .Handle(
+                new UpdatePersonCommand(partyId, "Name", null, null, null, null),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
-        await _people.DidNotReceive().GetByPartyIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _people
+            .DidNotReceive()
+            .GetByPartyIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_RequiresTenantContext()
     {
-        var result = await CreateHandler(null).Handle(
-            new UpdatePersonCommand(Guid.NewGuid(), "Name", null, null, null, null), CancellationToken.None);
+        var result = await CreateHandler(null)
+            .Handle(
+                new UpdatePersonCommand(Guid.NewGuid(), "Name", null, null, null, null),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
@@ -166,7 +246,13 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        var party = new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Layla" };
+        var party = new Party
+        {
+            Id = partyId,
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Layla",
+        };
         var person = new PartyPerson
         {
             Id = Guid.NewGuid(),
@@ -174,26 +260,29 @@ public sealed class UpdatePersonCommandHandlerTests
             PartyId = partyId,
             FullName = "Layla Al-Rashid",
             IsMinor = false,
-            DateOfBirth = null
+            DateOfBirth = null,
         };
         _parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(party);
         _people.GetByPartyIdForUpdateAsync(partyId, Arg.Any<CancellationToken>()).Returns(person);
 
         var dob = new DateTime(2014, 5, 15, 0, 0, 0, DateTimeKind.Utc);
-        var result = await CreateHandler(tenantId).Handle(
-            new UpdatePersonCommand(
-                partyId,
-                "Layla Al-Rashid",
-                "Layla",
-                "Layla",
-                null,
-                "Al-Rashid",
-                dob,
-                true)
-            {
-                RowVersion = party.RowVersion!.ToArray()
-            },
-            CancellationToken.None);
+        var result = await CreateHandler(tenantId)
+            .Handle(
+                new UpdatePersonCommand(
+                    partyId,
+                    "Layla Al-Rashid",
+                    "Layla",
+                    "Layla",
+                    null,
+                    "Al-Rashid",
+                    dob,
+                    true
+                )
+                {
+                    RowVersion = party.RowVersion!.ToArray(),
+                },
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         person.DateOfBirth.Should().Be(dob);
@@ -206,7 +295,13 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
-        var party = new Party { Id = partyId, TenantId = tenantId, Type = PartyType.Organization, DisplayName = "Old Org" };
+        var party = new Party
+        {
+            Id = partyId,
+            TenantId = tenantId,
+            Type = PartyType.Organization,
+            DisplayName = "Old Org",
+        };
         var initialVersion = party.RowVersion!.ToArray();
         var org = new PartyOrganization
         {
@@ -214,7 +309,7 @@ public sealed class UpdatePersonCommandHandlerTests
             TenantId = tenantId,
             PartyId = partyId,
             LegalName = "Old Org LLC",
-            TaxId = null
+            TaxId = null,
         };
         var orgs = Substitute.For<IPartyOrganizationRepository>();
         _parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(party);
@@ -226,18 +321,21 @@ public sealed class UpdatePersonCommandHandlerTests
             orgs,
             _unitOfWork,
             _currentUser,
-            _localizer);
+            _localizer
+        );
 
         var result = await orgHandler.Handle(
             new UpdateOrganizationCommand(
                 partyId,
                 "New Org Legal LLC",
                 "New Org Commercial",
-                "300987654300003")
+                "300987654300003"
+            )
             {
-                RowVersion = initialVersion
+                RowVersion = initialVersion,
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         org.LegalName.Should().Be("New Org Legal LLC");
@@ -252,7 +350,12 @@ public sealed class UpdatePersonCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         _localizer.Entity(Arg.Any<string>()).Returns("Party");
-        return new UpdatePersonCommandHandler(_parties, _people, _unitOfWork, _currentUser, _localizer);
+        return new UpdatePersonCommandHandler(
+            _parties,
+            _people,
+            _unitOfWork,
+            _currentUser,
+            _localizer
+        );
     }
 }
-

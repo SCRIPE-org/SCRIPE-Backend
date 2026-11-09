@@ -1,7 +1,7 @@
+using AwesomeAssertions;
 using CustomFields.Application.OptionSets;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
-using AwesomeAssertions;
 using Xunit;
 
 namespace CustomFields.Application.Tests.OptionSets;
@@ -17,9 +17,14 @@ public class OptionSetMaterialiserTests
     private static readonly Guid TenantId = Guid.NewGuid();
 
     private static OptionSetItem Item(
-        string key, string label = "L", int order = 0,
+        string key,
+        string label = "L",
+        int order = 0,
         FieldOptionStatus status = FieldOptionStatus.Active,
-        string? colour = null, string? icon = null, string? labelAr = null) =>
+        string? colour = null,
+        string? icon = null,
+        string? labelAr = null
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -32,8 +37,12 @@ public class OptionSetMaterialiserTests
             Status = status,
         };
 
-    private static FieldOption Owned(OptionSetItem source, string? label = null, int? order = null,
-        FieldOptionStatus? status = null) =>
+    private static FieldOption Owned(
+        OptionSetItem source,
+        string? label = null,
+        int? order = null,
+        FieldOptionStatus? status = null
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -62,8 +71,9 @@ public class OptionSetMaterialiserTests
         };
 
     private static MaterialisationPlan Plan(
-        IReadOnlyList<FieldOption> existing, IReadOnlyList<OptionSetItem> items) =>
-        OptionSetMaterialiser.Plan(existing, items, VersionId, TenantId);
+        IReadOnlyList<FieldOption> existing,
+        IReadOnlyList<OptionSetItem> items
+    ) => OptionSetMaterialiser.Plan(existing, items, VersionId, TenantId);
 
     // ── First bind ────────────────────────────────────────────────────────────────────────────
 
@@ -103,8 +113,11 @@ public class OptionSetMaterialiserTests
     [Fact]
     public void Inserted_rows_belong_to_the_target_field_version()
     {
-        Plan([], [Item("eg")]).ToInsert.Should().ContainSingle()
-            .Which.FieldVersionId.Should().Be(VersionId);
+        Plan([], [Item("eg")])
+            .ToInsert.Should()
+            .ContainSingle()
+            .Which.FieldVersionId.Should()
+            .Be(VersionId);
     }
 
     // ── Hand-authored options are untouchable ─────────────────────────────────────────────────
@@ -145,7 +158,8 @@ public class OptionSetMaterialiserTests
     {
         var collisions = OptionSetMaterialiser.FindLocalKeyCollisions(
             [Local("eg"), Local("other")],
-            [Item("eg"), Item("sa")]);
+            [Item("eg"), Item("sa")]
+        );
 
         collisions.Should().BeEquivalentTo(["eg"]);
     }
@@ -153,8 +167,10 @@ public class OptionSetMaterialiserTests
     [Fact]
     public void Collision_detection_ignores_case_because_the_unique_index_may_too()
     {
-        OptionSetMaterialiser.FindLocalKeyCollisions([Local("EG")], [Item("eg")])
-            .Should().HaveCount(1);
+        OptionSetMaterialiser
+            .FindLocalKeyCollisions([Local("EG")], [Item("eg")])
+            .Should()
+            .HaveCount(1);
     }
 
     [Fact]
@@ -164,8 +180,7 @@ public class OptionSetMaterialiserTests
         // fail.
         var item = Item("eg");
 
-        OptionSetMaterialiser.FindLocalKeyCollisions([Owned(item)], [item])
-            .Should().BeEmpty();
+        OptionSetMaterialiser.FindLocalKeyCollisions([Owned(item)], [item]).Should().BeEmpty();
     }
 
     // ── Reconcile on rebind ──────────────────────────────────────────────────────────────────
@@ -226,21 +241,24 @@ public class OptionSetMaterialiserTests
     /// to propagate an Arabic label or an icon is a real defect in a bilingual product, and it is the
     /// kind that surfaces as "the platform changed the set but my field still shows the old text".
     /// </summary>
-    public static TheoryData<string, Action<OptionSetItem>> DriftCases() => new()
-    {
-        { nameof(OptionSetItem.Key), i => i.Key = "changed" },
-        { nameof(OptionSetItem.LabelEn), i => i.LabelEn = "Changed" },
-        { nameof(OptionSetItem.LabelAr), i => i.LabelAr = "تم التغيير" },
-        { nameof(OptionSetItem.Color), i => i.Color = "red" },
-        { nameof(OptionSetItem.IconKey), i => i.IconKey = "flag-eg" },
-        { nameof(OptionSetItem.SortOrder), i => i.SortOrder = 99 },
-        { nameof(OptionSetItem.Status), i => i.Status = FieldOptionStatus.Deactivated },
-    };
+    public static TheoryData<string, Action<OptionSetItem>> DriftCases() =>
+        new()
+        {
+            { nameof(OptionSetItem.Key), i => i.Key = "changed" },
+            { nameof(OptionSetItem.LabelEn), i => i.LabelEn = "Changed" },
+            { nameof(OptionSetItem.LabelAr), i => i.LabelAr = "تم التغيير" },
+            { nameof(OptionSetItem.Color), i => i.Color = "red" },
+            { nameof(OptionSetItem.IconKey), i => i.IconKey = "flag-eg" },
+            { nameof(OptionSetItem.SortOrder), i => i.SortOrder = 99 },
+            { nameof(OptionSetItem.Status), i => i.Status = FieldOptionStatus.Deactivated },
+        };
 
     [Theory]
     [MemberData(nameof(DriftCases))]
     public void Every_compared_property_is_detected_and_propagated(
-        string property, Action<OptionSetItem> drift)
+        string property,
+        Action<OptionSetItem> drift
+    )
     {
         // Start fully populated, so each case changes exactly one property away from a row that
         // already matched on all of them.
@@ -249,8 +267,9 @@ public class OptionSetMaterialiserTests
 
         drift(item);
 
-        Plan([row], [item]).ToUpdate.Should().ContainSingle(
-            "drift in {0} must be detected", property);
+        Plan([row], [item])
+            .ToUpdate.Should()
+            .ContainSingle("drift in {0} must be detected", property);
 
         // Detected is not enough -- the value has to actually reach the row.
         var expected = typeof(OptionSetItem).GetProperty(property)!.GetValue(item);

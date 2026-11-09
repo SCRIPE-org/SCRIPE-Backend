@@ -17,7 +17,9 @@ public interface IBookingStatusHistoryRepository : IRepository<Entity, Guid>
     /// reservation id from another tenant returns an empty collection.
     /// </summary>
     Task<IReadOnlyList<Entity>> GetByReservationIdAsync(
-        Guid reservationId, CancellationToken ct = default);
+        Guid reservationId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// VEN-11B.2. Counts transitions of <paramref name="transitionCode"/> for one tenant in the
@@ -33,7 +35,12 @@ public interface IBookingStatusHistoryRepository : IRepository<Entity, Guid>
     /// to <c>TenantId == null</c> and count nothing for every real tenant (R-04).
     /// </summary>
     Task<int> CountTransitionsForTenantAsync(
-        Guid tenantId, string transitionCode, DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);
+        Guid tenantId,
+        string transitionCode,
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Tenants with any booking lifecycle activity — half of the reconciliation sweep's work list.

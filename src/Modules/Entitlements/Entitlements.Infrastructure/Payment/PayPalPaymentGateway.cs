@@ -2,13 +2,13 @@
 
 using System.Text.Json;
 using Core.Application.Abstractions.Payment;
+using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Core.Application.Common;
 
 namespace Entitlements.Infrastructure.Payment;
 
@@ -38,7 +38,8 @@ public class PayPalPaymentGateway : IPaymentGateway
         IOptions<PayPalSettings> settings,
         IGatewayPriceMappingRepository priceMapping,
         IEntitlementsUnitOfWork uow,
-        ILogger<PayPalPaymentGateway> logger)
+        ILogger<PayPalPaymentGateway> logger
+    )
     {
         _client = client;
         _settings = settings.Value;
@@ -49,15 +50,22 @@ public class PayPalPaymentGateway : IPaymentGateway
 
     /// <inheritdoc />
     public async Task<CheckoutSessionResult> CreateCheckoutSessionAsync(
-        CheckoutRequest request, CancellationToken ct = default)
+        CheckoutRequest request,
+        CancellationToken ct = default
+    )
     {
         EnsureEnabled();
 
         _logger.LogInformation(
             "Creating PayPal checkout for Subscription {SubscriptionId}, Edition {EditionName}",
-            request.SubscriptionId, request.EditionName);
+            request.SubscriptionId,
+            request.EditionName
+        );
 
-        var isLifetime = request.BillingInterval.Equals("lifetime", StringComparison.OrdinalIgnoreCase);
+        var isLifetime = request.BillingInterval.Equals(
+            "lifetime",
+            StringComparison.OrdinalIgnoreCase
+        );
 
         if (isLifetime)
         {
@@ -71,13 +79,16 @@ public class PayPalPaymentGateway : IPaymentGateway
 
     /// <inheritdoc />
     public async Task<PaymentLinkResult> CreatePaymentLinkAsync(
-        PaymentLinkRequest request, CancellationToken ct = default)
+        PaymentLinkRequest request,
+        CancellationToken ct = default
+    )
     {
         EnsureEnabled();
 
         _logger.LogInformation(
             "Creating PayPal payment link for Subscription {SubscriptionId}",
-            request.SubscriptionId);
+            request.SubscriptionId
+        );
 
         // PayPal uses orders for one-time payment links
         var amountDecimal = request.AmountInSmallestUnit / 100m;
@@ -117,23 +128,22 @@ public class PayPalPaymentGateway : IPaymentGateway
         var result = await _client.PostAsync<JsonElement>("/v2/checkout/orders", orderBody, ct);
 
         var orderId = result.GetProperty("id").GetString() ?? string.Empty;
-        var approvalLink = GetLinkFromResponse(result, "payer-action")
-                        ?? GetLinkFromResponse(result, "approve")
-                        ?? string.Empty;
+        var approvalLink =
+            GetLinkFromResponse(result, "payer-action")
+            ?? GetLinkFromResponse(result, "approve")
+            ?? string.Empty;
 
-        _logger.LogInformation(
-            "PayPal payment link created: OrderId={OrderId}", orderId);
+        _logger.LogInformation("PayPal payment link created: OrderId={OrderId}", orderId);
 
-        return new PaymentLinkResult
-        {
-            Url = approvalLink,
-            LinkId = orderId,
-        };
+        return new PaymentLinkResult { Url = approvalLink, LinkId = orderId };
     }
 
     /// <inheritdoc />
     public Task<PortalSessionResult> CreatePortalSessionAsync(
-        string gatewayCustomerId, string returnUrl, CancellationToken ct = default)
+        string gatewayCustomerId,
+        string returnUrl,
+        CancellationToken ct = default
+    )
     {
         // PayPal doesn't have a hosted billing portal like Stripe.
         // Return a deep-link to PayPal's subscriptions management page.
@@ -143,27 +153,39 @@ public class PayPalPaymentGateway : IPaymentGateway
 
         _logger.LogInformation(
             "PayPal portal redirect for Customer {CustomerId} → {PortalUrl}",
-            gatewayCustomerId, portalUrl);
+            gatewayCustomerId,
+            portalUrl
+        );
 
-        return Task.FromResult(new PortalSessionResult
-        {
-            Url = portalUrl,
-            SessionId = $"paypal-portal-{gatewayCustomerId}",
-        });
+        return Task.FromResult(
+            new PortalSessionResult
+            {
+                Url = portalUrl,
+                SessionId = $"paypal-portal-{gatewayCustomerId}",
+            }
+        );
     }
 
     /// <inheritdoc />
     public async Task<bool> CancelSubscriptionAsync(
-        string gatewaySubscriptionId, bool immediately = false, CancellationToken ct = default)
+        string gatewaySubscriptionId,
+        bool immediately = false,
+        CancellationToken ct = default
+    )
     {
         EnsureEnabled();
 
         if (string.IsNullOrWhiteSpace(gatewaySubscriptionId))
-            throw new ArgumentException("Gateway subscription ID is required.", nameof(gatewaySubscriptionId));
+            throw new ArgumentException(
+                "Gateway subscription ID is required.",
+                nameof(gatewaySubscriptionId)
+            );
 
         _logger.LogInformation(
             "Cancelling PayPal subscription {SubscriptionId}, Immediately: {Immediately}",
-            gatewaySubscriptionId, immediately);
+            gatewaySubscriptionId,
+            immediately
+        );
 
         try
         {
@@ -171,21 +193,29 @@ public class PayPalPaymentGateway : IPaymentGateway
             await _client.PostAsync(endpoint, new { reason = "Cancelled by platform admin" }, ct);
 
             _logger.LogInformation(
-                "PayPal subscription {SubscriptionId} cancelled", gatewaySubscriptionId);
+                "PayPal subscription {SubscriptionId} cancelled",
+                gatewaySubscriptionId
+            );
             return true;
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex,
+            _logger.LogError(
+                ex,
                 "PayPal subscription cancellation failed for {SubscriptionId}: {Message}",
-                gatewaySubscriptionId, ex.Message);
+                gatewaySubscriptionId,
+                ex.Message
+            );
             return false;
         }
     }
 
     /// <inheritdoc />
     public async Task<WebhookVerificationResult> VerifyWebhookAsync(
-        string payload, string signatureHeader, CancellationToken ct = default)
+        string payload,
+        string signatureHeader,
+        CancellationToken ct = default
+    )
     {
         EnsureEnabled();
 
@@ -206,7 +236,9 @@ public class PayPalPaymentGateway : IPaymentGateway
                 headers.GetValueOrDefault("cert_url", ""),
                 headers.GetValueOrDefault("auth_algo", ""),
                 headers.GetValueOrDefault("transmission_sig", ""),
-                payload, ct);
+                payload,
+                ct
+            );
 
             if (!isValid)
             {
@@ -262,7 +294,8 @@ public class PayPalPaymentGateway : IPaymentGateway
 
                 // Custom ID (our subscription ID)
                 if (resource.TryGetProperty("custom_id", out var customId))
-                    metadata[$"{_settings.MetadataPrefix}_user_sub_id"] = customId.GetString() ?? string.Empty;
+                    metadata[$"{_settings.MetadataPrefix}_user_sub_id"] =
+                        customId.GetString() ?? string.Empty;
 
                 // Plan ID
                 if (resource.TryGetProperty("plan_id", out var planId))
@@ -273,9 +306,11 @@ public class PayPalPaymentGateway : IPaymentGateway
                     metadata["paypal_status"] = status.GetString() ?? string.Empty;
 
                 // Amount (from billing_info or purchase_units)
-                if (resource.TryGetProperty("billing_info", out var billingInfo) &&
-                    billingInfo.TryGetProperty("last_payment", out var lastPayment) &&
-                    lastPayment.TryGetProperty("amount", out var amount))
+                if (
+                    resource.TryGetProperty("billing_info", out var billingInfo)
+                    && billingInfo.TryGetProperty("last_payment", out var lastPayment)
+                    && lastPayment.TryGetProperty("amount", out var amount)
+                )
                 {
                     if (amount.TryGetProperty("value", out var value))
                         metadata["amount"] = value.GetString() ?? string.Empty;
@@ -295,7 +330,9 @@ public class PayPalPaymentGateway : IPaymentGateway
 
             _logger.LogInformation(
                 "PayPal webhook verified: EventType={EventType}, EventId={EventId}",
-                eventType, eventId);
+                eventType,
+                eventId
+            );
 
             return new WebhookVerificationResult
             {
@@ -320,29 +357,37 @@ public class PayPalPaymentGateway : IPaymentGateway
     }
 
     private static string GetStringProperty(JsonElement element, string propertyName) =>
-        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+        element.TryGetProperty(propertyName, out var value)
+        && value.ValueKind == JsonValueKind.String
             ? value.GetString() ?? string.Empty
             : string.Empty;
 
     /// <inheritdoc />
     public Task<CreateCustomerResult> CreateCustomerAsync(
-        string email, string name, Dictionary<string, string>? metadata = null,
-        CancellationToken ct = default)
+        string email,
+        string name,
+        Dictionary<string, string>? metadata = null,
+        CancellationToken ct = default
+    )
     {
         // PayPal auto-creates payer accounts from email.
         // No explicit customer creation API needed.
         _logger.LogInformation("PayPal customer payer reference mapped");
 
-        return Task.FromResult(new CreateCustomerResult
-        {
-            CustomerId = email, // PayPal uses email as the customer identifier
-        });
+        return Task.FromResult(
+            new CreateCustomerResult
+            {
+                CustomerId = email, // PayPal uses email as the customer identifier
+            }
+        );
     }
 
     // ── Private Helpers ──
 
     private async Task<CheckoutSessionResult> CreateSubscriptionAsync(
-        CheckoutRequest request, CancellationToken ct)
+        CheckoutRequest request,
+        CancellationToken ct
+    )
     {
         var interval = request.BillingInterval.ToUpperInvariant() switch
         {
@@ -367,7 +412,10 @@ public class PayPalPaymentGateway : IPaymentGateway
         if (request.EditionPriceId != Guid.Empty)
         {
             cached = await _priceMapping.GetActiveAsync(
-                request.EditionPriceId, PaymentGatewayType.PayPal, ct);
+                request.EditionPriceId,
+                PaymentGatewayType.PayPal,
+                ct
+            );
         }
 
         if (cached is not null && !string.IsNullOrWhiteSpace(cached.GatewayPlanId))
@@ -376,7 +424,9 @@ public class PayPalPaymentGateway : IPaymentGateway
             isCachedPlan = true;
             _logger.LogInformation(
                 "PayPal: Reusing cached Plan {PlanId} for EditionPrice {EditionPriceId}",
-                planId, request.EditionPriceId);
+                planId,
+                request.EditionPriceId
+            );
         }
         else
         {
@@ -388,7 +438,11 @@ public class PayPalPaymentGateway : IPaymentGateway
                 type = "SERVICE",
                 category = "SOFTWARE",
             };
-            var product = await _client.PostAsync<JsonElement>("/v1/catalogs/products", productBody, ct);
+            var product = await _client.PostAsync<JsonElement>(
+                "/v1/catalogs/products",
+                productBody,
+                ct
+            );
             var productId = product.GetProperty("id").GetString()!;
 
             // Step 2: Create a billing plan
@@ -400,15 +454,15 @@ public class PayPalPaymentGateway : IPaymentGateway
                 {
                     new
                     {
-                        frequency      = new { interval_unit = interval, interval_count = 1 },
-                        tenure_type    = "REGULAR",
-                        sequence       = 1,
-                        total_cycles   = 0, // Infinite
+                        frequency = new { interval_unit = interval, interval_count = 1 },
+                        tenure_type = "REGULAR",
+                        sequence = 1,
+                        total_cycles = 0, // Infinite
                         pricing_scheme = new
                         {
                             fixed_price = new
                             {
-                                value         = amountDecimal.ToString("F2"),
+                                value = amountDecimal.ToString("F2"),
                                 currency_code = request.Currency.ToUpperInvariant(),
                             },
                         },
@@ -441,7 +495,10 @@ public class PayPalPaymentGateway : IPaymentGateway
 
                 _logger.LogInformation(
                     "PayPal: Cached Product {ProductId} / Plan {PlanId} for EditionPrice {EditionPriceId}",
-                    productId, planId, request.EditionPriceId);
+                    productId,
+                    planId,
+                    request.EditionPriceId
+                );
             }
         }
 
@@ -456,18 +513,27 @@ public class PayPalPaymentGateway : IPaymentGateway
                 locale = "en-US",
                 user_action = "SUBSCRIBE_NOW",
                 return_url = !string.IsNullOrEmpty(request.SuccessUrl)
-                    ? request.SuccessUrl : _settings.SuccessUrl,
+                    ? request.SuccessUrl
+                    : _settings.SuccessUrl,
                 cancel_url = !string.IsNullOrEmpty(request.CancelUrl)
-                    ? request.CancelUrl : _settings.CancelUrl,
+                    ? request.CancelUrl
+                    : _settings.CancelUrl,
             },
         };
-        var subscription = await _client.PostAsync<JsonElement>("/v1/billing/subscriptions", subBody, ct);
+        var subscription = await _client.PostAsync<JsonElement>(
+            "/v1/billing/subscriptions",
+            subBody,
+            ct
+        );
         var subId = subscription.GetProperty("id").GetString() ?? string.Empty;
         var approvalLink = GetLinkFromResponse(subscription, "approve") ?? string.Empty;
 
         _logger.LogInformation(
             "PayPal subscription created: {SubId} for Subscription {SubscriptionId} (cachedPlan: {IsCached})",
-            subId, request.SubscriptionId, isCachedPlan);
+            subId,
+            request.SubscriptionId,
+            isCachedPlan
+        );
 
         return new CheckoutSessionResult
         {
@@ -478,7 +544,9 @@ public class PayPalPaymentGateway : IPaymentGateway
     }
 
     private async Task<CheckoutSessionResult> CreateOneTimeOrderAsync(
-        CheckoutRequest request, CancellationToken ct)
+        CheckoutRequest request,
+        CancellationToken ct
+    )
     {
         var amountDecimal = request.AmountInSmallestUnit / 100m;
 
@@ -509,9 +577,11 @@ public class PayPalPaymentGateway : IPaymentGateway
                         landing_page = "LOGIN",
                         user_action = "PAY_NOW",
                         return_url = !string.IsNullOrEmpty(request.SuccessUrl)
-                            ? request.SuccessUrl : _settings.SuccessUrl,
+                            ? request.SuccessUrl
+                            : _settings.SuccessUrl,
                         cancel_url = !string.IsNullOrEmpty(request.CancelUrl)
-                            ? request.CancelUrl : _settings.CancelUrl,
+                            ? request.CancelUrl
+                            : _settings.CancelUrl,
                     },
                 },
             },
@@ -520,13 +590,16 @@ public class PayPalPaymentGateway : IPaymentGateway
         var result = await _client.PostAsync<JsonElement>("/v2/checkout/orders", orderBody, ct);
 
         var orderId = result.GetProperty("id").GetString() ?? string.Empty;
-        var approvalLink = GetLinkFromResponse(result, "payer-action")
-                        ?? GetLinkFromResponse(result, "approve")
-                        ?? string.Empty;
+        var approvalLink =
+            GetLinkFromResponse(result, "payer-action")
+            ?? GetLinkFromResponse(result, "approve")
+            ?? string.Empty;
 
         _logger.LogInformation(
             "PayPal one-time order created: {OrderId} for Subscription {SubscriptionId}",
-            orderId, request.SubscriptionId);
+            orderId,
+            request.SubscriptionId
+        );
 
         return new CheckoutSessionResult
         {
@@ -542,9 +615,11 @@ public class PayPalPaymentGateway : IPaymentGateway
         {
             foreach (var link in links.EnumerateArray())
             {
-                if (link.TryGetProperty("rel", out var linkRel) &&
-                    linkRel.GetString()?.Equals(rel, StringComparison.OrdinalIgnoreCase) == true &&
-                    link.TryGetProperty("href", out var href))
+                if (
+                    link.TryGetProperty("rel", out var linkRel)
+                    && linkRel.GetString()?.Equals(rel, StringComparison.OrdinalIgnoreCase) == true
+                    && link.TryGetProperty("href", out var href)
+                )
                 {
                     return href.GetString();
                 }
@@ -606,14 +681,19 @@ public class PayPalPaymentGateway : IPaymentGateway
         if (!_settings.Enabled)
         {
             throw new InvalidOperationException(
-                "PayPal payment gateway is not enabled. Set 'PayPal:Enabled' to true in appsettings.json " +
-                "and provide valid API credentials.");
+                "PayPal payment gateway is not enabled. Set 'PayPal:Enabled' to true in appsettings.json "
+                    + "and provide valid API credentials."
+            );
         }
 
-        if (string.IsNullOrWhiteSpace(_settings.ClientId) || string.IsNullOrWhiteSpace(_settings.ClientSecret))
+        if (
+            string.IsNullOrWhiteSpace(_settings.ClientId)
+            || string.IsNullOrWhiteSpace(_settings.ClientSecret)
+        )
         {
             throw new InvalidOperationException(
-                "PayPal ClientId/ClientSecret are not configured. Set 'PayPal:ClientId' and 'PayPal:ClientSecret' in appsettings.json.");
+                "PayPal ClientId/ClientSecret are not configured. Set 'PayPal:ClientId' and 'PayPal:ClientSecret' in appsettings.json."
+            );
         }
     }
 }

@@ -9,11 +9,11 @@ namespace PartyKernel.Application.Commands;
 /// Create a new partyPerson
 /// </summary>
 public sealed record CreatePartyPersonCommand(
-Guid PartyId,
-string FirstName,
-string LastName,
-DateTime? DateOfBirth,
-bool IsMinor
+    Guid PartyId,
+    string FirstName,
+    string LastName,
+    DateTime? DateOfBirth,
+    bool IsMinor
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -35,6 +35,7 @@ public sealed record UpdatePartyPersonCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -65,6 +66,7 @@ public sealed record UpdatePersonCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>Optional base64 transport token from the canonical Party profile response.</summary>
     public byte[]? RowVersion { get; init; }
     public string RequiredFeatureName => "PartyKernel.Enabled";
@@ -75,7 +77,11 @@ public sealed record UpdatePersonCommand(
 /// <summary>
 /// Delete a partyPerson (soft delete)
 /// </summary>
-public sealed record DeletePartyPersonCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeletePartyPersonCommand(Guid Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "PartyKernel.Enabled";

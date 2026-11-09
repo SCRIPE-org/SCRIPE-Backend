@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for MoveDateValuesToDateOnlyCommand.
 /// </summary>
-public sealed class MoveDateValuesToDateOnlyCommandValidator : AbstractValidator<MoveDateValuesToDateOnlyCommand>
+public sealed class MoveDateValuesToDateOnlyCommandValidator
+    : AbstractValidator<MoveDateValuesToDateOnlyCommand>
 {
     public MoveDateValuesToDateOnlyCommandValidator()
     {

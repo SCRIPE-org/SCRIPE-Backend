@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using NSubstitute;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.PluginDataStore;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Interfaces;
-using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
 
@@ -32,8 +32,10 @@ namespace Plugins.Application.Tests;
 /// </summary>
 public sealed class SetPluginDataFieldRestrictionTests
 {
-    private readonly IPluginInstallationRepository _installationRepo = Substitute.For<IPluginInstallationRepository>();
-    private readonly IPluginDataStoreRepository _dataStoreRepo = Substitute.For<IPluginDataStoreRepository>();
+    private readonly IPluginInstallationRepository _installationRepo =
+        Substitute.For<IPluginInstallationRepository>();
+    private readonly IPluginDataStoreRepository _dataStoreRepo =
+        Substitute.For<IPluginDataStoreRepository>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly IPluginsUnitOfWork _uow = Substitute.For<IPluginsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -70,12 +72,20 @@ public sealed class SetPluginDataFieldRestrictionTests
             ValueJson = OriginalValueJson,
             ValueSizeBytes = OriginalValueJson.Length,
         };
-        _dataStoreRepo.GetAsync(_installationId, Namespace, Key, Arg.Any<CancellationToken>()).Returns(_entry);
+        _dataStoreRepo
+            .GetAsync(_installationId, Namespace, Key, Arg.Any<CancellationToken>())
+            .Returns(_entry);
 
-        _featureChecker.GetLimitAsync(_tenantId, "Plugins.DataStoreSizeBytes", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(_tenantId, "Plugins.DataStoreSizeBytes", Arg.Any<CancellationToken>())
             .Returns(-1); // unlimited, skips the quota check entirely
 
-        _handler = new SetPluginDataCommandHandler(_installationRepo, _dataStoreRepo, _featureChecker, _uow);
+        _handler = new SetPluginDataCommandHandler(
+            _installationRepo,
+            _dataStoreRepo,
+            _featureChecker,
+            _uow
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<SetPluginDataCommand, Result>(
             _restrictedFieldsResolver,

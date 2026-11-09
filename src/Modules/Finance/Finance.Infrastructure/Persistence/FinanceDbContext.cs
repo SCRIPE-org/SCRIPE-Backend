@@ -15,10 +15,9 @@ public abstract class FinanceDbContext : BaseDbContext
     public FinanceDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -32,7 +31,8 @@ public abstract class FinanceDbContext : BaseDbContext
 
     public DbSet<CustomerInvoice> CustomerInvoices => Set<CustomerInvoice>();
     public DbSet<CustomerInvoiceLine> CustomerInvoiceLines => Set<CustomerInvoiceLine>();
-    public DbSet<CustomerInvoiceAdjustment> CustomerInvoiceAdjustments => Set<CustomerInvoiceAdjustment>();
+    public DbSet<CustomerInvoiceAdjustment> CustomerInvoiceAdjustments =>
+        Set<CustomerInvoiceAdjustment>();
     public DbSet<RecordedPayment> RecordedPayments => Set<RecordedPayment>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
     public DbSet<PaymentReceipt> PaymentReceipts => Set<PaymentReceipt>();

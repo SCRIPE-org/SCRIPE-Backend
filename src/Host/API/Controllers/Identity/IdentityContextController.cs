@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -7,6 +6,7 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.IdentityContext;
 using global::Identity.Application.Queries.IdentityContext;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -101,7 +101,9 @@ public class IdentityContextController : ControllerBase
     [HttpPost("operational-scope-grants")]
     [PermissionRequired("identity_context.scopes_manage")]
     [ProducesResponseType(StatusCodes.Status201Created)]
-    public async Task<IActionResult> GrantOperationalScope([FromBody] GrantOperationalScopeCommand command)
+    public async Task<IActionResult> GrantOperationalScope(
+        [FromBody] GrantOperationalScopeCommand command
+    )
     {
         var result = await _mediator.Send(command);
         return result.IsSuccess

@@ -1,9 +1,9 @@
 using System.Reflection;
 using Core.Application.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Application.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Venue.Application
 {
@@ -22,12 +22,19 @@ namespace Venue.Application
             services.AddScoped<IEntityExistenceChecker, FacilityOperationsEntityExistenceChecker>();
             services.AddScoped<FacilityOperationalScopeGuard>();
 
-            services.AddScoped<IEntityExistenceChecker, ResourceSchedulingBookingEntityExistenceChecker>();
+            services.AddScoped<
+                IEntityExistenceChecker,
+                ResourceSchedulingBookingEntityExistenceChecker
+            >();
 
             // ── Booking / Scheduling Core Services ────────────
             services.AddScoped<AvailabilityProjectionResolver>();
-            services.AddScoped<IAvailabilityProjectionResolver>(sp => sp.GetRequiredService<AvailabilityProjectionResolver>());
-            services.AddScoped<IAvailabilityDecisionResolver>(sp => sp.GetRequiredService<AvailabilityProjectionResolver>());
+            services.AddScoped<IAvailabilityProjectionResolver>(sp =>
+                sp.GetRequiredService<AvailabilityProjectionResolver>()
+            );
+            services.AddScoped<IAvailabilityDecisionResolver>(sp =>
+                sp.GetRequiredService<AvailabilityProjectionResolver>()
+            );
             services.AddScoped<ICapacityBucketAllocator, CapacityBucketAllocator>();
             services.AddScoped<ICapacityTransferCoordinator, CapacityTransferCoordinator>();
             services.AddScoped<VenueOperationalScopeGuard>();

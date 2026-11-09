@@ -10,13 +10,20 @@ namespace Core.Application.Tests.Idempotency;
 
 public sealed class IdempotencyReceiptPurgeJobTests
 {
-    private sealed class MockModulePurger(string moduleName, int purgeCount, bool shouldThrow = false) : IIdempotencyReceiptPurger
+    private sealed class MockModulePurger(
+        string moduleName,
+        int purgeCount,
+        bool shouldThrow = false
+    ) : IIdempotencyReceiptPurger
     {
         public string ModuleName { get; } = moduleName;
         public DateTime? LastCutoffReceived { get; private set; }
         public bool Invoked { get; private set; }
 
-        public Task<int> PurgeExpiredReceiptsAsync(DateTime cutoffUtc, CancellationToken ct = default)
+        public Task<int> PurgeExpiredReceiptsAsync(
+            DateTime cutoffUtc,
+            CancellationToken ct = default
+        )
         {
             Invoked = true;
             LastCutoffReceived = cutoffUtc;
@@ -42,10 +49,12 @@ public sealed class IdempotencyReceiptPurgeJobTests
         var provider = services.BuildServiceProvider();
         var scopeFactory = provider.GetRequiredService<IServiceScopeFactory>();
 
-        var options = Microsoft.Extensions.Options.Options.Create(new IdempotencyOptions
-        {
-            DurableRetentionDays = 45 // Non-default 45 days
-        });
+        var options = Microsoft.Extensions.Options.Options.Create(
+            new IdempotencyOptions
+            {
+                DurableRetentionDays = 45, // Non-default 45 days
+            }
+        );
 
         var job = new IdempotencyReceiptPurgeJob(
             scopeFactory,

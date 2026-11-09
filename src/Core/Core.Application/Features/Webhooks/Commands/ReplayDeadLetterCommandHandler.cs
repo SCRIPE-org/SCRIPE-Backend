@@ -1,15 +1,14 @@
 ﻿using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Webhooks.Commands;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  REPLAY SINGLE DEAD LETTER
@@ -45,11 +44,16 @@ public sealed class ReplayDeadLetterCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ReplayDeadLetterCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        ReplayDeadLetterCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var logId = _idEncryption.TryDecrypt(request.LogId);
         if (logId is null)
-            return Result.Failure(Error.Validation("Webhook.InvalidId", "Invalid delivery log ID."));
+            return Result.Failure(
+                Error.Validation("Webhook.InvalidId", "Invalid delivery log ID.")
+            );
 
         var log = await _repo.GetDeliveryLogByIdAsync(logId.Value, cancellationToken);
         if (log is null)
@@ -57,11 +61,19 @@ public sealed class ReplayDeadLetterCommandHandler
 
         // Tenant isolation: verify the parent subscription belongs to the caller
         var sub = await _repo.GetByIdAsync(log.SubscriptionId, cancellationToken);
-        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+        if (
+            sub is null
+            || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)
+        )
             return Result.Failure(Error.NotFound("Webhook.LogNotFound", "Delivery log not found."));
 
         if (log.Status != Core.Domain.Enums.DeliveryStatus.DeadLettered)
-            return Result.Failure(Error.Conflict("Webhook.NotDeadLettered", "Only dead-lettered deliveries can be replayed."));
+            return Result.Failure(
+                Error.Conflict(
+                    "Webhook.NotDeadLettered",
+                    "Only dead-lettered deliveries can be replayed."
+                )
+            );
 
         log.Status = Core.Domain.Enums.DeliveryStatus.Retrying;
         log.NextRetryAt = DateTime.UtcNow;

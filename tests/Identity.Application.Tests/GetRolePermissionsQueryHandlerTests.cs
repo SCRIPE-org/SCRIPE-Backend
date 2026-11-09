@@ -38,19 +38,29 @@ public sealed class GetRolePermissionsQueryHandlerTests
         var perm = new RolePermission { RoleId = roleId, PermissionId = Guid.NewGuid() };
         role.RolePermissions.Add(perm);
 
-        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
-            .Returns(role);
+        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
         _currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(true);
 
         var expectedResponses = new List<RolePermissionResponse>
         {
-            new(perm.PermissionId.ToString(), "roles.update", null, null, "own_tenant", Array.Empty<string>())
+            new(
+                perm.PermissionId.ToString(),
+                "roles.update",
+                null,
+                null,
+                "own_tenant",
+                Array.Empty<string>()
+            ),
         };
-        _mapper.Map<List<RolePermissionResponse>>(Arg.Any<List<RolePermission>>())
+        _mapper
+            .Map<List<RolePermissionResponse>>(Arg.Any<List<RolePermission>>())
             .Returns(expectedResponses);
 
         var handler = CreateHandler();
-        var result = await handler.Handle(new GetRolePermissionsQuery(encryptedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetRolePermissionsQuery(encryptedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(1);
@@ -71,30 +81,40 @@ public sealed class GetRolePermissionsQueryHandlerTests
             NameEn = "Admin",
             NameAr = "Admin",
         };
-        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
-            .Returns(role);
+        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
         _currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(true);
-        _mapper.Map<List<RolePermissionResponse>>(Arg.Any<List<RolePermission>>())
+        _mapper
+            .Map<List<RolePermissionResponse>>(Arg.Any<List<RolePermission>>())
             .Returns(new List<RolePermissionResponse>());
 
         var handler = CreateHandler();
-        var result = await handler.Handle(new GetRolePermissionsQuery(rawGuidString), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetRolePermissionsQuery(rawGuidString),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await _roleRepository.Received(1).GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>());
+        await _roleRepository
+            .Received(1)
+            .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldDenyNonProtectedCallerForGlobalRolePermissions()
     {
         var roleId = Guid.NewGuid();
-        var role = new Role { Id = roleId, TenantId = null, Code = "System_Role" };
+        var role = new Role
+        {
+            Id = roleId,
+            TenantId = null,
+            Code = "System_Role",
+        };
         _idEncryption.TryDecrypt("encrypted-role").Returns(roleId);
         _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
         _currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(false);
 
-        var result = await CreateHandler().Handle(
-            new GetRolePermissionsQuery("encrypted-role"), CancellationToken.None);
+        var result = await CreateHandler()
+            .Handle(new GetRolePermissionsQuery("encrypted-role"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         _mapper.DidNotReceive().Map<List<RolePermissionResponse>>(Arg.Any<List<RolePermission>>());
@@ -107,7 +127,10 @@ public sealed class GetRolePermissionsQueryHandlerTests
         _idEncryption.TryDecrypt(invalidId).Returns((Guid?)null);
 
         var handler = CreateHandler();
-        var result = await handler.Handle(new GetRolePermissionsQuery(invalidId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetRolePermissionsQuery(invalidId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(Core.Application.Localization.ErrorCodes.InvalidId);

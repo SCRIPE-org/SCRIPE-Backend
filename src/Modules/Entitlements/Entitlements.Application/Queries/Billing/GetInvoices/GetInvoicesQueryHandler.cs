@@ -1,10 +1,10 @@
-using Entitlements.Application.Queries.Billing.GetInvoices;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Billing.GetInvoices;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Billing.GetInvoices;
@@ -23,7 +23,8 @@ public sealed class GetInvoicesQueryHandler
     public GetInvoicesQueryHandler(
         IInvoiceRepository invoiceRepo,
         ITenantInfoResolver tenantInfoResolver,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _invoiceRepo = invoiceRepo;
         _tenantInfoResolver = tenantInfoResolver;
@@ -31,7 +32,9 @@ public sealed class GetInvoicesQueryHandler
     }
 
     public async Task<Result<PagedResult<InvoiceListResponse>>> Handle(
-        GetInvoicesQuery request, CancellationToken ct)
+        GetInvoicesQuery request,
+        CancellationToken ct
+    )
     {
         // Decrypt optional tenant ID filter
         Guid? tenantId = null;
@@ -45,26 +48,33 @@ public sealed class GetInvoicesQueryHandler
         }
 
         var (items, total) = await _invoiceRepo.GetPagedByTenantAsync(
-            tenantId, request.Status, request.Page, request.PageSize, ct);
+            tenantId,
+            request.Status,
+            request.Page,
+            request.PageSize,
+            ct
+        );
 
         // Batch-resolve tenant names to avoid N+1
         var tenantIds = items.Select(i => i.TenantId).Distinct().ToList();
         var tenantInfoMap = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
         var tenantNameMap = tenantInfoMap.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Name);
 
-        var dtos = items.Select(i => new InvoiceListResponse(
-            _idEncryption.Encrypt(i.Id),
-            _idEncryption.Encrypt(i.TenantId),
-            tenantNameMap.GetValueOrDefault(i.TenantId, "Unknown"),
-            i.InvoiceNumber,
-            i.Currency.ToString(),
-            i.Total,
-            i.Status.ToString(),
-            i.DueDate,
-            i.PaidAt,
-            i.BillingCycle.ToString(),
-            i.CreatedAt
-        )).ToList();
+        var dtos = items
+            .Select(i => new InvoiceListResponse(
+                _idEncryption.Encrypt(i.Id),
+                _idEncryption.Encrypt(i.TenantId),
+                tenantNameMap.GetValueOrDefault(i.TenantId, "Unknown"),
+                i.InvoiceNumber,
+                i.Currency.ToString(),
+                i.Total,
+                i.Status.ToString(),
+                i.DueDate,
+                i.PaidAt,
+                i.BillingCycle.ToString(),
+                i.CreatedAt
+            ))
+            .ToList();
 
         return new PagedResult<InvoiceListResponse>(dtos, total, request.Page, request.PageSize);
     }

@@ -19,14 +19,22 @@ public class ResourceCapacityBucketConfiguration : IEntityTypeConfiguration<Reso
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.ResourceId).IsRequired();
-        builder.HasOne<SchedulableResource>()
+        builder
+            .HasOne<SchedulableResource>()
             .WithMany()
             .HasForeignKey(e => e.ResourceId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(e => e.BucketStartUtc).IsRequired();
         // Test/Security/Migration Matrix §5.4: the CAS target — unique (TenantId, ResourceId, BucketStartUtc).
-        builder.HasIndex(e => new { e.TenantId, e.ResourceId, e.BucketStartUtc }).IsUnique();
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.ResourceId,
+                e.BucketStartUtc,
+            })
+            .IsUnique();
 
         builder.Property(e => e.ConsumedQuantity).IsRequired();
 

@@ -20,18 +20,25 @@ public sealed class AvailabilityPrecedenceResolverTests
     private static readonly DateTime MondayEndUtc = new(2026, 8, 10, 17, 0, 0, DateTimeKind.Utc);
     private static readonly TimeInterval RequestedInterval = new(MondayStartUtc, MondayEndUtc);
 
-    private static AvailabilityWindow Window(DayOfWeek day, int startHour, int endHour) => new()
-    {
-        Id = Guid.NewGuid(),
-        ResourceId = ResourceId,
-        AvailabilityCalendarId = Guid.NewGuid(),
-        DayOfWeek = day,
-        StartLocal = new TimeOnly(startHour, 0),
-        EndLocal = new TimeOnly(endHour, 0),
-    };
+    private static AvailabilityWindow Window(DayOfWeek day, int startHour, int endHour) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ResourceId = ResourceId,
+            AvailabilityCalendarId = Guid.NewGuid(),
+            DayOfWeek = day,
+            StartLocal = new TimeOnly(startHour, 0),
+            EndLocal = new TimeOnly(endHour, 0),
+        };
 
     private static AvailabilityException Exception(
-        DateTime startUtc, DateTime endUtc, AvailabilityExceptionMode mode, int priority = 0, string reason = "exception") => new()
+        DateTime startUtc,
+        DateTime endUtc,
+        AvailabilityExceptionMode mode,
+        int priority = 0,
+        string reason = "exception"
+    ) =>
+        new()
         {
             Id = Guid.NewGuid(),
             ResourceId = ResourceId,
@@ -43,34 +50,47 @@ public sealed class AvailabilityPrecedenceResolverTests
             Priority = priority,
         };
 
-    private static Blackout BlackoutInterval(DateTime startUtc, DateTime endUtc, bool hardBlock, string reason = "blackout") => new()
-    {
-        Id = Guid.NewGuid(),
-        ResourceId = ResourceId,
-        StartUtc = startUtc,
-        EndUtc = endUtc,
-        TimeZoneId = "UTC",
-        HardBlock = hardBlock,
-        Reason = reason,
-    };
+    private static Blackout BlackoutInterval(
+        DateTime startUtc,
+        DateTime endUtc,
+        bool hardBlock,
+        string reason = "blackout"
+    ) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ResourceId = ResourceId,
+            StartUtc = startUtc,
+            EndUtc = endUtc,
+            TimeZoneId = "UTC",
+            HardBlock = hardBlock,
+            Reason = reason,
+        };
 
-    private static MaintenanceBlock MaintenanceInterval(DateTime startUtc, DateTime endUtc, bool hardBlock, string reason = "maintenance") => new()
-    {
-        Id = Guid.NewGuid(),
-        ResourceId = ResourceId,
-        StartUtc = startUtc,
-        EndUtc = endUtc,
-        TimeZoneId = "UTC",
-        HardBlock = hardBlock,
-        Reason = reason,
-    };
+    private static MaintenanceBlock MaintenanceInterval(
+        DateTime startUtc,
+        DateTime endUtc,
+        bool hardBlock,
+        string reason = "maintenance"
+    ) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ResourceId = ResourceId,
+            StartUtc = startUtc,
+            EndUtc = endUtc,
+            TimeZoneId = "UTC",
+            HardBlock = hardBlock,
+            Reason = reason,
+        };
 
     private static AvailabilityResolution ResolveWith(
         IReadOnlyList<AvailabilityWindow>? windows = null,
         IReadOnlyList<AvailabilityException>? exceptions = null,
         IReadOnlyList<Blackout>? blackouts = null,
         IReadOnlyList<MaintenanceBlock>? maintenanceBlocks = null,
-        bool privilegedOverride = false) =>
+        bool privilegedOverride = false
+    ) =>
         AvailabilityPrecedenceResolver.Resolve(
             RequestedInterval,
             DayOfWeek.Monday,
@@ -80,7 +100,8 @@ public sealed class AvailabilityPrecedenceResolverTests
             exceptions ?? [],
             blackouts ?? [],
             maintenanceBlocks ?? [],
-            privilegedOverride);
+            privilegedOverride
+        );
 
     // ── Layer 1: base calendar ──
 
@@ -117,7 +138,16 @@ public sealed class AvailabilityPrecedenceResolverTests
     {
         var resolution = ResolveWith(
             windows: [],
-            exceptions: [Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Open, reason: "special opening")]);
+            exceptions:
+            [
+                Exception(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    AvailabilityExceptionMode.Open,
+                    reason: "special opening"
+                ),
+            ]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Open);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Exception);
@@ -129,7 +159,16 @@ public sealed class AvailabilityPrecedenceResolverTests
     {
         var resolution = ResolveWith(
             windows: [Window(DayOfWeek.Monday, 9, 17)],
-            exceptions: [Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Closed, reason: "holiday")]);
+            exceptions:
+            [
+                Exception(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    AvailabilityExceptionMode.Closed,
+                    reason: "holiday"
+                ),
+            ]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Exception);
@@ -142,7 +181,11 @@ public sealed class AvailabilityPrecedenceResolverTests
         var earlierDay = MondayStartUtc.AddDays(-1);
         var resolution = ResolveWith(
             windows: [Window(DayOfWeek.Monday, 9, 17)],
-            exceptions: [Exception(earlierDay, earlierDay.AddHours(1), AvailabilityExceptionMode.Closed)]);
+            exceptions:
+            [
+                Exception(earlierDay, earlierDay.AddHours(1), AvailabilityExceptionMode.Closed),
+            ]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Open);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
@@ -151,8 +194,20 @@ public sealed class AvailabilityPrecedenceResolverTests
     [Fact]
     public void Resolve_ShouldPickTheHighestPriorityException_WhenSeveralOverlap()
     {
-        var low = Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Open, priority: 1, reason: "low");
-        var high = Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Closed, priority: 5, reason: "high");
+        var low = Exception(
+            MondayStartUtc,
+            MondayEndUtc,
+            AvailabilityExceptionMode.Open,
+            priority: 1,
+            reason: "low"
+        );
+        var high = Exception(
+            MondayStartUtc,
+            MondayEndUtc,
+            AvailabilityExceptionMode.Closed,
+            priority: 5,
+            reason: "high"
+        );
 
         var resolution = ResolveWith(exceptions: [low, high]);
 
@@ -164,7 +219,12 @@ public sealed class AvailabilityPrecedenceResolverTests
     public void Resolve_ShouldTreatTouchingIntervals_AsNotOverlapping()
     {
         // Exception ends exactly when the request starts — half-open semantics: no overlap.
-        var touching = Exception(MondayStartUtc.AddHours(-2), MondayStartUtc, AvailabilityExceptionMode.Open, reason: "should not apply");
+        var touching = Exception(
+            MondayStartUtc.AddHours(-2),
+            MondayStartUtc,
+            AvailabilityExceptionMode.Open,
+            reason: "should not apply"
+        );
 
         var resolution = ResolveWith(windows: [], exceptions: [touching]);
 
@@ -179,7 +239,16 @@ public sealed class AvailabilityPrecedenceResolverTests
     {
         var resolution = ResolveWith(
             exceptions: [Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Open)],
-            blackouts: [BlackoutInterval(MondayStartUtc, MondayEndUtc, hardBlock: false, reason: "soft closure")]);
+            blackouts:
+            [
+                BlackoutInterval(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    hardBlock: false,
+                    reason: "soft closure"
+                ),
+            ]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Blackout);
@@ -193,8 +262,25 @@ public sealed class AvailabilityPrecedenceResolverTests
     public void Resolve_ShouldNotAllowAnOpeningException_ToOverrideAHardBlockBlackout()
     {
         var resolution = ResolveWith(
-            exceptions: [Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Open, reason: "operator tried to open")],
-            blackouts: [BlackoutInterval(MondayStartUtc, MondayEndUtc, hardBlock: true, reason: "structural safety closure")]);
+            exceptions:
+            [
+                Exception(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    AvailabilityExceptionMode.Open,
+                    reason: "operator tried to open"
+                ),
+            ],
+            blackouts:
+            [
+                BlackoutInterval(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    hardBlock: true,
+                    reason: "structural safety closure"
+                ),
+            ]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Blackout);
@@ -207,9 +293,26 @@ public sealed class AvailabilityPrecedenceResolverTests
     public void Resolve_ShouldAllowAHardBlockBlackout_ToBeBypassed_WithAnExplicitPrivilegedOverride()
     {
         var resolution = ResolveWith(
-            exceptions: [Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Open, reason: "opening")],
-            blackouts: [BlackoutInterval(MondayStartUtc, MondayEndUtc, hardBlock: true, reason: "structural safety closure")],
-            privilegedOverride: true);
+            exceptions:
+            [
+                Exception(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    AvailabilityExceptionMode.Open,
+                    reason: "opening"
+                ),
+            ],
+            blackouts:
+            [
+                BlackoutInterval(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    hardBlock: true,
+                    reason: "structural safety closure"
+                ),
+            ],
+            privilegedOverride: true
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Open);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Exception);
@@ -222,7 +325,16 @@ public sealed class AvailabilityPrecedenceResolverTests
     {
         var resolution = ResolveWith(
             exceptions: [Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Open)],
-            maintenanceBlocks: [MaintenanceInterval(MondayStartUtc, MondayEndUtc, hardBlock: true, reason: "resurfacing works")]);
+            maintenanceBlocks:
+            [
+                MaintenanceInterval(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    hardBlock: true,
+                    reason: "resurfacing works"
+                ),
+            ]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Maintenance);
@@ -236,7 +348,11 @@ public sealed class AvailabilityPrecedenceResolverTests
         var resolution = ResolveWith(
             windows: [Window(DayOfWeek.Monday, 9, 17)],
             blackouts: [BlackoutInterval(elsewhere, elsewhere.AddHours(1), hardBlock: true)],
-            maintenanceBlocks: [MaintenanceInterval(elsewhere, elsewhere.AddHours(1), hardBlock: true)]);
+            maintenanceBlocks:
+            [
+                MaintenanceInterval(elsewhere, elsewhere.AddHours(1), hardBlock: true),
+            ]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Open);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
@@ -251,9 +367,26 @@ public sealed class AvailabilityPrecedenceResolverTests
         var elsewhere = MondayStartUtc.AddDays(3);
         var resolution = ResolveWith(
             windows: [],
-            exceptions: [Exception(MondayStartUtc, MondayEndUtc, AvailabilityExceptionMode.Open, reason: "opened for a one-off event")],
+            exceptions:
+            [
+                Exception(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    AvailabilityExceptionMode.Open,
+                    reason: "opened for a one-off event"
+                ),
+            ],
             blackouts: [BlackoutInterval(elsewhere, elsewhere.AddHours(1), hardBlock: false)],
-            maintenanceBlocks: [MaintenanceInterval(MondayStartUtc, MondayEndUtc, hardBlock: false, reason: "late cleaning crew")]);
+            maintenanceBlocks:
+            [
+                MaintenanceInterval(
+                    MondayStartUtc,
+                    MondayEndUtc,
+                    hardBlock: false,
+                    reason: "late cleaning crew"
+                ),
+            ]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Maintenance);
@@ -268,7 +401,8 @@ public sealed class AvailabilityPrecedenceResolverTests
             [],
             [Exception(MondayStartUtc, MondayStartUtc.AddHours(1), AvailabilityExceptionMode.Open)],
             [],
-            []);
+            []
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
@@ -280,9 +414,16 @@ public sealed class AvailabilityPrecedenceResolverTests
         var resolution = AvailabilityPrecedenceResolver.Resolve(
             RequestedInterval,
             [RequestedInterval],
-            [Exception(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3), AvailabilityExceptionMode.Closed)],
+            [
+                Exception(
+                    MondayStartUtc.AddHours(2),
+                    MondayStartUtc.AddHours(3),
+                    AvailabilityExceptionMode.Closed
+                ),
+            ],
             [],
-            []);
+            []
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Exception);
@@ -293,15 +434,33 @@ public sealed class AvailabilityPrecedenceResolverTests
     {
         var full = new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(3));
         var closing = Exception(
-            MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(2),
-            AvailabilityExceptionMode.Closed, reason: "private event");
+            MondayStartUtc.AddHours(1),
+            MondayStartUtc.AddHours(2),
+            AvailabilityExceptionMode.Closed,
+            reason: "private event"
+        );
 
         var before = AvailabilityPrecedenceResolver.Resolve(
-            new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(1)), [full], [closing], [], []);
+            new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(1)),
+            [full],
+            [closing],
+            [],
+            []
+        );
         var covered = AvailabilityPrecedenceResolver.Resolve(
-            new TimeInterval(MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(2)), [full], [closing], [], []);
+            new TimeInterval(MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(2)),
+            [full],
+            [closing],
+            [],
+            []
+        );
         var after = AvailabilityPrecedenceResolver.Resolve(
-            new TimeInterval(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3)), [full], [closing], [], []);
+            new TimeInterval(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3)),
+            [full],
+            [closing],
+            [],
+            []
+        );
 
         before.Decision.Should().Be(AvailabilityDecision.Open);
         covered.Decision.Should().Be(AvailabilityDecision.Closed);
@@ -320,7 +479,12 @@ public sealed class AvailabilityPrecedenceResolverTests
         };
 
         var resolution = AvailabilityPrecedenceResolver.Resolve(
-            requested, baseIntervals, [], [], []);
+            requested,
+            baseIntervals,
+            [],
+            [],
+            []
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
@@ -336,11 +500,19 @@ public sealed class AvailabilityPrecedenceResolverTests
             new TimeInterval(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3)),
         };
         var gapOpening = Exception(
-            MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(2),
-            AvailabilityExceptionMode.Open, reason: "gap opening");
+            MondayStartUtc.AddHours(1),
+            MondayStartUtc.AddHours(2),
+            AvailabilityExceptionMode.Open,
+            reason: "gap opening"
+        );
 
         var resolution = AvailabilityPrecedenceResolver.Resolve(
-            requested, baseIntervals, [gapOpening], [], []);
+            requested,
+            baseIntervals,
+            [gapOpening],
+            [],
+            []
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Open);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Exception);
@@ -356,11 +528,18 @@ public sealed class AvailabilityPrecedenceResolverTests
             new TimeInterval(MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3)),
         };
         var partialGapOpening = Exception(
-            MondayStartUtc.AddHours(1), MondayStartUtc.AddMinutes(90),
-            AvailabilityExceptionMode.Open);
+            MondayStartUtc.AddHours(1),
+            MondayStartUtc.AddMinutes(90),
+            AvailabilityExceptionMode.Open
+        );
 
         var resolution = AvailabilityPrecedenceResolver.Resolve(
-            requested, baseIntervals, [partialGapOpening], [], []);
+            requested,
+            baseIntervals,
+            [partialGapOpening],
+            [],
+            []
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);
@@ -371,17 +550,31 @@ public sealed class AvailabilityPrecedenceResolverTests
     {
         var requested = new TimeInterval(MondayStartUtc, MondayStartUtc.AddHours(5));
         var closing = Exception(
-            MondayStartUtc.AddHours(1), MondayStartUtc.AddHours(4),
-            AvailabilityExceptionMode.Closed, reason: "exception closure");
+            MondayStartUtc.AddHours(1),
+            MondayStartUtc.AddHours(4),
+            AvailabilityExceptionMode.Closed,
+            reason: "exception closure"
+        );
         var blackout = BlackoutInterval(
-            MondayStartUtc.AddHours(2), MondayStartUtc.AddHours(3),
-            hardBlock: false, reason: "blackout closure");
+            MondayStartUtc.AddHours(2),
+            MondayStartUtc.AddHours(3),
+            hardBlock: false,
+            reason: "blackout closure"
+        );
         var maintenance = MaintenanceInterval(
-            MondayStartUtc.AddHours(3), MondayStartUtc.AddMinutes(210),
-            hardBlock: false, reason: "maintenance closure");
+            MondayStartUtc.AddHours(3),
+            MondayStartUtc.AddMinutes(210),
+            hardBlock: false,
+            reason: "maintenance closure"
+        );
 
         var resolution = AvailabilityPrecedenceResolver.Resolve(
-            requested, [requested], [closing], [blackout], [maintenance]);
+            requested,
+            [requested],
+            [closing],
+            [blackout],
+            [maintenance]
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Closed);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.Maintenance);
@@ -392,10 +585,18 @@ public sealed class AvailabilityPrecedenceResolverTests
     public void Resolve_ShouldIgnoreAClosingLayerStartingExactlyAtRequestedEnd()
     {
         var closingAfter = Exception(
-            MondayEndUtc, MondayEndUtc.AddHours(1), AvailabilityExceptionMode.Closed);
+            MondayEndUtc,
+            MondayEndUtc.AddHours(1),
+            AvailabilityExceptionMode.Closed
+        );
 
         var resolution = AvailabilityPrecedenceResolver.Resolve(
-            RequestedInterval, [RequestedInterval], [closingAfter], [], []);
+            RequestedInterval,
+            [RequestedInterval],
+            [closingAfter],
+            [],
+            []
+        );
 
         resolution.Decision.Should().Be(AvailabilityDecision.Open);
         resolution.DecidingLayer.Should().Be(AvailabilitySourceLayer.BaseCalendar);

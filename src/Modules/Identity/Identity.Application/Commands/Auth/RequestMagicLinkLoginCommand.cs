@@ -7,10 +7,9 @@ namespace Identity.Application.Commands.Auth;
 /// Requests a passwordless magic-link login email.
 /// Response is always generic (enumeration-safe) — never reveals account existence.
 /// </summary>
-public sealed record RequestMagicLinkLoginCommand(
-    string Email,
-    string? TenantId = null
-) : ICommand<MagicLinkRequestResult>, IIdempotentCommand
+public sealed record RequestMagicLinkLoginCommand(string Email, string? TenantId = null)
+    : ICommand<MagicLinkRequestResult>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

@@ -22,14 +22,12 @@ public class LoginThemeRepository : ILoginThemeRepository
 
     public async Task<LoginTheme?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await _dbContext.LoginThemes
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+        return await _dbContext.LoginThemes.FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
     public async Task<LoginTheme?> GetBySlugAsync(string slug, CancellationToken ct = default)
     {
-        return await _dbContext.LoginThemes
-            .FirstOrDefaultAsync(t => t.Slug == slug, ct);
+        return await _dbContext.LoginThemes.FirstOrDefaultAsync(t => t.Slug == slug, ct);
     }
 
     public async Task AddAsync(LoginTheme theme, CancellationToken ct = default)
@@ -48,20 +46,20 @@ public class LoginThemeRepository : ILoginThemeRepository
         ThemeMarketplaceFilter filter,
         int page,
         int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var query = _dbContext.LoginThemes
-            .Where(t => t.IsActive)
-            .AsQueryable();
+        var query = _dbContext.LoginThemes.Where(t => t.IsActive).AsQueryable();
 
         // ── Apply filters ──
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var search = filter.Search.ToLower();
             query = query.Where(t =>
-                t.Name.ToLower().Contains(search) ||
-                (t.Description != null && t.Description.ToLower().Contains(search)) ||
-                (t.TagsJson != null && t.TagsJson.ToLower().Contains(search)));
+                t.Name.ToLower().Contains(search)
+                || (t.Description != null && t.Description.ToLower().Contains(search))
+                || (t.TagsJson != null && t.TagsJson.ToLower().Contains(search))
+            );
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Category))
@@ -86,8 +84,9 @@ public class LoginThemeRepository : ILoginThemeRepository
         {
             var layout = filter.CompatibleLayout;
             query = query.Where(t =>
-                t.CompatibleLayouts == "*" ||
-                (t.CompatibleLayouts != null && t.CompatibleLayouts.Contains(layout)));
+                t.CompatibleLayouts == "*"
+                || (t.CompatibleLayouts != null && t.CompatibleLayouts.Contains(layout))
+            );
         }
 
         if (filter.Tags is { Length: > 0 })
@@ -96,7 +95,9 @@ public class LoginThemeRepository : ILoginThemeRepository
             foreach (var tag in filter.Tags)
             {
                 var tagLower = tag.ToLower();
-                query = query.Where(t => t.TagsJson != null && t.TagsJson.ToLower().Contains(tagLower));
+                query = query.Where(t =>
+                    t.TagsJson != null && t.TagsJson.ToLower().Contains(tagLower)
+                );
             }
         }
 
@@ -105,8 +106,12 @@ public class LoginThemeRepository : ILoginThemeRepository
         {
             var tier = filter.TenantTierLevel.Value;
             query = query.Where(t =>
-                t.PricingType == Identity.Domain.Enums.ThemePricingType.Free ||
-                (t.PricingType == Identity.Domain.Enums.ThemePricingType.EditionGated && t.MinTierLevel <= tier));
+                t.PricingType == Identity.Domain.Enums.ThemePricingType.Free
+                || (
+                    t.PricingType == Identity.Domain.Enums.ThemePricingType.EditionGated
+                    && t.MinTierLevel <= tier
+                )
+            );
         }
 
         // ── Apply sorting ──
@@ -116,9 +121,10 @@ public class LoginThemeRepository : ILoginThemeRepository
             "name" => query.OrderBy(t => t.Name),
             "usage" => query.OrderByDescending(t => t.UsageCount),
             "likes" => query.OrderByDescending(t => t.LikeCount),
-            _ => query.OrderByDescending(t => t.UsageCount)
-                       .ThenByDescending(t => t.LikeCount)
-                       .ThenBy(t => t.DisplayOrder), // "popular" default
+            _ => query
+                .OrderByDescending(t => t.UsageCount)
+                .ThenByDescending(t => t.LikeCount)
+                .ThenBy(t => t.DisplayOrder), // "popular" default
         };
 
         var totalCount = await query.CountAsync(ct);
@@ -131,22 +137,29 @@ public class LoginThemeRepository : ILoginThemeRepository
         return (items, totalCount);
     }
 
-    public async Task<IReadOnlyList<LoginTheme>> GetFeaturedAsync(int limit = 6, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LoginTheme>> GetFeaturedAsync(
+        int limit = 6,
+        CancellationToken ct = default
+    )
     {
         var now = DateTime.UtcNow;
-        return await _dbContext.LoginThemes
-            .Where(t => t.IsActive && t.IsFeatured &&
-                         (t.FeaturedUntil == null || t.FeaturedUntil > now))
+        return await _dbContext
+            .LoginThemes.Where(t =>
+                t.IsActive && t.IsFeatured && (t.FeaturedUntil == null || t.FeaturedUntil > now)
+            )
             .OrderBy(t => t.DisplayOrder)
             .Take(limit)
             .AsNoTracking()
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<LoginTheme>> GetPopularAsync(int limit = 10, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LoginTheme>> GetPopularAsync(
+        int limit = 10,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.LoginThemes
-            .Where(t => t.IsActive)
+        return await _dbContext
+            .LoginThemes.Where(t => t.IsActive)
             .OrderByDescending(t => t.UsageCount)
             .ThenByDescending(t => t.LikeCount)
             .Take(limit)
@@ -154,10 +167,13 @@ public class LoginThemeRepository : ILoginThemeRepository
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<LoginTheme>> GetNewAsync(int limit = 10, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LoginTheme>> GetNewAsync(
+        int limit = 10,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.LoginThemes
-            .Where(t => t.IsActive && t.IsNew)
+        return await _dbContext
+            .LoginThemes.Where(t => t.IsActive && t.IsNew)
             .OrderByDescending(t => t.PublishedAt ?? t.CreatedAt)
             .Take(limit)
             .AsNoTracking()
@@ -166,10 +182,16 @@ public class LoginThemeRepository : ILoginThemeRepository
 
     // ─── Favorites ─────────────────────────────────────────
 
-    public async Task<bool> IsFavoritedAsync(Guid adminId, Guid themeId, CancellationToken ct = default)
+    public async Task<bool> IsFavoritedAsync(
+        Guid adminId,
+        Guid themeId,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.TenantThemeFavorites
-            .AnyAsync(f => f.AdminId == adminId && f.LoginThemeId == themeId, ct);
+        return await _dbContext.TenantThemeFavorites.AnyAsync(
+            f => f.AdminId == adminId && f.LoginThemeId == themeId,
+            ct
+        );
     }
 
     public async Task AddFavoriteAsync(TenantThemeFavorite favorite, CancellationToken ct = default)
@@ -177,36 +199,51 @@ public class LoginThemeRepository : ILoginThemeRepository
         await _dbContext.TenantThemeFavorites.AddAsync(favorite, ct);
     }
 
-    public async Task RemoveFavoriteAsync(Guid adminId, Guid themeId, CancellationToken ct = default)
+    public async Task RemoveFavoriteAsync(
+        Guid adminId,
+        Guid themeId,
+        CancellationToken ct = default
+    )
     {
-        var favorite = await _dbContext.TenantThemeFavorites
-            .FirstOrDefaultAsync(f => f.AdminId == adminId && f.LoginThemeId == themeId, ct);
+        var favorite = await _dbContext.TenantThemeFavorites.FirstOrDefaultAsync(
+            f => f.AdminId == adminId && f.LoginThemeId == themeId,
+            ct
+        );
 
         if (favorite != null)
             _dbContext.TenantThemeFavorites.Remove(favorite);
     }
 
-    public async Task<IReadOnlyList<Guid>> GetFavoriteThemeIdsAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetFavoriteThemeIdsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.TenantThemeFavorites
-            .Where(f => f.AdminId == adminId)
+        return await _dbContext
+            .TenantThemeFavorites.Where(f => f.AdminId == adminId)
             .AsNoTracking()
             .Select(f => f.LoginThemeId)
             .ToListAsync(ct);
     }
 
-    public async Task<(IReadOnlyList<LoginTheme> Items, int TotalCount)> GetFavoriteThemesPagedAsync(
+    public async Task<(
+        IReadOnlyList<LoginTheme> Items,
+        int TotalCount
+    )> GetFavoriteThemesPagedAsync(
         Guid adminId,
         int page,
         int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var query = _dbContext.TenantThemeFavorites
-            .Where(f => f.AdminId == adminId)
-            .Join(_dbContext.LoginThemes.Where(t => t.IsActive),
-                  f => f.LoginThemeId,
-                  t => t.Id,
-                  (f, t) => t)
+        var query = _dbContext
+            .TenantThemeFavorites.Where(f => f.AdminId == adminId)
+            .Join(
+                _dbContext.LoginThemes.Where(t => t.IsActive),
+                f => f.LoginThemeId,
+                t => t.Id,
+                (f, t) => t
+            )
             .OrderByDescending(t => t.LikeCount);
 
         var totalCount = await query.CountAsync(ct);
@@ -226,10 +263,13 @@ public class LoginThemeRepository : ILoginThemeRepository
         await _dbContext.ThemeApplyLogs.AddAsync(log, ct);
     }
 
-    public async Task<string?> GetCurrentThemeSlugAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<string?> GetCurrentThemeSlugAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.ThemeApplyLogs
-            .Where(l => l.TenantId == tenantId)
+        return await _dbContext
+            .ThemeApplyLogs.Where(l => l.TenantId == tenantId)
             .OrderByDescending(l => l.AppliedAt)
             .Select(l => l.ThemeSlug)
             .FirstOrDefaultAsync(ct);
@@ -237,7 +277,11 @@ public class LoginThemeRepository : ILoginThemeRepository
 
     // ─── Validation ────────────────────────────────────────
 
-    public async Task<bool> SlugExistsAsync(string slug, Guid? excludeId = null, CancellationToken ct = default)
+    public async Task<bool> SlugExistsAsync(
+        string slug,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         var query = _dbContext.LoginThemes.Where(t => t.Slug == slug);
         if (excludeId.HasValue)
@@ -248,20 +292,29 @@ public class LoginThemeRepository : ILoginThemeRepository
 
     // ─── Purchases ─────────────────────────────────────────
 
-    public async Task<HashSet<Guid>> GetPurchasedThemeIdsAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<HashSet<Guid>> GetPurchasedThemeIdsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
-        var ids = await _dbContext.LoginThemePurchases
-            .Where(p => p.TenantId == tenantId && !p.IsRefunded && !p.IsDeleted)
+        var ids = await _dbContext
+            .LoginThemePurchases.Where(p => p.TenantId == tenantId && !p.IsRefunded && !p.IsDeleted)
             .Select(p => p.LoginThemeId)
             .ToListAsync(ct);
 
         return ids.ToHashSet();
     }
 
-    public async Task<LoginThemePurchase?> GetPurchaseAsync(Guid tenantId, Guid themeId, CancellationToken ct = default)
+    public async Task<LoginThemePurchase?> GetPurchaseAsync(
+        Guid tenantId,
+        Guid themeId,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.LoginThemePurchases
-            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.LoginThemeId == themeId && !p.IsRefunded, ct);
+        return await _dbContext.LoginThemePurchases.FirstOrDefaultAsync(
+            p => p.TenantId == tenantId && p.LoginThemeId == themeId && !p.IsRefunded,
+            ct
+        );
     }
 
     public async Task AddPurchaseAsync(LoginThemePurchase purchase, CancellationToken ct = default)

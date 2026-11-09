@@ -13,7 +13,7 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, StaffMemberResponse>(),
-        ObjectMappingPair.Create<Entity, StaffMemberListResponse>()
+        ObjectMappingPair.Create<Entity, StaffMemberListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -61,10 +63,12 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
                 entity.JobTitle,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No StaffMember mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No StaffMember mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

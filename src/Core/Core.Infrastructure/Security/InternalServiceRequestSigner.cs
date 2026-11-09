@@ -32,7 +32,8 @@ public sealed class InternalServiceRequestSigner : DelegatingHandler
 
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Build a fresh nonce + timestamp for every request (prevents pre-computation and replay)
         var nonce = Guid.NewGuid().ToString("N");
@@ -54,7 +55,10 @@ public sealed class InternalServiceRequestSigner : DelegatingHandler
         request.Headers.Remove(InternalServiceOnlyFilter.NonceHeader);
 
         request.Headers.TryAddWithoutValidation(InternalServiceOnlyFilter.HmacHeader, hmac);
-        request.Headers.TryAddWithoutValidation(InternalServiceOnlyFilter.TimestampHeader, timestamp);
+        request.Headers.TryAddWithoutValidation(
+            InternalServiceOnlyFilter.TimestampHeader,
+            timestamp
+        );
         request.Headers.TryAddWithoutValidation(InternalServiceOnlyFilter.NonceHeader, nonce);
 
         return base.SendAsync(request, cancellationToken);

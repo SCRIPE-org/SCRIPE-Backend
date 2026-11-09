@@ -1,4 +1,5 @@
 using CRM.Application.Abstractions;
+
 namespace CRM.Application.DTOs.Workflows;
 
 /// <summary>

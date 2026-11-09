@@ -30,12 +30,37 @@ public sealed class ReservationTransitionTests
         [ReservationStatus.Draft] = [],
         [ReservationStatus.Requested] = [ReservationStatus.Requested],
         [ReservationStatus.Held] = [ReservationStatus.Held],
-        [ReservationStatus.PendingApproval] = [ReservationStatus.Held, ReservationStatus.PendingApproval],
+        [ReservationStatus.PendingApproval] =
+        [
+            ReservationStatus.Held,
+            ReservationStatus.PendingApproval,
+        ],
         [ReservationStatus.Confirmed] = [ReservationStatus.Held, ReservationStatus.Confirmed],
-        [ReservationStatus.CheckedIn] = [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.CheckedIn],
-        [ReservationStatus.Completed] = [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.CheckedIn, ReservationStatus.Completed],
-        [ReservationStatus.PartiallyFulfilled] = [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.PartiallyFulfilled],
-        [ReservationStatus.NoShow] = [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.NoShow],
+        [ReservationStatus.CheckedIn] =
+        [
+            ReservationStatus.Held,
+            ReservationStatus.Confirmed,
+            ReservationStatus.CheckedIn,
+        ],
+        [ReservationStatus.Completed] =
+        [
+            ReservationStatus.Held,
+            ReservationStatus.Confirmed,
+            ReservationStatus.CheckedIn,
+            ReservationStatus.Completed,
+        ],
+        [ReservationStatus.PartiallyFulfilled] =
+        [
+            ReservationStatus.Held,
+            ReservationStatus.Confirmed,
+            ReservationStatus.PartiallyFulfilled,
+        ],
+        [ReservationStatus.NoShow] =
+        [
+            ReservationStatus.Held,
+            ReservationStatus.Confirmed,
+            ReservationStatus.NoShow,
+        ],
         [ReservationStatus.Cancelled] = [ReservationStatus.Cancelled],
         [ReservationStatus.Rejected] = [ReservationStatus.Requested, ReservationStatus.Rejected],
         [ReservationStatus.Expired] = [ReservationStatus.Held, ReservationStatus.Expired],
@@ -50,7 +75,9 @@ public sealed class ReservationTransitionTests
             reservation.TransitionTo(step);
         }
 
-        reservation.Status.Should().Be(status, "arrangement must actually reach the state under test");
+        reservation
+            .Status.Should()
+            .Be(status, "arrangement must actually reach the state under test");
         return reservation;
     }
 
@@ -58,7 +85,9 @@ public sealed class ReservationTransitionTests
     public void NewReservation_StartsInDraft()
     {
         // T01. CreateBookingDraftCommandHandler relies on this default rather than assigning it.
-        new Reservation().Status.Should().Be(ReservationStatus.Draft);
+        new Reservation()
+            .Status.Should()
+            .Be(ReservationStatus.Draft);
     }
 
     [Fact]
@@ -75,14 +104,14 @@ public sealed class ReservationTransitionTests
     }
 
     [Theory]
-    [InlineData(ReservationStatus.Draft, ReservationStatus.Requested)]   // T02
-    [InlineData(ReservationStatus.Requested, ReservationStatus.Held)]    // T03
-    [InlineData(ReservationStatus.Draft, ReservationStatus.Held)]        // T04 walk-in fast path
-    [InlineData(ReservationStatus.Held, ReservationStatus.Expired)]      // T08
-    [InlineData(ReservationStatus.Held, ReservationStatus.Confirmed)]    // T06
+    [InlineData(ReservationStatus.Draft, ReservationStatus.Requested)] // T02
+    [InlineData(ReservationStatus.Requested, ReservationStatus.Held)] // T03
+    [InlineData(ReservationStatus.Draft, ReservationStatus.Held)] // T04 walk-in fast path
+    [InlineData(ReservationStatus.Held, ReservationStatus.Expired)] // T08
+    [InlineData(ReservationStatus.Held, ReservationStatus.Confirmed)] // T06
     [InlineData(ReservationStatus.Confirmed, ReservationStatus.CheckedIn)] // T09
     [InlineData(ReservationStatus.CheckedIn, ReservationStatus.Completed)] // T10
-    [InlineData(ReservationStatus.NoShow, ReservationStatus.CheckedIn)]  // T16
+    [InlineData(ReservationStatus.NoShow, ReservationStatus.CheckedIn)] // T16
     public void TransitionTo_AppliesLegalTransition(ReservationStatus from, ReservationStatus to)
     {
         var reservation = InState(from);
@@ -124,7 +153,10 @@ public sealed class ReservationTransitionTests
 
             var act = () => reservation.TransitionTo(target);
 
-            act.Should().Throw<InvalidOperationException>($"{terminal} is terminal, so {target} is unreachable");
+            act.Should()
+                .Throw<InvalidOperationException>(
+                    $"{terminal} is terminal, so {target} is unreachable"
+                );
             reservation.Status.Should().Be(terminal);
         }
     }
@@ -149,8 +181,10 @@ public sealed class ReservationTransitionTests
 
         var act = () => reservation.TransitionTo(ReservationStatus.Held);
 
-        act.Should().Throw<InvalidOperationException>()
-            .Which.Message.Should().Contain(nameof(ReservationStatus.Confirmed))
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .Which.Message.Should()
+            .Contain(nameof(ReservationStatus.Confirmed))
             .And.Contain(nameof(ReservationStatus.Held));
     }
 
@@ -159,7 +193,11 @@ public sealed class ReservationTransitionTests
     [InlineData(ReservationStatus.Draft, ReservationStatus.Confirmed, false)]
     [InlineData(ReservationStatus.Held, ReservationStatus.Expired, true)]
     [InlineData(ReservationStatus.Completed, ReservationStatus.CheckedIn, false)]
-    public void CanTransitionTo_AgreesWithTransitionTo(ReservationStatus from, ReservationStatus to, bool allowed)
+    public void CanTransitionTo_AgreesWithTransitionTo(
+        ReservationStatus from,
+        ReservationStatus to,
+        bool allowed
+    )
     {
         // Handlers branch on CanTransitionTo to return a localised Result, then call TransitionTo.
         // If the two ever disagreed, a handler would report success and then throw, so the agreement
@@ -206,4 +244,3 @@ public sealed class ReservationTransitionTests
         InState(status).IsTerminal.Should().Be(expected);
     }
 }
-

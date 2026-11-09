@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
 using CRM.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Persistence;
 
@@ -15,10 +15,9 @@ public abstract class CRMDbContext : BaseDbContext
     public CRMDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// Gets the ambient tenant identifier resolved from the current user context.
@@ -44,7 +43,8 @@ public abstract class CRMDbContext : BaseDbContext
     // Foundation DbSets
     public DbSet<CrmLead> Leads => Set<CrmLead>();
     public DbSet<CrmOpportunity> Opportunities => Set<CrmOpportunity>();
-    public DbSet<CrmOpportunityStageHistory> OpportunityStageHistory => Set<CrmOpportunityStageHistory>();
+    public DbSet<CrmOpportunityStageHistory> OpportunityStageHistory =>
+        Set<CrmOpportunityStageHistory>();
     public DbSet<CrmAccountPartyRef> AccountPartyRefs => Set<CrmAccountPartyRef>();
     public DbSet<CrmContactPartyRef> ContactPartyRefs => Set<CrmContactPartyRef>();
     public DbSet<CrmPipeline> Pipelines => Set<CrmPipeline>();
@@ -54,7 +54,8 @@ public abstract class CRMDbContext : BaseDbContext
     public DbSet<CrmDealContactRole> DealContactRoles => Set<CrmDealContactRole>();
     public DbSet<CrmRecordManagerGrant> RecordManagerGrants => Set<CrmRecordManagerGrant>();
     public new DbSet<CrmIdempotencyReceipt> IdempotencyReceipts => Set<CrmIdempotencyReceipt>();
-    public DbSet<CrmPartyOperationCorrelation> PartyCorrelations => Set<CrmPartyOperationCorrelation>();
+    public DbSet<CrmPartyOperationCorrelation> PartyCorrelations =>
+        Set<CrmPartyOperationCorrelation>();
     public DbSet<CrmLegacyOrigin> LegacyOrigins => Set<CrmLegacyOrigin>();
     public DbSet<CrmSalesActivity> SalesActivities => Set<CrmSalesActivity>();
     public DbSet<CrmTenantSettings> TenantSettings => Set<CrmTenantSettings>();

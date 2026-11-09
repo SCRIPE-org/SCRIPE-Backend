@@ -14,10 +14,9 @@ public sealed class SqlServerFinanceDbContext : FinanceDbContext
     public SqlServerFinanceDbContext(
         DbContextOptions<SqlServerFinanceDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -30,10 +29,9 @@ public sealed class OracleFinanceDbContext : FinanceDbContext
     public OracleFinanceDbContext(
         DbContextOptions<OracleFinanceDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -46,9 +44,7 @@ public sealed class PostgreSqlFinanceDbContext : FinanceDbContext
     public PostgreSqlFinanceDbContext(
         DbContextOptions<PostgreSqlFinanceDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
-
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

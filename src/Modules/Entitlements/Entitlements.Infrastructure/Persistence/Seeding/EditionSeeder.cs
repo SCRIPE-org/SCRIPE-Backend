@@ -88,7 +88,10 @@ public static class EditionSeeder
             recommendationLabels: null,
             features: GetSportsStarterFeatureValues(featureByName)
         );
-        if (c0) created++; else updated++;
+        if (c0)
+            created++;
+        else
+            updated++;
 
         var (sPro, c1) = await UpsertEditionAsync(
             editionRepo,
@@ -109,7 +112,10 @@ public static class EditionSeeder
             recommendationLabels: "[\"Most Popular\"]",
             features: GetSportsProFeatureValues(featureByName)
         );
-        if (c1) created++; else updated++;
+        if (c1)
+            created++;
+        else
+            updated++;
 
         var (sUltra, c2) = await UpsertEditionAsync(
             editionRepo,
@@ -130,7 +136,10 @@ public static class EditionSeeder
             recommendationLabels: "[\"Best Value\"]",
             features: GetSportsUltraFeatureValues(featureByName)
         );
-        if (c2) created++; else updated++;
+        if (c2)
+            created++;
+        else
+            updated++;
 
         var (sEnterprise, c3) = await UpsertEditionAsync(
             editionRepo,
@@ -151,7 +160,10 @@ public static class EditionSeeder
             recommendationLabels: null,
             features: GetSportsEnterpriseFeatureValues(featureByName)
         );
-        if (c3) created++; else updated++;
+        if (c3)
+            created++;
+        else
+            updated++;
 
         const int maxAttempts = 8;
         for (var attempt = 1; ; attempt++)
@@ -161,28 +173,49 @@ public static class EditionSeeder
                 await unitOfWork.SaveChangesAsync();
                 break;
             }
-            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ex) when (attempt < maxAttempts)
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ex)
+                when (attempt < maxAttempts)
             {
                 logger.LogWarning(
                     "EditionSeeder hit a concurrent-seed conflict on {Count} row(s) (attempt {Attempt}/{Max}) -- reloading and retrying",
-                    ex.Entries.Count, attempt, maxAttempts);
+                    ex.Entries.Count,
+                    attempt,
+                    maxAttempts
+                );
                 foreach (var entry in ex.Entries)
                 {
                     object? idVal = null;
-                    try { idVal = entry.Property("Id")?.CurrentValue; } catch { }
-                    logger.LogWarning("EditionSeeder conflict entry: {Type}, State={State}, Id={Id}",
-                        entry.Entity.GetType().FullName, entry.State, idVal);
+                    try
+                    {
+                        idVal = entry.Property("Id")?.CurrentValue;
+                    }
+                    catch { }
+                    logger.LogWarning(
+                        "EditionSeeder conflict entry: {Type}, State={State}, Id={Id}",
+                        entry.Entity.GetType().FullName,
+                        entry.State,
+                        idVal
+                    );
                     try
                     {
                         await entry.ReloadAsync();
                         if (entry.State == Microsoft.EntityFrameworkCore.EntityState.Detached)
                         {
-                            logger.LogWarning("Entity {Type} {Id} was detached after reload.", entry.Entity.GetType().FullName, idVal);
+                            logger.LogWarning(
+                                "Entity {Type} {Id} was detached after reload.",
+                                entry.Entity.GetType().FullName,
+                                idVal
+                            );
                         }
                     }
                     catch (Exception reloadEx)
                     {
-                        logger.LogWarning(reloadEx, "Failed to reload entity {Type} {Id}", entry.Entity.GetType().FullName, idVal);
+                        logger.LogWarning(
+                            reloadEx,
+                            "Failed to reload entity {Type} {Id}",
+                            entry.Entity.GetType().FullName,
+                            idVal
+                        );
                         entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
                     }
                 }
@@ -405,13 +438,18 @@ public static class EditionSeeder
             // removed admin override is never silently resurrected or destroyed by a
             // routine reseed.
             var tracked = await repo.GetWithFeaturesTrackedAsync(existing.Id) ?? existing;
-            var existingFeaturesByFeatureId = tracked.Features
-                .Where(ef => !ef.IsDeleted)
+            var existingFeaturesByFeatureId = tracked
+                .Features.Where(ef => !ef.IsDeleted)
                 .ToDictionary(ef => ef.FeatureId);
 
             foreach (var feature in features)
             {
-                if (existingFeaturesByFeatureId.TryGetValue(feature.FeatureId, out var existingFeature))
+                if (
+                    existingFeaturesByFeatureId.TryGetValue(
+                        feature.FeatureId,
+                        out var existingFeature
+                    )
+                )
                 {
                     existingFeature.Value = feature.Value;
                     existingFeature.DisplayLabelEn = feature.DisplayLabelEn;
@@ -501,7 +539,9 @@ public static class EditionSeeder
 
     // ── Sports & Venue specific feature sets ───────────────────────────
 
-    public static List<EditionFeature> GetSportsStarterFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetSportsStarterFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetFreeFeatureOverrides();
         values["Venue.Enabled"] = "true";
@@ -551,7 +591,9 @@ public static class EditionSeeder
         return BuildFeatures(features, values, labels, highlights);
     }
 
-    public static List<EditionFeature> GetSportsProFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetSportsProFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetStandardFeatureOverrides();
         values["Venue.Enabled"] = "true";
@@ -601,7 +643,9 @@ public static class EditionSeeder
         return BuildFeatures(features, values, labels, highlights);
     }
 
-    public static List<EditionFeature> GetSportsUltraFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetSportsUltraFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetEnterpriseFeatureOverrides();
         values["Venue.Enabled"] = "true";
@@ -651,7 +695,9 @@ public static class EditionSeeder
         return BuildFeatures(features, values, labels, highlights);
     }
 
-    public static List<EditionFeature> GetSportsEnterpriseFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetSportsEnterpriseFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetEnterpriseFeatureOverrides();
         values["Venue.Enabled"] = "true";

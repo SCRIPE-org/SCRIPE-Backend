@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenantFeatureDefinition;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -25,7 +25,8 @@ public sealed class UpdateTenantFeatureDefinitionCommandHandler
         ITenantFeatureDefinitionRepository repo,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repo = repo;
         _enc = enc;
@@ -33,13 +34,23 @@ public sealed class UpdateTenantFeatureDefinitionCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(UpdateTenantFeatureDefinitionCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        UpdateTenantFeatureDefinitionCommand request,
+        CancellationToken ct
+    )
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("feature definition") }]);
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("feature definition") }]
+            );
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;
 
@@ -48,12 +59,16 @@ public sealed class UpdateTenantFeatureDefinitionCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("feature definition"));
 
         if (await _repo.KeyExistsAsync(tenantId, request.Key, id, ct))
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["validation.unique", new { field = "Key" }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = "Key" }]
+            );
 
         if (!Enum.TryParse<FeatureValueType>(request.ValueType, true, out var valueType))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "ValueType" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "ValueType" }]
+            );
 
         definition.Key = request.Key.Trim().ToLowerInvariant();
         definition.DisplayNameEn = request.DisplayNameEn?.Trim();

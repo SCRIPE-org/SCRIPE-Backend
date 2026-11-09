@@ -73,13 +73,15 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
         // behavior is unchanged: deleting a FieldDefinition still transitively
         // deletes its EntityFieldValues rows via the FieldVersion cascade; this FK
         // simply isn't the path any provider is asked to enforce anything on.
-        builder.HasOne(v => v.FieldDefinitionNavigation)
+        builder
+            .HasOne(v => v.FieldDefinitionNavigation)
             .WithMany()
             .HasForeignKey(v => v.FieldDefinitionId)
             .OnDelete(DeleteBehavior.NoAction)
             .IsRequired();
 
-        builder.HasOne(v => v.FieldVersionNavigation)
+        builder
+            .HasOne(v => v.FieldVersionNavigation)
             .WithMany()
             .HasForeignKey(v => v.FieldVersionId)
             .OnDelete(DeleteBehavior.Cascade)
@@ -99,7 +101,8 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
         // history") is preserved for every path this module's own handlers take
         // (soft-delete, not raw SQL), just not for an out-of-band bulk delete
         // bypassing EF's change tracker.
-        builder.HasOne(v => v.ValueOptionNavigation)
+        builder
+            .HasOne(v => v.ValueOptionNavigation)
             .WithMany()
             .HasForeignKey(v => v.ValueOptionId)
             .OnDelete(DeleteBehavior.ClientSetNull);
@@ -112,6 +115,14 @@ public sealed class EntityFieldValueConfiguration : IEntityTypeConfiguration<Ent
         builder.HasIndex(v => v.ValueOptionId);
         // One row per (tenant, entity type, owner record, field definition) --
         // same shape as CustomFieldValueConfiguration's composite unique index.
-        builder.HasIndex(v => new { v.TenantId, v.EntityTypeKey, v.OwnerEntityId, v.FieldDefinitionId }).IsUnique();
+        builder
+            .HasIndex(v => new
+            {
+                v.TenantId,
+                v.EntityTypeKey,
+                v.OwnerEntityId,
+                v.FieldDefinitionId,
+            })
+            .IsUnique();
     }
 }

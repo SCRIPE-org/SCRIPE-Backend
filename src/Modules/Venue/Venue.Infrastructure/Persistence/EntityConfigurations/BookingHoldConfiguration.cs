@@ -19,7 +19,8 @@ public class BookingHoldConfiguration : IEntityTypeConfiguration<BookingHold>
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.ReservationId).IsRequired();
-        builder.HasOne<Reservation>()
+        builder
+            .HasOne<Reservation>()
             .WithMany()
             .HasForeignKey(e => e.ReservationId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -28,7 +29,8 @@ public class BookingHoldConfiguration : IEntityTypeConfiguration<BookingHold>
         // Nullable — T04's walk-in fast path creates a hold with no BookingRequest (T02 was
         // skipped). See BookingHold.BookingRequestId's doc comment.
         builder.Property(e => e.BookingRequestId).IsRequired(false);
-        builder.HasOne<BookingRequest>()
+        builder
+            .HasOne<BookingRequest>()
             .WithMany()
             .HasForeignKey(e => e.BookingRequestId)
             .OnDelete(DeleteBehavior.Restrict);

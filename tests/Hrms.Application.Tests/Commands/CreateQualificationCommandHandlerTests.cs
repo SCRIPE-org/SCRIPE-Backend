@@ -1,13 +1,13 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.DTOs;
-using Hrms.Application.Abstractions;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -15,7 +15,8 @@ using Entity = Hrms.Domain.Entities.Qualification;
 
 public sealed class CreateQualificationCommandHandlerTests
 {
-    private readonly IQualificationRepository _repository = Substitute.For<IQualificationRepository>();
+    private readonly IQualificationRepository _repository =
+        Substitute.For<IQualificationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -25,7 +26,14 @@ public sealed class CreateQualificationCommandHandlerTests
 
     public CreateQualificationCommandHandlerTests()
     {
-        _handler = new CreateQualificationCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        _handler = new CreateQualificationCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -36,9 +44,17 @@ public sealed class CreateQualificationCommandHandlerTests
         var staffMemberId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
-        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
-        var command = new CreateQualificationCommand("stf_1", "BSc Sports Science", "Cairo University", new DateTime(2018, 6, 1));
+        _staffReader
+            .GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
+            );
+        var command = new CreateQualificationCommand(
+            "stf_1",
+            "BSc Sports Science",
+            "Cairo University",
+            new DateTime(2018, 6, 1)
+        );
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
         // Act
@@ -61,13 +77,21 @@ public sealed class CreateQualificationCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
-        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _staffReader
+            .GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
+            );
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
-        var command = new CreateQualificationCommand("stf_1", "BSc Sports Science", "Cairo University", new DateTime(2018, 6, 1));
+        var command = new CreateQualificationCommand(
+            "stf_1",
+            "BSc Sports Science",
+            "Cairo University",
+            new DateTime(2018, 6, 1)
+        );
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -84,7 +108,12 @@ public sealed class CreateQualificationCommandHandlerTests
         // fail closed before ever reaching the tenant-scoped reader check or the repository.
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
-        var command = new CreateQualificationCommand("not-a-real-token", "BSc Sports Science", "Cairo University", null);
+        var command = new CreateQualificationCommand(
+            "not-a-real-token",
+            "BSc Sports Science",
+            "Cairo University",
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -107,11 +136,19 @@ public sealed class CreateQualificationCommandHandlerTests
         var foreignStaffId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
-        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _staffReader
+            .GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(
+                Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found.")
+            );
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new CreateQualificationCommand("stf_foreign", "BSc Sports Science", "Cairo University", null);
+        var command = new CreateQualificationCommand(
+            "stf_foreign",
+            "BSc Sports Science",
+            "Cairo University",
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -134,7 +171,12 @@ public sealed class CreateQualificationCommandHandlerTests
         var staffMemberId = Guid.NewGuid();
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
 
-        var command = new CreateQualificationCommand("stf_1", "BSc Sports Science", "Cairo University", null);
+        var command = new CreateQualificationCommand(
+            "stf_1",
+            "BSc Sports Science",
+            "Cairo University",
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

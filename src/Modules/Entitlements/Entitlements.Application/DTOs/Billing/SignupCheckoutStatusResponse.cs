@@ -6,4 +6,5 @@ namespace Entitlements.Application.DTOs;
 public sealed record SignupCheckoutStatusResponse(
     string Status,
     string SupportReference,
-    string Message);
+    string Message
+);

@@ -1,5 +1,4 @@
-﻿
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -27,7 +26,10 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     /// asserted by a test — this map and the reserving modules are the two halves of an agreement
     /// nothing else checks.
     /// </summary>
-    public static readonly IReadOnlyDictionary<string, string> QuotaFeatureMap = new Dictionary<string, string>
+    public static readonly IReadOnlyDictionary<string, string> QuotaFeatureMap = new Dictionary<
+        string,
+        string
+    >
     {
         ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
         ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
@@ -102,7 +104,13 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
                 ApplyPoolMode(limits, adminPoolMode, tenantId, parentTenantId, effectiveFeatures);
 
                 await repo.UpsertLimitsAsync(
-                    tenantId, resourceType, limits.Max, limits.PoolRootTenantId, limits.PoolMax, ct);
+                    tenantId,
+                    resourceType,
+                    limits.Max,
+                    limits.PoolRootTenantId,
+                    limits.PoolMax,
+                    ct
+                );
 
                 _logger.LogDebug(
                     "Provisioned QuotaCounter for Tenant {TenantId}: {ResourceType} Max={Max}, PoolRoot={PoolRoot}, PoolMax={PoolMax}",
@@ -151,7 +159,9 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
 
             _logger.LogInformation(
                 "QuotaCounterProvisioner: revoked {Count} quota counters for Tenant {TenantId} (Max=0, usage retained)",
-                zeroed, tenantId);
+                zeroed,
+                tenantId
+            );
         }
         catch (Exception ex)
         {

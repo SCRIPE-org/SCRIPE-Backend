@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace Integrations.Application.Commands;
 /// <summary>
 /// Handler for UpdateIntegrationCommand
 /// </summary>
-public sealed class UpdateIntegrationCommandHandler : IRequestHandler<UpdateIntegrationCommand, Result>
+public sealed class UpdateIntegrationCommandHandler
+    : IRequestHandler<UpdateIntegrationCommand, Result>
 {
     private readonly IIntegrationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,7 +23,8 @@ public sealed class UpdateIntegrationCommandHandler : IRequestHandler<UpdateInte
         IIntegrationRepository repository,
         IIdEncryptionService idEncryption,
         IIntegrationsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -37,7 +39,8 @@ public sealed class UpdateIntegrationCommandHandler : IRequestHandler<UpdateInte
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("integration") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("integration") }]
+            );
         }
         var id = decryptedId.Value;
 

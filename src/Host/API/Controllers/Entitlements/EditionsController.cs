@@ -1,27 +1,25 @@
-﻿using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
-using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
-using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+﻿using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Editions.CreateEdition;
 using Entitlements.Application.Commands.Editions.DeleteEdition;
 using Entitlements.Application.Commands.Editions.RemoveEditionFeature;
 using Entitlements.Application.Commands.Editions.SetEditionFeature;
 using Entitlements.Application.Commands.Editions.SetEditionPrices;
 using Entitlements.Application.Commands.Editions.UpdateEdition;
+using Entitlements.Application.Commands.EditionVersions.CancelEditionVersion;
+using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
+using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
-using Entitlements.Application.Queries.EditionVersions.GetEditionVersions;
+using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Editions.GetEditionById;
 using Entitlements.Application.Queries.Editions.GetEditionPrices;
 using Entitlements.Application.Queries.Editions.GetEditions;
+using Entitlements.Application.Queries.EditionVersions.GetEditionVersions;
 using Entitlements.Application.Queries.Pricing.PreviewPrice;
-using API.Extensions;
-using Asp.Versioning;
-using Core.Application.Authorization;
-using Core.Application.Common;
-using Core.Infrastructure.Architecture;
-
-using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -63,9 +61,7 @@ public class EditionsController : ControllerBase
         var query = new GetEditionsQuery(page, pageSize, search, includeRetired);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get edition by ID with all feature values.</summary>
@@ -188,9 +184,14 @@ public class EditionsController : ControllerBase
     )
     {
         var command = new SetEditionFeatureCommand(
-            editionId, featureId, request.Value,
-            request.DisplayLabelEn, request.DisplayLabelAr,
-            request.IsHighlight, request.HighlightOrder);
+            editionId,
+            featureId,
+            request.Value,
+            request.DisplayLabelEn,
+            request.DisplayLabelAr,
+            request.IsHighlight,
+            request.HighlightOrder
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -310,18 +311,27 @@ public class EditionsController : ControllerBase
         Dictionary<string, (string? En, string? Ar)>? labelOverrides = null;
         if (request.DisplayLabelOverrides != null && request.DisplayLabelOverrides.Count > 0)
         {
-            labelOverrides = request.DisplayLabelOverrides
-                .ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.En, kvp.Value.Ar));
+            labelOverrides = request.DisplayLabelOverrides.ToDictionary(
+                kvp => kvp.Key,
+                kvp => (kvp.Value.En, kvp.Value.Ar)
+            );
         }
 
         Dictionary<string, (bool IsHighlight, int HighlightOrder)>? highlightOverrides = null;
         if (request.HighlightOverrides != null && request.HighlightOverrides.Count > 0)
         {
-            highlightOverrides = request.HighlightOverrides
-                .ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.IsHighlight, kvp.Value.HighlightOrder));
+            highlightOverrides = request.HighlightOverrides.ToDictionary(
+                kvp => kvp.Key,
+                kvp => (kvp.Value.IsHighlight, kvp.Value.HighlightOrder)
+            );
         }
 
-        var command = new DirectApplyEditionFeaturesCommand(editionId, request.FeatureValues, labelOverrides, highlightOverrides);
+        var command = new DirectApplyEditionFeaturesCommand(
+            editionId,
+            request.FeatureValues,
+            labelOverrides,
+            highlightOverrides
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -380,17 +390,10 @@ public class EditionsController : ControllerBase
         var priceEntries = new List<EditionPriceEntry>();
         foreach (var p in request.Prices)
         {
-            priceEntries.Add(new EditionPriceEntry(
-                p.Currency,
-                p.BillingCycle,
-                p.Amount
-            ));
+            priceEntries.Add(new EditionPriceEntry(p.Currency, p.BillingCycle, p.Amount));
         }
 
-        var command = new SetEditionPricesCommand(
-            editionId,
-            priceEntries
-        );
+        var command = new SetEditionPricesCommand(editionId, priceEntries);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -410,11 +413,7 @@ public class EditionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var query = new PreviewPriceQuery(
-            editionId,
-            currency,
-            type
-        );
+        var query = new PreviewPriceQuery(editionId, currency, type);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess

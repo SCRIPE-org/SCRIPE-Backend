@@ -19,7 +19,8 @@ public static class DashboardPresetSeeder
     public static async Task SeedIfEmptyAsync(
         IdentityDbContext context,
         ILogger logger,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (await context.DashboardPresets.AnyAsync(ct))
         {
@@ -59,7 +60,9 @@ public static class DashboardPresetSeeder
             // non-empty), so an existing database keeps the old row. Reseed to
             // pick this up.
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "SCRIPE Default",
                 slug: "scripe-default",
                 description: "The official SCRIPE default — the nexus workspace shell with the standard platform colours.",
@@ -133,12 +136,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "elevate",
   "hoverEffectIntensity": "none"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #2 — Dark Professional
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Dark Professional",
                 slug: "dark-professional",
                 description: "Sleek dark-first theme with indigo accents, filled inputs, and minimal table styling — easy on the eyes for all-day use.",
@@ -212,12 +217,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "glow",
   "hoverEffectIntensity": "small"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #3 — Minimal White
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Minimal White",
                 slug: "minimal-white",
                 description: "Ultra-clean whitespace design with thin borders, muted slate tones, and no animations — content takes center stage.",
@@ -291,12 +298,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "none",
   "hoverEffectIntensity": "none"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #4 — Corporate Blue
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Corporate Blue",
                 slug: "corporate-blue",
                 description: "Traditional enterprise blue with classic layout, bordered tables, and compact information density.",
@@ -370,12 +379,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "elevate",
   "hoverEffectIntensity": "small"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #5 — Emerald Fresh
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Emerald Fresh",
                 slug: "emerald-fresh",
                 description: "Vibrant green tones with mint backgrounds, pill-shaped buttons, and friendly rounded elements — energizing and modern.",
@@ -449,12 +460,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "scale",
   "hoverEffectIntensity": "small"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #6 — Midnight Violet
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Midnight Violet",
                 slug: "midnight-violet",
                 description: "Deep purple dark theme with glass-style components, neon glow effects, and electric violet accents — futuristic and immersive.",
@@ -528,12 +541,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "glow",
   "hoverEffectIntensity": "strong"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #7 — Warm Amber
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Warm Amber",
                 slug: "warm-amber",
                 description: "Organic amber-and-cream tones with warm backgrounds, elegant components, and earthy styling — cozy and inviting.",
@@ -607,12 +622,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "elevate",
   "hoverEffectIntensity": "small"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #8 — High Contrast (WCAG/A11y)
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "High Contrast",
                 slug: "high-contrast",
                 description: "Accessibility-first design with maximum contrast ratios, no animations, sharp borders, and clear focus indicators — WCAG AAA optimized.",
@@ -686,12 +703,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "none",
   "hoverEffectIntensity": "none"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #9 — Compact Data-Dense
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Compact Data-Dense",
                 slug: "compact-data-dense",
                 description: "Maximum information density with compact spacing, small fonts, and tight layouts for power users managing large datasets.",
@@ -765,12 +784,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "none",
   "hoverEffectIntensity": "none"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #10 — Neon Cyberpunk
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Neon Cyberpunk",
                 slug: "neon-cyberpunk",
                 description: "Electric neon accents on deep black backgrounds with cyberpunk-styled components, matrix animations, and intense glow effects.",
@@ -844,12 +865,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "glow",
   "hoverEffectIntensity": "strong"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #11 — Executive Gold
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Executive Gold",
                 slug: "executive-gold",
                 description: "Premium gold-and-navy luxury theme with executive layout, elegant serif-inspired components, and refined animations.",
@@ -923,12 +946,14 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "elevate",
   "hoverEffectIntensity": "medium"
 }
-"""),
-
+"""
+            ),
             // ═══════════════════════════════════════════════════════════
             // #12 — Rose Elegant
             // ═══════════════════════════════════════════════════════════
-            Create(ref order, now,
+            Create(
+                ref order,
+                now,
                 name: "Rose Elegant",
                 slug: "rose-elegant",
                 description: "Delicate rose-pink tones with rose backgrounds, organic form elements, and soft animations — refined and welcoming.",
@@ -1002,7 +1027,8 @@ public static class DashboardPresetSeeder
   "hoverEffectType": "scale",
   "hoverEffectIntensity": "small"
 }
-"""),
+"""
+            ),
         };
     }
 
@@ -1015,7 +1041,8 @@ public static class DashboardPresetSeeder
         string category,
         string accent,
         string tags,
-        string themeData)
+        string themeData
+    )
     {
         return new DashboardPreset
         {

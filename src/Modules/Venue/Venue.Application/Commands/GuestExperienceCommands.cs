@@ -10,8 +10,10 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Exchanges an unauthenticated fragment bearer token (from POST body) for an authenticated guest session.
 /// </summary>
-public sealed record ExchangeGuestSessionCommand(
-    string Token) : ICommand<ExchangeGuestSessionResponse>, IIdempotentCommand, IContainsSecretsInResponse
+public sealed record ExchangeGuestSessionCommand(string Token)
+    : ICommand<ExchangeGuestSessionResponse>,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -22,8 +24,11 @@ public sealed record ExchangeGuestSessionCommand(
 public sealed record CancelGuestReservationCommand(
     GuestSessionData Session,
     string? Reason,
-    string? IdempotencyKey = null) : ICommand<CancelGuestReservationResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand{
-    public string? IdempotencyKey { get; set; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+    string? IdempotencyKey = null
+) : ICommand<CancelGuestReservationResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; set; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string IdempotencyOperationKey => "Venue.GuestCancelReservation";
     public bool HasCustomIdempotencyStore => true;
 
@@ -35,8 +40,10 @@ public sealed record CancelGuestReservationCommand(
 /// <summary>
 /// Operator command to generate/regenerate a secure guest access link for a reservation.
 /// </summary>
-public sealed record GenerateGuestAccessCommand(
-    string EncryptedReservationId) : ICommand<GenerateGuestAccessResponse>, IIdempotentCommand, IContainsSecretsInResponse
+public sealed record GenerateGuestAccessCommand(string EncryptedReservationId)
+    : ICommand<GenerateGuestAccessResponse>,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -44,9 +51,9 @@ public sealed record GenerateGuestAccessCommand(
 /// <summary>
 /// Operator command to revoke any active guest access link for a reservation.
 /// </summary>
-public sealed record RevokeGuestAccessCommand(
-    string EncryptedReservationId,
-    string? Reason = null) : ICommand<bool>, IIdempotentCommand
+public sealed record RevokeGuestAccessCommand(string EncryptedReservationId, string? Reason = null)
+    : ICommand<bool>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -57,7 +64,8 @@ public sealed record RevokeGuestAccessCommand(
 /// </summary>
 public sealed record SendGuestLinkCommand(
     string EncryptedReservationId,
-    string? RecipientEmail = null) : ICommand<SendGuestLinkResponse>, IIdempotentCommand
+    string? RecipientEmail = null
+) : ICommand<SendGuestLinkResponse>, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

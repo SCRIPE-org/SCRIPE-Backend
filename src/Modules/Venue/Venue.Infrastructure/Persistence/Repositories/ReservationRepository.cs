@@ -178,8 +178,8 @@ public class ReservationRepository : Repository<Entity, Guid>, IReservationRepos
             // RowVersion, so a later SaveChanges on the already-tracked aggregate would otherwise
             // fail with a false concurrency conflict. Refresh only the token: reloading the full
             // entity would move its tracked Status before callers reapply the domain transition.
-            var trackedReservation = Context.ChangeTracker
-                .Entries<Entity>()
+            var trackedReservation = Context
+                .ChangeTracker.Entries<Entity>()
                 .FirstOrDefault(entry => entry.Entity.Id == reservationId);
             if (trackedReservation is not null)
             {

@@ -11,10 +11,8 @@ namespace Entitlements.Application.Commands.Onboarding.SubmitOnboardingAnswer;
 public sealed record SubmitOnboardingAnswerCommand(
     /// <summary>Session reference string (from signup wizard state, not a DB FK).</summary>
     string SessionRef,
-
     /// <summary>The stable question Key slug (e.g. "industry", "team_size").</summary>
     string QuestionKey,
-
     /// <summary>JSON array of selected option Values, e.g. ["51-200"] or ["compliance","erp"].</summary>
     string ValueJson
 ) : ICommand, IIdempotentCommand

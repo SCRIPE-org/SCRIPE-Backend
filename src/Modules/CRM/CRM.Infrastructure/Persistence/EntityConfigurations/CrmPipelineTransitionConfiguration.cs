@@ -26,11 +26,16 @@ public class CrmPipelineTransitionConfiguration : IEntityTypeConfiguration<CrmPi
         builder.Property(e => e.Direction).IsRequired().HasMaxLength(32).HasDefaultValue("forward");
         builder.Property(e => e.SourcePort).HasMaxLength(16);
         builder.Property(e => e.TargetPort).HasMaxLength(16);
-        builder.Property(e => e.DomainEventKey).IsRequired().HasMaxLength(100).HasDefaultValue("GenericEvent");
+        builder
+            .Property(e => e.DomainEventKey)
+            .IsRequired()
+            .HasMaxLength(100)
+            .HasDefaultValue("GenericEvent");
         builder.Property(e => e.TriggersJson).HasMaxLength(2000);
         builder.Property(e => e.PropertiesJson).HasMaxLength(4000);
 
-        builder.HasMany(e => e.Rules)
+        builder
+            .HasMany(e => e.Rules)
             .WithOne(e => e.Transition)
             .HasForeignKey(e => e.TransitionId)
             .OnDelete(DeleteBehavior.Cascade);

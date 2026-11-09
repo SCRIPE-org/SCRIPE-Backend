@@ -13,9 +13,20 @@ namespace CRM.Application.Commands.Settings;
 public sealed class UpdateCrmUserPreferencesCommandHandler
     : IRequestHandler<UpdateCrmUserPreferencesCommand, Result<CrmSettingsResponseDto>>
 {
-    private static readonly HashSet<string> SupportedCurrencies = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> SupportedCurrencies = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        "SAR", "EGP", "USD", "EUR", "AED", "GBP", "KWD", "QAR", "BHD", "OMR"
+        "SAR",
+        "EGP",
+        "USD",
+        "EUR",
+        "AED",
+        "GBP",
+        "KWD",
+        "QAR",
+        "BHD",
+        "OMR",
     };
 
     private readonly ICrmSettingsRepository _settingsRepository;
@@ -28,7 +39,8 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
     public UpdateCrmUserPreferencesCommandHandler(
         ICrmSettingsRepository settingsRepository,
         ICurrentUser currentUser,
-        ICurrencyExchangeService? currencyExchangeService = null)
+        ICurrencyExchangeService? currencyExchangeService = null
+    )
     {
         _settingsRepository = settingsRepository;
         _currentUser = currentUser;
@@ -40,64 +52,109 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
     /// </summary>
     public async Task<Result<CrmSettingsResponseDto>> Handle(
         UpdateCrmUserPreferencesCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var userId = _currentUser.Id;
         if (!userId.HasValue || userId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         string? normalizedOverrideCurrency = null;
-        if (!string.IsNullOrWhiteSpace(request.OverrideCurrencyCode) &&
-            !string.Equals(request.OverrideCurrencyCode.Trim(), "INHERIT", StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.OverrideCurrencyCode)
+            && !string.Equals(
+                request.OverrideCurrencyCode.Trim(),
+                "INHERIT",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             var candidate = request.OverrideCurrencyCode.Trim().ToUpperInvariant();
             if (!SupportedCurrencies.Contains(candidate))
             {
-                return Error.Validation("CRM_INVALID_OVERRIDE_CURRENCY", $"Unsupported currency code '{candidate}'.");
+                return Error.Validation(
+                    "CRM_INVALID_OVERRIDE_CURRENCY",
+                    $"Unsupported currency code '{candidate}'."
+                );
             }
 
             normalizedOverrideCurrency = candidate;
         }
 
-        var viewMode = string.Equals(request.DefaultDealViewMode, "Table", StringComparison.OrdinalIgnoreCase)
-            ? "Table"
-            : string.Equals(request.DefaultDealViewMode, "SplitPane", StringComparison.OrdinalIgnoreCase)
+        var viewMode =
+            string.Equals(request.DefaultDealViewMode, "Table", StringComparison.OrdinalIgnoreCase)
+                ? "Table"
+            : string.Equals(
+                request.DefaultDealViewMode,
+                "SplitPane",
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? "SplitPane"
-                : "Kanban";
+            : "Kanban";
 
-        var cardDensity = string.Equals(request.CardDensity, "Compact", StringComparison.OrdinalIgnoreCase)
+        var cardDensity = string.Equals(
+            request.CardDensity,
+            "Compact",
+            StringComparison.OrdinalIgnoreCase
+        )
             ? "Compact"
             : "Comfortable";
 
-        var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(tenantId.Value, ct);
+        var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(
+            tenantId.Value,
+            ct
+        );
         if (!tenantSettings.AllowUserCurrencyOverride && normalizedOverrideCurrency is not null)
         {
             return Error.Forbidden(
                 "CRM_CURRENCY_OVERRIDE_LOCKED",
-                "Personal display currency override is locked by the tenant administrator.");
+                "Personal display currency override is locked by the tenant administrator."
+            );
         }
 
-        var userPrefs = await _settingsRepository.GetOrCreateUserPreferencesAsync(tenantId.Value, userId.Value, ct);
-        if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && userPrefs.RowVersion is { Length: > 0 })
+        var userPrefs = await _settingsRepository.GetOrCreateUserPreferencesAsync(
+            tenantId.Value,
+            userId.Value,
+            ct
+        );
+        if (
+            !string.IsNullOrWhiteSpace(request.ExpectedRowVersion)
+            && userPrefs.RowVersion is { Length: > 0 }
+        )
         {
             var currentRowVersion = Convert.ToBase64String(userPrefs.RowVersion);
-            if (!string.Equals(currentRowVersion, request.ExpectedRowVersion.Trim(), StringComparison.Ordinal))
+            if (
+                !string.Equals(
+                    currentRowVersion,
+                    request.ExpectedRowVersion.Trim(),
+                    StringComparison.Ordinal
+                )
+            )
             {
                 return Error.Conflict(
                     "CRM_CONCURRENCY_CONFLICT",
-                    "Your user preferences were modified in another session. Please reload and try again.");
+                    "Your user preferences were modified in another session. Please reload and try again."
+                );
             }
         }
 
-        userPrefs.OverrideCurrencyCode = tenantSettings.AllowUserCurrencyOverride ? normalizedOverrideCurrency : null;
+        userPrefs.OverrideCurrencyCode = tenantSettings.AllowUserCurrencyOverride
+            ? normalizedOverrideCurrency
+            : null;
         userPrefs.DefaultDealViewMode = viewMode;
         userPrefs.DefaultPipelineCode = string.IsNullOrWhiteSpace(request.DefaultPipelineCode)
             ? "default"
@@ -113,6 +170,7 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
         return await GetCrmSettingsQueryHandler.BuildResponseAsync(
             tenantSettings,
             userPrefs,
-            _currencyExchangeService);
+            _currencyExchangeService
+        );
     }
 }

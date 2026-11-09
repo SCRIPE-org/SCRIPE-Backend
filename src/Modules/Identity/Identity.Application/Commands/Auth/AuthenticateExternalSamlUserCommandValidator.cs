@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for AuthenticateExternalSamlUserCommand.
 /// </summary>
-public sealed class AuthenticateExternalSamlUserCommandValidator : AbstractValidator<AuthenticateExternalSamlUserCommand>
+public sealed class AuthenticateExternalSamlUserCommandValidator
+    : AbstractValidator<AuthenticateExternalSamlUserCommand>
 {
     public AuthenticateExternalSamlUserCommandValidator()
     {

@@ -66,15 +66,17 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         // Only apply to endpoints decorated with [InternalServiceOnly]
-        var hasAttribute = context.ActionDescriptor.EndpointMetadata
-            .Any(em => em is InternalServiceOnlyAttribute);
+        var hasAttribute = context.ActionDescriptor.EndpointMetadata.Any(em =>
+            em is InternalServiceOnlyAttribute
+        );
 
         if (!hasAttribute)
         {
             return;
         }
 
-        var configuration = context.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+        var configuration =
+            context.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
         string sharedSecret;
         try
         {
@@ -89,11 +91,16 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
         }
 
         // Extract all three required headers
-        if (!context.HttpContext.Request.Headers.TryGetValue(HmacHeader, out var providedHmac) ||
-            !context.HttpContext.Request.Headers.TryGetValue(TimestampHeader, out var providedTs) ||
-            !context.HttpContext.Request.Headers.TryGetValue(NonceHeader, out var providedNonce))
+        if (
+            !context.HttpContext.Request.Headers.TryGetValue(HmacHeader, out var providedHmac)
+            || !context.HttpContext.Request.Headers.TryGetValue(TimestampHeader, out var providedTs)
+            || !context.HttpContext.Request.Headers.TryGetValue(NonceHeader, out var providedNonce)
+        )
         {
-            Reject(context, "Missing required internal security headers (X-Internal-Key, X-Internal-Ts, X-Internal-Nonce).");
+            Reject(
+                context,
+                "Missing required internal security headers (X-Internal-Key, X-Internal-Ts, X-Internal-Nonce)."
+            );
             return;
         }
 
@@ -109,10 +116,15 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
         {
             _logger.LogWarning(
                 "Internal request rejected: clock skew {Skew:g} exceeded ±{Max:g}. Source={Source} Path={Path}",
-                skew, MaxClockSkew,
+                skew,
+                MaxClockSkew,
                 context.HttpContext.Connection.RemoteIpAddress,
-                context.HttpContext.Request.Path);
-            Reject(context, "Request timestamp is outside the acceptable window. Possible replay attack.");
+                context.HttpContext.Request.Path
+            );
+            Reject(
+                context,
+                "Request timestamp is outside the acceptable window. Possible replay attack."
+            );
             return;
         }
 
@@ -126,14 +138,19 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
         // 3. Compute expected HMAC and compare using constant-time equality (prevents timing attacks)
         var expectedHmac = ComputeHmac(sharedSecret!, canonical);
 
-        if (!CryptographicOperations.FixedTimeEquals(
+        if (
+            !CryptographicOperations.FixedTimeEquals(
                 Encoding.UTF8.GetBytes(providedHmac!),
-                Encoding.UTF8.GetBytes(expectedHmac)))
+                Encoding.UTF8.GetBytes(expectedHmac)
+            )
+        )
         {
             _logger.LogWarning(
                 "Internal request rejected: HMAC mismatch. Source={Source} Method={Method} Path={Path}",
                 context.HttpContext.Connection.RemoteIpAddress,
-                method, path);
+                method,
+                path
+            );
             Reject(context, "Invalid internal request signature.");
             return;
         }
@@ -145,8 +162,12 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
     /// Builds the canonical string to sign, in the same spirit as AWS Signature V4.
     /// Format: "METHOD\nPATH\nNONCE\nTIMESTAMP"
     /// </summary>
-    internal static string BuildCanonical(string method, string path, string nonce, string timestamp)
-        => $"{method}\n{path}\n{nonce}\n{timestamp}";
+    internal static string BuildCanonical(
+        string method,
+        string path,
+        string nonce,
+        string timestamp
+    ) => $"{method}\n{path}\n{nonce}\n{timestamp}";
 
     private static string ComputeHmac(string secret, string message)
     {

@@ -1,7 +1,7 @@
+using Identity.Application.Tests.TestSupport;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Infrastructure.Persistence.Repositories;
-using Identity.Application.Tests.TestSupport;
 
 namespace Identity.Application.Tests;
 
@@ -23,7 +23,12 @@ public sealed class TenantContextGrantRepositoryTests
             IsProtected = true,
             IsSuperAdmin = true,
         };
-        var tenant = new Tenant { Id = tenantId, Name = "Grant target", Code = "GRANT-TARGET" };
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Name = "Grant target",
+            Code = "GRANT-TARGET",
+        };
         context.Admins.Add(admin);
         context.Tenants.Add(tenant);
         var grant = new OperationalScopeGrant

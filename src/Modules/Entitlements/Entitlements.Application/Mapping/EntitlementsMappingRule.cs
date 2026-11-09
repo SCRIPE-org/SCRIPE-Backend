@@ -27,17 +27,13 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
         // ── Complex: Edition→EditionResponse (nested prices + features list) ──
         ObjectMappingPair.Create<Edition, EditionResponse>(),
         ObjectMappingPair.Create<Edition, EditionListResponse>(),
-
         // ── Complex: TenantSubscription (multi-enum strings, nullable fk nav) ─
         ObjectMappingPair.Create<TenantSubscription, SubscriptionResponse>(),
         ObjectMappingPair.Create<TenantSubscription, SubscriptionListResponse>(),
-
         // ── Complex: FeatureOverrideResponse (computed cost adjustment fields) ─
         ObjectMappingPair.Create<TenantFeatureOverride, FeatureOverrideResponse>(),
-
         // ── Complex: Invoice→InvoiceResponse (nested line items + transactions)─
         ObjectMappingPair.Create<Invoice, InvoiceResponse>(),
-
         // NOTE: Feature→FeatureResponse, Feature→FeatureListResponse,
         // EditionFeature→EditionFeatureDto, InvoiceLineItem→InvoiceLineItemResponse,
         // PaymentTransaction→PaymentTransactionResponse have been MOVED to
@@ -54,20 +50,36 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
         return source switch
         {
-            Edition edition when destinationType == typeof(EditionResponse) => ToEdition(edition, mapper),
-            Edition edition when destinationType == typeof(EditionListResponse) => ToEditionList(edition),
-            TenantSubscription subscription when destinationType == typeof(SubscriptionResponse) => ToSubscription(subscription),
-            TenantSubscription subscription when destinationType == typeof(SubscriptionListResponse) => ToSubscriptionList(subscription),
-            TenantFeatureOverride over when destinationType == typeof(FeatureOverrideResponse) => ToOverride(over),
-            Invoice invoice when destinationType == typeof(InvoiceResponse) => ToInvoice(invoice, mapper),
+            Edition edition when destinationType == typeof(EditionResponse) => ToEdition(
+                edition,
+                mapper
+            ),
+            Edition edition when destinationType == typeof(EditionListResponse) => ToEditionList(
+                edition
+            ),
+            TenantSubscription subscription when destinationType == typeof(SubscriptionResponse) =>
+                ToSubscription(subscription),
+            TenantSubscription subscription
+                when destinationType == typeof(SubscriptionListResponse) => ToSubscriptionList(
+                subscription
+            ),
+            TenantFeatureOverride over when destinationType == typeof(FeatureOverrideResponse) =>
+                ToOverride(over),
+            Invoice invoice when destinationType == typeof(InvoiceResponse) => ToInvoice(
+                invoice,
+                mapper
+            ),
             _ => throw new InvalidOperationException(
-                $"No Entitlements mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'.")
+                $"No Entitlements mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
+            ),
         };
     }
 
@@ -87,7 +99,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.IsSystem,
             src.IsMarketingOnly,
             src.CreatedAt,
-            src.ModifiedAt);
+            src.ModifiedAt
+        );
 
     private FeatureListResponse ToFeatureList(Feature src) =>
         new(
@@ -103,7 +116,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.Module,
             src.IsSystem,
             src.IsMarketingOnly,
-            src.CreatedAt);
+            src.CreatedAt
+        );
 
     private EditionFeatureDto ToEditionFeature(EditionFeature src) =>
         new(
@@ -119,7 +133,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.DisplayLabelAr,
             src.Feature.IsMarketingOnly,
             src.IsHighlight,
-            src.HighlightOrder);
+            src.HighlightOrder
+        );
 
     private EditionResponse ToEdition(Edition src, IMapper mapper) =>
         new(
@@ -138,15 +153,20 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.OverflowPolicy.ToString(),
             mapper.Map<List<EditionFeatureDto>>(src.Features.Where(ef => !ef.IsDeleted)),
             src.Prices != null
-                ? src.Prices.Select(p => new EditionPriceResponse(
-                    _ids.Encrypt(p.EditionId),
-                    p.Currency.ToString(),
-                    p.BillingCycle.ToString(),
-                    p.Amount)).ToList()
+                ? src
+                    .Prices.Select(p => new EditionPriceResponse(
+                        _ids.Encrypt(p.EditionId),
+                        p.Currency.ToString(),
+                        p.BillingCycle.ToString(),
+                        p.Amount
+                    ))
+                    .ToList()
                 : new List<EditionPriceResponse>(),
             src.Prices != null
-                ? src.Prices
-                    .Where(p => p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly)
+                ? src
+                    .Prices.Where(p =>
+                        p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly
+                    )
                     .Select(p => (decimal?)p.Amount)
                     .FirstOrDefault()
                 : null,
@@ -166,7 +186,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.TierLevel,
             src.IsSelfServiceEnabled,
             src.IsContactSalesOnly,
-            src.IsFree);
+            src.IsFree
+        );
 
     private EditionListResponse ToEditionList(Edition src) =>
         new(
@@ -181,15 +202,18 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.FallbackEdition != null ? src.FallbackEdition.Name : null,
             src.Features != null
                 ? src.Features.Count(ef =>
-                    !ef.IsDeleted &&
-                    !string.IsNullOrWhiteSpace(ef.Value) &&
-                    ef.Value != "false" &&
-                    ef.Value != "0")
+                    !ef.IsDeleted
+                    && !string.IsNullOrWhiteSpace(ef.Value)
+                    && ef.Value != "false"
+                    && ef.Value != "0"
+                )
                 : 0,
             src.CreatedAt,
             src.Prices != null
-                ? src.Prices
-                    .Where(p => p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly)
+                ? src
+                    .Prices.Where(p =>
+                        p.Currency == Currency.USD && p.BillingCycle == BillingCycle.Monthly
+                    )
                     .Select(p => (decimal?)p.Amount)
                     .FirstOrDefault()
                 : null,
@@ -203,7 +227,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.MaxActiveSubscriptions,
             src.IsSelfServiceEnabled,
             src.IsContactSalesOnly,
-            src.IsFree);
+            src.IsFree
+        );
 
     private SubscriptionResponse ToSubscription(TenantSubscription src) =>
         new(
@@ -238,7 +263,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.RefundedAt,
             src.RefundReason,
             src.GatewayCustomerId,
-            src.GatewaySubscriptionId);
+            src.GatewaySubscriptionId
+        );
 
     private SubscriptionListResponse ToSubscriptionList(TenantSubscription src) =>
         new(
@@ -270,7 +296,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.RefundedAt,
             src.RefundReason,
             src.GatewayCustomerId,
-            src.GatewaySubscriptionId);
+            src.GatewaySubscriptionId
+        );
 
     private FeatureOverrideResponse ToOverride(TenantFeatureOverride src) =>
         new(
@@ -288,7 +315,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
                 : null,
             src.CostAdjustment != null && !src.CostAdjustment.IsDeleted
                 ? src.CostAdjustment.Reason
-                : null);
+                : null
+        );
 
     private InvoiceResponse ToInvoice(Invoice src, IMapper mapper) =>
         new(
@@ -311,7 +339,8 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.Notes,
             src.CreatedAt,
             mapper.Map<List<InvoiceLineItemResponse>>(src.LineItems),
-            mapper.Map<List<PaymentTransactionResponse>>(src.Transactions));
+            mapper.Map<List<PaymentTransactionResponse>>(src.Transactions)
+        );
 
     private InvoiceLineItemResponse ToInvoiceLineItem(InvoiceLineItem src) =>
         new(_ids.Encrypt(src.Id), src.Description, src.Quantity, src.UnitPrice, src.Total);
@@ -330,5 +359,6 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             src.FailureReason,
             src.ProcessedAt,
             src.RefundedAt,
-            src.CreatedAt);
+            src.CreatedAt
+        );
 }

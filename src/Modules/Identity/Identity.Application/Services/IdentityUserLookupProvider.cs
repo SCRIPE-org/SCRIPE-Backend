@@ -64,7 +64,8 @@ namespace Identity.Application.Services;
 /// </summary>
 public sealed class IdentityUserLookupProvider(
     IUserRepository users,
-    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
+    IRestrictedFieldsResolver restrictedFields
+) : IEntityLookupProvider
 {
     public const string UserKey = "identity.user";
 
@@ -73,7 +74,10 @@ public sealed class IdentityUserLookupProvider(
     public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
-        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
+        EntityLookupRequest request,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(UserSearchOrProjectionFields))
@@ -104,9 +108,10 @@ public sealed class IdentityUserLookupProvider(
         if (ContactSearchNormalizer.TryNormalizeEmail(request.Search, out var normalizedEmail))
         {
             emailSearchAliases = string.Equals(
-                    normalizedEmail.SearchKey,
-                    normalizedEmail.UnicodeSearchKey,
-                    StringComparison.OrdinalIgnoreCase)
+                normalizedEmail.SearchKey,
+                normalizedEmail.UnicodeSearchKey,
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? [normalizedEmail.SearchKey]
                 : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
         }
@@ -117,13 +122,17 @@ public sealed class IdentityUserLookupProvider(
             request.Search,
             accessibleTenantIds: scope.TenantIds,
             ct,
-            emailSearchAliases);
+            emailSearchAliases
+        );
 
-        var projected = items
-            .Select(Project)
-            .ToList();
+        var projected = items.Select(Project).ToList();
 
-        return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EntityLookupRow>(
+            projected,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 
     /// <summary>
@@ -132,7 +141,11 @@ public sealed class IdentityUserLookupProvider(
     /// path, so the single-row projection cannot drift wider than the picker's.
     /// </summary>
     public async Task<EntityLookupRow?> ResolveAsync(
-        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
+        string entityTypeKey,
+        Guid entityId,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(UserProjectionFields))
@@ -170,19 +183,24 @@ public sealed class IdentityUserLookupProvider(
     /// not needed in order to grey out a row.
     /// </para>
     /// </summary>
-    private static EntityLookupRow Project(Domain.Entities.User user) => new(
-        new EntityLookupItem(
-            user.Id,
-            BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
-            user.Username,
-            IsActive: user.IsActive),
-        // Non-nullable on User, so this is never null and a user row can never be platform-owned.
-        // Reported anyway rather than hardcoded to a constant, because what the registry checks is the
-        // row's REAL owner against the caller's tenant list -- "not platform-owned" is a weaker claim
-        // and would stop being true the moment this provider grew a second key.
-        user.TenantId);
+    private static EntityLookupRow Project(Domain.Entities.User user) =>
+        new(
+            new EntityLookupItem(
+                user.Id,
+                BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
+                user.Username,
+                IsActive: user.IsActive
+            ),
+            // Non-nullable on User, so this is never null and a user row can never be platform-owned.
+            // Reported anyway rather than hardcoded to a constant, because what the registry checks is the
+            // row's REAL owner against the caller's tenant list -- "not platform-owned" is a weaker claim
+            // and would stop being true the moment this provider grew a second key.
+            user.TenantId
+        );
 
-    private static readonly HashSet<string> UserProjectionFields = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> UserProjectionFields = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         nameof(Domain.Entities.User.FirstName),
         nameof(Domain.Entities.User.LastName),
@@ -190,11 +208,13 @@ public sealed class IdentityUserLookupProvider(
         nameof(Domain.Entities.User.IsActive),
     };
 
-    private static readonly HashSet<string> UserSearchOrProjectionFields =
-        new(UserProjectionFields, StringComparer.OrdinalIgnoreCase)
-        {
-            nameof(Domain.Entities.User.Email),
-        };
+    private static readonly HashSet<string> UserSearchOrProjectionFields = new(
+        UserProjectionFields,
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        nameof(Domain.Entities.User.Email),
+    };
 
     /// <summary>
     /// Never returns blank. Falls back through username before the id, unlike the staff/party

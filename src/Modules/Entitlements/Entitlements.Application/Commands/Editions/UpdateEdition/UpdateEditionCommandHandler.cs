@@ -1,10 +1,10 @@
-﻿using Entitlements.Application.Commands.Editions.UpdateEdition;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Editions.UpdateEdition;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -57,7 +57,8 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         var willAllowYearly = request.AllowYearly ?? edition.AllowYearly;
         var willAllowLifetime = request.AllowLifetime ?? edition.AllowLifetime;
         var willAllowTrial = request.AllowTrial ?? edition.AllowTrial;
-        var willBeFree = !willAllowMonthly && !willAllowYearly && !willAllowLifetime && !willAllowTrial;
+        var willBeFree =
+            !willAllowMonthly && !willAllowYearly && !willAllowLifetime && !willAllowTrial;
 
         // Resolve the final category ID (patch semantics).
         Guid? effectiveCategoryId = edition.EditionCategoryId;
@@ -65,26 +66,42 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         {
             effectiveCategoryId = string.IsNullOrEmpty(request.EditionCategoryId)
                 ? null
-                : (_idEncryption.TryDecrypt(request.EditionCategoryId) is { } cid && cid != Guid.Empty ? cid : null);
+                : (
+                    _idEncryption.TryDecrypt(request.EditionCategoryId) is { } cid
+                    && cid != Guid.Empty
+                        ? cid
+                        : null
+                );
         }
 
         if (willBeFree && effectiveCategoryId.HasValue)
         {
             // Rule 1: Only one free edition per category (exclude self from count).
             var existingFreeCount = await _editionRepo.CountFreeEditionsByCategoryAsync(
-                effectiveCategoryId.Value, excludeEditionId: id, ct);
+                effectiveCategoryId.Value,
+                excludeEditionId: id,
+                ct
+            );
             if (existingFreeCount > 0)
-                return Error.Conflict("free_edition_exists",
-                    "A free edition already exists in this category. Only one free edition per category is allowed.");
+                return Error.Conflict(
+                    "free_edition_exists",
+                    "A free edition already exists in this category. Only one free edition per category is allowed."
+                );
 
             // Rule 2: Free tier auto-corrected to sit below the lowest paid tier.
             var finalTier = request.TierLevel ?? edition.TierLevel;
             var minPaidTier = await _editionRepo.GetMinPaidTierLevelByCategoryAsync(
-                effectiveCategoryId.Value, excludeEditionId: id, ct);
+                effectiveCategoryId.Value,
+                excludeEditionId: id,
+                ct
+            );
             if (minPaidTier.HasValue && finalTier >= minPaidTier.Value)
             {
                 // Silently override: force free to TierLevel = minPaidTier - 1 (minimum 0).
-                request = request with { TierLevel = Math.Max(0, minPaidTier.Value - 1) };
+                request = request with
+                {
+                    TierLevel = Math.Max(0, minPaidTier.Value - 1),
+                };
             }
         }
 
@@ -192,7 +209,10 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         }
         // â”€â”€ Stripe Connect commission override (null = clear, value = set) â”€â”€
         if (request.ConnectCommissionRate.HasValue)
-            edition.ConnectCommissionRate = request.ConnectCommissionRate.Value == 0 ? null : request.ConnectCommissionRate.Value;
+            edition.ConnectCommissionRate =
+                request.ConnectCommissionRate.Value == 0
+                    ? null
+                    : request.ConnectCommissionRate.Value;
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

@@ -54,7 +54,11 @@ public sealed record UpdateFieldGroupCommand(
 /// DeleteFieldGroupCommandHandler's own doc comment for why this cannot rely on the
 /// FK's DB-level OnDelete(SetNull) action alone.
 /// </summary>
-public sealed record DeleteFieldGroupCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteFieldGroupCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -71,7 +75,10 @@ public sealed record DeleteFieldGroupCommand(string Id) : ICommand, IInvalidates
 /// leaving a partially-applied order (safe).
 /// </summary>
 public sealed record ReorderFieldGroupsCommand(IReadOnlyList<FieldGroupReorderItem> Items)
-    : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

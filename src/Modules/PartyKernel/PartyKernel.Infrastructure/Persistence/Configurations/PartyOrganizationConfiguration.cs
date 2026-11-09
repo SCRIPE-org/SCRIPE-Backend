@@ -17,18 +17,14 @@ public class PartyOrganizationConfiguration : IEntityTypeConfiguration<PartyOrga
         builder.HasIndex(e => e.TenantId);
 
         builder.HasIndex(e => e.PartyId).IsUnique();
-        builder.Property(e => e.PartyId)
-            .IsRequired();
-        builder.HasOne(e => e.PartyNavigation)
+        builder.Property(e => e.PartyId).IsRequired();
+        builder
+            .HasOne(e => e.PartyNavigation)
             .WithMany()
             .HasForeignKey(e => e.PartyId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.Property(e => e.LegalName)
-            .IsRequired()
-            .HasMaxLength(300);
+        builder.Property(e => e.LegalName).IsRequired().HasMaxLength(300);
 
-        builder.Property(e => e.TaxId)
-            .HasMaxLength(100);
-
+        builder.Property(e => e.TaxId).HasMaxLength(100);
     }
 }

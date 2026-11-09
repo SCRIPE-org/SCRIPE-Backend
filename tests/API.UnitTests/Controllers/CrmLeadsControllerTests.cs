@@ -24,14 +24,19 @@ public sealed class CrmLeadsControllerTests
 
     public CrmLeadsControllerTests()
     {
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci =>
-        {
-            var s = ci.Arg<string>();
-            if (string.IsNullOrWhiteSpace(s)) return null;
-            if (s.StartsWith("enc_") && Guid.TryParse(s[4..], out var g)) return g;
-            if (Guid.TryParse(s, out var direct)) return direct;
-            return null;
-        });
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(ci =>
+            {
+                var s = ci.Arg<string>();
+                if (string.IsNullOrWhiteSpace(s))
+                    return null;
+                if (s.StartsWith("enc_") && Guid.TryParse(s[4..], out var g))
+                    return g;
+                if (Guid.TryParse(s, out var direct))
+                    return direct;
+                return null;
+            });
 
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc_" + ci.Arg<Guid>().ToString("N"));
     }
@@ -51,7 +56,7 @@ public sealed class CrmLeadsControllerTests
             CompanyName = "Al Ahly Commercial",
             Status = LeadStatus.Converted,
             ConvertedOpportunityId = oppGuid,
-            RowVersion = new byte[] { 1, 2, 3 }
+            RowVersion = new byte[] { 1, 2, 3 },
         };
 
         var opp = new CrmOpportunity
@@ -64,20 +69,31 @@ public sealed class CrmLeadsControllerTests
             StageKey = "default.discovery",
             StageLabelEnSnapshot = "Discovery",
             Status = OpportunityStatus.Open,
-            RowVersion = new byte[] { 4, 5, 6 }
+            RowVersion = new byte[] { 4, 5, 6 },
         };
 
-        var leadDto = CrmLeadDtoMapper.MapToDto(lead, new HashSet<string>(), _idEncryption, isReplay: false);
-        var oppDto = CrmOpportunityDtoMapper.MapToDto(opp, new HashSet<string>(), _idEncryption, isReplay: false);
+        var leadDto = CrmLeadDtoMapper.MapToDto(
+            lead,
+            new HashSet<string>(),
+            _idEncryption,
+            isReplay: false
+        );
+        var oppDto = CrmOpportunityDtoMapper.MapToDto(
+            opp,
+            new HashSet<string>(),
+            _idEncryption,
+            isReplay: false
+        );
         var convertResult = new ConvertLeadResultDto(leadDto, oppDto);
 
-        _mediator.Send(Arg.Any<ConvertLeadToOpportunityCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<ConvertLeadToOpportunityCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<ConvertLeadResultDto>.Success(convertResult));
 
         var httpContext = new DefaultHttpContext();
         var controller = new LeadsController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = httpContext }
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
         var request = new ConvertLeadRequestDto(
@@ -117,7 +133,7 @@ public sealed class CrmLeadsControllerTests
             CompanyName = "Al Ahly Commercial",
             Status = LeadStatus.Converted,
             ConvertedOpportunityId = oppGuid,
-            RowVersion = new byte[] { 1, 2, 3 }
+            RowVersion = new byte[] { 1, 2, 3 },
         };
 
         var opp = new CrmOpportunity
@@ -130,20 +146,31 @@ public sealed class CrmLeadsControllerTests
             StageKey = "default.discovery",
             StageLabelEnSnapshot = "Discovery",
             Status = OpportunityStatus.Open,
-            RowVersion = new byte[] { 4, 5, 6 }
+            RowVersion = new byte[] { 4, 5, 6 },
         };
 
-        var leadDto = CrmLeadDtoMapper.MapToDto(lead, new HashSet<string>(), _idEncryption, isReplay: true);
-        var oppDto = CrmOpportunityDtoMapper.MapToDto(opp, new HashSet<string>(), _idEncryption, isReplay: true);
+        var leadDto = CrmLeadDtoMapper.MapToDto(
+            lead,
+            new HashSet<string>(),
+            _idEncryption,
+            isReplay: true
+        );
+        var oppDto = CrmOpportunityDtoMapper.MapToDto(
+            opp,
+            new HashSet<string>(),
+            _idEncryption,
+            isReplay: true
+        );
         var convertResult = new ConvertLeadResultDto(leadDto, oppDto);
 
-        _mediator.Send(Arg.Any<ConvertLeadToOpportunityCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<ConvertLeadToOpportunityCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result<ConvertLeadResultDto>.Success(convertResult));
 
         var httpContext = new DefaultHttpContext();
         var controller = new LeadsController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = httpContext }
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
         var request = new ConvertLeadRequestDto(
@@ -172,13 +199,16 @@ public sealed class CrmLeadsControllerTests
     public async Task ConvertLead_WhenInvalidEncryptedId_ReturnsNotFoundFromHandler()
     {
         // Arrange
-        _mediator.Send(Arg.Any<ConvertLeadToOpportunityCommand>(), Arg.Any<CancellationToken>())
-            .Returns((Result<ConvertLeadResultDto>)Error.NotFound("NotFound", "Lead was not found."));
+        _mediator
+            .Send(Arg.Any<ConvertLeadToOpportunityCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                (Result<ConvertLeadResultDto>)Error.NotFound("NotFound", "Lead was not found.")
+            );
 
         var httpContext = new DefaultHttpContext();
         var controller = new LeadsController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = httpContext }
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
         var request = new ConvertLeadRequestDto(
@@ -193,7 +223,11 @@ public sealed class CrmLeadsControllerTests
         );
 
         // Act
-        var response = await controller.ConvertLead("invalid_encrypted_id", request, CancellationToken.None);
+        var response = await controller.ConvertLead(
+            "invalid_encrypted_id",
+            request,
+            CancellationToken.None
+        );
 
         // Assert
         response.Should().BeOfType<ObjectResult>();
@@ -205,7 +239,8 @@ public sealed class CrmLeadsControllerTests
     [Fact]
     public async Task PaymentGatewaySettingsController_TestConnection_WhenCredentialsInvalid_Returns502ErrorResponse()
     {
-        var resolver = Substitute.For<Core.Application.Abstractions.Payment.IPaymentGatewayResolver>();
+        var resolver =
+            Substitute.For<Core.Application.Abstractions.Payment.IPaymentGatewayResolver>();
         var gateway = Substitute.For<Core.Application.Abstractions.Payment.IPaymentGateway>();
         resolver.IsEnabled(Core.Domain.Enums.PaymentGatewayType.Stripe).Returns(true);
         resolver.Resolve(Core.Domain.Enums.PaymentGatewayType.Stripe).Returns(gateway);
@@ -248,9 +283,14 @@ public sealed class CrmLeadsControllerTests
             GenerateQrCode: false,
             SendToEmail: null,
             TenantName: "Acme",
-            GatewayOverride: "InvalidGateway");
+            GatewayOverride: "InvalidGateway"
+        );
 
-        var response = await controller.CreateCheckoutSession("enc_tenant", request, CancellationToken.None);
+        var response = await controller.CreateCheckoutSession(
+            "enc_tenant",
+            request,
+            CancellationToken.None
+        );
 
         var badRequest = response.Should().BeOfType<BadRequestObjectResult>().Subject;
         badRequest.Value.Should().BeOfType<ErrorResponse>();
@@ -262,42 +302,80 @@ public sealed class CrmLeadsControllerTests
         var httpContext = new DefaultHttpContext();
         var controller = new LeadsController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = httpContext }
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
         // 1. Both headers present + fallbacks: Idempotency-Key wins
         httpContext.Request.Headers["Idempotency-Key"] = "  header-primary-key  ";
         httpContext.Request.Headers["X-Idempotency-Key"] = "header-legacy-key";
-        API.Extensions.ErrorResultExtensions.GetIdempotencyKey(controller, "fallback-1", "fallback-2")
-            .Should().Be("header-primary-key");
-        API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(controller, "fallback-1", "fallback-2")
-            .Should().Be("header-primary-key");
+        API.Extensions.ErrorResultExtensions.GetIdempotencyKey(
+                controller,
+                "fallback-1",
+                "fallback-2"
+            )
+            .Should()
+            .Be("header-primary-key");
+        API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(
+                controller,
+                "fallback-1",
+                "fallback-2"
+            )
+            .Should()
+            .Be("header-primary-key");
 
         // 2. X-Idempotency-Key header present + body fallback passed as first argument: X-Idempotency-Key wins
         httpContext.Request.Headers.Remove("Idempotency-Key");
-        API.Extensions.ErrorResultExtensions.GetIdempotencyKey(controller, "body-key-as-first-arg", "fallback-2")
-            .Should().Be("header-legacy-key");
-        API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(controller, "body-key-as-first-arg", "fallback-2")
-            .Should().Be("header-legacy-key");
+        API.Extensions.ErrorResultExtensions.GetIdempotencyKey(
+                controller,
+                "body-key-as-first-arg",
+                "fallback-2"
+            )
+            .Should()
+            .Be("header-legacy-key");
+        API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(
+                controller,
+                "body-key-as-first-arg",
+                "fallback-2"
+            )
+            .Should()
+            .Be("header-legacy-key");
 
         // 3. No headers present: fallbackKey wins over fallbackBodyKey
         httpContext.Request.Headers.Remove("X-Idempotency-Key");
-        API.Extensions.ErrorResultExtensions.GetIdempotencyKey(controller, "  fallback-1  ", "fallback-2")
-            .Should().Be("fallback-1");
-        API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(controller, "  fallback-1  ", "fallback-2")
-            .Should().Be("fallback-1");
+        API.Extensions.ErrorResultExtensions.GetIdempotencyKey(
+                controller,
+                "  fallback-1  ",
+                "fallback-2"
+            )
+            .Should()
+            .Be("fallback-1");
+        API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(
+                controller,
+                "  fallback-1  ",
+                "fallback-2"
+            )
+            .Should()
+            .Be("fallback-1");
 
         // 4. Only fallbackBodyKey present
         API.Extensions.ErrorResultExtensions.GetIdempotencyKey(controller, null, "  fallback-2  ")
-            .Should().Be("fallback-2");
-        API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(controller, null, "  fallback-2  ")
-            .Should().Be("fallback-2");
+            .Should()
+            .Be("fallback-2");
+        API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(
+                controller,
+                null,
+                "  fallback-2  "
+            )
+            .Should()
+            .Be("fallback-2");
 
         // 5. Nothing present
         API.Extensions.ErrorResultExtensions.GetIdempotencyKey(controller, null, null)
-            .Should().BeNull();
+            .Should()
+            .BeNull();
         API.Extensions.ErrorResultExtensions.GetIdempotencyKeyOrEmpty(controller, null, null)
-            .Should().Be(string.Empty);
+            .Should()
+            .Be(string.Empty);
     }
 
     [Fact]
@@ -306,7 +384,7 @@ public sealed class CrmLeadsControllerTests
         var httpContext = new DefaultHttpContext();
         var controller = new LeadsController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = httpContext }
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
         var replayResult = Result.Replay("enc_12345");
@@ -314,7 +392,8 @@ public sealed class CrmLeadsControllerTests
             controller,
             replayResult,
             "/api/v1/items/enc_12345",
-            new { id = "enc_12345" });
+            new { id = "enc_12345" }
+        );
 
         actionResult.Should().BeOfType<OkObjectResult>();
         httpContext.Response.Headers["Idempotency-Replayed"].ToString().Should().Be("true");
@@ -325,7 +404,8 @@ public sealed class CrmLeadsControllerTests
         var okResult = API.Extensions.ErrorResultExtensions.ToIdempotentOkResult(
             controller,
             nonGenericReplay,
-            new { message = "ok" });
+            new { message = "ok" }
+        );
 
         okResult.Should().BeOfType<OkObjectResult>();
         httpContext2.Response.Headers["Idempotency-Replayed"].ToString().Should().Be("true");
@@ -341,7 +421,7 @@ public sealed class CrmLeadsControllerTests
 
         var controller = new API.Controllers.BillingController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = httpContext }
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
         var request = new Entitlements.Application.DTOs.CreateCheckoutRequest(
@@ -354,22 +434,31 @@ public sealed class CrmLeadsControllerTests
             GenerateQrCode: false,
             SendToEmail: "billing@example.test",
             TenantName: "Acme",
-            GatewayOverride: null);
+            GatewayOverride: null
+        );
 
         var checkoutResponse = new Entitlements.Application.DTOs.CheckoutSessionResponse(
             "cs_test_replay_123",
             "https://checkout.stripe.com/pay/cs_test_replay_123",
             null,
             false,
-            DateTime.UtcNow.AddHours(1));
+            DateTime.UtcNow.AddHours(1)
+        );
 
-        _mediator.Send(
+        _mediator
+            .Send(
                 Arg.Is<Entitlements.Application.Commands.Billing.CreateCheckoutSession.CreateCheckoutSessionCommand>(
-                    c => c.IdempotencyKey == "idem-checkout-1"),
-                Arg.Any<CancellationToken>())
+                    c => c.IdempotencyKey == "idem-checkout-1"
+                ),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Replay(checkoutResponse));
 
-        var response = await controller.CreateCheckoutSession("enc_tenant", request, CancellationToken.None);
+        var response = await controller.CreateCheckoutSession(
+            "enc_tenant",
+            request,
+            CancellationToken.None
+        );
 
         response.Should().BeOfType<OkObjectResult>();
         httpContext.Response.Headers["Idempotency-Replayed"].ToString().Should().Be("true");
@@ -384,8 +473,15 @@ public sealed class CrmLeadsControllerTests
         {
             User = new System.Security.Claims.ClaimsPrincipal(
                 new System.Security.Claims.ClaimsIdentity(
-                    [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, adminId.ToString())],
-                    "TestAuth"))
+                    [
+                        new System.Security.Claims.Claim(
+                            System.Security.Claims.ClaimTypes.NameIdentifier,
+                            adminId.ToString()
+                        ),
+                    ],
+                    "TestAuth"
+                )
+            ),
         };
         var ambient = new Core.Application.Idempotency.IdempotencyContext();
         ambient.SetIdempotencyKey("idem-ext-link-1");
@@ -393,26 +489,39 @@ public sealed class CrmLeadsControllerTests
 
         var controller = new API.Controllers.AdminAuthController(_mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = httpContext }
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
         var linkedDto = new global::Identity.Application.Commands.Auth.LinkedExternalLoginDto(
             Guid.NewGuid(),
             "google",
-            "admin@example.test");
+            "admin@example.test"
+        );
 
-        _mediator.Send(
+        _mediator
+            .Send(
                 Arg.Is<global::Identity.Application.Commands.Auth.LinkAdminExternalAccountCommand>(
-                    c => c.AdminId == adminId && c.IdentityProviderId == idpId && c.IdempotencyKey == "idem-ext-link-1"),
-                Arg.Any<CancellationToken>())
+                    c =>
+                        c.AdminId == adminId
+                        && c.IdentityProviderId == idpId
+                        && c.IdempotencyKey == "idem-ext-link-1"
+                ),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Replay(linkedDto));
 
         var response = await controller.LinkExternalAccount(
-            new API.Controllers.LinkExternalAccountRequest(idpId, "google", "sub-123", "admin@example.test", "Admin"),
-            CancellationToken.None);
+            new API.Controllers.LinkExternalAccountRequest(
+                idpId,
+                "google",
+                "sub-123",
+                "admin@example.test",
+                "Admin"
+            ),
+            CancellationToken.None
+        );
 
         response.Should().BeOfType<OkObjectResult>();
         httpContext.Response.Headers["Idempotency-Replayed"].ToString().Should().Be("true");
     }
 }
-

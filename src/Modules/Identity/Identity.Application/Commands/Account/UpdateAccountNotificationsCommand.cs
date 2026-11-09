@@ -15,7 +15,3 @@ public sealed record UpdateAccountNotificationsCommand(UpdateAccountNotification
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-
-
-

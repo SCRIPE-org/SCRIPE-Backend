@@ -18,5 +18,5 @@ public enum ReviewTaskStatus
     Rejected = 3,
 
     /// <summary>Task escalated to a senior reviewer for further evaluation.</summary>
-    Escalated = 4
+    Escalated = 4,
 }

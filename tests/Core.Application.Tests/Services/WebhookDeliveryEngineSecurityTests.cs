@@ -53,14 +53,17 @@ public sealed class WebhookDeliveryEngineSecurityTests
     public async Task DeliverAsync_OnlyReadsBoundedResponsePreview()
     {
         const int responseBodyLength = 100_000;
-        var responseStream = new TrackingStream(Encoding.UTF8.GetBytes(new string('x', responseBodyLength)));
+        var responseStream = new TrackingStream(
+            Encoding.UTF8.GetBytes(new string('x', responseBodyLength))
+        );
         using var client = new HttpClient(new StaticResponseHandler(responseStream));
         var httpClientFactory = Substitute.For<IHttpClientFactory>();
         httpClientFactory.CreateClient("WebhookDelivery").Returns(client);
         var engine = new WebhookDeliveryEngine(
             httpClientFactory,
             NullLogger<WebhookDeliveryEngine>.Instance,
-            Microsoft.Extensions.Options.Options.Create(new BrandingSettings()));
+            Microsoft.Extensions.Options.Options.Create(new BrandingSettings())
+        );
         var subscription = new WebhookSubscription
         {
             Id = Guid.NewGuid(),
@@ -74,7 +77,8 @@ public sealed class WebhookDeliveryEngineSecurityTests
             "{}",
             Guid.NewGuid(),
             attemptNumber: 1,
-            eventTenantId: null);
+            eventTenantId: null
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal(2_048, result.ResponseBody?.Length);
@@ -85,10 +89,14 @@ public sealed class WebhookDeliveryEngineSecurityTests
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-            Content = new StreamContent(responseStream),
-            });
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StreamContent(responseStream),
+                }
+            );
     }
 
     private sealed class TrackingStream(byte[] content) : MemoryStream(content, writable: false)
@@ -97,7 +105,8 @@ public sealed class WebhookDeliveryEngineSecurityTests
 
         public override async ValueTask<int> ReadAsync(
             Memory<byte> buffer,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             var read = await base.ReadAsync(buffer, cancellationToken);
             BytesRead += read;
@@ -108,7 +117,8 @@ public sealed class WebhookDeliveryEngineSecurityTests
             byte[] buffer,
             int offset,
             int count,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             var read = await base.ReadAsync(buffer, offset, count, cancellationToken);
             BytesRead += read;

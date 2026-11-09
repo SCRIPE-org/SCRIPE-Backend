@@ -9,10 +9,12 @@ namespace CRM.Application.Authorization;
 public sealed record CrmActiveGrants(
     IReadOnlySet<Guid> GrantedTeamIds,
     IReadOnlySet<Guid> GrantedOwnerUserIds,
-    IReadOnlySet<Guid> GrantedRecordIds)
+    IReadOnlySet<Guid> GrantedRecordIds
+)
 {
     public static readonly CrmActiveGrants Empty = new(
         new HashSet<Guid>(),
         new HashSet<Guid>(),
-        new HashSet<Guid>());
+        new HashSet<Guid>()
+    );
 }

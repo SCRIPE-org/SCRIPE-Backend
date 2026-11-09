@@ -15,7 +15,3 @@ public sealed record UpdateAccountSecurityCommand(UpdateAccountSecurityRequest P
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-
-
-

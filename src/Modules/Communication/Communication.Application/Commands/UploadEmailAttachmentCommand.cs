@@ -9,12 +9,22 @@ namespace Communication.Application.Commands;
 /// <summary>
 /// Result details for email attachment upload.
 /// </summary>
-public record UploadEmailAttachmentResult(string FileName, long Size, string Url, string ContentType);
+public record UploadEmailAttachmentResult(
+    string FileName,
+    long Size,
+    string Url,
+    string ContentType
+);
 
 /// <summary>
 /// Command to upload a file attachment for an email.
 /// </summary>
-public record UploadEmailAttachmentCommand(string FileName, long Size, string ContentType, Stream ContentStream) : ICommand<UploadEmailAttachmentResult>, IRequireFeature, IIdempotentCommand
+public record UploadEmailAttachmentCommand(
+    string FileName,
+    long Size,
+    string ContentType,
+    Stream ContentStream
+) : ICommand<UploadEmailAttachmentResult>, IRequireFeature, IIdempotentCommand
 {
     public string RequiredFeatureName => "Communication.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -24,7 +34,8 @@ public record UploadEmailAttachmentCommand(string FileName, long Size, string Co
 /// <summary>
 /// Handler for UploadEmailAttachmentCommand.
 /// </summary>
-public sealed class UploadEmailAttachmentCommandHandler : IRequestHandler<UploadEmailAttachmentCommand, Result<UploadEmailAttachmentResult>>
+public sealed class UploadEmailAttachmentCommandHandler
+    : IRequestHandler<UploadEmailAttachmentCommand, Result<UploadEmailAttachmentResult>>
 {
     private readonly IFileService _fileService;
     private readonly IMediaFileRegistrar _mediaFileRegistrar;
@@ -33,14 +44,18 @@ public sealed class UploadEmailAttachmentCommandHandler : IRequestHandler<Upload
     public UploadEmailAttachmentCommandHandler(
         IFileService fileService,
         IMediaFileRegistrar mediaFileRegistrar,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _fileService = fileService;
         _mediaFileRegistrar = mediaFileRegistrar;
         _currentUser = currentUser;
     }
 
-    public async Task<Result<UploadEmailAttachmentResult>> Handle(UploadEmailAttachmentCommand request, CancellationToken ct)
+    public async Task<Result<UploadEmailAttachmentResult>> Handle(
+        UploadEmailAttachmentCommand request,
+        CancellationToken ct
+    )
     {
         var uniqueFileName = _fileService.GenerateUniqueFileName(request.FileName);
         var url = await _fileService.SaveFileAsync(
@@ -59,11 +74,18 @@ public sealed class UploadEmailAttachmentCommandHandler : IRequestHandler<Upload
                 Size: request.Size,
                 StoragePath: url,
                 PublicUrl: url,
-                TenantId: _currentUser.EffectiveTenantId),
-            ct);
+                TenantId: _currentUser.EffectiveTenantId
+            ),
+            ct
+        );
 
         return Result<UploadEmailAttachmentResult>.Success(
-            new UploadEmailAttachmentResult(request.FileName, request.Size, url, request.ContentType)
+            new UploadEmailAttachmentResult(
+                request.FileName,
+                request.Size,
+                url,
+                request.ContentType
+            )
         );
     }
 }

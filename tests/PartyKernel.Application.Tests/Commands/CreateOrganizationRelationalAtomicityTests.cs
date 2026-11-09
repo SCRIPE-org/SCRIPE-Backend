@@ -1,5 +1,5 @@
-﻿using System.Data.Common;
-using System.Data;
+﻿using System.Data;
+using System.Data.Common;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -40,7 +40,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var context = database.CreateContext(tenantId);
         var handler = CreateProfileHandler(context, idEncryption, localizer, tenantId);
 
-        var result = await handler.Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPartyProfileByIdQuery(partyId),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal("encrypted-party-id", result.Value.Id);
@@ -66,7 +69,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         var handler = CreateProfileHandler(context, idEncryption, localizer, foreignTenantId);
 
-        var result = await handler.Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPartyProfileByIdQuery(partyId),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotFound, result.Error.Code);
@@ -81,20 +87,24 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var database = new PartyKernelSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = tenantId,
-                Type = PartyType.Person,
-                DisplayName = "مريم"
-            });
-            seed.PartyPeople.Add(new PartyPerson
-            {
-                Id = personId,
-                TenantId = tenantId,
-                PartyId = partyId,
-                FullName = "مريم"
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "مريم",
+                }
+            );
+            seed.PartyPeople.Add(
+                new PartyPerson
+                {
+                    Id = personId,
+                    TenantId = tenantId,
+                    PartyId = partyId,
+                    FullName = "مريم",
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -102,25 +112,33 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             var currentUser = CreateCurrentUser(tenantId);
             var handler = new UpdatePersonCommandHandler(
-                new PartyRepository(updateContext), new PartyPersonRepository(updateContext),
-                new PartyKernelUnitOfWork(updateContext), currentUser, Substitute.For<ILocalizer>());
+                new PartyRepository(updateContext),
+                new PartyPersonRepository(updateContext),
+                new PartyKernelUnitOfWork(updateContext),
+                currentUser,
+                Substitute.For<ILocalizer>()
+            );
 
-            var currentVersion = await updateContext.Parties.AsNoTracking()
+            var currentVersion = await updateContext
+                .Parties.AsNoTracking()
                 .Where(party => party.Id == partyId)
                 .Select(party => party.RowVersion)
                 .SingleAsync();
             var result = await handler.Handle(
                 new UpdatePersonCommand(partyId, "مريم أحمد", null, "مريم", null, "أحمد")
                 {
-                    RowVersion = currentVersion
+                    RowVersion = currentVersion,
                 },
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.True(result.IsSuccess);
         }
 
         await using var verify = database.CreateContext(tenantId);
-        var persistedPerson = await verify.PartyPeople.AsNoTracking().SingleAsync(x => x.Id == personId);
+        var persistedPerson = await verify
+            .PartyPeople.AsNoTracking()
+            .SingleAsync(x => x.Id == personId);
         var persistedParty = await verify.Parties.AsNoTracking().SingleAsync(x => x.Id == partyId);
         Assert.Equal("مريم أحمد", persistedPerson.FullName);
         Assert.Equal("مريم", persistedPerson.GivenName);
@@ -132,7 +150,11 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(partyId).Returns("canonical-person-party-id");
         var profile = await CreateProfileHandler(
-                verify, ids, Substitute.For<ILocalizer>(), tenantId)
+                verify,
+                ids,
+                Substitute.For<ILocalizer>(),
+                tenantId
+            )
             .Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
         Assert.True(profile.IsSuccess);
         Assert.Equal("مريم أحمد", profile.Value.FullName);
@@ -144,7 +166,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     {
         var tenantId = Guid.NewGuid();
         await using var database = new PartyKernelSqliteTestDatabase();
-        await using var context = database.CreateContext(tenantId, new FailOrganizationInsertInterceptor());
+        await using var context = database.CreateContext(
+            tenantId,
+            new FailOrganizationInsertInterceptor()
+        );
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -154,7 +179,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-party-id");
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
 
         var handler = new CreateOrganizationCommandHandler(
@@ -164,19 +194,37 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             new PartyTenantUsageStore(context, currentUser, new PartyKernelUnitOfWork(context)),
             new PartyKernelUnitOfWork(context),
             currentUser,
-            featureChecker);
+            featureChecker
+        );
 
-        var create = () => handler.Handle(
-            new CreateOrganizationCommand("Test Legal Name", "Test Display Name", "org-failure-key"),
-            CancellationToken.None);
+        var create = () =>
+            handler.Handle(
+                new CreateOrganizationCommand(
+                    "Test Legal Name",
+                    "Test Display Name",
+                    "org-failure-key"
+                ),
+                CancellationToken.None
+            );
 
         await Assert.ThrowsAsync<DbUpdateException>(create);
 
         await using var verificationContext = database.CreateContext(tenantId);
         Assert.Equal(0, await verificationContext.Parties.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(0, await verificationContext.PartyOrganizations.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(0, await verificationContext.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(0, (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            0,
+            await verificationContext.PartyOrganizations.IgnoreQueryFilters().CountAsync()
+        );
+        Assert.Equal(
+            0,
+            await verificationContext
+                .PartyOrganizationCreateReceipts.IgnoreQueryFilters()
+                .CountAsync()
+        );
+        Assert.Equal(
+            0,
+            (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Fact]
@@ -187,7 +235,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
-        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
 
         async Task<Guid> CreateAsync()
@@ -196,11 +249,18 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var currentUser = CreateCurrentUser(tenantId);
             var unitOfWork = new PartyKernelUnitOfWork(context);
             var handler = new CreateOrganizationCommandHandler(
-                new PartyRepository(context), new PartyOrganizationRepository(context),
+                new PartyRepository(context),
+                new PartyOrganizationRepository(context),
                 new PartyOrganizationCreateReceiptRepository(context),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork), unitOfWork, currentUser, features);
+                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                unitOfWork,
+                currentUser,
+                features
+            );
             var result = await handler.Handle(
-                new CreateOrganizationCommand("Northstar LLC", "Northstar", "org-retry-key"), CancellationToken.None);
+                new CreateOrganizationCommand("Northstar LLC", "Northstar", "org-retry-key"),
+                CancellationToken.None
+            );
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
             return result.Value;
         }
@@ -211,10 +271,22 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Equal(first, replay);
         Assert.NotEqual(Guid.Empty, replay);
         await using var verification = database.CreateContext(tenantId);
-        Assert.Equal(1, await verification.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
-        Assert.Equal(1, await verification.PartyOrganizations.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
-        Assert.Equal(1, await verification.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(1, (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            1,
+            await verification.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted)
+        );
+        Assert.Equal(
+            1,
+            await verification.PartyOrganizations.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted)
+        );
+        Assert.Equal(
+            1,
+            await verification.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync()
+        );
+        Assert.Equal(
+            1,
+            (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Fact]
@@ -231,7 +303,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
-        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
         var saveBarrier = new CoordinatedSaves();
 
@@ -239,25 +316,51 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             await using var context = database.CreateContext(tenantId);
             var currentUser = CreateCurrentUser(tenantId);
-            var unitOfWork = new CoordinatedUnitOfWork(new PartyKernelUnitOfWork(context), saveBarrier, firstWriter);
+            var unitOfWork = new CoordinatedUnitOfWork(
+                new PartyKernelUnitOfWork(context),
+                saveBarrier,
+                firstWriter
+            );
             var handler = new CreateOrganizationCommandHandler(
-                new PartyRepository(context), new PartyOrganizationRepository(context),
+                new PartyRepository(context),
+                new PartyOrganizationRepository(context),
                 new PartyOrganizationCreateReceiptRepository(context),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork), unitOfWork, currentUser, features);
+                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                unitOfWork,
+                currentUser,
+                features
+            );
             var result = await handler.Handle(
-                new CreateOrganizationCommand("Northstar LLC", "Northstar", "org-concurrent-key"), CancellationToken.None);
+                new CreateOrganizationCommand("Northstar LLC", "Northstar", "org-concurrent-key"),
+                CancellationToken.None
+            );
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
             return result.Value;
         }
 
-        var results = await Task.WhenAll(CreateAsync(firstWriter: true), CreateAsync(firstWriter: false));
+        var results = await Task.WhenAll(
+            CreateAsync(firstWriter: true),
+            CreateAsync(firstWriter: false)
+        );
 
         Assert.Equal(results[0], results[1]);
         await using var verification = database.CreateContext(tenantId);
-        Assert.Equal(1, await verification.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
-        Assert.Equal(1, await verification.PartyOrganizations.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
-        Assert.Equal(1, await verification.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(1, (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            1,
+            await verification.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted)
+        );
+        Assert.Equal(
+            1,
+            await verification.PartyOrganizations.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted)
+        );
+        Assert.Equal(
+            1,
+            await verification.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync()
+        );
+        Assert.Equal(
+            1,
+            (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Fact]
@@ -265,12 +368,20 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     {
         var tenantId = Guid.NewGuid();
         await using var database = new PartyKernelSqliteTestDatabase();
-        await using var context = database.CreateContext(tenantId, new FailPersonInsertInterceptor());
+        await using var context = database.CreateContext(
+            tenantId,
+            new FailPersonInsertInterceptor()
+        );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
         var handler = new CreatePersonCommandHandler(
             new PartyRepository(context),
@@ -280,16 +391,27 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             new PartyKernelUnitOfWork(context),
             currentUser,
             featureChecker,
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => handler.Handle(
-            new CreatePersonCommand("أحمد", null, null, null, null, "retry-key"), CancellationToken.None));
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            handler.Handle(
+                new CreatePersonCommand("أحمد", null, null, null, null, "retry-key"),
+                CancellationToken.None
+            )
+        );
 
         await using var verificationContext = database.CreateContext(tenantId);
         Assert.Equal(0, await verificationContext.Parties.IgnoreQueryFilters().CountAsync());
         Assert.Equal(0, await verificationContext.PartyPeople.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(0, await verificationContext.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(0, (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            0,
+            await verificationContext.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync()
+        );
+        Assert.Equal(
+            0,
+            (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Fact]
@@ -300,21 +422,25 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var database = new PartyKernelSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = tenantId,
-                Type = PartyType.Person,
-                DisplayName = "Person with retained profile",
-            });
-            seed.PartyPeople.Add(new PartyPerson
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                PartyId = partyId,
-                FullName = "Retained Person",
-                IsDeleted = true,
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "Person with retained profile",
+                }
+            );
+            seed.PartyPeople.Add(
+                new PartyPerson
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PartyId = partyId,
+                    FullName = "Retained Person",
+                    IsDeleted = true,
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -326,24 +452,34 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new PartyRepository(context),
                 new PartyKernelUnitOfWork(context),
                 Substitute.For<ILocalizer>(),
-                currentUser);
+                currentUser
+            );
 
             var result = await handler.Handle(
                 new CreatePartyPersonCommand(partyId, "New", "Profile", null, false),
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.False(result.IsSuccess);
             Assert.Equal(ErrorCodes.AlreadyExists, result.Error.Code);
         }
 
         await using var verification = database.CreateContext(tenantId);
-        Assert.Equal(1, await verification.PartyPeople.IgnoreQueryFilters()
-            .CountAsync(x => x.TenantId == tenantId && x.PartyId == partyId));
+        Assert.Equal(
+            1,
+            await verification
+                .PartyPeople.IgnoreQueryFilters()
+                .CountAsync(x => x.TenantId == tenantId && x.PartyId == partyId)
+        );
 
         var foreignTenantId = Guid.NewGuid();
         await using var foreignContext = database.CreateContext(foreignTenantId);
-        Assert.False(await new PartyPersonRepository(foreignContext)
-            .PartyIdExistsAsync(partyId, foreignTenantId));
+        Assert.False(
+            await new PartyPersonRepository(foreignContext).PartyIdExistsAsync(
+                partyId,
+                foreignTenantId
+            )
+        );
     }
 
     [Fact]
@@ -354,21 +490,25 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var database = new PartyKernelSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = tenantId,
-                Type = PartyType.Organization,
-                DisplayName = "Organization with retained profile",
-            });
-            seed.PartyOrganizations.Add(new PartyOrganization
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                PartyId = partyId,
-                LegalName = "Retained Organization",
-                IsDeleted = true,
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Organization,
+                    DisplayName = "Organization with retained profile",
+                }
+            );
+            seed.PartyOrganizations.Add(
+                new PartyOrganization
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PartyId = partyId,
+                    LegalName = "Retained Organization",
+                    IsDeleted = true,
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -380,24 +520,34 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new PartyRepository(context),
                 new PartyKernelUnitOfWork(context),
                 Substitute.For<ILocalizer>(),
-                currentUser);
+                currentUser
+            );
 
             var result = await handler.Handle(
                 new CreatePartyOrganizationCommand(partyId, "New Legal Name", null),
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             Assert.False(result.IsSuccess);
             Assert.Equal(ErrorCodes.AlreadyExists, result.Error.Code);
         }
 
         await using var verification = database.CreateContext(tenantId);
-        Assert.Equal(1, await verification.PartyOrganizations.IgnoreQueryFilters()
-            .CountAsync(x => x.TenantId == tenantId && x.PartyId == partyId));
+        Assert.Equal(
+            1,
+            await verification
+                .PartyOrganizations.IgnoreQueryFilters()
+                .CountAsync(x => x.TenantId == tenantId && x.PartyId == partyId)
+        );
 
         var foreignTenantId = Guid.NewGuid();
         await using var foreignContext = database.CreateContext(foreignTenantId);
-        Assert.False(await new PartyOrganizationRepository(foreignContext)
-            .PartyIdExistsAsync(partyId, foreignTenantId));
+        Assert.False(
+            await new PartyOrganizationRepository(foreignContext).PartyIdExistsAsync(
+                partyId,
+                foreignTenantId
+            )
+        );
     }
 
     [Fact]
@@ -408,18 +558,25 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var database = new PartyKernelSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = tenantId,
-                Type = PartyType.Person,
-                DisplayName = "ContactPoint atomicity fixture",
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "ContactPoint atomicity fixture",
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
         var currentUser = CreateCurrentUser(tenantId);
-        await using (var context = database.CreateContext(tenantId, new FailContactPointReceiptInsertInterceptor()))
+        await using (
+            var context = database.CreateContext(
+                tenantId,
+                new FailContactPointReceiptInsertInterceptor()
+            )
+        )
         {
             var unitOfWork = new PartyKernelUnitOfWork(context);
             var handler = new CreateContactPointCommandHandler(
@@ -428,16 +585,29 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new PartyRepository(context),
                 unitOfWork,
                 Substitute.For<ILocalizer>(),
-                currentUser);
+                currentUser
+            );
 
-            await Assert.ThrowsAsync<DbUpdateException>(() => handler.Handle(
-                new CreateContactPointCommand(partyId, ContactPointType.Phone, "+12025550142", false, "atomicity-key"),
-                CancellationToken.None));
+            await Assert.ThrowsAsync<DbUpdateException>(() =>
+                handler.Handle(
+                    new CreateContactPointCommand(
+                        partyId,
+                        ContactPointType.Phone,
+                        "+12025550142",
+                        false,
+                        "atomicity-key"
+                    ),
+                    CancellationToken.None
+                )
+            );
         }
 
         await using var verificationContext = database.CreateContext(tenantId);
         Assert.Equal(0, await verificationContext.ContactPoints.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(0, await verificationContext.ContactPointCreateReceipts.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(
+            0,
+            await verificationContext.ContactPointCreateReceipts.IgnoreQueryFilters().CountAsync()
+        );
         Assert.Single(await verificationContext.Parties.IgnoreQueryFilters().ToListAsync());
     }
 
@@ -449,22 +619,26 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var partyId = Guid.NewGuid();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = tenantId,
-                Type = PartyType.Person,
-                DisplayName = "Display identity"
-            });
-            seed.PartyPeople.Add(new PartyPerson
-            {
-                TenantId = tenantId,
-                PartyId = partyId,
-                FullName = "أحمد",
-                GivenName = "أحمد",
-                DateOfBirth = new DateTime(2000, 1, 1),
-                IsMinor = false
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "Display identity",
+                }
+            );
+            seed.PartyPeople.Add(
+                new PartyPerson
+                {
+                    TenantId = tenantId,
+                    PartyId = partyId,
+                    FullName = "أحمد",
+                    GivenName = "أحمد",
+                    DateOfBirth = new DateTime(2000, 1, 1),
+                    IsMinor = false,
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -474,7 +648,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var context = database.CreateContext(tenantId);
         var handler = CreateProfileHandler(context, ids, Substitute.For<ILocalizer>(), tenantId);
 
-        var result = await handler.Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPartyProfileByIdQuery(partyId),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Person", result.Value.Type);
@@ -492,19 +669,23 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var partyId = Guid.NewGuid();
         await using (var seed = database.CreateContext(ownerTenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = ownerTenantId,
-                Type = PartyType.Person,
-                DisplayName = "Private Identity"
-            });
-            seed.PartyPeople.Add(new PartyPerson
-            {
-                TenantId = ownerTenantId,
-                PartyId = partyId,
-                FullName = "Private Identity"
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = ownerTenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "Private Identity",
+                }
+            );
+            seed.PartyPeople.Add(
+                new PartyPerson
+                {
+                    TenantId = ownerTenantId,
+                    PartyId = partyId,
+                    FullName = "Private Identity",
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -515,7 +696,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var context = database.CreateContext(foreignTenantId);
         var handler = CreateProfileHandler(context, ids, localizer, foreignTenantId);
 
-        var result = await handler.Handle(new GetPartyProfileByIdQuery(partyId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPartyProfileByIdQuery(partyId),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotFound, result.Error.Code);
@@ -531,20 +715,24 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var database = new PartyKernelSqliteTestDatabase();
         await using (var seed = database.CreateContext(ownerTenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = ownerTenantId,
-                Type = PartyType.Person,
-                DisplayName = "Private Identity"
-            });
-            seed.PartyPeople.Add(new PartyPerson
-            {
-                Id = personId,
-                TenantId = ownerTenantId,
-                PartyId = partyId,
-                FullName = "Private Identity"
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = ownerTenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "Private Identity",
+                }
+            );
+            seed.PartyPeople.Add(
+                new PartyPerson
+                {
+                    Id = personId,
+                    TenantId = ownerTenantId,
+                    PartyId = partyId,
+                    FullName = "Private Identity",
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -556,10 +744,13 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var handler = new GetPartyPersonByIdQueryHandler(
             new PartyPersonRepository(foreignContext),
             Substitute.For<AstraFlow.Mapper.IMapper>(),
-            localizer);
+            localizer
+        );
 
         var result = await handler.Handle(
-            new GetPartyPersonByIdQuery(personId), CancellationToken.None);
+            new GetPartyPersonByIdQuery(personId),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotFound, result.Error.Code);
@@ -573,7 +764,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
 
         async Task<Guid> CreateAsync()
@@ -582,13 +778,19 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             var handler = new CreatePersonCommandHandler(
-                new PartyRepository(context), new PartyPersonRepository(context),
+                new PartyRepository(context),
+                new PartyPersonRepository(context),
                 new PartyPersonCreateReceiptRepository(context),
                 new PartyTenantUsageStore(context, currentUser, new PartyKernelUnitOfWork(context)),
-                new PartyKernelUnitOfWork(context), currentUser, featureChecker, Substitute.For<ILocalizer>());
+                new PartyKernelUnitOfWork(context),
+                currentUser,
+                featureChecker,
+                Substitute.For<ILocalizer>()
+            );
             var result = await handler.Handle(
                 new CreatePersonCommand("أحمد", null, null, null, null, "stable-retry-key"),
-                CancellationToken.None);
+                CancellationToken.None
+            );
             Assert.True(result.IsSuccess);
             return result.Value;
         }
@@ -600,8 +802,14 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var verificationContext = database.CreateContext(tenantId);
         Assert.Equal(1, await verificationContext.Parties.IgnoreQueryFilters().CountAsync());
         Assert.Equal(1, await verificationContext.PartyPeople.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(1, await verificationContext.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(1, (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            1,
+            await verificationContext.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync()
+        );
+        Assert.Equal(
+            1,
+            (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Fact]
@@ -612,7 +820,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var features = Substitute.For<IFeatureChecker>();
-        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
 
         async Task<Guid> CreateAsync(string key)
@@ -628,10 +841,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 unitOfWork,
                 currentUser,
                 features,
-                Substitute.For<ILocalizer>());
+                Substitute.For<ILocalizer>()
+            );
             var result = await handler.Handle(
                 new CreatePersonCommand("Same Name", null, null, null, null, key),
-                CancellationToken.None);
+                CancellationToken.None
+            );
             Assert.True(result.IsSuccess);
             return result.Value;
         }
@@ -653,7 +868,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var features = Substitute.For<IFeatureChecker>();
-        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
 
         async Task<Result<Guid>> CreateAsync(string fullName)
@@ -669,10 +889,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 unitOfWork,
                 currentUser,
                 features,
-                Substitute.For<ILocalizer>());
+                Substitute.For<ILocalizer>()
+            );
             return await handler.Handle(
                 new CreatePersonCommand(fullName, null, null, null, null, "reused-intent-key"),
-                CancellationToken.None);
+                CancellationToken.None
+            );
         }
 
         Assert.True((await CreateAsync("First Name")).IsSuccess);
@@ -695,8 +917,16 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var secondContext = database.CreateContext(tenantId);
         var firstUser = CreateCurrentUser(tenantId);
         var secondUser = CreateCurrentUser(tenantId);
-        var firstStore = new PartyTenantUsageStore(firstContext, firstUser, new PartyKernelUnitOfWork(firstContext));
-        var secondStore = new PartyTenantUsageStore(secondContext, secondUser, new PartyKernelUnitOfWork(secondContext));
+        var firstStore = new PartyTenantUsageStore(
+            firstContext,
+            firstUser,
+            new PartyKernelUnitOfWork(firstContext)
+        );
+        var secondStore = new PartyTenantUsageStore(
+            secondContext,
+            secondUser,
+            new PartyKernelUnitOfWork(secondContext)
+        );
 
         Assert.True(await firstStore.TryReserveAsync(tenantId, 1));
         Assert.True(await secondStore.TryReserveAsync(tenantId, 1));
@@ -705,16 +935,24 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         AddPerson(secondContext, tenantId, "Second Person");
         Assert.Equal(
             PartyCreateSaveOutcome.Saved,
-            await new PartyKernelUnitOfWork(firstContext).SavePartyCreateChangesAsync());
+            await new PartyKernelUnitOfWork(firstContext).SavePartyCreateChangesAsync()
+        );
 
         Assert.Equal(
             PartyCreateSaveOutcome.QuotaChangedConcurrently,
-            await new PartyKernelUnitOfWork(secondContext).SavePartyCreateChangesAsync());
+            await new PartyKernelUnitOfWork(secondContext).SavePartyCreateChangesAsync()
+        );
 
         await using var verificationContext = database.CreateContext(tenantId);
-        Assert.Equal(1, await verificationContext.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
+        Assert.Equal(
+            1,
+            await verificationContext.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted)
+        );
         Assert.Equal(1, await verificationContext.PartyPeople.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(1, (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            1,
+            (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Fact]
@@ -722,16 +960,22 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     {
         var tenantId = Guid.NewGuid();
         await using var database = new PartyKernelSqliteTestDatabase();
-        await using var context = database.CreateContext(tenantId, new UnrelatedConcurrencyInterceptor());
-        context.Parties.Add(new Party
-        {
-            TenantId = tenantId,
-            Type = PartyType.Person,
-            DisplayName = "Concurrency fixture"
-        });
+        await using var context = database.CreateContext(
+            tenantId,
+            new UnrelatedConcurrencyInterceptor()
+        );
+        context.Parties.Add(
+            new Party
+            {
+                TenantId = tenantId,
+                Type = PartyType.Person,
+                DisplayName = "Concurrency fixture",
+            }
+        );
 
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
-            () => new PartyKernelUnitOfWork(context).SavePartyCreateChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            new PartyKernelUnitOfWork(context).SavePartyCreateChangesAsync()
+        );
     }
 
     [Fact]
@@ -744,15 +988,32 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
-        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(1);
         var unitOfWork = new PartyKernelUnitOfWork(context);
         var handler = new CreatePersonCommandHandler(
-            new PartyRepository(context), new PartyPersonRepository(context),
+            new PartyRepository(context),
+            new PartyPersonRepository(context),
             new PartyPersonCreateReceiptRepository(context),
             new PartyTenantUsageStore(context, currentUser, unitOfWork),
-            unitOfWork, currentUser, features, Substitute.For<ILocalizer>());
-        var command = new CreatePersonCommand("Mariam", null, null, null, null, "quota-boundary-key");
+            unitOfWork,
+            currentUser,
+            features,
+            Substitute.For<ILocalizer>()
+        );
+        var command = new CreatePersonCommand(
+            "Mariam",
+            null,
+            null,
+            null,
+            null,
+            "quota-boundary-key"
+        );
 
         var created = await handler.Handle(command, CancellationToken.None);
         var replay = await handler.Handle(command, CancellationToken.None);
@@ -775,33 +1036,39 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var childId = Guid.NewGuid();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = tenantId,
-                Type = type,
-                DisplayName = "Archived identity",
-                IsDeleted = true
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = type,
+                    DisplayName = "Archived identity",
+                    IsDeleted = true,
+                }
+            );
             if (type == PartyType.Person)
             {
-                seed.PartyPeople.Add(new PartyPerson
-                {
-                    Id = childId,
-                    TenantId = tenantId,
-                    PartyId = partyId,
-                    FullName = "Hidden person"
-                });
+                seed.PartyPeople.Add(
+                    new PartyPerson
+                    {
+                        Id = childId,
+                        TenantId = tenantId,
+                        PartyId = partyId,
+                        FullName = "Hidden person",
+                    }
+                );
             }
             else
             {
-                seed.PartyOrganizations.Add(new PartyOrganization
-                {
-                    Id = childId,
-                    TenantId = tenantId,
-                    PartyId = partyId,
-                    LegalName = "Hidden org"
-                });
+                seed.PartyOrganizations.Add(
+                    new PartyOrganization
+                    {
+                        Id = childId,
+                        TenantId = tenantId,
+                        PartyId = partyId,
+                        LegalName = "Hidden org",
+                    }
+                );
             }
 
             await seed.SaveChangesAsync();
@@ -824,20 +1091,31 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 Assert.Empty((await repository.GetPagedAsync(1, 20)).Items);
             }
 
-            Assert.True(await context.Parties.IgnoreQueryFilters().AnyAsync(party => party.Id == partyId && party.IsDeleted));
+            Assert.True(
+                await context
+                    .Parties.IgnoreQueryFilters()
+                    .AnyAsync(party => party.Id == partyId && party.IsDeleted)
+            );
         }
 
         await using (var restoredContext = database.CreateContext(tenantId))
         {
-            var root = await restoredContext.Parties.IgnoreQueryFilters().SingleAsync(party => party.Id == partyId);
+            var root = await restoredContext
+                .Parties.IgnoreQueryFilters()
+                .SingleAsync(party => party.Id == partyId);
             root.IsDeleted = false;
             await restoredContext.SaveChangesAsync();
         }
 
         await using var afterRestore = database.CreateContext(tenantId);
-        Assert.Equal(1, type == PartyType.Person
-            ? (await new PartyPersonRepository(afterRestore).GetPagedAsync(1, 20)).Items.Count
-            : (await new PartyOrganizationRepository(afterRestore).GetPagedAsync(1, 20)).Items.Count);
+        Assert.Equal(
+            1,
+            type == PartyType.Person
+                ? (await new PartyPersonRepository(afterRestore).GetPagedAsync(1, 20)).Items.Count
+                : (await new PartyOrganizationRepository(afterRestore).GetPagedAsync(1, 20))
+                    .Items
+                    .Count
+        );
     }
 
     [Fact]
@@ -854,7 +1132,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
-        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
         var saveBarrier = new CoordinatedSaves();
 
@@ -863,28 +1146,56 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             await using var context = database.CreateContext(tenantId);
             var currentUser = CreateCurrentUser(tenantId);
             var unitOfWork = new CoordinatedUnitOfWork(
-                new PartyKernelUnitOfWork(context), saveBarrier, firstWriter);
+                new PartyKernelUnitOfWork(context),
+                saveBarrier,
+                firstWriter
+            );
             var handler = new CreatePersonCommandHandler(
-                new PartyRepository(context), new PartyPersonRepository(context),
+                new PartyRepository(context),
+                new PartyPersonRepository(context),
                 new PartyPersonCreateReceiptRepository(context),
                 new PartyTenantUsageStore(context, currentUser, unitOfWork),
-                unitOfWork, currentUser, features, Substitute.For<ILocalizer>());
+                unitOfWork,
+                currentUser,
+                features,
+                Substitute.For<ILocalizer>()
+            );
 
             var result = await handler.Handle(
-                new CreatePersonCommand("Same Concurrent Person", null, null, null, null, "concurrent-same-key"),
-                CancellationToken.None);
+                new CreatePersonCommand(
+                    "Same Concurrent Person",
+                    null,
+                    null,
+                    null,
+                    null,
+                    "concurrent-same-key"
+                ),
+                CancellationToken.None
+            );
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
             return result.Value;
         }
 
-        var results = await Task.WhenAll(CreateAsync(firstWriter: true), CreateAsync(firstWriter: false));
+        var results = await Task.WhenAll(
+            CreateAsync(firstWriter: true),
+            CreateAsync(firstWriter: false)
+        );
 
         Assert.Equal(results[0], results[1]);
         await using var verification = database.CreateContext(tenantId);
-        Assert.Equal(1, await verification.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
+        Assert.Equal(
+            1,
+            await verification.Parties.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted)
+        );
         Assert.Equal(1, await verification.PartyPeople.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(1, await verification.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync());
-        Assert.Equal(1, (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            1,
+            await verification.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync()
+        );
+        Assert.Equal(
+            1,
+            (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Fact]
@@ -894,19 +1205,24 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var database = new PartyKernelSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                Type = PartyType.Organization,
-                DisplayName = "Existing Party"
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Type = PartyType.Organization,
+                    DisplayName = "Existing Party",
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
         await using var context = database.CreateContext(tenantId);
         var store = new PartyTenantUsageStore(
-            context, CreateCurrentUser(tenantId), new PartyKernelUnitOfWork(context));
+            context,
+            CreateCurrentUser(tenantId),
+            new PartyKernelUnitOfWork(context)
+        );
 
         Assert.False(await store.TryReserveAsync(tenantId, 1));
         Assert.Equal(1, (await context.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
@@ -921,13 +1237,15 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var partyId = Guid.NewGuid();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = tenantId,
-                Type = PartyType.Organization,
-                DisplayName = "Party to delete"
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Organization,
+                    DisplayName = "Party to delete",
+                }
+            );
             seed.PartyTenantUsages.Add(PartyTenantUsage.Initialize(tenantId, 1));
             await seed.SaveChangesAsync();
         }
@@ -937,18 +1255,32 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var ids = Substitute.For<IIdEncryptionService>();
             ids.TryDecrypt("party-id").Returns(partyId);
             var handler = new DeletePartyCommandHandler(
-                new PartyRepository(context), new PartyKernelUnitOfWork(context),
+                new PartyRepository(context),
+                new PartyKernelUnitOfWork(context),
                 Substitute.For<ILocalizer>(),
-                new PartyTenantUsageStore(context, CreateCurrentUser(tenantId), new PartyKernelUnitOfWork(context)),
-                CreateCurrentUser(tenantId));
+                new PartyTenantUsageStore(
+                    context,
+                    CreateCurrentUser(tenantId),
+                    new PartyKernelUnitOfWork(context)
+                ),
+                CreateCurrentUser(tenantId)
+            );
 
-            var result = await handler.Handle(new DeletePartyCommand(partyId), CancellationToken.None);
+            var result = await handler.Handle(
+                new DeletePartyCommand(partyId),
+                CancellationToken.None
+            );
             Assert.True(result.IsSuccess);
         }
 
         await using var verificationContext = database.CreateContext(tenantId);
-        Assert.Equal(0, (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
-        Assert.True((await verificationContext.Parties.IgnoreQueryFilters().SingleAsync()).IsDeleted);
+        Assert.Equal(
+            0,
+            (await verificationContext.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
+        Assert.True(
+            (await verificationContext.Parties.IgnoreQueryFilters().SingleAsync()).IsDeleted
+        );
     }
 
     [Fact]
@@ -960,20 +1292,24 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var database = new PartyKernelSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.Parties.Add(new Party
-            {
-                Id = partyId,
-                TenantId = tenantId,
-                Type = PartyType.Person,
-                DisplayName = "Mariam"
-            });
-            seed.PartyPeople.Add(new PartyPerson
-            {
-                Id = personId,
-                TenantId = tenantId,
-                PartyId = partyId,
-                FullName = "مريم"
-            });
+            seed.Parties.Add(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "Mariam",
+                }
+            );
+            seed.PartyPeople.Add(
+                new PartyPerson
+                {
+                    Id = personId,
+                    TenantId = tenantId,
+                    PartyId = partyId,
+                    FullName = "مريم",
+                }
+            );
             seed.PartyTenantUsages.Add(PartyTenantUsage.Initialize(tenantId, 1));
             await seed.SaveChangesAsync();
         }
@@ -986,9 +1322,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var currentUser = CreateCurrentUser(tenantId);
             var unitOfWork = new PartyKernelUnitOfWork(context);
             var handler = new DeletePartyCommandHandler(
-                new PartyRepository(context), unitOfWork,
+                new PartyRepository(context),
+                unitOfWork,
                 Substitute.For<ILocalizer>(),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork), currentUser);
+                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                currentUser
+            );
             return await handler.Handle(new DeletePartyCommand(partyId), CancellationToken.None);
         }
 
@@ -1000,11 +1339,20 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         await using var verification = database.CreateContext(tenantId);
         Assert.Null(await new PartyPersonRepository(verification).GetByIdAsync(personId));
-        Assert.True(await verification.Parties.IgnoreQueryFilters()
-            .AnyAsync(party => party.Id == partyId && party.IsDeleted));
-        Assert.True(await verification.PartyPeople.IgnoreQueryFilters()
-            .AnyAsync(person => person.Id == personId && !person.IsDeleted));
-        Assert.Equal(0, (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.True(
+            await verification
+                .Parties.IgnoreQueryFilters()
+                .AnyAsync(party => party.Id == partyId && party.IsDeleted)
+        );
+        Assert.True(
+            await verification
+                .PartyPeople.IgnoreQueryFilters()
+                .AnyAsync(person => person.Id == personId && !person.IsDeleted)
+        );
+        Assert.Equal(
+            0,
+            (await verification.PartyTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Fact]
@@ -1017,32 +1365,49 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.Parties.AddRange(
-                new Party { Id = firstPartyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Same Name" },
-                new Party { Id = secondPartyId, TenantId = tenantId, Type = PartyType.Person, DisplayName = "Same Name" });
+                new Party
+                {
+                    Id = firstPartyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "Same Name",
+                },
+                new Party
+                {
+                    Id = secondPartyId,
+                    TenantId = tenantId,
+                    Type = PartyType.Person,
+                    DisplayName = "Same Name",
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
         await using (var firstWrite = database.CreateContext(tenantId))
         {
-            firstWrite.PartyPersonCreateReceipts.Add(new PartyPersonCreateReceipt
-            {
-                TenantId = tenantId,
-                KeyHash = "same-key-hash",
-                RequestHash = "payload-one",
-                PartyId = firstPartyId
-            });
+            firstWrite.PartyPersonCreateReceipts.Add(
+                new PartyPersonCreateReceipt
+                {
+                    TenantId = tenantId,
+                    KeyHash = "same-key-hash",
+                    RequestHash = "payload-one",
+                    PartyId = firstPartyId,
+                }
+            );
             await firstWrite.SaveChangesAsync();
         }
 
         await using (var duplicateWrite = database.CreateContext(tenantId))
         {
-            duplicateWrite.PartyPersonCreateReceipts.Add(new PartyPersonCreateReceipt
-            {
-                TenantId = tenantId,
-                KeyHash = "same-key-hash",
-                RequestHash = "payload-one",
-                PartyId = secondPartyId
-            });
+            duplicateWrite.PartyPersonCreateReceipts.Add(
+                new PartyPersonCreateReceipt
+                {
+                    TenantId = tenantId,
+                    KeyHash = "same-key-hash",
+                    RequestHash = "payload-one",
+                    PartyId = secondPartyId,
+                }
+            );
             await Assert.ThrowsAsync<DbUpdateException>(() => duplicateWrite.SaveChangesAsync());
         }
 
@@ -1064,23 +1429,38 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns("encrypted-party-id");
         var handler = new CreatePersonCommandHandler(
-            new PartyRepository(context), new PartyPersonRepository(context),
+            new PartyRepository(context),
+            new PartyPersonRepository(context),
             new PartyPersonCreateReceiptRepository(context),
             new PartyTenantUsageStore(context, currentUser, new PartyKernelUnitOfWork(context)),
-            new PartyKernelUnitOfWork(context), currentUser, featureChecker, Substitute.For<ILocalizer>());
+            new PartyKernelUnitOfWork(context),
+            currentUser,
+            featureChecker,
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
             new CreatePersonCommand(fullName, null, null, null, null, $"key-{Guid.NewGuid():N}"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
-        var person = await context.PartyPeople.IgnoreQueryFilters().SingleAsync(x => x.FullName == fullName);
-        var party = await context.Parties.IgnoreQueryFilters().SingleAsync(x => x.Id == person.PartyId);
+        var person = await context
+            .PartyPeople.IgnoreQueryFilters()
+            .SingleAsync(x => x.FullName == fullName);
+        var party = await context
+            .Parties.IgnoreQueryFilters()
+            .SingleAsync(x => x.Id == person.PartyId);
         Assert.Equal(fullName, person.FullName);
         Assert.Equal(fullName, party.DisplayName);
         Assert.Null(person.FirstName);
@@ -1092,14 +1472,16 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         PartyKernelDbContext context,
         IIdEncryptionService ids,
         ILocalizer localizer,
-        Guid tenantId)
+        Guid tenantId
+    )
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
         currentUser.HasPermissionForTenant("party-people.view", tenantId).Returns(true);
         currentUser.HasPermissionForTenant("party-organizations.view", tenantId).Returns(true);
         var restrictions = Substitute.For<IRestrictedFieldsResolver>();
-        restrictions.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        restrictions
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         return new GetPartyProfileByIdQueryHandler(
@@ -1109,26 +1491,34 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             ids,
             currentUser,
             restrictions,
-            localizer);
+            localizer
+        );
     }
 
-    private static async Task<Guid> SeedOrganizationAsync(PartyKernelSqliteTestDatabase database, Guid tenantId)
+    private static async Task<Guid> SeedOrganizationAsync(
+        PartyKernelSqliteTestDatabase database,
+        Guid tenantId
+    )
     {
         await using var context = database.CreateContext(tenantId);
         var partyId = Guid.NewGuid();
-        context.Parties.Add(new Party
-        {
-            Id = partyId,
-            TenantId = tenantId,
-            Type = PartyType.Organization,
-            DisplayName = "Trading Name",
-        });
-        context.PartyOrganizations.Add(new PartyOrganization
-        {
-            TenantId = tenantId,
-            PartyId = partyId,
-            LegalName = "Legal Name",
-        });
+        context.Parties.Add(
+            new Party
+            {
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Organization,
+                DisplayName = "Trading Name",
+            }
+        );
+        context.PartyOrganizations.Add(
+            new PartyOrganization
+            {
+                TenantId = tenantId,
+                PartyId = partyId,
+                LegalName = "Legal Name",
+            }
+        );
         await context.SaveChangesAsync();
         return partyId;
     }
@@ -1144,25 +1534,33 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     private static void AddPerson(PartyKernelDbContext context, Guid tenantId, string fullName)
     {
         var partyId = Guid.NewGuid();
-        context.Parties.Add(new Party
-        {
-            Id = partyId,
-            TenantId = tenantId,
-            Type = PartyType.Person,
-            DisplayName = fullName
-        });
-        context.PartyPeople.Add(new PartyPerson
-        {
-            TenantId = tenantId,
-            PartyId = partyId,
-            FullName = fullName
-        });
+        context.Parties.Add(
+            new Party
+            {
+                Id = partyId,
+                TenantId = tenantId,
+                Type = PartyType.Person,
+                DisplayName = fullName,
+            }
+        );
+        context.PartyPeople.Add(
+            new PartyPerson
+            {
+                TenantId = tenantId,
+                PartyId = partyId,
+                FullName = fullName,
+            }
+        );
     }
 
     private sealed class CoordinatedSaves
     {
-        private readonly TaskCompletionSource _bothReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _firstSaved = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _bothReady = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _firstSaved = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private int _arrivals;
 
         public async Task WaitUntilBothReadyAsync(bool firstWriter, CancellationToken ct)
@@ -1185,9 +1583,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     private sealed class CoordinatedUnitOfWork(
         IPartyKernelUnitOfWork inner,
         CoordinatedSaves coordination,
-        bool firstWriter) : IPartyKernelUnitOfWork
+        bool firstWriter
+    ) : IPartyKernelUnitOfWork
     {
-        public async Task<PartyCreateSaveOutcome> SavePartyCreateChangesAsync(CancellationToken ct = default)
+        public async Task<PartyCreateSaveOutcome> SavePartyCreateChangesAsync(
+            CancellationToken ct = default
+        )
         {
             await coordination.WaitUntilBothReadyAsync(firstWriter, ct);
             try
@@ -1203,7 +1604,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             }
         }
 
-        public async Task<PartyUpdateSaveOutcome> SavePartyUpdateChangesAsync(CancellationToken ct = default)
+        public async Task<PartyUpdateSaveOutcome> SavePartyUpdateChangesAsync(
+            CancellationToken ct = default
+        )
         {
             await coordination.WaitUntilBothReadyAsync(firstWriter, ct);
             try
@@ -1235,13 +1638,32 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             }
         }
 
-        public Task BeginTransactionAsync(CancellationToken ct = default) => inner.BeginTransactionAsync(ct);
-        public Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken ct = default) => inner.BeginTransactionAsync(isolationLevel, ct);
-        public Task CommitTransactionAsync(CancellationToken ct = default) => inner.CommitTransactionAsync(ct);
-        public Task RollbackTransactionAsync(CancellationToken ct = default) => inner.RollbackTransactionAsync(ct);
-        public Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken ct = default) => inner.ExecuteInTransactionAsync(operation, ct);
-        public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct = default) => inner.ExecuteInTransactionAsync(operation, ct);
+        public Task BeginTransactionAsync(CancellationToken ct = default) =>
+            inner.BeginTransactionAsync(ct);
+
+        public Task BeginTransactionAsync(
+            IsolationLevel isolationLevel,
+            CancellationToken ct = default
+        ) => inner.BeginTransactionAsync(isolationLevel, ct);
+
+        public Task CommitTransactionAsync(CancellationToken ct = default) =>
+            inner.CommitTransactionAsync(ct);
+
+        public Task RollbackTransactionAsync(CancellationToken ct = default) =>
+            inner.RollbackTransactionAsync(ct);
+
+        public Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> operation,
+            CancellationToken ct = default
+        ) => inner.ExecuteInTransactionAsync(operation, ct);
+
+        public Task<T> ExecuteInTransactionAsync<T>(
+            Func<CancellationToken, Task<T>> operation,
+            CancellationToken ct = default
+        ) => inner.ExecuteInTransactionAsync(operation, ct);
+
         public void Dispose() => inner.Dispose();
+
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
@@ -1252,7 +1674,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         public PartyKernelSqliteTestDatabase()
         {
-            _connectionString = $"Data Source=file:party-atomic-{Guid.NewGuid():N}?mode=memory&cache=shared";
+            _connectionString =
+                $"Data Source=file:party-atomic-{Guid.NewGuid():N}?mode=memory&cache=shared";
             _keepAlive = new SqliteConnection(_connectionString);
             _keepAlive.Open();
 
@@ -1262,8 +1685,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         public PartyKernelDbContext CreateContext(Guid tenantId, IInterceptor? interceptor = null)
         {
-            var optionsBuilder = new DbContextOptionsBuilder<PartyKernelSqliteDbContext>()
-                .UseSqlite(_connectionString);
+            var optionsBuilder =
+                new DbContextOptionsBuilder<PartyKernelSqliteDbContext>().UseSqlite(
+                    _connectionString
+                );
 
             if (interceptor is not null)
             {
@@ -1277,7 +1702,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             return new PartyKernelSqliteDbContext(
                 optionsBuilder.Options,
                 new DatabaseOptions { Provider = "PostgreSql" },
-                currentUser);
+                currentUser
+            );
         }
 
         public ValueTask DisposeAsync() => _keepAlive.DisposeAsync();
@@ -1286,7 +1712,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     private sealed class PartyKernelSqliteDbContext(
         DbContextOptions<PartyKernelSqliteDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser currentUser) : PartyKernelDbContext(options, databaseOptions, currentUser)
+        ICurrentUser currentUser
+    ) : PartyKernelDbContext(options, databaseOptions, currentUser)
     {
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -1297,7 +1724,11 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 var rowVersion = entityType.FindProperty("RowVersion");
                 if (rowVersion is not null && rowVersion.ClrType == typeof(byte[]))
                 {
-                    rowVersion.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
+                    rowVersion.ValueGenerated = Microsoft
+                        .EntityFrameworkCore
+                        .Metadata
+                        .ValueGenerated
+                        .Never;
                     rowVersion.SetDefaultValue(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0 });
                 }
             }
@@ -1309,7 +1740,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         public override InterceptionResult<DbDataReader> ReaderExecuting(
             DbCommand command,
             CommandEventData eventData,
-            InterceptionResult<DbDataReader> result)
+            InterceptionResult<DbDataReader> result
+        )
         {
             ThrowForOrganizationInsert(command);
             return result;
@@ -1319,7 +1751,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             ThrowForOrganizationInsert(command);
             return ValueTask.FromResult(result);
@@ -1328,7 +1761,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         public override InterceptionResult<int> NonQueryExecuting(
             DbCommand command,
             CommandEventData eventData,
-            InterceptionResult<int> result)
+            InterceptionResult<int> result
+        )
         {
             ThrowForOrganizationInsert(command);
             return result;
@@ -1338,7 +1772,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             ThrowForOrganizationInsert(command);
             return ValueTask.FromResult(result);
@@ -1346,8 +1781,16 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         private static void ThrowForOrganizationInsert(DbCommand command)
         {
-            if (command.CommandText.Contains("party_organizations", StringComparison.OrdinalIgnoreCase)
-                || command.CommandText.Contains("PartyOrganizations", StringComparison.OrdinalIgnoreCase))
+            if (
+                command.CommandText.Contains(
+                    "party_organizations",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || command.CommandText.Contains(
+                    "PartyOrganizations",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 throw new InvalidOperationException("Injected organization insert failure.");
             }
@@ -1357,30 +1800,42 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     private sealed class FailPersonInsertInterceptor : DbCommandInterceptor
     {
         public override InterceptionResult<DbDataReader> ReaderExecuting(
-            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result
+        )
         {
             ThrowForPersonInsert(command);
             return result;
         }
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default
+        )
         {
             ThrowForPersonInsert(command);
             return ValueTask.FromResult(result);
         }
 
         public override InterceptionResult<int> NonQueryExecuting(
-            DbCommand command, CommandEventData eventData, InterceptionResult<int> result)
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result
+        )
         {
             ThrowForPersonInsert(command);
             return result;
         }
 
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
         {
             ThrowForPersonInsert(command);
             return ValueTask.FromResult(result);
@@ -1388,8 +1843,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         private static void ThrowForPersonInsert(DbCommand command)
         {
-            if (command.CommandText.Contains("party_people", StringComparison.OrdinalIgnoreCase)
-                || command.CommandText.Contains("PartyPeople", StringComparison.OrdinalIgnoreCase))
+            if (
+                command.CommandText.Contains("party_people", StringComparison.OrdinalIgnoreCase)
+                || command.CommandText.Contains("PartyPeople", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 throw new InvalidOperationException("Injected Person profile insert failure.");
             }
@@ -1401,7 +1858,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         public override InterceptionResult<DbDataReader> ReaderExecuting(
             DbCommand command,
             CommandEventData eventData,
-            InterceptionResult<DbDataReader> result)
+            InterceptionResult<DbDataReader> result
+        )
         {
             ThrowForReceiptInsert(command);
             return result;
@@ -1411,7 +1869,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             ThrowForReceiptInsert(command);
             return ValueTask.FromResult(result);
@@ -1420,7 +1879,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         public override InterceptionResult<int> NonQueryExecuting(
             DbCommand command,
             CommandEventData eventData,
-            InterceptionResult<int> result)
+            InterceptionResult<int> result
+        )
         {
             ThrowForReceiptInsert(command);
             return result;
@@ -1430,7 +1890,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             ThrowForReceiptInsert(command);
             return ValueTask.FromResult(result);
@@ -1438,8 +1899,15 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         private static void ThrowForReceiptInsert(DbCommand command)
         {
-            if (command.CommandText.TrimStart().StartsWith("INSERT", StringComparison.OrdinalIgnoreCase)
-                && command.CommandText.Contains("contact_point_create_receipts", StringComparison.OrdinalIgnoreCase))
+            if (
+                command
+                    .CommandText.TrimStart()
+                    .StartsWith("INSERT", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains(
+                    "contact_point_create_receipts",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 throw new DbUpdateException("Injected ContactPoint receipt insert failure.");
             }
@@ -1451,8 +1919,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default
+        ) =>
             ValueTask.FromException<InterceptionResult<int>>(
-                new DbUpdateConcurrencyException("Injected non-quota concurrency failure."));
+                new DbUpdateConcurrencyException("Injected non-quota concurrency failure.")
+            );
     }
 }

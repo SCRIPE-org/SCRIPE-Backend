@@ -9,10 +9,10 @@ namespace Hrms.Application.Commands;
 /// Create a new qualification
 /// </summary>
 public sealed record CreateQualificationCommand(
-string StaffMemberId,
-string Title,
-string? Institution,
-DateTime? AwardedOn
+    string StaffMemberId,
+    string Title,
+    string? Institution,
+    DateTime? AwardedOn
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -32,6 +32,7 @@ public sealed record UpdateQualificationCommand(
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -54,7 +55,11 @@ public sealed record UpdateQualificationCommand(
 /// <summary>
 /// Delete a qualification (soft delete)
 /// </summary>
-public sealed record DeleteQualificationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+public sealed record DeleteQualificationCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";

@@ -1,5 +1,3 @@
-
-
 namespace Entitlements.Infrastructure.Payment;
 
 /// <summary>
@@ -35,21 +33,19 @@ public class PayPalSettings
     public string MetadataPrefix { get; set; } = "scripe";
 
     /// <summary>PayPal API base URL (resolved from UseSandbox).</summary>
-    public string BaseUrl => UseSandbox
-        ? "https://api-m.sandbox.paypal.com"
-        : "https://api-m.paypal.com";
+    public string BaseUrl =>
+        UseSandbox ? "https://api-m.sandbox.paypal.com" : "https://api-m.paypal.com";
 
     /// <summary>Maximum webhook payload size in bytes. Default 1MB.</summary>
     public int MaxWebhookPayloadBytes { get; set; } = 1_048_576;
 
     /// <summary>Validates all secrets are configured.</summary>
     public bool HasSecrets =>
-        !string.IsNullOrEmpty(ClientId) &&
-        !string.IsNullOrEmpty(ClientSecret) &&
-        !string.IsNullOrEmpty(WebhookId);
+        !string.IsNullOrEmpty(ClientId)
+        && !string.IsNullOrEmpty(ClientSecret)
+        && !string.IsNullOrEmpty(WebhookId);
 
     /// <summary>Validates production URLs are set.</summary>
     public bool HasProductionUrls =>
-        !SuccessUrl.Contains("localhost") &&
-        !CancelUrl.Contains("localhost");
+        !SuccessUrl.Contains("localhost") && !CancelUrl.Contains("localhost");
 }

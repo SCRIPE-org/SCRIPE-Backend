@@ -16,7 +16,8 @@ public sealed class AuditLogDetailScopeTests
         var repository = Substitute.For<IAuditLogRepository>();
         repository.GetByIdAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
         var handler = new GetAuditLogDetailQueryHandler(
@@ -26,7 +27,10 @@ public sealed class AuditLogDetailScopeTests
             Substitute.For<IIdEncryptionService>()
         );
 
-        var result = await handler.Handle(new GetAuditLogDetailQuery(entry.Id), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAuditLogDetailQuery(entry.Id),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal("AuditLog.AccessDenied", result.Error.Code);
@@ -39,7 +43,8 @@ public sealed class AuditLogDetailScopeTests
         var repository = Substitute.For<IAuditLogRepository>();
         repository.GetByIdAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
         var handler = new GetAuditLogDetailQueryHandler(
@@ -49,7 +54,10 @@ public sealed class AuditLogDetailScopeTests
             Substitute.For<IIdEncryptionService>()
         );
 
-        var result = await handler.Handle(new GetAuditLogDetailQuery(entry.Id), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAuditLogDetailQuery(entry.Id),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
     }
@@ -61,7 +69,8 @@ public sealed class AuditLogDetailScopeTests
         var repository = Substitute.For<IAuditLogRepository>();
         repository.GetByIdAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { TenantId }));
 
         var handler = new GetAuditLogDetailQueryHandler(
@@ -71,7 +80,10 @@ public sealed class AuditLogDetailScopeTests
             Substitute.For<IIdEncryptionService>()
         );
 
-        var result = await handler.Handle(new GetAuditLogDetailQuery(entry.Id), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAuditLogDetailQuery(entry.Id),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal("AuditLog.AccessDenied", result.Error.Code);
@@ -84,7 +96,8 @@ public sealed class AuditLogDetailScopeTests
         var repository = Substitute.For<IAuditLogRepository>();
         repository.GetByIdAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { TenantId }));
 
         var handler = new GetAuditLogDetailQueryHandler(
@@ -94,7 +107,10 @@ public sealed class AuditLogDetailScopeTests
             Substitute.For<IIdEncryptionService>()
         );
 
-        var result = await handler.Handle(new GetAuditLogDetailQuery(entry.Id), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAuditLogDetailQuery(entry.Id),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
     }
@@ -107,7 +123,8 @@ public sealed class AuditLogDetailScopeTests
         var repository = Substitute.For<IAuditLogRepository>();
         repository.GetByIdAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { TenantId }));
 
         var handler = new GetAuditLogDetailQueryHandler(
@@ -117,7 +134,10 @@ public sealed class AuditLogDetailScopeTests
             Substitute.For<IIdEncryptionService>()
         );
 
-        var result = await handler.Handle(new GetAuditLogDetailQuery(entry.Id), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAuditLogDetailQuery(entry.Id),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal("AuditLog.AccessDenied", result.Error.Code);
@@ -130,7 +150,8 @@ public sealed class AuditLogDetailScopeTests
         var repository = Substitute.For<IAuditLogRepository>();
         repository.GetByIdAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync("audit.view", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(Array.Empty<Guid>()));
 
         var handler = new GetAuditLogDetailQueryHandler(
@@ -140,7 +161,10 @@ public sealed class AuditLogDetailScopeTests
             Substitute.For<IIdEncryptionService>()
         );
 
-        var result = await handler.Handle(new GetAuditLogDetailQuery(entry.Id), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAuditLogDetailQuery(entry.Id),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal("AuditLog.AccessDenied", result.Error.Code);

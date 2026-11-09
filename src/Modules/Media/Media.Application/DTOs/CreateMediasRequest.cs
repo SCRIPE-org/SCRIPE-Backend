@@ -6,6 +6,6 @@ namespace Media.Application.DTOs;
 /// Request DTO for creating a medias
 /// </summary>
 public sealed record CreateMediasRequest(
-[Required][MaxLength(200)] string Name,
-[MaxLength(500)] string? Description
+    [Required] [MaxLength(200)] string Name,
+    [MaxLength(500)] string? Description
 );

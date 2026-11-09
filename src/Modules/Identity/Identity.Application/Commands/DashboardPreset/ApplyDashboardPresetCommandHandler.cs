@@ -1,15 +1,14 @@
+using System.Text.RegularExpressions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using System.Text.RegularExpressions;
 
 namespace Identity.Application.Commands.DashboardPreset;
-
 
 // ═══════════════════════════════════════════════════════════
 // APPLY DASHBOARD PRESET TO CURRENT TENANT
@@ -35,7 +34,8 @@ public sealed class ApplyDashboardPresetCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customizationRepo = customizationRepo;
         _tenantRepository = tenantRepository;
@@ -49,8 +49,10 @@ public sealed class ApplyDashboardPresetCommandHandler
     {
         var presetIdDecrypted = _idEncryption.TryDecrypt(request.PresetId);
         if (presetIdDecrypted is null || presetIdDecrypted == Guid.Empty)
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("preset") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("preset") }]
+            );
         var presetId = presetIdDecrypted.Value;
 
         var preset = await _customizationRepo.GetDashboardPresetByIdAsync(presetId, ct);
@@ -58,8 +60,10 @@ public sealed class ApplyDashboardPresetCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("preset"));
 
         if (string.IsNullOrEmpty(preset.ThemeDataJson))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["dashboardPreset.emptyTheme"] ?? "This preset has no theme data to apply.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["dashboardPreset.emptyTheme"] ?? "This preset has no theme data to apply."
+            );
 
         var tenantId = _currentUser.TenantId;
 
@@ -67,8 +71,11 @@ public sealed class ApplyDashboardPresetCommandHandler
         {
             // Verify the preset is visible to this tenant
             if (!preset.IsSystem && preset.TenantId != tenantId)
-                return Error.Forbidden(ErrorCodes.Forbidden,
-                    _l["dashboardPreset.notVisible"] ?? "This preset is not available to your tenant.");
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["dashboardPreset.notVisible"]
+                        ?? "This preset is not available to your tenant."
+                );
 
             var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
             if (tenant?.Settings == null)
@@ -81,8 +88,9 @@ public sealed class ApplyDashboardPresetCommandHandler
         else
         {
             // System admin — apply to system-level defaults
-            var sys = await _customizationRepo.GetSystemSettingsAsync(ct)
-                      ?? new SystemSettings { Id = Guid.NewGuid() };
+            var sys =
+                await _customizationRepo.GetSystemSettingsAsync(ct)
+                ?? new SystemSettings { Id = Guid.NewGuid() };
             sys.DashboardThemeJson = preset.ThemeDataJson;
             await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
         }

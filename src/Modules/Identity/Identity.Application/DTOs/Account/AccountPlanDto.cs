@@ -51,7 +51,7 @@ public sealed record AccountPlanDto(
 /// Request payload for POST /api/v1/account/plan/actions (e.g. RotateSupportPin, RequestRoleAccess, RequestEditionUpgrade).
 /// </summary>
 public sealed record CreateAccountPlanActionRequest(
-    [Required][MaxLength(64)] string ActionType,
+    [Required] [MaxLength(64)] string ActionType,
     [MaxLength(128)] string? TargetCode = null,
     [MaxLength(500)] string? Notes = null
 );

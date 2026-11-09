@@ -19,7 +19,8 @@ public sealed class IdempotencyStartupValidator : IHostedService
 
     public IdempotencyStartupValidator(
         ModuleReceiptContextRegistry registry,
-        ILogger<IdempotencyStartupValidator>? logger = null)
+        ILogger<IdempotencyStartupValidator>? logger = null
+    )
     {
         _registry = registry;
         _logger = logger;
@@ -52,12 +53,15 @@ public sealed class IdempotencyStartupValidator : IHostedService
 
         foreach (var assembly in assemblies)
         {
-            if (assembly.IsDynamic) continue;
+            if (assembly.IsDynamic)
+                continue;
 
             var asmName = assembly.GetName().Name ?? string.Empty;
             // Only inspect SCRIPE Application or Domain assemblies
-            if (!asmName.EndsWith(".Application", StringComparison.OrdinalIgnoreCase) &&
-                !asmName.Contains("Core.Application", StringComparison.OrdinalIgnoreCase))
+            if (
+                !asmName.EndsWith(".Application", StringComparison.OrdinalIgnoreCase)
+                && !asmName.Contains("Core.Application", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 continue;
             }
@@ -78,7 +82,8 @@ public sealed class IdempotencyStartupValidator : IHostedService
 
             foreach (var type in types)
             {
-                if (type.IsAbstract || type.IsInterface) continue;
+                if (type.IsAbstract || type.IsInterface)
+                    continue;
 
                 if (typeof(IIdempotentCommand).IsAssignableFrom(type))
                 {
@@ -87,8 +92,14 @@ public sealed class IdempotencyStartupValidator : IHostedService
                     if (!string.IsNullOrEmpty(inferredModule))
                     {
                         // CRM and Venue retain their custom receipt stores
-                        if (string.Equals(inferredModule, "CRM", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(inferredModule, "Venue", StringComparison.OrdinalIgnoreCase))
+                        if (
+                            string.Equals(inferredModule, "CRM", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(
+                                inferredModule,
+                                "Venue",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
                             continue;
                         }
@@ -111,12 +122,18 @@ public sealed class IdempotencyStartupValidator : IHostedService
         if (missingModules.Count > 0)
         {
             var missingList = string.Join(", ", missingModules);
-            _logger?.LogCritical("FATAL: The following modules declare IIdempotentCommand implementations but have not registered a receipt DbContext: {MissingModules}", missingList);
+            _logger?.LogCritical(
+                "FATAL: The following modules declare IIdempotentCommand implementations but have not registered a receipt DbContext: {MissingModules}",
+                missingList
+            );
             throw new InvalidOperationException(
                 $"FATAL: Module(s) '{missingList}' declare commands implementing IIdempotentCommand but have not registered a receipt DbContext via services.AddModuleReceiptContext<TContext>()."
             );
         }
 
-        _logger?.LogInformation("IdempotencyStartupValidator successfully verified all {Count} idempotent modules have registered durable receipt stores.", modulesWithIdempotentCommands.Count);
+        _logger?.LogInformation(
+            "IdempotencyStartupValidator successfully verified all {Count} idempotent modules have registered durable receipt stores.",
+            modulesWithIdempotentCommands.Count
+        );
     }
 }

@@ -131,8 +131,10 @@ public sealed class EmailSettings
     /// </summary>
     public (string Email, string Name) ResolveFrom(string roleName)
     {
-        if (Senders.TryGetValue(roleName, out var profile)
-            && !string.IsNullOrWhiteSpace(profile.FromEmail))
+        if (
+            Senders.TryGetValue(roleName, out var profile)
+            && !string.IsNullOrWhiteSpace(profile.FromEmail)
+        )
         {
             return (profile.FromEmail, profile.FromName ?? FromName);
         }

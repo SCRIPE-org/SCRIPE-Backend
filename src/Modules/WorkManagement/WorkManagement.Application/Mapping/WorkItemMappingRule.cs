@@ -13,7 +13,7 @@ public sealed class WorkItemMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<Entity, WorkItemResponse>(),
-        ObjectMappingPair.Create<Entity, WorkItemListResponse>()
+        ObjectMappingPair.Create<Entity, WorkItemListResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -26,7 +26,9 @@ public sealed class WorkItemMappingRule : IDeclaredObjectMappingRule
     public IReadOnlyCollection<ObjectMappingPair> DeclaredMappings => MappingPairs;
 
     public bool CanMap(Type sourceType, Type destinationType) =>
-        MappingPairs.Any(pair => pair.SourceType == sourceType && pair.DestinationType == destinationType);
+        MappingPairs.Any(pair =>
+            pair.SourceType == sourceType && pair.DestinationType == destinationType
+        );
 
     public object? Map(object? source, Type destinationType, IMapper mapper)
     {
@@ -50,7 +52,8 @@ public sealed class WorkItemMappingRule : IDeclaredObjectMappingRule
                 entity.CompletedAt,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt
+            );
         }
 
         if (destinationType == typeof(WorkItemListResponse))
@@ -64,10 +67,12 @@ public sealed class WorkItemMappingRule : IDeclaredObjectMappingRule
                 entity.OwnerEntityTypeKey,
                 entity.AssignedToId,
                 entity.IsActive,
-                entity.CreatedAt);
+                entity.CreatedAt
+            );
         }
 
         throw new InvalidOperationException(
-            $"No WorkItem mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'.");
+            $"No WorkItem mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."
+        );
     }
 }

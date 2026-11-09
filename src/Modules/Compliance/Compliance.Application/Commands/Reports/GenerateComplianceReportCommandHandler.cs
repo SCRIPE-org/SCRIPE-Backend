@@ -60,8 +60,7 @@ public sealed class GenerateComplianceReportCommandHandler(
                     DateTimeKind.Utc
                 );
                 var currentCount = await reportRepo.CountAsync(
-                    r =>
-                        r.TenantId == tenantId && r.GeneratedAt >= startOfMonth && !r.IsDeleted,
+                    r => r.TenantId == tenantId && r.GeneratedAt >= startOfMonth && !r.IsDeleted,
                     ct
                 );
 

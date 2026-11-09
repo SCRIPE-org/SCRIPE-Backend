@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
-
 
 // ═══════════════════════════════════════════════════════════
 // SYSTEM SETTINGS (GET / UPDATE) — platform defaults
@@ -29,7 +28,9 @@ public sealed class GetSystemSettingsQueryHandler
     }
 
     public async Task<Result<SystemSettingsResponse>> Handle(
-        GetSystemSettingsQuery request, CancellationToken ct)
+        GetSystemSettingsQuery request,
+        CancellationToken ct
+    )
     {
         var settings = await _customizationRepo.GetSystemSettingsAsync(ct);
         return new SystemSettingsResponse

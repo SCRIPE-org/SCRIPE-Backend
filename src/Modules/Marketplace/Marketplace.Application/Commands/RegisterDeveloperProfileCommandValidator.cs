@@ -5,7 +5,8 @@ namespace Marketplace.Application.Commands;
 /// <summary>
 /// Validator for RegisterDeveloperProfileCommand.
 /// </summary>
-public sealed class RegisterDeveloperProfileCommandValidator : AbstractValidator<RegisterDeveloperProfileCommand>
+public sealed class RegisterDeveloperProfileCommandValidator
+    : AbstractValidator<RegisterDeveloperProfileCommand>
 {
     public RegisterDeveloperProfileCommandValidator()
     {

@@ -14,14 +14,19 @@ public static class MarketplaceCommissionSettingsSeeder
     public static async Task SeedIfEmptyAsync(
         MarketplaceDbContext context,
         ILogger logger,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var exists = await context.MarketplaceCommissionSettings
-            .AnyAsync(s => s.Id == MarketplaceCommissionSettings.SingletonId, ct);
+        var exists = await context.MarketplaceCommissionSettings.AnyAsync(
+            s => s.Id == MarketplaceCommissionSettings.SingletonId,
+            ct
+        );
 
         if (exists)
         {
-            logger.LogDebug("MarketplaceCommissionSettingsSeeder: Singleton already exists, skipping.");
+            logger.LogDebug(
+                "MarketplaceCommissionSettingsSeeder: Singleton already exists, skipping."
+            );
             return;
         }
 
@@ -37,6 +42,7 @@ public static class MarketplaceCommissionSettingsSeeder
 
         logger.LogInformation(
             "MarketplaceCommissionSettingsSeeder: Created singleton with GlobalCommissionRate={Rate:P0}",
-            singleton.GlobalCommissionRate);
+            singleton.GlobalCommissionRate
+        );
     }
 }

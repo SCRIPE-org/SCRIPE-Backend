@@ -15,10 +15,9 @@ public sealed class DataScopeTenantlessAccessTests
         user.IsSystemProtectedAdmin.Returns(false);
         user.ClaimTenantId.Returns((Guid?)null);
         user.TenantId.Returns((Guid?)null);
-        user.PermissionScopes.Returns(new Dictionary<string, string>
-        {
-            ["admins.view"] = DataScope.AllTenants,
-        });
+        user.PermissionScopes.Returns(
+            new Dictionary<string, string> { ["admins.view"] = DataScope.AllTenants }
+        );
         var service = new DataScopeService(user);
 
         var tenantIds = await service.GetAccessibleTenantIdsAsync("admins.view");

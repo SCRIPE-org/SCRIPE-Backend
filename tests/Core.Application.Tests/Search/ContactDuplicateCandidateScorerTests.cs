@@ -20,21 +20,79 @@ public sealed class ContactDuplicateCandidateScorerTests
             new(null, null, Phone("+12025550100", "US")),
         ];
 
-        Assert.True(ContactDuplicateCandidateScorer.TryScore(
-            queryName,
-            queryEmail,
-            queryPhone,
-            candidates,
-            out var matches));
+        Assert.True(
+            ContactDuplicateCandidateScorer.TryScore(
+                queryName,
+                queryEmail,
+                queryPhone,
+                candidates,
+                out var matches
+            )
+        );
 
         Assert.Collection(
             matches,
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(4, ContactDuplicateMatchKind.ExactContact, 10_000, 1), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(5, ContactDuplicateMatchKind.ExactContact, 10_000, 1), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(3, ContactDuplicateMatchKind.ExactName, 10_000, 1), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(2, ContactDuplicateMatchKind.NamePrefix, 10_000, 1), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(1, ContactDuplicateMatchKind.NameToken, 10_000, 1), match),
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(0, ContactDuplicateMatchKind.NameFuzzy, 9_166, 1), match));
+            match =>
+                Assert.Equal(
+                    new ContactDuplicateCandidateMatch(
+                        4,
+                        ContactDuplicateMatchKind.ExactContact,
+                        10_000,
+                        1
+                    ),
+                    match
+                ),
+            match =>
+                Assert.Equal(
+                    new ContactDuplicateCandidateMatch(
+                        5,
+                        ContactDuplicateMatchKind.ExactContact,
+                        10_000,
+                        1
+                    ),
+                    match
+                ),
+            match =>
+                Assert.Equal(
+                    new ContactDuplicateCandidateMatch(
+                        3,
+                        ContactDuplicateMatchKind.ExactName,
+                        10_000,
+                        1
+                    ),
+                    match
+                ),
+            match =>
+                Assert.Equal(
+                    new ContactDuplicateCandidateMatch(
+                        2,
+                        ContactDuplicateMatchKind.NamePrefix,
+                        10_000,
+                        1
+                    ),
+                    match
+                ),
+            match =>
+                Assert.Equal(
+                    new ContactDuplicateCandidateMatch(
+                        1,
+                        ContactDuplicateMatchKind.NameToken,
+                        10_000,
+                        1
+                    ),
+                    match
+                ),
+            match =>
+                Assert.Equal(
+                    new ContactDuplicateCandidateMatch(
+                        0,
+                        ContactDuplicateMatchKind.NameFuzzy,
+                        9_166,
+                        1
+                    ),
+                    match
+                )
+        );
     }
 
     [Fact]
@@ -52,13 +110,16 @@ public sealed class ContactDuplicateCandidateScorerTests
             new(Name("Mariam Hassan"), null, null),
         ];
 
-        Assert.True(ContactDuplicateCandidateScorer.TryScore(
-            Name("Mariam Hassan"),
-            Email("mariam@example.com"),
-            null,
-            candidates,
-            out var matches,
-            scoringPolicy: policy));
+        Assert.True(
+            ContactDuplicateCandidateScorer.TryScore(
+                Name("Mariam Hassan"),
+                Email("mariam@example.com"),
+                null,
+                candidates,
+                out var matches,
+                scoringPolicy: policy
+            )
+        );
 
         Assert.Equal([1, 0], matches.Select(match => match.CandidateIndex));
         Assert.All(matches, match => Assert.Equal(7, match.ProfileVersion));
@@ -67,20 +128,26 @@ public sealed class ContactDuplicateCandidateScorerTests
     [Fact]
     public void Applies_policy_minimum_fuzzy_score_without_changing_exact_matches()
     {
-        var policy = ContactDuplicateCandidateScoringPolicy.Default with { MinimumFuzzyScore = 9_500 };
+        var policy = ContactDuplicateCandidateScoringPolicy.Default with
+        {
+            MinimumFuzzyScore = 9_500,
+        };
         ContactDuplicateCandidateInput[] candidates =
         [
             new(Name("Mariam Hasaan"), null, null),
             new(Name("Mariam Hassan"), null, null),
         ];
 
-        Assert.True(ContactDuplicateCandidateScorer.TryScore(
-            Name("Mariam Hassan"),
-            null,
-            null,
-            candidates,
-            out var matches,
-            scoringPolicy: policy));
+        Assert.True(
+            ContactDuplicateCandidateScorer.TryScore(
+                Name("Mariam Hassan"),
+                null,
+                null,
+                candidates,
+                out var matches,
+                scoringPolicy: policy
+            )
+        );
 
         Assert.Equal([1], matches.Select(match => match.CandidateIndex));
         Assert.Equal(ContactDuplicateMatchKind.ExactName, matches[0].Kind);
@@ -93,7 +160,8 @@ public sealed class ContactDuplicateCandidateScorerTests
     public void Rejects_invalid_module_scoring_policy_fail_closed(
         int version,
         int exactContactWeight,
-        int minimumFuzzyScore)
+        int minimumFuzzyScore
+    )
     {
         var invalidPolicy = ContactDuplicateCandidateScoringPolicy.Default with
         {
@@ -102,13 +170,16 @@ public sealed class ContactDuplicateCandidateScorerTests
             MinimumFuzzyScore = minimumFuzzyScore,
         };
 
-        Assert.False(ContactDuplicateCandidateScorer.TryScore(
-            Name("Mariam Hassan"),
-            null,
-            null,
-            [new(Name("Mariam Hassan"), null, null)],
-            out var matches,
-            scoringPolicy: invalidPolicy));
+        Assert.False(
+            ContactDuplicateCandidateScorer.TryScore(
+                Name("Mariam Hassan"),
+                null,
+                null,
+                [new(Name("Mariam Hassan"), null, null)],
+                out var matches,
+                scoringPolicy: invalidPolicy
+            )
+        );
         Assert.Empty(matches);
     }
 
@@ -123,7 +194,9 @@ public sealed class ContactDuplicateCandidateScorerTests
             new(null, Email("FirstLast@bücher.de"), null),
         ];
 
-        Assert.True(ContactDuplicateCandidateScorer.TryScore(null, query, null, candidates, out var matches));
+        Assert.True(
+            ContactDuplicateCandidateScorer.TryScore(null, query, null, candidates, out var matches)
+        );
 
         Assert.Equal([0], matches.Select(match => match.CandidateIndex));
         Assert.Equal(ContactDuplicateMatchKind.ExactContact, matches[0].Kind);
@@ -140,10 +213,15 @@ public sealed class ContactDuplicateCandidateScorerTests
             new(null, null, ContactSearchNormalizer.NormalizePhone("2025550100", null)),
         ];
 
-        Assert.True(ContactDuplicateCandidateScorer.TryScore(null, null, query, candidates, out var matches));
+        Assert.True(
+            ContactDuplicateCandidateScorer.TryScore(null, null, query, candidates, out var matches)
+        );
 
         Assert.Equal([0], matches.Select(match => match.CandidateIndex));
-        Assert.All(matches, match => Assert.Equal(ContactDuplicateMatchKind.ExactContact, match.Kind));
+        Assert.All(
+            matches,
+            match => Assert.Equal(ContactDuplicateMatchKind.ExactContact, match.Kind)
+        );
     }
 
     [Fact]
@@ -153,25 +231,35 @@ public sealed class ContactDuplicateCandidateScorerTests
         var staleName = new NormalizedSearchText(
             MultilingualSearchNormalizer.LegacyProfileVersion,
             currentName.Value,
-            currentName.Tokens);
+            currentName.Tokens
+        );
 
-        Assert.False(ContactDuplicateCandidateScorer.TryScore(
-            staleName,
-            null,
-            null,
-            [],
-            out var staleMatches));
+        Assert.False(
+            ContactDuplicateCandidateScorer.TryScore(
+                staleName,
+                null,
+                null,
+                [],
+                out var staleMatches
+            )
+        );
         Assert.Empty(staleMatches);
 
-        var tooManyCandidates = Enumerable.Repeat(
-            new ContactDuplicateCandidateInput(currentName, null, null),
-            ContactDuplicateCandidateScorer.MaximumCandidateCount + 1).ToArray();
-        Assert.False(ContactDuplicateCandidateScorer.TryScore(
-            currentName,
-            null,
-            null,
-            tooManyCandidates,
-            out var boundedMatches));
+        var tooManyCandidates = Enumerable
+            .Repeat(
+                new ContactDuplicateCandidateInput(currentName, null, null),
+                ContactDuplicateCandidateScorer.MaximumCandidateCount + 1
+            )
+            .ToArray();
+        Assert.False(
+            ContactDuplicateCandidateScorer.TryScore(
+                currentName,
+                null,
+                null,
+                tooManyCandidates,
+                out var boundedMatches
+            )
+        );
         Assert.Empty(boundedMatches);
     }
 
@@ -185,16 +273,30 @@ public sealed class ContactDuplicateCandidateScorerTests
             new(Name("Ali Omar"), null, null),
         ];
 
-        Assert.True(ContactDuplicateCandidateScorer.TryScore(
-            queryName,
-            null,
-            null,
-            candidates,
-            out var matches,
-            maximumResults: 1));
+        Assert.True(
+            ContactDuplicateCandidateScorer.TryScore(
+                queryName,
+                null,
+                null,
+                candidates,
+                out var matches,
+                maximumResults: 1
+            )
+        );
 
-        Assert.Collection(matches,
-            match => Assert.Equal(new ContactDuplicateCandidateMatch(1, ContactDuplicateMatchKind.NameToken, 10_000, 1), match));
+        Assert.Collection(
+            matches,
+            match =>
+                Assert.Equal(
+                    new ContactDuplicateCandidateMatch(
+                        1,
+                        ContactDuplicateMatchKind.NameToken,
+                        10_000,
+                        1
+                    ),
+                    match
+                )
+        );
     }
 
     private static NormalizedSearchText Name(string value)

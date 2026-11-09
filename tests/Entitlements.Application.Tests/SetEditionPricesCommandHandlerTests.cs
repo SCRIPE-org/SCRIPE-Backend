@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -8,7 +9,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.SetEditionPrices;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 
@@ -62,7 +62,14 @@ public sealed class SetEditionPricesCommandHandlerTests
         _idEncryption.TryDecrypt(EncodedEditionId).Returns(EditionId);
         _editionRepo
             .GetByIdAsync(EditionId, Arg.Any<CancellationToken>())
-            .Returns(new Edition { Id = EditionId, Name = "Enterprise", IsDeleted = false });
+            .Returns(
+                new Edition
+                {
+                    Id = EditionId,
+                    Name = "Enterprise",
+                    IsDeleted = false,
+                }
+            );
 
         _handler = new SetEditionPricesCommandHandler(
             _priceRepo,
@@ -75,10 +82,7 @@ public sealed class SetEditionPricesCommandHandlerTests
     }
 
     private static SetEditionPricesCommand BuildCommand() =>
-        new(
-            EncodedEditionId,
-            [new EditionPriceEntry(Currency.USD, BillingCycle.Monthly, 100m)]
-        );
+        new(EncodedEditionId, [new EditionPriceEntry(Currency.USD, BillingCycle.Monthly, 100m)]);
 
     private static IRestrictedFieldsResolver BuildResolver(params string[] restrictedFields)
     {
@@ -108,11 +112,14 @@ public sealed class SetEditionPricesCommandHandlerTests
     {
         // Regression-safety: this surface is called constantly; with no restriction configured
         // the behavior must be a pure passthrough into the unchanged handler logic.
-        var resolver = BuildResolver(/* nothing restricted */);
+        var resolver =
+            BuildResolver( /* nothing restricted */
+            );
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand();
 
-        RequestHandlerDelegate<Result> next = () => _handler.Handle(command, CancellationToken.None);
+        RequestHandlerDelegate<Result> next = () =>
+            _handler.Handle(command, CancellationToken.None);
 
         var result = await behavior.Handle(command, next, CancellationToken.None);
 
@@ -158,7 +165,9 @@ public sealed class SetEditionPricesCommandHandlerTests
         // The part that matters most: the handler -- and therefore the delete-then-reinsert --
         // never ran at all. Not "ran and rolled back": never invoked.
         handlerWasCalled.Should().BeFalse();
-        await _priceRepo.DidNotReceive().DeleteByEditionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _priceRepo
+            .DidNotReceive()
+            .DeleteByEditionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _priceRepo
             .DidNotReceive()
             .UpsertAsync(Arg.Any<EditionPrice>(), Arg.Any<CancellationToken>());

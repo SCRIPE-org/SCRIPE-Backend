@@ -5,12 +5,12 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence.Seeding;
-using AwesomeAssertions;
 using Xunit;
 
 namespace Core.Application.Tests;
@@ -44,13 +44,15 @@ public sealed class FeatureGatePolicyTests
         using var stream = File.OpenRead(depsJsonPath);
         using var doc = JsonDocument.Parse(stream);
 
-        return doc.RootElement
-            .GetProperty("libraries")
+        return doc
+            .RootElement.GetProperty("libraries")
             .EnumerateObject()
             // Project references are marked "type": "project"; NuGet packages
             // (e.g. "Microsoft.Extensions.AmbientMetadata.Application") are "package"
             // and must not be mistaken for a module Application assembly.
-            .Where(lib => lib.Value.TryGetProperty("type", out var type) && type.GetString() == "project")
+            .Where(lib =>
+                lib.Value.TryGetProperty("type", out var type) && type.GetString() == "project"
+            )
             .Select(lib => lib.Name.Split('/')[0])
             .Where(name => name.EndsWith(".Application", StringComparison.Ordinal))
             .Distinct()
@@ -91,9 +93,13 @@ public sealed class FeatureGatePolicyTests
         var discoveredNames = AssembliesToScan.Select(a => a.GetName().Name).ToHashSet();
         var missing = expectedNames.Where(n => !discoveredNames.Contains(n)).ToList();
 
-        missing.Should().BeEmpty(
-            "the deterministic discovery mechanism must include every currently known " +
-            "module Application assembly: " + string.Join(", ", missing));
+        missing
+            .Should()
+            .BeEmpty(
+                "the deterministic discovery mechanism must include every currently known "
+                    + "module Application assembly: "
+                    + string.Join(", ", missing)
+            );
     }
 
     [Fact]
@@ -126,7 +132,8 @@ public sealed class FeatureGatePolicyTests
         violations
             .Should()
             .BeEmpty(
-                $"every command mutation must have a defined feature gate policy. Found {violations.Count} violations: " + string.Join(" | ", violations)
+                $"every command mutation must have a defined feature gate policy. Found {violations.Count} violations: "
+                    + string.Join(" | ", violations)
             );
     }
 
@@ -243,7 +250,11 @@ public sealed class FeatureGatePolicyTests
     {
         return type.GetInterfaces()
             .Any(i =>
-                (i.IsGenericType && i.GetGenericTypeDefinition() == typeof(Core.Application.Abstractions.ICommand<>))
+                (
+                    i.IsGenericType
+                    && i.GetGenericTypeDefinition()
+                        == typeof(Core.Application.Abstractions.ICommand<>)
+                )
                 || i == typeof(Core.Application.Abstractions.ICommand)
             );
     }

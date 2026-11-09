@@ -1,8 +1,8 @@
+using System.Globalization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
-using System.Globalization;
 
 namespace CustomFields.Application.ValueTypes;
 
@@ -19,12 +19,14 @@ public sealed class NumberValueTypeHandler : IValueTypeHandler
     public CustomFieldValueType Type => CustomFieldValueType.Number;
 
     /// <summary>Mirrors VALUE_TYPE_CATALOG.Number (valueTypeRegistry.ts) exactly.</summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.number",
-        BadgeVariant: "info",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "number");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.number",
+            BadgeVariant: "info",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "number"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -37,7 +39,8 @@ public sealed class NumberValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.numberExpected", new { key = definition.Key }]);
+                _l["customFields.values.numberExpected", new { key = definition.Key }]
+            );
         }
 
         return (object?)number;
@@ -57,12 +60,27 @@ public sealed class NumberValueTypeHandler : IValueTypeHandler
     {
         switch (scalar)
         {
-            case decimal d: value = d; return true;
-            case double db: value = (decimal)db; return true;
-            case int i: value = i; return true;
-            case string s when decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed):
-                value = parsed; return true;
-            default: value = default; return false;
+            case decimal d:
+                value = d;
+                return true;
+            case double db:
+                value = (decimal)db;
+                return true;
+            case int i:
+                value = i;
+                return true;
+            case string s
+                when decimal.TryParse(
+                    s,
+                    NumberStyles.Any,
+                    CultureInfo.InvariantCulture,
+                    out var parsed
+                ):
+                value = parsed;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 }

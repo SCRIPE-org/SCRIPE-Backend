@@ -1,13 +1,13 @@
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using CRM.Application.Abstractions;
-using CRM.Application.DTOs.Accounts;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
+using CRM.Application.DTOs.Accounts;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -17,7 +17,8 @@ namespace CRM.Application.Commands.Accounts;
 /// <summary>
 /// Handles <see cref="CreateAccountCommand"/> with PartyKernel resolution and idempotency protection.
 /// </summary>
-public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountCommand, Result<CrmAccountDto>>
+public sealed class CreateAccountCommandHandler
+    : IRequestHandler<CreateAccountCommand, Result<CrmAccountDto>>
 {
     private const string OperationKey = "crm.accounts.create";
 
@@ -38,7 +39,8 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
         ICrmPartyReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null)
+        ICrmPartyWriteFacade? partyWriteFacade = null
+    )
     {
         _accountRepository = accountRepository;
         _unitOfWork = unitOfWork;
@@ -50,30 +52,42 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
         _partyWriteFacade = partyWriteFacade;
     }
 
-    public async Task<Result<CrmAccountDto>> Handle(CreateAccountCommand request, CancellationToken ct)
+    public async Task<Result<CrmAccountDto>> Handle(
+        CreateAccountCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         string keyHash = string.Empty;
         string payloadHash = string.Empty;
         if (_idempotencyStore is not null)
         {
-            if (string.IsNullOrWhiteSpace(request.IdempotencyKey) ||
-                request.IdempotencyKey.Trim().Length is < 8 or > 128)
+            if (
+                string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                || request.IdempotencyKey.Trim().Length is < 8 or > 128
+            )
             {
                 return Error.Validation(
                     "CRM_IDEMPOTENCY_KEY_REQUIRED",
-                    "A valid Idempotency-Key header (8-128 characters) is required.");
+                    "A valid Idempotency-Key header (8-128 characters) is required."
+                );
             }
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(request.IdempotencyKey.Trim());
@@ -87,13 +101,15 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
                 request.OrganizationNameEn,
                 request.OrganizationNameAr,
                 request.Email,
-                request.Phone);
+                request.Phone
+            );
 
             var existingReceipt = await _idempotencyStore.GetReceiptAsync(
                 tenantId.Value,
                 OperationKey,
                 keyHash,
-                ct);
+                ct
+            );
 
             if (existingReceipt is not null)
             {
@@ -102,7 +118,13 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
                     return CrmIdempotencyHelper.PayloadMismatchError();
                 }
 
-                return await BuildReplayResponseAsync(existingReceipt, request, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    existingReceipt,
+                    request,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
             }
         }
 
@@ -111,21 +133,37 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
         {
             decryptedPartyId = _idEncryption.TryDecrypt(request.PartyId);
         }
-        else if (!string.IsNullOrWhiteSpace(request.OrganizationNameEn) && _partyWriteFacade != null)
+        else if (
+            !string.IsNullOrWhiteSpace(request.OrganizationNameEn)
+            && _partyWriteFacade != null
+        )
         {
             var ensuredPartyId = await _partyWriteFacade.EnsureOrganizationPartyAsync(
                 request.OrganizationNameEn.Trim(),
                 request.OrganizationNameAr?.Trim(),
-                ct);
+                ct
+            );
 
             if (!string.IsNullOrWhiteSpace(request.Email))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(ensuredPartyId, "Email", request.Email.Trim(), true, ct);
+                await _partyWriteFacade.EnsureContactPointAsync(
+                    ensuredPartyId,
+                    "Email",
+                    request.Email.Trim(),
+                    true,
+                    ct
+                );
             }
 
             if (!string.IsNullOrWhiteSpace(request.Phone))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(ensuredPartyId, "Phone", request.Phone.Trim(), true, ct);
+                await _partyWriteFacade.EnsureContactPointAsync(
+                    ensuredPartyId,
+                    "Phone",
+                    request.Phone.Trim(),
+                    true,
+                    ct
+                );
             }
 
             decryptedPartyId = ensuredPartyId;
@@ -133,13 +171,19 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
 
         if (!decryptedPartyId.HasValue || decryptedPartyId.Value == Guid.Empty)
         {
-            return Error.Validation("CRM_ACCOUNT_INVALID_PARTY", "A valid organization selection or organization name is required.");
+            return Error.Validation(
+                "CRM_ACCOUNT_INVALID_PARTY",
+                "A valid organization selection or organization name is required."
+            );
         }
 
         var existing = await _accountRepository.GetByPartyIdAsync(decryptedPartyId.Value, ct);
         if (existing != null && existing.TenantId == tenantId.Value && !existing.IsDeleted)
         {
-            return Error.Conflict("CRM_ACCOUNT_ALREADY_EXISTS", "A commercial account already exists for this organization.");
+            return Error.Conflict(
+                "CRM_ACCOUNT_ALREADY_EXISTS",
+                "A commercial account already exists for this organization."
+            );
         }
 
         var ownerUserId = callerUserId.Value;
@@ -148,7 +192,10 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
             var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
             if (!decOwner.HasValue || decOwner.Value == Guid.Empty)
             {
-                return Error.Validation("CRM_ACCOUNT_INVALID_OWNER", "Invalid owner user identifier.");
+                return Error.Validation(
+                    "CRM_ACCOUNT_INVALID_OWNER",
+                    "Invalid owner user identifier."
+                );
             }
             ownerUserId = decOwner.Value;
         }
@@ -159,7 +206,10 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
             var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
             if (!decTeam.HasValue || decTeam.Value == Guid.Empty)
             {
-                return Error.Validation("CRM_ACCOUNT_INVALID_TEAM", "Invalid owner team identifier.");
+                return Error.Validation(
+                    "CRM_ACCOUNT_INVALID_TEAM",
+                    "Invalid owner team identifier."
+                );
             }
             ownerTeamId = decTeam.Value;
         }
@@ -171,19 +221,35 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
             TenantId = tenantId.Value,
             PartyId = decryptedPartyId.Value,
             PartyTypeSnapshot = PartyTypeSnapshot.Organization,
-            CommercialTierCode = string.IsNullOrWhiteSpace(request.CommercialTierCode) ? "Standard" : request.CommercialTierCode.Trim(),
-            PreferredCurrencyCode = string.IsNullOrWhiteSpace(request.PreferredCurrencyCode) ? "SAR" : request.PreferredCurrencyCode.Trim().ToUpperInvariant(),
+            CommercialTierCode = string.IsNullOrWhiteSpace(request.CommercialTierCode)
+                ? "Standard"
+                : request.CommercialTierCode.Trim(),
+            PreferredCurrencyCode = string.IsNullOrWhiteSpace(request.PreferredCurrencyCode)
+                ? "SAR"
+                : request.PreferredCurrencyCode.Trim().ToUpperInvariant(),
             CommercialNotes = request.CommercialNotes?.Trim(),
             OwnerUserId = ownerUserId,
             OwnerTeamId = ownerTeamId,
             CreatedAt = utcNow,
-            CreatedBy = callerUserId.Value
+            CreatedBy = callerUserId.Value,
         };
 
         await _accountRepository.AddAsync(account, ct);
 
-        var partySummary = await ResolvePartySummaryAsync(account.PartyId, request.OrganizationNameEn, request.OrganizationNameAr, ct);
-        var dto = CrmAccountDtoMapper.MapToDto(account, _idEncryption, partySummary, 0, 0, isReplay: false);
+        var partySummary = await ResolvePartySummaryAsync(
+            account.PartyId,
+            request.OrganizationNameEn,
+            request.OrganizationNameAr,
+            ct
+        );
+        var dto = CrmAccountDtoMapper.MapToDto(
+            account,
+            _idEncryption,
+            partySummary,
+            0,
+            0,
+            isReplay: false
+        );
 
         if (_idempotencyStore is not null)
         {
@@ -198,19 +264,21 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
                 StatusCode = 201,
                 ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
                 ExpiresAtUtc = utcNow.AddHours(24),
-                ReplayCount = 0
+                ReplayCount = 0,
             };
             _idempotencyStore.AddReceipt(receipt);
         }
 
-        var (savedPrimary, winningReceipt, raceError) = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            OperationKey,
-            keyHash,
-            payloadHash,
-            ct);
+        var (savedPrimary, winningReceipt, raceError) =
+            await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                _unitOfWork,
+                _idempotencyStore,
+                tenantId.Value,
+                OperationKey,
+                keyHash,
+                payloadHash,
+                ct
+            );
 
         if (!savedPrimary)
         {
@@ -218,10 +286,23 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
                 return raceError;
 
             if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(winningReceipt, request, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    winningReceipt,
+                    request,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
         }
 
-        return CrmAccountDtoMapper.MapToDto(account, _idEncryption, partySummary, 0, 0, isReplay: false);
+        return CrmAccountDtoMapper.MapToDto(
+            account,
+            _idEncryption,
+            partySummary,
+            0,
+            0,
+            isReplay: false
+        );
     }
 
     private async Task<Result<CrmAccountDto>> BuildReplayResponseAsync(
@@ -229,12 +310,20 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
         CreateAccountCommand request,
         Guid tenantId,
         Guid callerUserId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (receipt.TargetEntityId.HasValue)
         {
-            var existingAccount = await _accountRepository.GetByIdAsync(receipt.TargetEntityId.Value, ct);
-            if (existingAccount is null || existingAccount.TenantId != tenantId || existingAccount.IsDeleted)
+            var existingAccount = await _accountRepository.GetByIdAsync(
+                receipt.TargetEntityId.Value,
+                ct
+            );
+            if (
+                existingAccount is null
+                || existingAccount.TenantId != tenantId
+                || existingAccount.IsDeleted
+            )
             {
                 return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "Account not found.");
             }
@@ -248,7 +337,8 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
                     Array.Empty<Guid>(),
                     DateTime.UtcNow,
                     CRM.Domain.Enums.CrmGrantEntityType.Account,
-                    ct);
+                    ct
+                );
                 if (!canView)
                 {
                     return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "Account not found.");
@@ -256,11 +346,25 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
             }
 
             await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-            var summary = await ResolvePartySummaryAsync(existingAccount.PartyId, request.OrganizationNameEn, request.OrganizationNameAr, ct);
-            return CrmAccountDtoMapper.MapToDto(existingAccount, _idEncryption, summary, 0, 0, isReplay: true);
+            var summary = await ResolvePartySummaryAsync(
+                existingAccount.PartyId,
+                request.OrganizationNameEn,
+                request.OrganizationNameAr,
+                ct
+            );
+            return CrmAccountDtoMapper.MapToDto(
+                existingAccount,
+                _idEncryption,
+                summary,
+                0,
+                0,
+                isReplay: true
+            );
         }
 
-        var snapshot = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmAccountDto>(receipt.ResponsePayloadJson);
+        var snapshot = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmAccountDto>(
+            receipt.ResponsePayloadJson
+        );
         if (snapshot is not null)
         {
             await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
@@ -271,15 +375,30 @@ public sealed class CreateAccountCommandHandler : IRequestHandler<CreateAccountC
     }
 
     private async Task<CrmPartyMaskedSummaryDto?> ResolvePartySummaryAsync(
-        Guid partyId, string? fallbackNameEn, string? fallbackNameAr, CancellationToken ct)
+        Guid partyId,
+        string? fallbackNameEn,
+        string? fallbackNameAr,
+        CancellationToken ct
+    )
     {
         CrmPartyMaskedSummaryDto? partySummary = null;
-        try { partySummary = await _partyReadService.GetPartySummaryAsync(partyId, ct); }
-        catch { /* Graceful fallback */ }
+        try
+        {
+            partySummary = await _partyReadService.GetPartySummaryAsync(partyId, ct);
+        }
+        catch
+        { /* Graceful fallback */
+        }
 
         if (partySummary == null && !string.IsNullOrWhiteSpace(fallbackNameEn))
         {
-            partySummary = new CrmPartyMaskedSummaryDto(partyId, fallbackNameEn.Trim(), fallbackNameAr?.Trim(), "Organization", true);
+            partySummary = new CrmPartyMaskedSummaryDto(
+                partyId,
+                fallbackNameEn.Trim(),
+                fallbackNameAr?.Trim(),
+                "Organization",
+                true
+            );
         }
 
         return partySummary;

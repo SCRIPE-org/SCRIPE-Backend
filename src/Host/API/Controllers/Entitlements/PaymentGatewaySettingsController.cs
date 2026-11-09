@@ -1,15 +1,15 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions.Payment;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Core.Application.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -48,25 +48,24 @@ public class PaymentGatewaySettingsController : ControllerBase
         {
             if (g != PaymentGatewayType.Manual && g != PaymentGatewayType.StripeConnect) // Manual and StripeConnect are excluded from config settings
             {
-                gateways.Add(new GatewayStatusDto
-                {
-                    Gateway = g.ToString(),
-                    Enabled = enabled.Contains(g),
-                    IsDefault = g == defaultGateway,
-                    SupportsRecurring = g is PaymentGatewayType.Stripe or PaymentGatewayType.Paymob,
-                    SupportsBillingPortal = g == PaymentGatewayType.Stripe,
-                    SupportedFeatures = GetFeaturesForGateway(g),
-                    RequiresApiKeys = true,
-                    RegionNote = GetRegionNote(g),
-                });
+                gateways.Add(
+                    new GatewayStatusDto
+                    {
+                        Gateway = g.ToString(),
+                        Enabled = enabled.Contains(g),
+                        IsDefault = g == defaultGateway,
+                        SupportsRecurring =
+                            g is PaymentGatewayType.Stripe or PaymentGatewayType.Paymob,
+                        SupportsBillingPortal = g == PaymentGatewayType.Stripe,
+                        SupportedFeatures = GetFeaturesForGateway(g),
+                        RequiresApiKeys = true,
+                        RegionNote = GetRegionNote(g),
+                    }
+                );
             }
         }
 
-        return Ok(new
-        {
-            defaultGateway = defaultGateway.ToString(),
-            gateways,
-        });
+        return Ok(new { defaultGateway = defaultGateway.ToString(), gateways });
     }
 
     /// <summary>
@@ -80,17 +79,20 @@ public class PaymentGatewaySettingsController : ControllerBase
 
         var isEnabled = _resolver.IsEnabled(gatewayType);
 
-        return Ok(new GatewayStatusDto
-        {
-            Gateway = gatewayType.ToString(),
-            Enabled = isEnabled,
-            IsDefault = gatewayType == _resolver.DefaultGatewayType,
-            SupportsRecurring = gatewayType is PaymentGatewayType.Stripe or PaymentGatewayType.Paymob,
-            SupportsBillingPortal = gatewayType == PaymentGatewayType.Stripe,
-            SupportedFeatures = GetFeaturesForGateway(gatewayType),
-            RequiresApiKeys = true,
-            RegionNote = GetRegionNote(gatewayType),
-        });
+        return Ok(
+            new GatewayStatusDto
+            {
+                Gateway = gatewayType.ToString(),
+                Enabled = isEnabled,
+                IsDefault = gatewayType == _resolver.DefaultGatewayType,
+                SupportsRecurring =
+                    gatewayType is PaymentGatewayType.Stripe or PaymentGatewayType.Paymob,
+                SupportsBillingPortal = gatewayType == PaymentGatewayType.Stripe,
+                SupportedFeatures = GetFeaturesForGateway(gatewayType),
+                RequiresApiKeys = true,
+                RegionNote = GetRegionNote(gatewayType),
+            }
+        );
     }
 
     /// <summary>
@@ -108,7 +110,8 @@ public class PaymentGatewaySettingsController : ControllerBase
         {
             return this.BadRequestError(
                 $"Gateway '{gateway}' is not enabled. Set '{gateway}:Enabled' to true in appsettings.json and configure API credentials.",
-                "GATEWAY_NOT_ENABLED");
+                "GATEWAY_NOT_ENABLED"
+            );
         }
 
         try
@@ -119,12 +122,14 @@ public class PaymentGatewaySettingsController : ControllerBase
 
             if (isConnected)
             {
-                return Ok(new
-                {
-                    success = true,
-                    gateway,
-                    message = $"Successfully connected to {gateway} API. Credentials are valid.",
-                });
+                return Ok(
+                    new
+                    {
+                        success = true,
+                        gateway,
+                        message = $"Successfully connected to {gateway} API. Credentials are valid.",
+                    }
+                );
             }
 
             return StatusCode(
@@ -132,7 +137,9 @@ public class PaymentGatewaySettingsController : ControllerBase
                 new ErrorResponse(
                     StatusCodes.Status502BadGateway,
                     "GATEWAY_CREDENTIALS_INVALID",
-                    $"Gateway '{gateway}' responded but credentials appear invalid. Check your ClientId/ClientSecret/ApiKey in appsettings.json."));
+                    $"Gateway '{gateway}' responded but credentials appear invalid. Check your ClientId/ClientSecret/ApiKey in appsettings.json."
+                )
+            );
         }
         catch (InvalidOperationException ex)
         {
@@ -147,7 +154,9 @@ public class PaymentGatewaySettingsController : ControllerBase
                 new ErrorResponse(
                     StatusCodes.Status502BadGateway,
                     "GATEWAY_NETWORK_ERROR",
-                    $"Network error while contacting {gateway} API: {ex.Message}"));
+                    $"Network error while contacting {gateway} API: {ex.Message}"
+                )
+            );
         }
         catch (Exception ex)
         {
@@ -156,7 +165,9 @@ public class PaymentGatewaySettingsController : ControllerBase
                 new ErrorResponse(
                     StatusCodes.Status500InternalServerError,
                     ErrorCodes.InternalError,
-                    $"Unexpected error testing {gateway} connection: {ex.Message}"));
+                    $"Unexpected error testing {gateway} connection: {ex.Message}"
+                )
+            );
         }
     }
 
@@ -178,13 +189,15 @@ public class PaymentGatewaySettingsController : ControllerBase
 
         if (currentlyEnabled == req.Enabled)
         {
-            return Ok(new
-            {
-                success = true,
-                gateway,
-                enabled = req.Enabled,
-                message = $"Gateway '{gateway}' is already {(req.Enabled ? "enabled" : "disabled")}.",
-            });
+            return Ok(
+                new
+                {
+                    success = true,
+                    gateway,
+                    enabled = req.Enabled,
+                    message = $"Gateway '{gateway}' is already {(req.Enabled ? "enabled" : "disabled")}.",
+                }
+            );
         }
 
         // The gateway state is config-driven.
@@ -197,45 +210,68 @@ public class PaymentGatewaySettingsController : ControllerBase
             _ => $"{gateway}:Enabled",
         };
 
-        return Ok(new
-        {
-            success = true,
-            gateway,
-            requestedState = req.Enabled,
-            currentState = currentlyEnabled,
-            configKey,
-            message = $"To {(req.Enabled ? "enable" : "disable")} '{gateway}', " +
-                             $"set '{configKey}' in appsettings.json and restart the application. " +
-                             "Hot-reload support is planned for a future release.",
-            actionRequired = "config_change",
-        });
+        return Ok(
+            new
+            {
+                success = true,
+                gateway,
+                requestedState = req.Enabled,
+                currentState = currentlyEnabled,
+                configKey,
+                message = $"To {(req.Enabled ? "enable" : "disable")} '{gateway}', "
+                    + $"set '{configKey}' in appsettings.json and restart the application. "
+                    + "Hot-reload support is planned for a future release.",
+                actionRequired = "config_change",
+            }
+        );
     }
 
     // â”€â”€ Private Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    private static string[] GetFeaturesForGateway(PaymentGatewayType gateway) => gateway switch
-    {
-        PaymentGatewayType.Stripe => [
-            "checkout", "recurring", "billing_portal", "payment_links",
-            "webhooks", "refunds", "3d_secure", "multi_currency", "connect"
-        ],
-        PaymentGatewayType.PayPal => [
-            "checkout", "recurring", "webhooks", "refunds", "multi_currency", "one_click_pay"
-        ],
-        PaymentGatewayType.Paymob => [
-            "checkout", "tokenized_recurring", "webhooks",
-            "mena_currencies", "mobile_wallet", "installments"
-        ],
-        _ => []
-    };
+    private static string[] GetFeaturesForGateway(PaymentGatewayType gateway) =>
+        gateway switch
+        {
+            PaymentGatewayType.Stripe =>
+            [
+                "checkout",
+                "recurring",
+                "billing_portal",
+                "payment_links",
+                "webhooks",
+                "refunds",
+                "3d_secure",
+                "multi_currency",
+                "connect",
+            ],
+            PaymentGatewayType.PayPal =>
+            [
+                "checkout",
+                "recurring",
+                "webhooks",
+                "refunds",
+                "multi_currency",
+                "one_click_pay",
+            ],
+            PaymentGatewayType.Paymob =>
+            [
+                "checkout",
+                "tokenized_recurring",
+                "webhooks",
+                "mena_currencies",
+                "mobile_wallet",
+                "installments",
+            ],
+            _ => [],
+        };
 
-    private static string GetRegionNote(PaymentGatewayType gateway) => gateway switch
-    {
-        PaymentGatewayType.Stripe => "Global",
-        PaymentGatewayType.PayPal => "Global",
-        PaymentGatewayType.Paymob => "MENA (Egypt, Saudi Arabia, UAE, Pakistan)",
-        _ => "Unknown",
-    };
+    private static string GetRegionNote(PaymentGatewayType gateway) =>
+        gateway switch
+        {
+            PaymentGatewayType.Stripe => "Global",
+            PaymentGatewayType.PayPal => "Global",
+            PaymentGatewayType.Paymob => "MENA (Egypt, Saudi Arabia, UAE, Pakistan)",
+            _ => "Unknown",
+        };
 }
 
 /// <summary>

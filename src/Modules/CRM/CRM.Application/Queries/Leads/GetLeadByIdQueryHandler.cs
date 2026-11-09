@@ -1,10 +1,10 @@
-using CRM.Application.Abstractions;
-using CRM.Application.Mapping;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Application.DTOs.Leads;
+using CRM.Application.Mapping;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
@@ -26,7 +26,8 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _leadRepository = leadRepository;
         _visibilityPolicy = visibilityPolicy;
@@ -40,13 +41,19 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         Guid targetId;
@@ -83,7 +90,8 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
             callerTeamIds,
             DateTime.UtcNow,
             CrmGrantEntityType.Lead,
-            ct);
+            ct
+        );
 
         if (!canView)
         {
@@ -91,7 +99,10 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
             return Error.NotFound("NotFound", "Lead was not found.");
         }
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
         return CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
     }
 }

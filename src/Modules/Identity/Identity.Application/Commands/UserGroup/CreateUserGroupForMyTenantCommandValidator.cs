@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Validator for CreateUserGroupForMyTenantCommand.
 /// </summary>
-public sealed class CreateUserGroupForMyTenantCommandValidator : AbstractValidator<CreateUserGroupForMyTenantCommand>
+public sealed class CreateUserGroupForMyTenantCommandValidator
+    : AbstractValidator<CreateUserGroupForMyTenantCommand>
 {
     public CreateUserGroupForMyTenantCommandValidator()
     {

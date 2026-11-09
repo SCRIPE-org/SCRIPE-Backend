@@ -4,8 +4,8 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using CRM.Application.DTOs.Settings;
 using CRM.Application.Commands.Settings;
+using CRM.Application.DTOs.Settings;
 using CRM.Application.Queries.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -66,7 +66,8 @@ public class SettingsController : ControllerBase
     [PermissionRequired("crm.settings.manage")]
     public async Task<IActionResult> UpdateTenantSettings(
         [FromBody] UpdateCrmTenantSettingsRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateCrmTenantSettingsCommand(
             BaseCurrencyCode: request.BaseCurrencyCode,
@@ -107,7 +108,8 @@ public class SettingsController : ControllerBase
     [PermissionRequired("crm.overview.read")]
     public async Task<IActionResult> UpdateUserPreferences(
         [FromBody] UpdateCrmUserPreferencesRequestDto request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateCrmUserPreferencesCommand(
             OverrideCurrencyCode: request.OverrideCurrencyCode,

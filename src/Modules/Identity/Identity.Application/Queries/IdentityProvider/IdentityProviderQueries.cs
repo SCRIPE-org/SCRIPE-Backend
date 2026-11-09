@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.IdentityProvider;
 
 namespace Identity.Application.Queries.IdentityProvider;
@@ -17,4 +17,5 @@ public sealed record GetIdentityProvidersQuery(
 /// <summary>
 /// Get identity provider by encrypted ID.
 /// </summary>
-public sealed record GetIdentityProviderByIdQuery(string Id) : IQuery<Result<IdentityProviderResponse>>;
+public sealed record GetIdentityProviderByIdQuery(string Id)
+    : IQuery<Result<IdentityProviderResponse>>;

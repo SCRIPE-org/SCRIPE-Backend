@@ -1,5 +1,5 @@
-using Compliance.Domain.Enums;
 using AstraFlow.Mediator;
+using Compliance.Domain.Enums;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 

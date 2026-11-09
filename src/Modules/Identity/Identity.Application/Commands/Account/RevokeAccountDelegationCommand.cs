@@ -13,7 +13,3 @@ public sealed record RevokeAccountDelegationCommand(string EncryptedDelegationId
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-
-
-

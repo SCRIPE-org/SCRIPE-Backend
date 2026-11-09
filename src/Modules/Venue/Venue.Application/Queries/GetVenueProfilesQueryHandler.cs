@@ -1,9 +1,9 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using Venue.Application.DTOs;
+using Core.Application.Common;
 using Venue.Application.Authorization;
+using Venue.Application.DTOs;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
@@ -25,7 +25,8 @@ public sealed class GetVenueProfilesQueryHandler
         IMapper mapper,
         IOperationalScopeAccessResolver scope,
         ISiteReader siteReader,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -36,7 +37,8 @@ public sealed class GetVenueProfilesQueryHandler
 
     public async Task<Result<PagedResult<VenueProfileListResponse>>> Handle(
         GetVenueProfilesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId ?? Guid.Empty;
         if (tenantId == Guid.Empty)
@@ -45,7 +47,9 @@ public sealed class GetVenueProfilesQueryHandler
         }
 
         var targetTuples = await _repository.GetAllTargetsAsync(tenantId, ct);
-        var targets = targetTuples.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
+        var targets = targetTuples
+            .Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId))
+            .ToList();
         var allowedSiteIds = await _scope.GetAccessibleSiteIdsAsync(tenantId, targets, ct);
 
         var page = Math.Max(1, request.Page);
@@ -56,7 +60,8 @@ public sealed class GetVenueProfilesQueryHandler
             pageSize,
             request.Search,
             allowedSiteIds,
-            ct);
+            ct
+        );
 
         var dtos = _mapper.Map<List<VenueProfileListResponse>>(items);
 
@@ -73,18 +78,20 @@ public sealed class GetVenueProfilesQueryHandler
             .Where(x => x.IsSuccess)
             .ToDictionary(r => r.Value.SiteId, r => r.Value.Name);
 
-        var enrichedDtos = dtos.Select((dto, index) =>
-        {
-            var entity = items[index];
-            return siteNames.TryGetValue(entity.SiteId, out var sName)
-                ? dto with { SiteName = sName }
-                : dto;
-        }).ToList();
+        var enrichedDtos = dtos.Select(
+                (dto, index) =>
+                {
+                    var entity = items[index];
+                    return siteNames.TryGetValue(entity.SiteId, out var sName)
+                        ? dto with
+                        {
+                            SiteName = sName,
+                        }
+                        : dto;
+                }
+            )
+            .ToList();
 
-        return new PagedResult<VenueProfileListResponse>(
-            enrichedDtos,
-            totalCount,
-            page,
-            pageSize);
+        return new PagedResult<VenueProfileListResponse>(enrichedDtos, totalCount, page, pageSize);
     }
 }

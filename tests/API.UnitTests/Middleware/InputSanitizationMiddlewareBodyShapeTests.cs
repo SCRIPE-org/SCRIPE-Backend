@@ -40,7 +40,11 @@ public class InputSanitizationMiddlewareBodyShapeTests
     /// handler saw, and the response it wrote if it short-circuited instead.
     /// </summary>
     private sealed record Outcome(
-        bool ReachedHandler, string HandlerBody, int StatusCode, string ResponseBody);
+        bool ReachedHandler,
+        string HandlerBody,
+        int StatusCode,
+        string ResponseBody
+    );
 
     /// <summary>
     /// The body the handler saw. Kept as the helper the original tests were written against; every
@@ -57,7 +61,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
         string? contentType = "application/json",
         long? contentLength = null,
         bool omitContentLength = false,
-        InputSanitizationOptions? options = null)
+        InputSanitizationOptions? options = null
+    )
     {
         var reachedHandler = false;
         var handlerBody = string.Empty;
@@ -70,7 +75,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
                 handlerBody = await reader.ReadToEndAsync();
             },
             logger: NullLogger<InputSanitizationMiddleware>.Instance,
-            options: options ?? new InputSanitizationOptions());
+            options: options ?? new InputSanitizationOptions()
+        );
 
         var context = new DefaultHttpContext();
         context.Request.Method = HttpMethods.Post;
@@ -98,7 +104,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
             reachedHandler,
             handlerBody,
             context.Response.StatusCode,
-            Encoding.UTF8.GetString(responseBody.ToArray()));
+            Encoding.UTF8.GetString(responseBody.ToArray())
+        );
     }
 
     [Fact]
@@ -199,8 +206,9 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // JsonSerializerOptions.Default instead of the MVC options, breaks every numeric field on
         // every sanitized endpoint at once — and this test is where that shows up with a reason
         // attached, rather than as a wall of 400s.
-        new Microsoft.AspNetCore.Mvc.JsonOptions().JsonSerializerOptions.NumberHandling
-            .Should().HaveFlag(System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString);
+        new Microsoft.AspNetCore.Mvc.JsonOptions()
+            .JsonSerializerOptions.NumberHandling.Should()
+            .HaveFlag(System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString);
     }
 
     [Fact]
@@ -227,7 +235,10 @@ public class InputSanitizationMiddlewareBodyShapeTests
     [InlineData("/api/v1/emails/send", "signatureHtml")]
     [InlineData("/api/v1/emails/send-bulk", "body")]
     [InlineData("/api/v1/emails/send-bulk", "signatureHtml")]
-    public async Task An_html_bearing_field_on_its_own_route_keeps_its_markup(string path, string field)
+    public async Task An_html_bearing_field_on_its_own_route_keeps_its_markup(
+        string path,
+        string field
+    )
     {
         const string html = "<p>Hello <b>Ahmed</b></p>";
 
@@ -251,9 +262,7 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // this change set exists to remove, reintroduced for one spelling.
         const string html = "<p>Hello <b>Ahmed</b></p>";
 
-        var body = await Run(
-            $$"""{"{{field}}":"{{html}}"}""",
-            path: "/api/v1/emails/send");
+        var body = await Run($$"""{"{{field}}":"{{html}}"}""", path: "/api/v1/emails/send");
 
         using var doc = JsonDocument.Parse(body);
         doc.RootElement.GetProperty(field).GetString().Should().Be(html);
@@ -277,7 +286,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // and nothing downstream sanitizes it.
         var body = await Run(
             """{"subject":"<script>alert(1)</script>Welcome","body":"<p>Hi</p>"}""",
-            path: "/api/v1/emails/send");
+            path: "/api/v1/emails/send"
+        );
 
         using var doc = JsonDocument.Parse(body);
         doc.RootElement.GetProperty("subject").GetString().Should().Be("alert(1)Welcome");
@@ -288,7 +298,10 @@ public class InputSanitizationMiddlewareBodyShapeTests
     [InlineData("/api/v1/notifications", "body")]
     [InlineData("/api/v1/work-items/x/notes", "body")]
     [InlineData("/api/v1/custom-fields", "bodyHtml")]
-    public async Task The_same_field_name_on_an_unrelated_route_is_still_stripped(string path, string field)
+    public async Task The_same_field_name_on_an_unrelated_route_is_still_stripped(
+        string path,
+        string field
+    )
     {
         // "body" is far too generic to carve out globally -- it appears on notifications, notes and
         // posts, none of which sanitize. Pairing the name with a route prefix is what makes the
@@ -331,12 +344,17 @@ public class InputSanitizationMiddlewareBodyShapeTests
     public async Task A_rich_text_fields_html_member_keeps_its_markup()
     {
         var body = await Run(
-            """{"values":{"myField":{"html":"<p>Hello <b>Ahmed</b></p>"}}}""", ValuesRoute);
+            """{"values":{"myField":{"html":"<p>Hello <b>Ahmed</b></p>"}}}""",
+            ValuesRoute
+        );
 
         using var doc = JsonDocument.Parse(body);
-        doc.RootElement
-            .GetProperty("values").GetProperty("myField").GetProperty("html")
-            .GetString().Should().Be(RichTextHtml);
+        doc.RootElement.GetProperty("values")
+            .GetProperty("myField")
+            .GetProperty("html")
+            .GetString()
+            .Should()
+            .Be(RichTextHtml);
     }
 
     [Fact]
@@ -348,12 +366,16 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // downstream sanitizer anywhere near it -- a stored-XSS sink handed out by naming convention.
         // The pattern has three segments and this path has two, so it does not match.
         var body = await Run(
-            """{"values":{"html":"<script>alert(1)</script>Welcome"}}""", ValuesRoute);
+            """{"values":{"html":"<script>alert(1)</script>Welcome"}}""",
+            ValuesRoute
+        );
 
         using var doc = JsonDocument.Parse(body);
-        doc.RootElement
-            .GetProperty("values").GetProperty("html")
-            .GetString().Should().Be("alert(1)Welcome");
+        doc.RootElement.GetProperty("values")
+            .GetProperty("html")
+            .GetString()
+            .Should()
+            .Be("alert(1)Welcome");
     }
 
     [Fact]
@@ -363,7 +385,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // name, a caption, a plain-text mirror -- has no allowlist sanitizer behind it.
         var body = await Run(
             """{"values":{"myField":{"notHtml":"<script>alert(1)</script>","html":"<p>Hi</p>"}}}""",
-            ValuesRoute);
+            ValuesRoute
+        );
 
         using var doc = JsonDocument.Parse(body);
         var field = doc.RootElement.GetProperty("values").GetProperty("myField");
@@ -379,13 +402,17 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // arbitrary name on a real write path.
         var body = await Run(
             """{"html":"<script>alert(1)</script>","values":{"myField":{"html":"<p>Hi</p>"}}}""",
-            ValuesRoute);
+            ValuesRoute
+        );
 
         using var doc = JsonDocument.Parse(body);
         doc.RootElement.GetProperty("html").GetString().Should().Be("alert(1)");
-        doc.RootElement
-            .GetProperty("values").GetProperty("myField").GetProperty("html")
-            .GetString().Should().Be("<p>Hi</p>");
+        doc.RootElement.GetProperty("values")
+            .GetProperty("myField")
+            .GetProperty("html")
+            .GetString()
+            .Should()
+            .Be("<p>Hi</p>");
     }
 
     [Fact]
@@ -397,12 +424,17 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // favour would widen the exemption to arbitrary nesting.
         var body = await Run(
             """{"values":{"myField":{"nested":{"html":"<script>alert(1)</script>"}}}}""",
-            ValuesRoute);
+            ValuesRoute
+        );
 
         using var doc = JsonDocument.Parse(body);
-        doc.RootElement
-            .GetProperty("values").GetProperty("myField").GetProperty("nested").GetProperty("html")
-            .GetString().Should().Be("alert(1)");
+        doc.RootElement.GetProperty("values")
+            .GetProperty("myField")
+            .GetProperty("nested")
+            .GetProperty("html")
+            .GetString()
+            .Should()
+            .Be("alert(1)");
     }
 
     [Fact]
@@ -412,12 +444,17 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // collection's position is not a name, and a security rule keyed on ordinal position would be
         // both unreadable and trivially sidestepped by reordering.
         var body = await Run(
-            """{"values":{"myField":[{"html":"<p>Hello <b>Ahmed</b></p>"}]}}""", ValuesRoute);
+            """{"values":{"myField":[{"html":"<p>Hello <b>Ahmed</b></p>"}]}}""",
+            ValuesRoute
+        );
 
         using var doc = JsonDocument.Parse(body);
-        doc.RootElement
-            .GetProperty("values").GetProperty("myField")[0].GetProperty("html")
-            .GetString().Should().Be(RichTextHtml);
+        doc.RootElement.GetProperty("values")
+            .GetProperty("myField")[0]
+            .GetProperty("html")
+            .GetString()
+            .Should()
+            .Be(RichTextHtml);
     }
 
     [Fact]
@@ -426,7 +463,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // A String custom field's value is a bare string under its key, and nothing sanitizes it.
         var body = await Run(
             """{"values":{"notes":"<script>alert(1)</script>Hi","rich":{"html":"<p>Hi</p>"}}}""",
-            ValuesRoute);
+            ValuesRoute
+        );
 
         using var doc = JsonDocument.Parse(body);
         var values = doc.RootElement.GetProperty("values");
@@ -442,13 +480,18 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // /api/v1/custom-fields is the definitions route, not .../values/ -- prefix matching is
         // StartsWith, so the shorter path does not inherit the longer one's carve-out.
         var body = await Run(
-            """{"html":"<b>x</b>","values":{"myField":{"html":"<p>Hi</p>"}}}""", path);
+            """{"html":"<b>x</b>","values":{"myField":{"html":"<p>Hi</p>"}}}""",
+            path
+        );
 
         using var doc = JsonDocument.Parse(body);
         doc.RootElement.GetProperty("html").GetString().Should().Be("x");
-        doc.RootElement
-            .GetProperty("values").GetProperty("myField").GetProperty("html")
-            .GetString().Should().Be("Hi");
+        doc.RootElement.GetProperty("values")
+            .GetProperty("myField")
+            .GetProperty("html")
+            .GetString()
+            .Should()
+            .Be("Hi");
     }
 
     // ── Regression guard for the two pre-existing bare-name entries ────────────────────────────
@@ -458,7 +501,10 @@ public class InputSanitizationMiddlewareBodyShapeTests
     [InlineData("/api/v1/emails/send", "signatureHtml")]
     [InlineData("/api/v1/emails/send-bulk", "body")]
     [InlineData("/api/v1/emails/send-bulk", "signatureHtml")]
-    public async Task A_bare_name_entry_still_matches_at_any_nesting_depth(string path, string field)
+    public async Task A_bare_name_entry_still_matches_at_any_nesting_depth(
+        string path,
+        string field
+    )
     {
         // The point of this one is the nesting. Every other carve-out test sends the field at the root
         // of the body, so they would all still pass if bare names had been quietly re-specified as
@@ -468,9 +514,11 @@ public class InputSanitizationMiddlewareBodyShapeTests
         var body = await Run($$$"""{"draft":{"{{{field}}}":"{{{RichTextHtml}}}"}}""", path);
 
         using var doc = JsonDocument.Parse(body);
-        doc.RootElement
-            .GetProperty("draft").GetProperty(field)
-            .GetString().Should().Be(RichTextHtml);
+        doc.RootElement.GetProperty("draft")
+            .GetProperty(field)
+            .GetString()
+            .Should()
+            .Be(RichTextHtml);
     }
 
     // -- Which Content-Type counts as JSON ------------------------------------------------------
@@ -495,7 +543,9 @@ public class InputSanitizationMiddlewareBodyShapeTests
     public async Task Every_media_type_MVC_binds_as_json_is_sanitized(string contentType)
     {
         var outcome = await Invoke(
-            """{"label":"<script>alert(1)</script>Hello"}""", contentType: contentType);
+            """{"label":"<script>alert(1)</script>Hello"}""",
+            contentType: contentType
+        );
 
         using var doc = JsonDocument.Parse(outcome.HandlerBody);
         doc.RootElement.GetProperty("label").GetString().Should().Be("alert(1)Hello");
@@ -509,7 +559,9 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // than the binder wastes a rewrite on a request about to be rejected, while being stricter
         // than the binder is a bypass. Pinned so the looseness reads as chosen, not as an oversight.
         var outcome = await Invoke(
-            """{"label":"<b>x</b>"}""", contentType: "text/vnd.example+json");
+            """{"label":"<b>x</b>"}""",
+            contentType: "text/vnd.example+json"
+        );
 
         using var doc = JsonDocument.Parse(outcome.HandlerBody);
         doc.RootElement.GetProperty("label").GetString().Should().Be("x");
@@ -525,7 +577,9 @@ public class InputSanitizationMiddlewareBodyShapeTests
     [InlineData("application/jsonx")]
     [InlineData("not a media type at all")]
     [InlineData(null)]
-    public async Task A_non_json_content_type_still_reaches_the_handler_untouched(string? contentType)
+    public async Task A_non_json_content_type_still_reaches_the_handler_untouched(
+        string? contentType
+    )
     {
         // Multipart and form posts have to keep their raw body -- rewriting a file upload as JSON
         // would corrupt it. application/jsonx is here because the old substring test matched it and
@@ -552,7 +606,9 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // Sized in InputSanitizationOptions.MaxBodySize against the largest legitimate JSON body in
         // the API. Pinned here because lowering it turns a legitimate custom-field save into a 413 and
         // raising it costs CPU on a body nothing needs to send.
-        new InputSanitizationOptions().MaxBodySize.Should().Be(10_485_760);
+        new InputSanitizationOptions()
+            .MaxBodySize.Should()
+            .Be(10_485_760);
     }
 
     [Fact]
@@ -560,7 +616,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
     {
         var outcome = await Invoke(
             """{"label":"<script>alert(1)</script>"}""",
-            contentLength: 10_485_761);
+            contentLength: 10_485_761
+        );
 
         outcome.StatusCode.Should().Be(StatusCodes.Status413PayloadTooLarge);
         outcome.ReachedHandler.Should().BeFalse();
@@ -574,8 +631,7 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // its script tag intact; the assertion that matters is ReachedHandler, not the status code.
         var options = new InputSanitizationOptions { MaxBodySize = 8 };
 
-        var outcome = await Invoke(
-            """{"label":"<script>alert(1)</script>"}""", options: options);
+        var outcome = await Invoke("""{"label":"<script>alert(1)</script>"}""", options: options);
 
         outcome.ReachedHandler.Should().BeFalse();
         outcome.HandlerBody.Should().BeEmpty();
@@ -587,7 +643,10 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // The comparison is strictly greater-than, so the limit itself is an accepted size. An
         // off-by-one here would reject the largest body the option claims to allow.
         const string body = """{"label":"<b>x</b>"}""";
-        var options = new InputSanitizationOptions { MaxBodySize = Encoding.UTF8.GetByteCount(body) };
+        var options = new InputSanitizationOptions
+        {
+            MaxBodySize = Encoding.UTF8.GetByteCount(body),
+        };
 
         var outcome = await Invoke(body, options: options);
 
@@ -609,7 +668,8 @@ public class InputSanitizationMiddlewareBodyShapeTests
         var outcome = await Invoke(
             """{"label":"<script>alert(1)</script>"}""",
             omitContentLength: true,
-            options: options);
+            options: options
+        );
 
         outcome.StatusCode.Should().Be(StatusCodes.Status200OK);
         using var doc = JsonDocument.Parse(outcome.HandlerBody);
@@ -641,7 +701,10 @@ public class InputSanitizationMiddlewareBodyShapeTests
         var options = new InputSanitizationOptions { MaxBodySize = 4 };
 
         var outcome = await Invoke(
-            raw, contentType: "multipart/form-data; boundary=----x", options: options);
+            raw,
+            contentType: "multipart/form-data; boundary=----x",
+            options: options
+        );
 
         outcome.StatusCode.Should().Be(StatusCodes.Status200OK);
         outcome.ReachedHandler.Should().BeTrue();
@@ -657,7 +720,9 @@ public class InputSanitizationMiddlewareBodyShapeTests
     [InlineData("api_secret")]
     [InlineData("client_secret")]
     [InlineData("reset_token")]
-    public async Task RECORDED_HOLE_a_custom_field_keyed_like_a_credential_skips_stripping(string key)
+    public async Task RECORDED_HOLE_a_custom_field_keyed_like_a_credential_skips_stripping(
+        string key
+    )
     {
         // NOT AN ENDORSEMENT. This is the same collision the carve-out above closed for the field key
         // "html", still open three screens away in IsCredentialField: that rule matches the LEAF
@@ -675,8 +740,6 @@ public class InputSanitizationMiddlewareBodyShapeTests
         var body = await Run($$$"""{"values":{"{{{key}}}":"{{{payload}}}"}}""", ValuesRoute);
 
         using var doc = JsonDocument.Parse(body);
-        doc.RootElement
-            .GetProperty("values").GetProperty(key)
-            .GetString().Should().Be(payload);
+        doc.RootElement.GetProperty("values").GetProperty(key).GetString().Should().Be(payload);
     }
 }

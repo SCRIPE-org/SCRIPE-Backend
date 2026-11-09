@@ -1,10 +1,9 @@
-using Entitlements.Application.Commands.Connect.CreateConnectAccount;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
-
+using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using Entitlements.Application.Exceptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -64,7 +63,10 @@ public sealed class CreateConnectAccountCommandHandler
             // Account exists but onboarding incomplete — generate new link
             try
             {
-                var refreshUrl = await _connectService.CreateOnboardingLinkAsync(existing.StripeAccountId, ct);
+                var refreshUrl = await _connectService.CreateOnboardingLinkAsync(
+                    existing.StripeAccountId,
+                    ct
+                );
                 return new ConnectAccountResult(
                     _idEncryption.Encrypt(existing.Id),
                     refreshUrl,
@@ -73,9 +75,12 @@ public sealed class CreateConnectAccountCommandHandler
             }
             catch (StripeConnectException ex)
             {
-                _logger.LogError(ex,
+                _logger.LogError(
+                    ex,
                     "Stripe Connect error refreshing onboarding link for {StripeAccountId}: {ErrorCode}",
-                    existing.StripeAccountId, ex.ErrorCode);
+                    existing.StripeAccountId,
+                    ex.ErrorCode
+                );
                 return Error.Problem(_localizer["stripeConnect.apiError"]);
             }
         }
@@ -95,7 +100,7 @@ public sealed class CreateConnectAccountCommandHandler
                 OnboardingStatus = ConnectOnboardingStatus.Pending,
                 PayoutDelayDays = payoutDelay,
                 DefaultCurrency = result.DefaultCurrency,
-                Country = result.Country
+                Country = result.Country,
             };
 
             await _accountRepo.AddAsync(entity, ct);
@@ -103,11 +108,15 @@ public sealed class CreateConnectAccountCommandHandler
 
             _logger.LogInformation(
                 "Created Stripe Connect account {StripeAccountId} for Tenant {TenantId}",
-                result.StripeAccountId, tenantId
+                result.StripeAccountId,
+                tenantId
             );
 
             // 3. Generate onboarding link
-            var onboardingUrl = await _connectService.CreateOnboardingLinkAsync(result.StripeAccountId, ct);
+            var onboardingUrl = await _connectService.CreateOnboardingLinkAsync(
+                result.StripeAccountId,
+                ct
+            );
 
             return new ConnectAccountResult(
                 _idEncryption.Encrypt(entity.Id),
@@ -117,16 +126,19 @@ public sealed class CreateConnectAccountCommandHandler
         }
         catch (StripeConnectException ex)
         {
-            _logger.LogError(ex,
+            _logger.LogError(
+                ex,
                 "Stripe Connect error creating account for Tenant {TenantId}: {ErrorCode}",
-                tenantId, ex.ErrorCode);
+                tenantId,
+                ex.ErrorCode
+            );
 
             // Return user-friendly, localized error — never leak Stripe internals
             var userMessage = ex.ErrorCode switch
             {
                 "account_invalid" => _localizer["stripeConnect.accountInvalid"],
                 "platform_not_connected" => _localizer["stripeConnect.platformNotConnected"],
-                _ => _localizer["stripeConnect.apiError"]
+                _ => _localizer["stripeConnect.apiError"],
             };
 
             return Error.Problem(userMessage);

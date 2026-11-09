@@ -1,6 +1,6 @@
+using Compliance.Domain.Entities;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using Compliance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Compliance.Infrastructure.Persistence;
@@ -17,10 +17,9 @@ public abstract class ComplianceDbContext : BaseDbContext
     public ComplianceDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.

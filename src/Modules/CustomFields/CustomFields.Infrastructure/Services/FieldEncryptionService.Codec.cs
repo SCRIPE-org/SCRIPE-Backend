@@ -28,7 +28,8 @@ public sealed partial class FieldEncryptionService
         ushort tenantKeyVersion,
         byte[] nonce,
         byte[] tag,
-        byte[] cipherBytes)
+        byte[] cipherBytes
+    )
     {
         var payload = new byte[HeaderSize + cipherBytes.Length];
         payload[0] = MagicByteV2;
@@ -49,7 +50,8 @@ public sealed partial class FieldEncryptionService
         out ushort tenantKeyVersion,
         out byte[] nonce,
         out byte[] tag,
-        out byte[] cipherBytes)
+        out byte[] cipherBytes
+    )
     {
         platformKeyId = 0;
         tenantKeyVersion = 0;
@@ -89,7 +91,8 @@ public sealed partial class FieldEncryptionService
 
     public string EncryptTenantSecret(string rawSecret, int platformKeyId = 0)
     {
-        if (string.IsNullOrEmpty(rawSecret)) return rawSecret;
+        if (string.IsNullOrEmpty(rawSecret))
+            return rawSecret;
         var pId = platformKeyId > 0 ? platformKeyId : _keyProvider.GetActiveKeyId();
         var key = _keyProvider.GetMasterKey(pId);
         var secretBytes = Encoding.UTF8.GetBytes(rawSecret);
@@ -110,11 +113,13 @@ public sealed partial class FieldEncryptionService
 
     public string DecryptTenantSecret(string encryptedSecret, int platformKeyId = 0)
     {
-        if (string.IsNullOrEmpty(encryptedSecret)) return encryptedSecret;
+        if (string.IsNullOrEmpty(encryptedSecret))
+            return encryptedSecret;
         try
         {
             var packed = Convert.FromBase64String(encryptedSecret);
-            if (packed.Length < NonceSize + TagSize) return encryptedSecret;
+            if (packed.Length < NonceSize + TagSize)
+                return encryptedSecret;
             var pId = platformKeyId > 0 ? platformKeyId : _keyProvider.GetActiveKeyId();
             var key = _keyProvider.GetMasterKey(pId);
             var nonce = new byte[NonceSize];

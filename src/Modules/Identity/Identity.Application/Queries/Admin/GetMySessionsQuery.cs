@@ -1,9 +1,9 @@
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
 
@@ -43,7 +43,12 @@ public sealed class GetMySessionsQueryHandler
         string? currentTokenHash = null;
         if (!string.IsNullOrEmpty(request.CurrentToken))
         {
-            if (request.CurrentToken.Length == 64 && request.CurrentToken.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+            if (
+                request.CurrentToken.Length == 64
+                && request.CurrentToken.All(c =>
+                    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+                )
+            )
             {
                 currentTokenHash = request.CurrentToken.ToLowerInvariant();
             }
@@ -63,7 +68,9 @@ public sealed class GetMySessionsQueryHandler
                 t.ExpiresAt,
                 t.Token == currentTokenHash,
                 t.ImpersonatorAdminId.HasValue,
-                t.ImpersonatorAdminId.HasValue ? _idEncryption.Encrypt(t.ImpersonatorAdminId.Value) : null
+                t.ImpersonatorAdminId.HasValue
+                    ? _idEncryption.Encrypt(t.ImpersonatorAdminId.Value)
+                    : null
             ))
             .ToList();
 

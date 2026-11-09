@@ -95,14 +95,19 @@ public static class GatewayConfiguration
         return app;
     }
 
-    internal static bool ShouldEnableGateway(IConfiguration configuration, ServiceDiscoveryOptions? discoveryOptions = null)
+    internal static bool ShouldEnableGateway(
+        IConfiguration configuration,
+        ServiceDiscoveryOptions? discoveryOptions = null
+    )
     {
         var archOptions = new ArchitectureOptions();
         configuration.GetSection(ArchitectureOptions.SectionName).Bind(archOptions);
 
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
-        if (!archOptions.IsMicroservice ||
-            !string.Equals(moduleName, "Gateway", StringComparison.OrdinalIgnoreCase))
+        if (
+            !archOptions.IsMicroservice
+            || !string.Equals(moduleName, "Gateway", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return false;
         }

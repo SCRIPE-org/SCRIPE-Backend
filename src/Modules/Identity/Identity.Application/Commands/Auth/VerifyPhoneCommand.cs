@@ -8,7 +8,9 @@ namespace Identity.Application.Commands.Auth;
 /// Command payload record used to execute state changes for verify phone command.
 /// Contains fields such as PhoneNumber.
 /// </summary>
-public sealed record VerifyPhoneCommand(string PhoneNumber, string Code) : ICommand, IIdempotentCommand
+public sealed record VerifyPhoneCommand(string PhoneNumber, string Code)
+    : ICommand,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

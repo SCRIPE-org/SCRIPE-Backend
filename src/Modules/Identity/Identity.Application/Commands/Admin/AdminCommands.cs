@@ -1,6 +1,6 @@
-using Core.Application.Caching;
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 
@@ -48,10 +48,14 @@ public sealed record DeleteAdminCommand(string Id) : ICommand, IWebhookEmitter, 
 /// <summary>
 /// Activate/deactivate admin command
 /// </summary>
-public sealed record SetAdminActiveCommand(string Id, bool IsActive) : ICommand, IWebhookEmitterDynamic, IIdempotentCommand
+public sealed record SetAdminActiveCommand(string Id, bool IsActive)
+    : ICommand,
+        IWebhookEmitterDynamic,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     public string ResolveWebhookEventType() => IsActive ? "admin.unblocked" : "admin.blocked";
 }
 
@@ -76,7 +80,8 @@ public sealed record ChangeAdminPasswordCommand(
 public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword)
     : ICommand,
         IRequireFeature,
-        IWebhookEmitter, IIdempotentCommand
+        IWebhookEmitter,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

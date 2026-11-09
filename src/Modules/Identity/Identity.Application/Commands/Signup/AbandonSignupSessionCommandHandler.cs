@@ -30,7 +30,8 @@ public sealed class AbandonSignupSessionCommandHandler
         ISignupSessionRepository sessions,
         ITenantRepository tenantRepository,
         IIdentityUnitOfWork unitOfWork,
-        ILogger<AbandonSignupSessionCommandHandler> logger)
+        ILogger<AbandonSignupSessionCommandHandler> logger
+    )
     {
         _sessions = sessions;
         _tenantRepository = tenantRepository;
@@ -38,9 +39,7 @@ public sealed class AbandonSignupSessionCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(
-        AbandonSignupSessionCommand request,
-        CancellationToken ct)
+    public async Task<Result> Handle(AbandonSignupSessionCommand request, CancellationToken ct)
     {
         var session = await _sessions.GetByRefAsync(request.SignupRef, ct);
         if (session == null)
@@ -53,9 +52,13 @@ public sealed class AbandonSignupSessionCommandHandler
         {
             _logger.LogWarning(
                 "AbandonSignupSession: cannot abandon a {Status} session. Ref hash: {RefHash}",
-                session.Status, request.SignupRef.GetHashCode());
-            return Error.Conflict("cannot_abandon",
-                "This session has already been completed and cannot be abandoned.");
+                session.Status,
+                request.SignupRef.GetHashCode()
+            );
+            return Error.Conflict(
+                "cannot_abandon",
+                "This session has already been completed and cannot be abandoned."
+            );
         }
 
         // Already abandoned — idempotent
@@ -75,7 +78,8 @@ public sealed class AbandonSignupSessionCommandHandler
                 _tenantRepository.Delete(tenant);
                 _logger.LogInformation(
                     "AbandonSignupSession: soft-deleted tenant {TenantId} for abandoned session",
-                    session.TenantId.Value);
+                    session.TenantId.Value
+                );
             }
         }
 
@@ -83,7 +87,8 @@ public sealed class AbandonSignupSessionCommandHandler
 
         _logger.LogInformation(
             "AbandonSignupSession: session abandoned. TenantId: {TenantId}",
-            session.TenantId);
+            session.TenantId
+        );
 
         return Result.Success();
     }

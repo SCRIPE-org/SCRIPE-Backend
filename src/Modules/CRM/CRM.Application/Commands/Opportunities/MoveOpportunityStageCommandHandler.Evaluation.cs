@@ -1,6 +1,6 @@
+using Core.Application.Common;
 using CRM.Application.DTOs.Workflows;
 using CRM.Application.Mapping;
-using Core.Application.Common;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 
@@ -11,7 +11,12 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class MoveOpportunityStageCommandHandler
 {
-    private async Task<(Error? Error, OpportunityStageTransitionKind Kind, bool UsedOverride, WorkflowEvaluationResult? EvalResult)> EvaluateStageTransitionAuthorizationAsync(
+    private async Task<(
+        Error? Error,
+        OpportunityStageTransitionKind Kind,
+        bool UsedOverride,
+        WorkflowEvaluationResult? EvalResult
+    )> EvaluateStageTransitionAuthorizationAsync(
         CrmOpportunity opportunity,
         CrmPipeline pipeline,
         List<CrmPipelineStage> stages,
@@ -19,7 +24,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         CrmPipelineStage targetStage,
         string fromStageKey,
         string? effectiveReason,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var idxCurrent = currentStage != null ? stages.IndexOf(currentStage) : 0;
         var idxTarget = stages.IndexOf(targetStage);
@@ -27,7 +33,11 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
         if (CRM.Application.Mapping.WorkflowPipelineMapper.HasConfiguredTransitions(pipeline))
         {
-            var spec = CRM.Application.Mapping.WorkflowPipelineMapper.BuildSpec(pipeline, stages, out var referencedPerms);
+            var spec = CRM.Application.Mapping.WorkflowPipelineMapper.BuildSpec(
+                pipeline,
+                stages,
+                out var referencedPerms
+            );
             var grantedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var perm in referencedPerms)
             {
@@ -37,7 +47,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 }
             }
 
-            var contactRoles = await _opportunityRepository.GetContactRolesAsync(opportunity.Id, ct);
+            var contactRoles = await _opportunityRepository.GetContactRolesAsync(
+                opportunity.Id,
+                ct
+            );
             var committeeRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (!string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
             {
@@ -56,10 +69,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
             var recordFields = BuildOpportunityRecordFields(opportunity);
 
-            var stageHistory = await _opportunityRepository.GetStageHistoryAsync(opportunity.Id, ct);
-            var lastTransitionActorUserId = stageHistory?
-                .OrderByDescending(h => h.OccurredAtUtc)
-                .FirstOrDefault()?.ActorUserId;
+            var stageHistory = await _opportunityRepository.GetStageHistoryAsync(
+                opportunity.Id,
+                ct
+            );
+            var lastTransitionActorUserId = stageHistory
+                ?.OrderByDescending(h => h.OccurredAtUtc)
+                .FirstOrDefault()
+                ?.ActorUserId;
 
             var visitedStageKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (!string.IsNullOrWhiteSpace(fromStageKey))
@@ -70,13 +87,23 @@ public sealed partial class MoveOpportunityStageCommandHandler
             {
                 foreach (var h in stageHistory)
                 {
-                    if (!string.IsNullOrWhiteSpace(h.FromStageKey)) visitedStageKeys.Add(h.FromStageKey);
-                    if (!string.IsNullOrWhiteSpace(h.ToStageKey)) visitedStageKeys.Add(h.ToStageKey);
+                    if (!string.IsNullOrWhiteSpace(h.FromStageKey))
+                        visitedStageKeys.Add(h.FromStageKey);
+                    if (!string.IsNullOrWhiteSpace(h.ToStageKey))
+                        visitedStageKeys.Add(h.ToStageKey);
                 }
             }
-            if (recordFields.TryGetValue("visitedStageKeys", out var rawVisited) && !string.IsNullOrWhiteSpace(rawVisited))
+            if (
+                recordFields.TryGetValue("visitedStageKeys", out var rawVisited)
+                && !string.IsNullOrWhiteSpace(rawVisited)
+            )
             {
-                foreach (var k in rawVisited.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                foreach (
+                    var k in rawVisited.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                )
                 {
                     visitedStageKeys.Add(k);
                 }
@@ -87,74 +114,118 @@ public sealed partial class MoveOpportunityStageCommandHandler
             {
                 foreach (var r in _currentUser.Roles)
                 {
-                    if (!string.IsNullOrWhiteSpace(r)) userRoles.Add(r.Trim());
+                    if (!string.IsNullOrWhiteSpace(r))
+                        userRoles.Add(r.Trim());
                 }
             }
-            if (recordFields.TryGetValue("userRoles", out var rawUserRoles) && !string.IsNullOrWhiteSpace(rawUserRoles))
+            if (
+                recordFields.TryGetValue("userRoles", out var rawUserRoles)
+                && !string.IsNullOrWhiteSpace(rawUserRoles)
+            )
             {
-                foreach (var r in rawUserRoles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                foreach (
+                    var r in rawUserRoles.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                )
                 {
                     userRoles.Add(r);
                 }
             }
 
             var approvedByRoles = new HashSet<string>(userRoles, StringComparer.OrdinalIgnoreCase);
-            if (recordFields.TryGetValue("approvedByRoles", out var rawApproved) && !string.IsNullOrWhiteSpace(rawApproved))
+            if (
+                recordFields.TryGetValue("approvedByRoles", out var rawApproved)
+                && !string.IsNullOrWhiteSpace(rawApproved)
+            )
             {
-                foreach (var r in rawApproved.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                foreach (
+                    var r in rawApproved.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                )
                 {
                     approvedByRoles.Add(r);
                 }
             }
 
             var allActivitiesCompleted = true;
-            if (recordFields.TryGetValue("allActivitiesCompleted", out var rawAllCompleted) &&
-                bool.TryParse(rawAllCompleted, out var parsedAllCompleted))
+            if (
+                recordFields.TryGetValue("allActivitiesCompleted", out var rawAllCompleted)
+                && bool.TryParse(rawAllCompleted, out var parsedAllCompleted)
+            )
             {
                 allActivitiesCompleted = parsedAllCompleted;
             }
-            else if (recordFields.TryGetValue("hasOpenSubtasks", out var rawOpenSubtasks) &&
-                     string.Equals(rawOpenSubtasks, "true", StringComparison.OrdinalIgnoreCase))
+            else if (
+                recordFields.TryGetValue("hasOpenSubtasks", out var rawOpenSubtasks)
+                && string.Equals(rawOpenSubtasks, "true", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 allActivitiesCompleted = false;
             }
             else if (_activityRepository != null)
             {
-                var activities = await _activityRepository.GetActivitiesByParentAsync(null, null, opportunity.Id, ct);
+                var activities = await _activityRepository.GetActivitiesByParentAsync(
+                    null,
+                    null,
+                    opportunity.Id,
+                    ct
+                );
                 if (activities is { Count: > 0 })
                 {
                     allActivitiesCompleted = !activities.Any(a =>
-                        !string.IsNullOrWhiteSpace(a.MetadataJson) &&
-                        (a.MetadataJson.Contains("\"status\":\"Open\"", StringComparison.OrdinalIgnoreCase) ||
-                         a.MetadataJson.Contains("\"isCompleted\":false", StringComparison.OrdinalIgnoreCase)));
+                        !string.IsNullOrWhiteSpace(a.MetadataJson)
+                        && (
+                            a.MetadataJson.Contains(
+                                "\"status\":\"Open\"",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            || a.MetadataJson.Contains(
+                                "\"isCompleted\":false",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                    );
                 }
             }
 
             bool hasManagerApproval;
-            if (recordFields.TryGetValue("hasManagerApproval", out var rawMgrApproval) &&
-                bool.TryParse(rawMgrApproval, out var parsedMgrApproval))
+            if (
+                recordFields.TryGetValue("hasManagerApproval", out var rawMgrApproval)
+                && bool.TryParse(rawMgrApproval, out var parsedMgrApproval)
+            )
             {
                 hasManagerApproval = parsedMgrApproval;
             }
             else
             {
-                hasManagerApproval = !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef) ||
-                                     _currentUser.IsSystemProtectedAdmin ||
-                                     _currentUser.HasPermission("crm.opportunities.stage.override") ||
-                                     approvedByRoles.Count > 0;
+                hasManagerApproval =
+                    !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
+                    || _currentUser.IsSystemProtectedAdmin
+                    || _currentUser.HasPermission("crm.opportunities.stage.override")
+                    || approvedByRoles.Count > 0;
             }
 
             bool hasActiveQuote;
-            if (recordFields.TryGetValue("hasActiveQuote", out var rawActiveQuote) &&
-                bool.TryParse(rawActiveQuote, out var parsedActiveQuote))
+            if (
+                recordFields.TryGetValue("hasActiveQuote", out var rawActiveQuote)
+                && bool.TryParse(rawActiveQuote, out var parsedActiveQuote)
+            )
             {
                 hasActiveQuote = parsedActiveQuote;
             }
             else
             {
-                hasActiveQuote = (recordFields.TryGetValue("quoteId", out var qId) && !string.IsNullOrWhiteSpace(qId)) ||
-                                 !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef) ||
-                                 opportunity.SolutionFitConfirmed;
+                hasActiveQuote =
+                    (
+                        recordFields.TryGetValue("quoteId", out var qId)
+                        && !string.IsNullOrWhiteSpace(qId)
+                    )
+                    || !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
+                    || opportunity.SolutionFitConfirmed;
             }
 
             var evalContext = new WorkflowEvaluationContext(
@@ -179,32 +250,68 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 RecordOwnerUserId: opportunity.OwnerUserId,
                 RecordCreatorUserId: opportunity.CreatedBy,
                 ApprovedByRoles: approvedByRoles,
-                ValidateInputProvided: true);
+                ValidateInputProvided: true
+            );
 
             var evalResult = _workflowEngine.EvaluateTransition(spec, evalContext);
             if (!evalResult.IsAllowed)
             {
-                if (string.Equals(evalResult.ErrorCode, "CRM_WORKFLOW_TRANSITION_LOCKED", StringComparison.OrdinalIgnoreCase))
+                if (
+                    string.Equals(
+                        evalResult.ErrorCode,
+                        "CRM_WORKFLOW_TRANSITION_LOCKED",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
-                    if (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("crm.opportunities.stage.override"))
+                    if (
+                        _currentUser.IsSystemProtectedAdmin
+                        || _currentUser.HasPermission("crm.opportunities.stage.override")
+                    )
                     {
-                        if (string.IsNullOrWhiteSpace(effectiveReason) || effectiveReason.Length < 5)
+                        if (
+                            string.IsNullOrWhiteSpace(effectiveReason)
+                            || effectiveReason.Length < 5
+                        )
                         {
-                            return (Error.Validation("CRM_OVERRIDE_REASON_REQUIRED", "An audited reason of at least 5 characters is required for locked workflow transitions."), default, false, evalResult);
+                            return (
+                                Error.Validation(
+                                    "CRM_OVERRIDE_REASON_REQUIRED",
+                                    "An audited reason of at least 5 characters is required for locked workflow transitions."
+                                ),
+                                default,
+                                false,
+                                evalResult
+                            );
                         }
 
-                        var lockedOverrideKind = idxTarget > idxCurrent
-                            ? OpportunityStageTransitionKind.OverrideSkipForward
-                            : OpportunityStageTransitionKind.OverrideBackward;
+                        var lockedOverrideKind =
+                            idxTarget > idxCurrent
+                                ? OpportunityStageTransitionKind.OverrideSkipForward
+                                : OpportunityStageTransitionKind.OverrideBackward;
                         return (null, lockedOverrideKind, true, evalResult);
                     }
 
-                    return (Error.Forbidden("CRM_WORKFLOW_TRANSITION_LOCKED", evalResult.ErrorMessage ?? "This workflow transition is locked and requires override authorization."), default, false, evalResult);
+                    return (
+                        Error.Forbidden(
+                            "CRM_WORKFLOW_TRANSITION_LOCKED",
+                            evalResult.ErrorMessage
+                                ?? "This workflow transition is locked and requires override authorization."
+                        ),
+                        default,
+                        false,
+                        evalResult
+                    );
                 }
 
                 var code = evalResult.ErrorCode ?? "CRM_WORKFLOW_TRANSITION_NOT_ALLOWED";
                 var msg = evalResult.ErrorMessage ?? "Workflow transition is not allowed.";
-                if (code is "CRM_STAGE_OVERRIDE_FORBIDDEN" or "CRM_TRANSITION_API_ONLY" or "CRM_SEPARATION_OF_DUTIES")
+                if (
+                    code
+                    is "CRM_STAGE_OVERRIDE_FORBIDDEN"
+                        or "CRM_TRANSITION_API_ONLY"
+                        or "CRM_SEPARATION_OF_DUTIES"
+                )
                 {
                     return (Error.Forbidden(code, msg), default, false, evalResult);
                 }
@@ -212,11 +319,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 return (Error.Validation(code, msg), default, false, evalResult);
             }
 
-            var configuredKind = isAdjacentForward
-                ? OpportunityStageTransitionKind.AdjacentForward
-                : idxTarget > idxCurrent
-                    ? OpportunityStageTransitionKind.OverrideSkipForward
-                    : OpportunityStageTransitionKind.OverrideBackward;
+            var configuredKind =
+                isAdjacentForward ? OpportunityStageTransitionKind.AdjacentForward
+                : idxTarget > idxCurrent ? OpportunityStageTransitionKind.OverrideSkipForward
+                : OpportunityStageTransitionKind.OverrideBackward;
 
             return (null, configuredKind, !isAdjacentForward, evalResult);
         }
@@ -226,19 +332,39 @@ public sealed partial class MoveOpportunityStageCommandHandler
             return (null, OpportunityStageTransitionKind.AdjacentForward, false, null);
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.opportunities.stage.override"))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.opportunities.stage.override")
+        )
         {
-            return (Error.Forbidden("CRM_STAGE_OVERRIDE_FORBIDDEN", "Skipping or moving stages backward requires the 'crm.opportunities.stage.override' permission."), default, false, null);
+            return (
+                Error.Forbidden(
+                    "CRM_STAGE_OVERRIDE_FORBIDDEN",
+                    "Skipping or moving stages backward requires the 'crm.opportunities.stage.override' permission."
+                ),
+                default,
+                false,
+                null
+            );
         }
 
         if (string.IsNullOrWhiteSpace(effectiveReason) || effectiveReason.Length < 5)
         {
-            return (Error.Validation("CRM_OVERRIDE_REASON_REQUIRED", "An audited reason of at least 5 characters is required for stage overrides."), default, false, null);
+            return (
+                Error.Validation(
+                    "CRM_OVERRIDE_REASON_REQUIRED",
+                    "An audited reason of at least 5 characters is required for stage overrides."
+                ),
+                default,
+                false,
+                null
+            );
         }
 
-        var overrideKind = idxTarget > idxCurrent
-            ? OpportunityStageTransitionKind.OverrideSkipForward
-            : OpportunityStageTransitionKind.OverrideBackward;
+        var overrideKind =
+            idxTarget > idxCurrent
+                ? OpportunityStageTransitionKind.OverrideSkipForward
+                : OpportunityStageTransitionKind.OverrideBackward;
 
         return (null, overrideKind, true, null);
     }

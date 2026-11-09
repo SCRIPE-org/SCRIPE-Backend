@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Validator for BulkUpdateAdminsStatusCommand.
 /// </summary>
-public sealed class BulkUpdateAdminsStatusCommandValidator : AbstractValidator<BulkUpdateAdminsStatusCommand>
+public sealed class BulkUpdateAdminsStatusCommandValidator
+    : AbstractValidator<BulkUpdateAdminsStatusCommand>
 {
     public BulkUpdateAdminsStatusCommandValidator()
     {

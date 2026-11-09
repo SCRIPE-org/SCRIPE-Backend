@@ -32,17 +32,28 @@ public sealed class CustomerInvoicesController : ControllerBase
 
     [HttpGet]
     [PermissionRequired("finance.receivables.view")]
-    [ProducesResponseType(typeof(PagedResult<CustomerInvoiceListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<CustomerInvoiceListResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetCustomerInvoices(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? reservationId = null,
         [FromQuery] string? payerPartyId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
-            new GetCustomerInvoicesQuery(page, Math.Clamp(pageSize, 1, 100), reservationId, payerPartyId), ct);
+            new GetCustomerInvoicesQuery(
+                page,
+                Math.Clamp(pageSize, 1, 100),
+                reservationId,
+                payerPartyId
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -64,24 +75,30 @@ public sealed class CustomerInvoicesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> IssueCustomerInvoice(
         [FromBody] IssueCustomerInvoiceRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new IssueCustomerInvoiceCommand(
-            request.CustomerPartyId,
-            request.PayerPartyId,
-            request.ReservationId,
-            request.PriceSnapshotId,
-            request.SchedulableResourceId,
-            request.FacilityResourceProfileId,
-            request.CurrencyCode,
-            request.DueAtUtc,
-            request.Source,
-            request.SourceReference,
-            request.Lines), ct);
+        var result = await _mediator.Send(
+            new IssueCustomerInvoiceCommand(
+                request.CustomerPartyId,
+                request.PayerPartyId,
+                request.ReservationId,
+                request.PriceSnapshotId,
+                request.SchedulableResourceId,
+                request.FacilityResourceProfileId,
+                request.CurrencyCode,
+                request.DueAtUtc,
+                request.Source,
+                request.SourceReference,
+                request.Lines
+            ),
+            ct
+        );
 
         return this.ToIdempotentCreatedResult(
             result,
             result.IsSuccess ? $"/api/v1/finance/customer-invoices/{result.Value}" : string.Empty,
-            result.IsSuccess ? new { id = result.Value } : null);
+            result.IsSuccess ? new { id = result.Value } : null
+        );
     }
 }

@@ -38,7 +38,8 @@ public class ReportsController : ControllerBase
     [PermissionRequired("crm.reports.read")]
     public async Task<IActionResult> GetPipelineReport(
         [FromQuery] string? currencyCode = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = new GetPipelineReportQuery(CurrencyCode: currencyCode);
         var result = await _mediator.Send(query, ct);

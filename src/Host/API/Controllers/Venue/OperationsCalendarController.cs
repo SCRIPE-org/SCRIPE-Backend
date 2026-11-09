@@ -34,12 +34,17 @@ public sealed class OperationsCalendarController : ControllerBase
         [FromQuery] DateOnly? dateLocal,
         [FromQuery] string? timeZoneId,
         [FromQuery] string? resourceIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var boundedResources = (resourceIds ?? string.Empty)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var result = await _mediator.Send(new GetOperationsCalendarQuery(
-            dateLocal, timeZoneId ?? string.Empty, boundedResources), ct);
+        var boundedResources = (resourceIds ?? string.Empty).Split(
+            ',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+        var result = await _mediator.Send(
+            new GetOperationsCalendarQuery(dateLocal, timeZoneId ?? string.Empty, boundedResources),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

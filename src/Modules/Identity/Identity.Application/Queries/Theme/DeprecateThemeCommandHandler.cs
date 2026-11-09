@@ -1,7 +1,7 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
@@ -9,19 +9,18 @@ using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Theme;
 
-
 /// <summary>
 /// Deprecate a theme with a notice and optional replacement.
 /// </summary>
-public sealed class DeprecateThemeCommandHandler
-    : IRequestHandler<DeprecateThemeCommand, Result>
+public sealed class DeprecateThemeCommandHandler : IRequestHandler<DeprecateThemeCommand, Result>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;
 
     public DeprecateThemeCommandHandler(
         ILoginThemeRepository themeRepo,
-        IIdentityUnitOfWork unitOfWork)
+        IIdentityUnitOfWork unitOfWork
+    )
     {
         _themeRepo = themeRepo;
         _unitOfWork = unitOfWork;
@@ -31,15 +30,21 @@ public sealed class DeprecateThemeCommandHandler
     {
         var theme = await _themeRepo.GetBySlugAsync(request.Slug, ct);
         if (theme == null)
-            return Result.Failure(Error.NotFound("Theme.NotFound", $"Theme '{request.Slug}' not found"));
+            return Result.Failure(
+                Error.NotFound("Theme.NotFound", $"Theme '{request.Slug}' not found")
+            );
 
         // Validate replacement slug exists if provided
         if (!string.IsNullOrEmpty(request.ReplacedBySlug))
         {
             var replacement = await _themeRepo.GetBySlugAsync(request.ReplacedBySlug, ct);
             if (replacement == null || !replacement.IsActive)
-                return Result.Failure(Error.Validation("Theme.InvalidReplacement",
-                    $"Replacement theme '{request.ReplacedBySlug}' not found"));
+                return Result.Failure(
+                    Error.Validation(
+                        "Theme.InvalidReplacement",
+                        $"Replacement theme '{request.ReplacedBySlug}' not found"
+                    )
+                );
         }
 
         theme.DeprecatedAt = DateTime.UtcNow;

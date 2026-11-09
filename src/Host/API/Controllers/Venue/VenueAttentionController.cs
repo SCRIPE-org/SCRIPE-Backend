@@ -20,9 +20,17 @@ public sealed class VenueAttentionController(ISender mediator) : ControllerBase
 {
     [HttpGet]
     [PermissionRequired("venue-attention.view")]
-    public async Task<IActionResult> Get(int page = 1, int pageSize = 20, string? kind = null, CancellationToken ct = default)
+    public async Task<IActionResult> Get(
+        int page = 1,
+        int pageSize = 20,
+        string? kind = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await mediator.Send(new GetVenueAttentionSignalsQuery(page, Math.Min(pageSize, 100), kind), ct);
+        var result = await mediator.Send(
+            new GetVenueAttentionSignalsQuery(page, Math.Min(pageSize, 100), kind),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

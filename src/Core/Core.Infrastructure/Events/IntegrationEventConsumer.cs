@@ -1,5 +1,5 @@
-﻿using Core.Application.Events;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
+using Core.Application.Events;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 
@@ -20,7 +20,10 @@ public class IntegrationEventConsumer<TEvent> : IConsumer<TEvent>
     private readonly IPublisher _publisher;
     private readonly ILogger<IntegrationEventConsumer<TEvent>> _logger;
 
-    public IntegrationEventConsumer(IPublisher publisher, ILogger<IntegrationEventConsumer<TEvent>> logger)
+    public IntegrationEventConsumer(
+        IPublisher publisher,
+        ILogger<IntegrationEventConsumer<TEvent>> logger
+    )
     {
         _publisher = publisher;
         _logger = logger;
@@ -32,7 +35,8 @@ public class IntegrationEventConsumer<TEvent> : IConsumer<TEvent>
         _logger.LogInformation(
             "[MassTransit] Consumed integration event {EventType} ({EventId}) from queue. Dispatching locally.",
             message.EventType,
-            message.EventId);
+            message.EventId
+        );
 
         var notification = new IntegrationEventNotification<TEvent>(message);
         await _publisher.Publish(notification, context.CancellationToken);

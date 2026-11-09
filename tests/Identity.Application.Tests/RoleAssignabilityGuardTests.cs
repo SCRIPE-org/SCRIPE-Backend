@@ -48,7 +48,9 @@ public sealed class RoleAssignabilityGuardTests
         var admins = Substitute.For<IAdminRepository>();
         admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
-        roles.GetWithPermissionsAsync(targetRole.Id, Arg.Any<CancellationToken>()).Returns(targetRole);
+        roles
+            .GetWithPermissionsAsync(targetRole.Id, Arg.Any<CancellationToken>())
+            .Returns(targetRole);
 
         var result = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
@@ -56,7 +58,8 @@ public sealed class RoleAssignabilityGuardTests
             currentUser,
             [targetRole],
             Substitute.For<ILocalizer>(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);

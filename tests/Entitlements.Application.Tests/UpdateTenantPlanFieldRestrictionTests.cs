@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -32,7 +32,8 @@ public sealed class UpdateTenantPlanFieldRestrictionTests
     private readonly ITenantFeatureDefinitionRepository _featureDefs =
         Substitute.For<ITenantFeatureDefinitionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
@@ -66,7 +67,12 @@ public sealed class UpdateTenantPlanFieldRestrictionTests
         };
         _plans.GetByIdAsync(PlanId, Arg.Any<CancellationToken>()).Returns(_plan);
         _plans
-            .NameExistsAsync(TenantId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .NameExistsAsync(
+                TenantId,
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         _handler = new UpdateTenantPlanCommandHandler(
@@ -171,8 +177,12 @@ public sealed class UpdateTenantPlanFieldRestrictionTests
         error.Message.Should().NotContain("Attacker Plan Name");
         _plan.Name.Should().Be(OriginalName);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _plans.DidNotReceive().SoftDeleteFeaturesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _plans.DidNotReceive().SoftDeletePricesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _plans
+            .DidNotReceive()
+            .SoftDeleteFeaturesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _plans
+            .DidNotReceive()
+            .SoftDeletePricesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     // (c) restriction configured on a DIFFERENT resource key -> unaffected passthrough. The

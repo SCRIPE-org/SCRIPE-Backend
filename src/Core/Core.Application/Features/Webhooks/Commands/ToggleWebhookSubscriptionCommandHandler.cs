@@ -1,15 +1,14 @@
 ﻿using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Webhooks.Commands;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  TOGGLE
@@ -45,14 +44,20 @@ public sealed class ToggleWebhookSubscriptionCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ToggleWebhookSubscriptionCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        ToggleWebhookSubscriptionCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null)
             return Result.Failure(Error.Validation("Webhook.InvalidId", "Invalid webhook ID."));
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
-        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+        if (
+            sub is null
+            || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)
+        )
             return Result.Failure(Error.NotFound("Webhook.NotFound", _l.NotFound("webhook")));
 
         sub.IsActive = !sub.IsActive;

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using Core.Domain.Enums;
 using Core.Application.Idempotency;
+using Core.Domain.Enums;
 
 namespace Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 

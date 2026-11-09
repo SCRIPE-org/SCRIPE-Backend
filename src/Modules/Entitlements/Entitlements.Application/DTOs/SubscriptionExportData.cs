@@ -1,5 +1,4 @@
-﻿
-using Core.Application.DTOs;
+﻿using Core.Application.DTOs;
 
 namespace Entitlements.Application.DTOs;
 

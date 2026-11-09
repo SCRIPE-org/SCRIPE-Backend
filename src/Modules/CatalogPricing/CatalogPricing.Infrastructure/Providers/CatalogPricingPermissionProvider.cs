@@ -148,7 +148,6 @@ public sealed class CatalogPricingPermissionProvider : IModulePermissionProvider
                 RequiredModule: "CatalogPricing",
                 RequiredFeature: "CatalogPricing.Enabled"
             ),
-
             // ── Sensitive capabilities (Architecture Map §10.1) — independent authorization,
             //    never folded into a broad "manage" (D-02). ──
             new(

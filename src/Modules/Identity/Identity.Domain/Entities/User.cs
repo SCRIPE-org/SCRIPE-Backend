@@ -217,7 +217,7 @@ public class User : AggregateRoot<Guid>
     /// delete command actually performs.
     /// </param>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
-            "identity.user", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent("identity.user", Id, TenantId, wasSoftDeleted)
+        );
 }
-

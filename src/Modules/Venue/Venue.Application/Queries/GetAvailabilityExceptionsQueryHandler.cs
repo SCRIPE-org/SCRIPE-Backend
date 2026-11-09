@@ -1,12 +1,11 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Venue.Application.DTOs;
 using Venue.Domain.Interfaces;
-using Core.Application.Authorization;
-
 
 namespace Venue.Application.Queries;
 
@@ -15,7 +14,10 @@ namespace Venue.Application.Queries;
 /// Represents the GetAvailabilityExceptionsQueryHandler type.
 /// </summary>
 public sealed class GetAvailabilityExceptionsQueryHandler
-    : IRequestHandler<GetAvailabilityExceptionsQuery, Result<PagedResult<AvailabilityExceptionListResponse>>>
+    : IRequestHandler<
+        GetAvailabilityExceptionsQuery,
+        Result<PagedResult<AvailabilityExceptionListResponse>>
+    >
 {
     private readonly IAvailabilityExceptionRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -32,7 +34,8 @@ public sealed class GetAvailabilityExceptionsQueryHandler
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
         IOperationalScopeAccessResolver scopeGuard,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -45,7 +48,8 @@ public sealed class GetAvailabilityExceptionsQueryHandler
 
     public async Task<Result<PagedResult<AvailabilityExceptionListResponse>>> Handle(
         GetAvailabilityExceptionsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? resourceId = null;
         if (!string.IsNullOrWhiteSpace(request.ResourceId))
@@ -55,7 +59,8 @@ public sealed class GetAvailabilityExceptionsQueryHandler
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+                );
             }
             resourceId = decrypted.Value;
         }
@@ -65,22 +70,28 @@ public sealed class GetAvailabilityExceptionsQueryHandler
         if (tenantId != Guid.Empty)
         {
             var targets = await _resources.GetAllTargetsAsync(tenantId, ct);
-            var scopeTargets = targets.Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId)).ToList();
-            allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(tenantId, scopeTargets, ct);
+            var scopeTargets = targets
+                .Select(t => new OperationalScopeTarget(t.SiteId, t.FacilityId, t.ResourceId))
+                .ToList();
+            allowedIds = await _scopeGuard.GetAccessibleResourceIdsAsync(
+                tenantId,
+                scopeTargets,
+                ct
+            );
         }
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (items, totalCount) = await _repository.GetPagedAsync(page, pageSize, resourceId, allowedIds, ct);
+        var (items, totalCount) = await _repository.GetPagedAsync(
+            page,
+            pageSize,
+            resourceId,
+            allowedIds,
+            ct
+        );
 
         var dtos = _mapper.Map<List<AvailabilityExceptionListResponse>>(items);
-        return new PagedResult<AvailabilityExceptionListResponse>(
-            dtos,
-            totalCount,
-            page,
-            pageSize);
+        return new PagedResult<AvailabilityExceptionListResponse>(dtos, totalCount, page, pageSize);
     }
 }
-
-

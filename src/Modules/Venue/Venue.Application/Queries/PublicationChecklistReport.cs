@@ -12,4 +12,7 @@ public sealed record PublicationBlocker(string Code, string Message);
 /// existing Entitlements <c>DowngradeImpactReport</c> pattern (a report record returned from a
 /// query, not a single-error <c>Result</c> failure).
 /// </summary>
-public sealed record PublicationChecklistReport(bool CanPublish, IReadOnlyList<PublicationBlocker> Blockers);
+public sealed record PublicationChecklistReport(
+    bool CanPublish,
+    IReadOnlyList<PublicationBlocker> Blockers
+);

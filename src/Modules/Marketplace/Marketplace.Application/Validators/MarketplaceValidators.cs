@@ -6,7 +6,8 @@ namespace Marketplace.Application.Validators;
 /// <summary>
 /// Validator for RegisterDeveloperProfileCommand.
 /// </summary>
-public sealed class RegisterDeveloperProfileCommandValidator : AbstractValidator<RegisterDeveloperProfileCommand>
+public sealed class RegisterDeveloperProfileCommandValidator
+    : AbstractValidator<RegisterDeveloperProfileCommand>
 {
     public RegisterDeveloperProfileCommandValidator()
     {
@@ -21,7 +22,8 @@ public sealed class RegisterDeveloperProfileCommandValidator : AbstractValidator
 /// <summary>
 /// Validator for UpdateDeveloperProfileCommand.
 /// </summary>
-public sealed class UpdateDeveloperProfileCommandValidator : AbstractValidator<UpdateDeveloperProfileCommand>
+public sealed class UpdateDeveloperProfileCommandValidator
+    : AbstractValidator<UpdateDeveloperProfileCommand>
 {
     public UpdateDeveloperProfileCommandValidator()
     {
@@ -123,7 +125,8 @@ public sealed class UpdateAppCategoryCommandValidator : AbstractValidator<Update
 /// <summary>
 /// Validator for SubmitAppForReviewCommand.
 /// </summary>
-public sealed class SubmitAppForReviewCommandValidator : AbstractValidator<SubmitAppForReviewCommand>
+public sealed class SubmitAppForReviewCommandValidator
+    : AbstractValidator<SubmitAppForReviewCommand>
 {
     public SubmitAppForReviewCommandValidator()
     {

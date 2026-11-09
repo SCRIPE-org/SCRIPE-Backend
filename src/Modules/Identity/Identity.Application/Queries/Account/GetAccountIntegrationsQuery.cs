@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/integrations (Page 9: Connected SSO & Personal Access Tokens).
 /// </summary>
 public sealed record GetAccountIntegrationsQuery() : IQuery<Result<AccountIntegrationsDto>>;
-
-
-

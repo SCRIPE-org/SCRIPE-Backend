@@ -14,13 +14,13 @@ public class NoOpPublicEditionProvider : IPublicEditionProvider
         string? categoryKey = null,
         string currency = "USD",
         string lang = "en",
-        CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<PublicEditionDto>>(Array.Empty<PublicEditionDto>());
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<PublicEditionDto>>(Array.Empty<PublicEditionDto>());
 
     /// <inheritdoc />
     public Task<IReadOnlyList<PublicCategoryDto>> GetPublicCategoriesAsync(
         string currency = "USD",
         string lang = "en",
-        CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<PublicCategoryDto>>(Array.Empty<PublicCategoryDto>());
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<PublicCategoryDto>>(Array.Empty<PublicCategoryDto>());
 }

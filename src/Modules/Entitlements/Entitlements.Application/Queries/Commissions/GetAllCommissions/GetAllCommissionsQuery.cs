@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Commissions.GetAllCommissions;
-using Entitlements.Application.Queries.Connect;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Commissions.GetAllCommissions;
+using Entitlements.Application.Queries.Connect;
 
 namespace Entitlements.Application.Queries.Commissions.GetAllCommissions;
 

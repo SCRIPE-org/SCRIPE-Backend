@@ -12,5 +12,6 @@ public interface IStripeWebhookEventProcessor
     Task<Result> ProcessAsync(
         WebhookVerificationResult verification,
         StripeEventLog eventLog,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

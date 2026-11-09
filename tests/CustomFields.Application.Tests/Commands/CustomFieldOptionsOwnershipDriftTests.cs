@@ -1,15 +1,15 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
-using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
-using Microsoft.Extensions.Logging.Abstractions;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
@@ -57,25 +57,32 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
     private const string FieldKey = "shirt_size";
 
     private static IValueTypeHandlerRegistry BuildRegistry(ILocalizer l) =>
-        new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(l, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(l),
-            new BooleanValueTypeHandler(l),
-            new DateValueTypeHandler(l),
-            new SelectValueTypeHandler(l),
-        });
+        new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(l, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(l),
+                new BooleanValueTypeHandler(l),
+                new DateValueTypeHandler(l),
+                new SelectValueTypeHandler(l),
+            }
+        );
 
     private static ILocalizer BuildLocalizer()
     {
         var l = Substitute.For<ILocalizer>();
         l["customFields.optionsRequired"].Returns("Options are required for a Select field.");
-        l["customFields.optionsNotAllowed"].Returns("Options are not allowed for a non-Select field.");
+        l["customFields.optionsNotAllowed"]
+            .Returns("Options are not allowed for a non-Select field.");
         return l;
     }
 
     private static async Task<Result<string>> RunCreateAsync(
-        CustomFieldValueType valueType, string? options, ILocalizer l, IValueTypeHandlerRegistry registry)
+        CustomFieldValueType valueType,
+        string? options,
+        ILocalizer l,
+        IValueTypeHandlerRegistry registry
+    )
     {
         var entityTypes = Substitute.For<IEntityTypeRegistry>();
         entityTypes.IsRegistered(EntityTypeKey).Returns(true);
@@ -83,7 +90,9 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
         // check in Handle) never short-circuits before the check this test exists to
         // pin -- same convention CreateCustomFieldCommandHandlerTests uses.
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var handler = new CreateCustomFieldCommandHandler(
             Substitute.For<ICustomFieldRepository>(),
@@ -103,16 +112,32 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             registry,
             Substitute.For<IFieldGroupRepository>(),
             Substitute.For<IFieldRestrictionQuery>(),
-            CustomFieldScopePolicyTestDouble.AllowManagement());
+            CustomFieldScopePolicyTestDouble.AllowManagement()
+        );
 
         var command = new CreateCustomFieldCommand(
-            EntityTypeKey, FieldKey, "Shirt Size", null, null, null, valueType, false, options, 0, false);
+            EntityTypeKey,
+            FieldKey,
+            "Shirt Size",
+            null,
+            null,
+            null,
+            valueType,
+            false,
+            options,
+            0,
+            false
+        );
 
         return await handler.Handle(command, CancellationToken.None);
     }
 
     private static async Task<Result> RunUpdateAsync(
-        CustomFieldValueType valueType, string? options, ILocalizer l, IValueTypeHandlerRegistry registry)
+        CustomFieldValueType valueType,
+        string? options,
+        ILocalizer l,
+        IValueTypeHandlerRegistry registry
+    )
     {
         var repository = Substitute.For<ICustomFieldRepository>();
         var existingId = Guid.NewGuid();
@@ -142,10 +167,20 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
             Substitute.For<IEntityTypeRegistry>(),
             Substitute.For<IFieldRestrictionQuery>(),
             Substitute.For<IFieldVisibilityRuleLoader>(),
-            CustomFieldScopePolicyTestDouble.AllowManagement());
+            CustomFieldScopePolicyTestDouble.AllowManagement()
+        );
 
         var command = new UpdateCustomFieldCommand(
-            "encrypted-id", "Shirt Size", null, null, null, false, options, 0, true);
+            "encrypted-id",
+            "Shirt Size",
+            null,
+            null,
+            null,
+            false,
+            options,
+            0,
+            true
+        );
 
         return await handler.Handle(command, CancellationToken.None);
     }
@@ -159,7 +194,9 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
     [InlineData(CustomFieldValueType.Text, "a\nb")]
     [InlineData(CustomFieldValueType.Number, "1\n2")]
     public async Task CreateAndUpdate_ShouldRejectTheSameInvalidOptionsSubmission_Identically(
-        CustomFieldValueType valueType, string? options)
+        CustomFieldValueType valueType,
+        string? options
+    )
     {
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
@@ -184,7 +221,9 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
     [InlineData(CustomFieldValueType.Select, "Small\nMedium")]
     [InlineData(CustomFieldValueType.Text, null)]
     public async Task CreateAndUpdate_ShouldBothAcceptTheSameValidOptionsSubmission(
-        CustomFieldValueType valueType, string? options)
+        CustomFieldValueType valueType,
+        string? options
+    )
     {
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);

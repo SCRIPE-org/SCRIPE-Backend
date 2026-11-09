@@ -14,29 +14,54 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 public sealed class CustomFieldScopeResponseTests
 {
     private readonly ICustomFieldRepository _repository = Substitute.For<ICustomFieldRepository>();
-    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions =
+        Substitute.For<IFieldDefinitionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly ICustomFieldScopePolicy _scopePolicy = Substitute.For<ICustomFieldScopePolicy>();
+    private readonly ICustomFieldScopePolicy _scopePolicy =
+        Substitute.For<ICustomFieldScopePolicy>();
 
     [Fact]
     public async Task List_ShouldProjectContextSpecificInheritanceAndManageability_ForEverySourceEntity()
     {
-        var global = new Entity { Id = Guid.NewGuid(), TenantId = null, IsGloballyAvailable = true };
-        var tenant = new Entity { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), IsGloballyAvailable = false };
-        var entities = new List<Entity> { global, tenant };
-        _repository.GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
-            .Returns((entities, 2));
-        _mapper.Map<List<CustomFieldListResponse>>(entities).Returns(new List<CustomFieldListResponse>
+        var global = new Entity
         {
-            ListResponse("global"),
-            ListResponse("tenant"),
-        });
-        _scopePolicy.ResolveExistingScope(global).Returns(new CustomFieldScopeDecision(
-            CustomFieldScope.Global, null, true, false, true));
-        _scopePolicy.ResolveExistingScope(tenant).Returns(new CustomFieldScopeDecision(
-            CustomFieldScope.Tenant, tenant.TenantId, false, true, false));
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            IsGloballyAvailable = true,
+        };
+        var tenant = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            IsGloballyAvailable = false,
+        };
+        var entities = new List<Entity> { global, tenant };
+        _repository
+            .GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
+            .Returns((entities, 2));
+        _mapper
+            .Map<List<CustomFieldListResponse>>(entities)
+            .Returns(
+                new List<CustomFieldListResponse> { ListResponse("global"), ListResponse("tenant") }
+            );
+        _scopePolicy
+            .ResolveExistingScope(global)
+            .Returns(
+                new CustomFieldScopeDecision(CustomFieldScope.Global, null, true, false, true)
+            );
+        _scopePolicy
+            .ResolveExistingScope(tenant)
+            .Returns(
+                new CustomFieldScopeDecision(
+                    CustomFieldScope.Tenant,
+                    tenant.TenantId,
+                    false,
+                    true,
+                    false
+                )
+            );
         var handler = new GetCustomFieldsQueryHandler(_repository, _mapper, _scopePolicy);
 
         var result = await handler.Handle(new GetCustomFieldsQuery(), CancellationToken.None);
@@ -56,16 +81,39 @@ public sealed class CustomFieldScopeResponseTests
     public async Task Detail_ShouldProjectAllScopeAffordances_FromTheLoadedSourceEntity()
     {
         var id = Guid.NewGuid();
-        var entity = new Entity { Id = id, TenantId = null, IsGloballyAvailable = false };
+        var entity = new Entity
+        {
+            Id = id,
+            TenantId = null,
+            IsGloballyAvailable = false,
+        };
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _mapper.Map<CustomFieldResponse>(entity).Returns(DetailResponse());
-        _scopePolicy.ResolveExistingScope(entity).Returns(new CustomFieldScopeDecision(
-            CustomFieldScope.PlatformOnly, null, false, true, false));
+        _scopePolicy
+            .ResolveExistingScope(entity)
+            .Returns(
+                new CustomFieldScopeDecision(
+                    CustomFieldScope.PlatformOnly,
+                    null,
+                    false,
+                    true,
+                    false
+                )
+            );
         var handler = new GetCustomFieldByIdQueryHandler(
-            _repository, _fieldDefinitions, _idEncryption, _mapper, _localizer, _scopePolicy);
+            _repository,
+            _fieldDefinitions,
+            _idEncryption,
+            _mapper,
+            _localizer,
+            _scopePolicy
+        );
 
-        var result = await handler.Handle(new GetCustomFieldByIdQuery("enc-id"), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetCustomFieldByIdQuery("enc-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Scope.Should().Be(CustomFieldScope.PlatformOnly);
@@ -74,11 +122,37 @@ public sealed class CustomFieldScopeResponseTests
         result.Value.CanManage.Should().BeTrue();
     }
 
-    private static CustomFieldListResponse ListResponse(string id) => new(
-        id, "party.person", "key", "Label", null, CustomFieldValueType.Text,
-        false, 0, true, DateTime.UtcNow, false);
+    private static CustomFieldListResponse ListResponse(string id) =>
+        new(
+            id,
+            "party.person",
+            "key",
+            "Label",
+            null,
+            CustomFieldValueType.Text,
+            false,
+            0,
+            true,
+            DateTime.UtcNow,
+            false
+        );
 
-    private static CustomFieldResponse DetailResponse() => new(
-        "enc-id", "party.person", "key", "Label", null, null, null,
-        CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
+    private static CustomFieldResponse DetailResponse() =>
+        new(
+            "enc-id",
+            "party.person",
+            "key",
+            "Label",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            null,
+            0,
+            true,
+            DateTime.UtcNow,
+            null
+        );
 }

@@ -1,4 +1,3 @@
-
 using System.Net;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
@@ -73,7 +72,10 @@ public static class ForwardedHeadersConfiguration
     {
         if (configuration != null)
         {
-            var settings = configuration.GetSection(ForwardedHeadersSettings.SectionName).Get<ForwardedHeadersSettings>()
+            var settings =
+                configuration
+                    .GetSection(ForwardedHeadersSettings.SectionName)
+                    .Get<ForwardedHeadersSettings>()
                 ?? new ForwardedHeadersSettings();
 
             services.Configure<ForwardedHeadersOptions>(options =>
@@ -83,15 +85,21 @@ public static class ForwardedHeadersConfiguration
         }
         else
         {
-            services.AddOptions<ForwardedHeadersOptions>()
-                .Configure<IServiceProvider>((options, sp) =>
-                {
-                    var config = sp.GetService<IConfiguration>();
-                    var settings = config?.GetSection(ForwardedHeadersSettings.SectionName).Get<ForwardedHeadersSettings>()
-                        ?? new ForwardedHeadersSettings();
+            services
+                .AddOptions<ForwardedHeadersOptions>()
+                .Configure<IServiceProvider>(
+                    (options, sp) =>
+                    {
+                        var config = sp.GetService<IConfiguration>();
+                        var settings =
+                            config
+                                ?.GetSection(ForwardedHeadersSettings.SectionName)
+                                .Get<ForwardedHeadersSettings>()
+                            ?? new ForwardedHeadersSettings();
 
-                    ConfigureForwardedHeadersOptions(options, settings);
-                });
+                        ConfigureForwardedHeadersOptions(options, settings);
+                    }
+                );
         }
 
         return services;
@@ -126,7 +134,10 @@ public static class ForwardedHeadersConfiguration
         {
             foreach (var proxy in settings.KnownProxies)
             {
-                if (!string.IsNullOrWhiteSpace(proxy) && IPAddress.TryParse(proxy.Trim(), out var ip))
+                if (
+                    !string.IsNullOrWhiteSpace(proxy)
+                    && IPAddress.TryParse(proxy.Trim(), out var ip)
+                )
                 {
                     options.KnownProxies.Add(ip);
                     hasConfiguredTrust = true;
@@ -139,7 +150,10 @@ public static class ForwardedHeadersConfiguration
         {
             foreach (var network in settings.KnownNetworks)
             {
-                if (!string.IsNullOrWhiteSpace(network) && System.Net.IPNetwork.TryParse(network.Trim(), out var ipNetwork))
+                if (
+                    !string.IsNullOrWhiteSpace(network)
+                    && System.Net.IPNetwork.TryParse(network.Trim(), out var ipNetwork)
+                )
                 {
                     options.KnownIPNetworks.Add(ipNetwork);
                     hasConfiguredTrust = true;
@@ -173,9 +187,7 @@ public static class ForwardedHeadersConfiguration
     /// Use forwarded headers middleware.
     /// MUST be called as the VERY FIRST middleware before anything else.
     /// </summary>
-    public static IApplicationBuilder UseForwardedHeadersConfiguration(
-        this IApplicationBuilder app
-    )
+    public static IApplicationBuilder UseForwardedHeadersConfiguration(this IApplicationBuilder app)
     {
         return app.UseForwardedHeaders();
     }

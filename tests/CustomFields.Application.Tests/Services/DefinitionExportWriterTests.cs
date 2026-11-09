@@ -46,7 +46,9 @@ public sealed class DefinitionExportWriterTests
         string? placeholderEn = null,
         string? validatorParam = null,
         Guid? tenantId = null,
-        CustomFieldValueType type = CustomFieldValueType.Text) => new()
+        CustomFieldValueType type = CustomFieldValueType.Text
+    ) =>
+        new()
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -114,9 +116,12 @@ public sealed class DefinitionExportWriterTests
         // unaffected (the two assertions above are the security property, and they hold for every
         // payload). What it means is that an export is not byte-exact for a value containing a
         // carriage return, which matters to anyone building a re-import that diffs against the source.
-        cell.GetString().Should().Be(
-            NormaliseLineEndings(payload),
-            "the value must round-trip unmodified apart from OOXML's own CR-to-LF normalisation");
+        cell.GetString()
+            .Should()
+            .Be(
+                NormaliseLineEndings(payload),
+                "the value must round-trip unmodified apart from OOXML's own CR-to-LF normalisation"
+            );
     }
 
     /// <summary>OOXML stores cell text with LF endings; see the caller for why this exists.</summary>
@@ -135,15 +140,15 @@ public sealed class DefinitionExportWriterTests
         // Not just the label. Every one of these is admin-authored, so a defence covering only the
         // obvious column would leave five doors open.
         const string payload = "=1+1";
-        var bytes = _sut.BuildWorkbook(
-        [
+        var bytes = _sut.BuildWorkbook([
             Field(
                 key: payload,
                 labelEn: payload,
                 labelAr: payload,
                 options: payload,
                 placeholderEn: payload,
-                validatorParam: payload)
+                validatorParam: payload
+            ),
         ]);
 
         var cell = CellInFirstDataRow(bytes, header);
@@ -158,19 +163,21 @@ public sealed class DefinitionExportWriterTests
     {
         // The sweep, written as a whole-sheet scan rather than per-column: the per-column tests only
         // cover columns someone remembered, and a column added later would not be in them.
-        var bytes = _sut.BuildWorkbook(
-        [
+        var bytes = _sut.BuildWorkbook([
             Field(
                 key: "=1+1",
                 labelEn: "@SUM(A1)",
                 labelAr: "-2+3",
                 options: "+1+1",
                 placeholderEn: "=A1&A2",
-                validatorParam: "\t=1+1")
+                validatorParam: "\t=1+1"
+            ),
         ]);
 
-        Reopen(bytes).CellsUsed(c => c.HasFormula).Should().BeEmpty(
-            "no cell in a definition export has any reason to contain a formula");
+        Reopen(bytes)
+            .CellsUsed(c => c.HasFormula)
+            .Should()
+            .BeEmpty("no cell in a definition export has any reason to contain a formula");
     }
 
     // ── Type coercion ───────────────────────────────────────────────────────────────────────────
@@ -230,8 +237,11 @@ public sealed class DefinitionExportWriterTests
 
         for (var i = 0; i < CustomFieldDefinitionExportService.Headers.Length; i++)
         {
-            sheet.Cell(1, i + 1).GetString()
-                .Should().Be(CustomFieldDefinitionExportService.Headers[i]);
+            sheet
+                .Cell(1, i + 1)
+                .GetString()
+                .Should()
+                .Be(CustomFieldDefinitionExportService.Headers[i]);
         }
     }
 
@@ -290,12 +300,16 @@ public sealed class DefinitionExportWriterTests
     [Theory]
     [InlineData(null, "Platform")]
     [InlineData("11111111-1111-1111-1111-111111111111", "Organisation")]
-    public void Scope_ShouldSayPlatformOrOrganisation_NotATenantId(string? tenantId, string expected)
+    public void Scope_ShouldSayPlatformOrOrganisation_NotATenantId(
+        string? tenantId,
+        string expected
+    )
     {
         // A tenant guid in a spreadsheet is noise to a human, and resolving a tenant NAME would need a
         // cross-module lookup this module does not have.
-        var bytes = _sut.BuildWorkbook(
-            [Field(tenantId: tenantId is null ? null : Guid.Parse(tenantId))]);
+        var bytes = _sut.BuildWorkbook([
+            Field(tenantId: tenantId is null ? null : Guid.Parse(tenantId)),
+        ]);
 
         CellInFirstDataRow(bytes, "Scope").GetString().Should().Be(expected);
     }
@@ -303,12 +317,7 @@ public sealed class DefinitionExportWriterTests
     [Fact]
     public void EveryRow_ShouldBeWritten()
     {
-        var bytes = _sut.BuildWorkbook(
-        [
-            Field(key: "a"),
-            Field(key: "b"),
-            Field(key: "c"),
-        ]);
+        var bytes = _sut.BuildWorkbook([Field(key: "a"), Field(key: "b"), Field(key: "c")]);
 
         var sheet = Reopen(bytes);
         sheet.Cell(2, 2).GetString().Should().Be("a");

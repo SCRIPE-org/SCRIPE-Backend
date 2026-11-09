@@ -1,12 +1,12 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
-using PartyKernel.Application.Abstractions;
 
 namespace PartyKernel.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ using Entity = PartyKernel.Domain.Entities.MergeCandidate;
 
 public sealed class DeleteMergeCandidateCommandHandlerTests
 {
-    private readonly IMergeCandidateRepository _repository = Substitute.For<IMergeCandidateRepository>();
+    private readonly IMergeCandidateRepository _repository =
+        Substitute.For<IMergeCandidateRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -24,7 +25,12 @@ public sealed class DeleteMergeCandidateCommandHandlerTests
     public DeleteMergeCandidateCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new DeleteMergeCandidateCommandHandler(_repository, _unitOfWork, _l, _currentUser);
+        _handler = new DeleteMergeCandidateCommandHandler(
+            _repository,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -35,7 +41,9 @@ public sealed class DeleteMergeCandidateCommandHandlerTests
         var command = new DeleteMergeCandidateCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -52,11 +60,16 @@ public sealed class DeleteMergeCandidateCommandHandlerTests
     {
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new DeleteMergeCandidateCommand(Guid.NewGuid()), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteMergeCandidateCommand(Guid.NewGuid()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -65,11 +78,15 @@ public sealed class DeleteMergeCandidateCommandHandlerTests
     public async Task Handle_ShouldNotDelete_WhenCandidateBelongsToAnotherTenant()
     {
         var id = Guid.NewGuid();
-        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>())
+        _repository
+            .GetByIdAsync(id, Arg.Any<CancellationToken>())
             .Returns(new Entity { Id = id, TenantId = Guid.NewGuid() });
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var result = await _handler.Handle(new DeleteMergeCandidateCommand(id), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteMergeCandidateCommand(id),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -101,7 +118,9 @@ public sealed class DeleteMergeCandidateCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var command = new DeleteMergeCandidateCommand(decryptedGuid);
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

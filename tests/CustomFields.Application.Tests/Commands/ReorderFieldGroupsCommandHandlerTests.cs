@@ -1,13 +1,13 @@
 using System.Linq.Expressions;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
 
@@ -15,14 +15,21 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
 {
     private readonly IFieldGroupRepository _repository = Substitute.For<IFieldGroupRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ReorderFieldGroupsCommandHandler _handler;
 
     public ReorderFieldGroupsCommandHandlerTests()
     {
-        _handler = new ReorderFieldGroupsCommandHandler(_repository, _idEncryption, _unitOfWork, _currentUser, _l);
+        _handler = new ReorderFieldGroupsCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
     }
 
     /// <summary>
@@ -33,26 +40,37 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
     /// re-simulating EF's global tenant filter inside the mock).
     /// </summary>
     private void StubFindAsyncReturns(params FieldGroup[] groups) =>
-        _repository.FindAsync(Arg.Any<Expression<Func<FieldGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _repository
+            .FindAsync(Arg.Any<Expression<Func<FieldGroup, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(groups.ToList());
 
     [Fact]
     public async Task Handle_ShouldApplyEveryItemsNewSortOrder_WhenAllValid()
     {
         var tenantId = Guid.NewGuid();
-        var group1 = new FieldGroup { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "party.person", SortOrder = 0 };
-        var group2 = new FieldGroup { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "party.person", SortOrder = 1 };
+        var group1 = new FieldGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            SortOrder = 0,
+        };
+        var group2 = new FieldGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            SortOrder = 1,
+        };
 
         _idEncryption.TryDecrypt("enc-1").Returns(group1.Id);
         _idEncryption.TryDecrypt("enc-2").Returns(group2.Id);
         StubFindAsyncReturns(group1, group2);
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new ReorderFieldGroupsCommand(new List<FieldGroupReorderItem>
-        {
-            new("enc-1", 5),
-            new("enc-2", 10),
-        });
+        var command = new ReorderFieldGroupsCommand(
+            new List<FieldGroupReorderItem> { new("enc-1", 5), new("enc-2", 10) }
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -68,13 +86,21 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
     public async Task Handle_ShouldBeIdempotent_WhenTheSamePayloadIsAppliedTwice()
     {
         var tenantId = Guid.NewGuid();
-        var group = new FieldGroup { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "party.person", SortOrder = 0 };
+        var group = new FieldGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            SortOrder = 0,
+        };
 
         _idEncryption.TryDecrypt("enc-1").Returns(group.Id);
         StubFindAsyncReturns(group);
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new ReorderFieldGroupsCommand(new List<FieldGroupReorderItem> { new("enc-1", 7) });
+        var command = new ReorderFieldGroupsCommand(
+            new List<FieldGroupReorderItem> { new("enc-1", 7) }
+        );
 
         var firstResult = await _handler.Handle(command, CancellationToken.None);
         var secondResult = await _handler.Handle(command, CancellationToken.None);
@@ -90,8 +116,20 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         // Safety: the whole reorder must fail atomically rather than partially apply.
         var tenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
-        var ownGroup = new FieldGroup { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "party.person", SortOrder = 0 };
-        var foreignGroup = new FieldGroup { Id = Guid.NewGuid(), TenantId = otherTenantId, EntityTypeKey = "party.person", SortOrder = 0 };
+        var ownGroup = new FieldGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            SortOrder = 0,
+        };
+        var foreignGroup = new FieldGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = otherTenantId,
+            EntityTypeKey = "party.person",
+            SortOrder = 0,
+        };
 
         _idEncryption.TryDecrypt("enc-own").Returns(ownGroup.Id);
         _idEncryption.TryDecrypt("enc-foreign").Returns(foreignGroup.Id);
@@ -99,11 +137,9 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new ReorderFieldGroupsCommand(new List<FieldGroupReorderItem>
-        {
-            new("enc-own", 5),
-            new("enc-foreign", 10),
-        });
+        var command = new ReorderFieldGroupsCommand(
+            new List<FieldGroupReorderItem> { new("enc-own", 5), new("enc-foreign", 10) }
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -117,7 +153,9 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenAnItemIdCannotBeDecrypted()
     {
-        var command = new ReorderFieldGroupsCommand(new List<FieldGroupReorderItem> { new("bad-id", 1) });
+        var command = new ReorderFieldGroupsCommand(
+            new List<FieldGroupReorderItem> { new("bad-id", 1) }
+        );
         _idEncryption.TryDecrypt("bad-id").Returns((Guid?)null);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -139,7 +177,9 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new ReorderFieldGroupsCommand(new List<FieldGroupReorderItem> { new("enc-missing", 1) });
+        var command = new ReorderFieldGroupsCommand(
+            new List<FieldGroupReorderItem> { new("enc-missing", 1) }
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -154,7 +194,10 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         // Fix round 1 (M-1): the module's own batch-cap idiom
         // (GetBulkEntityCustomFieldValuesQueryHandler.MaxOwnerIds), applied here as
         // ReorderFieldGroupsCommandHandler.MaxReorderItems = 100.
-        var items = Enumerable.Range(0, 101).Select(i => new FieldGroupReorderItem($"enc-{i}", i)).ToList();
+        var items = Enumerable
+            .Range(0, 101)
+            .Select(i => new FieldGroupReorderItem($"enc-{i}", i))
+            .ToList();
         var command = new ReorderFieldGroupsCommand(items);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -171,21 +214,27 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         // Fix round 1 (M-9): a payload that reuses the same group id twice must be rejected
         // up front, not silently let the last occurrence win.
         var tenantId = Guid.NewGuid();
-        var group = new FieldGroup { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "party.person", SortOrder = 0 };
+        var group = new FieldGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            SortOrder = 0,
+        };
         _idEncryption.TryDecrypt("enc-dup").Returns(group.Id);
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new ReorderFieldGroupsCommand(new List<FieldGroupReorderItem>
-        {
-            new("enc-dup", 1),
-            new("enc-dup", 2),
-        });
+        var command = new ReorderFieldGroupsCommand(
+            new List<FieldGroupReorderItem> { new("enc-dup", 1), new("enc-dup", 2) }
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _repository.DidNotReceiveWithAnyArgs().FindAsync(default(Expression<Func<FieldGroup, bool>>)!, default);
+        await _repository
+            .DidNotReceiveWithAnyArgs()
+            .FindAsync(default(Expression<Func<FieldGroup, bool>>)!, default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -196,19 +245,29 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         // list (GetFieldGroupsQueryHandler filters by EntityTypeKey before ordering), so a
         // payload spanning two entity types would silently produce a nonsense ordering.
         var tenantId = Guid.NewGuid();
-        var personGroup = new FieldGroup { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "party.person", SortOrder = 0 };
-        var orgGroup = new FieldGroup { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "party.organization", SortOrder = 0 };
+        var personGroup = new FieldGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            SortOrder = 0,
+        };
+        var orgGroup = new FieldGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityTypeKey = "party.organization",
+            SortOrder = 0,
+        };
 
         _idEncryption.TryDecrypt("enc-person").Returns(personGroup.Id);
         _idEncryption.TryDecrypt("enc-org").Returns(orgGroup.Id);
         StubFindAsyncReturns(personGroup, orgGroup);
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new ReorderFieldGroupsCommand(new List<FieldGroupReorderItem>
-        {
-            new("enc-person", 1),
-            new("enc-org", 2),
-        });
+        var command = new ReorderFieldGroupsCommand(
+            new List<FieldGroupReorderItem> { new("enc-person", 1), new("enc-org", 2) }
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 

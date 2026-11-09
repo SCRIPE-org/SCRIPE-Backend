@@ -17,7 +17,8 @@ public sealed class GetPartyIdentityAuditQueryHandler
     public GetPartyIdentityAuditQueryHandler(
         ICurrentUser currentUser,
         IPartyIdentityAuditReader auditReader,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _currentUser = currentUser;
         _auditReader = auditReader;
@@ -26,7 +27,8 @@ public sealed class GetPartyIdentityAuditQueryHandler
 
     public async Task<Result<PartyIdentityAuditResponse>> Handle(
         GetPartyIdentityAuditQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
         {

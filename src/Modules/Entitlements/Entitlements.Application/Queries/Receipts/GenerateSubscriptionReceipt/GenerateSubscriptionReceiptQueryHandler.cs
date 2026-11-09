@@ -1,12 +1,12 @@
-using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;

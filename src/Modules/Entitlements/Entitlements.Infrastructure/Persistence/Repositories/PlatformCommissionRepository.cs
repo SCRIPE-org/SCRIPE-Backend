@@ -1,4 +1,3 @@
-
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
@@ -11,18 +10,29 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Platform Commission Repository component within the identity, billing, or system layers.
 /// </summary>
-public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>, IPlatformCommissionRepository
+public class PlatformCommissionRepository
+    : Repository<PlatformCommission, Guid>,
+        IPlatformCommissionRepository
 {
     public PlatformCommissionRepository(EntitlementsDbContext context)
         : base(context) { }
 
-    public async Task<PlatformCommission?> GetByPaymentIntentIdAsync(string paymentIntentId, CancellationToken ct = default)
+    public async Task<PlatformCommission?> GetByPaymentIntentIdAsync(
+        string paymentIntentId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
-            .FirstOrDefaultAsync(c => c.StripePaymentIntentId == paymentIntentId && !c.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                c => c.StripePaymentIntentId == paymentIntentId && !c.IsDeleted,
+                ct
+            );
     }
 
-    public async Task<(IReadOnlyList<PlatformCommission> Items, int TotalCount)> GetByTenantIdPagedAsync(
+    public async Task<(
+        IReadOnlyList<PlatformCommission> Items,
+        int TotalCount
+    )> GetByTenantIdPagedAsync(
         Guid tenantId,
         int page,
         int pageSize,
@@ -67,15 +77,19 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
         return (items, totalCount);
     }
 
-    public async Task<(decimal TotalCommission, decimal TotalRefunded, int TotalCount)> GetTenantStatsAsync(
-        Guid tenantId,
-        CancellationToken ct = default
-    )
+    public async Task<(
+        decimal TotalCommission,
+        decimal TotalRefunded,
+        int TotalCount
+    )> GetTenantStatsAsync(Guid tenantId, CancellationToken ct = default)
     {
         var query = AsNoTracking().Where(c => c.TenantId == tenantId && !c.IsDeleted);
 
         var totalCommission = await query
-            .Where(c => c.Status == CommissionStatus.Collected || c.Status == CommissionStatus.PartiallyRefunded)
+            .Where(c =>
+                c.Status == CommissionStatus.Collected
+                || c.Status == CommissionStatus.PartiallyRefunded
+            )
             .SumAsync(c => c.CommissionAmount, ct);
 
         var totalRefunded = await query
@@ -87,14 +101,21 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
         return (totalCommission, totalRefunded, totalCount);
     }
 
-    public async Task<(decimal TotalCommission, decimal TotalRefunded, decimal TotalPending, int TotalCount, int ActiveTenants)> GetPlatformStatsAsync(
-        CancellationToken ct = default
-    )
+    public async Task<(
+        decimal TotalCommission,
+        decimal TotalRefunded,
+        decimal TotalPending,
+        int TotalCount,
+        int ActiveTenants
+    )> GetPlatformStatsAsync(CancellationToken ct = default)
     {
         var query = AsNoTracking().Where(c => !c.IsDeleted);
 
         var totalCommission = await query
-            .Where(c => c.Status == CommissionStatus.Collected || c.Status == CommissionStatus.PartiallyRefunded)
+            .Where(c =>
+                c.Status == CommissionStatus.Collected
+                || c.Status == CommissionStatus.PartiallyRefunded
+            )
             .SumAsync(c => c.CommissionAmount, ct);
 
         var totalRefunded = await query
@@ -107,23 +128,17 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
 
         var totalCount = await query.CountAsync(ct);
 
-        var activeTenants = await query
-            .Select(c => c.TenantId)
-            .Distinct()
-            .CountAsync(ct);
+        var activeTenants = await query.Select(c => c.TenantId).Distinct().CountAsync(ct);
 
         return (totalCommission, totalRefunded, totalPending, totalCount, activeTenants);
     }
 
-    public async Task<IReadOnlyList<(DateTime Date, decimal Amount, int Count)>> GetDailyTrendsAsync(
-        int days,
-        Guid? tenantId = null,
-        CancellationToken ct = default
-    )
+    public async Task<
+        IReadOnlyList<(DateTime Date, decimal Amount, int Count)>
+    > GetDailyTrendsAsync(int days, Guid? tenantId = null, CancellationToken ct = default)
     {
         var since = DateTime.UtcNow.AddDays(-days);
-        var query = AsNoTracking()
-            .Where(c => !c.IsDeleted && c.CreatedAt >= since);
+        var query = AsNoTracking().Where(c => !c.IsDeleted && c.CreatedAt >= since);
 
         if (tenantId.HasValue)
             query = query.Where(c => c.TenantId == tenantId.Value);
@@ -134,7 +149,7 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
             {
                 Date = g.Key,
                 Amount = g.Sum(c => c.CommissionAmount),
-                Count = g.Count()
+                Count = g.Count(),
             })
             .OrderBy(g => g.Date)
             .ToListAsync(ct);
@@ -142,11 +157,9 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
         return trends.Select(t => (t.Date, t.Amount, t.Count)).ToList();
     }
 
-    public async Task<IReadOnlyList<(Guid TenantId, decimal TotalCommission, int TransactionCount)>> GetTopTenantsAsync(
-        int top,
-        DateTime? fromDate = null,
-        CancellationToken ct = default
-    )
+    public async Task<
+        IReadOnlyList<(Guid TenantId, decimal TotalCommission, int TransactionCount)>
+    > GetTopTenantsAsync(int top, DateTime? fromDate = null, CancellationToken ct = default)
     {
         var query = AsNoTracking().Where(c => !c.IsDeleted);
 
@@ -159,7 +172,7 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
             {
                 TenantId = g.Key,
                 TotalCommission = g.Sum(c => c.CommissionAmount),
-                TransactionCount = g.Count()
+                TransactionCount = g.Count(),
             })
             .OrderByDescending(g => g.TotalCommission)
             .Take(top)

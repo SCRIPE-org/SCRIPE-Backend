@@ -8,18 +8,13 @@ namespace PartyKernel.Application.DTOs;
 public sealed class CreatePartyRoleRequest
 {
     [Required]
-
     public string PartyId { get; set; } = string.Empty;
 
     [Required]
-
     public PartyRoleType RoleType { get; set; }
 
     [Required]
-
     public DateTime ValidFrom { get; set; }
 
-
     public DateTime? ValidTo { get; set; }
-
 }

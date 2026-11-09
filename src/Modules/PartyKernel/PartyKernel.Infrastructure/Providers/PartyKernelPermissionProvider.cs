@@ -90,7 +90,6 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
-
             // ── Individual Contacts (Party People) ──
             new(
                 Resource: "party-people",
@@ -132,7 +131,6 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
-
             // ── Organization Contacts (Party Organizations) ──
             new(
                 Resource: "party-organizations",

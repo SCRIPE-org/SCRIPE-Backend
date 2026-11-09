@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -129,20 +129,26 @@ public sealed class StopImpersonationCommandHandler
             IpAddress = _currentUser.IpAddress,
         };
 
-        var rotationSucceeded = await _unitOfWork.ExecuteInTransactionAsync(async transactionCt =>
-        {
-            if (!await _refreshTokenRepository.TryRevokeAsync(
-                currentToken.Id,
-                "Impersonation stopped",
-                refreshTokenValue,
-                transactionCt))
+        var rotationSucceeded = await _unitOfWork.ExecuteInTransactionAsync(
+            async transactionCt =>
             {
-                return false;
-            }
+                if (
+                    !await _refreshTokenRepository.TryRevokeAsync(
+                        currentToken.Id,
+                        "Impersonation stopped",
+                        refreshTokenValue,
+                        transactionCt
+                    )
+                )
+                {
+                    return false;
+                }
 
-            await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
-            return true;
-        }, ct);
+                await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
+                return true;
+            },
+            ct
+        );
 
         if (!rotationSucceeded)
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);

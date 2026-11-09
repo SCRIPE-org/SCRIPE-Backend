@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;

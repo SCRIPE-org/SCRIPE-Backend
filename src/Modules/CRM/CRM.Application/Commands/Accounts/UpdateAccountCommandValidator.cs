@@ -9,9 +9,7 @@ public sealed class UpdateAccountCommandValidator : AbstractValidator<UpdateAcco
 {
     public UpdateAccountCommandValidator()
     {
-        RuleFor(x => x.Id)
-            .NotEmpty()
-            .WithMessage("A valid account ID is required.");
+        RuleFor(x => x.Id).NotEmpty().WithMessage("A valid account ID is required.");
 
         RuleFor(x => x.CommercialTierCode)
             .MaximumLength(50)

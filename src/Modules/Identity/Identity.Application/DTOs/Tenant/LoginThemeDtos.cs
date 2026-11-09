@@ -42,9 +42,9 @@ public record ThemeCardDto
     public bool IsFavorited { get; init; }
     public bool IsApplied { get; init; }
     public bool IsAvailable { get; init; }
-    public bool IsBuyable { get; init; }     // Can this be purchased?
-    public bool IsPurchased { get; init; }   // Has this tenant already bought it?
-    public bool IsIncluded { get; init; }    // Is it included via edition tier?
+    public bool IsBuyable { get; init; } // Can this be purchased?
+    public bool IsPurchased { get; init; } // Has this tenant already bought it?
+    public bool IsIncluded { get; init; } // Is it included via edition tier?
 }
 
 /// <summary>

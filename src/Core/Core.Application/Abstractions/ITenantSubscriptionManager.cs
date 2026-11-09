@@ -25,5 +25,6 @@ public interface ITenantSubscriptionManager
         string? negotiatedCurrency,
         CancellationToken ct = default,
         string? promoCode = null,
-        string? promotionId = null);
+        string? promotionId = null
+    );
 }

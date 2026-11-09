@@ -1,9 +1,9 @@
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Entitlements.Application.Queries.Pricing.GetExchangeRates;
 
@@ -21,7 +21,10 @@ public sealed class GetLastExchangeRatesUpdateQueryHandler
         _exchangeService = exchangeService;
     }
 
-    public async Task<Result<DateTime?>> Handle(GetLastExchangeRatesUpdateQuery request, CancellationToken ct)
+    public async Task<Result<DateTime?>> Handle(
+        GetLastExchangeRatesUpdateQuery request,
+        CancellationToken ct
+    )
     {
         var lastUpdated = await _exchangeService.GetLastUpdateTimeAsync();
         return lastUpdated;

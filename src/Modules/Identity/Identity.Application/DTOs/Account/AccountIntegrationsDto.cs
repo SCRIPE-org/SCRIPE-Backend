@@ -42,8 +42,8 @@ public sealed record AccountIntegrationsDto(
 /// Request payload for POST /api/v1/account/integrations (Create PAT).
 /// </summary>
 public sealed record CreateAccountIntegrationItemRequest(
-    [Required][MaxLength(32)] string ItemType,
-    [Required][MaxLength(120)] string Name,
+    [Required] [MaxLength(32)] string ItemType,
+    [Required] [MaxLength(120)] string Name,
     IReadOnlyList<string>? Scopes = null,
     int ExpiresInDays = 90
 );

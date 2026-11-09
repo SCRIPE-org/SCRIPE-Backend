@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for ImportSchemaBundleCommand.
 /// </summary>
-public sealed class ImportSchemaBundleCommandValidator : AbstractValidator<ImportSchemaBundleCommand>
+public sealed class ImportSchemaBundleCommandValidator
+    : AbstractValidator<ImportSchemaBundleCommand>
 {
     public ImportSchemaBundleCommandValidator()
     {

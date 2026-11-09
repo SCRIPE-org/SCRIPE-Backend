@@ -15,14 +15,18 @@ public sealed class VenueConcurrencyPersistenceTests
             TenantId = tenantId,
             SiteId = Guid.NewGuid(),
             Code = $"VP-{Guid.NewGuid():N}"[..10],
-            Name = "Parent Venue Profile"
+            Name = "Parent Venue Profile",
         };
         ctx.VenueProfiles.Add(profile);
         await ctx.SaveChangesAsync();
         return profile;
     }
 
-    private static async Task<Facility> SeedFacilityAsync(VenueDbContext ctx, Guid tenantId, Guid venueProfileId)
+    private static async Task<Facility> SeedFacilityAsync(
+        VenueDbContext ctx,
+        Guid tenantId,
+        Guid venueProfileId
+    )
     {
         var facility = new Facility
         {
@@ -30,7 +34,7 @@ public sealed class VenueConcurrencyPersistenceTests
             TenantId = tenantId,
             VenueProfileId = venueProfileId,
             Code = $"FAC-{Guid.NewGuid():N}"[..10],
-            Name = "Parent Facility"
+            Name = "Parent Facility",
         };
         ctx.Facilities.Add(facility);
         await ctx.SaveChangesAsync();
@@ -55,7 +59,7 @@ public sealed class VenueConcurrencyPersistenceTests
                 TenantId = tenantId,
                 VenueProfileId = profile.Id,
                 Code = "FAC-1",
-                Name = "Facility 1"
+                Name = "Facility 1",
             };
             ctx.Facilities.Add(facility);
             await ctx.SaveChangesAsync();
@@ -95,7 +99,7 @@ public sealed class VenueConcurrencyPersistenceTests
                 TenantId = tenantId,
                 SiteId = Guid.NewGuid(),
                 Code = "VP-1",
-                Name = "Venue Profile 1"
+                Name = "Venue Profile 1",
             };
             ctx.VenueProfiles.Add(profile);
             await ctx.SaveChangesAsync();
@@ -137,7 +141,7 @@ public sealed class VenueConcurrencyPersistenceTests
                 FacilityId = facility.Id,
                 Code = "FRP-1",
                 Name = "Pitch Profile",
-                ResourceKindCode = "Pitch"
+                ResourceKindCode = "Pitch",
             };
             ctx.FacilityResourceProfiles.Add(frp);
             await ctx.SaveChangesAsync();
@@ -176,7 +180,7 @@ public sealed class VenueConcurrencyPersistenceTests
                 FacilityResourceProfileId = Guid.NewGuid(),
                 Name = "Court A",
                 IsComposite = false,
-                UnitCount = 1
+                UnitCount = 1,
             };
             ctx.SchedulableResources.Add(resource);
             await ctx.SaveChangesAsync();
@@ -209,14 +213,16 @@ public sealed class VenueConcurrencyPersistenceTests
         {
             var profile = await SeedVenueProfileAsync(ctx, tenantId);
 
-            ctx.Facilities.Add(new Facility
-            {
-                Id = facilityId,
-                TenantId = tenantId,
-                VenueProfileId = profile.Id,
-                Code = "FAC-C",
-                Name = "Initial Name"
-            });
+            ctx.Facilities.Add(
+                new Facility
+                {
+                    Id = facilityId,
+                    TenantId = tenantId,
+                    VenueProfileId = profile.Id,
+                    Code = "FAC-C",
+                    Name = "Initial Name",
+                }
+            );
             await ctx.SaveChangesAsync();
         }
 
@@ -256,14 +262,16 @@ public sealed class VenueConcurrencyPersistenceTests
         {
             var profile = await SeedVenueProfileAsync(ctx, tenantId);
 
-            ctx.Facilities.Add(new Facility
-            {
-                Id = facilityId,
-                TenantId = tenantId,
-                VenueProfileId = profile.Id,
-                Code = "FAC-S",
-                Name = "Initial"
-            });
+            ctx.Facilities.Add(
+                new Facility
+                {
+                    Id = facilityId,
+                    TenantId = tenantId,
+                    VenueProfileId = profile.Id,
+                    Code = "FAC-S",
+                    Name = "Initial",
+                }
+            );
             await ctx.SaveChangesAsync();
         }
 
@@ -293,14 +301,16 @@ public sealed class VenueConcurrencyPersistenceTests
         {
             var profile = await SeedVenueProfileAsync(ctxA, tenantA);
 
-            ctxA.Facilities.Add(new Facility
-            {
-                Id = facilityId,
-                TenantId = tenantA,
-                VenueProfileId = profile.Id,
-                Code = "FAC-A",
-                Name = "Tenant A Facility"
-            });
+            ctxA.Facilities.Add(
+                new Facility
+                {
+                    Id = facilityId,
+                    TenantId = tenantA,
+                    VenueProfileId = profile.Id,
+                    Code = "FAC-A",
+                    Name = "Tenant A Facility",
+                }
+            );
             await ctxA.SaveChangesAsync();
         }
 

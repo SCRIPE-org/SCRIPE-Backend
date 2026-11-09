@@ -7,11 +7,12 @@ using CRM.Application.DTOs.Pipelines;
 using FluentValidation;
 
 namespace CRM.Application.Commands.Pipelines;
+
 /// <summary>
 /// Represents ReplacePipelineStageCommandValidator in the CRM module.
 /// </summary>
-
-public sealed class ReplacePipelineStageCommandValidator : AbstractValidator<ReplacePipelineStageCommand>
+public sealed class ReplacePipelineStageCommandValidator
+    : AbstractValidator<ReplacePipelineStageCommand>
 {
     public ReplacePipelineStageCommandValidator()
     {

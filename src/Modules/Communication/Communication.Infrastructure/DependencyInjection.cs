@@ -1,15 +1,15 @@
-using Core.Domain.Abstractions;
+using Communication.Application;
+using Communication.Application.Abstractions;
+using Communication.Infrastructure.BackgroundJobs;
+using Communication.Infrastructure.Persistence;
+using Communication.Infrastructure.Providers;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
-using Communication.Application;
-using Communication.Application.Abstractions;
-using Communication.Infrastructure.BackgroundJobs;
-using Communication.Infrastructure.Providers;
-using Communication.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -28,7 +28,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddCommunicationModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddCommunicationApplication();
@@ -48,65 +49,122 @@ public static class DependencyInjection
         services.AddModuleReceiptContext<CommunicationDbContext>("Communication");
 
         // Register repositories
-        services.AddScoped<Core.Domain.Abstractions.IMessageTemplateRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateRepository>();
-        services.AddScoped<Communication.Domain.Interfaces.IMessageTemplateVersionRepository, Communication.Infrastructure.Persistence.Repositories.MessageTemplateVersionRepository>();
-        services.AddScoped<Core.Domain.Abstractions.ISentEmailLogRepository, Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository>();
-        services.AddScoped<Communication.Domain.Interfaces.ICommunicationEmailRetryRepository, Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository>();
-        services.AddScoped<Communication.Domain.Interfaces.ISentSmsLogRepository, Communication.Infrastructure.Persistence.Repositories.SentSmsLogRepository>();
-        services.AddScoped<Communication.Domain.Interfaces.IChannelConfigurationRepository, Communication.Infrastructure.Persistence.Repositories.ChannelConfigurationRepository>();
-        services.AddScoped<Communication.Domain.Interfaces.IDeliveryAttemptRepository, Communication.Infrastructure.Persistence.Repositories.DeliveryAttemptRepository>();
+        services.AddScoped<
+            Core.Domain.Abstractions.IMessageTemplateRepository,
+            Communication.Infrastructure.Persistence.Repositories.MessageTemplateRepository
+        >();
+        services.AddScoped<
+            Communication.Domain.Interfaces.IMessageTemplateVersionRepository,
+            Communication.Infrastructure.Persistence.Repositories.MessageTemplateVersionRepository
+        >();
+        services.AddScoped<
+            Core.Domain.Abstractions.ISentEmailLogRepository,
+            Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository
+        >();
+        services.AddScoped<
+            Communication.Domain.Interfaces.ICommunicationEmailRetryRepository,
+            Communication.Infrastructure.Persistence.Repositories.SentEmailLogRepository
+        >();
+        services.AddScoped<
+            Communication.Domain.Interfaces.ISentSmsLogRepository,
+            Communication.Infrastructure.Persistence.Repositories.SentSmsLogRepository
+        >();
+        services.AddScoped<
+            Communication.Domain.Interfaces.IChannelConfigurationRepository,
+            Communication.Infrastructure.Persistence.Repositories.ChannelConfigurationRepository
+        >();
+        services.AddScoped<
+            Communication.Domain.Interfaces.IDeliveryAttemptRepository,
+            Communication.Infrastructure.Persistence.Repositories.DeliveryAttemptRepository
+        >();
 
         // Register Email/SMS Settings configurations
-        services.Configure<Communication.Infrastructure.Settings.EmailSettings>(configuration.GetSection(Communication.Infrastructure.Settings.EmailSettings.SectionName));
-        services.Configure<Communication.Infrastructure.Settings.SmsSettings>(configuration.GetSection(Communication.Infrastructure.Settings.SmsSettings.SectionName));
+        services.Configure<Communication.Infrastructure.Settings.EmailSettings>(
+            configuration.GetSection(
+                Communication.Infrastructure.Settings.EmailSettings.SectionName
+            )
+        );
+        services.Configure<Communication.Infrastructure.Settings.SmsSettings>(
+            configuration.GetSection(Communication.Infrastructure.Settings.SmsSettings.SectionName)
+        );
 
         // Register Template Rendering and Processor
-        services.AddScoped<Core.Application.Abstractions.ITemplateRenderer, Core.Infrastructure.Services.TemplateRenderer>();
+        services.AddScoped<
+            Core.Application.Abstractions.ITemplateRenderer,
+            Core.Infrastructure.Services.TemplateRenderer
+        >();
         services.AddScoped<Core.Infrastructure.Services.EmailJobProcessor>();
 
         // Register Shared Email Template Service
-        services.AddScoped<Communication.Infrastructure.Services.IScripeEmailTemplateService, Communication.Infrastructure.Services.ScripeEmailTemplateService>();
+        services.AddScoped<
+            Communication.Infrastructure.Services.IScripeEmailTemplateService,
+            Communication.Infrastructure.Services.ScripeEmailTemplateService
+        >();
 
         // Register Email service (Resend, Smtp, or Dev based on configuration)
-        var emailSection = configuration.GetSection(Communication.Infrastructure.Settings.EmailSettings.SectionName);
+        var emailSection = configuration.GetSection(
+            Communication.Infrastructure.Settings.EmailSettings.SectionName
+        );
         var provider = emailSection["Provider"];
         var emailMode = emailSection["Mode"] ?? "Dev";
 
         if (string.IsNullOrWhiteSpace(provider))
         {
-            provider = emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase) ? "Resend" : "Dev";
+            provider = emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase)
+                ? "Resend"
+                : "Dev";
         }
 
         if (provider.Equals("Resend", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddHttpClient<Core.Application.Abstractions.IEmailSender, Communication.Infrastructure.Services.ResendEmailSender>((sp, client) =>
-            {
-                var settings = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Communication.Infrastructure.Settings.EmailSettings>>().Value;
-                var apiUrl = string.IsNullOrWhiteSpace(settings.Resend.ApiUrl)
-                    ? "https://api.resend.com"
-                    : settings.Resend.ApiUrl.TrimEnd('/');
-                client.BaseAddress = new Uri(apiUrl);
-                client.Timeout = TimeSpan.FromSeconds(15);
-            });
+            services.AddHttpClient<
+                Core.Application.Abstractions.IEmailSender,
+                Communication.Infrastructure.Services.ResendEmailSender
+            >(
+                (sp, client) =>
+                {
+                    var settings =
+                        sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Communication.Infrastructure.Settings.EmailSettings>>().Value;
+                    var apiUrl = string.IsNullOrWhiteSpace(settings.Resend.ApiUrl)
+                        ? "https://api.resend.com"
+                        : settings.Resend.ApiUrl.TrimEnd('/');
+                    client.BaseAddress = new Uri(apiUrl);
+                    client.Timeout = TimeSpan.FromSeconds(15);
+                }
+            );
         }
         else if (provider.Equals("Smtp", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddScoped<Core.Application.Abstractions.IEmailSender, Communication.Infrastructure.Services.SmtpEmailSender>();
+            services.AddScoped<
+                Core.Application.Abstractions.IEmailSender,
+                Communication.Infrastructure.Services.SmtpEmailSender
+            >();
         }
         else
         {
-            services.AddScoped<Core.Application.Abstractions.IEmailSender, Communication.Infrastructure.Services.DevEmailSender>();
+            services.AddScoped<
+                Core.Application.Abstractions.IEmailSender,
+                Communication.Infrastructure.Services.DevEmailSender
+            >();
         }
 
         // Register SMS service (Dev or Prod based on config)
-        var smsMode = configuration[$"{Communication.Infrastructure.Settings.SmsSettings.SectionName}:Mode"] ?? "Dev";
+        var smsMode =
+            configuration[$"{Communication.Infrastructure.Settings.SmsSettings.SectionName}:Mode"]
+            ?? "Dev";
         if (smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddHttpClient<Core.Application.Abstractions.ISmsSender, Communication.Infrastructure.Services.TwilioSmsSender>();
+            services.AddHttpClient<
+                Core.Application.Abstractions.ISmsSender,
+                Communication.Infrastructure.Services.TwilioSmsSender
+            >();
         }
         else
         {
-            services.AddScoped<Core.Application.Abstractions.ISmsSender, Communication.Infrastructure.Services.DevSmsSender>();
+            services.AddScoped<
+                Core.Application.Abstractions.ISmsSender,
+                Communication.Infrastructure.Services.DevSmsSender
+            >();
         }
 
         // Register UnitOfWork for Communication context
@@ -115,19 +173,23 @@ public static class DependencyInjection
         // Register background jobs
         services.AddScoped<CommunicationSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<CommunicationSoftDeleteCleanupJob>());
+            sp.GetRequiredService<CommunicationSoftDeleteCleanupJob>()
+        );
 
         services.AddScoped<MessageRetryJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<MessageRetryJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<MessageRetryJob>());
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new CommunicationModuleRegistration());
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<CommunicationModuleSeeder>();
-        services.AddSingleton<IModuleSeeder>(sp => sp.GetRequiredService<CommunicationModuleSeeder>());
-        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<CommunicationModuleSeeder>());
+        services.AddSingleton<IModuleSeeder>(sp =>
+            sp.GetRequiredService<CommunicationModuleSeeder>()
+        );
+        services.AddSingleton<IHostedService>(sp =>
+            sp.GetRequiredService<CommunicationModuleSeeder>()
+        );
         services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.CommunicationDevDataSeeder>();
 
         // Register permission, menu, and feature providers (auto-discovered by DatabaseSeeder/FeatureSeeder at startup)

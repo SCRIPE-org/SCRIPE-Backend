@@ -19,5 +19,6 @@ public interface IWorkItemRepository : IRepository<Entity, Guid>
         int pageSize,
         string? search = null,
         string? ownerEntityTypeKey = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

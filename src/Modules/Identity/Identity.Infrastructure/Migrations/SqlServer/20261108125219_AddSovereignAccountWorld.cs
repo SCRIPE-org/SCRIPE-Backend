@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Admins",
                 type: "nvarchar(150)",
                 maxLength: 150,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "Bio",
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Admins",
                 type: "nvarchar(1000)",
                 maxLength: 1000,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "ClubAffiliation",
@@ -33,7 +35,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Admins",
                 type: "nvarchar(150)",
                 maxLength: 150,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "IsAvailableForOperations",
@@ -41,7 +44,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Admins",
                 type: "bit",
                 nullable: false,
-                defaultValue: true);
+                defaultValue: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "StaffCode",
@@ -49,7 +53,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Admins",
                 type: "nvarchar(50)",
                 maxLength: 50,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateTable(
                 name: "AdminDelegations",
@@ -58,12 +63,31 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    PrincipalAdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    PrincipalAdminId = table.Column<Guid>(
+                        type: "uniqueidentifier",
+                        nullable: false
+                    ),
                     DelegateAdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    DelegateDisplayName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    DelegationType = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
-                    GrantedScopesJson = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: false),
-                    Justification = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    DelegateDisplayName = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: false
+                    ),
+                    DelegationType = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    GrantedScopesJson = table.Column<string>(
+                        type: "nvarchar(2000)",
+                        maxLength: 2000,
+                        nullable: false
+                    ),
+                    Justification = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     StartsAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     ExpiresAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     RevokedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: true),
@@ -71,11 +95,15 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -86,8 +114,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         principalSchema: "identity",
                         principalTable: "Admins",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "AdminPreferences",
@@ -98,30 +128,88 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     AdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     SchemaVersion = table.Column<int>(type: "int", nullable: false),
-                    ThemeMode = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
-                    AccentHue = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
-                    InterfaceDensity = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
+                    ThemeMode = table.Column<string>(
+                        type: "nvarchar(32)",
+                        maxLength: 32,
+                        nullable: false
+                    ),
+                    AccentHue = table.Column<string>(
+                        type: "nvarchar(32)",
+                        maxLength: 32,
+                        nullable: false
+                    ),
+                    InterfaceDensity = table.Column<string>(
+                        type: "nvarchar(32)",
+                        maxLength: 32,
+                        nullable: false
+                    ),
                     PrivacyBlurEnabled = table.Column<bool>(type: "bit", nullable: false),
                     ReducedMotionEnabled = table.Column<bool>(type: "bit", nullable: false),
-                    AriaVerbosity = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
+                    AriaVerbosity = table.Column<string>(
+                        type: "nvarchar(32)",
+                        maxLength: 32,
+                        nullable: false
+                    ),
                     TypographyScale = table.Column<int>(type: "int", nullable: false),
-                    LanguageCode = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
-                    OperatingTimezone = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
-                    NumeralSystem = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
-                    CalendarSystem = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
-                    FirstDayOfWeek = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
-                    NotificationMatrixJson = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true),
-                    LaunchpadHotkeysJson = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true),
-                    SavedPresetsJson = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: true),
+                    LanguageCode = table.Column<string>(
+                        type: "nvarchar(16)",
+                        maxLength: 16,
+                        nullable: false
+                    ),
+                    OperatingTimezone = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    NumeralSystem = table.Column<string>(
+                        type: "nvarchar(32)",
+                        maxLength: 32,
+                        nullable: false
+                    ),
+                    CalendarSystem = table.Column<string>(
+                        type: "nvarchar(32)",
+                        maxLength: 32,
+                        nullable: false
+                    ),
+                    FirstDayOfWeek = table.Column<string>(
+                        type: "nvarchar(16)",
+                        maxLength: 16,
+                        nullable: false
+                    ),
+                    ToastPosition = table.Column<string>(
+                        type: "nvarchar(32)",
+                        maxLength: 32,
+                        nullable: false,
+                        defaultValue: "top-right"
+                    ),
+                    NotificationMatrixJson = table.Column<string>(
+                        type: "nvarchar(4000)",
+                        maxLength: 4000,
+                        nullable: true
+                    ),
+                    LaunchpadHotkeysJson = table.Column<string>(
+                        type: "nvarchar(4000)",
+                        maxLength: 4000,
+                        nullable: true
+                    ),
+                    SavedPresetsJson = table.Column<string>(
+                        type: "nvarchar(4000)",
+                        maxLength: 4000,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -132,8 +220,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         principalSchema: "identity",
                         principalTable: "Admins",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "AdminSecurityProfiles",
@@ -143,19 +233,37 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     AdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    AllowedCidrsJson = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    SupportVerificationPin = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: true),
-                    SupportPinExpiresAtUtc = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    SuccessionCustodianAdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    AllowedCidrsJson = table.Column<string>(
+                        type: "nvarchar(2000)",
+                        maxLength: 2000,
+                        nullable: true
+                    ),
+                    SupportVerificationPin = table.Column<string>(
+                        type: "nvarchar(16)",
+                        maxLength: 16,
+                        nullable: true
+                    ),
+                    SupportPinExpiresAtUtc = table.Column<DateTime>(
+                        type: "datetime2",
+                        nullable: true
+                    ),
+                    SuccessionCustodianAdminId = table.Column<Guid>(
+                        type: "uniqueidentifier",
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -166,8 +274,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         principalSchema: "identity",
                         principalTable: "Admins",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "PersonalAccessTokens",
@@ -177,24 +287,52 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     AdminId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    TokenHash = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
-                    TokenPrefix = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
-                    ScopesJson = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: false),
+                    Name = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
+                    TokenHash = table.Column<string>(
+                        type: "nvarchar(128)",
+                        maxLength: 128,
+                        nullable: false
+                    ),
+                    TokenPrefix = table.Column<string>(
+                        type: "nvarchar(32)",
+                        maxLength: 32,
+                        nullable: false
+                    ),
+                    ScopesJson = table.Column<string>(
+                        type: "nvarchar(2000)",
+                        maxLength: 2000,
+                        nullable: false
+                    ),
                     ExpiresAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     LastUsedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: true),
                     RevokedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    RevokedReason = table.Column<string>(type: "nvarchar(250)", maxLength: 250, nullable: true),
-                    LastUsedIp = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    RevokedReason = table.Column<string>(
+                        type: "nvarchar(250)",
+                        maxLength: 250,
+                        nullable: true
+                    ),
+                    LastUsedIp = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: true
+                    ),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -205,116 +343,117 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         principalSchema: "identity",
                         principalTable: "Admins",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminDelegations_DelegateAdminId",
                 schema: "identity",
                 table: "AdminDelegations",
-                column: "DelegateAdminId");
+                column: "DelegateAdminId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminDelegations_PrincipalAdminId",
                 schema: "identity",
                 table: "AdminDelegations",
-                column: "PrincipalAdminId");
+                column: "PrincipalAdminId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminDelegations_TenantId",
                 schema: "identity",
                 table: "AdminDelegations",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminPreferences_AdminId",
                 schema: "identity",
                 table: "AdminPreferences",
                 column: "AdminId",
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminPreferences_TenantId",
                 schema: "identity",
                 table: "AdminPreferences",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminSecurityProfiles_AdminId",
                 schema: "identity",
                 table: "AdminSecurityProfiles",
                 column: "AdminId",
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AdminSecurityProfiles_TenantId",
                 schema: "identity",
                 table: "AdminSecurityProfiles",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PersonalAccessTokens_AdminId",
                 schema: "identity",
                 table: "PersonalAccessTokens",
-                column: "AdminId");
+                column: "AdminId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PersonalAccessTokens_TenantId",
                 schema: "identity",
                 table: "PersonalAccessTokens",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PersonalAccessTokens_TokenHash",
                 schema: "identity",
                 table: "PersonalAccessTokens",
                 column: "TokenHash",
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "AdminDelegations",
-                schema: "identity");
+            migrationBuilder.DropTable(name: "AdminDelegations", schema: "identity");
 
-            migrationBuilder.DropTable(
-                name: "AdminPreferences",
-                schema: "identity");
+            migrationBuilder.DropTable(name: "AdminPreferences", schema: "identity");
 
-            migrationBuilder.DropTable(
-                name: "AdminSecurityProfiles",
-                schema: "identity");
+            migrationBuilder.DropTable(name: "AdminSecurityProfiles", schema: "identity");
 
-            migrationBuilder.DropTable(
-                name: "PersonalAccessTokens",
-                schema: "identity");
+            migrationBuilder.DropTable(name: "PersonalAccessTokens", schema: "identity");
 
             migrationBuilder.DropColumn(
                 name: "ActiveBranchName",
                 schema: "identity",
-                table: "Admins");
+                table: "Admins"
+            );
 
-            migrationBuilder.DropColumn(
-                name: "Bio",
-                schema: "identity",
-                table: "Admins");
+            migrationBuilder.DropColumn(name: "Bio", schema: "identity", table: "Admins");
 
             migrationBuilder.DropColumn(
                 name: "ClubAffiliation",
                 schema: "identity",
-                table: "Admins");
+                table: "Admins"
+            );
 
             migrationBuilder.DropColumn(
                 name: "IsAvailableForOperations",
                 schema: "identity",
-                table: "Admins");
+                table: "Admins"
+            );
 
-            migrationBuilder.DropColumn(
-                name: "StaffCode",
-                schema: "identity",
-                table: "Admins");
+            migrationBuilder.DropColumn(name: "StaffCode", schema: "identity", table: "Admins");
         }
     }
 }

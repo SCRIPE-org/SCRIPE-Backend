@@ -1,11 +1,11 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using PartyKernel.Application.Queries;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
@@ -32,9 +32,19 @@ public sealed class GetPartyRoleByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var query = new GetPartyRoleByIdQuery(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid };
-        var expectedResponse = new PartyRoleResponse("encrypted-id", "encrypted-party-id", "Payer", DateTime.UtcNow, null, DateTime.UtcNow, null);
+        var expectedResponse = new PartyRoleResponse(
+            "encrypted-id",
+            "encrypted-party-id",
+            "Payer",
+            DateTime.UtcNow,
+            null,
+            DateTime.UtcNow,
+            null
+        );
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<PartyRoleResponse>(existingEntity).Returns(expectedResponse);
 
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -60,7 +70,9 @@ public sealed class GetPartyRoleByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var query = new GetPartyRoleByIdQuery(decryptedGuid);
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(query, CancellationToken.None);

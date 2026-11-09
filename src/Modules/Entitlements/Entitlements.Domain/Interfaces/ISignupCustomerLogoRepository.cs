@@ -15,5 +15,8 @@ public interface ISignupCustomerLogoRepository : IRepository<SignupCustomerLogo,
     /// Get active customer logos ordered by SortOrder.
     /// When <paramref name="realDataOnly"/> is true (Live mode), only logos flagged IsRealData are returned.
     /// </summary>
-    Task<IReadOnlyList<SignupCustomerLogo>> GetActiveAsync(bool realDataOnly, CancellationToken ct = default);
+    Task<IReadOnlyList<SignupCustomerLogo>> GetActiveAsync(
+        bool realDataOnly,
+        CancellationToken ct = default
+    );
 }

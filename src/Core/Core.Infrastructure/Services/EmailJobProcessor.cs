@@ -1,10 +1,10 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Hangfire;
 using Microsoft.Extensions.Logging;
-using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -41,7 +41,12 @@ public class EmailJobProcessor
     /// </summary>
     [AutomaticRetry(Attempts = 3, DelaysInSeconds = [10, 60, 300])]
     [JobDisplayName("Send Email: {0}")]
-    public async Task SendEmailAsync(string to, string subject, string body, EmailSenderRole role = EmailSenderRole.Default)
+    public async Task SendEmailAsync(
+        string to,
+        string subject,
+        string body,
+        EmailSenderRole role = EmailSenderRole.Default
+    )
     {
         await _emailSender.ForRole(role).SendEmailAsync(to, subject, body);
     }
@@ -88,29 +93,28 @@ public class EmailJobProcessor
                     attachments = await LoadAttachmentsAsync(email.Attachments);
                 }
 
-                await _emailSender.ForRole(email.SenderRole).SendEmailAsync(
-                    email.To,
-                    email.Subject,
-                    email.Body,
-                    email.Cc?.Split(
-                        ',',
-                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                    ),
-                    email.Bcc?.Split(
-                        ',',
-                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                    ),
-                    attachments,
-                    ct
-                );
+                await _emailSender
+                    .ForRole(email.SenderRole)
+                    .SendEmailAsync(
+                        email.To,
+                        email.Subject,
+                        email.Body,
+                        email.Cc?.Split(
+                            ',',
+                            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                        ),
+                        email.Bcc?.Split(
+                            ',',
+                            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                        ),
+                        attachments,
+                        ct
+                    );
 
                 email.Status = EmailDeliveryStatus.Sent;
                 email.SentAt = DateTime.UtcNow;
 
-                _logger.LogInformation(
-                    "Email sent: Id={Id}",
-                    email.Id
-                );
+                _logger.LogInformation("Email sent: Id={Id}", email.Id);
             }
             catch (Exception ex)
             {

@@ -29,8 +29,13 @@ public sealed class MultilingualSearchNormalizerTests
     [Fact]
     public void Legacy_profile_preserves_existing_alef_maqsura_folding()
     {
-        Assert.True(MultilingualSearchNormalizer.TryNormalize(
-            "احمدى", out var legacy, MultilingualSearchNormalizer.LegacyProfileVersion));
+        Assert.True(
+            MultilingualSearchNormalizer.TryNormalize(
+                "احمدى",
+                out var legacy,
+                MultilingualSearchNormalizer.LegacyProfileVersion
+            )
+        );
 
         Assert.Equal("احمدي", legacy.Value);
         Assert.Equal(MultilingualSearchNormalizer.LegacyProfileVersion, legacy.ProfileVersion);
@@ -39,8 +44,13 @@ public sealed class MultilingualSearchNormalizerTests
     [Fact]
     public void Previous_profile_preserves_its_historical_combining_mark_behavior()
     {
-        Assert.True(MultilingualSearchNormalizer.TryNormalize(
-            "कि", out var previous, MultilingualSearchNormalizer.PreviousProfileVersion));
+        Assert.True(
+            MultilingualSearchNormalizer.TryNormalize(
+                "कि",
+                out var previous,
+                MultilingualSearchNormalizer.PreviousProfileVersion
+            )
+        );
 
         Assert.Equal("क", previous.Value);
         Assert.Equal(MultilingualSearchNormalizer.PreviousProfileVersion, previous.ProfileVersion);
@@ -58,7 +68,10 @@ public sealed class MultilingualSearchNormalizerTests
 
         Assert.True(MultilingualSearchNormalizer.TryNormalize("Ёж", out var cyrillic));
         Assert.Equal("ёж", cyrillic.Value.Normalize(System.Text.NormalizationForm.FormC));
-        Assert.Equal("ёж", Assert.Single(cyrillic.Tokens).Normalize(System.Text.NormalizationForm.FormC));
+        Assert.Equal(
+            "ёж",
+            Assert.Single(cyrillic.Tokens).Normalize(System.Text.NormalizationForm.FormC)
+        );
 
         Assert.True(MultilingualSearchNormalizer.TryNormalize("إِسْم", out var arabic));
         Assert.Equal("اسم", arabic.Value);
@@ -87,10 +100,20 @@ public sealed class MultilingualSearchNormalizerTests
     {
         Assert.False(MultilingualSearchNormalizer.TryNormalize("name", out _, profileVersion: 4));
         Assert.False(MultilingualSearchNormalizer.TryNormalize("\uD800", out _));
-        Assert.False(MultilingualSearchNormalizer.TryNormalize(
-            new string('x', MultilingualSearchNormalizer.MaximumInputLength + 1), out _));
-        Assert.False(MultilingualSearchNormalizer.TryNormalize(
-            string.Join(' ', Enumerable.Repeat("x", MultilingualSearchNormalizer.MaximumTokenCount + 1)), out _));
+        Assert.False(
+            MultilingualSearchNormalizer.TryNormalize(
+                new string('x', MultilingualSearchNormalizer.MaximumInputLength + 1),
+                out _
+            )
+        );
+        Assert.False(
+            MultilingualSearchNormalizer.TryNormalize(
+                string.Join(
+                    ' ',
+                    Enumerable.Repeat("x", MultilingualSearchNormalizer.MaximumTokenCount + 1)
+                ),
+                out _
+            )
+        );
     }
 }
-

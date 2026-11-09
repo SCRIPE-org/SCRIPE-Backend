@@ -19,10 +19,14 @@ public sealed class GetSignupCheckoutStatusQueryHandler
 
     public async Task<Result<SignupCheckoutStatusResponse>> Handle(
         GetSignupCheckoutStatusQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(request.SessionId) || request.SessionId.Length > 200)
-            return Error.Validation("checkout.invalidSession", "Invalid checkout session reference.");
+            return Error.Validation(
+                "checkout.invalidSession",
+                "Invalid checkout session reference."
+            );
 
         var session = await _pendingSessions.GetBySessionIdAsync(request.SessionId.Trim(), ct);
         if (session is null)
@@ -32,7 +36,8 @@ public sealed class GetSignupCheckoutStatusQueryHandler
         return new SignupCheckoutStatusResponse(
             status,
             BuildSupportReference(session.SessionId),
-            BuildMessage(status));
+            BuildMessage(status)
+        );
     }
 
     private static string NormalizeStatus(string? status) =>
@@ -44,7 +49,7 @@ public sealed class GetSignupCheckoutStatusQueryHandler
             "completed" => "completed",
             "failed" => "failed",
             "expired" => "expired",
-            _ => "unknown"
+            _ => "unknown",
         };
 
     private static string BuildSupportReference(string sessionId)
@@ -64,6 +69,6 @@ public sealed class GetSignupCheckoutStatusQueryHandler
             "completed" => "Payment confirmed and workspace provisioning completed.",
             "failed" => "Payment needs support review before activation can continue.",
             "expired" => "Checkout session expired before payment completion.",
-            _ => "Checkout status is unavailable."
+            _ => "Checkout status is unavailable.",
         };
 }

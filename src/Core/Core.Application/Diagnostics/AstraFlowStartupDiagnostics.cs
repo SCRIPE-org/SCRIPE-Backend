@@ -35,7 +35,10 @@ public static class AstraFlowStartupDiagnostics
     /// Thrown when <paramref name="options"/>.<see cref="ScripeAstraFlowDiagnosticsOptions.ThrowOnErrors"/> is <c>true</c>
     /// and the report contains one or more Error or Fatal findings.
     /// </exception>
-    public static void RunAndLog(IServiceProvider services, ScripeAstraFlowDiagnosticsOptions options)
+    public static void RunAndLog(
+        IServiceProvider services,
+        ScripeAstraFlowDiagnosticsOptions options
+    )
     {
         var loggerFactory = services.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("AstraFlow.Diagnostics");
@@ -46,11 +49,11 @@ public static class AstraFlowStartupDiagnostics
 
         // ── Summary banner ────────────────────────────────────────────────
         logger.LogInformation(
-            "AstraFlow Diagnostics (v1.6.0) — " +
-            "Handlers: {Handlers} | NotificationHandlers: {NotificationHandlers} | " +
-            "Behaviors: {Behaviors} | MappingRules: {MappingRules} | " +
-            "MappingPlans: {MappingPlans} | Projections: {Projections} | " +
-            "Findings: {Total} (Warn: {Warnings}, Error: {Errors})",
+            "AstraFlow Diagnostics (v1.6.0) — "
+                + "Handlers: {Handlers} | NotificationHandlers: {NotificationHandlers} | "
+                + "Behaviors: {Behaviors} | MappingRules: {MappingRules} | "
+                + "MappingPlans: {MappingPlans} | Projections: {Projections} | "
+                + "Findings: {Total} (Warn: {Warnings}, Error: {Errors})",
             summary.RequestHandlerCount,
             summary.NotificationHandlerCount,
             summary.PipelineBehaviorCount,
@@ -59,12 +62,16 @@ public static class AstraFlowStartupDiagnostics
             summary.ProjectionCount,
             summary.InfoCount + summary.WarningCount + summary.ErrorCount + summary.FatalCount,
             summary.WarningCount,
-            summary.ErrorCount);
+            summary.ErrorCount
+        );
 
         // ── Full Markdown report (optional, development-grade verbosity) ──
         if (options.LogFullMarkdownReport)
         {
-            logger.LogDebug("AstraFlow Diagnostics Full Report:\n{MarkdownReport}", reporter.CreateMarkdownReport());
+            logger.LogDebug(
+                "AstraFlow Diagnostics Full Report:\n{MarkdownReport}",
+                reporter.CreateMarkdownReport()
+            );
         }
 
         // ── Per-finding structured logging ────────────────────────────────
@@ -98,14 +105,18 @@ public static class AstraFlowStartupDiagnostics
         // ── Throw-on-errors guard ─────────────────────────────────────────
         if (options.ThrowOnErrors && summary.HasErrors)
         {
-            var errorCodes = string.Join(", ", report.Findings
-                .Where(f => f.Severity >= DiagnosticSeverity.Error)
-                .Select(f => f.Code));
+            var errorCodes = string.Join(
+                ", ",
+                report
+                    .Findings.Where(f => f.Severity >= DiagnosticSeverity.Error)
+                    .Select(f => f.Code)
+            );
 
             throw new InvalidOperationException(
-                $"AstraFlow startup diagnostics detected {summary.ErrorCount} error(s) " +
-                $"[{errorCodes}]. Fix these before the application can start. " +
-                $"To skip this check, set 'AstraFlow:Diagnostics:ThrowOnErrors' to false in appsettings.json.");
+                $"AstraFlow startup diagnostics detected {summary.ErrorCount} error(s) "
+                    + $"[{errorCodes}]. Fix these before the application can start. "
+                    + $"To skip this check, set 'AstraFlow:Diagnostics:ThrowOnErrors' to false in appsettings.json."
+            );
         }
     }
 

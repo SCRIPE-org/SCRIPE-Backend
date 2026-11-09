@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Tenant;
@@ -52,8 +52,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         }
         var id = idDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.update")
-            || !_currentUser.CanAccessTenant(id))
+        if (!_currentUser.HasPermission("tenants.update") || !_currentUser.CanAccessTenant(id))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }

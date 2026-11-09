@@ -16,21 +16,33 @@ public sealed class GetPartyContactLookupQueryHandler(
     IPartyContactLookupReader reader,
     ICurrentUser currentUser,
     IIdEncryptionService idEncryption,
-    IRestrictedFieldsResolver restrictedFieldsResolver)
-    : IRequestHandler<GetPartyContactLookupQuery, Result<PagedResult<PartyContactLookupResponse>>>
+    IRestrictedFieldsResolver restrictedFieldsResolver
+) : IRequestHandler<GetPartyContactLookupQuery, Result<PagedResult<PartyContactLookupResponse>>>
 {
     public async Task<Result<PagedResult<PartyContactLookupResponse>>> Handle(
-        GetPartyContactLookupQuery request, CancellationToken ct)
+        GetPartyContactLookupQuery request,
+        CancellationToken ct
+    )
     {
         if (request.Type is not (PartyType.Person or PartyType.Organization))
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Only Person and Organization identities can be selected.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Only Person and Organization identities can be selected."
+            );
         }
 
-        if (request.Page < 1 || request.PageSize is < 1 or > PagedResult<PartyContactLookupResponse>.MaxPageSize ||
-            (long)(request.Page - 1) > int.MaxValue / request.PageSize || request.Search?.Length > EntityLookupRequest.MaxSearchLength)
+        if (
+            request.Page < 1
+            || request.PageSize is < 1 or > PagedResult<PartyContactLookupResponse>.MaxPageSize
+            || (long)(request.Page - 1) > int.MaxValue / request.PageSize
+            || request.Search?.Length > EntityLookupRequest.MaxSearchLength
+        )
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Invalid lookup paging or search value.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Invalid lookup paging or search value."
+            );
         }
 
         var tenantId = currentUser.TenantId;
@@ -44,28 +56,59 @@ public sealed class GetPartyContactLookupQueryHandler(
         // still reveal whether a restricted name exists. Fail closed when a queried or returned
         // name field is restricted for either the Party root or its typed profile.
         var partyFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync("parties", ct);
-        var profileResource = request.Type == PartyType.Person ? "party-people" : "party-organizations";
-        var profileFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync(profileResource, ct);
-        var restrictedNames = request.Type == PartyType.Person
-            ? new[] { "DisplayName", "FullName", "FirstName", "LastName", "GivenName", "MiddleNames", "FamilyName" }
-            : new[] { "DisplayName", "LegalName" };
-        if (restrictedNames.Any(partyFields.Contains) || restrictedNames.Any(profileFields.Contains))
+        var profileResource =
+            request.Type == PartyType.Person ? "party-people" : "party-organizations";
+        var profileFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            profileResource,
+            ct
+        );
+        var restrictedNames =
+            request.Type == PartyType.Person
+                ? new[]
+                {
+                    "DisplayName",
+                    "FullName",
+                    "FirstName",
+                    "LastName",
+                    "GivenName",
+                    "MiddleNames",
+                    "FamilyName",
+                }
+                : new[] { "DisplayName", "LegalName" };
+        if (
+            restrictedNames.Any(partyFields.Contains) || restrictedNames.Any(profileFields.Contains)
+        )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Party name lookup is unavailable because a required identity field is restricted.");
+                "Party name lookup is unavailable because a required identity field is restricted."
+            );
         }
 
         var page = await reader.SearchAsync(
-            tenantId.Value, request.Type, request.Page, request.PageSize, request.Search, ct);
-        var projected = page.Items.Select(item => new PartyContactLookupResponse(
-            idEncryption.Encrypt(item.PartyId),
-            item.Type.ToString(),
-            item.DisplayName,
-            item.FullName,
-            item.LegalName)).ToList();
+            tenantId.Value,
+            request.Type,
+            request.Page,
+            request.PageSize,
+            request.Search,
+            ct
+        );
+        var projected = page
+            .Items.Select(item => new PartyContactLookupResponse(
+                idEncryption.Encrypt(item.PartyId),
+                item.Type.ToString(),
+                item.DisplayName,
+                item.FullName,
+                item.LegalName
+            ))
+            .ToList();
 
         return new PagedResult<PartyContactLookupResponse>(
-            projected, page.TotalCount, request.Page, request.PageSize, page.MayHaveMoreResults);
+            projected,
+            page.TotalCount,
+            request.Page,
+            request.PageSize,
+            page.MayHaveMoreResults
+        );
     }
 }

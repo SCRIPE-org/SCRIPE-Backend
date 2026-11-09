@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Retention;
 using Compliance.Domain.Entities;
@@ -5,7 +6,6 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;
@@ -24,35 +24,57 @@ namespace Compliance.Application.Tests;
 public sealed class CreateRetentionPolicyCommandHandlerTests
 {
     private readonly IComplianceUnitOfWork _unitOfWork = Substitute.For<IComplianceUnitOfWork>();
-    private readonly IRetentionPolicyRepository _repository = Substitute.For<IRetentionPolicyRepository>();
-    private readonly IRegulationProfileRepository _regulationRepo = Substitute.For<IRegulationProfileRepository>();
+    private readonly IRetentionPolicyRepository _repository =
+        Substitute.For<IRetentionPolicyRepository>();
+    private readonly IRegulationProfileRepository _regulationRepo =
+        Substitute.For<IRegulationProfileRepository>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly CreateRetentionPolicyCommandHandler _handler;
 
     public CreateRetentionPolicyCommandHandlerTests()
     {
-        _handler = new CreateRetentionPolicyCommandHandler(_unitOfWork, _repository, _regulationRepo, _featureChecker);
-        _regulationRepo.GetAllActiveAsync(Arg.Any<CancellationToken>())
-            .Returns(new List<RegulationProfile>
-            {
-                new() { Id = Guid.NewGuid(), Code = "GDPR", Name = "General Data Protection Regulation" }
-            });
+        _handler = new CreateRetentionPolicyCommandHandler(
+            _unitOfWork,
+            _repository,
+            _regulationRepo,
+            _featureChecker
+        );
+        _regulationRepo
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(
+                new List<RegulationProfile>
+                {
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        Code = "GDPR",
+                        Name = "General Data Protection Regulation",
+                    },
+                }
+            );
     }
 
-    private static CreateRetentionPolicyCommand Command(Guid? tenantId) => new(
-        tenantId, "AuditLogs", "Test Policy", null, 90, "Anonymize", true);
+    private static CreateRetentionPolicyCommand Command(Guid? tenantId) =>
+        new(tenantId, "AuditLogs", "Test Policy", null, 90, "Anonymize", true);
 
     [Fact]
     public async Task Handle_NoTenantContext_SkipsQuotaCheck_AndCreatesGenuineGlobalPolicy()
     {
         RetentionPolicy? saved = null;
-        await _repository.AddAsync(Arg.Do<RetentionPolicy>(p => saved = p), Arg.Any<CancellationToken>());
+        await _repository.AddAsync(
+            Arg.Do<RetentionPolicy>(p => saved = p),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(Command(tenantId: null), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         saved.Should().NotBeNull();
-        saved!.TenantId.Should().BeNull("a no-tenant caller mints a genuine global template, not a Guid.Empty-tenant row");
+        saved!
+            .TenantId.Should()
+            .BeNull(
+                "a no-tenant caller mints a genuine global template, not a Guid.Empty-tenant row"
+            );
 
         // The real bug: previously this coalesced to Guid.Empty and DID call GetLimitAsync,
         // sharing one fake platform-wide quota bucket of size 1 across every no-tenant caller.
@@ -66,13 +88,20 @@ public sealed class CreateRetentionPolicyCommandHandlerTests
         // Sanity check that the Pattern-B skip only applies to the no-tenant case -- a real
         // tenant is still subject to the quota exactly as before.
         var tenantId = Guid.NewGuid();
-        _featureChecker.GetLimitAsync(tenantId, "Compliance.Regulations.MaxPerTenant", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Compliance.Regulations.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(0);
 
         var result = await _handler.Handle(Command(tenantId), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
-        await _repository.DidNotReceive().AddAsync(Arg.Any<RetentionPolicy>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<RetentionPolicy>(), Arg.Any<CancellationToken>());
     }
 }

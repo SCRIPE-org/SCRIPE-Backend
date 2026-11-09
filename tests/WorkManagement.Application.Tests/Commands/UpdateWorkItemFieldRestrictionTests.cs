@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using WorkManagement.Application.Abstractions;
@@ -35,7 +35,8 @@ public sealed class UpdateWorkItemFieldRestrictionTests
 {
     private readonly IWorkItemRepository _repository = Substitute.For<IWorkItemRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IWorkManagementUnitOfWork _unitOfWork = Substitute.For<IWorkManagementUnitOfWork>();
+    private readonly IWorkManagementUnitOfWork _unitOfWork =
+        Substitute.For<IWorkManagementUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();

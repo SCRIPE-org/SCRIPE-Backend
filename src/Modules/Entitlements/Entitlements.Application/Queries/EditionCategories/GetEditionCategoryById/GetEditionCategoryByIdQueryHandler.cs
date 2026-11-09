@@ -1,10 +1,10 @@
-using Entitlements.Application.Queries.EditionCategories.GetEditionCategoryById;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.EditionCategories.GetEditionCategoryById;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.EditionCategories.GetEditionCategoryById;
@@ -12,7 +12,8 @@ namespace Entitlements.Application.Queries.EditionCategories.GetEditionCategoryB
 /// <summary>
 /// Handler for getting an EditionCategory by ID.
 /// </summary>
-public sealed class GetEditionCategoryByIdQueryHandler : IRequestHandler<GetEditionCategoryByIdQuery, Result<EditionCategoryResponse>>
+public sealed class GetEditionCategoryByIdQueryHandler
+    : IRequestHandler<GetEditionCategoryByIdQuery, Result<EditionCategoryResponse>>
 {
     private readonly IEditionCategoryRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -23,7 +24,8 @@ public sealed class GetEditionCategoryByIdQueryHandler : IRequestHandler<GetEdit
         IEditionCategoryRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -31,7 +33,10 @@ public sealed class GetEditionCategoryByIdQueryHandler : IRequestHandler<GetEdit
         _l = localizer;
     }
 
-    public async Task<Result<EditionCategoryResponse>> Handle(GetEditionCategoryByIdQuery request, CancellationToken ct)
+    public async Task<Result<EditionCategoryResponse>> Handle(
+        GetEditionCategoryByIdQuery request,
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)

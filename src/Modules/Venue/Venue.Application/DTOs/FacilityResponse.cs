@@ -15,4 +15,3 @@ public sealed record FacilityResponse(
     string? VenueProfileName = null,
     byte[]? RowVersion = null
 );
-

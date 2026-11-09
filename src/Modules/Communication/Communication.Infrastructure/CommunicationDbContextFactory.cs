@@ -1,5 +1,5 @@
-﻿using Core.Infrastructure.Database;
-using Communication.Infrastructure.Persistence;
+﻿using Communication.Infrastructure.Persistence;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -9,17 +9,20 @@ namespace Communication.Infrastructure;
 /// <summary>
 /// Base Design-time factory for Communication Module DbContexts.
 /// </summary>
-public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
-            where TContext : DbContext
+public abstract class BaseCommunicationDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
 
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
@@ -37,8 +40,10 @@ public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeD
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -47,7 +52,8 @@ public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeD
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -58,7 +64,8 @@ public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeD
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Communication");
@@ -69,7 +76,7 @@ public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeD
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -87,12 +94,19 @@ public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeD
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions,
-        null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -125,50 +139,69 @@ public abstract class BaseCommunicationDbContextFactory<TContext> : IDesignTimeD
 /// <summary>
 /// Represents the SqlServerCommunicationDbContextFactory type.
 /// </summary>
-public class SqlServerCommunicationDbContextFactory : BaseCommunicationDbContextFactory
-<SqlServerCommunicationDbContext>
+public class SqlServerCommunicationDbContextFactory
+    : BaseCommunicationDbContextFactory<SqlServerCommunicationDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-        o.MigrationsAssembly(typeof(SqlServerCommunicationDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(
+                    typeof(SqlServerCommunicationDbContext).Assembly.GetName().Name
+                )
+        );
     }
 }
 
 /// <summary>
 /// Represents the OracleCommunicationDbContextFactory type.
 /// </summary>
-public class OracleCommunicationDbContextFactory : BaseCommunicationDbContextFactory
-<OracleCommunicationDbContext>
+public class OracleCommunicationDbContextFactory
+    : BaseCommunicationDbContextFactory<OracleCommunicationDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleCommunicationDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleCommunicationDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Represents the PostgreSqlCommunicationDbContextFactory type.
 /// </summary>
-public class PostgreSqlCommunicationDbContextFactory :
-BaseCommunicationDbContextFactory<PostgreSqlCommunicationDbContext>
+public class PostgreSqlCommunicationDbContextFactory
+    : BaseCommunicationDbContextFactory<PostgreSqlCommunicationDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder,
-    string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-        o.MigrationsAssembly(typeof(PostgreSqlCommunicationDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(
+                    typeof(PostgreSqlCommunicationDbContext).Assembly.GetName().Name
+                )
+        );
     }
 }

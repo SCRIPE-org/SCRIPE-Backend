@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using AwesomeAssertions;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Plugins.Domain.Interfaces;
@@ -43,12 +43,17 @@ public sealed class PluginSandboxRateLimitTests
             Substitute.For<IPluginInstallationRepository>(),
             featureChecker,
             cacheService,
-            Substitute.For<ILogger<PluginSandbox>>());
+            Substitute.For<ILogger<PluginSandbox>>()
+        );
 
         var allowed = await sandbox.IsAllowedAsync(installationId, tenantId);
 
-        allowed.Should().BeFalse("a MaxApiCallsPerMinute of 0 means the feature is unavailable, " +
-            "not \"one free call every time the rolling window resets\"");
+        allowed
+            .Should()
+            .BeFalse(
+                "a MaxApiCallsPerMinute of 0 means the feature is unavailable, "
+                    + "not \"one free call every time the rolling window resets\""
+            );
     }
 
     [Fact]
@@ -68,11 +73,14 @@ public sealed class PluginSandboxRateLimitTests
             Substitute.For<IPluginInstallationRepository>(),
             featureChecker,
             cacheService,
-            Substitute.For<ILogger<PluginSandbox>>());
+            Substitute.For<ILogger<PluginSandbox>>()
+        );
 
         var allowed = await sandbox.IsAllowedAsync(installationId, tenantId);
 
-        allowed.Should().BeTrue("a positive limit must still allow the first call of a fresh window");
+        allowed
+            .Should()
+            .BeTrue("a positive limit must still allow the first call of a fresh window");
     }
 
     [Fact]
@@ -92,7 +100,8 @@ public sealed class PluginSandboxRateLimitTests
             Substitute.For<IPluginInstallationRepository>(),
             featureChecker,
             cacheService,
-            Substitute.For<ILogger<PluginSandbox>>());
+            Substitute.For<ILogger<PluginSandbox>>()
+        );
 
         var allowed = await sandbox.IsAllowedAsync(installationId, tenantId);
 

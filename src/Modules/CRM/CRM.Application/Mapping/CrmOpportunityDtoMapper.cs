@@ -1,7 +1,7 @@
-using CRM.Application.DTOs.Opportunities;
-using CRM.Domain.Enums;
 using Core.Application.Abstractions;
+using CRM.Application.DTOs.Opportunities;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 
 namespace CRM.Application.Mapping;
 
@@ -14,46 +14,70 @@ public static class CrmOpportunityDtoMapper
         CrmOpportunity opportunity,
         HashSet<string> restrictedFields,
         IIdEncryptionService idEncryption,
-        bool isReplay = false)
+        bool isReplay = false
+    )
     {
         var maskedFieldKeys = new List<string>();
 
         var estimatedAmount = (decimal?)opportunity.EstimatedAmount;
-        if (restrictedFields.Contains("estimatedAmount", StringComparer.OrdinalIgnoreCase) ||
-            restrictedFields.Contains("amount", StringComparer.OrdinalIgnoreCase))
+        if (
+            restrictedFields.Contains("estimatedAmount", StringComparer.OrdinalIgnoreCase)
+            || restrictedFields.Contains("amount", StringComparer.OrdinalIgnoreCase)
+        )
         {
             estimatedAmount = null;
             maskedFieldKeys.Add("estimatedAmount");
         }
 
         var closeNotes = opportunity.CloseNotes;
-        if (restrictedFields.Contains("closeNotes", StringComparer.OrdinalIgnoreCase) ||
-            restrictedFields.Contains("notes", StringComparer.OrdinalIgnoreCase))
+        if (
+            restrictedFields.Contains("closeNotes", StringComparer.OrdinalIgnoreCase)
+            || restrictedFields.Contains("notes", StringComparer.OrdinalIgnoreCase)
+        )
         {
             closeNotes = null;
             maskedFieldKeys.Add("closeNotes");
         }
 
         var approvalEvidenceRef = opportunity.ApprovalEvidenceRef;
-        if (restrictedFields.Contains("approvalEvidenceRef", StringComparer.OrdinalIgnoreCase) ||
-            restrictedFields.Contains("evidence", StringComparer.OrdinalIgnoreCase))
+        if (
+            restrictedFields.Contains("approvalEvidenceRef", StringComparer.OrdinalIgnoreCase)
+            || restrictedFields.Contains("evidence", StringComparer.OrdinalIgnoreCase)
+        )
         {
             approvalEvidenceRef = null;
             maskedFieldKeys.Add("approvalEvidenceRef");
         }
 
         var encryptedId = idEncryption.Encrypt(opportunity.Id);
-        var encryptedLeadId = opportunity.LeadId.HasValue ? idEncryption.Encrypt(opportunity.LeadId.Value) : null;
-        var encryptedAccountId = opportunity.AccountId.HasValue ? idEncryption.Encrypt(opportunity.AccountId.Value) : null;
-        var encryptedPartyId = opportunity.PartyId.HasValue ? idEncryption.Encrypt(opportunity.PartyId.Value) : null;
+        var encryptedLeadId = opportunity.LeadId.HasValue
+            ? idEncryption.Encrypt(opportunity.LeadId.Value)
+            : null;
+        var encryptedAccountId = opportunity.AccountId.HasValue
+            ? idEncryption.Encrypt(opportunity.AccountId.Value)
+            : null;
+        var encryptedPartyId = opportunity.PartyId.HasValue
+            ? idEncryption.Encrypt(opportunity.PartyId.Value)
+            : null;
         var encryptedPipelineId = idEncryption.Encrypt(opportunity.PipelineId);
         var encryptedStageId = idEncryption.Encrypt(opportunity.StageId);
-        var encryptedOwnerUserId = opportunity.OwnerUserId.HasValue ? idEncryption.Encrypt(opportunity.OwnerUserId.Value) : null;
-        var encryptedOwnerTeamId = opportunity.OwnerTeamId.HasValue ? idEncryption.Encrypt(opportunity.OwnerTeamId.Value) : null;
-        var encryptedTargetExistingTenantId = opportunity.TargetExistingTenantId.HasValue ? idEncryption.Encrypt(opportunity.TargetExistingTenantId.Value) : null;
-        var encryptedClosedByUserId = opportunity.ClosedByUserId.HasValue ? idEncryption.Encrypt(opportunity.ClosedByUserId.Value) : null;
+        var encryptedOwnerUserId = opportunity.OwnerUserId.HasValue
+            ? idEncryption.Encrypt(opportunity.OwnerUserId.Value)
+            : null;
+        var encryptedOwnerTeamId = opportunity.OwnerTeamId.HasValue
+            ? idEncryption.Encrypt(opportunity.OwnerTeamId.Value)
+            : null;
+        var encryptedTargetExistingTenantId = opportunity.TargetExistingTenantId.HasValue
+            ? idEncryption.Encrypt(opportunity.TargetExistingTenantId.Value)
+            : null;
+        var encryptedClosedByUserId = opportunity.ClosedByUserId.HasValue
+            ? idEncryption.Encrypt(opportunity.ClosedByUserId.Value)
+            : null;
 
-        var rowVersionBase64 = opportunity.RowVersion != null ? Convert.ToBase64String(opportunity.RowVersion) : string.Empty;
+        var rowVersionBase64 =
+            opportunity.RowVersion != null
+                ? Convert.ToBase64String(opportunity.RowVersion)
+                : string.Empty;
 
         return new CrmOpportunityDto(
             Id: encryptedId,
@@ -98,7 +122,8 @@ public static class CrmOpportunityDtoMapper
 
     public static CrmOpportunityStageHistoryDto MapStageHistory(
         CrmOpportunityStageHistory history,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         return new CrmOpportunityStageHistoryDto(
             Id: idEncryption.Encrypt(history.Id),

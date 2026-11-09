@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
@@ -29,7 +29,8 @@ using Entity = Hrms.Domain.Entities.Qualification;
 /// </summary>
 public sealed class UpdateQualificationFieldRestrictionTests
 {
-    private readonly IQualificationRepository _repository = Substitute.For<IQualificationRepository>();
+    private readonly IQualificationRepository _repository =
+        Substitute.For<IQualificationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -39,7 +40,10 @@ public sealed class UpdateQualificationFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateQualificationCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateQualificationCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateQualificationCommand,
+        Result
+    > _behavior;
     private readonly Entity _qualification;
 
     private readonly Guid _qualificationId = Guid.NewGuid();
@@ -63,7 +67,9 @@ public sealed class UpdateQualificationFieldRestrictionTests
             Institution = OriginalInstitution,
             AwardedOn = new DateTime(2019, 6, 1),
         };
-        _repository.GetByIdAsync(_qualificationId, Arg.Any<CancellationToken>()).Returns(_qualification);
+        _repository
+            .GetByIdAsync(_qualificationId, Arg.Any<CancellationToken>())
+            .Returns(_qualification);
 
         _handler = new UpdateQualificationCommandHandler(
             _repository,
@@ -96,13 +102,7 @@ public sealed class UpdateQualificationFieldRestrictionTests
         );
 
     private static UpdateQualificationCommand MakeCommand(string? institution) =>
-        new(
-            EncryptedId,
-            "stf_1",
-            "BSc Sports Science",
-            institution,
-            new DateTime(2019, 6, 1)
-        );
+        new(EncryptedId, "stf_1", "BSc Sports Science", institution, new DateTime(2019, 6, 1));
 
     // (a) Institution restricted for "qualifications", real non-default value sent ->
     // Forbidden, qualification left unchanged, nothing saved.

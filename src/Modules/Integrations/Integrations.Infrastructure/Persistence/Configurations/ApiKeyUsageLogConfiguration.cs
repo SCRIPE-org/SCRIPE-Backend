@@ -23,9 +23,10 @@ public class ApiKeyUsageLogConfiguration : IEntityTypeConfiguration<ApiKeyUsageL
         // Index for efficient per-key queries
         builder.HasIndex(x => new { x.ApiKeyId, x.RequestedAt });
 
-        builder.HasOne(x => x.ApiKey)
-               .WithMany(x => x.UsageLogs)
-               .HasForeignKey(x => x.ApiKeyId)
-               .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasOne(x => x.ApiKey)
+            .WithMany(x => x.UsageLogs)
+            .HasForeignKey(x => x.ApiKeyId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

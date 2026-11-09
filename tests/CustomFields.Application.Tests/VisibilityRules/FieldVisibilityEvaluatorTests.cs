@@ -1,6 +1,6 @@
+using AwesomeAssertions;
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Enums;
-using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.VisibilityRules;
 
@@ -33,14 +33,16 @@ public sealed class FieldVisibilityEvaluatorTests
         string op,
         string? valueJson = null,
         int priority = 0,
-        Guid? id = null)
+        Guid? id = null
+    )
     {
         var value = valueJson is null ? "" : $",\"value\":{valueJson}";
         return new FieldVisibilityRuleInput(
             target,
             $"{{\"version\":1,\"visibleWhen\":{{\"fieldKey\":\"{operandKey}\",\"operator\":\"{op}\"{value}}}}}",
             priority,
-            id ?? Guid.NewGuid());
+            id ?? Guid.NewGuid()
+        );
     }
 
     [Fact]
@@ -59,7 +61,8 @@ public sealed class FieldVisibilityEvaluatorTests
     {
         var result = _sut.Evaluate(
             [Rule("reason", "status", "equals", "\"terminated\"")],
-            Values(("status", "terminated")));
+            Values(("status", "terminated"))
+        );
 
         result.HiddenFieldKeys.Should().BeEmpty();
         result.Diagnostics.Should().BeEmpty();
@@ -70,7 +73,8 @@ public sealed class FieldVisibilityEvaluatorTests
     {
         var result = _sut.Evaluate(
             [Rule("reason", "status", "equals", "\"terminated\"")],
-            Values(("status", "active")));
+            Values(("status", "active"))
+        );
 
         result.HiddenFieldKeys.Should().BeEquivalentTo(["reason"]);
         result.Diagnostics.Should().HaveCount(1);
@@ -83,7 +87,8 @@ public sealed class FieldVisibilityEvaluatorTests
         // means the same rule, and every other name-ish comparison here is case-insensitive.
         var result = _sut.Evaluate(
             [Rule("reason", "status", "equals", "\"TERMINATED\"")],
-            Values(("status", "terminated")));
+            Values(("status", "terminated"))
+        );
 
         result.HiddenFieldKeys.Should().BeEmpty();
     }
@@ -93,7 +98,8 @@ public sealed class FieldVisibilityEvaluatorTests
     {
         var result = _sut.Evaluate(
             [Rule("reason", "status", "equals", "\"  terminated \"")],
-            Values(("status", "terminated  ")));
+            Values(("status", "terminated  "))
+        );
 
         result.HiddenFieldKeys.Should().BeEmpty();
     }
@@ -105,7 +111,8 @@ public sealed class FieldVisibilityEvaluatorTests
         // would hide the field for a reason that looks like a data problem.
         var result = _sut.Evaluate(
             [Rule("reason", "Status", "equals", "\"terminated\"")],
-            Values(("status", "terminated")));
+            Values(("status", "terminated"))
+        );
 
         result.HiddenFieldKeys.Should().BeEmpty();
     }
@@ -117,7 +124,8 @@ public sealed class FieldVisibilityEvaluatorTests
         // never read as a match: otherwise deleting one field silently hides another.
         var result = _sut.Evaluate(
             [Rule("reason", "status", "equals", "\"terminated\"")],
-            Values(("unrelated", "x")));
+            Values(("unrelated", "x"))
+        );
 
         result.HiddenFieldKeys.Should().BeEquivalentTo(["reason"]);
     }
@@ -130,7 +138,8 @@ public sealed class FieldVisibilityEvaluatorTests
         // difference.
         var result = _sut.Evaluate(
             [Rule("reason", "status", "notEquals", "\"terminated\"")],
-            Values());
+            Values()
+        );
 
         result.HiddenFieldKeys.Should().BeEmpty();
     }
@@ -144,7 +153,10 @@ public sealed class FieldVisibilityEvaluatorTests
     {
         // Matches IValueTypeHandler.IsEmpty's own definition, so a rule agrees with the required-field
         // check about what "no value" means.
-        var result = _sut.Evaluate([Rule("reason", "status", "isEmpty")], Values(("status", stored)));
+        var result = _sut.Evaluate(
+            [Rule("reason", "status", "isEmpty")],
+            Values(("status", stored))
+        );
 
         result.HiddenFieldKeys.Should().HaveCount(isEmpty ? 0 : 1);
     }
@@ -154,13 +166,16 @@ public sealed class FieldVisibilityEvaluatorTests
     {
         var empty = _sut.Evaluate(
             [Rule("reason", "tags", "isEmpty")],
-            Values(("tags", new List<string>())));
+            Values(("tags", new List<string>()))
+        );
         var blanks = _sut.Evaluate(
             [Rule("reason", "tags", "isEmpty")],
-            Values(("tags", new List<string?> { null, "  " })));
+            Values(("tags", new List<string?> { null, "  " }))
+        );
         var populated = _sut.Evaluate(
             [Rule("reason", "tags", "isEmpty")],
-            Values(("tags", new List<string> { "a" })));
+            Values(("tags", new List<string> { "a" }))
+        );
 
         empty.HiddenFieldKeys.Should().BeEmpty();
         blanks.HiddenFieldKeys.Should().BeEmpty();
@@ -173,7 +188,10 @@ public sealed class FieldVisibilityEvaluatorTests
         // string IS IEnumerable, so ordering the pattern-match arms wrongly would route every string
         // through the collection branch -- and an all-whitespace string would then read as NON-empty,
         // inverting the check.
-        var result = _sut.Evaluate([Rule("reason", "status", "isNotEmpty")], Values(("status", "abc")));
+        var result = _sut.Evaluate(
+            [Rule("reason", "status", "isNotEmpty")],
+            Values(("status", "abc"))
+        );
 
         result.HiddenFieldKeys.Should().BeEmpty();
     }
@@ -184,12 +202,18 @@ public sealed class FieldVisibilityEvaluatorTests
         // Value-type projections return booleans in both shapes depending on the column read.
         foreach (object stored in new object[] { true, "true", "True" })
         {
-            var result = _sut.Evaluate([Rule("notes", "flag", "equals", "true")], Values(("flag", stored)));
-            result.HiddenFieldKeys.Should().BeEmpty(because: $"stored as {stored.GetType().Name} '{stored}'");
+            var result = _sut.Evaluate(
+                [Rule("notes", "flag", "equals", "true")],
+                Values(("flag", stored))
+            );
+            result
+                .HiddenFieldKeys.Should()
+                .BeEmpty(because: $"stored as {stored.GetType().Name} '{stored}'");
         }
 
         _sut.Evaluate([Rule("notes", "flag", "equals", "true")], Values(("flag", false)))
-            .HiddenFieldKeys.Should().BeEquivalentTo(["notes"]);
+            .HiddenFieldKeys.Should()
+            .BeEquivalentTo(["notes"]);
     }
 
     [Fact]
@@ -198,7 +222,8 @@ public sealed class FieldVisibilityEvaluatorTests
         foreach (object stored in new object[] { 10, 10L, 10m, 10.0d, "10" })
         {
             _sut.Evaluate([Rule("b", "n", "equals", "10")], Values(("n", stored)))
-                .HiddenFieldKeys.Should().BeEmpty(because: $"stored as {stored.GetType().Name}");
+                .HiddenFieldKeys.Should()
+                .BeEmpty(because: $"stored as {stored.GetType().Name}");
         }
     }
 
@@ -228,7 +253,10 @@ public sealed class FieldVisibilityEvaluatorTests
     [Fact]
     public void Evaluate_ShouldReportDistinctly_WhenAnOrderingIsNotPossible()
     {
-        var result = _sut.Evaluate([Rule("b", "n", "greaterThan", "10")], Values(("n", "not a number")));
+        var result = _sut.Evaluate(
+            [Rule("b", "n", "greaterThan", "10")],
+            Values(("n", "not a number"))
+        );
 
         result.HiddenFieldKeys.Should().BeEquivalentTo(["b"]);
         result.Diagnostics.Single().Reason.Should().Contain("cannot be ordered");
@@ -247,15 +275,18 @@ public sealed class FieldVisibilityEvaluatorTests
     [Fact]
     public void Evaluate_ShouldCompareDates_AcrossDateOnlyDateTimeAndText()
     {
-        foreach (object stored in new object[]
-                 {
-                     new DateOnly(2026, 8, 19),
-                     new DateTime(2026, 8, 19, 0, 0, 0, DateTimeKind.Utc),
-                     "2026-08-19",
-                 })
+        foreach (
+            object stored in new object[]
+            {
+                new DateOnly(2026, 8, 19),
+                new DateTime(2026, 8, 19, 0, 0, 0, DateTimeKind.Utc),
+                "2026-08-19",
+            }
+        )
         {
             _sut.Evaluate([Rule("b", "d", "equals", "\"2026-08-19\"")], Values(("d", stored)))
-                .HiddenFieldKeys.Should().BeEmpty(because: $"stored as {stored.GetType().Name}");
+                .HiddenFieldKeys.Should()
+                .BeEmpty(because: $"stored as {stored.GetType().Name}");
         }
     }
 
@@ -264,10 +295,12 @@ public sealed class FieldVisibilityEvaluatorTests
     {
         var later = _sut.Evaluate(
             [Rule("b", "d", "greaterThan", "\"2026-01-01\"")],
-            Values(("d", new DateOnly(2026, 8, 19))));
+            Values(("d", new DateOnly(2026, 8, 19)))
+        );
         var earlier = _sut.Evaluate(
             [Rule("b", "d", "lessThan", "\"2026-01-01\"")],
-            Values(("d", new DateOnly(2026, 8, 19))));
+            Values(("d", new DateOnly(2026, 8, 19)))
+        );
 
         later.HiddenFieldKeys.Should().BeEmpty();
         earlier.HiddenFieldKeys.Should().BeEquivalentTo(["b"]);
@@ -286,14 +319,16 @@ public sealed class FieldVisibilityEvaluatorTests
     [Fact]
     public void Evaluate_ShouldHandleInAndNotIn()
     {
-        var inMatch = _sut.Evaluate(
-            [Rule("b", "s", "in", "[\"a\",\"b\"]")], Values(("s", "B")));
-        var inMiss = _sut.Evaluate(
-            [Rule("b", "s", "in", "[\"a\",\"b\"]")], Values(("s", "c")));
+        var inMatch = _sut.Evaluate([Rule("b", "s", "in", "[\"a\",\"b\"]")], Values(("s", "B")));
+        var inMiss = _sut.Evaluate([Rule("b", "s", "in", "[\"a\",\"b\"]")], Values(("s", "c")));
         var notInMatch = _sut.Evaluate(
-            [Rule("b", "s", "notIn", "[\"a\",\"b\"]")], Values(("s", "c")));
+            [Rule("b", "s", "notIn", "[\"a\",\"b\"]")],
+            Values(("s", "c"))
+        );
         var notInMiss = _sut.Evaluate(
-            [Rule("b", "s", "notIn", "[\"a\",\"b\"]")], Values(("s", "a")));
+            [Rule("b", "s", "notIn", "[\"a\",\"b\"]")],
+            Values(("s", "a"))
+        );
 
         inMatch.HiddenFieldKeys.Should().BeEmpty();
         inMiss.HiddenFieldKeys.Should().BeEquivalentTo(["b"]);
@@ -322,7 +357,8 @@ public sealed class FieldVisibilityEvaluatorTests
             "reason",
             """{"version":99,"visibleWhen":{"fieldKey":"status","operator":"equals","value":"x"}}""",
             0,
-            Guid.NewGuid());
+            Guid.NewGuid()
+        );
 
         var result = _sut.Evaluate([rule], Values(("status", "x")));
 
@@ -358,8 +394,9 @@ public sealed class FieldVisibilityEvaluatorTests
         var b = Rule("reason", "region", "equals", "\"emea\"", priority: 1);
         var values = Values(("status", "active"), ("region", "emea"));
 
-        _sut.Evaluate([a, b], values).HiddenFieldKeys
-            .Should().BeEquivalentTo(_sut.Evaluate([b, a], values).HiddenFieldKeys);
+        _sut.Evaluate([a, b], values)
+            .HiddenFieldKeys.Should()
+            .BeEquivalentTo(_sut.Evaluate([b, a], values).HiddenFieldKeys);
     }
 
     [Fact]
@@ -409,7 +446,8 @@ public sealed class FieldVisibilityEvaluatorTests
     {
         var result = _sut.Evaluate(
             [Rule("reason", "status", "equals", "\"terminated\"")],
-            Values(("status", "active"), ("reason", "old")));
+            Values(("status", "active"), ("reason", "old"))
+        );
 
         result.HiddenFieldKeys.Should().BeEquivalentTo(["reason"]);
         result.HiddenFieldKeys.Should().NotContain("status");
@@ -422,7 +460,8 @@ public sealed class FieldVisibilityEvaluatorTests
         // rule's target casing.
         var result = _sut.Evaluate(
             [Rule("Reason", "status", "equals", "\"terminated\"")],
-            Values(("status", "active")));
+            Values(("status", "active"))
+        );
 
         result.HiddenFieldKeys.Contains("reason").Should().BeTrue();
     }
@@ -431,7 +470,8 @@ public sealed class FieldVisibilityEvaluatorTests
     [InlineData(FieldVisibilityRuleType.Permission)]
     [InlineData(FieldVisibilityRuleType.Role)]
     public void Evaluate_ShouldHideAndExplain_ForARuleTypeThisWaveDoesNotEvaluate(
-        FieldVisibilityRuleType ruleType)
+        FieldVisibilityRuleType ruleType
+    )
     {
         // Ruling R1 refuses these at creation, but that refusal is application-layer only -- RuleType
         // carries no CHECK constraint -- so a hand-inserted or future-version row can still arrive.
@@ -442,7 +482,8 @@ public sealed class FieldVisibilityEvaluatorTests
             """{"version":1,"visibleWhen":{"fieldKey":"status","operator":"equals","value":"active"}}""",
             0,
             Guid.NewGuid(),
-            ruleType);
+            ruleType
+        );
 
         var result = _sut.Evaluate([rule], Values(("status", "active")));
 
@@ -462,7 +503,8 @@ public sealed class FieldVisibilityEvaluatorTests
             "reason",
             """{"version":1,"visibleWhen":{"fieldKey":"status","operator":"equals","value":"active"}}""",
             0,
-            Guid.NewGuid());
+            Guid.NewGuid()
+        );
 
         rule.RuleType.Should().Be(FieldVisibilityRuleType.Context);
         _sut.Evaluate([rule], Values(("status", "active"))).HiddenFieldKeys.Should().BeEmpty();

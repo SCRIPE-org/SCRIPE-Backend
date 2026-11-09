@@ -1,14 +1,13 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Theme;
-
 
 /// <summary>
 /// Toggle favorite on a theme. Atomically updates LikeCount.
@@ -23,7 +22,8 @@ public sealed class ToggleThemeFavoriteCommandHandler
     public ToggleThemeFavoriteCommandHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
-        IIdentityUnitOfWork unitOfWork)
+        IIdentityUnitOfWork unitOfWork
+    )
     {
         _themeRepo = themeRepo;
         _currentUser = currentUser;
@@ -34,7 +34,9 @@ public sealed class ToggleThemeFavoriteCommandHandler
     {
         var theme = await _themeRepo.GetBySlugAsync(request.Slug, ct);
         if (theme == null || !theme.IsActive)
-            return Result.Failure(Error.NotFound("Theme.NotFound", $"Theme '{request.Slug}' not found"));
+            return Result.Failure(
+                Error.NotFound("Theme.NotFound", $"Theme '{request.Slug}' not found")
+            );
 
         var isFavorited = await _themeRepo.IsFavoritedAsync(_currentUser.Id!.Value, theme.Id, ct);
 

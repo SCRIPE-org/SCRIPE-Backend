@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using CustomFields.Domain.Enums;
 using Core.Application.Idempotency;
+using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.Commands;
 
@@ -56,7 +56,10 @@ public sealed record UpdateFieldVisibilityRuleCommand(
 /// again, which is the correct meaning of "no rules" and needs no separate action.
 /// </summary>
 public sealed record DeleteFieldVisibilityRuleCommand(string Id)
-    : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";

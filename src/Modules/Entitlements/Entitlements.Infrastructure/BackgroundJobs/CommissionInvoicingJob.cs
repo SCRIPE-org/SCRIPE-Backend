@@ -17,7 +17,8 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 /// </summary>
 public sealed class CommissionInvoicingJob(
     IServiceScopeFactory scopeFactory,
-    ILogger<CommissionInvoicingJob> logger) : IAutoRegisteredJob
+    ILogger<CommissionInvoicingJob> logger
+) : IAutoRegisteredJob
 {
     private const int DefaultGraceDays = 7;
 
@@ -35,7 +36,8 @@ public sealed class CommissionInvoicingJob(
         await RunRollupAsync(
             scope.ServiceProvider,
             CommissionInvoiceTrigger.Monthly,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -46,7 +48,8 @@ public sealed class CommissionInvoicingJob(
         IServiceProvider serviceProvider,
         CommissionInvoiceTrigger trigger,
         CancellationToken cancellationToken,
-        Guid? specificTenantId = null)
+        Guid? specificTenantId = null
+    )
     {
         var logger = serviceProvider.GetRequiredService<ILogger<CommissionInvoicingJob>>();
         var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
@@ -54,7 +57,8 @@ public sealed class CommissionInvoicingJob(
         var unbilled = specificTenantId.HasValue
             ? await discoveryLedger.GetUnbilledByTenantAsync(
                 specificTenantId.Value,
-                cancellationToken)
+                cancellationToken
+            )
             : await discoveryLedger.GetAllUnbilledAsync(cancellationToken);
 
         var groups = unbilled
@@ -71,14 +75,16 @@ public sealed class CommissionInvoicingJob(
                     scope.ServiceProvider,
                     entries,
                     trigger,
-                    cancellationToken);
+                    cancellationToken
+                );
             }
             catch (DbUpdateConcurrencyException)
             {
                 logger.LogInformation(
                     "Commission ledger rows were claimed by another worker. TenantId={TenantId}, Currency={Currency}",
                     entries[0].TenantId,
-                    entries[0].Currency);
+                    entries[0].Currency
+                );
             }
             catch (DbUpdateException exception)
             {
@@ -86,7 +92,8 @@ public sealed class CommissionInvoicingJob(
                     exception,
                     "Commission invoice reservation conflicted. TenantId={TenantId}, Currency={Currency}",
                     entries[0].TenantId,
-                    entries[0].Currency);
+                    entries[0].Currency
+                );
             }
             catch (Exception exception)
             {
@@ -94,7 +101,8 @@ public sealed class CommissionInvoicingJob(
                     exception,
                     "Commission invoice rollup failed. TenantId={TenantId}, Currency={Currency}",
                     entries[0].TenantId,
-                    entries[0].Currency);
+                    entries[0].Currency
+                );
             }
         }
     }
@@ -103,7 +111,8 @@ public sealed class CommissionInvoicingJob(
         IServiceProvider serviceProvider,
         IReadOnlyList<CommissionLedgerEntry> entries,
         CommissionInvoiceTrigger trigger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var clock = serviceProvider.GetRequiredService<IDateTimeProvider>();
         var invoices = serviceProvider.GetRequiredService<ICommissionInvoiceRepository>();
@@ -118,16 +127,18 @@ public sealed class CommissionInvoicingJob(
         var currency = entries[0].Currency;
         var activeSubscription = await subscriptions.GetActiveBaseAsync(
             tenantId,
-            cancellationToken);
+            cancellationToken
+        );
         var sequence = await invoices.GetNextSequenceNumberAsync(cancellationToken);
         var invoice = new CommissionInvoice
         {
             TenantId = tenantId,
             InvoiceNumber = $"CINV-{now:yyyy}-{sequence:D5}",
             SequenceNumber = sequence,
-            PeriodStart = trigger == CommissionInvoiceTrigger.Monthly
-                ? new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-1)
-                : entries.Min(entry => entry.CreatedAt),
+            PeriodStart =
+                trigger == CommissionInvoiceTrigger.Monthly
+                    ? new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-1)
+                    : entries.Min(entry => entry.CreatedAt),
             PeriodEnd = now,
             TotalCommission = entries.Sum(entry => entry.CommissionAmount),
             Currency = currency,
@@ -137,21 +148,26 @@ public sealed class CommissionInvoicingJob(
             Trigger = trigger,
         };
 
-        await unitOfWork.ExecuteInTransactionAsync(async transactionCancellationToken =>
-        {
-            await invoices.AddAsync(invoice, transactionCancellationToken);
-            await unitOfWork.SaveChangesAsync(transactionCancellationToken);
-
-            var claimed = await ledger.MarkAsInvoicedAsync(
-                entries.Select(entry => entry.Id),
-                invoice.Id,
-                transactionCancellationToken);
-            if (claimed != entries.Count)
+        await unitOfWork.ExecuteInTransactionAsync(
+            async transactionCancellationToken =>
             {
-                throw new DbUpdateConcurrencyException(
-                    "One or more commission ledger entries were already claimed.");
-            }
-        }, cancellationToken);
+                await invoices.AddAsync(invoice, transactionCancellationToken);
+                await unitOfWork.SaveChangesAsync(transactionCancellationToken);
+
+                var claimed = await ledger.MarkAsInvoicedAsync(
+                    entries.Select(entry => entry.Id),
+                    invoice.Id,
+                    transactionCancellationToken
+                );
+                if (claimed != entries.Count)
+                {
+                    throw new DbUpdateConcurrencyException(
+                        "One or more commission ledger entries were already claimed."
+                    );
+                }
+            },
+            cancellationToken
+        );
 
         var result = await processor.ProcessAsync(invoice.Id, cancellationToken);
         if (result.Status == CommissionChargeProcessingStatus.Paid && result.StateChanged)
@@ -159,13 +175,15 @@ public sealed class CommissionInvoicingJob(
             await notifier.NotifyAsync(
                 CommissionInvoiceNotificationType.Paid,
                 invoice,
-                cancellationToken);
+                cancellationToken
+            );
             return;
         }
 
         await notifier.NotifyAsync(
             CommissionInvoiceNotificationType.Created,
             invoice,
-            cancellationToken);
+            cancellationToken
+        );
     }
 }

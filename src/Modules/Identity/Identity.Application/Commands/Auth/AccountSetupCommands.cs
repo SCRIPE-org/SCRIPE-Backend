@@ -9,9 +9,9 @@ namespace Identity.Application.Commands.Auth;
 /// Validate an account setup token (public endpoint, no auth required).
 /// Returns basic info so the frontend can display the setup form.
 /// </summary>
-public sealed record ValidateSetupTokenQuery(
-    string Token
-) : ICommand<SetupTokenInfo>, IIdempotentCommand
+public sealed record ValidateSetupTokenQuery(string Token)
+    : ICommand<SetupTokenInfo>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -19,9 +19,9 @@ public sealed record ValidateSetupTokenQuery(
 /// <summary>
 /// Get custom fields and existing values for an account being set up (public endpoint, no auth required).
 /// </summary>
-public sealed record GetSetupAccountCustomFieldsQuery(
-    string Token
-) : ICommand<IReadOnlyList<SetupCustomFieldDto>>, IIdempotentCommand
+public sealed record GetSetupAccountCustomFieldsQuery(string Token)
+    : ICommand<IReadOnlyList<SetupCustomFieldDto>>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
@@ -80,7 +80,7 @@ public sealed record ActivateAccountResult(
 /// Generates a new token and invalidates the old one.
 /// </summary>
 public sealed record ResendAccountSetupEmailCommand(
-    string AdminId   // Encrypted admin ID
+    string AdminId // Encrypted admin ID
 ) : ICommand, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

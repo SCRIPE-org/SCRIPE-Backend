@@ -1,15 +1,15 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using Core.Application.Settings;
+using Identity.Application.Abstractions;
+using Identity.Application.Commands.Tenant;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Tenant;
-using Identity.Application.Commands.Tenant;
-using Identity.Application.Abstractions;
-using Core.Application.Settings;
 using Identity.Domain.Interfaces;
-using NSubstitute;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 
 namespace Identity.Application.Tests.Queries.Tenant;
 
@@ -35,16 +35,27 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<IDataScopeService>(),
             currentUser,
             Substitute.For<AstraFlow.Mapper.IMapper>(),
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
-            new GetTenantAdminsQuery("tenant", 1, 20, null), CancellationToken.None);
+            new GetTenantAdminsQuery("tenant", 1, 20, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await tenantRepository.DidNotReceive().GetByIdAsync(TenantId, Arg.Any<CancellationToken>());
-        await adminRepository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await adminRepository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -64,10 +75,13 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<IDataScopeService>(),
             currentUser,
             Substitute.For<AstraFlow.Mapper.IMapper>(),
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
-            new GetTenantRolesQuery("tenant", 1, 20, null), CancellationToken.None);
+            new GetTenantRolesQuery("tenant", 1, 20, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await tenantRepository.DidNotReceive().GetByIdAsync(TenantId, Arg.Any<CancellationToken>());
@@ -89,15 +103,25 @@ public sealed class TenantDrilldownTenantAccessTests
             currentUser,
             Substitute.For<AstraFlow.Mapper.IMapper>(),
             Substitute.For<ISubscriptionPricingSummary>(),
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
-            new GetTenantsQuery(1, 20, null, null), CancellationToken.None);
+            new GetTenantsQuery(1, 20, null, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await tenantRepository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<string?>(),
-            Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        await tenantRepository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -117,15 +141,18 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<AstraFlow.Mediator.IPublisher>(),
             currentUser,
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
             new UpdateTenantSettingsCommand("tenant", CompanyName: "Changed"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await tenantRepository.DidNotReceive().GetByIdAsync(
-            TenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>());
+        await tenantRepository
+            .DidNotReceive()
+            .GetByIdAsync(TenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -152,15 +179,31 @@ public sealed class TenantDrilldownTenantAccessTests
             Microsoft.Extensions.Options.Options.Create(new TenancySettings()),
             Substitute.For<ITenantUrlResolver>(),
             Substitute.For<IAuditService>(),
-            Substitute.For<ILogger<CreateTenantCommandHandler>>());
+            Substitute.For<ILogger<CreateTenantCommandHandler>>()
+        );
 
         var result = await handler.Handle(
-            new CreateTenantCommand("Root", "ROOT", null, null, null, "admin@example.test", null, "edition", null, null, null, null),
-            CancellationToken.None);
+            new CreateTenantCommand(
+                "Root",
+                "ROOT",
+                null,
+                null,
+                null,
+                "admin@example.test",
+                null,
+                "edition",
+                null,
+                null,
+                null,
+                null
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await tenantRepository.DidNotReceive().AddAsync(
-            Arg.Any<Identity.Domain.Entities.Tenant>(), Arg.Any<CancellationToken>());
+        await tenantRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Identity.Domain.Entities.Tenant>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -180,15 +223,16 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<IDataScopeService>(),
             Substitute.For<IAdminPermissionCache>(),
             currentUser,
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
             new UpdateTenantCommand("tenant", "Renamed", null, null, true),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await tenantRepository.DidNotReceive().GetByIdAsync(
-            TenantId, Arg.Any<CancellationToken>());
+        await tenantRepository.DidNotReceive().GetByIdAsync(TenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -216,14 +260,18 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<ITenantQuotaService>(),
             Substitute.For<ITenantPermissionRepository>(),
             Substitute.For<ITenantDomainRepository>(),
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
-            new DeleteTenantCommand("tenant"), CancellationToken.None);
+            new DeleteTenantCommand("tenant"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
-        await tenantRepository.DidNotReceive().GetByIdAsync(
-            TenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>());
+        await tenantRepository
+            .DidNotReceive()
+            .GetByIdAsync(TenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -241,10 +289,13 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<IDataScopeService>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             Substitute.For<AstraFlow.Mapper.IMapper>(),
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
-            new GetMyChildrenQuery(1, 20, null), CancellationToken.None);
+            new GetMyChildrenQuery(1, 20, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await tenantRepository.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
@@ -264,10 +315,13 @@ public sealed class TenantDrilldownTenantAccessTests
             currentUser,
             Substitute.For<IDataScopeService>(),
             Substitute.For<AstraFlow.Mapper.IMapper>(),
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
-            new GetMyTenantAndChildrenQuery(null), CancellationToken.None);
+            new GetMyTenantAndChildrenQuery(null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await tenantRepository.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());

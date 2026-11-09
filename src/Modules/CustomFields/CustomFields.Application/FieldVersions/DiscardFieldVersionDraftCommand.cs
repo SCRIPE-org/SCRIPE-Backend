@@ -2,12 +2,12 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using Core.Application.Idempotency;
 
 namespace CustomFields.Application.FieldVersions;
 
@@ -79,7 +79,10 @@ namespace CustomFields.Application.FieldVersions;
 /// </para>
 /// </summary>
 public sealed record DiscardFieldVersionDraftCommand(string FieldId)
-    : ICommand<DiscardFieldVersionDraftResult>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<DiscardFieldVersionDraftResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
@@ -100,7 +103,8 @@ public sealed record DiscardFieldVersionDraftResult(
     Guid DiscardedVersionId,
     int VersionNumber,
     int OptionsRetained,
-    int RulesRetained);
+    int RulesRetained
+);
 
 /// <summary>
 /// Represents the DiscardFieldVersionDraftCommandHandler type.
@@ -129,7 +133,8 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         IIdEncryptionService enc,
         ICurrentUser currentUser,
         ILogger<DiscardFieldVersionDraftCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _definitions = definitions;
@@ -144,7 +149,9 @@ public sealed class DiscardFieldVersionDraftCommandHandler
     }
 
     public async Task<Result<DiscardFieldVersionDraftResult>> Handle(
-        DiscardFieldVersionDraftCommand request, CancellationToken ct)
+        DiscardFieldVersionDraftCommand request,
+        CancellationToken ct
+    )
     {
         // Super Admin, matching create and publish exactly. Discard is the third verb of one
         // cross-tenant lifecycle: a draft on a platform-owned field carries every tenant's rules, so
@@ -152,7 +159,9 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
-                ErrorCodes.Forbidden, "Discarding a field version draft requires a Super Admin.");
+                ErrorCodes.Forbidden,
+                "Discarding a field version draft requires a Super Admin."
+            );
         }
 
         var fieldId = _enc.TryDecrypt(request.FieldId);
@@ -168,13 +177,16 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         }
 
         var twins = await _definitions.FindAsync(
-            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key, ct);
+            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
+            ct
+        );
         var twin = twins.FirstOrDefault();
         if (twin is null)
         {
             return Error.Conflict(
                 ErrorCodes.NotFound,
-                "This field has no definition twin, so it has no version chain to discard from.");
+                "This field has no definition twin, so it has no version chain to discard from."
+            );
         }
 
         var existing = await _versions.GetByDefinitionIdsAsync([twin.Id], ct);
@@ -183,7 +195,9 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         if (draft is null)
         {
             return Error.NotFound(
-                ErrorCodes.NotFound, "There is no draft version to discard for this field.");
+                ErrorCodes.NotFound,
+                "There is no draft version to discard for this field."
+            );
         }
 
         // Counted before the transition purely so the response can report what is being kept rather
@@ -200,7 +214,8 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.ValidationFailed,
-                $"A version cannot move from {draft.Status} to Archived.");
+                $"A version cannot move from {draft.Status} to Archived."
+            );
         }
 
         draft.Status = FieldVersionStatus.Archived;
@@ -212,13 +227,20 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         // carried other tenants' rules forward, and it permanently consumes a version number.
         _logger.LogWarning(
             "Field {FieldId} discarded draft v{Version}; {Options} option(s) and {Rules} rule(s) "
-            + "retained against the archived version. That version number will not be reused.",
-            field.Id, draft.VersionNumber, retainedOptions.Count, retainedRules.Count);
+                + "retained against the archived version. That version number will not be reused.",
+            field.Id,
+            draft.VersionNumber,
+            retainedOptions.Count,
+            retainedRules.Count
+        );
 
-        return Result.Success(new DiscardFieldVersionDraftResult(
-            DiscardedVersionId: draft.Id,
-            VersionNumber: draft.VersionNumber,
-            OptionsRetained: retainedOptions.Count,
-            RulesRetained: retainedRules.Count));
+        return Result.Success(
+            new DiscardFieldVersionDraftResult(
+                DiscardedVersionId: draft.Id,
+                VersionNumber: draft.VersionNumber,
+                OptionsRetained: retainedOptions.Count,
+                RulesRetained: retainedRules.Count
+            )
+        );
     }
 }

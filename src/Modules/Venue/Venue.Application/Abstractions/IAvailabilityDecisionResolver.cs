@@ -10,5 +10,8 @@ namespace Venue.Application.Abstractions;
 public interface IAvailabilityDecisionResolver
 {
     Task<Result<AvailabilityResolution>> ResolveDecisionAsync(
-        Guid resourceId, TimeInterval interval, CancellationToken ct = default);
+        Guid resourceId,
+        TimeInterval interval,
+        CancellationToken ct = default
+    );
 }

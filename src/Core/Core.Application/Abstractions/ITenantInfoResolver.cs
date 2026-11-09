@@ -21,7 +21,10 @@ public interface ITenantInfoResolver
     /// Batch resolves basic info for multiple tenants.
     /// Returns a dictionary keyed by TenantId; missing tenants are omitted.
     /// </summary>
-    Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(IEnumerable<Guid> tenantIds, CancellationToken ct = default);
+    Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(
+        IEnumerable<Guid> tenantIds,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Search tenants by name or code.

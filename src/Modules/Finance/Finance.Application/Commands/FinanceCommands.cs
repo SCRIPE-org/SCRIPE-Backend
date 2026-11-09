@@ -22,9 +22,11 @@ public sealed record IssueCustomerInvoiceCommand(
     string? Source,
     string? SourceReference,
     IReadOnlyList<FinanceInvoiceLineInput> Lines,
-    string? IdempotencyKey = null) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+    string? IdempotencyKey = null
+) : ICommand<string>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
-    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinanceInvoices:"];
 }
@@ -42,7 +44,8 @@ public sealed record RecordExternalPaymentCommand(
     decimal Amount,
     string IdempotencyKey,
     string? ExternalReference,
-    string? Reason) : ICommand<RecordedPaymentResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+    string? Reason
+) : ICommand<RecordedPaymentResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public RecordExternalPaymentCommand(
         string payerPartyId,
@@ -53,12 +56,23 @@ public sealed record RecordExternalPaymentCommand(
         string currencyCode,
         decimal amount,
         string? externalReference,
-        string? reason)
-        : this(payerPartyId, reservationId, schedulableResourceId, facilityResourceProfileId, method, currencyCode, amount, string.Empty, externalReference, reason)
-    {
-    }
+        string? reason
+    )
+        : this(
+            payerPartyId,
+            reservationId,
+            schedulableResourceId,
+            facilityResourceProfileId,
+            method,
+            currencyCode,
+            amount,
+            string.Empty,
+            externalReference,
+            reason
+        ) { }
 
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinancePayments:", "FinanceInvoices:"];
 }
@@ -70,9 +84,11 @@ public sealed record AllocatePaymentCommand(
     string PaymentId,
     string InvoiceId,
     decimal Amount,
-    string IdempotencyKey = "") : ICommand<PaymentAllocationResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+    string IdempotencyKey = ""
+) : ICommand<PaymentAllocationResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinancePayments:", "FinanceInvoices:"];
 }
@@ -83,14 +99,14 @@ public sealed record AllocatePaymentCommand(
 public sealed record IssuePaymentReceiptCommand(
     string PaymentId,
     string IdempotencyKey,
-    string? Notes) : ICommand<PaymentReceiptResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+    string? Notes
+) : ICommand<PaymentReceiptResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public IssuePaymentReceiptCommand(string paymentId, string? notes)
-        : this(paymentId, string.Empty, notes)
-    {
-    }
+        : this(paymentId, string.Empty, notes) { }
 
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinancePayments:"];
 }
@@ -104,14 +120,20 @@ public sealed record RefundPaymentCommand(
     decimal Amount,
     string IdempotencyKey,
     string Reason,
-    string? ExternalReference) : ICommand<PaymentRefundResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
+    string? ExternalReference
+) : ICommand<PaymentRefundResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
-    public RefundPaymentCommand(string paymentId, string invoiceId, decimal amount, string reason, string? externalReference)
-        : this(paymentId, invoiceId, amount, string.Empty, reason, externalReference)
-    {
-    }
+    public RefundPaymentCommand(
+        string paymentId,
+        string invoiceId,
+        decimal amount,
+        string reason,
+        string? externalReference
+    )
+        : this(paymentId, invoiceId, amount, string.Empty, reason, externalReference) { }
 
-    public string IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
+    public string IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKeyOrEmpty(IdempotencyKey);
     public string RequiredFeatureName => "Finance.Enabled";
     public string[] CachePrefixesToInvalidate => ["FinancePayments:", "FinanceInvoices:"];
 }

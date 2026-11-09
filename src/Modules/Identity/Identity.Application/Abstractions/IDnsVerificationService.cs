@@ -8,7 +8,8 @@ public sealed record DnsVerificationResult(
     bool TxtRecordFound,
     bool CnameRecordFound,
     string? ResolvedValue,
-    string? FailureReason);
+    string? FailureReason
+);
 
 /// <summary>
 /// Service contract for verifying DNS configuration (TXT ownership and CNAME routing)
@@ -31,5 +32,6 @@ public interface IDnsVerificationService
         string verificationToken,
         string verificationPrefix,
         string cnameTarget,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

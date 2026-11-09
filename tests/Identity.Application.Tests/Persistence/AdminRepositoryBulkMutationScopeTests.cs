@@ -38,10 +38,7 @@ public sealed class AdminRepositoryBulkMutationScopeTests
         deletedForeignRole.AdminRoles = [deletedAssignment];
 
         await using var db = IdentityTestDbContextFactory.Create(tenantA);
-        db.Tenants.AddRange(
-            CreateTenant(tenantA, "tenant-a"),
-            CreateTenant(tenantB, "tenant-b")
-        );
+        db.Tenants.AddRange(CreateTenant(tenantA, "tenant-a"), CreateTenant(tenantB, "tenant-b"));
         db.Admins.AddRange(
             inScope,
             roleFree,
@@ -92,10 +89,7 @@ public sealed class AdminRepositoryBulkMutationScopeTests
         var platformAdmin = CreateAdmin(null, "ambient-platform");
 
         await using var db = IdentityTestDbContextFactory.Create(tenantA);
-        db.Tenants.AddRange(
-            CreateTenant(tenantA, "ambient-a"),
-            CreateTenant(tenantB, "ambient-b")
-        );
+        db.Tenants.AddRange(CreateTenant(tenantA, "ambient-a"), CreateTenant(tenantB, "ambient-b"));
         db.Admins.AddRange(ownAdmin, otherTenantAdmin, platformAdmin);
         await db.SaveChangesAsync();
 

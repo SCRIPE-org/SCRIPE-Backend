@@ -1,13 +1,13 @@
-using CRM.Application.Commands.Opportunities;
-using CRM.Domain.Constants;
 using System.Text.Json;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
+using CRM.Application.Commands.Opportunities;
 using CRM.Application.Commands.Pipelines;
 using CRM.Application.DTOs.Pipelines;
 using CRM.Application.Queries.Pipelines;
+using CRM.Domain.Constants;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -19,8 +19,10 @@ namespace CRM.Application.Tests;
 
 public class CrmDefaultPipelineAdministrationTests
 {
-    private readonly ICrmPipelineRepository _pipelineRepository = Substitute.For<ICrmPipelineRepository>();
-    private readonly ICrmOpportunityRepository _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
+    private readonly ICrmPipelineRepository _pipelineRepository =
+        Substitute.For<ICrmPipelineRepository>();
+    private readonly ICrmOpportunityRepository _opportunityRepository =
+        Substitute.For<ICrmOpportunityRepository>();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -36,7 +38,9 @@ public class CrmDefaultPipelineAdministrationTests
         _currentUser.HasPermission("crm.pipelines.read").Returns(true);
         _currentUser.HasPermission("crm.pipelines.manage").Returns(true);
 
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(callInfo => "enc_" + callInfo.Arg<Guid>().ToString("N"));
+        _idEncryption
+            .Encrypt(Arg.Any<Guid>())
+            .Returns(callInfo => "enc_" + callInfo.Arg<Guid>().ToString("N"));
     }
 
     private CrmPipeline CreateSamplePipeline()
@@ -49,16 +53,66 @@ public class CrmDefaultPipelineAdministrationTests
             Key = "default",
             NameEn = "Standard Commercial Pipeline",
             NameAr = "مسار الصفقات القياسي",
-            Version = 1
+            Version = 1,
         };
 
         pipeline.Stages = new List<CrmPipelineStage>
         {
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.Discovery, SortOrder = 1, LabelEn = "Discovery", LabelAr = "الاستكشاف", ProbabilityPercent = null },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.Qualification, SortOrder = 2, LabelEn = "Qualification", LabelAr = "التأهيل", ProbabilityPercent = null },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.SolutionFit, SortOrder = 3, LabelEn = "Solution Fit", LabelAr = "ملاءمة الحل", ProbabilityPercent = null },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.Proposal, SortOrder = 4, LabelEn = "Proposal", LabelAr = "تقديم العرض", ProbabilityPercent = null },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PipelineId = pipelineId, StageKey = DefaultStageKeys.Negotiation, SortOrder = 5, LabelEn = "Negotiation", LabelAr = "التفاوض", ProbabilityPercent = null }
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PipelineId = pipelineId,
+                StageKey = DefaultStageKeys.Discovery,
+                SortOrder = 1,
+                LabelEn = "Discovery",
+                LabelAr = "الاستكشاف",
+                ProbabilityPercent = null,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PipelineId = pipelineId,
+                StageKey = DefaultStageKeys.Qualification,
+                SortOrder = 2,
+                LabelEn = "Qualification",
+                LabelAr = "التأهيل",
+                ProbabilityPercent = null,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PipelineId = pipelineId,
+                StageKey = DefaultStageKeys.SolutionFit,
+                SortOrder = 3,
+                LabelEn = "Solution Fit",
+                LabelAr = "ملاءمة الحل",
+                ProbabilityPercent = null,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PipelineId = pipelineId,
+                StageKey = DefaultStageKeys.Proposal,
+                SortOrder = 4,
+                LabelEn = "Proposal",
+                LabelAr = "تقديم العرض",
+                ProbabilityPercent = null,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PipelineId = pipelineId,
+                StageKey = DefaultStageKeys.Negotiation,
+                SortOrder = 5,
+                LabelEn = "Negotiation",
+                LabelAr = "التفاوض",
+                ProbabilityPercent = null,
+            },
         };
 
         return pipeline;
@@ -75,7 +129,11 @@ public class CrmDefaultPipelineAdministrationTests
         var pipeline = CreateSamplePipeline();
         _pipelineRepository.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
 
-        var handler = new GetDefaultPipelineQueryHandler(_pipelineRepository, _currentUser, _idEncryption);
+        var handler = new GetDefaultPipelineQueryHandler(
+            _pipelineRepository,
+            _currentUser,
+            _idEncryption
+        );
 
         // Act
         var result = await handler.Handle(new GetDefaultPipelineQuery(), CancellationToken.None);
@@ -111,7 +169,11 @@ public class CrmDefaultPipelineAdministrationTests
         _currentUser.HasPermission("crm.pipelines.read").Returns(false);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
 
-        var handler = new GetDefaultPipelineQueryHandler(_pipelineRepository, _currentUser, _idEncryption);
+        var handler = new GetDefaultPipelineQueryHandler(
+            _pipelineRepository,
+            _currentUser,
+            _idEncryption
+        );
 
         // Act
         var result = await handler.Handle(new GetDefaultPipelineQuery(), CancellationToken.None);
@@ -131,7 +193,11 @@ public class CrmDefaultPipelineAdministrationTests
         var pipeline = CreateSamplePipeline();
         _pipelineRepository.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
 
-        var handler = new GetDefaultPipelineQueryHandler(_pipelineRepository, _currentUser, _idEncryption);
+        var handler = new GetDefaultPipelineQueryHandler(
+            _pipelineRepository,
+            _currentUser,
+            _idEncryption
+        );
 
         // Act
         var result = await handler.Handle(new GetDefaultPipelineQuery(), CancellationToken.None);
@@ -154,11 +220,32 @@ public class CrmDefaultPipelineAdministrationTests
             NameAr: "مسار مبيعات المؤسسات",
             Stages: new List<UpdatePipelineStageItemDto>
             {
-                new(DefaultStageKeys.Discovery, 1, "Discovery", "الاستكشاف", null, new[] { "estimatedAmount" }),
+                new(
+                    DefaultStageKeys.Discovery,
+                    1,
+                    "Discovery",
+                    "الاستكشاف",
+                    null,
+                    new[] { "estimatedAmount" }
+                ),
                 new(DefaultStageKeys.Qualification, 2, "Qualification", "التأهيل", 20, null),
-                new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", "ملاءمة الحل", 40, new[] { "solutionFitConfirmed" }),
-                new(DefaultStageKeys.Proposal, 4, "Proposal", "تقديم العرض", 60, new[] { "partyId" }),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", "التفاوض", 80, null)
+                new(
+                    DefaultStageKeys.SolutionFit,
+                    3,
+                    "Solution Fit",
+                    "ملاءمة الحل",
+                    40,
+                    new[] { "solutionFitConfirmed" }
+                ),
+                new(
+                    DefaultStageKeys.Proposal,
+                    4,
+                    "Proposal",
+                    "تقديم العرض",
+                    60,
+                    new[] { "partyId" }
+                ),
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", "التفاوض", 80, null),
             },
             ExpectedRowVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray())
         );
@@ -184,7 +271,7 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.Qualification, 2, "Qualification", null, null, null),
                 new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", null, null, null),
                 new("custom.custom_stage", 4, "Custom", null, null, null),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "3q2+7w8QERITFBUWFxgZGh=="
         );
@@ -193,7 +280,8 @@ public class CrmDefaultPipelineAdministrationTests
         var result = validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.Stages)
+        result
+            .ShouldHaveValidationErrorFor(x => x.Stages)
             .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE");
     }
 
@@ -211,7 +299,7 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.Discovery, 2, "Discovery 2", null, null, null),
                 new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", null, null, null),
                 new(DefaultStageKeys.Proposal, 4, "Proposal", null, null, null),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "3q2+7w8QERITFBUWFxgZGh=="
         );
@@ -220,7 +308,8 @@ public class CrmDefaultPipelineAdministrationTests
         var result = validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.Stages)
+        result
+            .ShouldHaveValidationErrorFor(x => x.Stages)
             .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE");
     }
 
@@ -238,7 +327,7 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.Qualification, 2, "Qualification", null, null, null),
                 new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", null, null, null),
                 new(DefaultStageKeys.Proposal, 4, "Proposal", null, null, null),
-                new(DefaultStageKeys.Negotiation, 6, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 6, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "3q2+7w8QERITFBUWFxgZGh=="
         );
@@ -247,7 +336,8 @@ public class CrmDefaultPipelineAdministrationTests
         var result = validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.Stages)
+        result
+            .ShouldHaveValidationErrorFor(x => x.Stages)
             .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE");
     }
 
@@ -265,7 +355,7 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.Discovery, 2, "Discovery", null, null, null),
                 new(DefaultStageKeys.Qualification, 3, "Qualification", null, null, null),
                 new(DefaultStageKeys.SolutionFit, 4, "Solution Fit", null, null, null),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "3q2+7w8QERITFBUWFxgZGh=="
         );
@@ -274,7 +364,8 @@ public class CrmDefaultPipelineAdministrationTests
         var result = validator.TestValidate(command);
 
         // Assert: Early stages must retain sort order prior to proposal
-        result.ShouldHaveValidationErrorFor(x => x.Stages)
+        result
+            .ShouldHaveValidationErrorFor(x => x.Stages)
             .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE");
     }
 
@@ -288,11 +379,18 @@ public class CrmDefaultPipelineAdministrationTests
             NameAr: null,
             Stages: new List<UpdatePipelineStageItemDto>
             {
-                new(DefaultStageKeys.Discovery, 1, "Discovery", null, null, new[] { "creditCardNumber" }),
+                new(
+                    DefaultStageKeys.Discovery,
+                    1,
+                    "Discovery",
+                    null,
+                    null,
+                    new[] { "creditCardNumber" }
+                ),
                 new(DefaultStageKeys.Qualification, 2, "Qualification", null, null, null),
                 new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", null, null, null),
                 new(DefaultStageKeys.Proposal, 4, "Proposal", null, null, null),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "3q2+7w8QERITFBUWFxgZGh=="
         );
@@ -301,7 +399,8 @@ public class CrmDefaultPipelineAdministrationTests
         var result = validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor("Stages[0].RequiredExitFields")
+        result
+            .ShouldHaveValidationErrorFor("Stages[0].RequiredExitFields")
             .WithErrorCode("CRM_VALIDATION_FAILED");
     }
 
@@ -320,7 +419,7 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.Qualification, 2, "Qualification", null, null, null),
                 new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", null, null, null),
                 new(DefaultStageKeys.Proposal, 4, "Proposal", null, null, null),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "3q2+7w8QERITFBUWFxgZGh=="
         );
@@ -329,7 +428,8 @@ public class CrmDefaultPipelineAdministrationTests
         var result = validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor("Stages[0].ProbabilityPercent")
+        result
+            .ShouldHaveValidationErrorFor("Stages[0].ProbabilityPercent")
             .WithErrorCode("CRM_VALIDATION_FAILED");
     }
 
@@ -361,7 +461,7 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.Qualification, 2, "Qualification", null, null, null),
                 new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", null, null, null),
                 new(DefaultStageKeys.Proposal, 4, "Proposal", null, null, null),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: "3q2+7w8QERITFBUWFxgZGh=="
         );
@@ -398,7 +498,7 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.Qualification, 2, "Qualification", null, null, null),
                 new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", null, null, null),
                 new(DefaultStageKeys.Proposal, 4, "Proposal", null, null, null),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray()) // Mismatching token!
         );
@@ -427,9 +527,10 @@ public class CrmDefaultPipelineAdministrationTests
             Title = "Acme Large Deal",
             StageKey = DefaultStageKeys.Qualification,
             PartyId = null,
-            Status = OpportunityStatus.Open
+            Status = OpportunityStatus.Open,
         };
-        _opportunityRepository.GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CrmOpportunity> { unlinkedDeal });
 
         var handler = new UpdateDefaultPipelineCommandHandler(
@@ -451,7 +552,7 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.SolutionFit, 2, "Solution Fit", null, null, null),
                 new(DefaultStageKeys.Proposal, 3, "Proposal", null, null, null),
                 new(DefaultStageKeys.Qualification, 4, "Qualification", null, null, null), // >= Proposal SortOrder!
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null)
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", null, null, null),
             },
             ExpectedRowVersion: currentPipelineRowVersion
         );
@@ -481,9 +582,10 @@ public class CrmDefaultPipelineAdministrationTests
             Title = "Discovery Lead Deal",
             StageKey = DefaultStageKeys.Discovery,
             PartyId = null,
-            Status = OpportunityStatus.Open
+            Status = OpportunityStatus.Open,
         };
-        _opportunityRepository.GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CrmOpportunity> { unlinkedDeal });
 
         var handler = new UpdateDefaultPipelineCommandHandler(
@@ -500,11 +602,39 @@ public class CrmDefaultPipelineAdministrationTests
             NameAr: "المسار المحدث",
             Stages: new List<UpdatePipelineStageItemDto>
             {
-                new(DefaultStageKeys.Discovery, 1, "Initial Discovery", "الاستكشاف الأولي", null, null),
+                new(
+                    DefaultStageKeys.Discovery,
+                    1,
+                    "Initial Discovery",
+                    "الاستكشاف الأولي",
+                    null,
+                    null
+                ),
                 new(DefaultStageKeys.SolutionFit, 2, "Technical Fit", "الملاءمة الفنية", 30, null),
-                new(DefaultStageKeys.Qualification, 3, "Commercial Qualification", "التأهيل التجاري", 50, null),
-                new(DefaultStageKeys.Proposal, 4, "Formal Proposal", "تقديم العرض الرسمي", 70, new[] { "partyId" }),
-                new(DefaultStageKeys.Negotiation, 5, "Final Negotiation", "التفاوض النهائي", 90, null)
+                new(
+                    DefaultStageKeys.Qualification,
+                    3,
+                    "Commercial Qualification",
+                    "التأهيل التجاري",
+                    50,
+                    null
+                ),
+                new(
+                    DefaultStageKeys.Proposal,
+                    4,
+                    "Formal Proposal",
+                    "تقديم العرض الرسمي",
+                    70,
+                    new[] { "partyId" }
+                ),
+                new(
+                    DefaultStageKeys.Negotiation,
+                    5,
+                    "Final Negotiation",
+                    "التفاوض النهائي",
+                    90,
+                    null
+                ),
             },
             ExpectedRowVersion: currentPipelineRowVersion
         );
@@ -531,7 +661,14 @@ public class CrmDefaultPipelineAdministrationTests
             Stages: new List<UpdatePipelineStageItemDto>
             {
                 new("stage.new", 1, "New", "جديد", 20, null),
-                new("stage.converted", 2, "Converted", "تم التحويل", 100, new[] { "partyId", "triggerDealConversion" })
+                new(
+                    "stage.converted",
+                    2,
+                    "Converted",
+                    "تم التحويل",
+                    100,
+                    new[] { "partyId", "triggerDealConversion" }
+                ),
             },
             ExpectedRowVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray()),
             AllowDynamicStages: true,
@@ -551,14 +688,15 @@ public class CrmDefaultPipelineAdministrationTests
             NameAr: null,
             Stages: new List<UpdatePipelineStageItemDto>
             {
-                new("stage.only_one", 1, "Only One", null, 50, null)
+                new("stage.only_one", 1, "Only One", null, 50, null),
             },
             ExpectedRowVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray()),
             AllowDynamicStages: true
         );
 
         var result = validator.TestValidate(command);
-        result.ShouldHaveValidationErrorFor(x => x.Stages)
+        result
+            .ShouldHaveValidationErrorFor(x => x.Stages)
             .WithErrorCode("CRM_PIPELINE_STAGE_SET_IMMUTABLE");
     }
 
@@ -568,7 +706,8 @@ public class CrmDefaultPipelineAdministrationTests
         var pipeline = CreateSamplePipeline();
         var currentPipelineRowVersion = Convert.ToBase64String(pipeline.RowVersion!);
         _pipelineRepository.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
-        _opportunityRepository.GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CrmOpportunity>());
 
         var handler = new UpdateDefaultPipelineCommandHandler(
@@ -579,7 +718,8 @@ public class CrmDefaultPipelineAdministrationTests
             _idEncryption
         );
 
-        const string transitionsPayload = "[{\"id\":\"tr-fwd\",\"fromStageKey\":\"stage.new\",\"toStageKey\":\"stage.converted\",\"nameEn\":\"Qualify\"},{\"id\":\"tr-deal\",\"fromStageKey\":\"stage.converted\",\"toStageKey\":\"stage.deal\",\"nameEn\":\"Convert to Deal\"}]";
+        const string transitionsPayload =
+            "[{\"id\":\"tr-fwd\",\"fromStageKey\":\"stage.new\",\"toStageKey\":\"stage.converted\",\"nameEn\":\"Qualify\"},{\"id\":\"tr-deal\",\"fromStageKey\":\"stage.converted\",\"toStageKey\":\"stage.deal\",\"nameEn\":\"Convert to Deal\"}]";
 
         var command = new UpdateDefaultPipelineCommand(
             NameEn: "3-Stage Custom Pipeline",
@@ -587,8 +727,22 @@ public class CrmDefaultPipelineAdministrationTests
             Stages: new List<UpdatePipelineStageItemDto>
             {
                 new("stage.new", 1, "New", "جديد", 15, null),
-                new("stage.converted", 2, "Converted", "مؤهل", 60, new[] { "custom:budget_approved" }),
-                new("stage.deal", 3, "Deal", "صفقة", 100, new[] { "partyId", "triggerDealConversion" })
+                new(
+                    "stage.converted",
+                    2,
+                    "Converted",
+                    "مؤهل",
+                    60,
+                    new[] { "custom:budget_approved" }
+                ),
+                new(
+                    "stage.deal",
+                    3,
+                    "Deal",
+                    "صفقة",
+                    100,
+                    new[] { "partyId", "triggerDealConversion" }
+                ),
             },
             ExpectedRowVersion: currentPipelineRowVersion,
             AllowDynamicStages: true,
@@ -612,7 +766,8 @@ public class CrmDefaultPipelineAdministrationTests
         var pipeline = CreateSamplePipeline();
         var currentPipelineRowVersion = Convert.ToBase64String(pipeline.RowVersion!);
         _pipelineRepository.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
-        _opportunityRepository.GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
+        _opportunityRepository
+            .GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CrmOpportunity>());
 
         var handler = new UpdateDefaultPipelineCommandHandler(
@@ -623,13 +778,14 @@ public class CrmDefaultPipelineAdministrationTests
             _idEncryption
         );
 
-        const string unlimitedTransitionsJson = "[" +
-            "{\"id\":\"t-1\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.qualification\",\"sourcePort\":\"right-1\",\"targetPort\":\"left-1\",\"nameEn\":\"Qualify\"}," +
-            "{\"id\":\"t-2\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"sourcePort\":\"right-2\",\"targetPort\":\"top-1\",\"nameEn\":\"Fast Track Fit\"}," +
-            "{\"id\":\"t-3\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.proposal\",\"sourcePort\":\"bottom-1\",\"targetPort\":\"top-2\",\"nameEn\":\"Direct Proposal\"}," +
-            "{\"id\":\"t-4\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.discovery\",\"sourcePort\":\"left-any\",\"targetPort\":\"top-any\",\"nameEn\":\"Reset to Discovery\",\"rules\":{\"promptForComment\":true}}," +
-            "{\"id\":\"t-5\",\"fromStageKey\":\"default.negotiation\",\"toStageKey\":\"default.qualification\",\"sourcePort\":\"bottom-2\",\"targetPort\":\"bottom-1\",\"nameEn\":\"Re-qualify\"}" +
-            "]";
+        const string unlimitedTransitionsJson =
+            "["
+            + "{\"id\":\"t-1\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.qualification\",\"sourcePort\":\"right-1\",\"targetPort\":\"left-1\",\"nameEn\":\"Qualify\"},"
+            + "{\"id\":\"t-2\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"sourcePort\":\"right-2\",\"targetPort\":\"top-1\",\"nameEn\":\"Fast Track Fit\"},"
+            + "{\"id\":\"t-3\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.proposal\",\"sourcePort\":\"bottom-1\",\"targetPort\":\"top-2\",\"nameEn\":\"Direct Proposal\"},"
+            + "{\"id\":\"t-4\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.discovery\",\"sourcePort\":\"left-any\",\"targetPort\":\"top-any\",\"nameEn\":\"Reset to Discovery\",\"rules\":{\"promptForComment\":true}},"
+            + "{\"id\":\"t-5\",\"fromStageKey\":\"default.negotiation\",\"toStageKey\":\"default.qualification\",\"sourcePort\":\"bottom-2\",\"targetPort\":\"bottom-1\",\"nameEn\":\"Re-qualify\"}"
+            + "]";
 
         var command = new UpdateDefaultPipelineCommand(
             NameEn: "Unlimited Transitions Pipeline",
@@ -639,8 +795,15 @@ public class CrmDefaultPipelineAdministrationTests
                 new(DefaultStageKeys.Discovery, 1, "Discovery", "الاستكشاف", 10, null),
                 new(DefaultStageKeys.Qualification, 2, "Qualification", "التأهيل", 30, null),
                 new(DefaultStageKeys.SolutionFit, 3, "Solution Fit", "ملاءمة الحل", 50, null),
-                new(DefaultStageKeys.Proposal, 4, "Proposal", "تقديم العرض", 75, new[] { "partyId" }),
-                new(DefaultStageKeys.Negotiation, 5, "Negotiation", "التفاوض", 90, null)
+                new(
+                    DefaultStageKeys.Proposal,
+                    4,
+                    "Proposal",
+                    "تقديم العرض",
+                    75,
+                    new[] { "partyId" }
+                ),
+                new(DefaultStageKeys.Negotiation, 5, "Negotiation", "التفاوض", 90, null),
             },
             ExpectedRowVersion: currentPipelineRowVersion,
             AllowDynamicStages: false,
@@ -658,10 +821,11 @@ public class CrmDefaultPipelineAdministrationTests
     public async Task MoveOpportunityStage_WhenConfiguredInTransitionsJson_ShouldAllowNonAdjacentJumpWithoutOverridePermission()
     {
         var pipeline = CreateSamplePipeline();
-        pipeline.TransitionsJson = "[" +
-            "{\"id\":\"t-fast\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"sourcePort\":\"right\",\"targetPort\":\"left\",\"nameEn\":\"Fast Track\",\"rules\":{\"promptForComment\":true}}," +
-            "{\"id\":\"t-any-back\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.discovery\",\"sourcePort\":\"bottom\",\"targetPort\":\"bottom\",\"nameEn\":\"Return to Discovery\"}" +
-            "]";
+        pipeline.TransitionsJson =
+            "["
+            + "{\"id\":\"t-fast\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"sourcePort\":\"right\",\"targetPort\":\"left\",\"nameEn\":\"Fast Track\",\"rules\":{\"promptForComment\":true}},"
+            + "{\"id\":\"t-any-back\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.discovery\",\"sourcePort\":\"bottom\",\"targetPort\":\"bottom\",\"nameEn\":\"Return to Discovery\"}"
+            + "]";
 
         var oppId = Guid.NewGuid();
         var discoveryStage = pipeline.Stages.First(s => s.StageKey == DefaultStageKeys.Discovery);
@@ -675,44 +839,61 @@ public class CrmDefaultPipelineAdministrationTests
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _pipelineRepository.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
+        _pipelineRepository
+            .GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
         _currentUser.HasPermission("crm.opportunities.stage").Returns(true);
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
 
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         var visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
-        visibilityPolicy.CanViewRecordAsync(
-            Arg.Any<CrmOpportunity>(), Arg.Any<Guid>(), Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(),
-            Arg.Any<CrmGrantEntityType>(), Arg.Any<CancellationToken>()).Returns(true);
+        visibilityPolicy
+            .CanViewRecordAsync(
+                Arg.Any<CrmOpportunity>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var restrictedResolver = Substitute.For<IRestrictedFieldsResolver>();
-        restrictedResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        restrictedResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>());
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(oppId);
 
-        var moveHandler = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommandHandler(
-            _opportunityRepository,
-            _pipelineRepository,
-            _unitOfWork,
-            idempotencyStore,
-            _currentUser,
-            visibilityPolicy,
-            _idEncryption,
-            restrictedResolver
-        );
+        var moveHandler =
+            new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommandHandler(
+                _opportunityRepository,
+                _pipelineRepository,
+                _unitOfWork,
+                idempotencyStore,
+                _currentUser,
+                visibilityPolicy,
+                _idEncryption,
+                restrictedResolver
+            );
 
         // 1. Missing required comment when promptForComment=true should fail validation
-        var missingCommentCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
-            OpportunityId: "enc_" + oppId.ToString("N"),
-            TargetStageKey: DefaultStageKeys.SolutionFit,
-            Reason: null,
-            IdempotencyKey: Guid.NewGuid().ToString()
+        var missingCommentCmd =
+            new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
+                OpportunityId: "enc_" + oppId.ToString("N"),
+                TargetStageKey: DefaultStageKeys.SolutionFit,
+                Reason: null,
+                IdempotencyKey: Guid.NewGuid().ToString()
+            );
+        var missingCommentResult = await moveHandler.Handle(
+            missingCommentCmd,
+            CancellationToken.None
         );
-        var missingCommentResult = await moveHandler.Handle(missingCommentCmd, CancellationToken.None);
         missingCommentResult.IsSuccess.Should().BeFalse();
         missingCommentResult.Error.Code.Should().Be("CRM_OVERRIDE_REASON_REQUIRED");
 
@@ -728,11 +909,12 @@ public class CrmDefaultPipelineAdministrationTests
         jumpResult.Value.StageKey.Should().Be(DefaultStageKeys.SolutionFit);
 
         // 3. Wildcard '*' transition allows returning from SolutionFit -> Discovery without override permission
-        var wildcardBackCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
-            OpportunityId: "enc_" + oppId.ToString("N"),
-            TargetStageKey: DefaultStageKeys.Discovery,
-            IdempotencyKey: Guid.NewGuid().ToString()
-        );
+        var wildcardBackCmd =
+            new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
+                OpportunityId: "enc_" + oppId.ToString("N"),
+                TargetStageKey: DefaultStageKeys.Discovery,
+                IdempotencyKey: Guid.NewGuid().ToString()
+            );
         var wildcardResult = await moveHandler.Handle(wildcardBackCmd, CancellationToken.None);
         wildcardResult.IsSuccess.Should().BeTrue();
         wildcardResult.Value.StageKey.Should().Be(DefaultStageKeys.Discovery);
@@ -744,11 +926,12 @@ public class CrmDefaultPipelineAdministrationTests
         var pipeline = CreateSamplePipeline();
         // Wildcard rule requires comment and comes FIRST; exact rule Discovery -> SolutionFit does NOT require comment and comes SECOND;
         // Outbound wildcard SolutionFit -> '*' allows moving to Qualification without override permission.
-        pipeline.TransitionsJson = "[" +
-            "{\"id\":\"t-wild-in\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.solution_fit\",\"rules\":{\"promptForComment\":true}}," +
-            "{\"id\":\"t-exact\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"rules\":{\"promptForComment\":false}}," +
-            "{\"id\":\"t-wild-out\",\"fromStageKey\":\"default.solution_fit\",\"toStageKey\":\"any\",\"rules\":{\"promptForComment\":false}}" +
-            "]";
+        pipeline.TransitionsJson =
+            "["
+            + "{\"id\":\"t-wild-in\",\"fromStageKey\":\"*\",\"toStageKey\":\"default.solution_fit\",\"rules\":{\"promptForComment\":true}},"
+            + "{\"id\":\"t-exact\",\"fromStageKey\":\"default.discovery\",\"toStageKey\":\"default.solution_fit\",\"rules\":{\"promptForComment\":false}},"
+            + "{\"id\":\"t-wild-out\",\"fromStageKey\":\"default.solution_fit\",\"toStageKey\":\"any\",\"rules\":{\"promptForComment\":false}}"
+            + "]";
 
         var oppId = Guid.NewGuid();
         var discoveryStage = pipeline.Stages.First(s => s.StageKey == DefaultStageKeys.Discovery);
@@ -762,35 +945,48 @@ public class CrmDefaultPipelineAdministrationTests
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
-            RowVersion = Guid.NewGuid().ToByteArray()
+            RowVersion = Guid.NewGuid().ToByteArray(),
         };
 
-        _pipelineRepository.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
+        _pipelineRepository
+            .GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
         _currentUser.HasPermission("crm.opportunities.stage").Returns(true);
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
 
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         var visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
-        visibilityPolicy.CanViewRecordAsync(
-            Arg.Any<CrmOpportunity>(), Arg.Any<Guid>(), Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(),
-            Arg.Any<CrmGrantEntityType>(), Arg.Any<CancellationToken>()).Returns(true);
+        visibilityPolicy
+            .CanViewRecordAsync(
+                Arg.Any<CrmOpportunity>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CrmGrantEntityType>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var restrictedResolver = Substitute.For<IRestrictedFieldsResolver>();
-        restrictedResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        restrictedResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>());
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(oppId);
 
-        var moveHandler = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommandHandler(
-            _opportunityRepository,
-            _pipelineRepository,
-            _unitOfWork,
-            idempotencyStore,
-            _currentUser,
-            visibilityPolicy,
-            _idEncryption,
-            restrictedResolver
-        );
+        var moveHandler =
+            new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommandHandler(
+                _opportunityRepository,
+                _pipelineRepository,
+                _unitOfWork,
+                idempotencyStore,
+                _currentUser,
+                visibilityPolicy,
+                _idEncryption,
+                restrictedResolver
+            );
 
         // 1. Exact rule (promptForComment: false) takes precedence over earlier wildcard rule (promptForComment: true)
         var exactJumpCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
@@ -804,16 +1000,15 @@ public class CrmDefaultPipelineAdministrationTests
         exactResult.Value.StageKey.Should().Be(DefaultStageKeys.SolutionFit);
 
         // 2. Outbound wildcard (toStageKey: "any") allows moving backward SolutionFit -> Qualification without override permission
-        var outboundWildcardCmd = new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
-            OpportunityId: "enc_" + oppId.ToString("N"),
-            TargetStageKey: DefaultStageKeys.Qualification,
-            Reason: null,
-            IdempotencyKey: Guid.NewGuid().ToString()
-        );
+        var outboundWildcardCmd =
+            new CRM.Application.Commands.Opportunities.MoveOpportunityStageCommand(
+                OpportunityId: "enc_" + oppId.ToString("N"),
+                TargetStageKey: DefaultStageKeys.Qualification,
+                Reason: null,
+                IdempotencyKey: Guid.NewGuid().ToString()
+            );
         var outboundResult = await moveHandler.Handle(outboundWildcardCmd, CancellationToken.None);
         outboundResult.IsSuccess.Should().BeTrue();
         outboundResult.Value.StageKey.Should().Be(DefaultStageKeys.Qualification);
     }
 }
-
-

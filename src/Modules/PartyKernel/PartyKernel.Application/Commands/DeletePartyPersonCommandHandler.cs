@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Commands;
@@ -9,14 +9,13 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for DeletePartyPersonCommand
 /// </summary>
-public sealed class DeletePartyPersonCommandHandler : IRequestHandler<DeletePartyPersonCommand, Result>
+public sealed class DeletePartyPersonCommandHandler
+    : IRequestHandler<DeletePartyPersonCommand, Result>
 {
     private readonly IPartyPersonRepository _repository;
     private readonly ILocalizer _l;
 
-    public DeletePartyPersonCommandHandler(
-        IPartyPersonRepository repository,
-        ILocalizer localizer)
+    public DeletePartyPersonCommandHandler(IPartyPersonRepository repository, ILocalizer localizer)
     {
         _repository = repository;
         _l = localizer;
@@ -28,7 +27,8 @@ public sealed class DeletePartyPersonCommandHandler : IRequestHandler<DeletePart
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyPerson") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyPerson") }]
+            );
         }
         var id = request.Id;
 
@@ -40,6 +40,7 @@ public sealed class DeletePartyPersonCommandHandler : IRequestHandler<DeletePart
 
         return Error.Conflict(
             ErrorCodes.AlreadyExists,
-            "Delete the owning Party to retire this Person identity without leaving an active Party without its required profile.");
+            "Delete the owning Party to retire this Person identity without leaving an active Party without its required profile."
+        );
     }
 }

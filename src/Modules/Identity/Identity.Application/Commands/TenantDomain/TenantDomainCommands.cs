@@ -1,9 +1,9 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Tenant;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Tenant;
 
 namespace Identity.Application.Commands.TenantDomain;
 
@@ -42,10 +42,11 @@ public sealed record UpdateTenantDomainCommand(
 /// <summary>
 /// Removes a custom domain from a tenant. Auto-generated domains cannot be removed.
 /// </summary>
-public sealed record RemoveTenantDomainCommand(
-    string TenantId,
-    string DomainId
-) : ICommand, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
+public sealed record RemoveTenantDomainCommand(string TenantId, string DomainId)
+    : ICommand,
+        IWebhookEmitter,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
@@ -55,10 +56,10 @@ public sealed record RemoveTenantDomainCommand(
 /// <summary>
 /// Sets a domain as the primary domain for a tenant.
 /// </summary>
-public sealed record SetPrimaryDomainCommand(
-    string TenantId,
-    string DomainId
-) : ICommand, IInvalidatesCache, IIdempotentCommand
+public sealed record SetPrimaryDomainCommand(string TenantId, string DomainId)
+    : ICommand,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -68,10 +69,11 @@ public sealed record SetPrimaryDomainCommand(
 /// <summary>
 /// Triggers DNS verification for a custom domain.
 /// </summary>
-public sealed record VerifyTenantDomainCommand(
-    string TenantId,
-    string DomainId
-) : ICommand<TenantDomainResponse>, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
+public sealed record VerifyTenantDomainCommand(string TenantId, string DomainId)
+    : ICommand<TenantDomainResponse>,
+        IWebhookEmitter,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantDomains:"];
@@ -81,9 +83,9 @@ public sealed record VerifyTenantDomainCommand(
 /// <summary>
 /// Query to get all domains for a tenant.
 /// </summary>
-public sealed record GetTenantDomainsQuery(
-    string TenantId
-) : ICommand<TenantDomainsListResponse>, IIdempotentCommand
+public sealed record GetTenantDomainsQuery(string TenantId)
+    : ICommand<TenantDomainsListResponse>,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }

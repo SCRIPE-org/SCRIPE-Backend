@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -142,7 +142,9 @@ public sealed class GetAllMenuItemsQueryHandler
                     m.RequiresTenantContext,
                     userOv,
                     tenantOv,
-                    WorkspaceId: m.WorkspaceId.HasValue ? _idEncryption.Encrypt(m.WorkspaceId.Value) : null,
+                    WorkspaceId: m.WorkspaceId.HasValue
+                        ? _idEncryption.Encrypt(m.WorkspaceId.Value)
+                        : null,
                     IsSystem: m.IsSystem
                 );
             })

@@ -1,16 +1,16 @@
-using Core.Infrastructure.Database;
+using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Events;
+using Core.Infrastructure.Database;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Text.Json;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Infrastructure.Persistence;
 using OrganizationCore.Infrastructure.Persistence.Repositories;
@@ -42,7 +42,9 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         using var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(currentUser)
             .BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var failureInterceptor = new FailOnceLegalEntitySaveInterceptor(legalEntityId);
         var databaseOptions = new DatabaseOptions
@@ -53,30 +55,56 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
-            .UseSqlServer(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name))
+            .UseSqlServer(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                    )
+            )
             .AddInterceptors(auditInterceptor, transactionInterceptor, failureInterceptor)
             .Options;
 
         try
         {
-            await using (var migrationContext = new SqlServerOrganizationCoreDbContext(options, databaseOptions, currentUser))
+            await using (
+                var migrationContext = new SqlServerOrganizationCoreDbContext(
+                    options,
+                    databaseOptions,
+                    currentUser
+                )
+            )
                 await migrationContext.Database.MigrateAsync();
 
-            using (var initializerServices = new ServiceCollection()
-                       .AddScoped<SqlServerOrganizationCoreDbContext>(
-                           _ => new SqlServerOrganizationCoreDbContext(options, databaseOptions, currentUser))
-                       .BuildServiceProvider())
+            using (
+                var initializerServices = new ServiceCollection()
+                    .AddScoped<SqlServerOrganizationCoreDbContext>(
+                        _ => new SqlServerOrganizationCoreDbContext(
+                            options,
+                            databaseOptions,
+                            currentUser
+                        )
+                    )
+                    .BuildServiceProvider()
+            )
             {
                 var initializer = new OutboxTableInitializer(
                     initializerServices.GetRequiredService<IServiceScopeFactory>(),
-                    new OutboxContextRegistry(
-                        [new OutboxContextRegistration(typeof(SqlServerOrganizationCoreDbContext))]),
-                    NullLogger<OutboxTableInitializer>.Instance);
+                    new OutboxContextRegistry([
+                        new OutboxContextRegistration(typeof(SqlServerOrganizationCoreDbContext)),
+                    ]),
+                    NullLogger<OutboxTableInitializer>.Instance
+                );
                 await initializer.EnsureAllTablesAsync();
             }
 
-            await using (var context = new SqlServerOrganizationCoreDbContext(options, databaseOptions, currentUser))
+            await using (
+                var context = new SqlServerOrganizationCoreDbContext(
+                    options,
+                    databaseOptions,
+                    currentUser
+                )
+            )
             {
                 var legalEntity = new LegalEntity
                 {
@@ -86,33 +114,48 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
                     Country = "EG",
                 };
                 context.LegalEntities.Add(legalEntity);
-                await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    context.SaveChangesAsync()
+                );
 
                 legalEntity.Name = latestName;
                 await context.SaveChangesAsync();
             }
 
-            await using var verification = new SqlServerOrganizationCoreDbContext(options, databaseOptions, currentUser);
-            var persistedEntity = await verification.LegalEntities.IgnoreQueryFilters()
+            await using var verification = new SqlServerOrganizationCoreDbContext(
+                options,
+                databaseOptions,
+                currentUser
+            );
+            var persistedEntity = await verification
+                .LegalEntities.IgnoreQueryFilters()
                 .AsNoTracking()
                 .SingleAsync(entity => entity.Id == legalEntityId);
             Assert.Equal(latestName, persistedEntity.Name);
 
-            var auditMessages = verification.OutboxMessages.IgnoreQueryFilters()
+            var auditMessages = verification
+                .OutboxMessages.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .Where(message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                )
                 .AsEnumerable()
                 .Select(message => new
                 {
                     Message = message,
                     Event = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
                         message.Content,
-                        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                        new JsonSerializerOptions
+                        {
+                            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                        }
+                    ),
                 })
                 .ToArray();
             var matching = Assert.Single(
                 auditMessages,
-                item => item.Event?.AuditLog.EntityId == legalEntityId.ToString("D"));
+                item => item.Event?.AuditLog.EntityId == legalEntityId.ToString("D")
+            );
 
             Assert.Equal(matching.Event!.EventId, matching.Message.Id);
             Assert.Equal("Create", matching.Event.AuditLog.EventType);
@@ -121,22 +164,40 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         }
         finally
         {
-            await using var cleanup = new SqlServerOrganizationCoreDbContext(options, databaseOptions, currentUser);
-            var eventMessages = await cleanup.OutboxMessages.IgnoreQueryFilters()
+            await using var cleanup = new SqlServerOrganizationCoreDbContext(
+                options,
+                databaseOptions,
+                currentUser
+            );
+            var eventMessages = await cleanup
+                .OutboxMessages.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .Where(message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             var eventIds = eventMessages
-                .Where(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
-                                      message.Content,
-                                      new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })?
-                                  .AuditLog.EntityId == legalEntityId.ToString("D"))
+                .Where(message =>
+                    JsonSerializer
+                        .Deserialize<EntityChangeAuditCommittedEvent>(
+                            message.Content,
+                            new JsonSerializerOptions
+                            {
+                                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                            }
+                        )
+                        ?.AuditLog.EntityId == legalEntityId.ToString("D")
+                )
                 .Select(message => message.Id)
                 .ToArray();
             if (eventIds.Length > 0)
-                await cleanup.OutboxMessages.IgnoreQueryFilters().Where(message => eventIds.Contains(message.Id)).ExecuteDeleteAsync();
+                await cleanup
+                    .OutboxMessages.IgnoreQueryFilters()
+                    .Where(message => eventIds.Contains(message.Id))
+                    .ExecuteDeleteAsync();
 
-            await cleanup.LegalEntities.IgnoreQueryFilters()
+            await cleanup
+                .LegalEntities.IgnoreQueryFilters()
                 .Where(entity => entity.Id == legalEntityId)
                 .ExecuteDeleteAsync();
         }
@@ -147,8 +208,13 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     {
         var connectionString = GetApprovedLocalDbConnection();
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
-            .UseSqlServer(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name))
+            .UseSqlServer(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                    )
+            )
             .Options;
         var databaseOptions = new DatabaseOptions
         {
@@ -203,15 +269,20 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             pageSize: 20,
             search: "Cairp Sports Branch",
             tenantIds: [tenantId],
-            includePlatformRows: false);
+            includePlatformRows: false
+        );
 
         Assert.Equal(1, result.TotalCount);
         Assert.Equal([branch.Id], result.Items.Select(item => item.Id));
         Assert.Equal("cairo sports branch", branch.NormalizedSearchName);
-        Assert.NotEmpty(await context.BranchSearchTerms.IgnoreQueryFilters().AsNoTracking()
-            .Where(term => term.BranchId == branch.Id)
-            .Select(term => term.Term)
-            .ToListAsync());
+        Assert.NotEmpty(
+            await context
+                .BranchSearchTerms.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(term => term.BranchId == branch.Id)
+                .Select(term => term.Term)
+                .ToListAsync()
+        );
 
         var arabicBranch = new Branch
         {
@@ -232,7 +303,8 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             pageSize: 20,
             search: "فرع القاهره",
             tenantIds: [tenantId],
-            includePlatformRows: false);
+            includePlatformRows: false
+        );
 
         Assert.DoesNotContain(protectedArabicResult.Items, item => item.Id == arabicBranch.Id);
         Assert.Equal(0, protectedArabicResult.TotalCount);
@@ -250,29 +322,41 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         };
         context.Branches.Add(legacyBranch);
         await context.SaveChangesAsync();
-        await context.BranchSearchTerms.IgnoreQueryFilters()
+        await context
+            .BranchSearchTerms.IgnoreQueryFilters()
             .Where(term => term.BranchId == legacyBranch.Id)
             .ExecuteDeleteAsync();
-        await context.Branches.IgnoreQueryFilters()
+        await context
+            .Branches.IgnoreQueryFilters()
             .Where(candidate => candidate.Id == legacyBranch.Id)
-            .ExecuteUpdateAsync(update => update
-                .SetProperty(candidate => candidate.NormalizedSearchName, (string?)null)
-                .SetProperty(candidate => candidate.SearchProfileVersion, (int?)null)
-                .SetProperty(candidate => EF.Property<int?>(candidate, "CandidateIndexVersion"), (int?)null));
+            .ExecuteUpdateAsync(update =>
+                update
+                    .SetProperty(candidate => candidate.NormalizedSearchName, (string?)null)
+                    .SetProperty(candidate => candidate.SearchProfileVersion, (int?)null)
+                    .SetProperty(
+                        candidate => EF.Property<int?>(candidate, "CandidateIndexVersion"),
+                        (int?)null
+                    )
+            );
 
         Assert.Equal(1, await repository.BackfillNormalizedSearchNamesAsync(batchSize: 1));
         Assert.Equal(
             BranchSearchCandidateTerms.CurrentIndexVersion,
-            await context.Branches.IgnoreQueryFilters()
+            await context
+                .Branches.IgnoreQueryFilters()
                 .Where(candidate => candidate.Id == legacyBranch.Id)
                 .Select(candidate => EF.Property<int?>(candidate, "CandidateIndexVersion"))
-                .SingleAsync());
+                .SingleAsync()
+        );
         Assert.Contains(
             BranchSearchCandidateTerms.CurrentIndexMarker,
-            await context.BranchSearchTerms.IgnoreQueryFilters().AsNoTracking()
+            await context
+                .BranchSearchTerms.IgnoreQueryFilters()
+                .AsNoTracking()
                 .Where(term => term.BranchId == legacyBranch.Id)
                 .Select(term => term.Term)
-                .ToListAsync());
+                .ToListAsync()
+        );
 
         await transaction.RollbackAsync();
     }
@@ -285,8 +369,13 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     {
         var connectionString = GetApprovedLocalDbConnection();
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
-            .UseSqlServer(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name))
+            .UseSqlServer(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                    )
+            )
             .Options;
         var databaseOptions = new DatabaseOptions
         {
@@ -302,7 +391,10 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         const string cutoverMigration = "20261016173000_MoveOrganizationCoreTablesToSchema";
         var migrationIds = context.Database.GetMigrations().ToArray();
         var cutoverIndex = Array.IndexOf(migrationIds, cutoverMigration);
-        Assert.True(cutoverIndex > 0, $"Expected {cutoverMigration} to follow an existing migration.");
+        Assert.True(
+            cutoverIndex > 0,
+            $"Expected {cutoverMigration} to follow an existing migration."
+        );
         var previousMigration = migrationIds[cutoverIndex - 1];
         var migrator = context.Database.GetService<IMigrator>();
 
@@ -323,38 +415,73 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             await migrator.MigrateAsync(previousMigration);
             context.ChangeTracker.Clear();
 
-            Assert.True(await context.Database.SqlQueryRaw<bool>("""
-                SELECT CASE WHEN OBJECT_ID(N'[dbo].[LegalEntities]', N'U') IS NOT NULL
-                    THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
-                """).SingleAsync());
-            Assert.False(await context.Database.SqlQueryRaw<bool>("""
-                SELECT CASE WHEN OBJECT_ID(N'[organizationcore].[LegalEntities]', N'U') IS NOT NULL
-                    THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
-                """).SingleAsync());
-            Assert.Equal(entity.Name, await context.Database.SqlQuery<string>(
-                $"SELECT [Name] AS [Value] FROM [dbo].[LegalEntities] WHERE [Id] = {entity.Id}").SingleAsync());
+            Assert.True(
+                await context
+                    .Database.SqlQueryRaw<bool>(
+                        """
+                        SELECT CASE WHEN OBJECT_ID(N'[dbo].[LegalEntities]', N'U') IS NOT NULL
+                            THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
+                        """
+                    )
+                    .SingleAsync()
+            );
+            Assert.False(
+                await context
+                    .Database.SqlQueryRaw<bool>(
+                        """
+                        SELECT CASE WHEN OBJECT_ID(N'[organizationcore].[LegalEntities]', N'U') IS NOT NULL
+                            THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
+                        """
+                    )
+                    .SingleAsync()
+            );
+            Assert.Equal(
+                entity.Name,
+                await context
+                    .Database.SqlQuery<string>(
+                        $"SELECT [Name] AS [Value] FROM [dbo].[LegalEntities] WHERE [Id] = {entity.Id}"
+                    )
+                    .SingleAsync()
+            );
 
             await migrator.MigrateAsync();
             context.ChangeTracker.Clear();
 
-            Assert.True(await context.Database.SqlQueryRaw<bool>("""
-                SELECT CASE WHEN OBJECT_ID(N'[organizationcore].[LegalEntities]', N'U') IS NOT NULL
-                    THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
-                """).SingleAsync());
-            Assert.False(await context.Database.SqlQueryRaw<bool>("""
-                SELECT CASE WHEN OBJECT_ID(N'[dbo].[LegalEntities]', N'U') IS NOT NULL
-                    THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
-                """).SingleAsync());
-            Assert.Equal(entity.Name, await context.LegalEntities.AsNoTracking()
-                .Where(candidate => candidate.Id == entity.Id)
-                .Select(candidate => candidate.Name)
-                .SingleAsync());
+            Assert.True(
+                await context
+                    .Database.SqlQueryRaw<bool>(
+                        """
+                        SELECT CASE WHEN OBJECT_ID(N'[organizationcore].[LegalEntities]', N'U') IS NOT NULL
+                            THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
+                        """
+                    )
+                    .SingleAsync()
+            );
+            Assert.False(
+                await context
+                    .Database.SqlQueryRaw<bool>(
+                        """
+                        SELECT CASE WHEN OBJECT_ID(N'[dbo].[LegalEntities]', N'U') IS NOT NULL
+                            THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
+                        """
+                    )
+                    .SingleAsync()
+            );
+            Assert.Equal(
+                entity.Name,
+                await context
+                    .LegalEntities.AsNoTracking()
+                    .Where(candidate => candidate.Id == entity.Id)
+                    .Select(candidate => candidate.Name)
+                    .SingleAsync()
+            );
         }
         finally
         {
             await migrator.MigrateAsync();
             context.ChangeTracker.Clear();
-            await context.LegalEntities.IgnoreQueryFilters()
+            await context
+                .LegalEntities.IgnoreQueryFilters()
                 .Where(candidate => candidate.Id == entity.Id)
                 .ExecuteDeleteAsync();
         }
@@ -368,8 +495,13 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     {
         var connectionString = GetApprovedLocalDbConnection();
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
-            .UseSqlServer(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name))
+            .UseSqlServer(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                    )
+            )
             .Options;
         var databaseOptions = new DatabaseOptions
         {
@@ -385,36 +517,55 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         const string cutoverMigration = "20261016173000_MoveOrganizationCoreTablesToSchema";
         var migrationIds = context.Database.GetMigrations().ToArray();
         var cutoverIndex = Array.IndexOf(migrationIds, cutoverMigration);
-        Assert.True(cutoverIndex > 0, $"Expected {cutoverMigration} to follow an existing migration.");
+        Assert.True(
+            cutoverIndex > 0,
+            $"Expected {cutoverMigration} to follow an existing migration."
+        );
         var migrator = context.Database.GetService<IMigrator>();
         var previousMigration = migrationIds[cutoverIndex - 1];
 
         try
         {
             await migrator.MigrateAsync(previousMigration);
-            await context.Database.ExecuteSqlRawAsync("""
+            await context.Database.ExecuteSqlRawAsync(
+                """
                 SELECT TOP (0) * INTO [organizationcore].[LegalEntities]
                 FROM [dbo].[LegalEntities];
-                """);
+                """
+            );
 
             var error = await Assert.ThrowsAsync<SqlException>(() => migrator.MigrateAsync());
 
             Assert.Equal(51000, error.Number);
-            Assert.True(await context.Database.SqlQueryRaw<bool>("""
-                SELECT CASE WHEN OBJECT_ID(N'[dbo].[Branches]', N'U') IS NOT NULL
-                    THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
-                """).SingleAsync());
-            Assert.False(await context.Database.SqlQueryRaw<bool>("""
-                SELECT CASE WHEN OBJECT_ID(N'[organizationcore].[Branches]', N'U') IS NOT NULL
-                    THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
-                """).SingleAsync());
+            Assert.True(
+                await context
+                    .Database.SqlQueryRaw<bool>(
+                        """
+                        SELECT CASE WHEN OBJECT_ID(N'[dbo].[Branches]', N'U') IS NOT NULL
+                            THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
+                        """
+                    )
+                    .SingleAsync()
+            );
+            Assert.False(
+                await context
+                    .Database.SqlQueryRaw<bool>(
+                        """
+                        SELECT CASE WHEN OBJECT_ID(N'[organizationcore].[Branches]', N'U') IS NOT NULL
+                            THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS [Value]
+                        """
+                    )
+                    .SingleAsync()
+            );
         }
         finally
         {
-            await context.Database.ExecuteSqlRawAsync("""
+            await context.Database.ExecuteSqlRawAsync(
+                """
                 IF OBJECT_ID(N'[organizationcore].[LegalEntities]', N'U') IS NOT NULL
                     DROP TABLE [organizationcore].[LegalEntities];
-                """);
+                """
+            );
             await migrator.MigrateAsync();
         }
     }
@@ -424,35 +575,49 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
-            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved disposable LocalDB database.");
+            throw new InvalidOperationException(
+                $"Set {ConnectionVariable} to the approved disposable LocalDB database."
+            );
         }
 
         var builder = new SqlConnectionStringBuilder(connectionString);
-        if (!builder.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(builder.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal) ||
-            !builder.IntegratedSecurity)
+        if (
+            !builder.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(builder.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal)
+            || !builder.IntegratedSecurity
+        )
         {
             throw new InvalidOperationException(
-                $"{ConnectionVariable} must use LocalDB, integrated security, and database {ApprovedDatabase}.");
+                $"{ConnectionVariable} must use LocalDB, integrated security, and database {ApprovedDatabase}."
+            );
         }
 
         return connectionString;
     }
 
-    private sealed class FailOnceLegalEntitySaveInterceptor(Guid legalEntityId) : SaveChangesInterceptor
+    private sealed class FailOnceLegalEntitySaveInterceptor(Guid legalEntityId)
+        : SaveChangesInterceptor
     {
         private int _failed;
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
-            if (eventData.Context?.ChangeTracker.Entries<LegalEntity>()
-                    .Any(entry => entry.Entity.Id == legalEntityId && entry.State == EntityState.Added) == true &&
-                Interlocked.Exchange(ref _failed, 1) == 0)
+            if (
+                eventData
+                    .Context?.ChangeTracker.Entries<LegalEntity>()
+                    .Any(entry =>
+                        entry.Entity.Id == legalEntityId && entry.State == EntityState.Added
+                    ) == true
+                && Interlocked.Exchange(ref _failed, 1) == 0
+            )
             {
-                throw new InvalidOperationException("Synthetic pre-write failure for audit retry acceptance.");
+                throw new InvalidOperationException(
+                    "Synthetic pre-write failure for audit retry acceptance."
+                );
             }
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);
@@ -464,9 +629,14 @@ public sealed class OrganizationCoreSqlServerFactAttribute : FactAttribute
 {
     public OrganizationCoreSqlServerFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SCRIPE_ORGCORE_SQLSERVER_TEST")))
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable("SCRIPE_ORGCORE_SQLSERVER_TEST")
+            )
+        )
         {
-            Skip = "Set SCRIPE_ORGCORE_SQLSERVER_TEST to the approved disposable loopback LocalDB database to run this acceptance fact.";
+            Skip =
+                "Set SCRIPE_ORGCORE_SQLSERVER_TEST to the approved disposable loopback LocalDB database to run this acceptance fact.";
         }
     }
 }

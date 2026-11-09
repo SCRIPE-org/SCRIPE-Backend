@@ -1,14 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
-
 
 // ═══════════════════════════════════════════════════════════
 // ADMIN PREFERENCES (GET / UPDATE) — per-admin settings
@@ -28,7 +27,8 @@ public sealed class GetMyAdminSettingsQueryHandler
     public GetMyAdminSettingsQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _adminRepository = adminRepository;
         _currentUser = currentUser;
@@ -36,15 +36,14 @@ public sealed class GetMyAdminSettingsQueryHandler
     }
 
     public async Task<Result<AdminSettingsResponse>> Handle(
-        GetMyAdminSettingsQuery request, CancellationToken ct)
+        GetMyAdminSettingsQuery request,
+        CancellationToken ct
+    )
     {
         var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(_currentUser.Id!.Value, ct);
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        return new AdminSettingsResponse
-        {
-            AdminSettingsJson = admin.AdminSettingsJson,
-        };
+        return new AdminSettingsResponse { AdminSettingsJson = admin.AdminSettingsJson };
     }
 }

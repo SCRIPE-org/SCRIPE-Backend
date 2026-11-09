@@ -35,7 +35,13 @@ public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
         // groupings of its admins) -- real screen at
         // src/modules/admin/identity/user-groups in the frontend. Passes the D7
         // exclusion test Admin/Tenant above fail.
-        registry.Register("identity.user-group", "Identity", "User Group", "مجموعة المستخدمين", "user_groups");
+        registry.Register(
+            "identity.user-group",
+            "Identity",
+            "User Group",
+            "مجموعة المستخدمين",
+            "user_groups"
+        );
 
         // Theme: shared marketplace catalog row (LoginTheme), curated by platform
         // admins via the system-admin-only ThemeManagementView/SaveAsThemeModal/

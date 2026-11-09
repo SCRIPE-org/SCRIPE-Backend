@@ -1,10 +1,10 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
+using AwesomeAssertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
-using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;
@@ -18,7 +18,8 @@ namespace Compliance.Application.Tests;
 public sealed class UpdateDataInventoryCommandHandlerTests
 {
     private readonly IComplianceUnitOfWork _unitOfWork = Substitute.For<IComplianceUnitOfWork>();
-    private readonly IDataInventoryRepository _repository = Substitute.For<IDataInventoryRepository>();
+    private readonly IDataInventoryRepository _repository =
+        Substitute.For<IDataInventoryRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateDataInventoryCommandHandler _handler;
 
@@ -37,7 +38,12 @@ public sealed class UpdateDataInventoryCommandHandlerTests
     public async Task Handle_OwnTenantRow_Updated()
     {
         _currentUser.TenantId.Returns(TenantId);
-        var item = new DataInventoryItem { Id = ItemId, TenantId = TenantId, ModuleName = "Old" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = TenantId,
+            ModuleName = "Old",
+        };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
@@ -51,12 +57,21 @@ public sealed class UpdateDataInventoryCommandHandlerTests
     public async Task Handle_GlobalRow_RejectedForTenantScopedCaller_NotModified()
     {
         _currentUser.TenantId.Returns(TenantId);
-        var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = null,
+            ModuleName = "Shared",
+        };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse("a tenant-scoped caller must not silently overwrite shared/global reference data");
+        result
+            .IsSuccess.Should()
+            .BeFalse(
+                "a tenant-scoped caller must not silently overwrite shared/global reference data"
+            );
         item.ModuleName.Should().Be("Shared");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -66,12 +81,19 @@ public sealed class UpdateDataInventoryCommandHandlerTests
     {
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
-        var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = null,
+            ModuleName = "Shared",
+        };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue("a platform-level caller with no ambient tenant retains unrestricted access");
+        result
+            .IsSuccess.Should()
+            .BeTrue("a platform-level caller with no ambient tenant retains unrestricted access");
         item.ModuleName.Should().Be("Identity");
     }
 
@@ -79,7 +101,12 @@ public sealed class UpdateDataInventoryCommandHandlerTests
     public async Task Handle_ForeignTenantRow_Rejected()
     {
         _currentUser.TenantId.Returns(TenantId);
-        var item = new DataInventoryItem { Id = ItemId, TenantId = Guid.NewGuid(), ModuleName = "Foreign" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = Guid.NewGuid(),
+            ModuleName = "Foreign",
+        };
         _repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);

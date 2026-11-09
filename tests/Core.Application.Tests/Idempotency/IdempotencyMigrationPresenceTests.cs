@@ -86,9 +86,18 @@ public sealed class IdempotencyMigrationPresenceTests
             // Resolve module infrastructure directory
             string infraDir = string.Equals(moduleName, "Core", StringComparison.OrdinalIgnoreCase)
                 ? Path.Combine(backendRoot, "src", "Core", "Core.Infrastructure")
-                : Path.Combine(backendRoot, "src", "Modules", moduleName, $"{moduleName}.Infrastructure");
+                : Path.Combine(
+                    backendRoot,
+                    "src",
+                    "Modules",
+                    moduleName,
+                    $"{moduleName}.Infrastructure"
+                );
 
-            Assert.True(Directory.Exists(infraDir), $"Module infrastructure directory must exist on disk: {infraDir}");
+            Assert.True(
+                Directory.Exists(infraDir),
+                $"Module infrastructure directory must exist on disk: {infraDir}"
+            );
 
             foreach (var provider in RequiredProviders)
             {
@@ -96,18 +105,23 @@ public sealed class IdempotencyMigrationPresenceTests
 
                 if (!Directory.Exists(migrationsDir))
                 {
-                    failureReports.Add($"[{moduleName} - {contextType.Name}] Missing Migrations directory for provider '{provider}': {migrationsDir}");
+                    failureReports.Add(
+                        $"[{moduleName} - {contextType.Name}] Missing Migrations directory for provider '{provider}': {migrationsDir}"
+                    );
                     continue;
                 }
 
                 // Look for *Add*IdempotencyReceipts.cs (excluding *.Designer.cs)
-                var migrationFiles = Directory.GetFiles(migrationsDir, "*IdempotencyReceipts.cs")
+                var migrationFiles = Directory
+                    .GetFiles(migrationsDir, "*IdempotencyReceipts.cs")
                     .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
                 if (migrationFiles.Count == 0)
                 {
-                    failureReports.Add($"[{moduleName} - {contextType.Name}] Missing AddIdempotencyReceipts migration file for provider '{provider}' in {migrationsDir}");
+                    failureReports.Add(
+                        $"[{moduleName} - {contextType.Name}] Missing AddIdempotencyReceipts migration file for provider '{provider}' in {migrationsDir}"
+                    );
                     continue;
                 }
 
@@ -115,17 +129,33 @@ public sealed class IdempotencyMigrationPresenceTests
                 var content = File.ReadAllText(migrationFiles[0]);
                 if (!content.Contains("IdempotencyReceipts", StringComparison.OrdinalIgnoreCase))
                 {
-                    failureReports.Add($"[{moduleName} - {provider}] Migration file {Path.GetFileName(migrationFiles[0])} does not create IdempotencyReceipts table.");
+                    failureReports.Add(
+                        $"[{moduleName} - {provider}] Migration file {Path.GetFileName(migrationFiles[0])} does not create IdempotencyReceipts table."
+                    );
                 }
 
-                if (!content.Contains("IX_idemp_rcpt_ten_act_op_key", StringComparison.OrdinalIgnoreCase))
+                if (
+                    !content.Contains(
+                        "IX_idemp_rcpt_ten_act_op_key",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
-                    failureReports.Add($"[{moduleName} - {provider}] Migration file {Path.GetFileName(migrationFiles[0])} is missing unique index 'IX_idemp_rcpt_ten_act_op_key'.");
+                    failureReports.Add(
+                        $"[{moduleName} - {provider}] Migration file {Path.GetFileName(migrationFiles[0])} is missing unique index 'IX_idemp_rcpt_ten_act_op_key'."
+                    );
                 }
 
-                if (!content.Contains("IX_idemp_rcpt_expires_at", StringComparison.OrdinalIgnoreCase))
+                if (
+                    !content.Contains(
+                        "IX_idemp_rcpt_expires_at",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
-                    failureReports.Add($"[{moduleName} - {provider}] Migration file {Path.GetFileName(migrationFiles[0])} is missing purge index 'IX_idemp_rcpt_expires_at'.");
+                    failureReports.Add(
+                        $"[{moduleName} - {provider}] Migration file {Path.GetFileName(migrationFiles[0])} is missing purge index 'IX_idemp_rcpt_expires_at'."
+                    );
                 }
 
                 verifiedMigrationsCount++;
@@ -143,11 +173,17 @@ public sealed class IdempotencyMigrationPresenceTests
         var services = CreateRegisteredModuleServices();
         var sp = services.BuildServiceProvider();
 
-        var registry = new ModuleReceiptContextRegistry(sp.GetServices<ModuleReceiptRegistration>());
-        var validator = new IdempotencyStartupValidator(registry, NullLogger<IdempotencyStartupValidator>.Instance);
+        var registry = new ModuleReceiptContextRegistry(
+            sp.GetServices<ModuleReceiptRegistration>()
+        );
+        var validator = new IdempotencyStartupValidator(
+            registry,
+            NullLogger<IdempotencyStartupValidator>.Instance
+        );
 
         // Discover all loaded and discoverable assemblies in AppDomain
-        var assemblies = AppDomain.CurrentDomain.GetAssemblies()
+        var assemblies = AppDomain
+            .CurrentDomain.GetAssemblies()
             .Where(a => !a.IsDynamic && a.GetName().Name != null)
             .ToList();
 
@@ -178,8 +214,10 @@ public sealed class IdempotencyMigrationPresenceTests
         foreach (var asm in assemblies)
         {
             var asmName = asm.GetName().Name ?? "";
-            if (!asmName.EndsWith(".Application", StringComparison.OrdinalIgnoreCase) &&
-                !asmName.Contains("Core.Application", StringComparison.OrdinalIgnoreCase))
+            if (
+                !asmName.EndsWith(".Application", StringComparison.OrdinalIgnoreCase)
+                && !asmName.Contains("Core.Application", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 continue;
             }
@@ -187,11 +225,19 @@ public sealed class IdempotencyMigrationPresenceTests
             try
             {
                 var types = asm.GetExportedTypes();
-                if (types.Any(t => !t.IsAbstract && !t.IsInterface && typeof(IIdempotentCommand).IsAssignableFrom(t)))
+                if (
+                    types.Any(t =>
+                        !t.IsAbstract
+                        && !t.IsInterface
+                        && typeof(IIdempotentCommand).IsAssignableFrom(t)
+                    )
+                )
                 {
                     var inferred = asmName.Split('.')[0];
-                    if (!string.Equals(inferred, "CRM", StringComparison.OrdinalIgnoreCase) &&
-                        !string.Equals(inferred, "Venue", StringComparison.OrdinalIgnoreCase))
+                    if (
+                        !string.Equals(inferred, "CRM", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(inferred, "Venue", StringComparison.OrdinalIgnoreCase)
+                    )
                     {
                         modulesWithIdempotency.Add(inferred);
                     }
@@ -210,13 +256,17 @@ public sealed class IdempotencyMigrationPresenceTests
         // Explicitly assert every discovered module is registered in the registry
         foreach (var mod in modulesWithIdempotency)
         {
-            Assert.True(registry.TryGetContextType(mod, out var ctxType),
-                $"Module '{mod}' declares IIdempotentCommand but is missing in ModuleReceiptContextRegistry");
+            Assert.True(
+                registry.TryGetContextType(mod, out var ctxType),
+                $"Module '{mod}' declares IIdempotentCommand but is missing in ModuleReceiptContextRegistry"
+            );
             Assert.NotNull(ctxType);
         }
 
-        Assert.True(modulesWithIdempotency.Count >= 15,
-            $"Expected at least 15 modules with IIdempotentCommand, found {modulesWithIdempotency.Count}");
+        Assert.True(
+            modulesWithIdempotency.Count >= 15,
+            $"Expected at least 15 modules with IIdempotentCommand, found {modulesWithIdempotency.Count}"
+        );
     }
 
     [Fact]
@@ -224,14 +274,22 @@ public sealed class IdempotencyMigrationPresenceTests
     {
         // Empty registry with no modules registered
         var registry = new ModuleReceiptContextRegistry();
-        var validator = new IdempotencyStartupValidator(registry, NullLogger<IdempotencyStartupValidator>.Instance);
+        var validator = new IdempotencyStartupValidator(
+            registry,
+            NullLogger<IdempotencyStartupValidator>.Instance
+        );
 
         // Assembly containing idempotent commands (e.g., Identity.Application or Core.Application)
         var asm = typeof(Core.Application.Features.Email.Commands.CancelEmailCommand).Assembly;
 
-        var ex = Assert.Throws<InvalidOperationException>(() => validator.ValidateAssemblies([asm]));
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            validator.ValidateAssemblies([asm])
+        );
         Assert.Contains("Core", ex.Message);
-        Assert.Contains("declare commands implementing IIdempotentCommand but have not registered a receipt DbContext", ex.Message);
+        Assert.Contains(
+            "declare commands implementing IIdempotentCommand but have not registered a receipt DbContext",
+            ex.Message
+        );
     }
 
     [Fact]
@@ -240,10 +298,14 @@ public sealed class IdempotencyMigrationPresenceTests
         const string compoundIndexName = "IX_idemp_rcpt_ten_act_op_key";
         const string purgeIndexName = "IX_idemp_rcpt_expires_at";
 
-        Assert.True(compoundIndexName.Length <= 30,
-            $"Compound index name '{compoundIndexName}' length {compoundIndexName.Length} must be <= 30 chars for Oracle compatibility.");
-        Assert.True(purgeIndexName.Length <= 30,
-            $"Purge index name '{purgeIndexName}' length {purgeIndexName.Length} must be <= 30 chars for Oracle compatibility.");
+        Assert.True(
+            compoundIndexName.Length <= 30,
+            $"Compound index name '{compoundIndexName}' length {compoundIndexName.Length} must be <= 30 chars for Oracle compatibility."
+        );
+        Assert.True(
+            purgeIndexName.Length <= 30,
+            $"Purge index name '{purgeIndexName}' length {purgeIndexName.Length} must be <= 30 chars for Oracle compatibility."
+        );
 
         Assert.Equal(28, compoundIndexName.Length);
         Assert.Equal(24, purgeIndexName.Length);
@@ -253,7 +315,8 @@ public sealed class IdempotencyMigrationPresenceTests
     public void OperationColumnLength_IsCappedAt128Characters_AcrossAllMigrations()
     {
         var backendRoot = FindBackendRootDirectory();
-        var migrationFiles = Directory.GetFiles(backendRoot, "*IdempotencyReceipts.cs", SearchOption.AllDirectories)
+        var migrationFiles = Directory
+            .GetFiles(backendRoot, "*IdempotencyReceipts.cs", SearchOption.AllDirectories)
             .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
@@ -263,8 +326,11 @@ public sealed class IdempotencyMigrationPresenceTests
         {
             var content = File.ReadAllText(file);
             Assert.True(
-                content.Contains("maxLength: 128") || content.Contains("VARCHAR2(128)") || content.Contains("varying(128)"),
-                $"Migration file {Path.GetFileName(file)} must configure Operation column with 128 character max length.");
+                content.Contains("maxLength: 128")
+                    || content.Contains("VARCHAR2(128)")
+                    || content.Contains("varying(128)"),
+                $"Migration file {Path.GetFileName(file)} must configure Operation column with 128 character max length."
+            );
         }
     }
 
@@ -279,16 +345,35 @@ public sealed class IdempotencyMigrationPresenceTests
 
         EnsureAllInfrastructureAssembliesLoaded();
 
-        var factoryTypes = AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => !a.IsDynamic && a.GetName().Name != null &&
-                        (a.GetName().Name!.EndsWith(".Infrastructure") || a.GetName().Name == "Core.Infrastructure"))
+        var factoryTypes = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .Where(a =>
+                !a.IsDynamic
+                && a.GetName().Name != null
+                && (
+                    a.GetName().Name!.EndsWith(".Infrastructure")
+                    || a.GetName().Name == "Core.Infrastructure"
+                )
+            )
             .SelectMany(a =>
             {
-                try { return a.GetExportedTypes(); }
-                catch { return Type.EmptyTypes; }
+                try
+                {
+                    return a.GetExportedTypes();
+                }
+                catch
+                {
+                    return Type.EmptyTypes;
+                }
             })
             .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDesignTimeDbContextFactory<>)))
+            .Where(t =>
+                t.GetInterfaces()
+                    .Any(i =>
+                        i.IsGenericType
+                        && i.GetGenericTypeDefinition() == typeof(IDesignTimeDbContextFactory<>)
+                    )
+            )
             .ToList();
 
         Assert.NotEmpty(factoryTypes);
@@ -304,12 +389,15 @@ public sealed class IdempotencyMigrationPresenceTests
             {
                 // Match factory by provider prefix and module name (e.g. SqlServerComplianceDbContextFactory)
                 var expectedFactory = factoryTypes.FirstOrDefault(f =>
-                    f.Name.StartsWith(provider, StringComparison.OrdinalIgnoreCase) &&
-                    f.Name.Contains(moduleName, StringComparison.OrdinalIgnoreCase));
+                    f.Name.StartsWith(provider, StringComparison.OrdinalIgnoreCase)
+                    && f.Name.Contains(moduleName, StringComparison.OrdinalIgnoreCase)
+                );
 
                 if (expectedFactory == null)
                 {
-                    pendingChangesReports.Add($"[{moduleName} - {provider}] Missing IDesignTimeDbContextFactory implementation.");
+                    pendingChangesReports.Add(
+                        $"[{moduleName} - {provider}] Missing IDesignTimeDbContextFactory implementation."
+                    );
                     continue;
                 }
 
@@ -318,23 +406,31 @@ public sealed class IdempotencyMigrationPresenceTests
                     var factoryInstance = Activator.CreateInstance(expectedFactory);
                     Assert.NotNull(factoryInstance);
 
-                    var createMethod = expectedFactory.GetMethod("CreateDbContext", [typeof(string[])]);
+                    var createMethod = expectedFactory.GetMethod(
+                        "CreateDbContext",
+                        [typeof(string[])]
+                    );
                     Assert.NotNull(createMethod);
 
-                    using var dbContext = (DbContext)createMethod.Invoke(factoryInstance, [Array.Empty<string>()])!;
+                    using var dbContext = (DbContext)
+                        createMethod.Invoke(factoryInstance, [Array.Empty<string>()])!;
                     Assert.NotNull(dbContext);
 
                     bool hasPendingChanges = dbContext.Database.HasPendingModelChanges();
                     if (hasPendingChanges)
                     {
-                        pendingChangesReports.Add($"[{moduleName} - {provider} ({expectedFactory.Name})] Detected unmigrated model changes against model snapshot.");
+                        pendingChangesReports.Add(
+                            $"[{moduleName} - {provider} ({expectedFactory.Name})] Detected unmigrated model changes against model snapshot."
+                        );
                     }
 
                     testedCombinationsCount++;
                 }
                 catch (Exception ex)
                 {
-                    pendingChangesReports.Add($"[{moduleName} - {provider} ({expectedFactory.Name})] Exception evaluating model snapshot: {ex.InnerException?.Message ?? ex.Message}");
+                    pendingChangesReports.Add(
+                        $"[{moduleName} - {provider} ({expectedFactory.Name})] Exception evaluating model snapshot: {ex.InnerException?.Message ?? ex.Message}"
+                    );
                 }
             }
         }
@@ -345,7 +441,8 @@ public sealed class IdempotencyMigrationPresenceTests
 
     private static void EnsureAllInfrastructureAssembliesLoaded()
     {
-        string[] infraAssemblies = [
+        string[] infraAssemblies =
+        [
             "Analytics.Infrastructure",
             "CatalogPricing.Infrastructure",
             "Communication.Infrastructure",
@@ -362,12 +459,15 @@ public sealed class IdempotencyMigrationPresenceTests
             "OrganizationCore.Infrastructure",
             "PartyKernel.Infrastructure",
             "Plugins.Infrastructure",
-            "WorkManagement.Infrastructure"
+            "WorkManagement.Infrastructure",
         ];
 
         foreach (var asmName in infraAssemblies)
         {
-            try { Assembly.Load(asmName); }
+            try
+            {
+                Assembly.Load(asmName);
+            }
             catch { }
         }
     }
@@ -390,7 +490,13 @@ public sealed class IdempotencyMigrationPresenceTests
         var cwd = Directory.GetCurrentDirectory();
         if (Directory.Exists(Path.Combine(cwd, "SCRIPE-Backend", "src")))
             return Path.Combine(cwd, "SCRIPE-Backend");
-        if (Directory.Exists(Path.Combine(cwd, "src")) && (File.Exists(Path.Combine(cwd, "SCRIPE-Backend.slnx")) || File.Exists(Path.Combine(cwd, "SCRIPE-Backend.sln"))))
+        if (
+            Directory.Exists(Path.Combine(cwd, "src"))
+            && (
+                File.Exists(Path.Combine(cwd, "SCRIPE-Backend.slnx"))
+                || File.Exists(Path.Combine(cwd, "SCRIPE-Backend.sln"))
+            )
+        )
             return cwd;
 
         // 2. Walk up from AppContext.BaseDirectory
@@ -403,8 +509,13 @@ public sealed class IdempotencyMigrationPresenceTests
                 return backendDir;
             }
 
-            if (Directory.Exists(Path.Combine(current.FullName, "src")) &&
-                (File.Exists(Path.Combine(current.FullName, "SCRIPE-Backend.slnx")) || File.Exists(Path.Combine(current.FullName, "SCRIPE-Backend.sln"))))
+            if (
+                Directory.Exists(Path.Combine(current.FullName, "src"))
+                && (
+                    File.Exists(Path.Combine(current.FullName, "SCRIPE-Backend.slnx"))
+                    || File.Exists(Path.Combine(current.FullName, "SCRIPE-Backend.sln"))
+                )
+            )
             {
                 return current.FullName;
             }
@@ -417,6 +528,8 @@ public sealed class IdempotencyMigrationPresenceTests
         if (Directory.Exists(standardPath))
             return standardPath;
 
-        throw new InvalidOperationException($"Could not locate SCRIPE-Backend root directory from base: {AppContext.BaseDirectory}");
+        throw new InvalidOperationException(
+            $"Could not locate SCRIPE-Backend root directory from base: {AppContext.BaseDirectory}"
+        );
     }
 }

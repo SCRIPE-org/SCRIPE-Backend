@@ -33,7 +33,8 @@ public sealed class StartClusterRewrapMigrationCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sessionRepo = sessionRepo;
         _keyProvider = keyProvider;
@@ -51,13 +52,18 @@ public sealed class StartClusterRewrapMigrationCommandHandler
     /// <returns>Status DTO representing the active cluster migration session.</returns>
     public async Task<Result<MigrationSessionDto>> Handle(
         StartClusterRewrapMigrationCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.clusterRewrapSuperAdminOnly", "Cluster-wide rewrap migration requires Platform SuperAdmin privileges."]);
+                _l[
+                    "customFields.clusterRewrapSuperAdminOnly",
+                    "Cluster-wide rewrap migration requires Platform SuperAdmin privileges."
+                ]
+            );
         }
 
         var activeSession = await _sessionRepo.GetActivePlatformSessionAsync(ct);
@@ -75,16 +81,20 @@ public sealed class StartClusterRewrapMigrationCommandHandler
                 FromTenantVersion = 1,
                 ToTenantVersion = 1,
                 Status = MigrationSessionStatus.Pending,
-                StartedAt = DateTime.UtcNow
+                StartedAt = DateTime.UtcNow,
             };
 
             await _sessionRepo.AddAsync(activeSession, ct);
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
-        var pct = activeSession.TotalRecords > 0
-            ? Math.Round((double)activeSession.ProcessedRecords / activeSession.TotalRecords * 100, 2)
-            : 0.0;
+        var pct =
+            activeSession.TotalRecords > 0
+                ? Math.Round(
+                    (double)activeSession.ProcessedRecords / activeSession.TotalRecords * 100,
+                    2
+                )
+                : 0.0;
 
         return new MigrationSessionDto(
             Id: _idEncryption.Encrypt(activeSession.Id),
@@ -99,6 +109,7 @@ public sealed class StartClusterRewrapMigrationCommandHandler
             StartedAt: activeSession.StartedAt,
             CompletedAt: activeSession.CompletedAt,
             ErrorMessage: activeSession.ErrorMessage,
-            ProgressPercentage: pct);
+            ProgressPercentage: pct
+        );
     }
 }

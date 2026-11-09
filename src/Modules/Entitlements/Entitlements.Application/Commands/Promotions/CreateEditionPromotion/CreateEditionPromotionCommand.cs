@@ -1,8 +1,8 @@
-﻿using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 
 namespace Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 
@@ -18,10 +18,10 @@ public sealed record CreateEditionPromotionCommand(
     decimal DiscountValue,
     string? DiscountCurrency, // Required for FixedAmount
     /// <summary>How long the discount lasts. Defaults to "Once" if omitted.</summary>
-    string? DurationType,     // "Once" | "Forever" | "Months" — maps to PromotionDurationType
+    string? DurationType, // "Once" | "Forever" | "Months" — maps to PromotionDurationType
     /// <summary>Required when DurationType="Months". Number of months the discount repeats.</summary>
     int? DurationMonths,
-    int DurationDays,         // Legacy — kept for backward compatibility; ignored when DurationType is set
+    int DurationDays, // Legacy — kept for backward compatibility; ignored when DurationType is set
     string? ApplicableCycle, // "Monthly", "Yearly", etc. or null for all
     string? PromoCode,
     bool RequiresCode,

@@ -12,10 +12,7 @@ public enum SubjectType
 /// <summary>
 /// A named section of exported user data contributed by a single module.
 /// </summary>
-public record UserDataExportSection(
-    string ModuleName,
-    Dictionary<string, object?> Data
-);
+public record UserDataExportSection(string ModuleName, Dictionary<string, object?> Data);
 
 /// <summary>
 /// Result of an anonymization operation performed by a single module.
@@ -77,8 +74,4 @@ public record RetentionEnforcementOutcome(
 /// <summary>
 /// Result of a data-processing restriction operation.
 /// </summary>
-public record RestrictionResult(
-    string ModuleName,
-    bool Success,
-    string? Error = null
-);
+public record RestrictionResult(string ModuleName, bool Success, string? Error = null);

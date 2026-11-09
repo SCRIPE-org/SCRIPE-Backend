@@ -1,16 +1,16 @@
-using Microsoft.AspNetCore.RateLimiting;
 using API.Extensions;
-using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
+using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using global::Identity.Application.Queries.Dashboard;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -42,9 +42,7 @@ public class DashboardController : ControllerBase
     public async Task<IActionResult> GetSummary(CancellationToken ct)
     {
         var result = await _mediator.Send(new GetDashboardSummaryQuery(), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -65,9 +63,7 @@ public class DashboardController : ControllerBase
     {
         days = Math.Clamp(days, 1, 365);
         var result = await _mediator.Send(new GetLoginActivityQuery(days), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -83,9 +79,7 @@ public class DashboardController : ControllerBase
     {
         limit = Math.Clamp(limit, 1, 100);
         var result = await _mediator.Send(new GetRecentChangesQuery(limit), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -106,9 +100,7 @@ public class DashboardController : ControllerBase
     {
         days = Math.Clamp(days, 1, 365);
         var result = await _mediator.Send(new GetEventTypeDistributionQuery(days), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -129,9 +121,7 @@ public class DashboardController : ControllerBase
     {
         days = Math.Clamp(days, 1, 90);
         var result = await _mediator.Send(new GetSecurityEventsQuery(days), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -154,9 +144,7 @@ public class DashboardController : ControllerBase
         days = Math.Clamp(days, 1, 365);
         limit = Math.Clamp(limit, 1, 50);
         var result = await _mediator.Send(new GetTopBlockedIPsQuery(days, limit), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // ──────────────────────────────────────────────────────────
@@ -255,8 +243,6 @@ public class DashboardController : ControllerBase
         var query = new GetSubscriptionDashboardQuery();
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

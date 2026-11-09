@@ -1,7 +1,7 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using CRM.Domain.Interfaces;
 using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
 
 namespace CRM.Domain.Entities;
 
@@ -9,7 +9,11 @@ namespace CRM.Domain.Entities;
 /// CRM Opportunity aggregate root representing a qualified deal moving through the sales pipeline.
 /// Governed by D4/B row-level security (Owner, Team, and Manager grants).
 /// </summary>
-public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedRecord, IConcurrencyAwareEntity
+public class CrmOpportunity
+    : AuditableEntity<Guid>,
+        ITenantAwareEntity,
+        ICrmScopedRecord,
+        IConcurrencyAwareEntity
 {
     public Guid? TenantId { get; set; }
 
@@ -187,7 +191,13 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
     /// <summary>
     /// Transitions opportunity to a new active pipeline stage, snapshotting stage labels and advancing RowVersion.
     /// </summary>
-    public void MoveStage(Guid stageId, string stageKey, string labelEn, string? labelAr, int pipelineVersion)
+    public void MoveStage(
+        Guid stageId,
+        string stageKey,
+        string labelEn,
+        string? labelAr,
+        int pipelineVersion
+    )
     {
         if (IsClosed)
         {
@@ -212,7 +222,8 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
         DealKind dealKind,
         HqOutcomeKind? hqOutcomeKind = null,
         Guid? targetExistingTenantId = null,
-        string? approvalEvidenceRef = null)
+        string? approvalEvidenceRef = null
+    )
     {
         if (IsClosed)
         {
@@ -239,7 +250,8 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
         string? competitorName,
         DateTime closedAtUtc,
         Guid closedByUserId,
-        string? closeNotes = null)
+        string? closeNotes = null
+    )
     {
         if (IsClosed)
         {
@@ -259,7 +271,13 @@ public class CrmOpportunity : AuditableEntity<Guid>, ITenantAwareEntity, ICrmSco
     /// <summary>
     /// Reopens a previously Won or Lost deal, restoring it into an active stage and clearing closure metadata.
     /// </summary>
-    public void Reopen(Guid stageId, string stageKey, string labelEn, string? labelAr, int pipelineVersion)
+    public void Reopen(
+        Guid stageId,
+        string stageKey,
+        string labelEn,
+        string? labelAr,
+        int pipelineVersion
+    )
     {
         if (!IsClosed)
         {

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -48,22 +48,24 @@ public sealed class GetTenantDescendantCountQueryHandler
         }
         var decryptedId = decryptedIdDecrypted.Value;
 
-        if (!_currentUser.HasPermission("tenants.view")
-            || !_currentUser.CanAccessTenant(decryptedId))
+        if (
+            !_currentUser.HasPermission("tenants.view")
+            || !_currentUser.CanAccessTenant(decryptedId)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("tenants.view", ct);
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.view",
+            ct
+        );
         if (accessibleTenantIds is not null && !accessibleTenantIds.Contains(decryptedId))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        var count = await _tenantRepository.GetDescendantCountAsync(
-            decryptedId,
-            ct
-        );
+        var count = await _tenantRepository.GetDescendantCountAsync(decryptedId, ct);
         return Result<int>.Success(count);
     }
 }

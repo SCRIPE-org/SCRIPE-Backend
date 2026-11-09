@@ -25,7 +25,13 @@ public sealed class BindOptionSetCommandHandler
     }
 
     public Task<Result<OptionSetBindingResult>> Handle(
-        BindOptionSetCommand request, CancellationToken ct) =>
+        BindOptionSetCommand request,
+        CancellationToken ct
+    ) =>
         _applier.ApplyAsync(
-            request.FieldVersionId, request.OptionSetVersionId, expectAlreadyBound: false, ct);
+            request.FieldVersionId,
+            request.OptionSetVersionId,
+            expectAlreadyBound: false,
+            ct
+        );
 }

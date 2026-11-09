@@ -46,7 +46,8 @@ public sealed record ConflictEvaluation
         TimeInterval effectiveInterval,
         int? effectiveCapacity,
         int? consumedQuantity,
-        int? requestedQuantity)
+        int? requestedQuantity
+    )
     {
         IsAllowed = isAllowed;
         IsRetryable = isRetryable;
@@ -65,8 +66,19 @@ public sealed record ConflictEvaluation
         string explanation,
         int? effectiveCapacity = null,
         int? consumedQuantity = null,
-        int? requestedQuantity = null) =>
-        new(true, false, null, explanation, resourceId, effectiveInterval, effectiveCapacity, consumedQuantity, requestedQuantity);
+        int? requestedQuantity = null
+    ) =>
+        new(
+            true,
+            false,
+            null,
+            explanation,
+            resourceId,
+            effectiveInterval,
+            effectiveCapacity,
+            consumedQuantity,
+            requestedQuantity
+        );
 
     public static ConflictEvaluation Rejected(
         Guid resourceId,
@@ -75,8 +87,19 @@ public sealed record ConflictEvaluation
         string explanation,
         int? effectiveCapacity = null,
         int? consumedQuantity = null,
-        int? requestedQuantity = null) =>
-        new(false, false, reasonCode, explanation, resourceId, effectiveInterval, effectiveCapacity, consumedQuantity, requestedQuantity);
+        int? requestedQuantity = null
+    ) =>
+        new(
+            false,
+            false,
+            reasonCode,
+            explanation,
+            resourceId,
+            effectiveInterval,
+            effectiveCapacity,
+            consumedQuantity,
+            requestedQuantity
+        );
 
     /// <summary>
     /// Never returned by <see cref="ConflictEvaluator.Evaluate"/>. Exists so a persistence layer
@@ -86,6 +109,20 @@ public sealed record ConflictEvaluation
     /// <paramref name="guidance"/> carrying the "safe remediation guidance" the error taxonomy
     /// requires (Release 1 §17.1) instead of inventing a second result type.
     /// </summary>
-    public static ConflictEvaluation RetryRequired(Guid resourceId, TimeInterval effectiveInterval, string guidance) =>
-        new(false, true, ConflictReasonCode.ConcurrencyRetryRequired, guidance, resourceId, effectiveInterval, null, null, null);
+    public static ConflictEvaluation RetryRequired(
+        Guid resourceId,
+        TimeInterval effectiveInterval,
+        string guidance
+    ) =>
+        new(
+            false,
+            true,
+            ConflictReasonCode.ConcurrencyRetryRequired,
+            guidance,
+            resourceId,
+            effectiveInterval,
+            null,
+            null,
+            null
+        );
 }

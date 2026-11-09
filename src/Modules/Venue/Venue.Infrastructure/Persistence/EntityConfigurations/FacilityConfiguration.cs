@@ -26,7 +26,8 @@ public class FacilityConfiguration : IEntityTypeConfiguration<Facility>
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
         builder.Property(e => e.Description).HasMaxLength(1000);
 
-        builder.HasOne(e => e.VenueProfile)
+        builder
+            .HasOne(e => e.VenueProfile)
             .WithMany(v => v.Facilities)
             .HasForeignKey(e => e.VenueProfileId)
             .OnDelete(DeleteBehavior.Restrict);

@@ -23,6 +23,4 @@ public sealed record RevealCustomFieldValueCommand(
 /// <summary>
 /// Response containing the unmasked, decrypted custom field value.
 /// </summary>
-public sealed record RevealCustomFieldValueResponse(
-    object? Value
-);
+public sealed record RevealCustomFieldValueResponse(object? Value);

@@ -73,9 +73,12 @@ public sealed class CustomFieldPropertyForwardingTests
             .Select(p => $"{p.Name} ({p.PropertyType.Name})")
             .ToList();
 
-        missing.Should().BeEmpty(
-            "every property a client can send on CreateCustomFieldRequest must exist on the command "
-            + "with the same type, or be listed in CreateExemptions with a reason");
+        missing
+            .Should()
+            .BeEmpty(
+                "every property a client can send on CreateCustomFieldRequest must exist on the command "
+                    + "with the same type, or be listed in CreateExemptions with a reason"
+            );
     }
 
     [Fact]
@@ -90,9 +93,12 @@ public sealed class CustomFieldPropertyForwardingTests
             .Select(p => $"{p.Name} ({p.PropertyType.Name})")
             .ToList();
 
-        missing.Should().BeEmpty(
-            "every property a client can send on UpdateCustomFieldRequest must exist on the command "
-            + "with the same type, or be listed in UpdateExemptions with a reason");
+        missing
+            .Should()
+            .BeEmpty(
+                "every property a client can send on UpdateCustomFieldRequest must exist on the command "
+                    + "with the same type, or be listed in UpdateExemptions with a reason"
+            );
     }
 
     // ── Entity → Response ───────────────────────────────────────────────────────────────────────
@@ -108,12 +114,18 @@ public sealed class CustomFieldPropertyForwardingTests
     /// </summary>
     private static readonly Dictionary<string, string> ResponseExemptions = new()
     {
-        ["Id"] = "Encrypted by SecureIdMapper, so the response type is string while the entity's is Guid.",
-        ["FieldGroupId"] = "Lives on the FieldDefinition twin. Patched in by GetCustomFieldByIdQueryHandler after the mapping runs; the rule only ever sees the CustomField entity.",
-        ["Scope"] = "Derived from the TenantId and IsGloballyAvailable source columns, never persisted as an enum.",
-        ["IsGlobal"] = "Deprecated compatibility projection derived from scope, not a separately mutable property.",
-        ["IsInherited"] = "Caller-context affordance added by the query handler through ICustomFieldScopePolicy.",
-        ["CanManage"] = "Caller-context affordance added by the query handler through ICustomFieldScopePolicy.",
+        ["Id"] =
+            "Encrypted by SecureIdMapper, so the response type is string while the entity's is Guid.",
+        ["FieldGroupId"] =
+            "Lives on the FieldDefinition twin. Patched in by GetCustomFieldByIdQueryHandler after the mapping runs; the rule only ever sees the CustomField entity.",
+        ["Scope"] =
+            "Derived from the TenantId and IsGloballyAvailable source columns, never persisted as an enum.",
+        ["IsGlobal"] =
+            "Deprecated compatibility projection derived from scope, not a separately mutable property.",
+        ["IsInherited"] =
+            "Caller-context affordance added by the query handler through ICustomFieldScopePolicy.",
+        ["CanManage"] =
+            "Caller-context affordance added by the query handler through ICustomFieldScopePolicy.",
     };
 
     [Fact]
@@ -130,9 +142,12 @@ public sealed class CustomFieldPropertyForwardingTests
             .Select(p => p.Name)
             .ToList();
 
-        unsourced.Should().BeEmpty(
-            "every CustomFieldResponse property must be readable off the CustomField entity, or be "
-            + "listed in ResponseExemptions saying where it comes from instead");
+        unsourced
+            .Should()
+            .BeEmpty(
+                "every CustomFieldResponse property must be readable off the CustomField entity, or be "
+                    + "listed in ResponseExemptions saying where it comes from instead"
+            );
     }
 
     [Fact]
@@ -143,8 +158,8 @@ public sealed class CustomFieldPropertyForwardingTests
         // exemption nobody rechecks is how the mapping rule came to stop at ValidatorParam.
         var entityProps = PublicProps(typeof(CustomField)).Select(p => p.Name).ToHashSet();
 
-        ResponseExemptions.Keys
-            .Where(name => name != "Id") // Id genuinely exists on both, with different types.
+        ResponseExemptions
+            .Keys.Where(name => name != "Id") // Id genuinely exists on both, with different types.
             .Should()
             .NotIntersectWith(entityProps);
     }
@@ -156,7 +171,9 @@ public sealed class CustomFieldPropertyForwardingTests
     {
         // Named explicitly, not just covered by the reflection sweep above. This one shipped broken,
         // and a named test says so to whoever reads the file next.
-        PublicProps(typeof(CreateCustomFieldRequest)).Should().Contain(p => p.Name == "OptionsAr");
+        PublicProps(typeof(CreateCustomFieldRequest))
+            .Should()
+            .Contain(p => p.Name == "OptionsAr");
         PublicProps(typeof(CreateCustomFieldCommand)).Should().Contain(p => p.Name == "OptionsAr");
         PublicProps(typeof(UpdateCustomFieldRequest)).Should().Contain(p => p.Name == "OptionsAr");
         PublicProps(typeof(UpdateCustomFieldCommand)).Should().Contain(p => p.Name == "OptionsAr");
@@ -186,16 +203,24 @@ public sealed class CustomFieldPropertyForwardingTests
         // compiler never points at the hop that was missed. The failure here would be quiet and
         // specific -- an admin pins a field to Employee, the pin is dropped somewhere between the
         // request and the column, and the field silently keeps accepting references to anything.
-        foreach (var type in new[]
-                 {
-                     typeof(CreateCustomFieldRequest), typeof(CreateCustomFieldCommand),
-                     typeof(UpdateCustomFieldRequest), typeof(UpdateCustomFieldCommand),
-                     typeof(CustomFieldResponse), typeof(CustomField),
-                 })
+        foreach (
+            var type in new[]
+            {
+                typeof(CreateCustomFieldRequest),
+                typeof(CreateCustomFieldCommand),
+                typeof(UpdateCustomFieldRequest),
+                typeof(UpdateCustomFieldCommand),
+                typeof(CustomFieldResponse),
+                typeof(CustomField),
+            }
+        )
         {
-            PublicProps(type).Should().Contain(
-                p => p.Name == "ReferenceTargetEntityTypeKey",
-                $"{type.Name} must carry the reference target pin");
+            PublicProps(type)
+                .Should()
+                .Contain(
+                    p => p.Name == "ReferenceTargetEntityTypeKey",
+                    $"{type.Name} must carry the reference target pin"
+                );
         }
     }
 
@@ -206,15 +231,28 @@ public sealed class CustomFieldPropertyForwardingTests
         // pin every field that was never configured -- including every reference field created before
         // the column existed, whose next write would then be refused for disagreeing with a constraint
         // nobody set.
-        new CustomField().ReferenceTargetEntityTypeKey.Should().BeNull();
+        new CustomField()
+            .ReferenceTargetEntityTypeKey.Should()
+            .BeNull();
 
         new CreateCustomFieldRequest(
-                "staff", "k", "Label", null, null, null,
-                CustomFields.Domain.Enums.CustomFieldValueType.EntityReference, false, null, 0)
-            .ReferenceTargetEntityTypeKey.Should().BeNull();
+            "staff",
+            "k",
+            "Label",
+            null,
+            null,
+            null,
+            CustomFields.Domain.Enums.CustomFieldValueType.EntityReference,
+            false,
+            null,
+            0
+        )
+            .ReferenceTargetEntityTypeKey.Should()
+            .BeNull();
 
         new UpdateCustomFieldRequest("Label", null, null, null, false, null, 0, true)
-            .ReferenceTargetEntityTypeKey.Should().BeNull();
+            .ReferenceTargetEntityTypeKey.Should()
+            .BeNull();
     }
 
     [Fact]
@@ -224,12 +262,23 @@ public sealed class CustomFieldPropertyForwardingTests
         // why an exporter honouring it would have emitted zero columns -- ruling R10's finding.
         // Defaulting to false anywhere on the write path reintroduces it.
         new CreateCustomFieldRequest(
-                "staff", "k", "Label", null, null, null,
-                CustomFields.Domain.Enums.CustomFieldValueType.Text, false, null, 0)
-            .IsExportable.Should().BeTrue();
+            "staff",
+            "k",
+            "Label",
+            null,
+            null,
+            null,
+            CustomFields.Domain.Enums.CustomFieldValueType.Text,
+            false,
+            null,
+            0
+        )
+            .IsExportable.Should()
+            .BeTrue();
 
         new UpdateCustomFieldRequest("Label", null, null, null, false, null, 0, true)
-            .IsExportable.Should().BeTrue();
+            .IsExportable.Should()
+            .BeTrue();
 
         new CustomField().IsExportable.Should().BeTrue();
     }
@@ -240,11 +289,23 @@ public sealed class CustomFieldPropertyForwardingTests
         // Nothing is classified until someone classifies it. A non-None default would silently label
         // every existing field, and any masking built on it would then behave as though an admin had
         // made a decision they never made.
-        new CustomField().Sensitivity.Should().Be(CustomFields.Domain.Enums.FieldSensitivity.None);
+        new CustomField()
+            .Sensitivity.Should()
+            .Be(CustomFields.Domain.Enums.FieldSensitivity.None);
 
         new CreateCustomFieldRequest(
-                "staff", "k", "Label", null, null, null,
-                CustomFields.Domain.Enums.CustomFieldValueType.Text, false, null, 0)
-            .Sensitivity.Should().Be(CustomFields.Domain.Enums.FieldSensitivity.None);
+            "staff",
+            "k",
+            "Label",
+            null,
+            null,
+            null,
+            CustomFields.Domain.Enums.CustomFieldValueType.Text,
+            false,
+            null,
+            0
+        )
+            .Sensitivity.Should()
+            .Be(CustomFields.Domain.Enums.FieldSensitivity.None);
     }
 }

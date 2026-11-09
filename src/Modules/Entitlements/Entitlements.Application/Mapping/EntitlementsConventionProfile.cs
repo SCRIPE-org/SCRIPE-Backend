@@ -1,6 +1,5 @@
-
 using AstraFlow.Mapper.Conventions;
-using Core.Application.Abstractions;
+using Core.Application.Mapping.Resolvers;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 
@@ -35,11 +34,11 @@ namespace Entitlements.Application.Mapping;
 /// </summary>
 public sealed class EntitlementsConventionProfile : ConventionMappingProfile
 {
-    public EntitlementsConventionProfile(IIdEncryptionService idEncryption)
+    public EntitlementsConventionProfile()
     {
         // ── Feature → FeatureResponse ────────────────────────────────────────────
         CreateMap<Feature, FeatureResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.Name, m => m.Required())
             .ForMember(d => d.DisplayNameEn, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.DisplayNameAr, m => m.NullSubstitute(string.Empty))
@@ -57,7 +56,7 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
 
         // ── Feature → FeatureListResponse ───────────────────────────────────────
         CreateMap<Feature, FeatureListResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.Name, m => m.Required())
             .ForMember(d => d.DisplayNameEn, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.DisplayNameAr, m => m.NullSubstitute(string.Empty))
@@ -73,7 +72,7 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
 
         // ── InvoiceLineItem → InvoiceLineItemResponse ────────────────────────────
         CreateMap<InvoiceLineItem, InvoiceLineItemResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.Description, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.Quantity, m => m.Required())
             .ForMember(d => d.UnitPrice, m => m.Required())
@@ -81,9 +80,15 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
 
         // ── PaymentTransaction → PaymentTransactionResponse ──────────────────────
         CreateMap<PaymentTransaction, PaymentTransactionResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id) ?? string.Empty))
-            .ForMember(d => d.InvoiceId, m => m.ConvertUsing<Guid?>(s => s.InvoiceId, id => id.HasValue ? idEncryption.Encrypt(id.Value) ?? string.Empty : string.Empty))
-            .ForMember(d => d.TenantId, m => m.ConvertUsing<Guid>(s => s.TenantId, id => idEncryption.Encrypt(id) ?? string.Empty))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
+            .ForMember(
+                d => d.InvoiceId,
+                m => m.ConvertUsing(s => s.InvoiceId, SecureIdEncryptResolver.EncryptNullableString)
+            )
+            .ForMember(
+                d => d.TenantId,
+                m => m.ConvertUsing(s => s.TenantId, SecureIdEncryptResolver.Encrypt)
+            )
             .ForMember(d => d.Gateway, m => m.MapFrom(s => s.Gateway.ToString()))
             .ForMember(d => d.GatewayTransactionId, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.GatewayCustomerId, m => m.NullSubstitute(string.Empty))
@@ -97,7 +102,10 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
 
         // ── EditionFeature → EditionFeatureDto ──────────────────────────────────
         CreateMap<EditionFeature, EditionFeatureDto>()
-            .ForMember(d => d.FeatureId, m => m.ConvertUsing<Guid>(s => s.FeatureId, id => idEncryption.Encrypt(id)))
+            .ForMember(
+                d => d.FeatureId,
+                m => m.ConvertUsing(s => s.FeatureId, SecureIdEncryptResolver.Encrypt)
+            )
             .ForMember(d => d.FeatureName, m => m.MapFrom(s => s.Feature.Name))
             .ForMember(d => d.Value, m => m.NullSubstitute(string.Empty))
             .ForMember(d => d.ValueType, m => m.MapFrom(s => s.Feature.ValueType.ToString()))
@@ -113,7 +121,7 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
 
         // ── EditionCategory → EditionCategoryResponse ──────────────────────────
         CreateMap<EditionCategory, EditionCategoryResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.Name, m => m.Required())
             .ForMember(d => d.DisplayNameEn, m => m.Required())
             .ForMember(d => d.DisplayNameAr, m => m.MapFrom(s => s.DisplayNameAr))
@@ -125,7 +133,7 @@ public sealed class EntitlementsConventionProfile : ConventionMappingProfile
 
         // ── EditionCategory → EditionCategoryListResponse ──────────────────────
         CreateMap<EditionCategory, EditionCategoryListResponse>()
-            .ForMember(d => d.Id, m => m.ConvertUsing<Guid>(s => s.Id, id => idEncryption.Encrypt(id)))
+            .ForMember(d => d.Id, m => m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt))
             .ForMember(d => d.Name, m => m.Required())
             .ForMember(d => d.DisplayNameEn, m => m.Required())
             .ForMember(d => d.DisplayNameAr, m => m.MapFrom(s => s.DisplayNameAr))

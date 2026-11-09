@@ -1,13 +1,12 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Features.MessageTemplates.Queries;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -63,9 +62,7 @@ public class MessageTemplatesController : ControllerBase
             )
         );
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -164,7 +161,11 @@ public class MessageTemplatesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Publish(string id)
     {
-        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.PublishMessageTemplateCommand(id));
+        var result = await _mediator.Send(
+            new global::Core.Application.Features.MessageTemplates.Commands.PublishMessageTemplateCommand(
+                id
+            )
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -177,7 +178,11 @@ public class MessageTemplatesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Archive(string id)
     {
-        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.ArchiveMessageTemplateCommand(id));
+        var result = await _mediator.Send(
+            new global::Core.Application.Features.MessageTemplates.Commands.ArchiveMessageTemplateCommand(
+                id
+            )
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -192,7 +197,11 @@ public class MessageTemplatesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResetDesign(string id)
     {
-        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.ResetMessageTemplateDesignCommand(id));
+        var result = await _mediator.Send(
+            new global::Core.Application.Features.MessageTemplates.Commands.ResetMessageTemplateDesignCommand(
+                id
+            )
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 

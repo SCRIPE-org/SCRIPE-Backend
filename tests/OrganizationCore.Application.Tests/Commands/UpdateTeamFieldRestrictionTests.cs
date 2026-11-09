@@ -1,8 +1,8 @@
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
@@ -33,9 +33,11 @@ using Entity = OrganizationCore.Domain.Entities.Team;
 public sealed class UpdateTeamFieldRestrictionTests
 {
     private readonly ITeamRepository _repository = Substitute.For<ITeamRepository>();
-    private readonly IDepartmentRepository _departmentRepository = Substitute.For<IDepartmentRepository>();
+    private readonly IDepartmentRepository _departmentRepository =
+        Substitute.For<IDepartmentRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -125,7 +127,11 @@ public sealed class UpdateTeamFieldRestrictionTests
     {
         SetRestrictedFields("teams", "Name");
 
-        var command = new UpdateTeamCommand(EncryptedId, "Attacker Team Name", EncryptedDepartmentId);
+        var command = new UpdateTeamCommand(
+            EncryptedId,
+            "Attacker Team Name",
+            EncryptedDepartmentId
+        );
 
         var result = await RunThroughBehavior(command);
 

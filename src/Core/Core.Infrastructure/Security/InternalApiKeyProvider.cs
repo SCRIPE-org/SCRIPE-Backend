@@ -29,15 +29,17 @@ public static class InternalApiKeyProvider
                 return DevelopmentDefault;
 
             throw new InvalidOperationException(
-                $"{InternalServiceOnlyFilter.InternalApiKeyConfigPath} is not configured. " +
-                "Set a unique secret for this environment (secrets manager / environment variable).");
+                $"{InternalServiceOnlyFilter.InternalApiKeyConfigPath} is not configured. "
+                    + "Set a unique secret for this environment (secrets manager / environment variable)."
+            );
         }
 
         if (!isDevelopment && string.Equals(key, DevelopmentDefault, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                $"{InternalServiceOnlyFilter.InternalApiKeyConfigPath} is set to the development default. " +
-                "Configure a unique secret for this environment.");
+                $"{InternalServiceOnlyFilter.InternalApiKeyConfigPath} is set to the development default. "
+                    + "Configure a unique secret for this environment."
+            );
         }
 
         return key;

@@ -5,7 +5,8 @@ namespace Plugins.Application.Commands.DeprecatePluginDefinition;
 /// <summary>
 /// Validator for DeprecatePluginDefinitionCommand.
 /// </summary>
-public sealed class DeprecatePluginDefinitionCommandValidator : AbstractValidator<DeprecatePluginDefinitionCommand>
+public sealed class DeprecatePluginDefinitionCommandValidator
+    : AbstractValidator<DeprecatePluginDefinitionCommand>
 {
     public DeprecatePluginDefinitionCommandValidator()
     {

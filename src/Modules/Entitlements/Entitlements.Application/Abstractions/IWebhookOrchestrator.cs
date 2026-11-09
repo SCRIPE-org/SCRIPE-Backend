@@ -1,4 +1,3 @@
-
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
@@ -32,7 +31,8 @@ public interface IWebhookOrchestrator
         decimal amount,
         Currency currency,
         string gatewayTransactionId,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Record a successful recurring payment against an active TenantSubscription.
@@ -44,7 +44,8 @@ public interface IWebhookOrchestrator
         string gatewayTransactionId,
         decimal amount,
         Currency currency,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Records a failed tenant payment attempt without treating it as a refund.
@@ -58,15 +59,14 @@ public interface IWebhookOrchestrator
         decimal amount,
         Currency currency,
         string failureReason,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Cancel a TenantSubscription by gateway subscription ID.
     /// Sets Status=Canceled, IsActive=false, dispatches event, invalidates cache.
     /// </summary>
-    Task<Result> CancelTenantSubscriptionAsync(
-        string gatewaySubscriptionId,
-        CancellationToken ct);
+    Task<Result> CancelTenantSubscriptionAsync(string gatewaySubscriptionId, CancellationToken ct);
 
     /// <summary>
     /// Move a TenantSubscription to PastDue / grace period.
@@ -75,7 +75,8 @@ public interface IWebhookOrchestrator
     Task<Result> SuspendTenantSubscriptionAsync(
         string gatewaySubscriptionId,
         int graceDays,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Record a refund transaction against a TenantSubscription.
@@ -85,7 +86,8 @@ public interface IWebhookOrchestrator
         string gatewayTransactionId,
         decimal refundAmount,
         PaymentGatewayType gateway,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Record a gateway refund using its own identifier and the original payment identifier.
@@ -96,7 +98,8 @@ public interface IWebhookOrchestrator
         decimal refundAmount,
         Currency? refundCurrency,
         PaymentGatewayType gateway,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     // ── Flow B: User ↔ Tenant (via Platform commission) ───────────────────────
 
@@ -113,7 +116,8 @@ public interface IWebhookOrchestrator
         decimal grossAmount,
         Currency currency,
         string billingCycle,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Record a commission ledger entry for a completed user-to-tenant payment.
@@ -128,7 +132,8 @@ public interface IWebhookOrchestrator
         string gatewayTransactionId,
         decimal grossAmount,
         Currency currency,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     // ── Idempotency helper ─────────────────────────────────────────────────────
 
@@ -136,5 +141,8 @@ public interface IWebhookOrchestrator
     /// Returns true if the gateway transaction ID has already been processed.
     /// Prevents duplicate processing when gateways retry webhook delivery.
     /// </summary>
-    Task<bool> IsTransactionAlreadyProcessedAsync(string gatewayTransactionId, CancellationToken ct);
+    Task<bool> IsTransactionAlreadyProcessedAsync(
+        string gatewayTransactionId,
+        CancellationToken ct
+    );
 }

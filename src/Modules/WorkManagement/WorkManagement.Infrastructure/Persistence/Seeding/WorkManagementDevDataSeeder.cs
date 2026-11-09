@@ -18,7 +18,9 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("WorkManagementDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("WorkManagementDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<WorkManagementDbContext>();
 
@@ -35,7 +37,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.AhlyMainFacilityId,
                 AssigneeId = DevSeedConstants.AhlySuperAdminId,
-                CompletedAt = (DateTime?)null
+                CompletedAt = (DateTime?)null,
             },
             new
             {
@@ -48,7 +50,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.FalconRacquetFacilityId,
                 AssigneeId = DevSeedConstants.FalconSuperAdminId,
-                CompletedAt = (DateTime?)null
+                CompletedAt = (DateTime?)null,
             },
             new
             {
@@ -61,7 +63,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.ApexAquaticsFacilityId,
                 AssigneeId = DevSeedConstants.ApexSuperAdminId,
-                CompletedAt = (DateTime?)DateTime.UtcNow.AddHours(-14)
+                CompletedAt = (DateTime?)DateTime.UtcNow.AddHours(-14),
             },
             new
             {
@@ -74,7 +76,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.CityPitchFacilityId,
                 AssigneeId = DevSeedConstants.CitySuperAdminId,
-                CompletedAt = (DateTime?)null
+                CompletedAt = (DateTime?)null,
             },
             new
             {
@@ -87,14 +89,14 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.CommunityHubFacilityId,
                 AssigneeId = DevSeedConstants.CommunitySuperAdminId,
-                CompletedAt = (DateTime?)null
-            }
+                CompletedAt = (DateTime?)null,
+            },
         };
 
         foreach (var tc in taskConfigs)
         {
-            var existing = await context.WorkItems
-                .IgnoreQueryFilters()
+            var existing = await context
+                .WorkItems.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(w => w.TenantId == tc.TenantId && w.Title == tc.Title, ct);
             if (existing == null)
             {
@@ -111,35 +113,47 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                     OwnerEntityId = tc.OwnerId,
                     AssignedToId = tc.AssigneeId,
                     CompletedAt = tc.CompletedAt,
-                    CreatedAt = DateTime.UtcNow.AddDays(-5)
+                    CreatedAt = DateTime.UtcNow.AddDays(-5),
                 };
                 await context.WorkItems.AddAsync(workItem, ct);
                 await context.SaveChangesAsync(ct);
             }
         }
 
-        var crmFollowUpWorkItemId = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "CrmFollowUpWorkItem", 1);
-        var crmOpp2Id = DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.AhlyTenantId, "CrmOpportunity", 2);
-        var existingCrmFollowUp = await context.WorkItems
-            .IgnoreQueryFilters()
+        var crmFollowUpWorkItemId = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "CrmFollowUpWorkItem",
+            1
+        );
+        var crmOpp2Id = DevSeedConstants.CreateDeterministicGuid(
+            DevSeedConstants.AhlyTenantId,
+            "CrmOpportunity",
+            2
+        );
+        var existingCrmFollowUp = await context
+            .WorkItems.IgnoreQueryFilters()
             .FirstOrDefaultAsync(w => w.Id == crmFollowUpWorkItemId, ct);
         if (existingCrmFollowUp == null)
         {
-            await context.WorkItems.AddAsync(new WorkItem
-            {
-                Id = crmFollowUpWorkItemId,
-                TenantId = DevSeedConstants.AhlyTenantId,
-                Title = "Send updated cloud deployment specification",
-                Description = "Technical team requested final architecture diagram before formal sign-off.",
-                Priority = WorkItemPriority.Normal,
-                Status = WorkItemStatus.Todo,
-                DueAt = DateTime.UtcNow.AddDays(2),
-                OwnerEntityTypeKey = "crm.opportunity",
-                OwnerEntityId = crmOpp2Id,
-                AssignedToId = DevSeedConstants.AhlyCrmSalesRepAdminId,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow.AddHours(-12)
-            }, ct);
+            await context.WorkItems.AddAsync(
+                new WorkItem
+                {
+                    Id = crmFollowUpWorkItemId,
+                    TenantId = DevSeedConstants.AhlyTenantId,
+                    Title = "Send updated cloud deployment specification",
+                    Description =
+                        "Technical team requested final architecture diagram before formal sign-off.",
+                    Priority = WorkItemPriority.Normal,
+                    Status = WorkItemStatus.Todo,
+                    DueAt = DateTime.UtcNow.AddDays(2),
+                    OwnerEntityTypeKey = "crm.opportunity",
+                    OwnerEntityId = crmOpp2Id,
+                    AssignedToId = DevSeedConstants.AhlyCrmSalesRepAdminId,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow.AddHours(-12),
+                },
+                ct
+            );
             await context.SaveChangesAsync(ct);
         }
 

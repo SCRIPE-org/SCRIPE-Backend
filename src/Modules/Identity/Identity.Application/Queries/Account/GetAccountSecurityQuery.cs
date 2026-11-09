@@ -8,6 +8,3 @@ namespace Identity.Application.Queries.Account;
 /// Query for GET /api/v1/account/security (Page 2: Password, 2FA, Passkeys & Account Lockdown).
 /// </summary>
 public sealed record GetAccountSecurityQuery() : IQuery<Result<AccountSecurityDto>>;
-
-
-

@@ -1,11 +1,11 @@
+using AstraFlow.Mapper;
+using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using PartyKernel.Application.Queries;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
 
@@ -15,7 +15,8 @@ using Entity = PartyKernel.Domain.Entities.PartyRelationship;
 
 public sealed class GetPartyRelationshipByIdQueryHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository = Substitute.For<IPartyRelationshipRepository>();
+    private readonly IPartyRelationshipRepository _repository =
+        Substitute.For<IPartyRelationshipRepository>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -43,9 +44,12 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
             DateTime.UtcNow,
             null,
             DateTime.UtcNow,
-            null);
+            null
+        );
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<PartyRelationshipResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
@@ -77,7 +81,9 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

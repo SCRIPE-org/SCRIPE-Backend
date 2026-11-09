@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -68,7 +68,10 @@ public sealed partial class ImpersonateAdminCommandHandler
         var decryptedIdOrNull = _idEncryption.TryDecrypt(request.AdminId);
         if (decryptedIdOrNull is null)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("admin") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
         var decryptedId = decryptedIdOrNull.Value;
 
@@ -203,7 +206,9 @@ public sealed partial class ImpersonateAdminCommandHandler
         if (admin.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value, ct);
+                admin.TenantId.Value,
+                ct
+            );
             if (subInfo != null)
             {
                 subscriptionStatus = subInfo.Status;
@@ -223,5 +228,3 @@ public sealed partial class ImpersonateAdminCommandHandler
         );
     }
 }
-
-

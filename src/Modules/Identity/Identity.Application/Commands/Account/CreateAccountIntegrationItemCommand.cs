@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Identity.Application.DTOs.Account;
@@ -10,11 +10,7 @@ namespace Identity.Application.Commands.Account;
 /// </summary>
 public sealed record CreateAccountIntegrationItemCommand(
     CreateAccountIntegrationItemRequest Payload
-) : ICommand<CreatedAccountIntegrationItemResultDto>, IIdempotentCommand
+) : ICommand<CreatedAccountIntegrationItemResultDto>, IIdempotentCommand, IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
-
-
-
-

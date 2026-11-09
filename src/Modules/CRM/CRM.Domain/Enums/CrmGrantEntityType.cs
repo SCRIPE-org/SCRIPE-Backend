@@ -15,5 +15,5 @@ public enum CrmGrantEntityType
     Contact = 3,
 
     /// <summary>Commercial Opportunity entity target.</summary>
-    Opportunity = 4
+    Opportunity = 4,
 }

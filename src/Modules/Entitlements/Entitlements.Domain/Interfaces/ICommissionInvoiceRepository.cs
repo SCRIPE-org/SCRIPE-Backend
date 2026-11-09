@@ -13,25 +13,42 @@ public interface ICommissionInvoiceRepository
     /// <summary>Gets a tracked invoice for trusted cross-tenant background processing.</summary>
     Task<CommissionInvoice?> GetForSystemChargeAsync(
         Guid id,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Get all commission invoices for a tenant (paginated).</summary>
     Task<(IReadOnlyList<CommissionInvoice> Items, int TotalCount)> GetByTenantAsync(
-        Guid tenantId, CommissionInvoiceStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
+        Guid tenantId,
+        CommissionInvoiceStatus? status,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Paginated admin view — cross-tenant, filterable by status.</summary>
     Task<(IReadOnlyList<CommissionInvoice> Items, int TotalCount)> GetPagedAsync(
-        Guid? tenantId, CommissionInvoiceStatus? status, DateTime? from, DateTime? endDate,
-        int page, int pageSize, CancellationToken cancellationToken = default);
+        Guid? tenantId,
+        CommissionInvoiceStatus? status,
+        DateTime? from,
+        DateTime? endDate,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Find Pending invoices that are past DueDate and have remaining retries.
     /// Used by CommissionAutoChargeJob.
     /// </summary>
-    Task<IReadOnlyList<CommissionInvoice>> GetPendingForRetryAsync(int maxAttempts, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CommissionInvoice>> GetPendingForRetryAsync(
+        int maxAttempts,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Get admin summary stats (unbilled total, pending count, overdue count, collected this month).</summary>
-    Task<CommissionDashboardSummary> GetDashboardSummaryAsync(CancellationToken cancellationToken = default);
+    Task<CommissionDashboardSummary> GetDashboardSummaryAsync(
+        CancellationToken cancellationToken = default
+    );
 
     Task AddAsync(CommissionInvoice invoice, CancellationToken cancellationToken = default);
     void Update(CommissionInvoice invoice);

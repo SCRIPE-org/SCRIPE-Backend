@@ -15,7 +15,8 @@ namespace CRM.Application.Commands.Contacts;
 /// <summary>
 /// Handler for <see cref="CreateContactCommand"/> that provisions a CRM contact reference and links it to PartyKernel.
 /// </summary>
-public sealed partial class CreateContactCommandHandler : IRequestHandler<CreateContactCommand, Result<CrmContactDto>>
+public sealed partial class CreateContactCommandHandler
+    : IRequestHandler<CreateContactCommand, Result<CrmContactDto>>
 {
     private const string OperationKey = "crm.contacts.create";
 
@@ -41,7 +42,8 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
         ICrmPartyReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null)
+        ICrmPartyWriteFacade? partyWriteFacade = null
+    )
     {
         _contactRepository = contactRepository;
         _accountRepository = accountRepository;
@@ -57,30 +59,42 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
     /// <summary>
     /// Executes the contact creation workflow with PartyKernel integration and idempotency protection.
     /// </summary>
-    public async Task<Result<CrmContactDto>> Handle(CreateContactCommand request, CancellationToken ct)
+    public async Task<Result<CrmContactDto>> Handle(
+        CreateContactCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         string keyHash = string.Empty;
         string payloadHash = string.Empty;
         if (_idempotencyStore is not null)
         {
-            if (string.IsNullOrWhiteSpace(request.IdempotencyKey) ||
-                request.IdempotencyKey.Trim().Length is < 8 or > 128)
+            if (
+                string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                || request.IdempotencyKey.Trim().Length is < 8 or > 128
+            )
             {
                 return Error.Validation(
                     "CRM_IDEMPOTENCY_KEY_REQUIRED",
-                    "A valid Idempotency-Key header (8-128 characters) is required.");
+                    "A valid Idempotency-Key header (8-128 characters) is required."
+                );
             }
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(request.IdempotencyKey.Trim());
@@ -95,13 +109,15 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
                 request.FullNameEn,
                 request.FullNameAr,
                 request.Email,
-                request.Phone);
+                request.Phone
+            );
 
             var existingReceipt = await _idempotencyStore.GetReceiptAsync(
                 tenantId.Value,
                 OperationKey,
                 keyHash,
-                ct);
+                ct
+            );
 
             if (existingReceipt is not null)
             {
@@ -110,7 +126,13 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
                     return CrmIdempotencyHelper.PayloadMismatchError();
                 }
 
-                return await BuildReplayResponseAsync(existingReceipt, request, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    existingReceipt,
+                    request,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
             }
         }
 
@@ -124,16 +146,29 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
             var ensuredPersonId = await _partyWriteFacade.EnsurePersonPartyAsync(
                 request.FullNameEn.Trim(),
                 request.FullNameAr?.Trim(),
-                ct);
+                ct
+            );
 
             if (!string.IsNullOrWhiteSpace(request.Email))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(ensuredPersonId, "Email", request.Email.Trim(), true, ct);
+                await _partyWriteFacade.EnsureContactPointAsync(
+                    ensuredPersonId,
+                    "Email",
+                    request.Email.Trim(),
+                    true,
+                    ct
+                );
             }
 
             if (!string.IsNullOrWhiteSpace(request.Phone))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(ensuredPersonId, "Phone", request.Phone.Trim(), true, ct);
+                await _partyWriteFacade.EnsureContactPointAsync(
+                    ensuredPersonId,
+                    "Phone",
+                    request.Phone.Trim(),
+                    true,
+                    ct
+                );
             }
 
             decryptedPersonId = ensuredPersonId;
@@ -141,7 +176,10 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
 
         if (!decryptedPersonId.HasValue || decryptedPersonId.Value == Guid.Empty)
         {
-            return Error.Validation("CRM_CONTACT_INVALID_PARTY", "A valid contact selection or contact full name is required.");
+            return Error.Validation(
+                "CRM_CONTACT_INVALID_PARTY",
+                "A valid contact selection or contact full name is required."
+            );
         }
 
         Guid? primaryAccountId = null;
@@ -151,13 +189,19 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
             var decAcc = _idEncryption.TryDecrypt(request.PrimaryAccountId);
             if (!decAcc.HasValue || decAcc.Value == Guid.Empty)
             {
-                return Error.Validation("CRM_CONTACT_INVALID_ACCOUNT", "Invalid primary account identifier.");
+                return Error.Validation(
+                    "CRM_CONTACT_INVALID_ACCOUNT",
+                    "Invalid primary account identifier."
+                );
             }
 
             var acc = await _accountRepository.GetByIdAsync(decAcc.Value, ct);
             if (acc == null || acc.TenantId != tenantId.Value || acc.IsDeleted)
             {
-                return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "The specified primary account does not exist.");
+                return Error.NotFound(
+                    "CRM_ACCOUNT_NOT_FOUND",
+                    "The specified primary account does not exist."
+                );
             }
             primaryAccountId = decAcc.Value;
             linkedAccountRef = acc;
@@ -169,13 +213,20 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
                 linkedAccountRef.PartyId,
                 decryptedPersonId.Value,
                 "PrimaryContact",
-                ct);
+                ct
+            );
         }
 
-        var existing = await _contactRepository.GetByPersonPartyIdAsync(decryptedPersonId.Value, ct);
+        var existing = await _contactRepository.GetByPersonPartyIdAsync(
+            decryptedPersonId.Value,
+            ct
+        );
         if (existing != null && existing.TenantId == tenantId.Value && !existing.IsDeleted)
         {
-            return Error.Conflict("CRM_CONTACT_ALREADY_EXISTS", "A commercial contact already exists for this person.");
+            return Error.Conflict(
+                "CRM_CONTACT_ALREADY_EXISTS",
+                "A commercial contact already exists for this person."
+            );
         }
 
         var ownerUserId = callerUserId.Value;
@@ -184,7 +235,10 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
             var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
             if (!decOwner.HasValue || decOwner.Value == Guid.Empty)
             {
-                return Error.Validation("CRM_CONTACT_INVALID_OWNER", "Invalid owner user identifier.");
+                return Error.Validation(
+                    "CRM_CONTACT_INVALID_OWNER",
+                    "Invalid owner user identifier."
+                );
             }
             ownerUserId = decOwner.Value;
         }
@@ -195,7 +249,10 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
             var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
             if (!decTeam.HasValue || decTeam.Value == Guid.Empty)
             {
-                return Error.Validation("CRM_CONTACT_INVALID_TEAM", "Invalid owner team identifier.");
+                return Error.Validation(
+                    "CRM_CONTACT_INVALID_TEAM",
+                    "Invalid owner team identifier."
+                );
             }
             ownerTeamId = decTeam.Value;
         }
@@ -213,12 +270,18 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
             OwnerUserId = ownerUserId,
             OwnerTeamId = ownerTeamId,
             CreatedAt = utcNow,
-            CreatedBy = callerUserId.Value
+            CreatedBy = callerUserId.Value,
         };
 
         await _contactRepository.AddAsync(contact, ct);
 
-        var dto = await MapContactToDtoAsync(contact, linkedAccountRef, request, isReplay: false, ct);
+        var dto = await MapContactToDtoAsync(
+            contact,
+            linkedAccountRef,
+            request,
+            isReplay: false,
+            ct
+        );
 
         if (_idempotencyStore is not null)
         {
@@ -233,19 +296,21 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
                 StatusCode = 201,
                 ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
                 ExpiresAtUtc = utcNow.AddHours(24),
-                ReplayCount = 0
+                ReplayCount = 0,
             };
             _idempotencyStore.AddReceipt(receipt);
         }
 
-        var (savedPrimary, winningReceipt, raceError) = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            OperationKey,
-            keyHash,
-            payloadHash,
-            ct);
+        var (savedPrimary, winningReceipt, raceError) =
+            await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                _unitOfWork,
+                _idempotencyStore,
+                tenantId.Value,
+                OperationKey,
+                keyHash,
+                payloadHash,
+                ct
+            );
 
         if (!savedPrimary)
         {
@@ -253,7 +318,13 @@ public sealed partial class CreateContactCommandHandler : IRequestHandler<Create
                 return raceError;
 
             if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(winningReceipt, request, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    winningReceipt,
+                    request,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
         }
 
         return await MapContactToDtoAsync(contact, linkedAccountRef, request, isReplay: false, ct);

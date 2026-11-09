@@ -8,7 +8,11 @@ namespace CRM.Domain.Entities;
 /// Commercial contact projection referencing a canonical PartyKernel Person party (D1=B).
 /// Governed by D4/B row-level security.
 /// </summary>
-public class CrmContactPartyRef : AuditableEntity<Guid>, ITenantAwareEntity, ICrmScopedRecord, IConcurrencyAwareEntity
+public class CrmContactPartyRef
+    : AuditableEntity<Guid>,
+        ITenantAwareEntity,
+        ICrmScopedRecord,
+        IConcurrencyAwareEntity
 {
     /// <summary>
     /// Tenant identifier for multi-tenant isolation.

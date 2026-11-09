@@ -43,12 +43,19 @@ public sealed class MediaFileOwnershipReader(IRepository<MediaFile, Guid> mediaF
     : IMediaFileOwnershipReader
 {
     /// <inheritdoc />
-    public async Task<MediaFileDescriptor?> GetAsync(Guid mediaFileId, CancellationToken ct = default)
+    public async Task<MediaFileDescriptor?> GetAsync(
+        Guid mediaFileId,
+        CancellationToken ct = default
+    )
     {
         var file = await mediaFiles.GetByIdAsync(mediaFileId, ct);
 
         return file is null
             ? null
-            : new MediaFileDescriptor(file.OwnerEntityTypeKey, file.OwnerEntityId, file.ContentType);
+            : new MediaFileDescriptor(
+                file.OwnerEntityTypeKey,
+                file.OwnerEntityId,
+                file.ContentType
+            );
     }
 }

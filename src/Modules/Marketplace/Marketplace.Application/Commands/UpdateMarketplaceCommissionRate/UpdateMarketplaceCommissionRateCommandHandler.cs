@@ -24,18 +24,24 @@ public sealed class UpdateMarketplaceCommissionRateCommandHandler
     public UpdateMarketplaceCommissionRateCommandHandler(
         IMarketplaceCommissionSettingsRepository settingsRepo,
         IMarketplaceUnitOfWork unitOfWork,
-        ILogger<UpdateMarketplaceCommissionRateCommandHandler> logger)
+        ILogger<UpdateMarketplaceCommissionRateCommandHandler> logger
+    )
     {
         _settingsRepo = settingsRepo;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
 
-    public async Task<Result> Handle(UpdateMarketplaceCommissionRateCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        UpdateMarketplaceCommissionRateCommand request,
+        CancellationToken ct
+    )
     {
         // Defense in depth, in addition to the validator.
         if (request.Rate < 0m || request.Rate > 0.5m)
-            return Result.Failure(Error.Validation("Marketplace commission rate must be between 0% and 50%."));
+            return Result.Failure(
+                Error.Validation("Marketplace commission rate must be between 0% and 50%.")
+            );
 
         var settings = await _settingsRepo.GetAsync(ct);
 
@@ -44,7 +50,8 @@ public sealed class UpdateMarketplaceCommissionRateCommandHandler
             // Self-heal: singleton was somehow deleted -- recreate it.
             _logger.LogWarning(
                 "MarketplaceCommissionSettings singleton was missing -- recreating with rate {Rate}",
-                request.Rate);
+                request.Rate
+            );
             settings = new MarketplaceCommissionSettings
             {
                 Id = MarketplaceCommissionSettings.SingletonId,
@@ -60,7 +67,9 @@ public sealed class UpdateMarketplaceCommissionRateCommandHandler
 
             _logger.LogInformation(
                 "Marketplace global commission rate changed from {OldRate:P0} to {NewRate:P0}",
-                previousRate, request.Rate);
+                previousRate,
+                request.Rate
+            );
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

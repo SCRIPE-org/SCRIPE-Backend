@@ -6,9 +6,9 @@ using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using CRM.Application.Abstractions;
-using CRM.Application.DTOs.Activities;
 using CRM.Application.Authorization;
 using CRM.Application.Common;
+using CRM.Application.DTOs.Activities;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
@@ -18,7 +18,8 @@ namespace CRM.Application.Commands.Activities;
 /// <summary>
 /// Handler for <see cref="CreateActivityFollowUpCommand"/> that creates a linked WorkManagement follow-up task and CRM activity.
 /// </summary>
-public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandler<CreateActivityFollowUpCommand, Result<FollowUpCreatedResponseDto>>
+public sealed partial class CreateActivityFollowUpCommandHandler
+    : IRequestHandler<CreateActivityFollowUpCommand, Result<FollowUpCreatedResponseDto>>
 {
     private const string OperationKey = "crm.activities.create_follow_up";
 
@@ -46,7 +47,8 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmIdempotencyStore? idempotencyStore = null)
+        ICrmIdempotencyStore? idempotencyStore = null
+    )
     {
         _activityRepository = activityRepository;
         _leadRepository = leadRepository;
@@ -63,18 +65,27 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
     /// <summary>
     /// Executes the follow-up task and activity creation workflow.
     /// </summary>
-    public async Task<Result<FollowUpCreatedResponseDto>> Handle(CreateActivityFollowUpCommand request, CancellationToken ct)
+    public async Task<Result<FollowUpCreatedResponseDto>> Handle(
+        CreateActivityFollowUpCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
         {
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -85,7 +96,10 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
         var trimmedTitle = request.Title.Trim();
         if (trimmedTitle.Length > 200)
         {
-            return Error.Validation("CRM_FOLLOWUP_TITLE_TOO_LONG", "Follow-up title must be 200 characters or fewer.");
+            return Error.Validation(
+                "CRM_FOLLOWUP_TITLE_TOO_LONG",
+                "Follow-up title must be 200 characters or fewer."
+            );
         }
 
         var decActivityId = _idEncryption.TryDecrypt(request.ActivityId);
@@ -105,32 +119,69 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
             callerUserId.Value,
             DateTime.UtcNow,
             null,
-            ct);
+            ct
+        );
 
         if (activity.LeadId.HasValue)
         {
             var lead = await _leadRepository.GetByIdAsync(activity.LeadId.Value, ct);
-            if (lead == null || !_visibilityPolicy.IsVisible(lead, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+            if (
+                lead == null
+                || !_visibilityPolicy.IsVisible(
+                    lead,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    Array.Empty<Guid>(),
+                    activeGrants
+                )
+            )
             {
-                return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to attach follow-ups to this record.");
+                return Error.Forbidden(
+                    "CRM_ACCESS_DENIED",
+                    "You do not have permission to attach follow-ups to this record."
+                );
             }
         }
 
         if (activity.AccountId.HasValue)
         {
             var account = await _accountRepository.GetByIdAsync(activity.AccountId.Value, ct);
-            if (account == null || !_visibilityPolicy.IsVisible(account, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+            if (
+                account == null
+                || !_visibilityPolicy.IsVisible(
+                    account,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    Array.Empty<Guid>(),
+                    activeGrants
+                )
+            )
             {
-                return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to attach follow-ups to this record.");
+                return Error.Forbidden(
+                    "CRM_ACCESS_DENIED",
+                    "You do not have permission to attach follow-ups to this record."
+                );
             }
         }
 
         if (activity.OpportunityId.HasValue)
         {
             var opp = await _opportunityRepository.GetByIdAsync(activity.OpportunityId.Value, ct);
-            if (opp == null || !_visibilityPolicy.IsVisible(opp, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), activeGrants))
+            if (
+                opp == null
+                || !_visibilityPolicy.IsVisible(
+                    opp,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    Array.Empty<Guid>(),
+                    activeGrants
+                )
+            )
             {
-                return Error.Forbidden("CRM_ACCESS_DENIED", "You do not have permission to attach follow-ups to this record.");
+                return Error.Forbidden(
+                    "CRM_ACCESS_DENIED",
+                    "You do not have permission to attach follow-ups to this record."
+                );
             }
         }
 
@@ -145,16 +196,20 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
             trimmedTitle,
             request.Description,
             assigneeUserId,
-            request.DueAtUtc);
+            request.DueAtUtc
+        );
 
         if (_idempotencyStore is not null)
         {
-            if (string.IsNullOrWhiteSpace(request.IdempotencyKey) ||
-                request.IdempotencyKey.Trim().Length is < 8 or > 128)
+            if (
+                string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                || request.IdempotencyKey.Trim().Length is < 8 or > 128
+            )
             {
                 return Error.Validation(
                     "CRM_IDEMPOTENCY_KEY_REQUIRED",
-                    "A valid Idempotency-Key header (8-128 characters) is required.");
+                    "A valid Idempotency-Key header (8-128 characters) is required."
+                );
             }
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(request.IdempotencyKey.Trim());
@@ -162,7 +217,8 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
                 tenantId.Value,
                 OperationKey,
                 keyHash,
-                ct);
+                ct
+            );
 
             if (existingReceipt is not null)
             {
@@ -171,38 +227,55 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
                     return CrmIdempotencyHelper.PayloadMismatchError();
                 }
 
-                return await BuildReplayResponseAsync(existingReceipt, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    existingReceipt,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
             }
         }
         else
         {
             keyHash = Convert.ToHexStringLower(
-                SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId.Value:N}:{activity.Id:N}:{trimmedTitle}")));
+                SHA256.HashData(
+                    Encoding.UTF8.GetBytes($"{tenantId.Value:N}:{activity.Id:N}:{trimmedTitle}")
+                )
+            );
         }
 
-        var entityTypeKey = activity.LeadId.HasValue ? "crm.lead"
+        var entityTypeKey =
+            activity.LeadId.HasValue ? "crm.lead"
             : activity.AccountId.HasValue ? "crm.account"
             : "crm.opportunity";
 
-        var entityId = activity.LeadId ?? activity.AccountId ?? activity.OpportunityId ?? activity.Id;
+        var entityId =
+            activity.LeadId ?? activity.AccountId ?? activity.OpportunityId ?? activity.Id;
         var expectedFollowUpSummary = $"Follow-up scheduled: {trimmedTitle}";
 
         var existingParentActivities = await _activityRepository.GetActivitiesByParentAsync(
             activity.LeadId,
             activity.AccountId,
             activity.OpportunityId,
-            ct);
+            ct
+        );
 
         var existingFollowUp = existingParentActivities?.FirstOrDefault(a =>
-            a.TenantId == tenantId.Value &&
-            !a.IsDeleted &&
-            a.ActivityKind == SalesActivityKind.FollowUpLinked &&
-            a.WorkItemRefId.HasValue &&
-            string.Equals(a.Summary, expectedFollowUpSummary, StringComparison.Ordinal));
+            a.TenantId == tenantId.Value
+            && !a.IsDeleted
+            && a.ActivityKind == SalesActivityKind.FollowUpLinked
+            && a.WorkItemRefId.HasValue
+            && string.Equals(a.Summary, expectedFollowUpSummary, StringComparison.Ordinal)
+        );
 
         if (existingFollowUp != null && existingFollowUp.WorkItemRefId.HasValue)
         {
-            return await BuildResponseFromActivityAsync(existingFollowUp, callerUserId.Value, isReplay: true, ct);
+            return await BuildResponseFromActivityAsync(
+                existingFollowUp,
+                callerUserId.Value,
+                isReplay: true,
+                ct
+            );
         }
 
         var workItemResult = await _followUpTaskService.CreateFollowUpWorkItemAsync(
@@ -223,13 +296,17 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
         }
 
         var workItemId = workItemResult.Value;
-        var createdStatusResult = await _followUpTaskService.GetWorkItemStatusesAsync(new[] { workItemId }, ct);
-        var createdWorkItemStatus = createdStatusResult != null &&
-                                    createdStatusResult.IsSuccess &&
-                                    createdStatusResult.Value != null &&
-                                    createdStatusResult.Value.TryGetValue(workItemId, out var liveStatus)
-            ? liveStatus
-            : "Todo";
+        var createdStatusResult = await _followUpTaskService.GetWorkItemStatusesAsync(
+            new[] { workItemId },
+            ct
+        );
+        var createdWorkItemStatus =
+            createdStatusResult != null
+            && createdStatusResult.IsSuccess
+            && createdStatusResult.Value != null
+            && createdStatusResult.Value.TryGetValue(workItemId, out var liveStatus)
+                ? liveStatus
+                : "Todo";
 
         var actorDisplayName = _currentUser.Username ?? "CRM User";
         var utcNow = DateTime.UtcNow;
@@ -249,12 +326,18 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
             ActorUserId = callerUserId.Value,
             ActorDisplaySnapshot = actorDisplayName,
             OccurredAtUtc = utcNow,
-            IsActive = true
+            IsActive = true,
         };
 
         await _activityRepository.AddAsync(followUpActivity, ct);
 
-        var responseDto = MapToFollowUpResponse(followUpActivity, workItemId, createdWorkItemStatus, callerUserId.Value, isReplay: false);
+        var responseDto = MapToFollowUpResponse(
+            followUpActivity,
+            workItemId,
+            createdWorkItemStatus,
+            callerUserId.Value,
+            isReplay: false
+        );
 
         if (_idempotencyStore is not null)
         {
@@ -269,19 +352,21 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
                 StatusCode = 201,
                 ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(responseDto),
                 ExpiresAtUtc = utcNow.AddHours(24),
-                ReplayCount = 0
+                ReplayCount = 0,
             };
             _idempotencyStore.AddReceipt(receipt);
         }
 
-        var (savedPrimary, winningReceipt, raceError) = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            OperationKey,
-            keyHash,
-            payloadHash,
-            ct);
+        var (savedPrimary, winningReceipt, raceError) =
+            await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                _unitOfWork,
+                _idempotencyStore,
+                tenantId.Value,
+                OperationKey,
+                keyHash,
+                payloadHash,
+                ct
+            );
 
         if (!savedPrimary)
         {
@@ -289,7 +374,12 @@ public sealed partial class CreateActivityFollowUpCommandHandler : IRequestHandl
                 return raceError;
 
             if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(winningReceipt, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    winningReceipt,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
         }
 
         return responseDto;

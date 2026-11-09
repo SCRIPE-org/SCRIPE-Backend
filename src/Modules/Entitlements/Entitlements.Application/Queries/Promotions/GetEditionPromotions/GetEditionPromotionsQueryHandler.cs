@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Promotions.GetEditionPromotions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Promotions.GetEditionPromotions;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Promotions.GetEditionPromotions;

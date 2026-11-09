@@ -1,10 +1,10 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -12,7 +12,8 @@ namespace Identity.Application.Commands.Menu;
 /// Executes the business operations for processing the <see cref="ToggleWorkspacePin"/> command.
 /// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWorkspacePinCommand, Result<TogglePinResponse>>
+public sealed class ToggleWorkspacePinCommandHandler
+    : IRequestHandler<ToggleWorkspacePinCommand, Result<TogglePinResponse>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IWorkspaceRepository _workspaceRepository;
@@ -38,11 +39,17 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         _featureChecker = featureChecker;
     }
 
-    public async Task<Result<TogglePinResponse>> Handle(ToggleWorkspacePinCommand request, CancellationToken ct)
+    public async Task<Result<TogglePinResponse>> Handle(
+        ToggleWorkspacePinCommand request,
+        CancellationToken ct
+    )
     {
         // Guard: must be authenticated as an admin
         if (_currentUser.Id is not Guid adminId)
-            return Error.Forbidden("auth.notAuthenticated", "You must be authenticated to pin workspaces.");
+            return Error.Forbidden(
+                "auth.notAuthenticated",
+                "You must be authenticated to pin workspaces."
+            );
 
         // 1. Validate the workspace exists
         var workspace = await _workspaceRepository.GetByKeyAsync(request.WorkspaceKey, ct);
@@ -60,15 +67,26 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
             // are locked — unconditional on FeatureFlag, matching Gate 3 in the other Menu
             // handlers (GetMyMenuQueryHandler, BootstrapAdminPinsCommandHandler).
             if (!tenantId.HasValue)
-                return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
+                return Error.Forbidden(
+                    "workspace.locked",
+                    "You do not have access to this workspace."
+                );
 
             if (!string.IsNullOrEmpty(workspace.FeatureFlag))
             {
-                var isUnlocked = _currentUser.IsSuperAdmin
-                    || await _featureChecker.IsEnabledAsync(tenantId.Value, workspace.FeatureFlag, ct);
+                var isUnlocked =
+                    _currentUser.IsSuperAdmin
+                    || await _featureChecker.IsEnabledAsync(
+                        tenantId.Value,
+                        workspace.FeatureFlag,
+                        ct
+                    );
 
                 if (!isUnlocked)
-                    return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
+                    return Error.Forbidden(
+                        "workspace.locked",
+                        "You do not have access to this workspace."
+                    );
             }
         }
 
@@ -82,7 +100,10 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         if (adminPermissions != null && !string.IsNullOrEmpty(workspace.RequiredPermission))
         {
             if (!adminPermissions.Contains(workspace.RequiredPermission))
-                return Error.Forbidden("workspace.accessDenied", "You do not have access to this workspace.");
+                return Error.Forbidden(
+                    "workspace.accessDenied",
+                    "You do not have access to this workspace."
+                );
         }
 
         // 2c. Gate 5: Auto-compute — admin must have ≥ 1 accessible menu item in the workspace.
@@ -94,11 +115,14 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
             var hasAccessibleItem = allMenuItems
                 .Where(m => m.WorkspaceId == workspace.Id)
                 .Any(m =>
-                    string.IsNullOrEmpty(m.Resource) ||
-                    adminPermissions.Contains($"{m.Resource}.view")
+                    string.IsNullOrEmpty(m.Resource)
+                    || adminPermissions.Contains($"{m.Resource}.view")
                 );
             if (!hasAccessibleItem)
-                return Error.Forbidden("workspace.noAccess", "You do not have access to any items in this workspace.");
+                return Error.Forbidden(
+                    "workspace.noAccess",
+                    "You do not have access to any items in this workspace."
+                );
         }
 
         // 3. Check current pin state (scoped to current tenant context)
@@ -124,7 +148,12 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))
         {
-            var existingAfterRace = await _pinRepository.GetAsync(adminId, tenantContext, workspace.Id, ct);
+            var existingAfterRace = await _pinRepository.GetAsync(
+                adminId,
+                tenantContext,
+                workspace.Id,
+                ct
+            );
             return new TogglePinResponse(
                 IsPinned: true,
                 PinSortOrder: existingAfterRace?.SortOrder
@@ -149,11 +178,13 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         while (current != null)
         {
             var msg = current.Message;
-            if (msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
+            if (
+                msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("unique", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("IX_AdminWorkspacePins", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase))
+                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase)
+            )
                 return true;
             current = current.InnerException;
         }
