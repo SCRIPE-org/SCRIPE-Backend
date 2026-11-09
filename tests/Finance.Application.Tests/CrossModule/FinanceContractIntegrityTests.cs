@@ -87,7 +87,6 @@ public class FinanceContractIntegrityTests
             CreatedAt = DateTime.UtcNow.AddMinutes(-5)
         };
 
-        // Source reference lookup returns the pre-existing invoice
         _invoices.GetBySourceReferenceAsync(tenantId, idempotencyKey, Arg.Any<CancellationToken>())
             .Returns(existingInvoice);
 
@@ -98,7 +97,6 @@ public class FinanceContractIntegrityTests
         result.Value.InvoiceId.Should().Be(existingInvoiceId);
         result.Value.InvoiceNumber.Should().Be("INV-20261031-ABC123");
 
-        // Verify no duplicate entities were staged or saved
         await _invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
         await _lines.DidNotReceive().AddAsync(Arg.Any<CustomerInvoiceLine>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -131,5 +129,102 @@ public class FinanceContractIntegrityTests
         result.Value.Should().NotBeNull();
         result.Value!.InvoiceNumber.Should().Be("INV-20261031-XYZ888");
         result.Value.SourceReference.Should().Be(reference);
+    }
+
+    [Fact]
+    public async Task GetInvoiceByReference_FallbackToInvoiceNumber_UsesIndexedTenantQuery()
+    {
+        var tenantId = Guid.NewGuid();
+        var invNumber = "INV-20261108-UNINDEXED";
+        var invoice = new CustomerInvoice
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            InvoiceNumber = invNumber,
+            Status = InvoiceStatus.Issued,
+            TotalAmount = 1500m,
+            CurrencyCode = "SAR",
+            CustomerPartyId = Guid.NewGuid(),
+            PayerPartyId = Guid.NewGuid()
+        };
+
+        _invoices.GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
+            .Returns((CustomerInvoice?)null);
+
+        _invoices.GetByInvoiceNumberAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
+            .Returns(invoice);
+
+        var result = await _sut.GetInvoiceByReferenceAsync(tenantId, invNumber);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value!.InvoiceNumber.Should().Be(invNumber);
+
+        // Verify direct indexed repository lookup was called, not fragile pagination
+        await _invoices.Received(1).GetByInvoiceNumberAsync(tenantId, invNumber, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetReceivableDetailsByReference_VoidedInvoice_TreatsBalanceAsZeroAndNotOverdue()
+    {
+        var tenantId = Guid.NewGuid();
+        var invNumber = "INV-20261108-VOIDED";
+        var voidedInvoice = new CustomerInvoice
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            InvoiceNumber = invNumber,
+            Status = InvoiceStatus.Voided,
+            TotalAmount = 2500m,
+            PaidAmount = 0m,
+            AdjustmentAmount = 0m,
+            CurrencyCode = "SAR",
+            DueAtUtc = DateTime.UtcNow.AddDays(-10) // in the past, but invoice is voided!
+        };
+
+        _invoices.GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
+            .Returns(voidedInvoice);
+
+        var result = await _sut.GetReceivableDetailsByReferenceAsync(tenantId, invNumber);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value!.OutstandingAmount.Should().Be(0m);
+        result.Value.TotalAmount.Should().Be(0m);
+        result.Value.IsOverdue.Should().BeFalse();
+        result.Value.DaysOverdue.Should().Be(0);
+        result.Value.Status.Should().Be("Voided");
+    }
+
+    [Fact]
+    public async Task GetReceivableDetailsByReference_PartialPaymentAndAdjustments_CalculatesCanonicalBalance()
+    {
+        var tenantId = Guid.NewGuid();
+        var invNumber = "INV-20261108-PARTIAL";
+        var invoice = new CustomerInvoice
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            InvoiceNumber = invNumber,
+            Status = InvoiceStatus.PartiallyPaid,
+            TotalAmount = 1000m,
+            AdjustmentAmount = -100m, // -100 discount/adjustment -> EffectiveTotal = 900
+            PaidAmount = 400m,        // 400 paid -> Outstanding = 500
+            CurrencyCode = "SAR",
+            DueAtUtc = DateTime.UtcNow.AddDays(15)
+        };
+
+        _invoices.GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
+            .Returns(invoice);
+
+        var result = await _sut.GetReceivableDetailsByReferenceAsync(tenantId, invNumber);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value!.TotalAmount.Should().Be(1000m);
+        result.Value.AdjustmentAmount.Should().Be(-100m);
+        result.Value.PaidAmount.Should().Be(400m);
+        result.Value.OutstandingAmount.Should().Be(500m);
+        result.Value.IsOverdue.Should().BeFalse();
     }
 }

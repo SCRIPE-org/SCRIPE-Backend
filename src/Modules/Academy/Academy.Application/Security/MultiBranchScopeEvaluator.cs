@@ -15,6 +15,55 @@ namespace Academy.Application.Security;
 public static class MultiBranchScopeEvaluator
 {
     /// <summary>
+    /// Checks whether the user has tenant-wide administrative or directorial authority
+    /// that grants access to all branches within the specified tenant.
+    /// </summary>
+    public static bool HasTenantWideBranchAccess(ICurrentUser user, Guid targetTenantId)
+    {
+        if (targetTenantId == Guid.Empty || !user.CanAccessTenant(targetTenantId))
+        {
+            return false;
+        }
+
+        // System Protected Admin / Super Admin / Tenant Admin authority
+        if (user.IsSystemProtectedAdmin ||
+            user.IsSuperAdmin ||
+            (user.IsAdmin && user.CanAccessTenant(targetTenantId)) ||
+            user.HasRole("TENANT_SUPER_ADMIN") ||
+            user.HasRole("TenantAdmin") ||
+            user.HasRole("PlatformSuperAdmin") ||
+            user.HasRole("TENANT_ADMIN") ||
+            user.HasRole("TENANT_OWNER") ||
+            user.HasRole(AcademyRoleTemplateCatalog.TenantOwner) ||
+            user.HasRole("AcademyDirector") ||
+            user.HasRole(AcademyRoleTemplateCatalog.AcademyDirector) ||
+            user.HasRole("ACADEMY_DIRECTOR"))
+        {
+            return true;
+        }
+
+        // Explicit permission scope override: if user has a permission scope indicating all_branches or own_tenant
+        if (user.PermissionScopes != null)
+        {
+            foreach (var (perm, scope) in user.PermissionScopes)
+            {
+                if (perm.StartsWith("academy-", StringComparison.OrdinalIgnoreCase) &&
+                    (string.Equals(scope, "all_branches", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(scope, "own_tenant", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(scope, "all_tenants", StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (user.HasPermission(perm))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Evaluates whether an actor has authority to operate on an Academy resource located at targetBranchId
     /// within targetTenantId.
     /// </summary>
@@ -43,39 +92,10 @@ public static class MultiBranchScopeEvaluator
             return false;
         }
 
-        // 2. System Protected Admin / Super Admin / Tenant Admin authority
-        if (user.IsSystemProtectedAdmin ||
-            user.IsSuperAdmin ||
-            (user.IsAdmin && user.CanAccessTenant(targetTenantId)) ||
-            user.HasRole("TENANT_SUPER_ADMIN") ||
-            user.HasRole("TenantAdmin") ||
-            user.HasRole("PlatformSuperAdmin") ||
-            user.HasRole("TENANT_ADMIN") ||
-            user.HasRole("TENANT_OWNER") ||
-            user.HasRole(AcademyRoleTemplateCatalog.TenantOwner) ||
-            user.HasRole("AcademyDirector") ||
-            user.HasRole(AcademyRoleTemplateCatalog.AcademyDirector) ||
-            user.HasRole("ACADEMY_DIRECTOR"))
+        // 2. System Protected Admin / Super Admin / Tenant Admin / Director authority
+        if (HasTenantWideBranchAccess(user, targetTenantId))
         {
             return true;
-        }
-
-        // 3. Explicit permission scope override: if user has a permission scope indicating all_branches or own_tenant
-        if (user.PermissionScopes != null)
-        {
-            foreach (var (perm, scope) in user.PermissionScopes)
-            {
-                if (perm.StartsWith("academy-", StringComparison.OrdinalIgnoreCase) &&
-                    (string.Equals(scope, "all_branches", StringComparison.OrdinalIgnoreCase) ||
-                     string.Equals(scope, "own_tenant", StringComparison.OrdinalIgnoreCase) ||
-                     string.Equals(scope, "all_tenants", StringComparison.OrdinalIgnoreCase)))
-                {
-                    if (user.HasPermission(perm))
-                    {
-                        return true;
-                    }
-                }
-            }
         }
 
         // 4. Explicit operational branch grants

@@ -26,6 +26,16 @@ public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
         string sourceReference,
         CancellationToken ct = default);
 
+    Task<CustomerInvoice?> GetByInvoiceNumberAsync(
+        Guid tenantId,
+        string invoiceNumber,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<CustomerInvoice>> GetBySourceReferencesAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> sourceReferences,
+        CancellationToken ct = default);
+
     Task<(IReadOnlyList<CustomerInvoice> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
