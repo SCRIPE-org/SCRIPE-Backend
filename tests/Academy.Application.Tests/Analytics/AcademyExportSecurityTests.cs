@@ -195,4 +195,86 @@ public class AcademyExportSecurityTests
         bytes[1].Should().Be(0xBB);
         bytes[2].Should().Be(0xBF);
     }
+
+    [Fact]
+    public async Task A8_06_Export_WhenBranchIdOmitted_ShouldExportOnlyAuthorizedBranchSet()
+    {
+        // Arrange
+        var branchAuthorizedId = Guid.NewGuid();
+        var branchUnauthorizedId = Guid.NewGuid();
+
+        var offAuthorized = new ProgramOffering
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            ProgramId = _programId,
+            BranchId = branchAuthorizedId,
+            NameEn = "Football Authorized Branch",
+            MaxCapacity = 20,
+            Status = OfferingStatus.OpenForEnrollment
+        };
+        var offUnauthorized = new ProgramOffering
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            ProgramId = _programId,
+            BranchId = branchUnauthorizedId,
+            NameEn = "Football Unauthorized Branch",
+            MaxCapacity = 20,
+            Status = OfferingStatus.OpenForEnrollment
+        };
+
+        var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
+        offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ProgramOffering> { offAuthorized, offUnauthorized });
+
+        var branchRestrictedUser = Substitute.For<ICurrentUser>();
+        branchRestrictedUser.TenantId.Returns(_tenantId);
+        branchRestrictedUser.CanAccessTenant(_tenantId).Returns(true);
+        branchRestrictedUser.IsAdmin.Returns(false);
+        branchRestrictedUser.IsSuperAdmin.Returns(false);
+        branchRestrictedUser.IsSystemProtectedAdmin.Returns(false);
+        branchRestrictedUser.HasRole(Arg.Any<string>()).Returns(false);
+        branchRestrictedUser.HasPermission(Arg.Any<string>()).Returns(false);
+        branchRestrictedUser.GetClaim("branch_id").Returns(branchAuthorizedId.ToString());
+
+        var enrollments = new List<AcademyEnrollment>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = offAuthorized.Id,
+                AthleteId = Guid.NewGuid(),
+                Status = EnrollmentStatus.Active
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = offUnauthorized.Id,
+                AthleteId = Guid.NewGuid(),
+                Status = EnrollmentStatus.Active
+            }
+        };
+
+        var enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
+        enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var predicate = callInfo.Arg<Expression<Func<AcademyEnrollment, bool>>>().Compile();
+                return enrollments.Where(predicate).ToList();
+            });
+
+        var handler = new ExportAcademyOperationalDataQueryHandler(
+            enrollmentRepo, offeringRepo, _programRepo, _athleteRepo,
+            _groupRepo, _membershipRepo, _trialRepo, branchRestrictedUser);
+
+        // Act: Export enrollments without specifying BranchId
+        var result = await handler.Handle(new ExportAcademyOperationalDataQuery("enrollments", BranchId: null), CancellationToken.None);
+
+        // Assert: Only 1 row exported (the authorized branch enrollment)
+        result.IsSuccess.Should().BeTrue();
+        result.Value.RowCount.Should().Be(1);
+    }
 }

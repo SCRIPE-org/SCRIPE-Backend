@@ -361,4 +361,65 @@ public class AcademyFeesReceivablesTests
         result.IsSuccess.Should().BeTrue();
         result.Value.BlockedCapabilities.Should().Contain(c => c.Contains("InstallmentSchedules"));
     }
+
+    [Fact]
+    public async Task A7_06_WhenBranchIdOmitted_ShouldAggregateOnlyAuthorizedBranchSet()
+    {
+        // Arrange: User is restricted to Branch 1
+        var branchRestrictedUser = Substitute.For<ICurrentUser>();
+        branchRestrictedUser.TenantId.Returns(_tenantId);
+        branchRestrictedUser.CanAccessTenant(_tenantId).Returns(true);
+        branchRestrictedUser.IsAdmin.Returns(false);
+        branchRestrictedUser.IsSuperAdmin.Returns(false);
+        branchRestrictedUser.IsSystemProtectedAdmin.Returns(false);
+        branchRestrictedUser.HasRole(Arg.Any<string>()).Returns(false);
+        branchRestrictedUser.HasPermission(Arg.Any<string>()).Returns(false);
+        branchRestrictedUser.GetClaim("branch_id").Returns(_branchId1.ToString());
+
+        var enrollment1 = new AcademyEnrollment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            OfferingId = _offeringId1,
+            AthleteId = _athleteId1,
+            EnrollmentDate = new DateOnly(2026, 1, 10),
+            Status = EnrollmentStatus.Active,
+            BillingStatus = BillingStatus.Invoiced,
+            PriceAmount = 1500m,
+            PriceCurrency = "SAR"
+        };
+        var enrollment2 = new AcademyEnrollment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            OfferingId = _offeringId2,
+            AthleteId = _athleteId2,
+            EnrollmentDate = new DateOnly(2026, 1, 10),
+            Status = EnrollmentStatus.Active,
+            BillingStatus = BillingStatus.Invoiced,
+            PriceAmount = 2000m,
+            PriceCurrency = "SAR"
+        };
+
+        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var predicate = callInfo.Arg<Expression<Func<AcademyEnrollment, bool>>>().Compile();
+                return new List<AcademyEnrollment> { enrollment1, enrollment2 }.Where(predicate).ToList();
+            });
+
+        _financeContract.GetReceivablesBySourceReferencesAsync(_tenantId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(new List<FinanceReceivableDetailsDto>()));
+
+        var handler = new GetAcademyFeesReceivablesQueryHandler(
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, branchRestrictedUser);
+
+        // Act: Query with NO BranchId specified
+        var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(BranchId: null), CancellationToken.None);
+
+        // Assert: Must ONLY return enrollment from Branch 1
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Items.Should().ContainSingle(i => i.OfferingId == _offeringId1);
+        result.Value.Items.Should().NotContain(i => i.OfferingId == _offeringId2);
+    }
 }
