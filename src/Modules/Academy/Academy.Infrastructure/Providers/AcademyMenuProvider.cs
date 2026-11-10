@@ -49,7 +49,7 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         Route: "/academy/seasons",
                         Icon: "CalendarRange",
                         SortOrder: 2,
-                        Resource: "academy-seasons"
+                        Resource: "academy-programs"
                     ),
                     new(
                         Slug: "academy-sessions",
@@ -76,7 +76,7 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         Route: "/academy/fees-receivables",
                         Icon: "Receipt",
                         SortOrder: 5,
-                        Resource: "academy-finance"
+                        Resource: "academy-enrollments"
                     ),
                     new(
                         Slug: "academy-analytics",
@@ -85,7 +85,7 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         Route: "/academy/reports",
                         Icon: "BarChart3",
                         SortOrder: 6,
-                        Resource: "academy-analytics"
+                        Resource: "academy-overview"
                     ),
                 }.AsReadOnly()
             ),
