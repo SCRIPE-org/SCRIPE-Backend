@@ -66,7 +66,11 @@ public sealed class AcademyGroupsController : ControllerBase
             request.MaxCapacity,
             request.MinCapacity,
             request.ScheduleDescriptionEn,
-            request.ScheduleDescriptionAr
+            request.ScheduleDescriptionAr,
+            request.ScheduleDaysOfWeek,
+            request.ScheduleStartTime,
+            request.ScheduleEndTime,
+            request.ScheduleTimeZoneId
         );
 
         var result = await _mediator.Send(command, ct);
@@ -91,7 +95,11 @@ public sealed class AcademyGroupsController : ControllerBase
             request.MaxCapacity,
             request.Status,
             request.ScheduleDescriptionEn,
-            request.ScheduleDescriptionAr
+            request.ScheduleDescriptionAr,
+            request.ScheduleDaysOfWeek,
+            request.ScheduleStartTime,
+            request.ScheduleEndTime,
+            request.ScheduleTimeZoneId
         );
 
         var result = await _mediator.Send(command, ct);
@@ -204,7 +212,11 @@ public sealed record CreateTrainingGroupRequest(
     int MaxCapacity,
     int MinCapacity = 1,
     string? ScheduleDescriptionEn = null,
-    string? ScheduleDescriptionAr = null
+    string? ScheduleDescriptionAr = null,
+    IReadOnlyList<int>? ScheduleDaysOfWeek = null,
+    string? ScheduleStartTime = null,
+    string? ScheduleEndTime = null,
+    string? ScheduleTimeZoneId = null
 );
 
 public sealed record UpdateTrainingGroupRequest(
@@ -215,7 +227,11 @@ public sealed record UpdateTrainingGroupRequest(
     int MaxCapacity,
     TrainingGroupStatus Status,
     string? ScheduleDescriptionEn = null,
-    string? ScheduleDescriptionAr = null
+    string? ScheduleDescriptionAr = null,
+    IReadOnlyList<int>? ScheduleDaysOfWeek = null,
+    string? ScheduleStartTime = null,
+    string? ScheduleEndTime = null,
+    string? ScheduleTimeZoneId = null
 );
 
 public sealed record AssignAthleteToGroupRequest(

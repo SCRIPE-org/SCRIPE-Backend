@@ -17,7 +17,11 @@ public sealed record TrainingGroupDto(
     string Status,
     string? ScheduleDescriptionEn,
     string? ScheduleDescriptionAr,
-    IReadOnlyList<GroupCoachDto>? Coaches = null
+    IReadOnlyList<GroupCoachDto>? Coaches = null,
+    IReadOnlyList<int>? ScheduleDaysOfWeek = null,
+    string? ScheduleStartTime = null,
+    string? ScheduleEndTime = null,
+    string? ScheduleTimeZoneId = null
 );
 
 public sealed record GroupMembershipDto(

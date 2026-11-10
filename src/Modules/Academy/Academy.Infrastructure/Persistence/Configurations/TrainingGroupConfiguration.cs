@@ -16,6 +16,10 @@ public sealed class TrainingGroupConfiguration : IEntityTypeConfiguration<Traini
         builder.Property(e => e.Code).HasMaxLength(50);
         builder.Property(e => e.ScheduleDescriptionEn).HasMaxLength(500);
         builder.Property(e => e.ScheduleDescriptionAr).HasMaxLength(500);
+        builder.Property(e => e.ScheduleDaysOfWeek).HasMaxLength(50);
+        builder.Property(e => e.ScheduleStartTime).HasMaxLength(10);
+        builder.Property(e => e.ScheduleEndTime).HasMaxLength(10);
+        builder.Property(e => e.ScheduleTimeZoneId).HasMaxLength(100);
         builder.Property(e => e.RowVersion).IsRowVersion();
 
         builder.HasOne(e => e.Offering)

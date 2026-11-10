@@ -1,3 +1,4 @@
+using Academy.Application.Services;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -21,7 +22,11 @@ public sealed record CreateTrainingGroupCommand(
     int MaxCapacity,
     int MinCapacity = 1,
     string? ScheduleDescriptionEn = null,
-    string? ScheduleDescriptionAr = null
+    string? ScheduleDescriptionAr = null,
+    IReadOnlyList<int>? ScheduleDaysOfWeek = null,
+    string? ScheduleStartTime = null,
+    string? ScheduleEndTime = null,
+    string? ScheduleTimeZoneId = null
 ) : IRequest<Result<TrainingGroupDto>>;
 
 public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTrainingGroupCommand, Result<TrainingGroupDto>>
@@ -30,17 +35,20 @@ public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTr
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IBranchOperationsReader? _branchReader;
 
     public CreateTrainingGroupCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IBranchOperationsReader? branchReader = null)
     {
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _branchReader = branchReader;
     }
 
     public async Task<Result<TrainingGroupDto>> Handle(CreateTrainingGroupCommand request, CancellationToken ct)
@@ -63,6 +71,61 @@ public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTr
         if (request.MinCapacity < 1 || request.MinCapacity > request.MaxCapacity)
             return Result.Failure<TrainingGroupDto>(Error.Validation("MinCapacity must be between 1 and MaxCapacity."));
 
+        string? daysOfWeekStr = null;
+        string? startTime = request.ScheduleStartTime?.Trim();
+        string? endTime = request.ScheduleEndTime?.Trim();
+        string? timeZoneId = request.ScheduleTimeZoneId?.Trim();
+        string? descEn = request.ScheduleDescriptionEn?.Trim();
+        string? descAr = request.ScheduleDescriptionAr?.Trim();
+
+        if (request.ScheduleDaysOfWeek != null && request.ScheduleDaysOfWeek.Count > 0)
+        {
+            if (request.ScheduleDaysOfWeek.Any(d => d < 0 || d > 6))
+                return Result.Failure<TrainingGroupDto>(Error.Validation("ScheduleDaysOfWeek", "Days of week must be between 0 (Sunday) and 6 (Saturday)."));
+
+            var distinctSortedDays = request.ScheduleDaysOfWeek.Distinct().OrderBy(d => d).ToList();
+            daysOfWeekStr = string.Join(",", distinctSortedDays);
+        }
+
+        if (!string.IsNullOrEmpty(startTime) || !string.IsNullOrEmpty(endTime))
+        {
+            if (string.IsNullOrEmpty(startTime) || string.IsNullOrEmpty(endTime))
+                return Result.Failure<TrainingGroupDto>(Error.Validation("ScheduleTime", "Both start time and end time are required."));
+
+            if (!WeeklyScheduleFormatter.IsValidTimeRange(startTime, endTime, out var timeErr))
+                return Result.Failure<TrainingGroupDto>(Error.Validation("ScheduleTime", timeErr!));
+        }
+
+        if (!string.IsNullOrEmpty(daysOfWeekStr) && !string.IsNullOrEmpty(startTime) && !string.IsNullOrEmpty(endTime))
+        {
+            if (string.IsNullOrEmpty(timeZoneId))
+            {
+                if (_branchReader != null && offering.BranchId != Guid.Empty)
+                {
+                    try
+                    {
+                        var branchRes = await _branchReader.GetActiveByIdAsync(tenantId, offering.BranchId, ct);
+                        if (branchRes.IsSuccess && !string.IsNullOrWhiteSpace(branchRes.Value?.TimeZoneId))
+                        {
+                            timeZoneId = branchRes.Value.TimeZoneId;
+                        }
+                    }
+                    catch
+                    {
+                        // Fallback
+                    }
+                }
+                if (string.IsNullOrEmpty(timeZoneId))
+                {
+                    timeZoneId = "Asia/Riyadh";
+                }
+            }
+
+            var daysList = daysOfWeekStr.Split(',').Select(int.Parse).ToList();
+            descEn = WeeklyScheduleFormatter.FormatEn(daysList, startTime, endTime, timeZoneId);
+            descAr = WeeklyScheduleFormatter.FormatAr(daysList, startTime, endTime, timeZoneId);
+        }
+
         var group = new TrainingGroup
         {
             Id = Guid.NewGuid(),
@@ -75,12 +138,25 @@ public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTr
             MaxCapacity = request.MaxCapacity,
             ActiveMemberCount = 0,
             Status = TrainingGroupStatus.Active,
-            ScheduleDescriptionEn = request.ScheduleDescriptionEn?.Trim(),
-            ScheduleDescriptionAr = request.ScheduleDescriptionAr?.Trim()
+            ScheduleDescriptionEn = descEn,
+            ScheduleDescriptionAr = descAr,
+            ScheduleDaysOfWeek = daysOfWeekStr,
+            ScheduleStartTime = startTime,
+            ScheduleEndTime = endTime,
+            ScheduleTimeZoneId = timeZoneId
         };
 
         await _groupRepository.AddAsync(group, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        IReadOnlyList<int>? scheduleDays = null;
+        if (!string.IsNullOrEmpty(group.ScheduleDaysOfWeek))
+        {
+            scheduleDays = group.ScheduleDaysOfWeek
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(int.Parse)
+                .ToList();
+        }
 
         return new TrainingGroupDto(
             group.Id,
@@ -96,7 +172,12 @@ public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTr
             group.ActiveMemberCount,
             group.Status.ToString(),
             group.ScheduleDescriptionEn,
-            group.ScheduleDescriptionAr
+            group.ScheduleDescriptionAr,
+            null,
+            scheduleDays,
+            group.ScheduleStartTime,
+            group.ScheduleEndTime,
+            group.ScheduleTimeZoneId
         );
     }
 }
@@ -113,7 +194,11 @@ public sealed record UpdateTrainingGroupCommand(
     int MaxCapacity,
     TrainingGroupStatus Status,
     string? ScheduleDescriptionEn = null,
-    string? ScheduleDescriptionAr = null
+    string? ScheduleDescriptionAr = null,
+    IReadOnlyList<int>? ScheduleDaysOfWeek = null,
+    string? ScheduleStartTime = null,
+    string? ScheduleEndTime = null,
+    string? ScheduleTimeZoneId = null
 ) : IRequest<Result<TrainingGroupDto>>;
 
 public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTrainingGroupCommand, Result<TrainingGroupDto>>
@@ -122,17 +207,20 @@ public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTr
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IBranchOperationsReader? _branchReader;
 
     public UpdateTrainingGroupCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IBranchOperationsReader? branchReader = null)
     {
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _branchReader = branchReader;
     }
 
     public async Task<Result<TrainingGroupDto>> Handle(UpdateTrainingGroupCommand request, CancellationToken ct)
@@ -156,17 +244,100 @@ public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTr
         if (request.MinCapacity < 1 || request.MinCapacity > request.MaxCapacity)
             return Result.Failure<TrainingGroupDto>(Error.Validation("MinCapacity must be between 1 and MaxCapacity."));
 
+        string? daysOfWeekStr = group.ScheduleDaysOfWeek;
+        string? startTime = request.ScheduleStartTime != null ? request.ScheduleStartTime.Trim() : group.ScheduleStartTime;
+        string? endTime = request.ScheduleEndTime != null ? request.ScheduleEndTime.Trim() : group.ScheduleEndTime;
+        string? timeZoneId = request.ScheduleTimeZoneId != null ? request.ScheduleTimeZoneId.Trim() : group.ScheduleTimeZoneId;
+        string? descEn = request.ScheduleDescriptionEn?.Trim();
+        string? descAr = request.ScheduleDescriptionAr?.Trim();
+
+        if (request.ScheduleDaysOfWeek != null)
+        {
+            if (request.ScheduleDaysOfWeek.Count > 0)
+            {
+                if (request.ScheduleDaysOfWeek.Any(d => d < 0 || d > 6))
+                    return Result.Failure<TrainingGroupDto>(Error.Validation("ScheduleDaysOfWeek", "Days of week must be between 0 (Sunday) and 6 (Saturday)."));
+
+                var distinctSortedDays = request.ScheduleDaysOfWeek.Distinct().OrderBy(d => d).ToList();
+                daysOfWeekStr = string.Join(",", distinctSortedDays);
+            }
+            else
+            {
+                daysOfWeekStr = null;
+            }
+        }
+
+        if (request.ScheduleStartTime != null || request.ScheduleEndTime != null)
+        {
+            if (!string.IsNullOrEmpty(startTime) || !string.IsNullOrEmpty(endTime))
+            {
+                if (string.IsNullOrEmpty(startTime) || string.IsNullOrEmpty(endTime))
+                    return Result.Failure<TrainingGroupDto>(Error.Validation("ScheduleTime", "Both start time and end time are required."));
+
+                if (!WeeklyScheduleFormatter.IsValidTimeRange(startTime, endTime, out var timeErr))
+                    return Result.Failure<TrainingGroupDto>(Error.Validation("ScheduleTime", timeErr!));
+            }
+        }
+
+        if (!string.IsNullOrEmpty(daysOfWeekStr) && !string.IsNullOrEmpty(startTime) && !string.IsNullOrEmpty(endTime))
+        {
+            if (string.IsNullOrEmpty(timeZoneId))
+            {
+                if (_branchReader != null && offering.BranchId != Guid.Empty)
+                {
+                    try
+                    {
+                        var branchRes = await _branchReader.GetActiveByIdAsync(tenantId, offering.BranchId, ct);
+                        if (branchRes.IsSuccess && !string.IsNullOrWhiteSpace(branchRes.Value?.TimeZoneId))
+                        {
+                            timeZoneId = branchRes.Value.TimeZoneId;
+                        }
+                    }
+                    catch
+                    {
+                        // Fallback
+                    }
+                }
+                if (string.IsNullOrEmpty(timeZoneId))
+                {
+                    timeZoneId = "Asia/Riyadh";
+                }
+            }
+
+            var daysList = daysOfWeekStr.Split(',').Select(int.Parse).ToList();
+            descEn = WeeklyScheduleFormatter.FormatEn(daysList, startTime, endTime, timeZoneId);
+            descAr = WeeklyScheduleFormatter.FormatAr(daysList, startTime, endTime, timeZoneId);
+        }
+        else if (descEn == null && descAr == null)
+        {
+            descEn = group.ScheduleDescriptionEn;
+            descAr = group.ScheduleDescriptionAr;
+        }
+
         group.NameEn = request.NameEn.Trim();
         group.NameAr = request.NameAr.Trim();
         group.Code = request.Code?.Trim();
         group.MinCapacity = request.MinCapacity;
         group.MaxCapacity = request.MaxCapacity;
         group.Status = request.Status;
-        group.ScheduleDescriptionEn = request.ScheduleDescriptionEn?.Trim();
-        group.ScheduleDescriptionAr = request.ScheduleDescriptionAr?.Trim();
+        group.ScheduleDescriptionEn = descEn;
+        group.ScheduleDescriptionAr = descAr;
+        group.ScheduleDaysOfWeek = daysOfWeekStr;
+        group.ScheduleStartTime = startTime;
+        group.ScheduleEndTime = endTime;
+        group.ScheduleTimeZoneId = timeZoneId;
 
         _groupRepository.Update(group);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        IReadOnlyList<int>? scheduleDays = null;
+        if (!string.IsNullOrEmpty(group.ScheduleDaysOfWeek))
+        {
+            scheduleDays = group.ScheduleDaysOfWeek
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(int.Parse)
+                .ToList();
+        }
 
         return new TrainingGroupDto(
             group.Id,
@@ -182,12 +353,16 @@ public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTr
             group.ActiveMemberCount,
             group.Status.ToString(),
             group.ScheduleDescriptionEn,
-            group.ScheduleDescriptionAr
+            group.ScheduleDescriptionAr,
+            null,
+            scheduleDays,
+            group.ScheduleStartTime,
+            group.ScheduleEndTime,
+            group.ScheduleTimeZoneId
         );
     }
 }
 
-// ==========================================
 // 3. Archive Training Group
 // ==========================================
 public sealed record ArchiveTrainingGroupCommand(Guid Id) : IRequest<Result>;

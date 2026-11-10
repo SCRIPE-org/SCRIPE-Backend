@@ -22,6 +22,7 @@ public class AthleteTests
     private readonly IPartyKernelContract _partyContract = Substitute.For<IPartyKernelContract>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly IAthleteNumberGenerator _numberGenerator = Substitute.For<IAthleteNumberGenerator>();
 
     private readonly RegisterChildAthleteCommandHandler _registerChildHandler;
     private readonly RegisterAdultAthleteCommandHandler _registerAdultHandler;
@@ -50,14 +51,17 @@ public class AthleteTests
             .Returns(ci => Task.FromResult(new AthleteProfileDto(
                 Guid.NewGuid(), ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(0), true, Array.Empty<AthleteSportParticipationDto>())));
 
+        _numberGenerator.NextAthleteNumberAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult("ACA-2026-00001"));
+
         _registerChildHandler = new RegisterChildAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _currentUser, _localizer);
+            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser, _localizer);
 
         _registerAdultHandler = new RegisterAdultAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _currentUser);
+            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser);
 
         _linkSiblingHandler = new LinkSiblingAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _currentUser);
+            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser);
 
         _addParticipationHandler = new AddAthleteSportParticipationCommandHandler(
             _athleteRepository, _sportsContract, _currentUser);
@@ -221,6 +225,7 @@ public class AthleteTests
             DateOfBirth: new DateOnly(1995, 2, 5),
             Gender: "Male",
             NationalId: "NAT-CR7",
+            PhoneNumber: "+966500000003",
             EmergencyContactName: "Georgina",
             EmergencyContactPhone: "+966500000003",
             MedicalClearanceSigned: true,
@@ -559,6 +564,7 @@ public class AthleteTests
             DateOfBirth: dob,
             Gender: "Male",
             NationalId: "NAT-88888888",
+            PhoneNumber: "+966500000001",
             EmergencyContactName: "Emergency Name",
             EmergencyContactPhone: "+966500000002",
             MedicalClearanceSigned: true,

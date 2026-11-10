@@ -103,6 +103,15 @@ public sealed class GetTrainingGroupsQueryHandler : IRequestHandler<GetTrainingG
                 ));
             }
 
+            IReadOnlyList<int>? scheduleDays = null;
+            if (!string.IsNullOrEmpty(group.ScheduleDaysOfWeek))
+            {
+                scheduleDays = group.ScheduleDaysOfWeek
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(int.Parse)
+                    .ToList();
+            }
+
             resultList.Add(new TrainingGroupDto(
                 group.Id,
                 group.OfferingId,
@@ -118,7 +127,11 @@ public sealed class GetTrainingGroupsQueryHandler : IRequestHandler<GetTrainingG
                 group.Status.ToString(),
                 group.ScheduleDescriptionEn,
                 group.ScheduleDescriptionAr,
-                coachDtos
+                coachDtos,
+                scheduleDays,
+                group.ScheduleStartTime,
+                group.ScheduleEndTime,
+                group.ScheduleTimeZoneId
             ));
         }
 
@@ -188,6 +201,15 @@ public sealed class GetTrainingGroupByIdQueryHandler : IRequestHandler<GetTraini
             ));
         }
 
+        IReadOnlyList<int>? scheduleDays = null;
+        if (!string.IsNullOrEmpty(group.ScheduleDaysOfWeek))
+        {
+            scheduleDays = group.ScheduleDaysOfWeek
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(int.Parse)
+                .ToList();
+        }
+
         return new TrainingGroupDto(
             group.Id,
             group.OfferingId,
@@ -203,7 +225,11 @@ public sealed class GetTrainingGroupByIdQueryHandler : IRequestHandler<GetTraini
             group.Status.ToString(),
             group.ScheduleDescriptionEn,
             group.ScheduleDescriptionAr,
-            coachDtos
+            coachDtos,
+            scheduleDays,
+            group.ScheduleStartTime,
+            group.ScheduleEndTime,
+            group.ScheduleTimeZoneId
         );
     }
 }
