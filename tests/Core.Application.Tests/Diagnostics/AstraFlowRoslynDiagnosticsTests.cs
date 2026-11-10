@@ -11,7 +11,7 @@ using Xunit;
 namespace Core.Application.Tests.Diagnostics;
 
 /// <summary>
-/// Verifies compile-time Roslyn diagnostics in AstraFlow 2.2.0:
+/// Verifies compile-time Roslyn diagnostics in AstraFlow 2.3.0:
 /// 1. AFM001 (AstraFlowExecutableMapperGenerator):
 ///    - Emits compile-time Error when destination has sensitive properties (e.g. PasswordHash).
 ///    - Emits compile-time Error when destination is a positional record or non-supported shape.
@@ -33,7 +33,7 @@ public sealed class AstraFlowRoslynDiagnosticsTests
     private static readonly string GeneratorsDllPath = Path.Combine(
         NugetPackagesRoot,
         "astraflow.generators",
-        "2.2.0",
+        "2.3.0",
         "analyzers",
         "dotnet",
         "cs",
@@ -43,7 +43,7 @@ public sealed class AstraFlowRoslynDiagnosticsTests
     private static readonly string AnalyzersDllPath = Path.Combine(
         NugetPackagesRoot,
         "astraflow.analyzers",
-        "2.2.0",
+        "2.3.0",
         "analyzers",
         "dotnet",
         "cs",

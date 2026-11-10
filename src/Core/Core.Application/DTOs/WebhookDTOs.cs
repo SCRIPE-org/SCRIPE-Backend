@@ -16,7 +16,7 @@ public sealed record WebhookSubscriptionResponse(
     string? Description,
     string[] Events,
     bool IsActive,
-    string Secret,
+    [property: AstraFlow.Security.AstraSensitive] string Secret,
     bool HasPreviousSecret,
     DateTime? PreviousSecretExpiresAt,
     int MaxRetries,

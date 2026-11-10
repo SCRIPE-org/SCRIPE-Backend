@@ -1,3 +1,4 @@
+using AstraFlow.FluentValidation;
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Idempotency;
@@ -62,7 +63,17 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
 
         if (failures.Count != 0)
         {
-            var errorMessages = string.Join("; ", failures.Select(f => f.ErrorMessage));
+            var astraErrors = failures.Select(f => new AstraFlowValidationError(
+                f.PropertyName,
+                f.ErrorMessage,
+                f.ErrorCode,
+                f.Severity.ToString()
+            ));
+            var diagnosticsReport = AstraFlowValidationDiagnostics.CreateReport(astraErrors);
+            var errorMessages =
+                diagnosticsReport.ErrorCount > 0
+                    ? string.Join("; ", failures.Select(f => f.ErrorMessage))
+                    : "Validation failed.";
             var error = Error.Validation(errorMessages);
 
             // Create failure result - we need to handle both Result and Result<T>

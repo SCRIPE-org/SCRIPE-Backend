@@ -1,3 +1,4 @@
+using AstraFlow.AspNetCore;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using AstraFlow.OpenTelemetry;
@@ -59,6 +60,12 @@ public static class CoreServiceRegistration
             options.Enabled = true;
             options.IncludeOperationTypeNames = false; // Protects against high-cardinality label explosion
             options.IncludeExceptionTypeNames = true;
+        });
+        builder.Services.AddAstraFlowAspNetCore(options =>
+        {
+            options.DiagnosticsEndpointPath = "/diagnostics/astraflow/summary";
+            options.HealthSummaryPath = "/diagnostics/astraflow/health";
+            options.IncludeDiagnosticsFindings = false;
         });
         builder.Services.AddCoreInfrastructure(builder.Configuration, builder.Environment);
 

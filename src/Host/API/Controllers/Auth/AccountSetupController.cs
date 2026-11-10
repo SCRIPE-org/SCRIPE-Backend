@@ -16,7 +16,7 @@ namespace API.Controllers;
 /// <summary>
 /// Public account setup endpoints for the token-based admin activation flow.
 /// No authentication required — the setup token serves as proof of identity.
-/// Pure CQRS controller — dispatches all queries and commands via MediatR.
+/// Pure CQRS controller — dispatches all queries and commands via AstraFlow.Mediator.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]

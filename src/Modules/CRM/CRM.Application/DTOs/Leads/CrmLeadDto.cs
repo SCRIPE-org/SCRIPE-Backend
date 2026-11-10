@@ -1,3 +1,4 @@
+using AstraFlow.Security;
 using CRM.Domain.Enums;
 
 namespace CRM.Application.DTOs.Leads;
@@ -14,10 +15,10 @@ public sealed record CrmLeadDto(
     string? CompanyName,
     string? SubmissionCompanyName,
     string? SubmissionContactName,
-    string? Email,
-    string? SubmissionEmail,
-    string? Phone,
-    string? SubmissionPhone,
+    [property: AstraSensitive] string? Email,
+    [property: AstraSensitive] string? SubmissionEmail,
+    [property: AstraSensitive] string? Phone,
+    [property: AstraSensitive] string? SubmissionPhone,
     LeadStatus Status,
     string StatusName,
     string LifecycleStatus,
@@ -27,7 +28,7 @@ public sealed record CrmLeadDto(
     decimal? EstimatedValue,
     string Currency,
     string? Notes,
-    string? SubmissionMessage,
+    [property: AstraSensitive] string? SubmissionMessage,
     string? DisqualificationReason,
     string? DisqualificationReasonCode,
     string? QualificationNotes,

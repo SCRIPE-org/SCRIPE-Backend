@@ -23,4 +23,11 @@ public static partial class CourtMaps
     /// </summary>
     [AstraGenerateMapping]
     public static partial CourtResponse ToResponse(this Court court);
+
+    /// <summary>
+    /// Maps a <see cref="CourtCluster"/> domain model to a <see cref="CourtClusterDto"/>
+    /// utilizing AstraFlow 2.3.0 collection mapping projections.
+    /// </summary>
+    [AstraGenerateMapping]
+    public static partial CourtClusterDto ToClusterDto(this CourtCluster cluster);
 }

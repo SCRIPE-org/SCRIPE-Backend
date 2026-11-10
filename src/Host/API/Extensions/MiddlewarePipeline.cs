@@ -1,5 +1,6 @@
 using System.Globalization;
 using API.Middleware;
+using AstraFlow.AspNetCore;
 using Core.Infrastructure.Observability;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Localization;
@@ -85,6 +86,9 @@ public static class MiddlewarePipeline
                             Results.Content(reporter.CreateMarkdownReport(), "text/markdown")
                     )
                     .ExcludeFromDescription();
+
+                app.MapAstraFlowDiagnostics();
+                app.MapAstraFlowHealthSummary();
             }
         }
         else

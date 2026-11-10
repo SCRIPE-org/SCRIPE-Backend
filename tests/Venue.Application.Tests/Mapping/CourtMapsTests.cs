@@ -75,4 +75,65 @@ public class CourtMapsTests
         response.Capacity.Should().Be(2);
         response.IsActive.Should().BeTrue();
     }
+
+    [Fact]
+    public void ToClusterDto_ShouldMapCollectionProjections_AccuratelyWithZeroReflection()
+    {
+        // Arrange - AstraFlow 2.3.0 collection mapping test
+        var cluster = new CourtCluster
+        {
+            Id = "cluster_padel_west",
+            Name = "West Padel Pavilion",
+            SurfaceTypes = ["Glass", "Mondo Super-Turf"],
+            Courts =
+            [
+                new Court
+                {
+                    Id = "c1",
+                    Name = "Padel 1",
+                    SurfaceType = "Glass",
+                    HourlyRate = 60m,
+                    IsIndoor = true,
+                    Capacity = 4,
+                    IsActive = true,
+                },
+                new Court
+                {
+                    Id = "c2",
+                    Name = "Padel 2",
+                    SurfaceType = "Mondo Super-Turf",
+                    HourlyRate = 70m,
+                    IsIndoor = false,
+                    Capacity = 4,
+                    IsActive = true,
+                },
+            ],
+        };
+
+        // Act - Invoke source-generated collection mapping
+        var dto = cluster.ToClusterDto();
+
+        // Assert
+        dto.Should().NotBeNull();
+        dto.Id.Should().Be("cluster_padel_west");
+        dto.Name.Should().Be("West Padel Pavilion");
+        dto.SurfaceTypes.Should().HaveCount(2);
+        dto.SurfaceTypes.Should().ContainInOrder("Glass", "Mondo Super-Turf");
+        dto.Courts.Should().HaveCount(2);
+        dto.Courts[0].Id.Should().Be("c1");
+        dto.Courts[0].Name.Should().Be("Padel 1");
+        dto.Courts[1].Id.Should().Be("c2");
+        dto.Courts[1].SurfaceType.Should().Be("Mondo Super-Turf");
+    }
+
+    [Fact]
+    public void ToClusterDto_WhenSourceIsNull_ThrowsArgumentNullException()
+    {
+        // Arrange
+        CourtCluster? nullCluster = null;
+
+        // Act & Assert
+        var act = () => nullCluster!.ToClusterDto();
+        act.Should().Throw<ArgumentNullException>();
+    }
 }

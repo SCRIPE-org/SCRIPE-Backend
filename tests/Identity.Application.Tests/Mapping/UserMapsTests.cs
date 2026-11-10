@@ -114,4 +114,34 @@ public class UserMapsTests
             .Should()
             .BeNull("LastTwoFactorCodeUsed must not exist on UserDto");
     }
+
+    [Fact]
+    public void UserDto_And_UserSecurityDto_SensitiveFields_AreDecoratedWithAstraSensitiveAttribute()
+    {
+        // Assert - UserDto PII fields
+        typeof(UserDto)
+            .GetProperty("Email")!
+            .GetCustomAttributes(typeof(AstraFlow.Security.AstraSensitiveAttribute), inherit: true)
+            .Should()
+            .NotBeEmpty("Email is PII and decorated with [AstraSensitive]");
+
+        typeof(UserDto)
+            .GetProperty("PhoneNumber")!
+            .GetCustomAttributes(typeof(AstraFlow.Security.AstraSensitiveAttribute), inherit: true)
+            .Should()
+            .NotBeEmpty("PhoneNumber is PII and decorated with [AstraSensitive]");
+
+        // Assert - UserSecurityDto credentials
+        typeof(UserSecurityDto)
+            .GetProperty("PasswordHash")!
+            .GetCustomAttributes(typeof(AstraFlow.Security.AstraSensitiveAttribute), inherit: true)
+            .Should()
+            .NotBeEmpty("PasswordHash is sensitive and decorated with [AstraSensitive]");
+
+        typeof(UserSecurityDto)
+            .GetProperty("TwoFactorSecret")!
+            .GetCustomAttributes(typeof(AstraFlow.Security.AstraSensitiveAttribute), inherit: true)
+            .Should()
+            .NotBeEmpty("TwoFactorSecret is sensitive and decorated with [AstraSensitive]");
+    }
 }

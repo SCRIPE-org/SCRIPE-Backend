@@ -1,3 +1,5 @@
+using AstraFlow.Security;
+
 namespace PartyKernel.Application.DTOs;
 
 /// <summary>
@@ -7,7 +9,7 @@ public sealed record PartyOrganizationResponse(
     string Id,
     string PartyId,
     string LegalName,
-    string? TaxId,
+    [property: AstraSensitive] string? TaxId,
     DateTime CreatedAt,
     DateTime? ModifiedAt
 );

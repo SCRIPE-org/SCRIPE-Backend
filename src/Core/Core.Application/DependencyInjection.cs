@@ -1,7 +1,9 @@
 using AstraFlow.Diagnostics;
+using AstraFlow.FluentValidation;
 using AstraFlow.Mapper;
 using AstraFlow.Mapper.Conventions;
 using AstraFlow.Mediator;
+using AstraFlow.Security;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -42,12 +44,22 @@ public static class ApplicationServiceExtensions
             services.Configure<ScripeAstraFlowDiagnosticsOptions>(
                 configuration.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
             );
+            services.Configure<AstraFlowValidationOptions>(
+                configuration.GetSection("AstraFlow:FluentValidation")
+            );
         }
         else
         {
             services.AddOptions<MappingOptions>();
             services.AddOptions<ScripeAstraFlowDiagnosticsOptions>();
+            services.AddOptions<AstraFlowValidationOptions>();
         }
+
+        // ── AstraFlow Security (Sensitive Data & Redaction Governance) ─────────
+        services.AddSingleton(_ => new AstraFlowSensitiveDataPolicy());
+        services.AddSingleton(sp => new AstraFlowRedactionPolicy(
+            sp.GetRequiredService<AstraFlowSensitiveDataPolicy>()
+        ));
 
         // ── Request-Scoped Idempotency Context & Engine ────────────────────────
         services.AddScoped<IIdempotencyContext, IdempotencyContext>();
@@ -105,7 +117,7 @@ public static class ApplicationServiceExtensions
             builder.AddOpenStreamBehavior(typeof(StreamLoggingBehavior<,>));
         });
 
-        // ── Notification publish strategy (AstraFlow v2.2.0 Concurrency Safety) ────
+        // ── Notification publish strategy (AstraFlow v2.3.0 Concurrency Safety) ────
         // Sequential strategy is mandatory to eliminate EF Core DbContext thread-safety races
         // when multiple handlers in the same request scope access scoped repositories.
         // Continue failure policy: all handlers run even if one fails.

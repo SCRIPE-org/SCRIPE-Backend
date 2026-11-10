@@ -48,7 +48,8 @@
     <PackageReference Include="SkiaSharp" Version="3.119.2" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
 
-    <!-- OpenTelemetry: Observability (Phase 9) -->
+    <!-- OpenTelemetry & EF Core Mapping: AstraFlow 2.3.0 -->
+    <PackageReference Include="AstraFlow.Mapper.EntityFrameworkCore" />
     <PackageReference Include="AstraFlow.OpenTelemetry" />
     <PackageReference Include="OpenTelemetry.Api" Version="1.18.0" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.18.0" />

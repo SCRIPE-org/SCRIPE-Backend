@@ -25,6 +25,7 @@ public sealed class SecureIdEncryptResolver
         IConventionValueResolver<Guid?, string?>
 {
     private static IIdEncryptionService? s_encryptionService;
+    private readonly IIdEncryptionService? _encryptionService;
     private readonly SecureIdMapper? _mapper;
 
     /// <summary>
@@ -41,7 +42,8 @@ public sealed class SecureIdEncryptResolver
         SecureIdMapper? mapper = null
     )
     {
-        s_encryptionService = encryptionService;
+        _encryptionService = encryptionService;
+        s_encryptionService ??= encryptionService;
         _mapper = mapper;
     }
 
@@ -82,11 +84,18 @@ public sealed class SecureIdEncryptResolver
             : string.Empty;
 
     /// <inheritdoc />
-    public string Resolve(Guid source) => _mapper?.Encrypt(source) ?? Encrypt(source);
+    public string Resolve(Guid source) =>
+        _mapper?.Encrypt(source) ?? _encryptionService?.Encrypt(source) ?? Encrypt(source);
 
     /// <inheritdoc />
     public string? Resolve(Guid? source) =>
-        source.HasValue ? (_mapper?.Encrypt(source.Value) ?? Encrypt(source.Value)) : null;
+        source.HasValue
+            ? (
+                _mapper?.Encrypt(source.Value)
+                ?? _encryptionService?.Encrypt(source.Value)
+                ?? Encrypt(source.Value)
+            )
+            : null;
 }
 
 /// <summary>

@@ -1,4 +1,7 @@
 using AstraFlow.Diagnostics;
+using AstraFlow.Mapper;
+using AstraFlow.Mapper.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -118,6 +121,21 @@ public static class AstraFlowStartupDiagnostics
                     + $"To skip this check, set 'AstraFlow:Diagnostics:ThrowOnErrors' to false in appsettings.json."
             );
         }
+    }
+
+    /// <summary>
+    /// Validates registered AstraFlow projections against an EF Core <see cref="DbContext"/>
+    /// using <c>AstraFlow.Mapper.EntityFrameworkCore</c> SQL translation checks without executing queries.
+    /// </summary>
+    public static EfCoreProjectionValidationReport ValidateDatabaseProjections(
+        DbContext dbContext,
+        IProjectionRegistry projectionRegistry,
+        IReadOnlyDictionary<Type, object>? parameterSamples = null
+    )
+    {
+        return parameterSamples is null
+            ? dbContext.ValidateProjectionTranslations(projectionRegistry)
+            : dbContext.ValidateProjectionTranslations(projectionRegistry, parameterSamples);
     }
 
     // ─────────────────────────────────────────────────────────────────────

@@ -1,3 +1,5 @@
+using AstraFlow.Security;
+
 namespace CRM.Application.DTOs.Contacts;
 
 /// <summary>
@@ -16,8 +18,8 @@ public sealed record CrmContactDto(
     string? OwnerUserId,
     string? OwnerTeamId,
     string? CommercialNotes,
-    string? Email,
-    string? Phone,
+    [property: AstraSensitive] string? Email,
+    [property: AstraSensitive] string? Phone,
     string RowVersion,
     DateTime CreatedAt,
     DateTime? ModifiedAt,

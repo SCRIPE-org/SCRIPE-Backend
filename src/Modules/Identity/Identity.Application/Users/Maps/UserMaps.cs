@@ -4,7 +4,7 @@ using Identity.Application.DTOs.User;
 namespace Identity.Application.Users.Maps;
 
 /// <summary>
-/// Source-generated compile-time mapper for Identity User using AstraFlow 2.2.0 Roslyn generator.
+/// Source-generated compile-time mapper for Identity User using AstraFlow 2.3.0 Roslyn generator.
 /// Emits zero-reflection, zero-allocation scalar property assignments.
 /// </summary>
 public static partial class UserMaps
