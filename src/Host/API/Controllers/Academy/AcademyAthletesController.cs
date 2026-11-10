@@ -50,6 +50,34 @@ public sealed class AcademyAthletesController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    /// <summary>
+    /// Public verification endpoint for scanning an athlete's physical or digital QR card.
+    /// Returns strictly non-PII identification details without exposing identity, medical, or contact details.
+    /// Does NOT grant attendance, facility access, or session bypass.
+    /// </summary>
+    [HttpGet("card/{cardToken}")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AthleteCardDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAthleteCard(string cardToken, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetAthleteCardQuery(cardToken), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Generates QR code payload and image data URI for the authorized athlete card.
+    /// </summary>
+    [HttpGet("{id:guid}/qr")]
+    [PermissionRequired("academy-athletes.view")]
+    [ProducesResponseType(typeof(AthleteQrDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAthleteQr(Guid id, CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetAthleteQrQuery(id), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
     [HttpGet("{id:guid}")]
     [PermissionRequired("academy-athletes.view")]
     [ProducesResponseType(typeof(AthleteDto), StatusCodes.Status200OK)]
@@ -107,6 +135,7 @@ public sealed class AcademyAthletesController : ControllerBase
             request.DateOfBirth,
             request.Gender,
             request.NationalId,
+            request.PhoneNumber,
             request.EmergencyContactName,
             request.EmergencyContactPhone,
             request.MedicalClearanceSigned,
@@ -205,6 +234,7 @@ public sealed record RegisterAdultAthleteRequest(
     DateOnly DateOfBirth,
     string Gender,
     string? NationalId,
+    string PhoneNumber,
     string? EmergencyContactName,
     string? EmergencyContactPhone,
     bool MedicalClearanceSigned,

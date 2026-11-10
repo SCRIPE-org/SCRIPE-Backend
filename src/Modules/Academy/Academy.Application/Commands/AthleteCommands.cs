@@ -39,6 +39,7 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
     private readonly IPartyKernelContract _partyContract;
+    private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
@@ -47,6 +48,7 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
         IPartyKernelContract partyContract,
+        IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser,
         ILocalizer localizer)
     {
@@ -54,6 +56,7 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
         _partyContract = partyContract;
+        _numberGenerator = numberGenerator;
         _currentUser = currentUser;
         _l = localizer;
     }
@@ -157,6 +160,10 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
             participations.Add(part);
         }
 
+        // Generate tenant-scoped human-readable MembershipNumber atomically
+        var membershipNumber = await _numberGenerator.NextAthleteNumberAsync(tenantId, ct);
+        var qrCodeToken = Guid.NewGuid().ToString("N");
+
         var athlete = new AcademyAthlete
         {
             Id = Guid.NewGuid(),
@@ -165,6 +172,9 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
             AthleteProfileId = profile.Id,
             GuardianPartyId = guardianPartyId,
             PrimaryBranchId = request.PrimaryBranchId,
+            MembershipNumber = membershipNumber,
+            PhoneNumber = null, // Minors use guardian phone
+            QrCodeToken = qrCodeToken,
             FirstNameEn = request.FirstNameEn.Trim(),
             LastNameEn = request.LastNameEn.Trim(),
             FirstNameAr = request.FirstNameAr.Trim(),
@@ -211,6 +221,9 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
             athlete.AthleteProfileId,
             athlete.GuardianPartyId,
             athlete.PrimaryBranchId,
+            athlete.MembershipNumber,
+            null,
+            athlete.QrCodeToken,
             athlete.FirstNameEn,
             athlete.LastNameEn,
             athlete.FirstNameAr,
@@ -245,6 +258,7 @@ public sealed record RegisterAdultAthleteCommand(
     DateOnly DateOfBirth,
     string Gender,
     string? NationalId,
+    string PhoneNumber,
     string? EmergencyContactName,
     string? EmergencyContactPhone,
     bool MedicalClearanceSigned,
@@ -260,6 +274,7 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
     private readonly IPartyKernelContract _partyContract;
+    private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
 
     public RegisterAdultAthleteCommandHandler(
@@ -267,12 +282,14 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
         IPartyKernelContract partyContract,
+        IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser)
     {
         _athleteRepository = athleteRepository;
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
         _partyContract = partyContract;
+        _numberGenerator = numberGenerator;
         _currentUser = currentUser;
     }
 
@@ -295,6 +312,11 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
             return Result.Failure<AthleteDto>(Error.Validation("NameAr", "Arabic full name is required."));
         }
 
+        if (string.IsNullOrWhiteSpace(request.PhoneNumber) || request.PhoneNumber.Trim().Length < 7)
+        {
+            return Result.Failure<AthleteDto>(Error.Validation("PhoneNumber", "Contact phone number is required and must be valid for adult athletes."));
+        }
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var age = today.Year - request.DateOfBirth.Year;
         if (request.DateOfBirth > today.AddYears(-age)) age--;
@@ -311,7 +333,7 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
             request.LastNameEn.Trim(),
             request.DateOfBirth,
             isMinor: false,
-            phone: null,
+            phone: request.PhoneNumber.Trim(),
             idempotencyKey: request.NationalId,
             ct: ct
         );
@@ -339,6 +361,10 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
             participations.Add(part);
         }
 
+        // Generate tenant-scoped human-readable MembershipNumber atomically
+        var membershipNumber = await _numberGenerator.NextAthleteNumberAsync(tenantId, ct);
+        var qrCodeToken = Guid.NewGuid().ToString("N");
+
         var athlete = new AcademyAthlete
         {
             Id = Guid.NewGuid(),
@@ -347,6 +373,9 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
             AthleteProfileId = profile.Id,
             GuardianPartyId = null, // No guardian required for self-paying adult
             PrimaryBranchId = request.PrimaryBranchId,
+            MembershipNumber = membershipNumber,
+            PhoneNumber = request.PhoneNumber.Trim(),
+            QrCodeToken = qrCodeToken,
             FirstNameEn = request.FirstNameEn.Trim(),
             LastNameEn = request.LastNameEn.Trim(),
             FirstNameAr = request.FirstNameAr.Trim(),
@@ -376,6 +405,9 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
             athlete.AthleteProfileId,
             athlete.GuardianPartyId,
             athlete.PrimaryBranchId,
+            athlete.MembershipNumber,
+            athlete.PhoneNumber,
+            athlete.QrCodeToken,
             athlete.FirstNameEn,
             athlete.LastNameEn,
             athlete.FirstNameAr,
@@ -437,6 +469,13 @@ public sealed class AddAthleteSportParticipationCommandHandler : IRequestHandler
             return Result.Failure<AthleteSportParticipationDto>(Error.NotFound("Athlete not found."));
         }
 
+        // Prevent duplicate active sport participation
+        var existingParticipations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, ct);
+        if (existingParticipations.Any(p => p.SportId == request.SportId && p.IsActive))
+        {
+            return Result.Failure<AthleteSportParticipationDto>(Error.Conflict("Athlete is already actively participating in this sport."));
+        }
+
         var part = await _sportsContract.AddSportParticipationAsync(
             _currentUser.TenantId.Value,
             athlete.AthleteProfileId,
@@ -480,6 +519,7 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
     private readonly IPartyKernelContract _partyContract;
+    private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
 
     public LinkSiblingAthleteCommandHandler(
@@ -487,12 +527,14 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
         IPartyKernelContract partyContract,
+        IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser)
     {
         _athleteRepository = athleteRepository;
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
         _partyContract = partyContract;
+        _numberGenerator = numberGenerator;
         _currentUser = currentUser;
     }
 
@@ -576,6 +618,10 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
             participations.Add(part);
         }
 
+        // Generate tenant-scoped human-readable MembershipNumber atomically
+        var membershipNumber = await _numberGenerator.NextAthleteNumberAsync(tenantId, ct);
+        var qrCodeToken = Guid.NewGuid().ToString("N");
+
         var athlete = new AcademyAthlete
         {
             Id = Guid.NewGuid(),
@@ -584,6 +630,9 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
             AthleteProfileId = profile.Id,
             GuardianPartyId = request.GuardianPartyId,
             PrimaryBranchId = request.PrimaryBranchId,
+            MembershipNumber = membershipNumber,
+            PhoneNumber = null, // Minors use guardian phone
+            QrCodeToken = qrCodeToken,
             FirstNameEn = request.FirstNameEn.Trim(),
             LastNameEn = request.LastNameEn.Trim(),
             FirstNameAr = request.FirstNameAr.Trim(),
@@ -629,6 +678,9 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
             athlete.AthleteProfileId,
             athlete.GuardianPartyId,
             athlete.PrimaryBranchId,
+            athlete.MembershipNumber,
+            null,
+            athlete.QrCodeToken,
             athlete.FirstNameEn,
             athlete.LastNameEn,
             athlete.FirstNameAr,

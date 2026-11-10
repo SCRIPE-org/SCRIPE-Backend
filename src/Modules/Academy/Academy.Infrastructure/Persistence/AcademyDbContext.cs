@@ -28,6 +28,8 @@ public abstract class AcademyDbContext : BaseDbContext
     public DbSet<ProgramOffering> Offerings => Set<ProgramOffering>();
     public DbSet<ExternalLocation> ExternalLocations => Set<ExternalLocation>();
     public DbSet<AcademyAthlete> Athletes => Set<AcademyAthlete>();
+    public DbSet<AcademyTenantSport> TenantSports => Set<AcademyTenantSport>();
+    public DbSet<AthleteNumberSequence> AthleteNumberSequences => Set<AthleteNumberSequence>();
     public DbSet<AcademyTrial> Trials => Set<AcademyTrial>();
     public DbSet<AcademyEnrollment> Enrollments => Set<AcademyEnrollment>();
     public DbSet<TrainingGroup> TrainingGroups => Set<TrainingGroup>();

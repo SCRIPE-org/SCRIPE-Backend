@@ -32,6 +32,23 @@ public sealed class AcademyAthlete : AuditableEntity<Guid>, ITenantAwareEntity
     /// </summary>
     public Guid? PrimaryBranchId { get; set; }
 
+    /// <summary>
+    /// Permanent, tenant-scoped human-readable Academy Athlete Number (e.g. ATH-00001).
+    /// Immutable once assigned during registration.
+    /// </summary>
+    public string MembershipNumber { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Verified contact phone number for adult athletes.
+    /// Minors use GuardianPhone; this field is null for minors.
+    /// </summary>
+    public string? PhoneNumber { get; set; }
+
+    /// <summary>
+    /// Opaque, non-PII token used for public card verification and QR code generation.
+    /// </summary>
+    public string? QrCodeToken { get; set; }
+
     public string FirstNameEn { get; set; } = string.Empty;
     public string LastNameEn { get; set; } = string.Empty;
     public string FirstNameAr { get; set; } = string.Empty;

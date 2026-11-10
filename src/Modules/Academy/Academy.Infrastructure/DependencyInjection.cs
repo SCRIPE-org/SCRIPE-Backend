@@ -10,6 +10,7 @@ using Academy.Application.Abstractions;
 using Academy.Infrastructure.BackgroundJobs;
 using Academy.Infrastructure.Providers;
 using Academy.Infrastructure.Persistence;
+using Academy.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -50,6 +51,8 @@ public static class DependencyInjection
         services.AddScoped(typeof(IAcademyRepository<>), typeof(AcademyRepository<>));
         services.AddScoped<ITrainingSessionStore, TrainingSessionStore>();
         services.AddScoped<ISessionAttendanceStore, SessionAttendanceStore>();
+        services.AddScoped<IAthleteNumberGenerator, AthleteNumberGenerator>();
+        services.AddSingleton<IQrCodeGenerator, QrCodeGenerator>();
         services.AddScoped<Academy.Application.Contracts.IAcademyCodexSessionContract, Academy.Infrastructure.Adapters.AcademyCodexSessionAdapter>();
         services.AddScoped<Academy.Application.Contracts.IAcademyCodexAttendanceContract, Academy.Infrastructure.Adapters.AcademyCodexAttendanceAdapter>();
 

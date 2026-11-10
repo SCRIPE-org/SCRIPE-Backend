@@ -2,22 +2,17 @@ using Core.Application.Abstractions.Seeding;
 
 namespace Academy.Infrastructure.Providers;
 
-/// <summary>
-/// Sovereign Academy module menu provider.
-/// Declares the isolated "academy" workspace in the Nexus navigation rail,
-/// gated by FeatureFlag = "Academy.Enabled".
-/// </summary>
 public sealed class AcademyMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Academy";
 
     public WorkspaceDefinition Workspace => new(
         Key: "academy",
-        NameEn: "Academy",
-        NameAr: "الأكاديمية",
+        NameEn: "Academy Operations",
+        NameAr: "إدارة الأكاديميات",
         Icon: "GraduationCap",
-        SortOrder: 25,
-        ColorHue: 155,
+        SortOrder: 35,
+        ColorHue: 215,
         ColorChroma: 0.18,
         Type: WorkspaceType.Module,
         ContextScope: WorkspaceContextScope.TenantOnly,
@@ -28,11 +23,11 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {
-            // ── 1. Operations & Command Center ──
+            // ── 1. Operations Overview Group ──
             new(
                 Slug: "academy-group-operations",
-                NameEn: "Command Center",
-                NameAr: "مركز العمليات",
+                NameEn: "Operations",
+                NameAr: "العمليات",
                 Icon: "LayoutDashboard",
                 Route: null,
                 SortOrder: 10,
@@ -40,30 +35,75 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                 {
                     new(
                         Slug: "academy-overview",
-                        NameEn: "Today / Operations",
-                        NameAr: "عمليات اليوم",
+                        NameEn: "Command Center",
+                        NameAr: "مركز العمليات",
                         Route: "/academy",
                         Icon: "LayoutDashboard",
                         SortOrder: 1,
                         Resource: "academy-overview"
                     ),
+                    new(
+                        Slug: "academy-seasons",
+                        NameEn: "Academic Seasons",
+                        NameAr: "المواسم الأكاديمية",
+                        Route: "/academy/seasons",
+                        Icon: "CalendarRange",
+                        SortOrder: 2,
+                        Resource: "academy-seasons"
+                    ),
+                    new(
+                        Slug: "academy-sessions",
+                        NameEn: "Session Schedule",
+                        NameAr: "جدول الحصص",
+                        Route: "/academy/sessions",
+                        Icon: "CalendarDays",
+                        SortOrder: 3,
+                        Resource: "academy-sessions"
+                    ),
+                    new(
+                        Slug: "academy-attendance",
+                        NameEn: "Session Attendance",
+                        NameAr: "سجل الحضور والغياب",
+                        Route: "/academy/attendance",
+                        Icon: "ClipboardCheck",
+                        SortOrder: 4,
+                        Resource: "academy-attendance"
+                    ),
+                    new(
+                        Slug: "academy-finance",
+                        NameEn: "Fees & Receivables",
+                        NameAr: "الرسوم والمستحقات",
+                        Route: "/academy/fees-receivables",
+                        Icon: "Receipt",
+                        SortOrder: 5,
+                        Resource: "academy-finance"
+                    ),
+                    new(
+                        Slug: "academy-analytics",
+                        NameEn: "Reports & KPIs",
+                        NameAr: "التقارير والمؤشرات",
+                        Route: "/academy/reports",
+                        Icon: "BarChart3",
+                        SortOrder: 6,
+                        Resource: "academy-analytics"
+                    ),
                 }.AsReadOnly()
             ),
 
-            // ── 2. Intake & Rosters Group ──
+            // ── 2. Athlete Lifecycle Group ──
             new(
-                Slug: "academy-group-intake",
-                NameEn: "Intake & Families",
-                NameAr: "الاستقبال والتسجيل",
-                Icon: "UserPlus",
+                Slug: "academy-group-lifecycle",
+                NameEn: "Athletes & Admissions",
+                NameAr: "الرياضيون والقبول",
+                Icon: "Users",
                 Route: null,
                 SortOrder: 20,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
                         Slug: "academy-athletes",
-                        NameEn: "Athletes & Families",
-                        NameAr: "الرياضيون والعائلات",
+                        NameEn: "Athlete Directory",
+                        NameAr: "دليل الرياضيين",
                         Route: "/academy/athletes",
                         Icon: "Users",
                         SortOrder: 1,
@@ -71,8 +111,8 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                     ),
                     new(
                         Slug: "academy-trials",
-                        NameEn: "Trials & Evaluations",
-                        NameAr: "التجارب والتقييمات",
+                        NameEn: "Skill Trials & Evaluations",
+                        NameAr: "تجارب الأداء والتقييم",
                         Route: "/academy/trials",
                         Icon: "ClipboardCheck",
                         SortOrder: 2,
@@ -139,6 +179,15 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         Icon: "MapPin",
                         SortOrder: 1,
                         Resource: "academy-locations"
+                    ),
+                    new(
+                        Slug: "academy-sports",
+                        NameEn: "Sports Setup",
+                        NameAr: "تهيئة الرياضات",
+                        Route: "/academy/setup/sports",
+                        Icon: "Activity",
+                        SortOrder: 2,
+                        Resource: "academy-programs"
                     ),
                 }.AsReadOnly()
             ),

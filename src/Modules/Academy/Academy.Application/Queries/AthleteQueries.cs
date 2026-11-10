@@ -62,7 +62,9 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
                 a.LastNameEn.ToLowerInvariant().Contains(search) ||
                 a.FirstNameAr.ToLowerInvariant().Contains(search) ||
                 a.LastNameAr.ToLowerInvariant().Contains(search) ||
-                (a.GuardianPhone != null && a.GuardianPhone.Contains(search))
+                a.MembershipNumber.ToLowerInvariant().Contains(search) ||
+                (a.GuardianPhone != null && a.GuardianPhone.Contains(search)) ||
+                (a.PhoneNumber != null && a.PhoneNumber.Contains(search))
             ).ToList();
         }
 
@@ -116,6 +118,9 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
                 athlete.AthleteProfileId,
                 athlete.GuardianPartyId,
                 athlete.PrimaryBranchId,
+                athlete.MembershipNumber,
+                isMinor ? null : athlete.PhoneNumber,
+                athlete.QrCodeToken,
                 athlete.FirstNameEn,
                 athlete.LastNameEn,
                 athlete.FirstNameAr,
@@ -221,6 +226,9 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
             athlete.AthleteProfileId,
             athlete.GuardianPartyId,
             athlete.PrimaryBranchId,
+            athlete.MembershipNumber,
+            isMinor ? null : athlete.PhoneNumber,
+            athlete.QrCodeToken,
             athlete.FirstNameEn,
             athlete.LastNameEn,
             athlete.FirstNameAr,
@@ -243,6 +251,117 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
         );
 
         return Result<AthleteDto>.Success(dto);
+    }
+}
+
+public sealed record GetAthleteCardQuery(string CardToken) : IRequest<Result<AthleteCardDto>>;
+
+public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQuery, Result<AthleteCardDto>>
+{
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
+    private readonly ISportsCoreContract _sportsContract;
+
+    public GetAthleteCardQueryHandler(
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        ISportsCoreContract sportsContract)
+    {
+        _athleteRepository = athleteRepository;
+        _sportsContract = sportsContract;
+    }
+
+    public async Task<Result<AthleteCardDto>> Handle(GetAthleteCardQuery request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.CardToken))
+        {
+            return Result.Failure<AthleteCardDto>(Error.Validation("CardToken", "Card verification token is required."));
+        }
+
+        // Must ignore tenant filters because public scanning occurs anonymously without a tenant session context
+        var athlete = _athleteRepository.AsNoTrackingIgnoreFilters()
+            .FirstOrDefault(a => a.QrCodeToken == request.CardToken.Trim());
+
+        if (athlete == null)
+        {
+            return Result.Failure<AthleteCardDto>(Error.NotFound("Digital athlete card not found or invalid token."));
+        }
+
+        var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, ct);
+        var sports = participations
+            .Where(p => p.IsActive)
+            .Select(p => p.DisciplineNameEn != null ? $"{p.SportNameEn} ({p.DisciplineNameEn})" : p.SportNameEn)
+            .ToList();
+
+        var cardDto = new AthleteCardDto(
+            athlete.Id,
+            athlete.MembershipNumber,
+            athlete.FirstNameEn,
+            athlete.LastNameEn,
+            athlete.FirstNameAr,
+            athlete.LastNameAr,
+            "Al-Hilal Academy",
+            athlete.PrimaryBranchId.HasValue ? "Main Branch" : null,
+            sports,
+            athlete.Status,
+            athlete.IntakeDate,
+            athlete.QrCodeToken ?? request.CardToken
+        );
+
+        return Result<AthleteCardDto>.Success(cardDto);
+    }
+}
+
+public sealed record GetAthleteQrQuery(Guid AthleteId) : IRequest<Result<AthleteQrDto>>;
+
+public sealed class GetAthleteQrQueryHandler : IRequestHandler<GetAthleteQrQuery, Result<AthleteQrDto>>
+{
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
+    private readonly IAcademyUnitOfWork _unitOfWork;
+    private readonly IQrCodeGenerator _qrGenerator;
+    private readonly ICurrentUser _currentUser;
+
+    public GetAthleteQrQueryHandler(
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyUnitOfWork unitOfWork,
+        IQrCodeGenerator qrGenerator,
+        ICurrentUser currentUser)
+    {
+        _athleteRepository = athleteRepository;
+        _unitOfWork = unitOfWork;
+        _qrGenerator = qrGenerator;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<AthleteQrDto>> Handle(GetAthleteQrQuery request, CancellationToken ct)
+    {
+        if (_currentUser.TenantId == null)
+        {
+            return Result.Failure<AthleteQrDto>(Error.Unauthorized("A valid tenant context is required."));
+        }
+
+        var tenantId = _currentUser.TenantId.Value;
+        var athlete = await _athleteRepository.GetByIdAsync(request.AthleteId, ct);
+
+        if (athlete == null || athlete.TenantId != tenantId)
+        {
+            return Result.Failure<AthleteQrDto>(Error.NotFound("Athlete not found."));
+        }
+
+        if (string.IsNullOrWhiteSpace(athlete.QrCodeToken))
+        {
+            athlete.QrCodeToken = Guid.NewGuid().ToString("N");
+            _athleteRepository.Update(athlete);
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+
+        var cardUrl = $"/academy/card/{athlete.QrCodeToken}";
+        var qrCodeDataUri = _qrGenerator.GeneratePngDataUri(cardUrl);
+
+        return Result<AthleteQrDto>.Success(new AthleteQrDto(
+            athlete.MembershipNumber,
+            athlete.QrCodeToken,
+            cardUrl,
+            qrCodeDataUri
+        ));
     }
 }
 

@@ -8,6 +8,9 @@ public sealed record AthleteDto(
     Guid AthleteProfileId,
     Guid? GuardianPartyId,
     Guid? PrimaryBranchId,
+    string MembershipNumber,
+    string? PhoneNumber,
+    string? QrCodeToken,
     string FirstNameEn,
     string LastNameEn,
     string FirstNameAr,
@@ -27,6 +30,39 @@ public sealed record AthleteDto(
     DateOnly IntakeDate,
     string Status,
     IReadOnlyList<AthleteSportParticipationDto> Participations
+);
+
+public sealed record AthleteCardDto(
+    Guid AthleteId,
+    string MembershipNumber,
+    string FirstNameEn,
+    string LastNameEn,
+    string FirstNameAr,
+    string LastNameAr,
+    string? AcademyName,
+    string? PrimaryBranchName,
+    IReadOnlyList<string> Sports,
+    string Status,
+    DateOnly IntakeDate,
+    string CardToken
+);
+
+public sealed record AthleteQrDto(
+    string MembershipNumber,
+    string CardToken,
+    string CardUrl,
+    string QrCodeDataUri
+);
+
+public sealed record AcademySetupSportDto(
+    Guid SportId,
+    string Code,
+    string NameEn,
+    string NameAr,
+    string? DescriptionEn,
+    string? DescriptionAr,
+    bool IsEnabled,
+    int ActiveProgramsCount
 );
 
 public sealed record GuardianSummaryDto(

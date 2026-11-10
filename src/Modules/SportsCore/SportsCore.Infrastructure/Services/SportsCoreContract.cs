@@ -167,6 +167,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
     public async Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, CancellationToken ct = default)
     {
         return await _context.AthleteSportParticipations
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(p => p.Sport)
             .Include(p => p.Discipline)
