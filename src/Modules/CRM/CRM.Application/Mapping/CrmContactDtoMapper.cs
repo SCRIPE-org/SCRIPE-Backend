@@ -20,31 +20,30 @@ public static class CrmContactDtoMapper
         bool isReplay = false
     )
     {
+        var model = contact.ToModel(
+            idEncryption,
+            personSummary,
+            accountSummary,
+            email,
+            phone
+        );
+
         return new CrmContactDto(
-            Id: idEncryption.Encrypt(contact.Id),
-            PersonPartyId: idEncryption.Encrypt(contact.PersonPartyId),
-            PrimaryAccountId: contact.PrimaryAccountId.HasValue
-                ? idEncryption.Encrypt(contact.PrimaryAccountId.Value)
-                : null,
-            PrimaryAccountNameEn: accountSummary?.LegalNameEn,
-            PrimaryAccountNameAr: accountSummary?.LegalNameAr,
-            PersonLegalNameEn: personSummary?.LegalNameEn
-                ?? $"Contact #{contact.Id.ToString()[..8]}",
-            PersonLegalNameAr: personSummary?.LegalNameAr,
-            JobTitleSnapshot: contact.JobTitleSnapshot,
-            DepartmentName: contact.DepartmentName,
-            OwnerUserId: contact.OwnerUserId.HasValue
-                ? idEncryption.Encrypt(contact.OwnerUserId.Value)
-                : null,
-            OwnerTeamId: contact.OwnerTeamId.HasValue
-                ? idEncryption.Encrypt(contact.OwnerTeamId.Value)
-                : null,
-            CommercialNotes: contact.CommercialNotes,
-            Email: email,
-            Phone: phone,
-            RowVersion: contact.RowVersion != null
-                ? Convert.ToBase64String(contact.RowVersion)
-                : string.Empty,
+            Id: model.Id,
+            PersonPartyId: model.PersonPartyId,
+            PrimaryAccountId: model.PrimaryAccountId,
+            PrimaryAccountNameEn: model.PrimaryAccountNameEn,
+            PrimaryAccountNameAr: model.PrimaryAccountNameAr,
+            PersonLegalNameEn: model.PersonLegalNameEn,
+            PersonLegalNameAr: model.PersonLegalNameAr,
+            JobTitleSnapshot: model.JobTitleSnapshot,
+            DepartmentName: model.DepartmentName,
+            OwnerUserId: model.OwnerUserId,
+            OwnerTeamId: model.OwnerTeamId,
+            CommercialNotes: model.CommercialNotes,
+            Email: model.Email,
+            Phone: model.Phone,
+            RowVersion: model.RowVersion,
             CreatedAt: contact.CreatedAt,
             ModifiedAt: contact.ModifiedAt,
             IsReplay: isReplay

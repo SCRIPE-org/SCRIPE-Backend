@@ -12,7 +12,8 @@ namespace Identity.Application.Commands.Auth;
 public sealed class LinkAdminExternalAccountCommandHandler(
     IExternalLoginRepository externalLoginRepo,
     IIdentityProviderRepository idpRepo,
-    IIdentityUnitOfWork unitOfWork
+    IIdentityUnitOfWork unitOfWork,
+    IAdminRepository? adminRepo = null
 ) : IRequestHandler<LinkAdminExternalAccountCommand, Result<LinkedExternalLoginDto>>
 {
     public async Task<Result<LinkedExternalLoginDto>> Handle(
@@ -26,6 +27,17 @@ public sealed class LinkAdminExternalAccountCommandHandler(
 
         if (!idp.EnabledForAdmins)
             return Error.Validation("This identity provider is not enabled for admin accounts");
+
+        if (idp.TenantId.HasValue && adminRepo is not null)
+        {
+            var admin = await adminRepo.GetByIdAsync(request.AdminId, ct)
+                ?? await adminRepo.GetByIdIgnoreFiltersAsync(request.AdminId, ct);
+            if (admin is null)
+                return Error.NotFound("Admin not found");
+
+            if (admin.TenantId != idp.TenantId.Value)
+                return Error.Forbidden("Cannot link an identity provider belonging to another tenant");
+        }
 
         var existing = await externalLoginRepo.GetByProviderAsync(
             request.ProviderName,
@@ -110,7 +122,8 @@ public sealed class UnlinkAdminExternalAccountCommandHandler(
 public sealed class LinkUserExternalAccountCommandHandler(
     IExternalLoginRepository externalLoginRepo,
     IIdentityProviderRepository idpRepo,
-    IIdentityUnitOfWork unitOfWork
+    IIdentityUnitOfWork unitOfWork,
+    IUserRepository? userRepo = null
 ) : IRequestHandler<LinkUserExternalAccountCommand, Result<LinkedExternalLoginDto>>
 {
     public async Task<Result<LinkedExternalLoginDto>> Handle(
@@ -124,6 +137,16 @@ public sealed class LinkUserExternalAccountCommandHandler(
 
         if (!idp.EnabledForUsers)
             return Error.Validation("This identity provider is not enabled for user accounts");
+
+        if (idp.TenantId.HasValue && userRepo is not null)
+        {
+            var user = await userRepo.GetByIdAsync(request.UserId, ct);
+            if (user is null)
+                return Error.NotFound("User not found");
+
+            if (user.TenantId != idp.TenantId.Value)
+                return Error.Forbidden("Cannot link an identity provider belonging to another tenant");
+        }
 
         var existing = await externalLoginRepo.GetByProviderAsync(
             request.ProviderName,

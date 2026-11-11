@@ -131,24 +131,27 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
     )
     {
         // Decode and verify clientDataJSON
-        var clientDataJsonBytes = Convert.FromBase64String(clientDataJsonBase64);
+        var clientDataJsonBytes = DecodeBase64(clientDataJsonBase64);
+        if (clientDataJsonBytes.Length == 0)
+            throw new InvalidOperationException("ClientDataJson is empty or invalid base64");
+
         var clientDataJson = JsonSerializer.Deserialize<JsonElement>(clientDataJsonBytes);
 
-        var type = clientDataJson.GetProperty("type").GetString();
-        if (type != "webauthn.create")
+        if (!clientDataJson.TryGetProperty("type", out var typeProp) || typeProp.GetString() != "webauthn.create")
             throw new InvalidOperationException("Invalid ceremony type: expected webauthn.create");
 
-        var challengeInClientData = clientDataJson.GetProperty("challenge").GetString();
         var expectedChallenge = Base64UrlEncode(challenge);
-        if (challengeInClientData != expectedChallenge)
+        if (!clientDataJson.TryGetProperty("challenge", out var challengeProp) || challengeProp.GetString() != expectedChallenge)
             throw new InvalidOperationException("Challenge mismatch");
 
-        var origin = clientDataJson.GetProperty("origin").GetString();
-        if (!IsOriginValid(origin))
-            throw new InvalidOperationException($"Invalid origin: {origin}");
+        if (!clientDataJson.TryGetProperty("origin", out var originProp) || !IsOriginValid(originProp.GetString()))
+            throw new InvalidOperationException($"Invalid origin: {originProp.GetString()}");
 
         // Decode attestation object (CBOR)
-        var attestationObjectBytes = Convert.FromBase64String(attestationObjectBase64);
+        var attestationObjectBytes = DecodeBase64(attestationObjectBase64);
+        if (attestationObjectBytes.Length == 0)
+            throw new InvalidOperationException("AttestationObject is empty or invalid base64");
+
         var (authData, _) = ParseAttestationObject(attestationObjectBytes);
 
         // Parse authenticator data
@@ -214,24 +217,27 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
     )
     {
         // Decode clientDataJSON
-        var clientDataJsonBytes = Convert.FromBase64String(clientDataJsonBase64);
+        var clientDataJsonBytes = DecodeBase64(clientDataJsonBase64);
+        if (clientDataJsonBytes.Length == 0)
+            throw new InvalidOperationException("ClientDataJson is empty or invalid base64");
+
         var clientDataJson = JsonSerializer.Deserialize<JsonElement>(clientDataJsonBytes);
 
-        var type = clientDataJson.GetProperty("type").GetString();
-        if (type != "webauthn.get")
+        if (!clientDataJson.TryGetProperty("type", out var typeProp) || typeProp.GetString() != "webauthn.get")
             throw new InvalidOperationException("Invalid ceremony type: expected webauthn.get");
 
-        var challengeInClientData = clientDataJson.GetProperty("challenge").GetString();
         var expectedChallenge = Base64UrlEncode(challenge);
-        if (challengeInClientData != expectedChallenge)
+        if (!clientDataJson.TryGetProperty("challenge", out var challengeProp) || challengeProp.GetString() != expectedChallenge)
             throw new InvalidOperationException("Challenge mismatch");
 
-        var origin = clientDataJson.GetProperty("origin").GetString();
-        if (!IsOriginValid(origin))
-            throw new InvalidOperationException($"Invalid origin: {origin}");
+        if (!clientDataJson.TryGetProperty("origin", out var originProp) || !IsOriginValid(originProp.GetString()))
+            throw new InvalidOperationException($"Invalid origin: {originProp.GetString()}");
 
         // Parse authenticator data
-        var authenticatorData = Convert.FromBase64String(authenticatorDataBase64);
+        var authenticatorData = DecodeBase64(authenticatorDataBase64);
+        if (authenticatorData.Length < 37)
+            throw new InvalidOperationException("Authenticator data is too short: expected at least 37 bytes");
+
         var rpIdHash = authenticatorData[..32];
         var flags = authenticatorData[32];
         var signCount = BitConverter.ToUInt32(
@@ -270,7 +276,10 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         authenticatorData.CopyTo(signedData, 0);
         clientDataJsonHash.CopyTo(signedData, authenticatorData.Length);
 
-        var signature = Convert.FromBase64String(signatureBase64);
+        var signature = DecodeBase64(signatureBase64);
+        if (signature.Length == 0)
+            throw new InvalidOperationException("Assertion signature is empty or invalid base64");
+
         if (!VerifySignature(publicKey, signedData, signature))
             throw new InvalidOperationException("Assertion signature verification failed");
 
@@ -295,14 +304,63 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
     private static string Base64UrlEncode(byte[] data) =>
         Convert.ToBase64String(data).Replace("+", "-").Replace("/", "_").TrimEnd('=');
 
+    private static byte[] DecodeBase64(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return Array.Empty<byte>();
+
+        try
+        {
+            var s = input.Trim().Replace('-', '+').Replace('_', '/');
+            switch (s.Length % 4)
+            {
+                case 2:
+                    s += "==";
+                    break;
+                case 3:
+                    s += "=";
+                    break;
+            }
+            return Convert.FromBase64String(s);
+        }
+        catch (FormatException)
+        {
+            return Array.Empty<byte>();
+        }
+    }
+
     private bool IsOriginValid(string? origin)
     {
         if (string.IsNullOrEmpty(origin))
             return false;
-        // Allow configured origin and localhost variants for development
-        return origin == _options.Origin
-            || origin.StartsWith("https://localhost", StringComparison.OrdinalIgnoreCase)
-            || origin.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase);
+
+        // Allow configured origin
+        if (string.Equals(origin, _options.Origin, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (Uri.TryCreate(origin, UriKind.Absolute, out var originUri))
+        {
+            var host = originUri.Host;
+            if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(host, "127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(host, "::1", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            var httpContext = _httpContextAccessor.HttpContext;
+            if (httpContext != null)
+            {
+                var reqHost = httpContext.Request.Host.Value;
+                if (!string.IsNullOrEmpty(reqHost) &&
+                    string.Equals(originUri.Authority, reqHost, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static (byte[] AuthData, string Fmt) ParseAttestationObject(byte[] attestationObject)
@@ -345,6 +403,9 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         byte[] PublicKey
     ) ParseAuthenticatorData(byte[] authData)
     {
+        if (authData == null || authData.Length < 37)
+            throw new InvalidOperationException("Authenticator data is too short: expected at least 37 bytes");
+
         var rpIdHash = authData[..32];
         var flags = authData[32];
         var signCount = BitConverter.ToUInt32(
@@ -357,12 +418,18 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
         if ((flags & 0x40) == 0)
             throw new InvalidOperationException("No attested credential data");
 
-        // AAGUID (16 bytes)
+        // AAGUID (16 bytes) + Credential ID length (2 bytes) = 18 bytes
+        if (authData.Length < offset + 18)
+            throw new InvalidOperationException("Authenticator data is too short for attested credential data header");
+
         offset += 16;
 
         // Credential ID length (2 bytes, big-endian)
         var credIdLen = (authData[offset] << 8) | authData[offset + 1];
         offset += 2;
+
+        if (authData.Length < offset + credIdLen)
+            throw new InvalidOperationException($"Authenticator data is too short for credential ID of length {credIdLen}");
 
         // Credential ID
         var credentialId = authData[offset..(offset + credIdLen)];
@@ -370,6 +437,8 @@ public sealed class Fido2WebAuthnService : IWebAuthnService
 
         // Public key (rest of auth data until extensions) — COSE key encoded
         var publicKey = authData[offset..];
+        if (publicKey.Length == 0)
+            throw new InvalidOperationException("Missing public key data in authenticator data");
 
         return (rpIdHash, flags, signCount, credentialId, publicKey);
     }

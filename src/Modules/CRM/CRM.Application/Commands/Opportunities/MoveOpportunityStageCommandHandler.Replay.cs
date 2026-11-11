@@ -330,6 +330,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
             request.TargetCloseDate,
             PrimaryContactRole = request.PrimaryContactRole?.Trim(),
             request.SolutionFitConfirmed,
+            CloseNotes = request.CloseNotes?.Trim(),
+            LossReasonCode = request.LossReasonCode?.Trim(),
+            CompetitorName = request.CompetitorName?.Trim(),
+            request.ActualAmount,
+            WinReasonCode = request.WinReasonCode?.Trim(),
+            CustomFields = request.CustomFields != null
+                ? request.CustomFields.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}:{kv.Value}").ToArray()
+                : null,
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);

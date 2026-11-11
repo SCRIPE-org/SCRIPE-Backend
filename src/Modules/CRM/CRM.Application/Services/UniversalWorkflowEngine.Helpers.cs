@@ -164,6 +164,50 @@ public sealed partial class UniversalWorkflowEngine
                 || HasRecordFieldValue(context.RecordFields, field);
         }
 
+        if (string.Equals(field, "lossReasonCode", StringComparison.OrdinalIgnoreCase))
+        {
+            return HasRecordFieldValue(context.RecordFields, field)
+                || !string.IsNullOrWhiteSpace(context.Reason);
+        }
+
+        if (string.Equals(field, "closeNotes", StringComparison.OrdinalIgnoreCase))
+        {
+            return HasRecordFieldValue(context.RecordFields, field)
+                || !string.IsNullOrWhiteSpace(context.Reason)
+                || !string.IsNullOrWhiteSpace(context.AuditNote);
+        }
+
+        if (string.Equals(field, "disqualificationReasonCode", StringComparison.OrdinalIgnoreCase))
+        {
+            return HasRecordFieldValue(context.RecordFields, field)
+                || !string.IsNullOrWhiteSpace(context.Reason);
+        }
+
+        if (string.Equals(field, "qualificationNotes", StringComparison.OrdinalIgnoreCase))
+        {
+            return HasRecordFieldValue(context.RecordFields, field)
+                || !string.IsNullOrWhiteSpace(context.AuditNote)
+                || !string.IsNullOrWhiteSpace(context.Reason);
+        }
+
+        if (string.Equals(field, "reason", StringComparison.OrdinalIgnoreCase))
+        {
+            return !string.IsNullOrWhiteSpace(context.Reason)
+                || !string.IsNullOrWhiteSpace(context.AuditNote)
+                || HasRecordFieldValue(context.RecordFields, field);
+        }
+
+        if (
+            string.Equals(field, "stageTransitionNote", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(field, "auditNote", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(field, "comment", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return !string.IsNullOrWhiteSpace(context.AuditNote)
+                || !string.IsNullOrWhiteSpace(context.Reason)
+                || HasRecordFieldValue(context.RecordFields, field);
+        }
+
         return HasRecordFieldValue(context.RecordFields, field);
     }
 

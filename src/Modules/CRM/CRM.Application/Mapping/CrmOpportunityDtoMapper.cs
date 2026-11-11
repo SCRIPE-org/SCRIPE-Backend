@@ -49,74 +49,46 @@ public static class CrmOpportunityDtoMapper
             maskedFieldKeys.Add("approvalEvidenceRef");
         }
 
-        var encryptedId = idEncryption.Encrypt(opportunity.Id);
-        var encryptedLeadId = opportunity.LeadId.HasValue
-            ? idEncryption.Encrypt(opportunity.LeadId.Value)
-            : null;
-        var encryptedAccountId = opportunity.AccountId.HasValue
-            ? idEncryption.Encrypt(opportunity.AccountId.Value)
-            : null;
-        var encryptedPartyId = opportunity.PartyId.HasValue
-            ? idEncryption.Encrypt(opportunity.PartyId.Value)
-            : null;
-        var encryptedPipelineId = idEncryption.Encrypt(opportunity.PipelineId);
-        var encryptedStageId = idEncryption.Encrypt(opportunity.StageId);
-        var encryptedOwnerUserId = opportunity.OwnerUserId.HasValue
-            ? idEncryption.Encrypt(opportunity.OwnerUserId.Value)
-            : null;
-        var encryptedOwnerTeamId = opportunity.OwnerTeamId.HasValue
-            ? idEncryption.Encrypt(opportunity.OwnerTeamId.Value)
-            : null;
-        var encryptedTargetExistingTenantId = opportunity.TargetExistingTenantId.HasValue
-            ? idEncryption.Encrypt(opportunity.TargetExistingTenantId.Value)
-            : null;
-        var encryptedClosedByUserId = opportunity.ClosedByUserId.HasValue
-            ? idEncryption.Encrypt(opportunity.ClosedByUserId.Value)
-            : null;
-
-        var rowVersionBase64 =
-            opportunity.RowVersion != null
-                ? Convert.ToBase64String(opportunity.RowVersion)
-                : string.Empty;
+        var model = opportunity.ToModel(idEncryption);
 
         return new CrmOpportunityDto(
-            Id: encryptedId,
-            Title: opportunity.Title,
-            LeadId: encryptedLeadId,
-            AccountId: encryptedAccountId,
-            PartyId: encryptedPartyId,
-            PipelineId: encryptedPipelineId,
-            StageId: encryptedStageId,
-            StageKey: opportunity.StageKey,
-            StageLabelEnSnapshot: opportunity.StageLabelEnSnapshot,
-            StageLabelArSnapshot: opportunity.StageLabelArSnapshot,
-            PipelineVersionSnapshot: opportunity.PipelineVersionSnapshot,
-            LastActiveStageKey: opportunity.LastActiveStageKey,
-            OwnerUserId: encryptedOwnerUserId,
-            OwnerTeamId: encryptedOwnerTeamId,
+            Id: model.Id,
+            Title: model.Title,
+            LeadId: model.LeadId,
+            AccountId: model.AccountId,
+            PartyId: model.PartyId,
+            PipelineId: model.PipelineId,
+            StageId: model.StageId,
+            StageKey: model.StageKey,
+            StageLabelEnSnapshot: model.StageLabelEnSnapshot,
+            StageLabelArSnapshot: model.StageLabelArSnapshot,
+            PipelineVersionSnapshot: model.PipelineVersionSnapshot,
+            LastActiveStageKey: model.LastActiveStageKey,
+            OwnerUserId: model.OwnerUserId,
+            OwnerTeamId: model.OwnerTeamId,
             DealKind: opportunity.DealKind,
             HqOutcomeKind: opportunity.HqOutcomeKind,
-            TargetExistingTenantId: encryptedTargetExistingTenantId,
+            TargetExistingTenantId: model.TargetExistingTenantId,
             EstimatedAmount: estimatedAmount,
-            CurrencyCode: opportunity.CurrencyCode,
+            CurrencyCode: model.CurrencyCode,
             TargetCloseDate: opportunity.TargetCloseDate,
             Status: opportunity.Status,
-            StatusName: opportunity.Status.ToString(),
-            LossReasonCode: opportunity.LossReasonCode,
-            CompetitorName: opportunity.CompetitorName,
+            StatusName: model.StatusName,
+            LossReasonCode: model.LossReasonCode,
+            CompetitorName: model.CompetitorName,
             CloseNotes: closeNotes,
             ApprovalEvidenceRef: approvalEvidenceRef,
             ClosedAtUtc: opportunity.ClosedAtUtc,
-            ClosedByUserId: encryptedClosedByUserId,
-            DirectCreateSource: opportunity.DirectCreateSource,
-            DirectCreateRationale: opportunity.DirectCreateRationale,
-            ExitChecklistJson: opportunity.ExitChecklistJson,
+            ClosedByUserId: model.ClosedByUserId,
+            DirectCreateSource: model.DirectCreateSource,
+            DirectCreateRationale: model.DirectCreateRationale,
+            ExitChecklistJson: model.ExitChecklistJson,
             CreatedAt: opportunity.CreatedAt,
-            RowVersion: rowVersionBase64,
+            RowVersion: model.RowVersion,
             MaskedFieldKeys: maskedFieldKeys,
             IsReplay: isReplay,
-            PrimaryContactRole: opportunity.PrimaryContactRole,
-            SolutionFitConfirmed: opportunity.SolutionFitConfirmed
+            PrimaryContactRole: model.PrimaryContactRole,
+            SolutionFitConfirmed: model.SolutionFitConfirmed
         );
     }
 

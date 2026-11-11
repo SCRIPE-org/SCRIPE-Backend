@@ -13,5 +13,7 @@ public sealed record WorkflowTransitionSpec(
     bool AllowRollback = true,
     IReadOnlyList<WorkflowRuleSpec>? Rules = null,
     IReadOnlyList<string>? Triggers = null,
-    IReadOnlyDictionary<string, string>? Properties = null
+    IReadOnlyDictionary<string, string>? Properties = null,
+    string? SourcePort = null,
+    string? TargetPort = null
 );

@@ -12,5 +12,12 @@ public sealed record MoveLeadStageRequestDto(
     string? QualificationNotes = null,
     string? DisqualificationReasonCode = null,
     string ExpectedRowVersion = "",
-    IReadOnlyDictionary<string, string>? CustomFields = null
+    IReadOnlyDictionary<string, string>? CustomFields = null,
+    string? PartyId = null,
+    string? AccountId = null,
+    decimal? EstimatedValue = null,
+    string? Currency = null,
+    string? ConvertDealTitle = null,
+    string? TargetDealPipelineId = null,
+    string? TransitionId = null
 );

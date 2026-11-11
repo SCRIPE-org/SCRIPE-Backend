@@ -75,7 +75,8 @@ public sealed class BeginPasskeyAuthenticationHandler
                 if (passkeys.Count > 0)
                 {
                     allowedCredentials = passkeys
-                        .Select(p => (Convert.FromBase64String(p.CredentialId), p.Transports))
+                        .Select(p => (WebAuthnChallengeHelper.FromBase64Url(p.CredentialId), p.Transports))
+                        .Where(x => x.Item1.Length > 0)
                         .ToList();
                 }
             }
@@ -90,6 +91,7 @@ public sealed class BeginPasskeyAuthenticationHandler
 
         var stdBase64 = Convert.ToBase64String(challengeBytes);
         var b64Url = stdBase64.TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var challengeId = Guid.NewGuid();
 
         if (_cache != null)
         {
@@ -97,7 +99,8 @@ public sealed class BeginPasskeyAuthenticationHandler
                 adminId,
                 challengeBytes,
                 "authentication",
-                DateTime.UtcNow.AddMinutes(5)
+                DateTime.UtcNow.AddMinutes(5),
+                challengeId
             );
             _cache.Set($"passkey_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
             _cache.Set($"passkey_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
@@ -108,7 +111,7 @@ public sealed class BeginPasskeyAuthenticationHandler
         // Store challenge for verification in DB
         var challenge = new WebAuthnChallenge
         {
-            Id = Guid.NewGuid(),
+            Id = challengeId,
             Challenge = stdBase64,
             AdminId = adminId,
             CeremonyType = "authentication",
@@ -126,7 +129,7 @@ public sealed class BeginPasskeyAuthenticationHandler
         // Map to DTO
         var allowCreds = allowedCredentials
             ?.Select(ac => new AllowCredential(
-                Convert.ToBase64String(ac.credentialId),
+                WebAuthnChallengeHelper.ToBase64Url(ac.credentialId),
                 "public-key",
                 ac.transports?.Split(
                         ',',
@@ -137,7 +140,7 @@ public sealed class BeginPasskeyAuthenticationHandler
             .ToList();
 
         return new PasskeyAuthenticationOptions(
-            Challenge: Convert.ToBase64String(challengeBytes),
+            Challenge: b64Url,
             RpId: options.RpId,
             Timeout: options.Timeout,
             AllowCredentials: allowCreds,

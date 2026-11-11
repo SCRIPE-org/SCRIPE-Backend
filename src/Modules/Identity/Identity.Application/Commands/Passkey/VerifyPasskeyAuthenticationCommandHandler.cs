@@ -160,7 +160,15 @@ public sealed class VerifyPasskeyAuthenticationHandler(
                 );
             }
 
-            challengeBytes = Convert.FromBase64String(challenge.Challenge);
+            challengeBytes = WebAuthnChallengeHelper.FromBase64Url(challenge.Challenge);
+        }
+
+        if (challengeBytes == null || challengeBytes.Length == 0)
+        {
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                "No valid authentication challenge found. Please restart login."
+            );
         }
 
         var admin = await _adminRepository.GetByIdAsync(adminId, ct);
@@ -210,10 +218,20 @@ public sealed class VerifyPasskeyAuthenticationHandler(
 
         try
         {
+            var credentialIdBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.CredentialId);
+            var publicKeyBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.PublicKey);
+            if (credentialIdBytes.Length == 0 || publicKeyBytes.Length == 0)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Invalid passkey credential format in storage."
+                );
+            }
+
             var (_, newSignCount, _) = await _webAuthnService.VerifyAssertionAsync(
                 challengeBytes,
-                Convert.FromBase64String(passkey.CredentialId),
-                Convert.FromBase64String(passkey.PublicKey),
+                credentialIdBytes,
+                publicKeyBytes,
                 passkey.SignatureCounter,
                 request.AuthenticatorDataBase64,
                 request.ClientDataJsonBase64,
@@ -232,9 +250,20 @@ public sealed class VerifyPasskeyAuthenticationHandler(
                 _cache.Remove($"passkey_assertion_challenge:{padded}");
             }
 
-            if (challenge != null)
+            var challengeIdToMark = challenge?.Id ?? cachedChallenge?.ChallengeId;
+            if (challengeIdToMark.HasValue)
             {
-                await _challengeRepository.MarkAsUsedAsync(challenge.Id, ct);
+                await _challengeRepository.MarkAsUsedAsync(challengeIdToMark.Value, ct);
+            }
+            else
+            {
+                var dbChallenge = await _challengeRepository.GetByChallengeAsync(padded, "authentication", ct)
+                    ?? await _challengeRepository.GetByChallengeAsync(b64Url, "authentication", ct)
+                    ?? await _challengeRepository.GetByChallengeAsync(raw, "authentication", ct);
+                if (dbChallenge != null && !dbChallenge.IsUsed)
+                {
+                    await _challengeRepository.MarkAsUsedAsync(dbChallenge.Id, ct);
+                }
             }
         }
         catch (Exception ex)

@@ -15,6 +15,7 @@ using Identity.Application.Options;
 using Identity.Application.Queries.Passkey;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -106,7 +107,7 @@ public sealed class PasskeyHandlersTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.RpId.Should().Be("localhost");
-        result.Value.Challenge.Should().Be(Convert.ToBase64String(dummyChallenge));
+        result.Value.Challenge.Should().Be(WebAuthnChallengeHelper.ToBase64Url(dummyChallenge));
         await _challengeRepository
             .Received(1)
             .AddAsync(
@@ -200,6 +201,83 @@ public sealed class PasskeyHandlersTests
     }
 
     [Fact]
+    public async Task CompleteRegistration_ShouldMarkChallengeAsUsed_WhenRetrievedFromMemoryCacheWithChallengeId()
+    {
+        var adminId = Guid.NewGuid();
+        _currentUser.Id.Returns(adminId);
+
+        var challengeBytes = new byte[] { 1, 2, 3, 4, 5 };
+        var challengeString = Convert.ToBase64String(challengeBytes);
+        var clientDataJson =
+            $"{{\"type\":\"webauthn.create\",\"challenge\":\"{challengeString.Replace('+', '-').Replace('/', '_').TrimEnd('=')}\"}}";
+        var clientDataJsonBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(clientDataJson));
+
+        var dbChallengeId = Guid.NewGuid();
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(challengeString);
+
+        var cached = new CachedWebAuthnChallenge(
+            adminId,
+            challengeBytes,
+            "registration",
+            DateTime.UtcNow.AddMinutes(5),
+            dbChallengeId
+        );
+        cache.Set($"passkey_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
+
+        // DB challenge lookup returns null (simulating cache-only or pending write)
+        _challengeRepository
+            .GetByChallengeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((WebAuthnChallenge?)null);
+
+        var credentialId = new byte[] { 10, 20, 30 };
+        var publicKey = new byte[] { 40, 50, 60 };
+        _webAuthnService
+            .CompleteRegistrationAsync(
+                Arg.Any<byte[]>(),
+                "attestation-base64",
+                clientDataJsonBase64
+            )
+            .Returns((credentialId, publicKey, 1u, true));
+
+        _passkeyRepository
+            .CredentialExistsAsync(
+                Convert.ToBase64String(credentialId),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+        _idEncryptionService.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
+
+        var handler = new CompletePasskeyRegistrationHandler(
+            _currentUser,
+            _passkeyRepository,
+            _challengeRepository,
+            _unitOfWork,
+            _webAuthnService,
+            _auditService,
+            _idEncryptionService,
+            Substitute.For<ILogger<CompletePasskeyRegistrationHandler>>(),
+            cache
+        );
+
+        var result = await handler.Handle(
+            new CompletePasskeyRegistrationCommand(
+                "attestation-base64",
+                clientDataJsonBase64,
+                "Cache Laptop",
+                "internal"
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await _challengeRepository
+            .Received(1)
+            .MarkAsUsedAsync(dbChallengeId, Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task BeginAuthentication_ShouldReturnOptions()
     {
         var dummyChallenge = new byte[] { 11, 12, 13 };
@@ -228,7 +306,7 @@ public sealed class PasskeyHandlersTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.RpId.Should().Be("localhost");
-        result.Value.Challenge.Should().Be(Convert.ToBase64String(dummyChallenge));
+        result.Value.Challenge.Should().Be(WebAuthnChallengeHelper.ToBase64Url(dummyChallenge));
         await _challengeRepository
             .Received(1)
             .AddAsync(
@@ -683,6 +761,149 @@ public sealed class PasskeyHandlersTests
     }
 
     [Fact]
+    public async Task VerifyAuthentication_ShouldMarkChallengeAsUsed_WhenRetrievedFromMemoryCacheWithChallengeId()
+    {
+        var adminId = Guid.NewGuid();
+        var admin = new Admin
+        {
+            Id = adminId,
+            Username = "testadmin",
+            IsActive = true,
+            IsAccountActivated = true,
+        };
+        var passkey = new AdminPasskey
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            CredentialId = Convert.ToBase64String(new byte[] { 1, 2, 3 }),
+            PublicKey = Convert.ToBase64String(new byte[] { 4, 5, 6 }),
+            SignatureCounter = 0,
+            DeviceName = "YubiKey",
+        };
+
+        _passkeyRepository
+            .GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>())
+            .Returns(passkey);
+        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var challengeBytes = new byte[] { 14, 15, 16 };
+        var challengeString = Convert.ToBase64String(challengeBytes);
+        var dbChallengeId = Guid.NewGuid();
+        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(challengeString);
+
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var cached = new CachedWebAuthnChallenge(
+            adminId,
+            challengeBytes,
+            "authentication",
+            DateTime.UtcNow.AddMinutes(5),
+            dbChallengeId
+        );
+        cache.Set($"passkey_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
+
+        var clientDataJson =
+            $"{{\"type\":\"webauthn.get\",\"challenge\":\"{b64Url}\"}}";
+        var clientDataJsonBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(clientDataJson));
+
+        // DB challenge lookup returns null (simulating cache hit before DB lookup)
+        _challengeRepository
+            .GetByChallengeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((WebAuthnChallenge?)null);
+
+        _webAuthnService
+            .VerifyAssertionAsync(
+                Arg.Any<byte[]>(),
+                Arg.Any<byte[]>(),
+                Arg.Any<byte[]>(),
+                0,
+                "YXV0aC1kYXRh",
+                clientDataJsonBase64,
+                "c2lnLTEyMw=="
+            )
+            .Returns((Convert.FromBase64String(passkey.CredentialId), 1u, (byte[]?)null));
+
+        var tokenData = new TokenGenerationModel(
+            Roles: new List<string>(),
+            Permissions: new List<string>(),
+            TenantId: null,
+            HierarchyPath: "",
+            RestrictedFields: new Dictionary<string, List<string>>(),
+            PermissionScopes: new Dictionary<string, string>(),
+            IsSystemProtectedAdmin: false
+        );
+        _adminSecurityService.ExtractTokenData(admin).Returns(tokenData);
+
+        _jwtService
+            .GenerateAdminToken(adminId, "testadmin", null, "", false)
+            .Returns("access-token-123");
+        _jwtService.GenerateRefreshToken().Returns("refresh-token-123");
+
+        var userResponse = new AdminResponse(
+            Id: "admin-id",
+            Username: "testadmin",
+            FirstName: "Test",
+            LastName: "Admin",
+            PhoneNumber: null,
+            Email: "admin@example.test",
+            ProfileImageUrl: null,
+            IsActive: true,
+            LastLoginAt: null,
+            CreatedAt: DateTime.UtcNow,
+            ModifiedAt: null,
+            Notes: null,
+            Roles: new List<AdminRoleResponse>(),
+            Permissions: new List<string>(),
+            TenantId: null,
+            TenantName: null,
+            IsSuperAdmin: false,
+            IsProtected: false,
+            IsAccountActivated: true,
+            MustChangePassword: false
+        );
+        _mapper.Map<AdminResponse>(admin).Returns(userResponse);
+
+        var handler = new VerifyPasskeyAuthenticationHandler(
+            _adminRepository,
+            _refreshTokenRepository,
+            _passkeyRepository,
+            _challengeRepository,
+            _unitOfWork,
+            _webAuthnService,
+            _jwtService,
+            _adminSecurityService,
+            _permissionCache,
+            _subscriptionStatusProvider,
+            _auditService,
+            _mapper,
+            _localizer,
+            Substitute.For<ILogger<VerifyPasskeyAuthenticationHandler>>(),
+            _securityOptions,
+            cache
+        );
+
+        var result = await handler.Handle(
+            new VerifyPasskeyAuthenticationCommand(
+                passkey.CredentialId,
+                "YXV0aC1kYXRh",
+                clientDataJsonBase64,
+                "c2lnLTEyMw==",
+                null,
+                null,
+                "My Phone",
+                "127.0.0.1"
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await _challengeRepository
+            .Received(1)
+            .MarkAsUsedAsync(dbChallengeId, Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task BiometricSudoVerify_ShouldFail_WhenPasskeyBelongsToAnotherAdmin()
     {
         var adminId = Guid.NewGuid();
@@ -717,5 +938,63 @@ public sealed class PasskeyHandlersTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
+    }
+
+    [Theory]
+    [InlineData("AQIDBA==", new byte[] { 1, 2, 3, 4 })]
+    [InlineData("AQIDBA", new byte[] { 1, 2, 3, 4 })]
+    [InlineData("-_3-", new byte[] { 0xfb, 0xfd, 0xfe })]
+    [InlineData("+/3+", new byte[] { 0xfb, 0xfd, 0xfe })]
+    public void FromBase64Url_ShouldDecodeStandardAndUrlSafeBase64(string input, byte[] expected)
+    {
+        var result = WebAuthnChallengeHelper.FromBase64Url(input);
+        result.Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    [InlineData("A")] // length % 4 == 1 (invalid)
+    [InlineData("!!invalid!!")]
+    public void FromBase64Url_ShouldGracefullyHandleInvalidInput(string? input)
+    {
+        var result = WebAuthnChallengeHelper.FromBase64Url(input);
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void NormalizeChallengeVariations_ShouldHandleNullAndEmptyGracefully()
+    {
+        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(null);
+        b64Url.Should().BeEmpty();
+        padded.Should().BeEmpty();
+        raw.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void NormalizeChallengeVariations_ShouldProduceBidirectionalRepresentations()
+    {
+        var rawB64 = "ab+c/d==";
+        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(rawB64);
+        b64Url.Should().Be("ab-c_d");
+        padded.Should().Be("ab+c/d==");
+        raw.Should().Be("ab+c/d==");
+    }
+
+    [Theory]
+    [InlineData("00000000-0000-0000-0000-000000000000", null, "Platform Authenticator (System / Hello / Touch ID)")]
+    [InlineData("6028b012-b13a-49b0-912b-ee0276ee14fb", null, "Apple Touch ID / Face ID")]
+    [InlineData(null, "YubiKey 5C NFC", "YubiKey Hardware Token")]
+    [InlineData(null, "MacBook Pro Touch ID", "Apple Touch ID")]
+    [InlineData(null, "Unknown Key", "FIDO2 Authenticator")]
+    public void DetectModelName_ShouldIdentifyAuthenticatorsCorrectly(
+        string? aaguid,
+        string? deviceName,
+        string expected
+    )
+    {
+        var model = WebAuthnChallengeHelper.DetectModelName(aaguid, deviceName);
+        model.Should().Be(expected);
     }
 }

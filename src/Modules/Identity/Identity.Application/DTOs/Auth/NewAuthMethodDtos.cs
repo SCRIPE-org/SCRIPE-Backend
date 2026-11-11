@@ -5,6 +5,16 @@ namespace Identity.Application.DTOs.Auth;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
+/// W3C WebAuthn Relying Party entity.
+/// </summary>
+public sealed record PasskeyRpEntity(string Name, string? Id = null);
+
+/// <summary>
+/// W3C WebAuthn User entity.
+/// </summary>
+public sealed record PasskeyUserEntity(string Id, string Name, string DisplayName);
+
+/// <summary>
 /// Options sent to the browser for WebAuthn registration ceremony (navigator.credentials.create).
 /// Serialized as-is to match the Web Authentication API shape.
 /// </summary>
@@ -19,7 +29,9 @@ public sealed record PasskeyRegistrationOptions(
     IReadOnlyList<ExcludeCredential>? ExcludeCredentials,
     int Timeout,
     string Attestation,
-    AuthenticatorSelection AuthenticatorSelection
+    AuthenticatorSelection AuthenticatorSelection,
+    PasskeyRpEntity? Rp = null,
+    PasskeyUserEntity? User = null
 );
 
 /// <summary>

@@ -20,26 +20,27 @@ public static class CrmAccountDtoMapper
         bool isReplay = false
     )
     {
+        var model = account.ToModel(
+            idEncryption,
+            partySummary,
+            linkedContactsCount,
+            activeOpportunitiesCount
+        );
+
         return new CrmAccountDto(
-            Id: idEncryption.Encrypt(account.Id),
-            PartyId: idEncryption.Encrypt(account.PartyId),
+            Id: model.Id,
+            PartyId: model.PartyId,
             PartyTypeSnapshot: account.PartyTypeSnapshot,
-            PartyLegalNameEn: partySummary?.LegalNameEn ?? $"Account #{account.Id.ToString()[..8]}",
-            PartyLegalNameAr: partySummary?.LegalNameAr,
-            CommercialTierCode: account.CommercialTierCode,
-            PreferredCurrencyCode: account.PreferredCurrencyCode ?? "SAR",
-            OwnerUserId: account.OwnerUserId.HasValue
-                ? idEncryption.Encrypt(account.OwnerUserId.Value)
-                : null,
-            OwnerTeamId: account.OwnerTeamId.HasValue
-                ? idEncryption.Encrypt(account.OwnerTeamId.Value)
-                : null,
-            CommercialNotes: account.CommercialNotes,
-            LinkedContactsCount: linkedContactsCount,
-            ActiveOpportunitiesCount: activeOpportunitiesCount,
-            RowVersion: account.RowVersion != null
-                ? Convert.ToBase64String(account.RowVersion)
-                : string.Empty,
+            PartyLegalNameEn: model.PartyLegalNameEn,
+            PartyLegalNameAr: model.PartyLegalNameAr,
+            CommercialTierCode: model.CommercialTierCode,
+            PreferredCurrencyCode: model.PreferredCurrencyCode,
+            OwnerUserId: model.OwnerUserId,
+            OwnerTeamId: model.OwnerTeamId,
+            CommercialNotes: model.CommercialNotes,
+            LinkedContactsCount: model.LinkedContactsCount,
+            ActiveOpportunitiesCount: model.ActiveOpportunitiesCount,
+            RowVersion: model.RowVersion,
             CreatedAt: account.CreatedAt,
             ModifiedAt: account.ModifiedAt,
             IsReplay: isReplay

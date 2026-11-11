@@ -50,6 +50,58 @@ public static class CrmPipelineSeeder
             addedAny = true;
         }
 
+        var existingLeadDefault = existingPipelines.FirstOrDefault(p =>
+            string.Equals(p.Key, "lead.default", StringComparison.OrdinalIgnoreCase)
+        );
+        if (existingLeadDefault != null)
+        {
+            var disqStage = existingLeadDefault.Stages.FirstOrDefault(s =>
+                string.Equals(s.StageKey, "lead.disqualified", StringComparison.OrdinalIgnoreCase)
+            );
+            if (disqStage != null && (!string.Equals(disqStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(disqStage.RequiredExitFieldsJson)))
+            {
+                disqStage.StatusCategory = "lost";
+                disqStage.RequiredExitFieldsJson = "[\"disqualificationReasonCode\"]";
+                addedAny = true;
+            }
+            if (string.IsNullOrWhiteSpace(existingLeadDefault.TransitionsJson) || existingLeadDefault.TransitionsJson == "[]")
+            {
+                var seedLead = CrmPipelineSeedCatalog.BuildLeadWorkflowCatalog(tenantId)
+                    .FirstOrDefault(p => string.Equals(p.Key, "lead.default", StringComparison.OrdinalIgnoreCase));
+                if (seedLead != null && !string.IsNullOrWhiteSpace(seedLead.TransitionsJson))
+                {
+                    existingLeadDefault.TransitionsJson = seedLead.TransitionsJson;
+                    addedAny = true;
+                }
+            }
+
+            var leadIdx = 0;
+            foreach (var stg in existingLeadDefault.Stages.OrderBy(s => s.SortOrder))
+            {
+                if (!stg.CanvasX.HasValue || !stg.CanvasY.HasValue || stg.CanvasX.Value < 300)
+                {
+                    if (string.Equals(stg.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase))
+                    {
+                        stg.CanvasX = 80 + (3 * 460);
+                        stg.CanvasY = 360;
+                    }
+                    else if (string.Equals(stg.StatusCategory, "done", StringComparison.OrdinalIgnoreCase))
+                    {
+                        stg.CanvasX = 80 + (3 * 460);
+                        stg.CanvasY = 60;
+                    }
+                    else
+                    {
+                        stg.CanvasX = 80 + (leadIdx * 460);
+                        stg.CanvasY = 120;
+                        leadIdx++;
+                    }
+                    addedAny = true;
+                }
+            }
+        }
+
         foreach (var seed in CrmPipelineSeedCatalog.BuildSeedWorkflowCatalog(tenantId))
         {
             if (!existingKeySet.Contains(seed.Key))

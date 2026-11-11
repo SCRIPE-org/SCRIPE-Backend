@@ -17,7 +17,7 @@ public sealed record CrmContactDto(
     string? DepartmentName,
     string? OwnerUserId,
     string? OwnerTeamId,
-    string? CommercialNotes,
+    [property: AstraSensitive] string? CommercialNotes,
     [property: AstraSensitive] string? Email,
     [property: AstraSensitive] string? Phone,
     string RowVersion,

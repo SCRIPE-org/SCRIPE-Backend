@@ -24,6 +24,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         CrmPipelineStage targetStage,
         string fromStageKey,
         string? effectiveReason,
+        string? transitionId,
         CancellationToken ct
     )
     {
@@ -250,7 +251,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 RecordOwnerUserId: opportunity.OwnerUserId,
                 RecordCreatorUserId: opportunity.CreatedBy,
                 ApprovedByRoles: approvedByRoles,
-                ValidateInputProvided: true
+                ValidateInputProvided: true,
+                TransitionId: transitionId
             );
 
             var evalResult = _workflowEngine.EvaluateTransition(spec, evalContext);
@@ -306,6 +308,24 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
                 var code = evalResult.ErrorCode ?? "CRM_WORKFLOW_TRANSITION_NOT_ALLOWED";
                 var msg = evalResult.ErrorMessage ?? "Workflow transition is not allowed.";
+
+                if (string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+                    && (string.Equals(code, "CRM_STAGE_EXIT_FIELD_REQUIRED", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(code, "CRM_STAGE_LOSS_REASON_REQUIRED", StringComparison.OrdinalIgnoreCase))
+                    && (msg.Contains("lossReasonCode", StringComparison.OrdinalIgnoreCase)
+                        || string.IsNullOrWhiteSpace(opportunity.LossReasonCode)))
+                {
+                    return (
+                        Error.Validation(
+                            "CRM_STAGE_LOSS_REASON_REQUIRED",
+                            "A valid loss reason code is required when closing an opportunity as Lost."
+                        ),
+                        default,
+                        false,
+                        evalResult
+                    );
+                }
+
                 if (
                     code
                     is "CRM_STAGE_OVERRIDE_FORBIDDEN"

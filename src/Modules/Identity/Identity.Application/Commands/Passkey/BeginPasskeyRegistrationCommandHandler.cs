@@ -64,7 +64,8 @@ public sealed class BeginPasskeyRegistrationHandler
         // Get existing passkey credential IDs for excludeCredentials
         var existingPasskeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
         var existingCredentialIds = existingPasskeys
-            .Select(p => Convert.FromBase64String(p.CredentialId))
+            .Select(p => WebAuthnChallengeHelper.FromBase64Url(p.CredentialId))
+            .Where(b => b.Length > 0)
             .ToList();
 
         // Generate registration options via WebAuthn service
@@ -77,6 +78,7 @@ public sealed class BeginPasskeyRegistrationHandler
 
         var stdBase64 = Convert.ToBase64String(challengeBytes);
         var b64Url = stdBase64.TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var challengeId = Guid.NewGuid();
 
         if (_cache != null)
         {
@@ -84,7 +86,8 @@ public sealed class BeginPasskeyRegistrationHandler
                 adminId.Value,
                 challengeBytes,
                 "registration",
-                DateTime.UtcNow.AddMinutes(5)
+                DateTime.UtcNow.AddMinutes(5),
+                challengeId
             );
             _cache.Set($"passkey_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
             _cache.Set($"passkey_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
@@ -99,7 +102,7 @@ public sealed class BeginPasskeyRegistrationHandler
         // Store challenge for verification in DB
         var challenge = new WebAuthnChallenge
         {
-            Id = Guid.NewGuid(),
+            Id = challengeId,
             Challenge = stdBase64,
             AdminId = adminId.Value,
             CeremonyType = "registration",
@@ -119,7 +122,7 @@ public sealed class BeginPasskeyRegistrationHandler
         // Map Fido2 options to our DTO
         var excludeCredentials = existingPasskeys
             .Select(p => new ExcludeCredential(
-                p.CredentialId,
+                WebAuthnChallengeHelper.NormalizeChallengeVariations(p.CredentialId).b64Url,
                 "public-key",
                 p.Transports?.Split(
                         ',',
@@ -129,18 +132,26 @@ public sealed class BeginPasskeyRegistrationHandler
             ))
             .ToList();
 
+        var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(challengeBytes);
+        var userIdB64Url = WebAuthnChallengeHelper.ToBase64Url(adminId.Value.ToByteArray());
+        var userDisplayName = $"{admin.FirstName} {admin.LastName}".Trim();
+        if (string.IsNullOrWhiteSpace(userDisplayName))
+            userDisplayName = admin.Username;
+
         return new PasskeyRegistrationOptions(
-            Challenge: Convert.ToBase64String(challengeBytes),
+            Challenge: challengeB64Url,
             RpId: options.RpId,
             RpName: options.RpName,
-            UserId: Convert.ToBase64String(adminId.Value.ToByteArray()),
+            UserId: userIdB64Url,
             UserName: admin.Username,
-            UserDisplayName: $"{admin.FirstName} {admin.LastName}".Trim(),
+            UserDisplayName: userDisplayName,
             PubKeyCredParams: options.PubKeyCredParams,
             ExcludeCredentials: excludeCredentials.Count > 0 ? excludeCredentials : null,
             Timeout: options.Timeout,
             Attestation: options.Attestation,
-            AuthenticatorSelection: options.AuthenticatorSelection
+            AuthenticatorSelection: options.AuthenticatorSelection,
+            Rp: new PasskeyRpEntity(options.RpName, options.RpId),
+            User: new PasskeyUserEntity(userIdB64Url, admin.Username, userDisplayName)
         );
     }
 }

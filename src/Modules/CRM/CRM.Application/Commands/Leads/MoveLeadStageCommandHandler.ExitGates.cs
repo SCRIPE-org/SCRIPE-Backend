@@ -135,6 +135,22 @@ public sealed partial class MoveLeadStageCommandHandler
         return null;
     }
 
+    private static readonly HashSet<string> ReservedWorkflowEvaluationKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "userRoles",
+        "approvedByRoles",
+        "visitedStageKeys",
+        "hasManagerApproval",
+        "allActivitiesCompleted",
+        "hasOpenSubtasks",
+        "hasActiveQuote",
+        "actorUserId",
+        "lastTransitionActorUserId",
+        "__proto__",
+        "constructor",
+        "prototype"
+    };
+
     private static Dictionary<string, string?> BuildLeadRecordFields(
         CrmLead lead,
         IReadOnlyDictionary<string, string>? customFields
@@ -150,12 +166,15 @@ public sealed partial class MoveLeadStageCommandHandler
             ["qualificationNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
                 ? lead.QualificationNotes
                 : lead.Notes,
+            ["partyId"] = (lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId)?.ToString(),
+            ["accountId"] = lead.AccountId?.ToString(),
+            ["disqualificationReasonCode"] = lead.DisqualificationReasonCode,
         };
         if (customFields is { Count: > 0 })
         {
             foreach (var kv in customFields)
             {
-                if (!string.IsNullOrWhiteSpace(kv.Key))
+                if (!string.IsNullOrWhiteSpace(kv.Key) && !ReservedWorkflowEvaluationKeys.Contains(kv.Key.Trim()))
                 {
                     recordFields[kv.Key.Trim()] = kv.Value;
                     if (!kv.Key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))

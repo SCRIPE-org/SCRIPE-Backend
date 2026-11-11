@@ -122,11 +122,11 @@ public sealed class CompletePasskeyRegistrationHandler
 
             if (challenge != null && challenge.AdminId == adminId.Value)
             {
-                challengeBytes = Convert.FromBase64String(challenge.Challenge);
+                challengeBytes = WebAuthnChallengeHelper.FromBase64Url(challenge.Challenge);
             }
         }
 
-        if (challengeBytes is null)
+        if (challengeBytes is null || challengeBytes.Length == 0)
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,
@@ -175,9 +175,20 @@ public sealed class CompletePasskeyRegistrationHandler
                 _cache.Remove($"passkey_registration_challenge:{padded}");
             }
 
-            if (challenge != null)
+            var challengeIdToMark = challenge?.Id ?? cachedChallenge?.ChallengeId;
+            if (challengeIdToMark.HasValue)
             {
-                await _challengeRepository.MarkAsUsedAsync(challenge.Id, ct);
+                await _challengeRepository.MarkAsUsedAsync(challengeIdToMark.Value, ct);
+            }
+            else
+            {
+                var dbChallenge = await _challengeRepository.GetByChallengeAsync(padded, "registration", ct)
+                    ?? await _challengeRepository.GetByChallengeAsync(b64Url, "registration", ct)
+                    ?? await _challengeRepository.GetByChallengeAsync(raw, "registration", ct);
+                if (dbChallenge != null && !dbChallenge.IsUsed)
+                {
+                    await _challengeRepository.MarkAsUsedAsync(dbChallenge.Id, ct);
+                }
             }
             await _unitOfWork.SaveChangesAsync(ct);
 

@@ -46,9 +46,9 @@ public sealed class ListPasskeysQueryHandler
             .Select(p => new PasskeyListResponse(
                 Id: _idEncryptionService.Encrypt(p.Id),
                 DeviceName: p.DeviceName,
-                CredentialIdMasked: p.CredentialId.Length > 8
+                CredentialIdMasked: !string.IsNullOrEmpty(p.CredentialId) && p.CredentialId.Length > 8
                     ? p.CredentialId[..8] + "..."
-                    : p.CredentialId,
+                    : p.CredentialId ?? string.Empty,
                 CreatedAt: p.CreatedAt,
                 LastUsedAt: p.LastUsedAt,
                 Transports: p.Transports,

@@ -155,7 +155,7 @@ public static partial class WorkflowPipelineMapper
                     && idProp.ValueKind == JsonValueKind.String
                     && !string.IsNullOrWhiteSpace(idProp.GetString())
                         ? idProp.GetString()!
-                        : $"tr-{idx++}";
+                        : $"tr-{to.Trim()}-{string.Join("-", fromKeys)}-{idx++}";
                 var nameEn =
                     elem.TryGetProperty("nameEn", out var neProp)
                     && neProp.ValueKind == JsonValueKind.String
@@ -173,6 +173,18 @@ public static partial class WorkflowPipelineMapper
                     && !string.IsNullOrWhiteSpace(deProp.GetString())
                         ? deProp.GetString()!
                         : "GenericEvent";
+                var sourcePort =
+                    elem.TryGetProperty("sourcePort", out var spProp) && spProp.ValueKind == JsonValueKind.String
+                        ? spProp.GetString()
+                        : elem.TryGetProperty("sourceHandle", out var shProp) && shProp.ValueKind == JsonValueKind.String
+                            ? shProp.GetString()
+                            : null;
+                var targetPort =
+                    elem.TryGetProperty("targetPort", out var tpProp) && tpProp.ValueKind == JsonValueKind.String
+                        ? tpProp.GetString()
+                        : elem.TryGetProperty("targetHandle", out var thProp) && thProp.ValueKind == JsonValueKind.String
+                            ? thProp.GetString()
+                            : null;
 
                 var allowRollback = true;
                 var ruleSpecs = new List<WorkflowRuleSpec>();
@@ -230,6 +242,46 @@ public static partial class WorkflowPipelineMapper
                     {
                         ruleSpecs.Add(
                             new WorkflowRuleSpec("PerformAction", "action.convert_lead_to_deal")
+                        );
+                    }
+                    var promptFieldList = new List<string>();
+                    if (rulesObj.TryGetProperty("promptFields", out var pfProp) && pfProp.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var f in pfProp.EnumerateArray())
+                        {
+                            if (f.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(f.GetString()))
+                                promptFieldList.Add(f.GetString()!.Trim());
+                        }
+                    }
+                    if (rulesObj.TryGetProperty("requiredFieldKeys", out var rfkProp) && rfkProp.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var f in rfkProp.EnumerateArray())
+                        {
+                            if (f.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(f.GetString()))
+                            {
+                                var val = f.GetString()!.Trim();
+                                if (!promptFieldList.Contains(val, StringComparer.OrdinalIgnoreCase))
+                                    promptFieldList.Add(val);
+                            }
+                        }
+                    }
+                    if (promptFieldList.Count > 0)
+                    {
+                        ruleSpecs.Add(
+                            new WorkflowRuleSpec(
+                                "RequestInput",
+                                "input.prompt_fields",
+                                new Dictionary<string, string> { ["fields"] = string.Join(",", promptFieldList) }
+                            )
+                        );
+                    }
+                    if (
+                        (rulesObj.TryGetProperty("requireEstimatedAmountPositive", out var reapProp) && reapProp.ValueKind == JsonValueKind.True)
+                        || (rulesObj.TryGetProperty("requireTargetCloseDate", out var rtcdProp) && rtcdProp.ValueKind == JsonValueKind.True)
+                    )
+                    {
+                        ruleSpecs.Add(
+                            new WorkflowRuleSpec("ValidateDetails", "validate.financial_forecast")
                         );
                     }
                 }
@@ -325,7 +377,9 @@ public static partial class WorkflowPipelineMapper
                         ToStageKey: to.Trim(),
                         DomainEventKey: domainEventKey,
                         AllowRollback: allowRollback,
-                        Rules: ruleSpecs
+                        Rules: ruleSpecs,
+                        SourcePort: sourcePort,
+                        TargetPort: targetPort
                     )
                 );
             }

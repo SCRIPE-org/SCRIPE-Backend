@@ -45,6 +45,27 @@ public static partial class CrmPipelineSeedCatalog
         }
         foreach (var s in stages)
         {
+            var isLost = string.Equals(s.cat, "lost", StringComparison.OrdinalIgnoreCase);
+            var isDone = string.Equals(s.cat, "done", StringComparison.OrdinalIgnoreCase);
+            int canvasX;
+            int canvasY;
+            if (isLost)
+            {
+                var nonLostCount = stages.Count(st => !string.Equals(st.cat, "lost", StringComparison.OrdinalIgnoreCase));
+                canvasX = 80 + ((nonLostCount - 1) * 460);
+                canvasY = 360;
+            }
+            else if (isDone && stages.Any(st => string.Equals(st.cat, "lost", StringComparison.OrdinalIgnoreCase)))
+            {
+                canvasX = 80 + ((s.order - 1) * 460);
+                canvasY = 60;
+            }
+            else
+            {
+                canvasX = 80 + ((s.order - 1) * 460);
+                canvasY = 120;
+            }
+
             var stg = new CrmPipelineStage
             {
                 Id = Guid.NewGuid(),
@@ -57,6 +78,8 @@ public static partial class CrmPipelineSeedCatalog
                 StatusCategory = s.cat,
                 TriggerDealConversion = s.triggerConv,
                 RequiredExitFieldsJson = s.reqJson,
+                CanvasX = canvasX,
+                CanvasY = canvasY,
             };
             if (tenantId.HasValue && tenantId.Value != Guid.Empty)
             {
@@ -68,6 +91,9 @@ public static partial class CrmPipelineSeedCatalog
         foreach (var tr in transitions)
         {
             var trId = Guid.NewGuid();
+            var sourcePort = tr.dir == "backward" ? "bottom-2" : (tr.fromKey == "*" ? "right-3" : "right-2");
+            var targetPort = tr.dir == "backward" ? (tr.fromKey == "lead.disqualified" ? "bottom-1" : "bottom-2") : "left-2";
+
             var relTr = new CrmPipelineTransition
             {
                 Id = trId,
@@ -77,12 +103,30 @@ public static partial class CrmPipelineSeedCatalog
                 FromStageKeysJson = JsonSerializer.Serialize(new[] { tr.fromKey }),
                 ToStageKey = tr.toKey,
                 Direction = tr.dir,
+                SourcePort = sourcePort,
+                TargetPort = targetPort,
                 DomainEventKey = "GenericEvent",
             };
             if (tenantId.HasValue && tenantId.Value != Guid.Empty)
             {
                 relTr.TenantId = tenantId.Value;
             }
+            var isDisqualify = tr.toKey == "lead.disqualified";
+            var isReopen = tr.fromKey == "lead.disqualified" && tr.toKey == "lead.working";
+            var isConvert = stages.Any(s => string.Equals(s.stageKey, tr.toKey, StringComparison.OrdinalIgnoreCase) && s.triggerConv);
+
+            var promptFields = isDisqualify
+                ? new[] { "disqualificationReasonCode", "reason" }
+                : isReopen
+                    ? new[] { "reason", "stageTransitionNote" }
+                    : isConvert
+                        ? new[] { "qualificationNotes" }
+                        : Array.Empty<string>();
+
+            var reqFieldKeys = isDisqualify
+                ? new[] { "disqualificationReasonCode" }
+                : Array.Empty<string>();
+
             p.Transitions.Add(relTr);
             trJsonItems.Add(
                 new
@@ -94,18 +138,20 @@ public static partial class CrmPipelineSeedCatalog
                     fromStageKeys = new[] { tr.fromKey },
                     toStageKey = tr.toKey,
                     direction = tr.dir,
+                    sourcePort = sourcePort,
+                    targetPort = targetPort,
                     rules = new
                     {
-                        allowRollback = true,
+                        allowRollback = !isDisqualify,
                         requiredPermission = (string?)null,
-                        blockIfLinkedDealProgressed = tr.fromKey == "lead.converted",
-                        promptForComment = false,
-                        promptFields = Array.Empty<string>(),
+                        blockIfLinkedDealProgressed = tr.fromKey == "lead.converted" || tr.fromKey == "lead.deal",
+                        promptForComment = isDisqualify || isReopen,
+                        promptFields = promptFields,
                         requireVerifiedParty = false,
                         requireEstimatedAmountPositive = false,
                         requireTargetCloseDate = false,
-                        requiredFieldKeys = Array.Empty<string>(),
-                        triggerDealConversion = false,
+                        requiredFieldKeys = reqFieldKeys,
+                        triggerDealConversion = isConvert,
                         autoCreateWorkTask = false,
                     },
                 }
@@ -164,7 +210,7 @@ public static partial class CrmPipelineSeedCatalog
                         "Disqualified",
                         "مستبعد",
                         0,
-                        "done",
+                        "lost",
                         false,
                         "[\"disqualificationReasonCode\"]"
                     ),

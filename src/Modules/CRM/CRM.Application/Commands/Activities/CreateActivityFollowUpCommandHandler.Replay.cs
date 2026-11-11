@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Activities;
+using CRM.Application.Mapping;
 using CRM.Domain.Entities;
 
 namespace CRM.Application.Commands.Activities;
@@ -97,29 +98,22 @@ public sealed partial class CreateActivityFollowUpCommandHandler
     )
     {
         var encWorkItemId = _idEncryption.Encrypt(workItemId);
+        var model = followUpActivity.ToModel(_idEncryption, followUpActivity.BodyText, workItemStatus);
         var activityDto = new SalesActivityDto(
-            ActivityId: _idEncryption.Encrypt(followUpActivity.Id),
-            LeadId: followUpActivity.LeadId.HasValue
-                ? _idEncryption.Encrypt(followUpActivity.LeadId.Value)
-                : null,
-            AccountId: followUpActivity.AccountId.HasValue
-                ? _idEncryption.Encrypt(followUpActivity.AccountId.Value)
-                : null,
-            OpportunityId: followUpActivity.OpportunityId.HasValue
-                ? _idEncryption.Encrypt(followUpActivity.OpportunityId.Value)
-                : null,
-            PartyId: followUpActivity.PartyId.HasValue
-                ? _idEncryption.Encrypt(followUpActivity.PartyId.Value)
-                : null,
+            ActivityId: model.ActivityId,
+            LeadId: model.LeadId,
+            AccountId: model.AccountId,
+            OpportunityId: model.OpportunityId,
+            PartyId: model.PartyId,
             ActivityKind: followUpActivity.ActivityKind,
-            Summary: followUpActivity.Summary,
-            BodyText: followUpActivity.BodyText,
+            Summary: model.Summary,
+            BodyText: model.BodyText,
             WorkItemRefId: encWorkItemId,
-            WorkItemStatus: workItemStatus,
-            CommunicationRefId: null,
-            CommunicationDeliveryStatus: null,
+            WorkItemStatus: model.WorkItemStatus,
+            CommunicationRefId: model.CommunicationRefId,
+            CommunicationDeliveryStatus: model.CommunicationDeliveryStatus,
             ActorUserId: _idEncryption.Encrypt(actorUserId),
-            ActorDisplaySnapshot: followUpActivity.ActorDisplaySnapshot,
+            ActorDisplaySnapshot: model.ActorDisplaySnapshot,
             OccurredAtUtc: followUpActivity.OccurredAtUtc,
             MaskedFieldKeys: Array.Empty<string>(),
             IsReplay: isReplay

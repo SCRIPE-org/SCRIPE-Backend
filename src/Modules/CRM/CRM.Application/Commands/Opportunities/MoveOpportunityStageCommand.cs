@@ -20,7 +20,13 @@ public sealed record MoveOpportunityStageCommand(
     string? PrimaryContactRole = null,
     bool? SolutionFitConfirmed = null,
     string? StageTransitionNote = null,
-    IReadOnlyDictionary<string, string>? CustomFields = null
+    IReadOnlyDictionary<string, string>? CustomFields = null,
+    string? CloseNotes = null,
+    string? LossReasonCode = null,
+    string? CompetitorName = null,
+    decimal? ActualAmount = null,
+    string? WinReasonCode = null,
+    string? TransitionId = null
 )
     : ICommand<CrmOpportunityDto>,
         IRequireFeature,

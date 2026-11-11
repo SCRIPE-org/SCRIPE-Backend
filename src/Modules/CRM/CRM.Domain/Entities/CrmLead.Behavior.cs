@@ -269,7 +269,8 @@ public partial class CrmLead
         string? labelEn = null,
         string? labelAr = null,
         Guid? pipelineId = null,
-        Guid? stageId = null
+        Guid? stageId = null,
+        bool triggersDealConversion = false
     )
     {
         StageKey = stageKey.Trim();
@@ -283,6 +284,10 @@ public partial class CrmLead
         if (normCategory == "todo" || stageKey.EndsWith(".new", StringComparison.OrdinalIgnoreCase))
         {
             Status = LeadStatus.New;
+            DisqualifiedAtUtc = null;
+            DisqualificationReason = null;
+            DisqualificationReasonCode = null;
+            QualificationDecision = null;
         }
         else if (
             normCategory == "lost"
@@ -293,23 +298,41 @@ public partial class CrmLead
             QualificationDecision = Enums.QualificationDecision.Disqualified;
             DisqualifiedAtUtc ??= DateTime.UtcNow;
         }
-        else if (
-            normCategory == "done"
-            || stageKey.EndsWith(".converted", StringComparison.OrdinalIgnoreCase)
-        )
+        else if (normCategory == "done")
         {
-            Status = LeadStatus.Converted;
-            ConvertedAtUtc ??= DateTime.UtcNow;
-        }
-        else if (stageKey.Contains("qualif", StringComparison.OrdinalIgnoreCase))
-        {
-            Status = LeadStatus.Qualified;
-            QualificationDecision = Enums.QualificationDecision.Qualified;
-            QualifiedAtUtc ??= DateTime.UtcNow;
+            DisqualifiedAtUtc = null;
+            DisqualificationReason = null;
+            DisqualificationReasonCode = null;
+
+            if (triggersDealConversion || ConvertedOpportunityId.HasValue)
+            {
+                Status = LeadStatus.Converted;
+                ConvertedAtUtc ??= DateTime.UtcNow;
+            }
+            else
+            {
+                Status = LeadStatus.Qualified;
+                QualificationDecision = Enums.QualificationDecision.Qualified;
+                QualifiedAtUtc ??= DateTime.UtcNow;
+            }
         }
         else
         {
-            Status = LeadStatus.Working;
+            DisqualifiedAtUtc = null;
+            DisqualificationReason = null;
+            DisqualificationReasonCode = null;
+
+            if (stageKey.Contains("qualif", StringComparison.OrdinalIgnoreCase))
+            {
+                Status = LeadStatus.Qualified;
+                QualificationDecision = Enums.QualificationDecision.Qualified;
+                QualifiedAtUtc ??= DateTime.UtcNow;
+            }
+            else
+            {
+                Status = LeadStatus.Working;
+                QualificationDecision = null;
+            }
         }
 
         AdvanceRowVersion();

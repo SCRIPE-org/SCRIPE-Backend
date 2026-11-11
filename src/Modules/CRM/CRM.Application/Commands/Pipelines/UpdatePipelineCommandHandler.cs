@@ -52,7 +52,7 @@ public sealed class UpdatePipelineCommandHandler
             request.PipelineIdOrCode,
             ct
         );
-        if (pipeline is null)
+        if (pipeline is null || pipeline.TenantId != tenantId)
         {
             isNew = true;
             var inferredEntity = !string.IsNullOrWhiteSpace(request.EntityType)

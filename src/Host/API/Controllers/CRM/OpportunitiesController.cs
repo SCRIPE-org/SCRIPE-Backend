@@ -184,7 +184,14 @@ public class OpportunitiesController : ControllerBase
             TargetCloseDate: request.TargetCloseDate,
             PrimaryContactRole: request.PrimaryContactRole,
             SolutionFitConfirmed: request.SolutionFitConfirmed,
-            StageTransitionNote: request.StageTransitionNote
+            StageTransitionNote: request.StageTransitionNote,
+            CustomFields: request.CustomFields,
+            CloseNotes: request.CloseNotes,
+            LossReasonCode: request.LossReasonCode,
+            CompetitorName: request.CompetitorName,
+            ActualAmount: request.ActualAmount,
+            WinReasonCode: request.WinReasonCode,
+            TransitionId: request.TransitionId
         );
 
         var result = await _mediator.Send(command, ct);

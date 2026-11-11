@@ -1,0 +1,93 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using CRM.Application.Authorization;
+
+namespace CRM.Application.Queries.Activities;
+
+public sealed partial class GetSalesActivitiesQueryHandler
+{
+    private async Task<Result<(Guid? LeadId, Guid? AccountId, Guid? OpportunityId)>> VerifyParentScopesAsync(
+        GetSalesActivitiesQuery request,
+        Guid tenantId,
+        Guid callerUserId,
+        IReadOnlyCollection<Guid> callerTeamIds,
+        CrmActiveGrants activeGrants,
+        CancellationToken ct
+    )
+    {
+        Guid? parentLeadId = null;
+        Guid? parentAccountId = null;
+        Guid? parentOpportunityId = null;
+
+        // 1. Verify Lead parent if supplied
+        if (!string.IsNullOrWhiteSpace(request.LeadId))
+        {
+            var decLeadId = _idEncryption.TryDecrypt(request.LeadId);
+            if (!decLeadId.HasValue || decLeadId.Value == Guid.Empty)
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
+            }
+
+            var lead = await _leadRepository.GetByIdAsync(decLeadId.Value, ct);
+            if (lead == null || lead.TenantId != tenantId || lead.IsDeleted)
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
+            }
+
+            if (!_visibilityPolicy.IsVisible(lead, tenantId, callerUserId, callerTeamIds, activeGrants))
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist or is out of scope.");
+            }
+
+            parentLeadId = lead.Id;
+        }
+
+        // 2. Verify Account parent if supplied
+        if (!string.IsNullOrWhiteSpace(request.AccountId))
+        {
+            var decAccountId = _idEncryption.TryDecrypt(request.AccountId);
+            if (!decAccountId.HasValue || decAccountId.Value == Guid.Empty)
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
+            }
+
+            var account = await _accountRepository.GetByIdAsync(decAccountId.Value, ct);
+            if (account == null || account.TenantId != tenantId || account.IsDeleted)
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist.");
+            }
+
+            if (!_visibilityPolicy.IsVisible(account, tenantId, callerUserId, callerTeamIds, activeGrants))
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified account does not exist or is out of scope.");
+            }
+
+            parentAccountId = account.Id;
+        }
+
+        // 3. Verify Opportunity parent if supplied
+        if (!string.IsNullOrWhiteSpace(request.OpportunityId))
+        {
+            var decOppId = _idEncryption.TryDecrypt(request.OpportunityId);
+            if (!decOppId.HasValue || decOppId.Value == Guid.Empty)
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
+            }
+
+            var opp = await _opportunityRepository.GetByIdAsync(decOppId.Value, ct);
+            if (opp == null || opp.TenantId != tenantId || opp.IsDeleted)
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist.");
+            }
+
+            if (!_visibilityPolicy.IsVisible(opp, tenantId, callerUserId, callerTeamIds, activeGrants))
+            {
+                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified opportunity does not exist or is out of scope.");
+            }
+
+            parentOpportunityId = opp.Id;
+        }
+
+        return (parentLeadId, parentAccountId, parentOpportunityId);
+    }
+}

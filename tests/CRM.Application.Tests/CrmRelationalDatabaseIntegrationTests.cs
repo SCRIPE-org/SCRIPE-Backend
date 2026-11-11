@@ -196,7 +196,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 .FirstOrDefaultAsync(p => p.Key == "default");
 
             pipeline.Should().NotBeNull("default commercial pipeline must be seeded");
-            pipeline!.Stages.Should().HaveCount(5, "must seed exactly 5 canonical stages");
+            pipeline!.Stages.Should().HaveCount(7, "must seed 7 canonical stages (5 active + 2 terminal)");
 
             var stageKeys = pipeline.Stages.Select(s => s.StageKey).OrderBy(s => s).ToList();
             stageKeys
@@ -207,6 +207,8 @@ public class CrmRelationalDatabaseIntegrationTests
                     "default.proposal",
                     "default.qualification",
                     "default.solution_fit",
+                    "default.closed_won",
+                    "default.closed_lost",
                 ]);
         }
     }
@@ -960,7 +962,7 @@ public class CrmRelationalDatabaseIntegrationTests
             queryResult.IsSuccess.Should().BeTrue();
             initialPipelineDto = queryResult.Value;
             initialPipelineDto.Should().NotBeNull();
-            initialPipelineDto.Stages.Should().HaveCount(5);
+            initialPipelineDto.Stages.Should().HaveCount(7);
             initialPipelineDto.Stages[0].StageKey.Should().Be("default.discovery");
             initialPipelineDto.Stages[3].StageKey.Should().Be("default.proposal");
             initialPipelineDto.Stages[3].RequiresVerifiedParty.Should().BeTrue();

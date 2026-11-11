@@ -34,5 +34,38 @@ public sealed class MoveOpportunityStageCommandValidator
             .MaximumLength(2000)
             .WithMessage("Stage transition note cannot exceed 2000 characters.")
             .When(x => !string.IsNullOrEmpty(x.StageTransitionNote));
+
+        RuleFor(x => x.CloseNotes)
+            .MaximumLength(4000)
+            .WithMessage("Close notes cannot exceed 4000 characters.")
+            .When(x => !string.IsNullOrEmpty(x.CloseNotes));
+
+        RuleFor(x => x.LossReasonCode)
+            .MaximumLength(100)
+            .WithMessage("Loss reason code cannot exceed 100 characters.")
+            .When(x => !string.IsNullOrEmpty(x.LossReasonCode));
+
+        RuleFor(x => x.CompetitorName)
+            .MaximumLength(200)
+            .WithMessage("Competitor name cannot exceed 200 characters.")
+            .When(x => !string.IsNullOrEmpty(x.CompetitorName));
+
+        RuleFor(x => x.ActualAmount)
+            .GreaterThanOrEqualTo(0m)
+            .WithMessage("Actual amount cannot be negative.")
+            .When(x => x.ActualAmount.HasValue);
+
+        RuleFor(x => x.WinReasonCode)
+            .MaximumLength(100)
+            .WithMessage("Win reason code cannot exceed 100 characters.")
+            .When(x => !string.IsNullOrEmpty(x.WinReasonCode));
+
+        RuleFor(x => x.CustomFields)
+            .Must(cf => cf == null || cf.Count <= 50)
+            .WithMessage("Custom fields count cannot exceed 50.")
+            .Must(cf => cf == null || !cf.Keys.Any(k => string.Equals(k, "__proto__", StringComparison.OrdinalIgnoreCase)
+                                                     || string.Equals(k, "constructor", StringComparison.OrdinalIgnoreCase)
+                                                     || string.Equals(k, "prototype", StringComparison.OrdinalIgnoreCase)))
+            .WithMessage("Custom fields contain invalid or reserved keys.");
     }
 }

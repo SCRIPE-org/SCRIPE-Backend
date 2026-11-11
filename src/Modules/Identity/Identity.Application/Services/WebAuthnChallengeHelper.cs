@@ -9,25 +9,69 @@ public sealed record CachedWebAuthnChallenge(
     Guid? AdminId,
     byte[] ChallengeBytes,
     string CeremonyType,
-    DateTime ExpiresAt
+    DateTime ExpiresAt,
+    Guid? ChallengeId = null
 );
 
 /// <summary>
 /// Helper class for parsing WebAuthn challenge values and detecting devices.
 /// </summary>
-internal static class WebAuthnChallengeHelper
+public static class WebAuthnChallengeHelper
 {
+    /// <summary>
+    /// Safely decodes Base64Url or standard Base64 string into byte array.
+    /// Handles missing padding and URL-safe characters ('-' and '_').
+    /// </summary>
+    public static byte[] FromBase64Url(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return Array.Empty<byte>();
+
+        try
+        {
+            var s = input.Trim().Replace('-', '+').Replace('_', '/');
+            switch (s.Length % 4)
+            {
+                case 2:
+                    s += "==";
+                    break;
+                case 3:
+                    s += "=";
+                    break;
+            }
+            return Convert.FromBase64String(s);
+        }
+        catch (FormatException)
+        {
+            return Array.Empty<byte>();
+        }
+    }
+
+    /// <summary>
+    /// Encodes byte array into RFC 4648 §5 unpadded Base64Url string.
+    /// </summary>
+    public static string ToBase64Url(byte[] data)
+    {
+        if (data == null || data.Length == 0)
+            return string.Empty;
+
+        return Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+
     /// <summary>
     /// Extracts the raw challenge property from ClientDataJson string.
     /// </summary>
     public static string? GetRawChallengeFromClientDataJson(
         string clientDataJsonBase64,
-        ILogger logger
+        ILogger? logger = null
     )
     {
         try
         {
-            var clientDataJsonBytes = Convert.FromBase64String(clientDataJsonBase64);
+            var clientDataJsonBytes = FromBase64Url(clientDataJsonBase64);
+            if (clientDataJsonBytes.Length == 0)
+                return null;
+
             using var doc = System.Text.Json.JsonDocument.Parse(clientDataJsonBytes);
             if (doc.RootElement.TryGetProperty("challenge", out var challengeProp))
             {
@@ -36,7 +80,7 @@ internal static class WebAuthnChallengeHelper
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to parse challenge from ClientDataJsonBase64");
+            logger?.LogWarning(ex, "Failed to parse challenge from ClientDataJsonBase64");
         }
         return null;
     }
@@ -45,9 +89,12 @@ internal static class WebAuthnChallengeHelper
     /// Normalizes raw challenge into b64Url and padded Base64 variations for resilient cache/repo lookups.
     /// </summary>
     public static (string b64Url, string padded, string raw) NormalizeChallengeVariations(
-        string rawChallenge
+        string? rawChallenge
     )
     {
+        if (string.IsNullOrWhiteSpace(rawChallenge))
+            return (string.Empty, string.Empty, string.Empty);
+
         var raw = rawChallenge.Trim();
         var b64Url = raw.TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var padded = b64Url.Replace('-', '+').Replace('_', '/');
@@ -60,12 +107,15 @@ internal static class WebAuthnChallengeHelper
     /// </summary>
     public static string? GetChallengeFromClientDataJson(
         string clientDataJsonBase64,
-        ILogger logger
+        ILogger? logger = null
     )
     {
         try
         {
-            var clientDataJsonBytes = Convert.FromBase64String(clientDataJsonBase64);
+            var clientDataJsonBytes = FromBase64Url(clientDataJsonBase64);
+            if (clientDataJsonBytes.Length == 0)
+                return null;
+
             using var doc = System.Text.Json.JsonDocument.Parse(clientDataJsonBytes);
             if (doc.RootElement.TryGetProperty("challenge", out var challengeProp))
             {
@@ -90,7 +140,7 @@ internal static class WebAuthnChallengeHelper
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to parse challenge from ClientDataJsonBase64");
+            logger?.LogWarning(ex, "Failed to parse challenge from ClientDataJsonBase64");
         }
         return null;
     }

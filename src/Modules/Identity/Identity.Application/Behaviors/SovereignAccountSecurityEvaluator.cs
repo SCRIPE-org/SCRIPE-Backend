@@ -109,37 +109,32 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         if (string.IsNullOrWhiteSpace(cidr))
             return false;
 
-        var parts = cidr.Trim().Split('/');
-        if (!IPAddress.TryParse(parts[0], out var networkIp))
-            return false;
-
-        if (parts.Length == 1)
-            return ip.Equals(networkIp);
-
-        if (!int.TryParse(parts[1], out var prefixLength))
-            return false;
-
-        var ipBytes = ip.GetAddressBytes();
-        var networkBytes = networkIp.GetAddressBytes();
-        if (ipBytes.Length != networkBytes.Length)
-            return false;
-
-        var fullBytes = prefixLength / 8;
-        var remainingBits = prefixLength % 8;
-
-        for (var i = 0; i < fullBytes && i < ipBytes.Length; i++)
+        // Strip friendly label if present (e.g. "10.0.0.0/24#Office" -> "10.0.0.0/24")
+        var cleanCidr = cidr.Trim();
+        var hashIndex = cleanCidr.IndexOf('#');
+        if (hashIndex >= 0)
         {
-            if (ipBytes[i] != networkBytes[i])
-                return false;
+            cleanCidr = cleanCidr[..hashIndex].Trim();
         }
 
-        if (remainingBits > 0 && fullBytes < ipBytes.Length)
+        if (string.IsNullOrWhiteSpace(cleanCidr))
+            return false;
+
+        // Auto-append /32 or /128 if bare IP
+        if (!cleanCidr.Contains('/'))
         {
-            var mask = (byte)(0xFF << (8 - remainingBits));
-            if ((ipBytes[fullBytes] & mask) != (networkBytes[fullBytes] & mask))
-                return false;
+            if (IPAddress.TryParse(cleanCidr, out var singleIp))
+            {
+                return ip.Equals(singleIp);
+            }
+            return false;
         }
 
-        return true;
+        if (IPNetwork.TryParse(cleanCidr, out var network))
+        {
+            return network.Contains(ip);
+        }
+
+        return false;
     }
 }
