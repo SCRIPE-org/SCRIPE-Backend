@@ -35,7 +35,7 @@ public sealed class StaffReader : IStaffReader
         }
 
         var fullName = $"{staff.FirstName} {staff.LastName}".Trim();
-        return new StaffSummary(staff.Id, tenantId, fullName, staff.Email, staff.IsActive);
+        return new StaffSummary(staff.Id, tenantId, fullName, staff.Email, staff.IsActive, staff.IdentityUserId);
     }
 
     public async Task<Guid?> GetActiveStaffIdForUserAsync(Guid tenantId, Guid identityUserId, CancellationToken ct = default)

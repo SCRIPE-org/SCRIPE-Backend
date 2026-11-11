@@ -56,10 +56,17 @@ public static class DependencyInjection
         services.AddScoped<Academy.Application.Contracts.IAcademyCodexSessionContract, Academy.Infrastructure.Adapters.AcademyCodexSessionAdapter>();
         services.AddScoped<Academy.Application.Contracts.IAcademyCodexAttendanceContract, Academy.Infrastructure.Adapters.AcademyCodexAttendanceAdapter>();
 
+        services.AddScoped<ISessionLifecycleNotificationService, SessionLifecycleNotificationService>();
+
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<AcademySoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<AcademySoftDeleteCleanupJob>());
+
+        // Register session start reminder background job
+        services.AddScoped<SessionStartReminderJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<SessionStartReminderJob>());
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new AcademyModuleRegistration());

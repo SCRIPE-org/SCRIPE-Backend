@@ -40,6 +40,7 @@ public abstract class AcademyDbContext : BaseDbContext
     public DbSet<SessionAttendance> SessionAttendances => Set<SessionAttendance>();
     public DbSet<AttendanceBulkReceipt> AttendanceBulkReceipts => Set<AttendanceBulkReceipt>();
     public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
+    public DbSet<SessionNotificationDispatch> SessionNotificationDispatches => Set<SessionNotificationDispatch>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

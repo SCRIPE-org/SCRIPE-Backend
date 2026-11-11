@@ -6,7 +6,7 @@ namespace Core.Application.Abstractions;
 /// Minimal, tenant-scoped Staff fact needed by other modules. Never Hrms's StaffMember
 /// entity — no owning-module type, EF navigation, or repository crosses this boundary.
 /// </summary>
-public sealed record StaffSummary(Guid StaffId, Guid TenantId, string FullName, string? Email, bool IsActive);
+public sealed record StaffSummary(Guid StaffId, Guid TenantId, string FullName, string? Email, bool IsActive, Guid? IdentityUserId = null);
 
 /// <summary>
 /// Cross-module read access to Hrms's StaffMember aggregate.

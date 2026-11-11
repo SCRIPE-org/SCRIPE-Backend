@@ -20,7 +20,8 @@ public sealed partial class TrainingSessionService(
     IBranchOperationsReader branches,
     IStaffReader staff,
     ISportsCoreContract sports,
-    IStringLocalizer<TrainingSessionService> messages)
+    IStringLocalizer<TrainingSessionService> messages,
+    ISessionLifecycleNotificationService? notifications = null)
 {
     private const int MaxCoaches = 12;
 
@@ -126,6 +127,11 @@ public sealed partial class TrainingSessionService(
 
         if (!await store.SaveTransitionAsync(session, ct))
             return Conflict();
+
+        if (target == TrainingSessionStatus.Completed && notifications is not null)
+        {
+            await notifications.NotifySessionCompletedAsync(session.TenantId!.Value, session.Id, ct);
+        }
 
         return session.ToDto(coaches.Select(c => c.ToDto()));
     }
