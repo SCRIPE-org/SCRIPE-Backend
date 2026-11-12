@@ -4,6 +4,9 @@ using CRM.Application.Authorization;
 
 namespace CRM.Application.Queries.Activities;
 
+/// <summary>
+/// Partial implementation of <see cref="GetSalesActivitiesQueryHandler"/> providing parent scope verification and visibility checks.
+/// </summary>
 public sealed partial class GetSalesActivitiesQueryHandler
 {
     private async Task<Result<(Guid? LeadId, Guid? AccountId, Guid? OpportunityId)>> VerifyParentScopesAsync(

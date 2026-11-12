@@ -61,19 +61,7 @@ public partial class CRMDevDataSeeder
             );
 
             await context.OpportunityStageHistory.AddAsync(
-                CreateStageHistory(
-                    tenantId,
-                    opp1Id,
-                    pipeline.Id,
-                    null,
-                    discoveryStage.StageKey,
-                    null,
-                    discoveryStage.LabelEn,
-                    OpportunityStageTransitionKind.Created,
-                    adminUserId,
-                    utcNow.AddDays(-14),
-                    "Initial intake upon conversion from Lead."
-                ),
+                CreateStageHistory(tenantId, opp1Id, pipeline.Id, null, discoveryStage.StageKey, null, discoveryStage.LabelEn, OpportunityStageTransitionKind.Created, adminUserId, utcNow.AddDays(-14), "Initial intake upon conversion from Lead."),
                 ct
             );
         }
@@ -116,32 +104,8 @@ public partial class CRMDevDataSeeder
             );
 
             await context.OpportunityStageHistory.AddRangeAsync(
-                CreateStageHistory(
-                    tenantId,
-                    opp2Id,
-                    pipeline.Id,
-                    null,
-                    discoveryStage.StageKey,
-                    null,
-                    discoveryStage.LabelEn,
-                    OpportunityStageTransitionKind.Created,
-                    adminUserId,
-                    utcNow.AddDays(-18),
-                    "Direct intake."
-                ),
-                CreateStageHistory(
-                    tenantId,
-                    opp2Id,
-                    pipeline.Id,
-                    discoveryStage.StageKey,
-                    qualificationStage.StageKey,
-                    discoveryStage.LabelEn,
-                    qualificationStage.LabelEn,
-                    OpportunityStageTransitionKind.AdjacentForward,
-                    adminUserId,
-                    utcNow.AddDays(-10),
-                    "Qualification criteria met."
-                )
+                CreateStageHistory(tenantId, opp2Id, pipeline.Id, null, discoveryStage.StageKey, null, discoveryStage.LabelEn, OpportunityStageTransitionKind.Created, adminUserId, utcNow.AddDays(-18), "Direct intake."),
+                CreateStageHistory(tenantId, opp2Id, pipeline.Id, discoveryStage.StageKey, qualificationStage.StageKey, discoveryStage.LabelEn, qualificationStage.LabelEn, OpportunityStageTransitionKind.AdjacentForward, adminUserId, utcNow.AddDays(-10), "Qualification criteria met.")
             );
         }
 
@@ -176,45 +140,9 @@ public partial class CRMDevDataSeeder
             );
 
             await context.OpportunityStageHistory.AddRangeAsync(
-                CreateStageHistory(
-                    tenantId,
-                    opp3Id,
-                    pipeline.Id,
-                    null,
-                    discoveryStage.StageKey,
-                    null,
-                    discoveryStage.LabelEn,
-                    OpportunityStageTransitionKind.Created,
-                    adminUserId,
-                    utcNow.AddDays(-25),
-                    "Annual contract renewal cycle."
-                ),
-                CreateStageHistory(
-                    tenantId,
-                    opp3Id,
-                    pipeline.Id,
-                    discoveryStage.StageKey,
-                    qualificationStage.StageKey,
-                    discoveryStage.LabelEn,
-                    qualificationStage.LabelEn,
-                    OpportunityStageTransitionKind.AdjacentForward,
-                    adminUserId,
-                    utcNow.AddDays(-15),
-                    "Qualification confirmed."
-                ),
-                CreateStageHistory(
-                    tenantId,
-                    opp3Id,
-                    pipeline.Id,
-                    qualificationStage.StageKey,
-                    solutionFitStage.StageKey,
-                    qualificationStage.LabelEn,
-                    solutionFitStage.LabelEn,
-                    OpportunityStageTransitionKind.AdjacentForward,
-                    adminUserId,
-                    utcNow.AddDays(-8),
-                    "Naming rights inventory scope aligned."
-                )
+                CreateStageHistory(tenantId, opp3Id, pipeline.Id, null, discoveryStage.StageKey, null, discoveryStage.LabelEn, OpportunityStageTransitionKind.Created, adminUserId, utcNow.AddDays(-25), "Annual contract renewal cycle."),
+                CreateStageHistory(tenantId, opp3Id, pipeline.Id, discoveryStage.StageKey, qualificationStage.StageKey, discoveryStage.LabelEn, qualificationStage.LabelEn, OpportunityStageTransitionKind.AdjacentForward, adminUserId, utcNow.AddDays(-15), "Qualification confirmed."),
+                CreateStageHistory(tenantId, opp3Id, pipeline.Id, qualificationStage.StageKey, solutionFitStage.StageKey, qualificationStage.LabelEn, solutionFitStage.LabelEn, OpportunityStageTransitionKind.AdjacentForward, adminUserId, utcNow.AddDays(-8), "Naming rights inventory scope aligned.")
             );
         }
 
@@ -249,33 +177,8 @@ public partial class CRMDevDataSeeder
             );
 
             await context.OpportunityStageHistory.AddRangeAsync(
-                CreateStageHistory(
-                    tenantId,
-                    opp4Id,
-                    pipeline.Id,
-                    null,
-                    discoveryStage.StageKey,
-                    null,
-                    discoveryStage.LabelEn,
-                    OpportunityStageTransitionKind.Created,
-                    adminUserId,
-                    utcNow.AddDays(-30),
-                    null
-                ),
-                CreateStageHistory(
-                    tenantId,
-                    opp4Id,
-                    pipeline.Id,
-                    discoveryStage.StageKey,
-                    proposalStage.StageKey,
-                    discoveryStage.LabelEn,
-                    proposalStage.LabelEn,
-                    OpportunityStageTransitionKind.OverrideSkipForward,
-                    adminUserId,
-                    utcNow.AddDays(-4),
-                    "Accelerated fast-track approval per commercial director.",
-                    usedOverride: true
-                )
+                CreateStageHistory(tenantId, opp4Id, pipeline.Id, null, discoveryStage.StageKey, null, discoveryStage.LabelEn, OpportunityStageTransitionKind.Created, adminUserId, utcNow.AddDays(-30), null),
+                CreateStageHistory(tenantId, opp4Id, pipeline.Id, discoveryStage.StageKey, proposalStage.StageKey, discoveryStage.LabelEn, proposalStage.LabelEn, OpportunityStageTransitionKind.OverrideSkipForward, adminUserId, utcNow.AddDays(-4), "Accelerated fast-track approval per commercial director.", usedOverride: true)
             );
         }
     }
@@ -293,24 +196,29 @@ public partial class CRMDevDataSeeder
         DateTime occurredAtUtc,
         string? reason,
         bool usedOverride = false
-    ) =>
-        new()
+    )
+    {
+        string? fromLabelAr = null;
+        string? toLabelAr = null;
+        if (fromStageKey != null && CrmPipelineSeedCatalog.TryGetCanonicalStageLabelAr(fromStageKey, out var cFromAr))
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            OpportunityId = opportunityId,
-            PipelineId = pipelineId,
-            PipelineVersion = 1,
-            FromStageKey = fromStageKey,
-            ToStageKey = toStageKey,
-            FromStageLabelEnSnapshot = fromLabelEn,
-            ToStageLabelEnSnapshot = toLabelEn,
-            FromStatus = OpportunityStatus.Open,
-            ToStatus = OpportunityStatus.Open,
-            TransitionKind = kind,
-            UsedStageOverride = usedOverride,
-            Reason = reason,
-            ActorUserId = actorUserId,
-            OccurredAtUtc = occurredAtUtc,
+            fromLabelAr = cFromAr;
+        }
+        if (CrmPipelineSeedCatalog.TryGetCanonicalStageLabelAr(toStageKey, out var cToAr))
+        {
+            toLabelAr = cToAr;
+        }
+
+        return new()
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, OpportunityId = opportunityId,
+            PipelineId = pipelineId, PipelineVersion = 1,
+            FromStageKey = fromStageKey, ToStageKey = toStageKey,
+            FromStageLabelEnSnapshot = fromLabelEn, ToStageLabelEnSnapshot = toLabelEn,
+            FromStageLabelArSnapshot = fromLabelAr, ToStageLabelArSnapshot = toLabelAr,
+            FromStatus = OpportunityStatus.Open, ToStatus = OpportunityStatus.Open,
+            TransitionKind = kind, UsedStageOverride = usedOverride,
+            Reason = reason, ActorUserId = actorUserId, OccurredAtUtc = occurredAtUtc,
         };
+    }
 }

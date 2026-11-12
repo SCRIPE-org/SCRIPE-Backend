@@ -186,7 +186,15 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
         }
 
         pipeline.NameEn = request.NameEn.Trim();
-        pipeline.NameAr = request.NameAr?.Trim();
+        if (!string.IsNullOrWhiteSpace(request.NameAr) && request.NameAr.Trim() != request.NameEn.Trim())
+        {
+            pipeline.NameAr = request.NameAr.Trim();
+        }
+        else if (string.IsNullOrWhiteSpace(pipeline.NameAr) || pipeline.NameAr == pipeline.NameEn)
+        {
+            if (CanonicalStageLocales.TryGetPipelineNameAr(pipeline.Key, out var cPipeAr))
+                pipeline.NameAr = cPipeAr;
+        }
         if (request.TransitionsJson is not null)
         {
             pipeline.TransitionsJson = request.TransitionsJson;
@@ -232,7 +240,15 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
             {
                 existingStage.SortOrder = inputStage.SortOrder;
                 existingStage.LabelEn = inputStage.LabelEn.Trim();
-                existingStage.LabelAr = inputStage.LabelAr?.Trim();
+                if (!string.IsNullOrWhiteSpace(inputStage.LabelAr) && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim())
+                {
+                    existingStage.LabelAr = inputStage.LabelAr.Trim();
+                }
+                else if (string.IsNullOrWhiteSpace(existingStage.LabelAr) || existingStage.LabelAr == existingStage.LabelEn)
+                {
+                    if (CanonicalStageLocales.TryGetStageLabelAr(inputStage.StageKey, out var cStgAr))
+                        existingStage.LabelAr = cStgAr;
+                }
                 existingStage.ProbabilityPercent = inputStage.ProbabilityPercent;
                 existingStage.RequiredExitFieldsJson =
                     inputStage.RequiredExitFields != null && inputStage.RequiredExitFields.Count > 0
@@ -274,7 +290,9 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
                     StageKey = inputStage.StageKey.Trim(),
                     SortOrder = inputStage.SortOrder,
                     LabelEn = inputStage.LabelEn.Trim(),
-                    LabelAr = inputStage.LabelAr?.Trim(),
+                    LabelAr = (!string.IsNullOrWhiteSpace(inputStage.LabelAr) && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim())
+                        ? inputStage.LabelAr.Trim()
+                        : (CanonicalStageLocales.TryGetStageLabelAr(inputStage.StageKey, out var cNewAr) ? cNewAr : inputStage.LabelAr?.Trim()),
                     ProbabilityPercent = inputStage.ProbabilityPercent,
                     RequiredExitFieldsJson =
                         inputStage.RequiredExitFields != null

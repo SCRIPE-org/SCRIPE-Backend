@@ -112,6 +112,31 @@ public static class CrmPipelineSeeder
             }
         }
 
+        // Ensure all existing pipelines and stages have canonical Arabic names and labels
+        foreach (var existing in existingPipelines)
+        {
+            if (CrmPipelineSeedCatalog.TryGetCanonicalPipelineNameAr(existing.Key, out var canonPipeNameAr))
+            {
+                if (string.IsNullOrWhiteSpace(existing.NameAr) || existing.NameAr == existing.NameEn)
+                {
+                    existing.NameAr = canonPipeNameAr;
+                    addedAny = true;
+                }
+            }
+
+            foreach (var stg in existing.Stages)
+            {
+                if (CrmPipelineSeedCatalog.TryGetCanonicalStageLabelAr(stg.StageKey, out var canonStgLabelAr))
+                {
+                    if (string.IsNullOrWhiteSpace(stg.LabelAr) || stg.LabelAr == stg.LabelEn)
+                    {
+                        stg.LabelAr = canonStgLabelAr;
+                        addedAny = true;
+                    }
+                }
+            }
+        }
+
         if (addedAny)
         {
             await context.SaveChangesAsync(ct);

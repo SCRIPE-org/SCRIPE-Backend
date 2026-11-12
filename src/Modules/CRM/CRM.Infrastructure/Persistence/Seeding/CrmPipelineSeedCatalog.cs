@@ -161,18 +161,9 @@ public static partial class CrmPipelineSeedCatalog
         {
             pipeline.Stages.Add(new CrmPipelineStage
             {
-                Id = Guid.NewGuid(),
-                TenantId = pipeline.TenantId,
-                PipelineId = pipeline.Id,
-                StageKey = "default.closed_won",
-                SortOrder = 6,
-                LabelEn = "Closed Won",
-                LabelAr = "إغلاق ناجح",
-                ProbabilityPercent = 100,
-                StatusCategory = "done",
-                SlaTargetDays = 0,
-                CanvasX = 2380,
-                CanvasY = 60,
+                Id = Guid.NewGuid(), TenantId = pipeline.TenantId, PipelineId = pipeline.Id,
+                StageKey = "default.closed_won", SortOrder = 6, LabelEn = "Closed Won", LabelAr = "إغلاق ناجح",
+                ProbabilityPercent = 100, StatusCategory = "done", SlaTargetDays = 0, CanvasX = 2380, CanvasY = 60,
             });
             modified = true;
         }
@@ -181,20 +172,17 @@ public static partial class CrmPipelineSeedCatalog
         {
             pipeline.Stages.Add(new CrmPipelineStage
             {
-                Id = Guid.NewGuid(),
-                TenantId = pipeline.TenantId,
-                PipelineId = pipeline.Id,
-                StageKey = "default.closed_lost",
-                SortOrder = 7,
-                LabelEn = "Closed Lost",
-                LabelAr = "إغلاق خاسر",
-                ProbabilityPercent = 0,
-                StatusCategory = "lost",
-                SlaTargetDays = 0,
-                CanvasX = 2380,
-                CanvasY = 360,
+                Id = Guid.NewGuid(), TenantId = pipeline.TenantId, PipelineId = pipeline.Id,
+                StageKey = "default.closed_lost", SortOrder = 7, LabelEn = "Closed Lost", LabelAr = "إغلاق خاسر",
+                ProbabilityPercent = 0, StatusCategory = "lost", SlaTargetDays = 0, CanvasX = 2380, CanvasY = 360,
                 PropertiesJson = "{\"allowInboundFromAny\":true}",
             });
+            modified = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(pipeline.NameAr) || pipeline.NameAr == pipeline.NameEn)
+        {
+            pipeline.NameAr = "مسار الصفقات القياسي";
             modified = true;
         }
 
@@ -286,6 +274,15 @@ public static partial class CrmPipelineSeedCatalog
                 {
                     stage.CanvasX = coords.X;
                     stage.CanvasY = coords.Y;
+                    modified = true;
+                }
+            }
+
+            if (TryGetCanonicalStageLabelAr(stage.StageKey, out var canonicalAr))
+            {
+                if (string.IsNullOrWhiteSpace(stage.LabelAr) || stage.LabelAr == stage.LabelEn)
+                {
+                    stage.LabelAr = canonicalAr;
                     modified = true;
                 }
             }

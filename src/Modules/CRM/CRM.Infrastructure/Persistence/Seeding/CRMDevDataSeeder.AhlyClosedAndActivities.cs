@@ -59,21 +59,15 @@ public partial class CRMDevDataSeeder
             await context.OpportunityStageHistory.AddAsync(
                 new CrmOpportunityStageHistory
                 {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    OpportunityId = opp5Id,
-                    PipelineId = pipeline.Id,
-                    PipelineVersion = 1,
-                    FromStageKey = proposalStage.StageKey,
-                    ToStageKey = negotiationStage.StageKey,
-                    FromStageLabelEnSnapshot = proposalStage.LabelEn,
-                    ToStageLabelEnSnapshot = negotiationStage.LabelEn,
-                    FromStatus = OpportunityStatus.Open,
-                    ToStatus = OpportunityStatus.Open,
+                    Id = Guid.NewGuid(), TenantId = tenantId, OpportunityId = opp5Id,
+                    PipelineId = pipeline.Id, PipelineVersion = 1,
+                    FromStageKey = proposalStage.StageKey, ToStageKey = negotiationStage.StageKey,
+                    FromStageLabelEnSnapshot = proposalStage.LabelEn, ToStageLabelEnSnapshot = negotiationStage.LabelEn,
+                    FromStageLabelArSnapshot = proposalStage.LabelAr, ToStageLabelArSnapshot = negotiationStage.LabelAr,
+                    FromStatus = OpportunityStatus.Open, ToStatus = OpportunityStatus.Open,
                     TransitionKind = OpportunityStageTransitionKind.AdjacentForward,
                     Reason = "Final commercial clauses under legal review.",
-                    ActorUserId = adminUserId,
-                    OccurredAtUtc = utcNow.AddDays(-2),
+                    ActorUserId = adminUserId, OccurredAtUtc = utcNow.AddDays(-2),
                 },
                 ct
             );
@@ -115,21 +109,15 @@ public partial class CRMDevDataSeeder
             await context.OpportunityStageHistory.AddAsync(
                 new CrmOpportunityStageHistory
                 {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    OpportunityId = opp6Id,
-                    PipelineId = pipeline.Id,
-                    PipelineVersion = 1,
-                    FromStageKey = negotiationStage.StageKey,
-                    ToStageKey = negotiationStage.StageKey,
-                    FromStageLabelEnSnapshot = negotiationStage.LabelEn,
-                    ToStageLabelEnSnapshot = negotiationStage.LabelEn,
-                    FromStatus = OpportunityStatus.Open,
-                    ToStatus = OpportunityStatus.Won,
+                    Id = Guid.NewGuid(), TenantId = tenantId, OpportunityId = opp6Id,
+                    PipelineId = pipeline.Id, PipelineVersion = 1,
+                    FromStageKey = negotiationStage.StageKey, ToStageKey = negotiationStage.StageKey,
+                    FromStageLabelEnSnapshot = negotiationStage.LabelEn, ToStageLabelEnSnapshot = negotiationStage.LabelEn,
+                    FromStageLabelArSnapshot = negotiationStage.LabelAr, ToStageLabelArSnapshot = negotiationStage.LabelAr,
+                    FromStatus = OpportunityStatus.Open, ToStatus = OpportunityStatus.Won,
                     TransitionKind = OpportunityStageTransitionKind.ClosedWon,
                     Reason = "Contract signed and deposit received.",
-                    ActorUserId = adminUserId,
-                    OccurredAtUtc = utcNow.AddDays(-2),
+                    ActorUserId = adminUserId, OccurredAtUtc = utcNow.AddDays(-2),
                 },
                 ct
             );
@@ -173,21 +161,15 @@ public partial class CRMDevDataSeeder
             await context.OpportunityStageHistory.AddAsync(
                 new CrmOpportunityStageHistory
                 {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    OpportunityId = opp7Id,
-                    PipelineId = pipeline.Id,
-                    PipelineVersion = 1,
-                    FromStageKey = proposalStage.StageKey,
-                    ToStageKey = proposalStage.StageKey,
-                    FromStageLabelEnSnapshot = proposalStage.LabelEn,
-                    ToStageLabelEnSnapshot = proposalStage.LabelEn,
-                    FromStatus = OpportunityStatus.Open,
-                    ToStatus = OpportunityStatus.Lost,
+                    Id = Guid.NewGuid(), TenantId = tenantId, OpportunityId = opp7Id,
+                    PipelineId = pipeline.Id, PipelineVersion = 1,
+                    FromStageKey = proposalStage.StageKey, ToStageKey = proposalStage.StageKey,
+                    FromStageLabelEnSnapshot = proposalStage.LabelEn, ToStageLabelEnSnapshot = proposalStage.LabelEn,
+                    FromStageLabelArSnapshot = proposalStage.LabelAr, ToStageLabelArSnapshot = proposalStage.LabelAr,
+                    FromStatus = OpportunityStatus.Open, ToStatus = OpportunityStatus.Lost,
                     TransitionKind = OpportunityStageTransitionKind.ClosedLost,
                     Reason = "Competitor pricing advantage.",
-                    ActorUserId = adminUserId,
-                    OccurredAtUtc = utcNow.AddDays(-6),
+                    ActorUserId = adminUserId, OccurredAtUtc = utcNow.AddDays(-6),
                 },
                 ct
             );

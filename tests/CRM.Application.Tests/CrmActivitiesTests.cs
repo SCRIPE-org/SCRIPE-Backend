@@ -186,6 +186,61 @@ public class CrmActivitiesTests
     }
 
     [Fact]
+    public async Task GetActivities_WhenIncludeAllVisibleTrue_WithoutParent_ShouldReturnPagedActivities()
+    {
+        // Arrange
+        var activities = new List<CrmSalesActivity>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                ActivityKind = SalesActivityKind.Note,
+                Summary = "Workspace-wide call summary",
+                BodyText = "Discussed seasonal sponsorship packages across accounts",
+                ActorUserId = _userId,
+                ActorDisplaySnapshot = "Commercial Director",
+                OccurredAtUtc = DateTime.UtcNow.AddHours(-1),
+            },
+        };
+
+        _activityRepository
+            .GetPagedActivitiesAsync(
+                1,
+                20,
+                null,
+                null,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((activities, 1));
+
+        var handler = new GetSalesActivitiesQueryHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _currentUser,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
+
+        var query = new GetSalesActivitiesQuery(IncludeAllVisible: true);
+
+        // Act
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Items.Should().HaveCount(1);
+        result.Value.Items[0].Summary.Should().Be("Workspace-wide call summary");
+        result.Value.Items[0].BodyText.Should().Be("Discussed seasonal sponsorship packages across accounts");
+    }
+
+    [Fact]
     public async Task GetActivities_ForValidAccount_ShouldReturnPagedActivities()
     {
         // Arrange
