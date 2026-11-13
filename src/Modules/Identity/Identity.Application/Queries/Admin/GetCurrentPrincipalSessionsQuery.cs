@@ -10,21 +10,24 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Admin;
 
 /// <summary>
-/// Query to get all active sessions for the current admin
+/// Query to get all active sessions for the current principal
 /// </summary>
-public sealed record GetMySessionsQuery(Guid AdminId, string? CurrentToken)
+public sealed record GetCurrentPrincipalSessionsQuery(Guid AdminId, string? CurrentToken)
     : IQuery<Result<IReadOnlyList<ActiveSessionResponse>>>;
 
 /// <summary>
-/// Handler for GetMySessionsQuery
+/// Handler for GetCurrentPrincipalSessionsQuery
 /// </summary>
-public sealed class GetMySessionsQueryHandler
-    : IRequestHandler<GetMySessionsQuery, Result<IReadOnlyList<ActiveSessionResponse>>>
+public sealed class GetCurrentPrincipalSessionsQueryHandler
+    : IRequestHandler<
+        GetCurrentPrincipalSessionsQuery,
+        Result<IReadOnlyList<ActiveSessionResponse>>
+    >
 {
     private readonly IRefreshTokenRepository _tokenRepository;
     private readonly IIdEncryptionService _idEncryption;
 
-    public GetMySessionsQueryHandler(
+    public GetCurrentPrincipalSessionsQueryHandler(
         IRefreshTokenRepository tokenRepository,
         IIdEncryptionService idEncryption
     )
@@ -34,7 +37,7 @@ public sealed class GetMySessionsQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<ActiveSessionResponse>>> Handle(
-        GetMySessionsQuery request,
+        GetCurrentPrincipalSessionsQuery request,
         CancellationToken ct
     )
     {

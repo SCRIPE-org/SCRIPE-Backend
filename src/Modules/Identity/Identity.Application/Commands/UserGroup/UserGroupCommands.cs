@@ -29,7 +29,7 @@ public sealed record CreateUserGroupCommand(
 /// <summary>
 /// Create a user group for the current user's tenant
 /// </summary>
-public sealed record CreateUserGroupForMyTenantCommand(
+public sealed record CreateCurrentTenantUserGroupCommand(
     string NameEn,
     string NameAr,
     string Code,

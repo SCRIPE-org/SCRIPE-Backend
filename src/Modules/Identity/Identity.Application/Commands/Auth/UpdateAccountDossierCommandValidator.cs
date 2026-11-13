@@ -3,11 +3,12 @@ using FluentValidation;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for UpdateMyProfileCommand.
+/// Validator for UpdateAccountDossierCommand.
 /// </summary>
-public sealed class UpdateMyProfileCommandValidator : AbstractValidator<UpdateMyProfileCommand>
+public sealed class UpdateAccountDossierCommandValidator
+    : AbstractValidator<UpdateAccountDossierCommand>
 {
-    public UpdateMyProfileCommandValidator()
+    public UpdateAccountDossierCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();
         RuleFor(v => v.FirstName).MaximumLength(200).When(v => v.FirstName != null);

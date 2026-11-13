@@ -14,11 +14,11 @@ namespace Identity.Application.Commands.UserGroup;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="CreateUserGroupForMyTenant"/> command.
+/// Executes the business operations for processing the <see cref="CreateCurrentTenantUserGroupCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class CreateUserGroupForMyTenantCommandHandler
-    : IRequestHandler<CreateUserGroupForMyTenantCommand, Result<string>>
+public sealed class CreateCurrentTenantUserGroupCommandHandler
+    : IRequestHandler<CreateCurrentTenantUserGroupCommand, Result<string>>
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
@@ -29,7 +29,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
-    public CreateUserGroupForMyTenantCommandHandler(
+    public CreateCurrentTenantUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -51,7 +51,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandler
     }
 
     public async Task<Result<string>> Handle(
-        CreateUserGroupForMyTenantCommand request,
+        CreateCurrentTenantUserGroupCommand request,
         CancellationToken ct
     )
     {

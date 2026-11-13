@@ -8,7 +8,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests;
 
-public sealed class GetMyMenuQueryHandlerTests
+public sealed class GetAuthorizedNavigationQueryHandlerTests
 {
     private readonly IMenuItemRepository _menuItemRepository =
         Substitute.For<IMenuItemRepository>();
@@ -24,9 +24,9 @@ public sealed class GetMyMenuQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IAdminWorkspacePinRepository _pinRepository =
         Substitute.For<IAdminWorkspacePinRepository>();
-    private readonly GetMyMenuQueryHandler _handler;
+    private readonly GetAuthorizedNavigationQueryHandler _handler;
 
-    public GetMyMenuQueryHandlerTests()
+    public GetAuthorizedNavigationQueryHandlerTests()
     {
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
@@ -54,7 +54,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.Permissions.Returns(Array.Empty<string>());
         _currentUser.Id.Returns((Guid?)null);
 
-        _handler = new GetMyMenuQueryHandler(
+        _handler = new GetAuthorizedNavigationQueryHandler(
             _menuItemRepository,
             _roleMenuItemRepository,
             _overrideRepository,
@@ -92,7 +92,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
-            new GetMyMenuQuery(WorkspaceKey: null),
+            new GetAuthorizedNavigationQuery(WorkspaceKey: null),
             CancellationToken.None
         );
 
@@ -126,7 +126,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
-            new GetMyMenuQuery(WorkspaceKey: "hrms"),
+            new GetAuthorizedNavigationQuery(WorkspaceKey: "hrms"),
             CancellationToken.None
         );
 
@@ -172,7 +172,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "platform-health");
@@ -214,7 +214,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.ContextTenantId.Returns(Guid.NewGuid());
 
-        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().BeEmpty();
@@ -243,7 +243,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
-            new GetMyMenuQuery(WorkspaceKey: null),
+            new GetAuthorizedNavigationQuery(WorkspaceKey: null),
             CancellationToken.None
         );
 
@@ -278,7 +278,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
-            new GetMyMenuQuery(WorkspaceKey: null),
+            new GetAuthorizedNavigationQuery(WorkspaceKey: null),
             CancellationToken.None
         );
 
@@ -325,7 +325,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().NotContain(m => m.Slug == "tenants");
@@ -369,7 +369,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "tenants");
@@ -411,7 +411,7 @@ public sealed class GetMyMenuQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(Array.Empty<string>());
 
-        var result = await _handler.Handle(new GetMyMenuQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "overview");

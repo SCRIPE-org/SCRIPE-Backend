@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Validator for UpdateMyTenantSettingsCommand.
+/// Validator for UpdateCurrentTenantSettingsCommand.
 /// </summary>
-public sealed class UpdateMyTenantSettingsCommandValidator
-    : AbstractValidator<UpdateMyTenantSettingsCommand>
+public sealed class UpdateCurrentTenantSettingsCommandValidator
+    : AbstractValidator<UpdateCurrentTenantSettingsCommand>
 {
-    public UpdateMyTenantSettingsCommandValidator()
+    public UpdateCurrentTenantSettingsCommandValidator()
     {
         RuleFor(v => v.LogoUrl).MaximumLength(200).When(v => v.LogoUrl != null);
         RuleFor(v => v.PrimaryColor).MaximumLength(200).When(v => v.PrimaryColor != null);

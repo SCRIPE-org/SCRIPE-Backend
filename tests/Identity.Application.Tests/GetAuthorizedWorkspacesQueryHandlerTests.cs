@@ -8,7 +8,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests;
 
-public sealed class GetMyWorkspacesQueryHandlerTests
+public sealed class GetAuthorizedWorkspacesQueryHandlerTests
 {
     private readonly IWorkspaceRepository _workspaceRepository =
         Substitute.For<IWorkspaceRepository>();
@@ -19,9 +19,9 @@ public sealed class GetMyWorkspacesQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IAdminWorkspacePinRepository _pinRepository =
         Substitute.For<IAdminWorkspacePinRepository>();
-    private readonly GetMyWorkspacesQueryHandler _handler;
+    private readonly GetAuthorizedWorkspacesQueryHandler _handler;
 
-    public GetMyWorkspacesQueryHandlerTests()
+    public GetAuthorizedWorkspacesQueryHandlerTests()
     {
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
@@ -36,7 +36,7 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         _currentUser.Permissions.Returns(Array.Empty<string>());
         _currentUser.Id.Returns((Guid?)null);
 
-        _handler = new GetMyWorkspacesQueryHandler(
+        _handler = new GetAuthorizedWorkspacesQueryHandler(
             _workspaceRepository,
             _menuItemRepository,
             _currentUser,
@@ -68,7 +68,7 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result
@@ -101,7 +101,7 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         _currentUser.Permissions.Returns(new[] { "some.other.permission" });
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty();
@@ -110,7 +110,7 @@ public sealed class GetMyWorkspacesQueryHandlerTests
     [Fact]
     public async Task Handle_LocksModuleWorkspace_WhenSuperAdminHasNoTenantContext()
     {
-        // Same Gate-3 fix as GetMyMenuQueryHandler: a Both-scoped Module workspace must
+        // Same Gate-3 fix as GetAuthorizedNavigationQueryHandler: a Both-scoped Module workspace must
         // still come back LOCKED for a SuperAdmin with no tenant context, not auto-unlocked.
         var workspace = new Workspace
         {
@@ -128,7 +128,7 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result
@@ -162,7 +162,7 @@ public sealed class GetMyWorkspacesQueryHandlerTests
         _currentUser.ContextTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns(tenantId);
 
-        var result = await _handler.Handle(new GetMyWorkspacesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result

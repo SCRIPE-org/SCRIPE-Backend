@@ -66,12 +66,12 @@ public class MenusController : ControllerBase
     ///   + lightweight WorkspaceStub metadata for all other workspaces (JIT pattern).
     /// When workspace is provided â†’ returns only that workspace's flat tree (JIT load on switch).
     /// </summary>
-    [HttpGet("my")]
+    [HttpGet("navigation")]
     [Authorize]
-    [ProducesResponseType(typeof(MyMenuResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyMenu([FromQuery] string? workspace = null)
+    [ProducesResponseType(typeof(AuthorizedNavigationResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAuthorizedNavigation([FromQuery] string? workspace = null)
     {
-        var result = await _mediator.Send(new GetMyMenuQuery(workspace));
+        var result = await _mediator.Send(new GetAuthorizedNavigationQuery(workspace));
 
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
@@ -90,22 +90,22 @@ public class MenusController : ControllerBase
     /// <summary>
     /// Get lightweight workspace metadata stubs (no menu items) for the primary rail workspace switcher.
     /// Returns only workspace IDs, keys, names, icons, and types — no menu items at all.
-    /// Menu items for each workspace are loaded lazily on demand via GET /Menus/my?workspace={key}.
+    /// Menu items for each workspace are loaded lazily on demand via GET /Menus/navigation?workspace={key}.
     /// Payload: O(N workspaces Ã— ~8 fields) instead of O(N Ã— M menu items Ã— K children).
     ///
     /// Also runs the pin bootstrap command (idempotent no-op after first login).
     /// The bootstrap is a write operation that lives in a Command, not the Query, to preserve CQRS.
     /// </summary>
-    [HttpGet("my/workspaces")]
+    [HttpGet("navigation/workspaces")]
     [Authorize]
     [ProducesResponseType(typeof(IReadOnlyList<WorkspaceStub>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyWorkspaces()
+    public async Task<IActionResult> GetAuthorizedWorkspaces()
     {
         // Bootstrap: auto-pin the admin's first workspace if they have no pins yet.
         // Idempotent — no-op after first call. Safe under concurrent requests (unique index guard).
         await _mediator.Send(new BootstrapAdminPinsCommand());
 
-        var result = await _mediator.Send(new GetMyWorkspacesQuery());
+        var result = await _mediator.Send(new GetAuthorizedWorkspacesQuery());
 
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
@@ -125,7 +125,7 @@ public class MenusController : ControllerBase
     /// Toggle a workspace pin for the current admin.
     /// Returns data.isPinned boolean and data.pinSortOrder to indicate the new state.
     /// </summary>
-    [HttpPost("my/workspaces/{key}/pin")]
+    [HttpPost("navigation/workspaces/{key}/pin")]
     [AdminOnly]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -165,12 +165,12 @@ public class MenusController : ControllerBase
     /// Also returns WorkspaceRouteMap so the frontend can pre-seed per-workspace
     /// route sets for instant workspace switching without refetching.
     /// </summary>
-    [HttpGet("my/routes")]
+    [HttpGet("navigation/routes")]
     [Authorize]
-    [ProducesResponseType(typeof(MyRoutesResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyRoutes()
+    [ProducesResponseType(typeof(AuthorizedRoutesResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAuthorizedRoutes()
     {
-        var result = await _mediator.Send(new GetMyRoutesQuery());
+        var result = await _mediator.Send(new GetAuthorizedRoutesQuery());
 
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
@@ -190,12 +190,12 @@ public class MenusController : ControllerBase
     /// Get all menu overrides for the current authenticated admin.
     /// Returns overrides across applicable scopes (User, Tenant).
     /// </summary>
-    [HttpGet("overrides/my")]
+    [HttpGet("navigation/overrides")]
     [Authorize]
     [ProducesResponseType(typeof(IReadOnlyList<MenuOverrideDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyOverrides()
+    public async Task<IActionResult> GetActiveMenuOverrides()
     {
-        var result = await _mediator.Send(new GetMyMenuOverridesQuery());
+        var result = await _mediator.Send(new GetActiveMenuOverridesQuery());
 
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
@@ -259,7 +259,7 @@ public class MenusController : ControllerBase
             return this.ErrorResult(result.Error);
 
         return CreatedAtAction(
-            nameof(GetMyMenu),
+            nameof(GetAuthorizedNavigation),
             new { id = _idEncryption.Encrypt(result.Value) },
             new
             {

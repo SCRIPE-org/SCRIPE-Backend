@@ -9,10 +9,10 @@ using Microsoft.Extensions.Configuration;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Handler for GetMyTenantBrandingQuery
+/// Handler for GetCurrentTenantBrandingQuery
 /// </summary>
-public sealed class GetMyTenantBrandingQueryHandler
-    : IRequestHandler<GetMyTenantBrandingQuery, Result<PublicTenantBrandingDto>>
+public sealed class GetCurrentTenantBrandingQueryHandler
+    : IRequestHandler<GetCurrentTenantBrandingQuery, Result<PublicTenantBrandingDto>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepository;
@@ -20,7 +20,7 @@ public sealed class GetMyTenantBrandingQueryHandler
     private readonly IConfiguration _configuration;
     private readonly ICurrentUser _currentUser;
 
-    public GetMyTenantBrandingQueryHandler(
+    public GetCurrentTenantBrandingQueryHandler(
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepository,
         IIdEncryptionService idEncryption,
@@ -36,7 +36,7 @@ public sealed class GetMyTenantBrandingQueryHandler
     }
 
     public async Task<Result<PublicTenantBrandingDto>> Handle(
-        GetMyTenantBrandingQuery request,
+        GetCurrentTenantBrandingQuery request,
         CancellationToken ct
     )
     {

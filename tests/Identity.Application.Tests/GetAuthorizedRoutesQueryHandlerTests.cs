@@ -8,7 +8,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests;
 
-public sealed class GetMyRoutesQueryHandlerTests
+public sealed class GetAuthorizedRoutesQueryHandlerTests
 {
     private readonly IMenuItemRepository _menuItemRepository =
         Substitute.For<IMenuItemRepository>();
@@ -21,9 +21,9 @@ public sealed class GetMyRoutesQueryHandlerTests
         Substitute.For<ITenantMenuOverrideRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
-    private readonly GetMyRoutesQueryHandler _handler;
+    private readonly GetAuthorizedRoutesQueryHandler _handler;
 
-    public GetMyRoutesQueryHandlerTests()
+    public GetAuthorizedRoutesQueryHandlerTests()
     {
         _roleMenuItemRepository
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -41,7 +41,7 @@ public sealed class GetMyRoutesQueryHandlerTests
         _currentUser.Permissions.Returns(Array.Empty<string>());
         _currentUser.Id.Returns((Guid?)null);
 
-        _handler = new GetMyRoutesQueryHandler(
+        _handler = new GetAuthorizedRoutesQueryHandler(
             _menuItemRepository,
             _roleMenuItemRepository,
             _adminRepository,
@@ -90,7 +90,7 @@ public sealed class GetMyRoutesQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Routes.Should().NotContain(route);
@@ -135,7 +135,7 @@ public sealed class GetMyRoutesQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Routes.Should().NotContain(route);
@@ -181,7 +181,7 @@ public sealed class GetMyRoutesQueryHandlerTests
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Routes.Should().NotContain(tenantsRoute);
@@ -226,7 +226,7 @@ public sealed class GetMyRoutesQueryHandlerTests
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Routes.Should().Contain(tenantsRoute);
@@ -268,7 +268,7 @@ public sealed class GetMyRoutesQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
 
-        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Routes.Should().Contain(route);
@@ -309,7 +309,7 @@ public sealed class GetMyRoutesQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(new[] { "analytics.view" }); // Lacks reports.view
 
-        var result = await _handler.Handle(new GetMyRoutesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Routes.Should().NotContain(route);

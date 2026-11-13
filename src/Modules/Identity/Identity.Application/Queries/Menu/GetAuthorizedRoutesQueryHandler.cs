@@ -6,15 +6,15 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Handler for <see cref="GetMyRoutesQuery"/>.
+/// Handler for <see cref="GetAuthorizedRoutesQuery"/>.
 ///
-/// Applies the SAME visibility rules as <see cref="GetMyMenuQueryHandler"/>
+/// Applies the SAME visibility rules as <see cref="GetAuthorizedNavigationQueryHandler"/>
 /// but returns ONLY route strings — no icons, names, or tree structure.
 /// This keeps the payload tiny (~2 KB) while giving the frontend a complete
 /// route registry before any JIT workspace fetch happens.
 /// </summary>
-public sealed class GetMyRoutesQueryHandler
-    : IRequestHandler<GetMyRoutesQuery, Result<MyRoutesResponse>>
+public sealed class GetAuthorizedRoutesQueryHandler
+    : IRequestHandler<GetAuthorizedRoutesQuery, Result<AuthorizedRoutesResponse>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
@@ -24,7 +24,7 @@ public sealed class GetMyRoutesQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
 
-    public GetMyRoutesQueryHandler(
+    public GetAuthorizedRoutesQueryHandler(
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
         IAdminRepository adminRepository,
@@ -43,8 +43,8 @@ public sealed class GetMyRoutesQueryHandler
         _featureChecker = featureChecker;
     }
 
-    public async Task<Result<MyRoutesResponse>> Handle(
-        GetMyRoutesQuery request,
+    public async Task<Result<AuthorizedRoutesResponse>> Handle(
+        GetAuthorizedRoutesQuery request,
         CancellationToken ct
     )
     {
@@ -151,7 +151,7 @@ public sealed class GetMyRoutesQueryHandler
                 allRoutes.Add(r);
         }
 
-        return new MyRoutesResponse(
+        return new AuthorizedRoutesResponse(
             Routes: allRoutes.Order().ToList(),
             WorkspaceRouteMap: workspaceRouteMap
         );

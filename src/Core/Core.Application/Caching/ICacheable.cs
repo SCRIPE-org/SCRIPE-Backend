@@ -37,7 +37,7 @@ public interface IInvalidatesCache
 
     /// <summary>
     /// Cache prefixes to invalidate (removes ALL keys starting with this prefix).
-    /// Example: ["Roles:", "MyMenu:"] → removes Roles:all, Roles:abc, MyMenu:user1, etc.
+    /// Example: ["Roles:", "AuthorizedNavigation:"] → removes Roles:all, Roles:abc, AuthorizedNavigation:user1, etc.
     /// This is the recommended approach for most cache invalidation.
     /// </summary>
     string[] CachePrefixesToInvalidate { get; }

@@ -7,8 +7,8 @@ using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
-using Entitlements.Application.Commands.Connect.SyncMyAccount;
-using Entitlements.Application.Queries.Commissions.GetMyTransactions;
+using Entitlements.Application.Commands.Connect.SyncCurrentTenantConnectAccount;
+using Entitlements.Application.Queries.Commissions.GetCurrentTenantTransactions;
 using Entitlements.Application.Queries.Connect;
 using Entitlements.Application.Queries.Connect.GetConnectAccount;
 using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
@@ -129,7 +129,7 @@ public class TenantStripeConnectController : ControllerBase
     [ProducesResponseType(typeof(TenantTransactionsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMyTransactions(
+    public async Task<IActionResult> GetCurrentTenantTransactions(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? status = null,
@@ -149,7 +149,15 @@ public class TenantStripeConnectController : ControllerBase
 
         var tenantId = GetEncryptedTenantId();
         var result = await _mediator.Send(
-            new GetMyTransactionsQuery(tenantId, page, pageSize, status, type, fromDate, toDate),
+            new GetCurrentTenantTransactionsQuery(
+                tenantId,
+                page,
+                pageSize,
+                status,
+                type,
+                fromDate,
+                toDate
+            ),
             ct
         );
 
@@ -170,7 +178,7 @@ public class TenantStripeConnectController : ControllerBase
     public async Task<IActionResult> SyncFromStripe(CancellationToken ct = default)
     {
         var tenantId = GetEncryptedTenantId();
-        var result = await _mediator.Send(new SyncMyAccountCommand(tenantId), ct);
+        var result = await _mediator.Send(new SyncCurrentTenantConnectAccountCommand(tenantId), ct);
 
         if (!result.IsSuccess)
         {

@@ -323,6 +323,9 @@
     "deleteOwnOverrides": "يمكنك فقط حذف تعديلات نطاق المستخدم الخاصة بك",
     "deleteOwnTenantOverrides": "يمكنك فقط حذف تعديلات المستأجر الخاص بك"
   },
+  "customFields": {
+    "unknownEntityType": "'{key}' ليس نوع كيان مسجل"
+  },
   "recycleBin": {
     "unknownEntityType": "نوع كيان غير معروف: {type}",
     "notFound": "{entity} المحذوف غير موجود",

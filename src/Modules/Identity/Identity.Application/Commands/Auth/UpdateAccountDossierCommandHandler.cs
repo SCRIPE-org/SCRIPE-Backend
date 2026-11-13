@@ -10,9 +10,10 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for UpdateMyProfileCommand — self-service B2B profile & custom fields update.
+/// Handler for UpdateAccountDossierCommand — self-service B2B profile & custom fields update.
 /// </summary>
-public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProfileCommand, Result>
+public sealed class UpdateAccountDossierCommandHandler
+    : IRequestHandler<UpdateAccountDossierCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -22,7 +23,7 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
     private readonly ISetupAccountCustomFieldService? _customFieldService;
     private readonly INotificationService? _notificationService;
 
-    public UpdateMyProfileCommandHandler(
+    public UpdateAccountDossierCommandHandler(
         IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
@@ -41,7 +42,7 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
         _notificationService = notificationService;
     }
 
-    public async Task<Result> Handle(UpdateMyProfileCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdateAccountDossierCommand request, CancellationToken ct)
     {
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
@@ -161,7 +162,9 @@ public sealed class UpdateMyProfileCommandHandler : IRequestHandler<UpdateMyProf
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _cache?.Remove($"admin:me:{request.AdminId}");
+        _cache?.Remove($"admin:principal:{request.AdminId}:{admin.TenantId?.ToString() ?? "platform"}");
+        if (admin.TenantId.HasValue)
+            _cache?.Remove($"admin:principal:{request.AdminId}:platform");
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ProfileUpdated,

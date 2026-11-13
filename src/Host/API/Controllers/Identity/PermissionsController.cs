@@ -61,14 +61,14 @@ public class PermissionsController : ControllerBase
     /// <summary>
     /// Get current user's assigned permissions with optional filtering
     /// </summary>
-    [HttpGet("my")]
+    [HttpGet("effective")]
     [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyPermissions(
+    public async Task<IActionResult> GetEffectivePermissions(
         [FromQuery] string? category = null,
         [FromQuery] string? search = null
     )
     {
-        var query = new GetMyPermissionsQuery(category, search);
+        var query = new GetEffectivePermissionsQuery(category, search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

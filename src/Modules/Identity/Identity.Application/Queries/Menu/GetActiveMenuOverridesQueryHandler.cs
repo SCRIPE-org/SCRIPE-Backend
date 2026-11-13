@@ -7,17 +7,17 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetMyMenuOverrides"/> query.
+/// Executes read operations to resolve the <see cref="GetActiveMenuOverridesQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetMyMenuOverridesQueryHandler
-    : IRequestHandler<GetMyMenuOverridesQuery, Result<IReadOnlyList<MenuOverrideDto>>>
+public sealed class GetActiveMenuOverridesQueryHandler
+    : IRequestHandler<GetActiveMenuOverridesQuery, Result<IReadOnlyList<MenuOverrideDto>>>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
-    public GetMyMenuOverridesQueryHandler(
+    public GetActiveMenuOverridesQueryHandler(
         ITenantMenuOverrideRepository overrideRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption
@@ -29,7 +29,7 @@ public sealed class GetMyMenuOverridesQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<MenuOverrideDto>>> Handle(
-        GetMyMenuOverridesQuery request,
+        GetActiveMenuOverridesQuery request,
         CancellationToken ct
     )
     {

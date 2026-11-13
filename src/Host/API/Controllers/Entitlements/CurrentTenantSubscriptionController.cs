@@ -3,7 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
+using Entitlements.Application.Queries.Subscriptions.GetCurrentTenantSubscription;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -19,11 +19,11 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class MyTenantSubscriptionController : ControllerBase
+public class CurrentTenantSubscriptionController : ControllerBase
 {
     private readonly ISender _mediator;
 
-    public MyTenantSubscriptionController(ISender mediator)
+    public CurrentTenantSubscriptionController(ISender mediator)
     {
         _mediator = mediator;
     }
@@ -33,13 +33,13 @@ public class MyTenantSubscriptionController : ControllerBase
     /// Accessible by any authenticated admin (including tenant admins) — no AdminOnly gate.
     /// Returns 204 if the tenant has no active subscription.
     /// </summary>
-    [HttpGet("subscriptions/my-tenant")]
+    [HttpGet("subscriptions/current-tenant")]
     [ProducesResponseType(typeof(SubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetMyTenantSubscription(CancellationToken ct = default)
+    public async Task<IActionResult> GetCurrentTenantSubscription(CancellationToken ct = default)
     {
-        var query = new GetMyTenantSubscriptionQuery();
+        var query = new GetCurrentTenantSubscriptionQuery();
         var result = await _mediator.Send(query, ct);
 
         if (!result.IsSuccess)

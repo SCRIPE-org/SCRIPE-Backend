@@ -14,7 +14,7 @@ using RoleEntity = Identity.Domain.Entities.Role;
 /// <summary>
 /// Shared guard for every path that links a Role (directly or via a UserGroup) to an admin
 /// without going through the fully-vetted AssignRoleToAdminCommandHandler: UserGroup
-/// Create/CreateForMyTenant/Update/SetGroupRoles, and CreateAdminCommandHandler's own inline
+/// Create/CreateCurrentTenantUserGroup/Update/SetGroupRoles, and CreateAdminCommandHandler's own inline
 /// RoleIds/UserGroupIds. None of these validate the ids they're given on their own -- and any
 /// admin linked (directly, or via group membership) to a role gets that role's full permission
 /// set (see Identity.Infrastructure AdminRepository's AdminRoles/GroupRoles projections) -- so

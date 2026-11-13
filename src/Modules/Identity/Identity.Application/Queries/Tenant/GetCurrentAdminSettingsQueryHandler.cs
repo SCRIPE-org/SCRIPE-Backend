@@ -14,17 +14,17 @@ namespace Identity.Application.Queries.Tenant;
 // ═══════════════════════════════════════════════════════════
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetMyAdminSettings"/> query.
+/// Executes read operations to resolve the <see cref="GetCurrentAdminSettingsQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetMyAdminSettingsQueryHandler
-    : IRequestHandler<GetMyAdminSettingsQuery, Result<AdminSettingsResponse>>
+public sealed class GetCurrentAdminSettingsQueryHandler
+    : IRequestHandler<GetCurrentAdminSettingsQuery, Result<AdminSettingsResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
-    public GetMyAdminSettingsQueryHandler(
+    public GetCurrentAdminSettingsQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         ILocalizer localizer
@@ -36,7 +36,7 @@ public sealed class GetMyAdminSettingsQueryHandler
     }
 
     public async Task<Result<AdminSettingsResponse>> Handle(
-        GetMyAdminSettingsQuery request,
+        GetCurrentAdminSettingsQuery request,
         CancellationToken ct
     )
     {

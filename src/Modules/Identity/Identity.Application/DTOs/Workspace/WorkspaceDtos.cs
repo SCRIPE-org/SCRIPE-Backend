@@ -59,7 +59,7 @@ public sealed record WorkspaceActionsDto(
 );
 
 /// <summary>
-/// Full workspace-aware menu response returned by GET /api/menus/my.
+/// Full workspace-aware menu response returned by GET /api/v1/menus/navigation.
 /// Includes per-workspace menu trees and a flat allRoutes list for the route guard.
 /// </summary>
 public sealed record WorkspaceAwareMenuResponse(

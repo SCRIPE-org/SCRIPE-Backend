@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command for admin to update their own B2B enterprise profile (self-service) and custom fields.
 /// </summary>
-public sealed record UpdateMyProfileCommand(
+public sealed record UpdateAccountDossierCommand(
     Guid AdminId,
     string? FirstName,
     string? LastName,
@@ -27,5 +27,5 @@ public sealed record UpdateMyProfileCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
-    public string[] CachePrefixesToInvalidate => ["MyProfile:"];
+    public string[] CachePrefixesToInvalidate => ["AccountDossier:"];
 }

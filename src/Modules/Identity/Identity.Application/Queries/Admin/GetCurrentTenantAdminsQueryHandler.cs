@@ -8,17 +8,17 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Admin;
 
 /// <summary>
-/// Handler for GetMyTenantAdminsQuery - returns admins for current user's tenant
+/// Handler for GetCurrentTenantAdminsQuery - returns admins for current user's tenant
 /// If user is a super admin (TenantId = null), returns only system/super admins
 /// </summary>
-public sealed class GetMyTenantAdminsQueryHandler
-    : IRequestHandler<GetMyTenantAdminsQuery, Result<PagedResult<AdminListResponse>>>
+public sealed class GetCurrentTenantAdminsQueryHandler
+    : IRequestHandler<GetCurrentTenantAdminsQuery, Result<PagedResult<AdminListResponse>>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
-    public GetMyTenantAdminsQueryHandler(
+    public GetCurrentTenantAdminsQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         IMapper mapper
@@ -30,7 +30,7 @@ public sealed class GetMyTenantAdminsQueryHandler
     }
 
     public async Task<Result<PagedResult<AdminListResponse>>> Handle(
-        GetMyTenantAdminsQuery request,
+        GetCurrentTenantAdminsQuery request,
         CancellationToken ct
     )
     {

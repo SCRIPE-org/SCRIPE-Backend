@@ -10,11 +10,11 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Handler for UpdateMyTenantSettingsCommand - update settings for current user's tenant
+/// Handler for UpdateCurrentTenantSettingsCommand - update settings for current user's tenant
 /// Requires: tenant_settings.update permission
 /// </summary>
-public sealed class UpdateMyTenantSettingsCommandHandler
-    : IRequestHandler<UpdateMyTenantSettingsCommand, Result>
+public sealed class UpdateCurrentTenantSettingsCommandHandler
+    : IRequestHandler<UpdateCurrentTenantSettingsCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepo;
@@ -22,7 +22,7 @@ public sealed class UpdateMyTenantSettingsCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
-    public UpdateMyTenantSettingsCommandHandler(
+    public UpdateCurrentTenantSettingsCommandHandler(
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepo,
         ICurrentUser currentUser,
@@ -37,7 +37,7 @@ public sealed class UpdateMyTenantSettingsCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(UpdateMyTenantSettingsCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdateCurrentTenantSettingsCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
@@ -161,7 +161,7 @@ public sealed class UpdateMyTenantSettingsCommandHandler
     /// Maps request fields → SystemSettings default fields.
     /// </summary>
     private async Task<Result> HandleSystemSettingsUpdate(
-        UpdateMyTenantSettingsCommand request,
+        UpdateCurrentTenantSettingsCommand request,
         CancellationToken ct
     )
     {

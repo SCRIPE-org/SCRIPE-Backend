@@ -17,7 +17,7 @@ namespace Identity.Application.Tests;
 /// from _currentUser.TenantId, but must still reject a tenantless non-protected caller before
 /// that null target is treated as a system-level group.
 /// </summary>
-public sealed class CreateUserGroupForMyTenantCommandHandlerTests
+public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
 {
     private readonly IUserGroupRepository _repo = Substitute.For<IUserGroupRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
@@ -27,12 +27,12 @@ public sealed class CreateUserGroupForMyTenantCommandHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly CreateUserGroupForMyTenantCommandHandler _handler;
+    private readonly CreateCurrentTenantUserGroupCommandHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();
     private static readonly Guid RoleId = Guid.NewGuid();
 
-    public CreateUserGroupForMyTenantCommandHandlerTests()
+    public CreateCurrentTenantUserGroupCommandHandlerTests()
     {
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
@@ -60,7 +60,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandlerTests
         // they were written to test. Tests that target the new escalation checks override this.
         _currentUser.IsSystemProtectedAdmin.Returns(true);
 
-        _handler = new CreateUserGroupForMyTenantCommandHandler(
+        _handler = new CreateCurrentTenantUserGroupCommandHandler(
             _repo,
             _roleRepository,
             _adminRepository,
@@ -72,7 +72,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandlerTests
         );
     }
 
-    private static CreateUserGroupForMyTenantCommand BuildCommand() =>
+    private static CreateCurrentTenantUserGroupCommand BuildCommand() =>
         new("Group EN", "Group AR", "GRP1", null, null, ["role-id"]);
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class CreateUserGroupForMyTenantCommandHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSystemProtectedAdmin.Returns(true);
 
-        var command = new CreateUserGroupForMyTenantCommand(
+        var command = new CreateCurrentTenantUserGroupCommand(
             "System Group EN",
             "System Group AR",
             "SYSTEM_GROUP",

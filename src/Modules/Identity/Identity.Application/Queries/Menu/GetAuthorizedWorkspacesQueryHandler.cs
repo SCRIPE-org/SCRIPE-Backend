@@ -21,8 +21,8 @@ namespace Identity.Application.Queries.Menu;
 /// tenant-context licensing) apply to every admin — a platform admin only sees
 /// tenant-only/Module workspaces by actually drilling into a tenant.
 /// </summary>
-public sealed class GetMyWorkspacesQueryHandler
-    : IRequestHandler<GetMyWorkspacesQuery, Result<IReadOnlyList<WorkspaceStub>>>
+public sealed class GetAuthorizedWorkspacesQueryHandler
+    : IRequestHandler<GetAuthorizedWorkspacesQuery, Result<IReadOnlyList<WorkspaceStub>>>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IMenuItemRepository _menuItemRepository;
@@ -43,7 +43,7 @@ public sealed class GetMyWorkspacesQueryHandler
         "billing.manage",
     };
 
-    public GetMyWorkspacesQueryHandler(
+    public GetAuthorizedWorkspacesQueryHandler(
         IWorkspaceRepository workspaceRepository,
         IMenuItemRepository menuItemRepository,
         ICurrentUser currentUser,
@@ -61,7 +61,7 @@ public sealed class GetMyWorkspacesQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<WorkspaceStub>>> Handle(
-        GetMyWorkspacesQuery request,
+        GetAuthorizedWorkspacesQuery request,
         CancellationToken ct
     )
     {

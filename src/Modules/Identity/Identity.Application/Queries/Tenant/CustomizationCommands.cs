@@ -64,9 +64,10 @@ public sealed record UpdateSystemSettingsCommand(
 
 /// <summary>Update current admin's personal settings (per-admin preferences).</summary>
 /// <summary>
-/// Represents the UpdateMyAdminSettingsCommand type.
+/// Represents the UpdateCurrentAdminSettingsCommand type.
 /// </summary>
-public sealed record UpdateMyAdminSettingsCommand(string? AdminSettingsJson = null) : IQuery<Result>
+public sealed record UpdateCurrentAdminSettingsCommand(string? AdminSettingsJson = null)
+    : IQuery<Result>
 {
     public byte[]? RowVersion { get; set; }
 }
@@ -125,7 +126,7 @@ public sealed record UpdateTenantSettingsCommand(
 /// System admin routes these to system settings automatically.
 /// All fields optional — only provided values are updated.
 /// </summary>
-public sealed record UpdateMyTenantSettingsCommand(
+public sealed record UpdateCurrentTenantSettingsCommand(
     // Quotas
     int? MaxAdmins = null,
     int? MaxRoles = null,

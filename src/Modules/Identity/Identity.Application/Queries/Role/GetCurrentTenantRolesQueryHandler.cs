@@ -9,18 +9,18 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Role;
 
 /// <summary>
-/// Handler for GetMyTenantRolesQuery - strict tenant filtering
+/// Handler for GetCurrentTenantRolesQuery - strict tenant filtering
 /// - If TenantId == null (super admin): returns roles where TenantId == null
 /// - Else: returns roles where TenantId == currentUser.TenantId
 /// </summary>
-public sealed class GetMyTenantRolesQueryHandler
-    : IRequestHandler<GetMyTenantRolesQuery, Result<PagedResult<RoleListItemResponse>>>
+public sealed class GetCurrentTenantRolesQueryHandler
+    : IRequestHandler<GetCurrentTenantRolesQuery, Result<PagedResult<RoleListItemResponse>>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
-    public GetMyTenantRolesQueryHandler(
+    public GetCurrentTenantRolesQueryHandler(
         IRoleRepository roleRepository,
         ICurrentUser currentUser,
         IMapper mapper
@@ -32,7 +32,7 @@ public sealed class GetMyTenantRolesQueryHandler
     }
 
     public async Task<Result<PagedResult<RoleListItemResponse>>> Handle(
-        GetMyTenantRolesQuery request,
+        GetCurrentTenantRolesQuery request,
         CancellationToken ct
     )
     {

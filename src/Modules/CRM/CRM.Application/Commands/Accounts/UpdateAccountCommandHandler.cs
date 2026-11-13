@@ -15,7 +15,7 @@ namespace CRM.Application.Commands.Accounts;
 /// <summary>
 /// Handles <see cref="UpdateAccountCommand"/> with optimistic concurrency, D4 visibility, and idempotency.
 /// </summary>
-public sealed class UpdateAccountCommandHandler
+public sealed partial class UpdateAccountCommandHandler
     : IRequestHandler<UpdateAccountCommand, Result<CrmAccountDto>>
 {
     public const string OperationKey = "crm.accounts.update";
@@ -252,67 +252,5 @@ public sealed class UpdateAccountCommandHandler
         }
 
         return responseDto;
-    }
-
-    private async Task<Result<CrmAccountDto>> RehydrateReplayResponseAsync(
-        CrmIdempotencyReceipt receipt,
-        Guid fallbackAccountId,
-        CancellationToken ct
-    )
-    {
-        if (_idempotencyStore is not null)
-        {
-            await _idempotencyStore.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-        }
-
-        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmAccountDto>(
-            receipt.ResponsePayloadJson
-        );
-        if (cachedDto is not null)
-        {
-            return Result.Replay(cachedDto);
-        }
-
-        var targetId = receipt.TargetEntityId ?? fallbackAccountId;
-        var existingAccount = await _accountRepository.GetByIdWithTrackingAsync(targetId, ct);
-        if (existingAccount is not null)
-        {
-            CrmPartyMaskedSummaryDto? partySummary = null;
-            try
-            {
-                partySummary = await _partyReadService.GetPartySummaryAsync(
-                    existingAccount.PartyId,
-                    ct
-                );
-            }
-            catch
-            {
-                // Graceful fallback
-            }
-
-            return Result.Replay(
-                CrmAccountDtoMapper.MapToDto(existingAccount, _idEncryption, partySummary, 0, 0)
-            );
-        }
-
-        return Error.NotFound(
-            "CRM_ACCOUNT_NOT_FOUND",
-            "The specified commercial account does not exist."
-        );
-    }
-
-    private static string ComputePayloadHash(Guid accountId, UpdateAccountCommand request)
-    {
-        var raw = string.Join(
-            "|",
-            accountId.ToString("N"),
-            request.CommercialTierCode?.Trim() ?? string.Empty,
-            request.PreferredCurrencyCode?.Trim().ToUpperInvariant() ?? string.Empty,
-            request.CommercialNotes?.Trim() ?? string.Empty,
-            request.OwnerUserId?.Trim() ?? string.Empty,
-            request.OwnerTeamId?.Trim() ?? string.Empty
-        );
-
-        return CrmIdempotencyHelper.ComputeSha256(raw);
     }
 }

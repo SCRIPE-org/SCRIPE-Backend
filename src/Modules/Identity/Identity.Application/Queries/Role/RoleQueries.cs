@@ -20,13 +20,13 @@ public sealed record GetRolesQuery(
 /// <summary>
 /// Get roles belonging to the current user's tenant (paginated — NOT cached)
 /// </summary>
-public sealed record GetMyTenantRolesQuery(int Page = 1, int PageSize = 20, string? Search = null)
+public sealed record GetCurrentTenantRolesQuery(int Page = 1, int PageSize = 20, string? Search = null)
     : IQuery<Result<PagedResult<RoleListItemResponse>>>;
 
 /// <summary>
 /// Get available permissions that can be assigned to roles in current user's tenant
 /// </summary>
-public sealed record GetMyTenantAvailablePermissionsQuery(string? Category = null)
+public sealed record GetCurrentTenantAvailablePermissionsQuery(string? Category = null)
     : IQuery<Result<List<PermissionResponse>>>;
 
 /// <summary>
@@ -54,7 +54,7 @@ public sealed record GetRolePermissionsQuery(string RoleId)
 /// Super admin receives full catalog; tenant admin receives tenant's permission pool.
 /// Used by the Role Detail page — no client-side grouping needed.
 /// </summary>
-public sealed record GetMyTenantAvailablePermissionsGroupedQuery(string? Search = null)
+public sealed record GetCurrentTenantAvailablePermissionsGroupedQuery(string? Search = null)
     : IQuery<Result<List<PermissionModuleGroup>>>;
 
 /// <summary>Get count of admins assigned to a role.</summary>

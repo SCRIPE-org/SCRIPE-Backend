@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Identity.Application.Commands.UserGroup;
 
 /// <summary>
-/// Validator for CreateUserGroupForMyTenantCommand.
+/// Validator for CreateCurrentTenantUserGroupCommand.
 /// </summary>
-public sealed class CreateUserGroupForMyTenantCommandValidator
-    : AbstractValidator<CreateUserGroupForMyTenantCommand>
+public sealed class CreateCurrentTenantUserGroupCommandValidator
+    : AbstractValidator<CreateCurrentTenantUserGroupCommand>
 {
-    public CreateUserGroupForMyTenantCommandValidator()
+    public CreateCurrentTenantUserGroupCommandValidator()
     {
         RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
         RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);

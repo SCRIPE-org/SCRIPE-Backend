@@ -6,7 +6,7 @@ namespace Identity.Application.DTOs.Role;
 /// Request DTO for creating a role in current user's tenant
 /// TenantId is automatically derived from JWT claims
 /// </summary>
-public sealed record CreateRoleForMyTenantRequest(
+public sealed record CreateCurrentTenantRoleRequest(
     [Required] [MaxLength(100)] string NameEn,
     [Required] [MaxLength(100)] string NameAr,
     [Required] [MaxLength(50)] string Code,

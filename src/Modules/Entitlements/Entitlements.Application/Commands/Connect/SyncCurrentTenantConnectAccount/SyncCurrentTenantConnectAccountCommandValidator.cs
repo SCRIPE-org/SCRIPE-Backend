@@ -1,13 +1,14 @@
 using FluentValidation;
 
-namespace Entitlements.Application.Commands.Connect.SyncMyAccount;
+namespace Entitlements.Application.Commands.Connect.SyncCurrentTenantConnectAccount;
 
 /// <summary>
-/// Validator for SyncMyAccountCommand.
+/// Validator for SyncCurrentTenantConnectAccountCommand.
 /// </summary>
-public sealed class SyncMyAccountCommandValidator : AbstractValidator<SyncMyAccountCommand>
+public sealed class SyncCurrentTenantConnectAccountCommandValidator
+    : AbstractValidator<SyncCurrentTenantConnectAccountCommand>
 {
-    public SyncMyAccountCommandValidator()
+    public SyncCurrentTenantConnectAccountCommandValidator()
     {
         RuleFor(v => v.TenantId).NotEmpty();
     }

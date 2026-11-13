@@ -8,16 +8,16 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Permission;
 
 /// <summary>
-/// Handler for GetMyPermissionsQuery - returns only permissions assigned to current user
+/// Handler for GetEffectivePermissionsQuery - returns only permissions assigned to current user
 /// </summary>
-public sealed class GetMyPermissionsQueryHandler
-    : IRequestHandler<GetMyPermissionsQuery, Result<List<PermissionResponse>>>
+public sealed class GetEffectivePermissionsQueryHandler
+    : IRequestHandler<GetEffectivePermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
-    public GetMyPermissionsQueryHandler(
+    public GetEffectivePermissionsQueryHandler(
         IPermissionRepository permissionRepository,
         ICurrentUser currentUser,
         IMapper mapper
@@ -29,7 +29,7 @@ public sealed class GetMyPermissionsQueryHandler
     }
 
     public async Task<Result<List<PermissionResponse>>> Handle(
-        GetMyPermissionsQuery request,
+        GetEffectivePermissionsQuery request,
         CancellationToken ct
     )
     {

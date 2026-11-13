@@ -20,7 +20,7 @@ public sealed record CreateWorkspaceCommand(
 ) : ICommand<Guid>, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
+    public string[] CachePrefixesToInvalidate => ["Workspaces:", "AuthorizedNavigation:"];
 }
 
 /// <summary>Updates an existing workspace. System workspaces can be renamed/reordered but not deleted.</summary>
@@ -41,7 +41,7 @@ public sealed record UpdateWorkspaceCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
-    public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
+    public string[] CachePrefixesToInvalidate => ["Workspaces:", "AuthorizedNavigation:"];
 }
 
 /// <summary>Soft-deletes a custom workspace. System workspaces (IsSystem=true) cannot be deleted.</summary>
@@ -54,7 +54,7 @@ public sealed record DeleteWorkspaceCommand(Guid Id)
         IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:", "MenuItems:"];
+    public string[] CachePrefixesToInvalidate => ["Workspaces:", "AuthorizedNavigation:", "MenuItems:"];
 }
 
 /// <summary>Bulk reorder workspaces (drag-drop in primary rail management).</summary>
@@ -68,5 +68,5 @@ public sealed record ReorderWorkspacesCommand(IReadOnlyList<(Guid Id, int SortOr
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["Workspaces:", "MyMenu:"];
+    public string[] CachePrefixesToInvalidate => ["Workspaces:", "AuthorizedNavigation:"];
 }

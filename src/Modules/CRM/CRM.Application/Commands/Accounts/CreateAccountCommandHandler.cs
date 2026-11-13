@@ -17,7 +17,7 @@ namespace CRM.Application.Commands.Accounts;
 /// <summary>
 /// Handles <see cref="CreateAccountCommand"/> with PartyKernel resolution and idempotency protection.
 /// </summary>
-public sealed class CreateAccountCommandHandler
+public sealed partial class CreateAccountCommandHandler
     : IRequestHandler<CreateAccountCommand, Result<CrmAccountDto>>
 {
     private const string OperationKey = "crm.accounts.create";
@@ -128,46 +128,7 @@ public sealed class CreateAccountCommandHandler
             }
         }
 
-        Guid? decryptedPartyId = null;
-        if (!string.IsNullOrWhiteSpace(request.PartyId))
-        {
-            decryptedPartyId = _idEncryption.TryDecrypt(request.PartyId);
-        }
-        else if (
-            !string.IsNullOrWhiteSpace(request.OrganizationNameEn)
-            && _partyWriteFacade != null
-        )
-        {
-            var ensuredPartyId = await _partyWriteFacade.EnsureOrganizationPartyAsync(
-                request.OrganizationNameEn.Trim(),
-                request.OrganizationNameAr?.Trim(),
-                ct
-            );
-
-            if (!string.IsNullOrWhiteSpace(request.Email))
-            {
-                await _partyWriteFacade.EnsureContactPointAsync(
-                    ensuredPartyId,
-                    "Email",
-                    request.Email.Trim(),
-                    true,
-                    ct
-                );
-            }
-
-            if (!string.IsNullOrWhiteSpace(request.Phone))
-            {
-                await _partyWriteFacade.EnsureContactPointAsync(
-                    ensuredPartyId,
-                    "Phone",
-                    request.Phone.Trim(),
-                    true,
-                    ct
-                );
-            }
-
-            decryptedPartyId = ensuredPartyId;
-        }
+        var decryptedPartyId = await EnsurePartyIdAsync(request, ct);
 
         if (!decryptedPartyId.HasValue || decryptedPartyId.Value == Guid.Empty)
         {
@@ -303,104 +264,5 @@ public sealed class CreateAccountCommandHandler
             0,
             isReplay: false
         );
-    }
-
-    private async Task<Result<CrmAccountDto>> BuildReplayResponseAsync(
-        CrmIdempotencyReceipt receipt,
-        CreateAccountCommand request,
-        Guid tenantId,
-        Guid callerUserId,
-        CancellationToken ct
-    )
-    {
-        if (receipt.TargetEntityId.HasValue)
-        {
-            var existingAccount = await _accountRepository.GetByIdAsync(
-                receipt.TargetEntityId.Value,
-                ct
-            );
-            if (
-                existingAccount is null
-                || existingAccount.TenantId != tenantId
-                || existingAccount.IsDeleted
-            )
-            {
-                return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "Account not found.");
-            }
-
-            if (_visibilityPolicy is not null)
-            {
-                var canView = await _visibilityPolicy.CanViewRecordAsync(
-                    existingAccount,
-                    tenantId,
-                    callerUserId,
-                    Array.Empty<Guid>(),
-                    DateTime.UtcNow,
-                    CRM.Domain.Enums.CrmGrantEntityType.Account,
-                    ct
-                );
-                if (!canView)
-                {
-                    return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "Account not found.");
-                }
-            }
-
-            await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-            var summary = await ResolvePartySummaryAsync(
-                existingAccount.PartyId,
-                request.OrganizationNameEn,
-                request.OrganizationNameAr,
-                ct
-            );
-            return CrmAccountDtoMapper.MapToDto(
-                existingAccount,
-                _idEncryption,
-                summary,
-                0,
-                0,
-                isReplay: true
-            );
-        }
-
-        var snapshot = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmAccountDto>(
-            receipt.ResponsePayloadJson
-        );
-        if (snapshot is not null)
-        {
-            await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-            return snapshot with { IsReplay = true };
-        }
-
-        return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "Account not found.");
-    }
-
-    private async Task<CrmPartyMaskedSummaryDto?> ResolvePartySummaryAsync(
-        Guid partyId,
-        string? fallbackNameEn,
-        string? fallbackNameAr,
-        CancellationToken ct
-    )
-    {
-        CrmPartyMaskedSummaryDto? partySummary = null;
-        try
-        {
-            partySummary = await _partyReadService.GetPartySummaryAsync(partyId, ct);
-        }
-        catch
-        { /* Graceful fallback */
-        }
-
-        if (partySummary == null && !string.IsNullOrWhiteSpace(fallbackNameEn))
-        {
-            partySummary = new CrmPartyMaskedSummaryDto(
-                partyId,
-                fallbackNameEn.Trim(),
-                fallbackNameAr?.Trim(),
-                "Organization",
-                true
-            );
-        }
-
-        return partySummary;
     }
 }

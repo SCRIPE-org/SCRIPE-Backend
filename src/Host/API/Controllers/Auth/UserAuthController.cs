@@ -107,7 +107,7 @@ public class UserAuthController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Created("/api/v1/Users/me", result.Value);
+        return Created("/api/v1/users/current", result.Value);
     }
 
     /// <summary>

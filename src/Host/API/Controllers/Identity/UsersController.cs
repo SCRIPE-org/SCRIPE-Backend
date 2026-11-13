@@ -38,12 +38,12 @@ public class UsersController : ControllerBase
     /// <summary>
     /// Get current user's profile
     /// </summary>
-    [HttpGet("me")]
+    [HttpGet("current")]
     [DisableRateLimiting]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMe()
+    public async Task<IActionResult> GetCurrentUser()
     {
         var query = new GetCurrentUserQuery();
         var result = await _mediator.Send(query);

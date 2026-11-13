@@ -195,37 +195,37 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Get MY direct children tenants (for /tenants page)
+    /// Get direct children tenants for the current user's tenant (for /tenants page)
     /// Returns ONLY direct children of the current user's tenant
     /// System admins see root-level tenants
     /// </summary>
-    [HttpGet("myChildren")]
+    [HttpGet("current-tenant/children")]
     [PermissionRequired("tenants.view")]
     [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyChildren(
+    public async Task<IActionResult> GetCurrentTenantChildren(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 5,
         [FromQuery] string? search = null
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var query = new GetMyChildrenQuery(page, pageSize, search);
+        var query = new GetCurrentTenantChildrenQuery(page, pageSize, search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Get MY tenant AND all children tenants (for Admin Transfer dialog)
+    /// Get current user's tenant AND all children tenants (for Admin Transfer dialog)
     /// Returns current user's tenant + all descendants for transfer targets
     /// System admins get a "System" pseudo-tenant option (null ID = Super Admin)
     /// </summary>
-    [HttpGet("myTenantAndChildren")]
+    [HttpGet("current-tenant/hierarchy")]
     [PermissionRequired("admins.transfer")]
     [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyTenantAndChildren([FromQuery] string? search = null)
+    public async Task<IActionResult> GetCurrentTenantHierarchy([FromQuery] string? search = null)
     {
-        var query = new GetMyTenantAndChildrenQuery(search);
+        var query = new GetCurrentTenantHierarchyQuery(search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

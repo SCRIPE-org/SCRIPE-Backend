@@ -15,5 +15,6 @@ public sealed record WorkflowTransitionSpec(
     IReadOnlyList<string>? Triggers = null,
     IReadOnlyDictionary<string, string>? Properties = null,
     string? SourcePort = null,
-    string? TargetPort = null
+    string? TargetPort = null,
+    string Direction = "forward"
 );

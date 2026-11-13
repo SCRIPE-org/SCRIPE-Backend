@@ -148,9 +148,9 @@ public class CustomizationController : ControllerBase
     /// </summary>
     [HttpGet("branding")]
     [ProducesResponseType(typeof(PublicTenantBrandingDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyTenantBranding()
+    public async Task<IActionResult> GetCurrentTenantBranding()
     {
-        var result = await _mediator.Send(new GetMyTenantBrandingQuery());
+        var result = await _mediator.Send(new GetCurrentTenantBrandingQuery());
         return result.IsSuccess ? Ok(result.Value) : NoContent();
     }
 
@@ -159,34 +159,34 @@ public class CustomizationController : ControllerBase
     // ═══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Get MY tenant settings (current user's tenant)
+    /// Get current user's tenant settings
     /// For the /customization/branding page
     /// </summary>
     [HttpGet("settings")]
     [PermissionRequired("tenant_settings.view")]
     [ProducesResponseType(typeof(TenantSettingsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMyTenantSettings()
+    public async Task<IActionResult> GetCurrentTenantSettings()
     {
-        var query = new GetMyTenantSettingsQuery();
+        var query = new GetCurrentTenantSettingsQuery();
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Update MY tenant settings (current user's tenant)
+    /// Update current user's tenant settings
     /// For the /customization/branding page
     /// </summary>
     [HttpPut("settings")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateMyTenantSettings(
+    public async Task<IActionResult> UpdateCurrentTenantSettings(
         [FromBody] UpdateTenantSettingsRequest request
     )
     {
-        var command = new UpdateMyTenantSettingsCommand(
+        var command = new UpdateCurrentTenantSettingsCommand(
             request.MaxAdmins,
             request.MaxRoles,
             request.MaxSubTenants,
@@ -376,9 +376,9 @@ public class CustomizationController : ControllerBase
     /// </summary>
     [HttpGet("admins/settings")]
     [ProducesResponseType(typeof(AdminSettingsResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyAdminSettings()
+    public async Task<IActionResult> GetCurrentAdminSettings()
     {
-        var result = await _mediator.Send(new GetMyAdminSettingsQuery());
+        var result = await _mediator.Send(new GetCurrentAdminSettingsQuery());
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -387,8 +387,8 @@ public class CustomizationController : ControllerBase
     /// </summary>
     [HttpPut("admins/settings")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> UpdateMyAdminSettings(
-        [FromBody] UpdateMyAdminSettingsCommand request
+    public async Task<IActionResult> UpdateCurrentAdminSettings(
+        [FromBody] UpdateCurrentAdminSettingsCommand request
     )
     {
         var result = await _mediator.Send(request);

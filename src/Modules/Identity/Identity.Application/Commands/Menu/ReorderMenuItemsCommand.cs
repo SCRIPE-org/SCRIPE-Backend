@@ -16,7 +16,7 @@ public sealed record ReorderMenuItemsCommand(IReadOnlyList<ReorderItem> Items)
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "AuthorizedNavigation:"];
 }
 
 /// <summary>

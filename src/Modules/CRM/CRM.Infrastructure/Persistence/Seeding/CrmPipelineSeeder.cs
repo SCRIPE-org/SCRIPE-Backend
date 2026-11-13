@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using CRM.Domain.Entities;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +12,9 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static class CrmPipelineSeeder
 {
+    private static readonly HashSet<string> LegacyInstantBackwardTransitionIds =
+        new(StringComparer.OrdinalIgnoreCase) { "tr-deal-qual-disc", "tr-deal-neg-prop", "tr-ft-2-1" };
+
     /// <summary>
     /// Idempotently ensures the default commercial pipeline with 5 canonical stages and the 8-workflow catalog exist for a tenant.
     /// </summary>
@@ -112,9 +117,14 @@ public static class CrmPipelineSeeder
             }
         }
 
-        // Ensure all existing pipelines and stages have canonical Arabic names and labels
+        // Ensure all existing pipelines and stages have canonical Arabic names, labels, and instant backward rules
         foreach (var existing in existingPipelines)
         {
+            if (SyncLegacyBackwardTransitions(existing))
+            {
+                addedAny = true;
+            }
+
             if (CrmPipelineSeedCatalog.TryGetCanonicalPipelineNameAr(existing.Key, out var canonPipeNameAr))
             {
                 if (string.IsNullOrWhiteSpace(existing.NameAr) || existing.NameAr == existing.NameEn)
@@ -141,5 +151,41 @@ public static class CrmPipelineSeeder
         {
             await context.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// Idempotently aligns legacy seeded backward deal transitions so instant Kanban rollback skips the comment modal.
+    /// </summary>
+    internal static bool SyncLegacyBackwardTransitions(CrmPipeline pipeline)
+    {
+        var isTarget = string.Equals(pipeline.Key, "default", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(pipeline.Key, "deal.fast_track", StringComparison.OrdinalIgnoreCase);
+        if (!isTarget || string.IsNullOrWhiteSpace(pipeline.TransitionsJson)) { return false; }
+
+        try
+        {
+            if (JsonNode.Parse(pipeline.TransitionsJson) is not JsonArray arr) { return false; }
+
+            var modified = false;
+            foreach (var trObj in arr.OfType<JsonObject>())
+            {
+                if (trObj["id"] is not JsonValue idVal || !idVal.TryGetValue<string>(out var trId)
+                    || !LegacyInstantBackwardTransitionIds.Contains(trId)) { continue; }
+
+                if (trObj["rules"] is JsonObject rulesObj
+                    && rulesObj["promptForComment"] is JsonValue pfcVal
+                    && pfcVal.TryGetValue<bool>(out var promptForComment) && promptForComment)
+                {
+                    rulesObj["promptForComment"] = false;
+                    modified = true;
+                }
+            }
+
+            if (!modified) { return false; }
+            pipeline.TransitionsJson = arr.ToJsonString();
+            pipeline.AdvanceRowVersion();
+            return true;
+        }
+        catch (JsonException) { return false; }
     }
 }

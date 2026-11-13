@@ -3,25 +3,25 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.UserSubscriptions.GetMyUserSubscription;
+using Entitlements.Application.Queries.UserSubscriptions.GetCurrentUserSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Queries.UserSubscriptions.GetMyUserSubscription;
+namespace Entitlements.Application.Queries.UserSubscriptions.GetCurrentUserSubscription;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetMyUserSubscription"/> query.
+/// Executes read operations to resolve the <see cref="GetCurrentUserSubscriptionQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetMyUserSubscriptionQueryHandler
-    : IRequestHandler<GetMyUserSubscriptionQuery, Result<UserSubscriptionResponse?>>
+public sealed class GetCurrentUserSubscriptionQueryHandler
+    : IRequestHandler<GetCurrentUserSubscriptionQuery, Result<UserSubscriptionResponse?>>
 {
     private readonly IUserSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
     private readonly ICurrentUser _currentUser;
     private readonly IUserInfoResolver _userInfo;
 
-    public GetMyUserSubscriptionQueryHandler(
+    public GetCurrentUserSubscriptionQueryHandler(
         IUserSubscriptionRepository subs,
         IIdEncryptionService enc,
         ICurrentUser currentUser,
@@ -35,7 +35,7 @@ public sealed class GetMyUserSubscriptionQueryHandler
     }
 
     public async Task<Result<UserSubscriptionResponse?>> Handle(
-        GetMyUserSubscriptionQuery request,
+        GetCurrentUserSubscriptionQuery request,
         CancellationToken ct
     )
     {

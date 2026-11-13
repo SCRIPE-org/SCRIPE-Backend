@@ -10,14 +10,14 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Handler for GetMyChildrenQuery - get direct children of current user's tenant (with recursive tree).
-/// For /tenants page - shows MY direct children and their descendants.
+/// Handler for GetCurrentTenantChildrenQuery - get direct children of current user's tenant (with recursive tree).
+/// For /tenants page - shows current tenant's direct children and their descendants.
 /// Super Admins see all root tenants with full tree.
 /// Tenant Admins see their subtree (direct children with full descendants).
 /// Requires: tenants.view permission.
 /// </summary>
-public sealed class GetMyChildrenQueryHandler
-    : IRequestHandler<GetMyChildrenQuery, Result<PagedResult<TenantTreeNode>>>
+public sealed class GetCurrentTenantChildrenQueryHandler
+    : IRequestHandler<GetCurrentTenantChildrenQuery, Result<PagedResult<TenantTreeNode>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
@@ -26,7 +26,7 @@ public sealed class GetMyChildrenQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
-    public GetMyChildrenQueryHandler(
+    public GetCurrentTenantChildrenQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
@@ -44,7 +44,7 @@ public sealed class GetMyChildrenQueryHandler
     }
 
     public async Task<Result<PagedResult<TenantTreeNode>>> Handle(
-        GetMyChildrenQuery request,
+        GetCurrentTenantChildrenQuery request,
         CancellationToken ct
     )
     {

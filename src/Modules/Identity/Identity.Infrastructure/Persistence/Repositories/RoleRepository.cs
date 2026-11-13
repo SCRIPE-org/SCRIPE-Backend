@@ -124,7 +124,7 @@ public class RoleRepository : Repository<Role, Guid>, IRoleRepository
                 .ThenInclude(ugr => ugr.UserGroup) // Needed for GroupNames in RoleListItemResponse
             .AsQueryable();
 
-        // Strict tenant filtering: exact match (used by myTenantRoles endpoint)
+        // Strict tenant filtering: exact match (used by current-tenant roles endpoint)
         if (strictTenantFilter)
         {
             // Strictly filter by tenantId (including null for system roles)

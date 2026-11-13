@@ -66,7 +66,7 @@ public sealed class CreateUserGroupCommandHandler
         }
 
         // Data-scope guard: this endpoint accepts an explicit client-supplied TenantId (unlike
-        // the safer createForMyTenant sibling, which always uses the caller's own ambient
+        // the safer current-tenant sibling, which always uses the caller's own ambient
         // tenant) -- without this check, any admin holding the ordinary user_groups.create
         // permission could create a group under ANY tenant, or a global (TenantId=null) group
         // even without unrestricted scope.

@@ -5,7 +5,7 @@ namespace Identity.Application.DTOs.Auth;
 /// <summary>
 /// Request DTO for admin updating their own B2B profile and dynamic custom fields.
 /// </summary>
-public sealed record UpdateMyProfileRequest(
+public sealed record UpdateAccountDossierRequest(
     [MaxLength(100)] string? FirstName,
     [MaxLength(100)] string? LastName,
     [Phone] [MaxLength(20)] string? PhoneNumber,

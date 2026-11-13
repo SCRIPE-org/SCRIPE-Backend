@@ -29,5 +29,5 @@ public sealed record UpdateMenuItemCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
-    public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "AuthorizedNavigation:"];
 }

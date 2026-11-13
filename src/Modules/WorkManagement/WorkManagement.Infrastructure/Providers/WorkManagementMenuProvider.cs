@@ -22,7 +22,7 @@ namespace WorkManagement.Infrastructure.Providers;
 /// The real "WorkManagement.Access" edition feature flag (see
 /// WorkManagementFeatureProvider, actively enforced by EditionSeeder) moved
 /// from the workspace level down to this group's MenuItemDefinition.FeatureFlag.
-/// GetMyMenuQueryHandler enforces both: the outer "hrms" workspace still needs
+/// GetAuthorizedNavigationQueryHandler enforces both: the outer "hrms" workspace still needs
 /// Hrms.Access to be visible/unlocked at all, and this group additionally needs
 /// WorkManagement.Access (per-item FeatureFlag is enforced in IsVisible) — so
 /// tenant entitlement gating for Work Items is preserved, now double-scoped

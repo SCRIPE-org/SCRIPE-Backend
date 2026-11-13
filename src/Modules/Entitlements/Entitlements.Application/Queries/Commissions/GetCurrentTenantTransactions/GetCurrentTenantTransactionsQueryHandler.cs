@@ -2,12 +2,12 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Entitlements.Application.Queries.Commissions.GetMyTransactions;
+using Entitlements.Application.Queries.Commissions.GetCurrentTenantTransactions;
 using Entitlements.Application.Queries.Connect;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Queries.Commissions.GetMyTransactions;
+namespace Entitlements.Application.Queries.Commissions.GetCurrentTenantTransactions;
 
 /// <summary>
 /// Returns the current tenant's own transactions with a financial summary.
@@ -17,15 +17,15 @@ namespace Entitlements.Application.Queries.Commissions.GetMyTransactions;
 ///   - Paginated transaction list with type/status tagging
 ///   - Supports filtering by status, type, and date range
 /// </summary>
-public sealed class GetMyTransactionsQueryHandler
-    : IRequestHandler<GetMyTransactionsQuery, Result<TenantTransactionsResponse>>
+public sealed class GetCurrentTenantTransactionsQueryHandler
+    : IRequestHandler<GetCurrentTenantTransactionsQuery, Result<TenantTransactionsResponse>>
 {
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IIdEncryptionService _enc;
     private readonly ILocalizer _localizer;
 
-    public GetMyTransactionsQueryHandler(
+    public GetCurrentTenantTransactionsQueryHandler(
         IPlatformCommissionRepository commissionRepo,
         ITenantStripeAccountRepository accountRepo,
         IIdEncryptionService enc,
@@ -39,7 +39,7 @@ public sealed class GetMyTransactionsQueryHandler
     }
 
     public async Task<Result<TenantTransactionsResponse>> Handle(
-        GetMyTransactionsQuery request,
+        GetCurrentTenantTransactionsQuery request,
         CancellationToken ct
     )
     {

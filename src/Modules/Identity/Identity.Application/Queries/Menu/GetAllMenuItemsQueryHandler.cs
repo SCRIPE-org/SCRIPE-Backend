@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Menu;
 /// Returns all non-deleted menu items as a tree (including inactive).
 /// Used by the admin menu management page.
 /// Now embeds per-item override info (User + Tenant scope) so the
-/// frontend does not need a separate /overrides/my call.
+/// frontend does not need a separate /navigation/overrides call.
 /// </summary>
 public sealed class GetAllMenuItemsQueryHandler
     : IRequestHandler<GetAllMenuItemsQuery, Result<IReadOnlyList<MenuItemResponse>>>

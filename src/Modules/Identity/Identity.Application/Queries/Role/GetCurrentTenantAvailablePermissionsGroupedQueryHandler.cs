@@ -9,15 +9,15 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Role;
 
 /// <summary>
-/// Handler for GetMyTenantAvailablePermissionsGroupedQuery.
+/// Handler for GetCurrentTenantAvailablePermissionsGroupedQuery.
 /// Returns permissions grouped by Module → Category:
 /// - Super admin (TenantId == null): ALL permissions in catalog
 /// - Tenant admin: only the tenant's assigned permission pool
 /// Used by the Role Detail page. Eliminates all client-side grouping.
 /// </summary>
-public sealed class GetMyTenantAvailablePermissionsGroupedQueryHandler
+public sealed class GetCurrentTenantAvailablePermissionsGroupedQueryHandler
     : IRequestHandler<
-        GetMyTenantAvailablePermissionsGroupedQuery,
+        GetCurrentTenantAvailablePermissionsGroupedQuery,
         Result<List<PermissionModuleGroup>>
     >
 {
@@ -26,7 +26,7 @@ public sealed class GetMyTenantAvailablePermissionsGroupedQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
-    public GetMyTenantAvailablePermissionsGroupedQueryHandler(
+    public GetCurrentTenantAvailablePermissionsGroupedQueryHandler(
         IPermissionRepository permissionRepository,
         ITenantPermissionRepository tenantPermissionRepository,
         ICurrentUser currentUser,
@@ -40,7 +40,7 @@ public sealed class GetMyTenantAvailablePermissionsGroupedQueryHandler
     }
 
     public async Task<Result<List<PermissionModuleGroup>>> Handle(
-        GetMyTenantAvailablePermissionsGroupedQuery request,
+        GetCurrentTenantAvailablePermissionsGroupedQuery request,
         CancellationToken ct
     )
     {

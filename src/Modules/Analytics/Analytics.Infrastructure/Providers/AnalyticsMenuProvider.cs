@@ -19,7 +19,7 @@ namespace Analytics.Infrastructure.Providers;
 /// The real "Analytics.Access" edition feature flag (see AnalyticsFeatureProvider,
 /// actively enforced by EditionSeeder + AnalyticsQueries) moved from the
 /// workspace level down to this group's MenuItemDefinition.FeatureFlag — the
-/// admin workspace itself is not feature-gated, but GetMyMenuQueryHandler still
+/// admin workspace itself is not feature-gated, but GetAuthorizedNavigationQueryHandler still
 /// enforces per-item FeatureFlag (IsVisible), so entitlement gating is preserved.
 ///
 /// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.

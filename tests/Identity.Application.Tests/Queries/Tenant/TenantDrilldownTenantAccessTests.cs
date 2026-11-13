@@ -275,7 +275,7 @@ public sealed class TenantDrilldownTenantAccessTests
     }
 
     [Fact]
-    public async Task GetMyChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants()
+    public async Task GetCurrentTenantChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants()
     {
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -283,7 +283,7 @@ public sealed class TenantDrilldownTenantAccessTests
         currentUser.IsSystemProtectedAdmin.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var handler = new GetMyChildrenQueryHandler(
+        var handler = new GetCurrentTenantChildrenQueryHandler(
             tenantRepository,
             currentUser,
             Substitute.For<IDataScopeService>(),
@@ -293,7 +293,7 @@ public sealed class TenantDrilldownTenantAccessTests
         );
 
         var result = await handler.Handle(
-            new GetMyChildrenQuery(1, 20, null),
+            new GetCurrentTenantChildrenQuery(1, 20, null),
             CancellationToken.None
         );
 
@@ -302,7 +302,7 @@ public sealed class TenantDrilldownTenantAccessTests
     }
 
     [Fact]
-    public async Task GetMyTenantAndChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants()
+    public async Task GetCurrentTenantHierarchy_RejectsTenantlessNonProtectedCallerBeforeReadingTenants()
     {
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -310,7 +310,7 @@ public sealed class TenantDrilldownTenantAccessTests
         currentUser.IsSystemProtectedAdmin.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var handler = new GetMyTenantAndChildrenQueryHandler(
+        var handler = new GetCurrentTenantHierarchyQueryHandler(
             tenantRepository,
             currentUser,
             Substitute.For<IDataScopeService>(),
@@ -319,7 +319,7 @@ public sealed class TenantDrilldownTenantAccessTests
         );
 
         var result = await handler.Handle(
-            new GetMyTenantAndChildrenQuery(null),
+            new GetCurrentTenantHierarchyQuery(null),
             CancellationToken.None
         );
 

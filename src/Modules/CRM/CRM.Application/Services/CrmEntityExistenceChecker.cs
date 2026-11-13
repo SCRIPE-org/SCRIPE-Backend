@@ -29,7 +29,30 @@ public sealed class CrmEntityExistenceChecker(
     private readonly ICrmContactPartyRefRepository _contactRepository = contactRepository;
 
     public IReadOnlyList<string> HandledKeys { get; } =
-    ["crm.lead", "crm.account", "crm.contact", "crm.opportunity"];
+    [
+        "crm.lead",
+        "crm.account",
+        "crm.contact",
+        "crm.opportunity",
+    ];
+
+    private static string NormalizeKey(string key) =>
+        key?.ToLowerInvariant() switch
+        {
+            "crm.account" or "crm.accounts" or "crm_account" or "account" or "accounts" => "crm.account",
+            "crm.contact" or "crm.contacts" or "crm_contact" or "contact" or "contacts" => "crm.contact",
+            "crm.lead" or "crm.leads" or "crm_lead" or "lead" or "leads" => "crm.lead",
+            "crm.opportunity"
+            or "crm.opportunities"
+            or "crm_opportunity"
+            or "opportunity"
+            or "opportunities"
+            or "crm.deal"
+            or "crm.deals"
+            or "deal"
+            or "deals" => "crm.opportunity",
+            var other => other ?? string.Empty,
+        };
 
     public async Task<bool> ExistsAsync(
         string entityTypeKey,
@@ -38,7 +61,8 @@ public sealed class CrmEntityExistenceChecker(
         CancellationToken ct
     )
     {
-        if (!HandledKeys.Contains(entityTypeKey))
+        var normalizedKey = NormalizeKey(entityTypeKey);
+        if (!HandledKeys.Contains(normalizedKey))
         {
             return false;
         }
@@ -49,7 +73,7 @@ public sealed class CrmEntityExistenceChecker(
             return false;
         }
 
-        if (entityTypeKey == "crm.lead")
+        if (normalizedKey == "crm.lead")
         {
             var lead = await _leadRepository.GetByIdAsync(entityId, ct);
             if (lead == null || lead.TenantId != effectiveTenantId.Value || lead.IsDeleted)
@@ -74,7 +98,7 @@ public sealed class CrmEntityExistenceChecker(
             return true;
         }
 
-        if (entityTypeKey == "crm.opportunity")
+        if (normalizedKey == "crm.opportunity")
         {
             var opp = await _opportunityRepository.GetByIdAsync(entityId, ct);
             if (opp == null || opp.TenantId != effectiveTenantId.Value || opp.IsDeleted)
@@ -99,7 +123,7 @@ public sealed class CrmEntityExistenceChecker(
             return true;
         }
 
-        if (entityTypeKey == "crm.account")
+        if (normalizedKey == "crm.account")
         {
             var acc = await _accountRepository.GetByIdAsync(entityId, ct);
             if (acc == null || acc.TenantId != effectiveTenantId.Value || acc.IsDeleted)
@@ -124,7 +148,7 @@ public sealed class CrmEntityExistenceChecker(
             return true;
         }
 
-        if (entityTypeKey == "crm.contact")
+        if (normalizedKey == "crm.contact")
         {
             var contact = await _contactRepository.GetByIdAsync(entityId, ct);
             if (contact == null || contact.TenantId != effectiveTenantId.Value || contact.IsDeleted)
@@ -159,7 +183,8 @@ public sealed class CrmEntityExistenceChecker(
         CancellationToken ct
     )
     {
-        if (entityIds.Count == 0 || !HandledKeys.Contains(entityTypeKey))
+        var normalizedKey = NormalizeKey(entityTypeKey);
+        if (entityIds.Count == 0 || !HandledKeys.Contains(normalizedKey))
         {
             return new HashSet<Guid>();
         }

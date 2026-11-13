@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Menu;
 /// If the admin already has pins, this is a no-op.
 /// If no pins exist, auto-pins the admin's first Admin-type workspace (SortOrder = 0).
 ///
-/// This command exists to keep the auto-pin bootstrap out of the GetMyWorkspacesQueryHandler
+/// This command exists to keep the auto-pin bootstrap out of the GetAuthorizedWorkspacesQueryHandler
 /// (Queries must be side-effect-free — CQRS principle).
 /// </summary>
 public sealed record BootstrapAdminPinsCommand : ICommand<bool>, IIdempotentCommand

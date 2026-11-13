@@ -17,7 +17,7 @@ public sealed record TokenResponse(
     string? GracePhase = null,
     /// <summary>Edition name the tenant is subscribed to.</summary>
     string? EditionName = null,
-    /// <summary>The user profile of the logged-in admin. Avoids an extra getMe() round-trip.</summary>
+    /// <summary>The user profile of the logged-in admin. Avoids an extra getCurrentPrincipal() round-trip.</summary>
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null,
     /// <summary>
     /// When true, the email matches multiple tenant admins.

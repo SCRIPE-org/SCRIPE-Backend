@@ -37,8 +37,8 @@ public sealed class MustChangePasswordMiddleware
             @"^/api/v\d+/admins/[^/]+/change-password$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled
         ),
-        // Get current user profile
-        new(@"^/api/v\d+/auth/admin/me$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        // Get current principal profile
+        new(@"^/api/v\d+/auth/admin/principal$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // Refresh token
         new(@"^/api/v\d+/auth/admin/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // Logout
@@ -50,7 +50,7 @@ public sealed class MustChangePasswordMiddleware
             @"^/api/admins/[^/]+/change-password$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled
         ),
-        new(@"^/api/auth/admin/me$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^/api/auth/admin/principal$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^/api/auth/admin/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^/api/auth/admin/logout$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^/api/auth/admin/revoke$", RegexOptions.IgnoreCase | RegexOptions.Compiled),

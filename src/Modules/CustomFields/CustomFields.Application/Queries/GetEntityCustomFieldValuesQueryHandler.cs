@@ -102,52 +102,10 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         CancellationToken ct
     )
     {
-        var entityType = _entityTypes.Get(request.EntityTypeKey);
-        if (entityType is null)
+        var (entityType, ownerId, validationError) = await ValidateRequestGatesAsync(request, ct);
+        if (validationError is not null)
         {
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
-            );
-        }
-
-        if (!_currentUser.HasPermission($"{entityType.PermissionResource}.view"))
-        {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.values.forbiddenView"]);
-        }
-
-        Guid? ownerId = null;
-        if (request.OwnerId is not null)
-        {
-            var decrypted = _idEncryption.TryDecrypt(request.OwnerId);
-            if (decrypted is null || decrypted == Guid.Empty)
-            {
-                return Error.NotFound(
-                    ErrorCodes.InvalidId,
-                    _l["customFields.values.invalidOwnerId"]
-                );
-            }
-
-            var tenantId = _currentUser.EffectiveTenantId;
-            var exists = await _existence.ExistsAsync(
-                request.EntityTypeKey,
-                decrypted.Value,
-                tenantId,
-                ct
-            );
-            if (!exists)
-            {
-                var entityDisplayName =
-                    _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
-                        ? entityType.DisplayNameAr
-                        : entityType.DisplayNameEn;
-                return Error.NotFound(
-                    ErrorCodes.NotFound,
-                    _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]
-                );
-            }
-
-            ownerId = decrypted.Value;
+            return Result.Failure<IReadOnlyList<EntityCustomFieldValueResponse>>(validationError);
         }
 
         var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(
@@ -170,7 +128,7 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         // path safe: an omitted definition is one the client never learns about, and the
         // save handler skips restricted keys rather than treating their absence as a
         // clear (slice 2).
-        var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
+        var restrictedKeys = _restrictions.GetRestrictedKeys(entityType!.PermissionResource);
         var canViewSensitive =
             _currentUser.IsSystemProtectedAdmin
             || _currentUser.HasPermission("custom-fields.view-sensitive");

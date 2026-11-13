@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
@@ -10,24 +11,28 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Identity.Application.Queries.Admin;
 
 /// <summary>
-/// Handler for GetCurrentAdminQuery.
+/// Handler for GetCurrentPrincipalQuery.
 /// Caches the response for 30 seconds to avoid repeated heavy DB projections.
 /// </summary>
-public sealed class GetCurrentAdminQueryHandler
-    : IRequestHandler<GetCurrentAdminQuery, Result<AdminResponse>>
+public sealed class GetCurrentPrincipalQueryHandler
+    : IRequestHandler<GetCurrentPrincipalQuery, Result<AdminResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly IMemoryCache _cache;
+    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IAdminPermissionCache _permissionCache;
 
-    public GetCurrentAdminQueryHandler(
+    public GetCurrentPrincipalQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         IMapper mapper,
         ILocalizer localizer,
-        IMemoryCache cache
+        IMemoryCache cache,
+        IAdminSecurityService adminSecurityService,
+        IAdminPermissionCache permissionCache
     )
     {
         _adminRepository = adminRepository;
@@ -35,10 +40,12 @@ public sealed class GetCurrentAdminQueryHandler
         _mapper = mapper;
         _l = localizer;
         _cache = cache;
+        _adminSecurityService = adminSecurityService;
+        _permissionCache = permissionCache;
     }
 
     public async Task<Result<AdminResponse>> Handle(
-        GetCurrentAdminQuery request,
+        GetCurrentPrincipalQuery request,
         CancellationToken ct
     )
     {
@@ -47,7 +54,7 @@ public sealed class GetCurrentAdminQueryHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
-        var cacheKey = $"admin:me:{_currentUser.Id}";
+        var cacheKey = $"admin:principal:{_currentUser.Id}:{_currentUser.TenantId?.ToString() ?? "platform"}";
 
         if (_cache.TryGetValue(cacheKey, out AdminResponse? cached) && cached != null)
         {
@@ -60,17 +67,71 @@ public sealed class GetCurrentAdminQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
+        // Block deactivated, soft-deleted, or non-activated admins from fetching active profile
+        if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
+        {
+            return Error.Unauthorized(
+                ErrorCodes.AccountDeactivated,
+                _l["auth.accountDeactivated"]
+            );
+        }
+
+        // Block admins whose tenant has been suspended/canceled/deactivated
+        if (admin.TenantId.HasValue && admin.Tenant != null)
+        {
+            if (!admin.Tenant.IsActive)
+            {
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.tenantDeactivated"]
+                );
+            }
+
+            if (admin.Tenant.IsSuspended)
+            {
+                var isCanceled = admin.Tenant.SuspensionType == "Canceled";
+                var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+            }
+        }
+
+        // Strict cross-tenant check: current user tenant must match admin tenant
+        if (
+            _currentUser.TenantId.HasValue
+            && admin.TenantId.HasValue
+            && _currentUser.TenantId.Value != admin.TenantId.Value
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
+        }
+
+        // Extract fresh security data and re-prime permission cache
+        var tokenData = _adminSecurityService.ExtractTokenData(admin);
+        _permissionCache.PrimeCache(
+            admin.Id,
+            tokenData.Roles,
+            tokenData.Permissions,
+            tokenData.RestrictedFields,
+            tokenData.PermissionScopes,
+            tokenData.IsSystemProtectedAdmin
+        );
+
         var response = _mapper.Map<AdminResponse>(admin);
 
-        // Inject restricted fields from current user's cached permissions
-        var restrictedFields = _currentUser.RestrictedFields;
-        if (restrictedFields != null && restrictedFields.Count > 0)
+        // Guarantee 100% parity with tokenData for effective permissions & restricted fields
+        var restrictedFields =
+            tokenData.RestrictedFields.Count > 0
+                ? tokenData.RestrictedFields
+                : _currentUser.RestrictedFields;
+
+        response = response with
         {
-            response = response with
-            {
-                RestrictedFields = new Dictionary<string, List<string>>(restrictedFields),
-            };
-        }
+            Permissions = tokenData.Permissions,
+            RestrictedFields =
+                restrictedFields != null && restrictedFields.Count > 0
+                    ? new Dictionary<string, List<string>>(restrictedFields)
+                    : response.RestrictedFields,
+        };
 
         _cache.Set(cacheKey, response, TimeSpan.FromSeconds(30));
         return response;

@@ -270,7 +270,7 @@ public static class MiddlewarePipeline
         app.UseAuthorization();
 
         // S0.21: Force password change enforcement — blocks all API requests except
-        // change-password/me/refresh/logout when JWT contains the "mcp" claim
+        // change-password/principal/refresh/logout when JWT contains the "mcp" claim
         app.UseMiddleware<MustChangePasswordMiddleware>();
 
         // P6.3: Request replay protection (timestamp + nonce validation)

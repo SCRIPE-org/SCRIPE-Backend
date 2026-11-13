@@ -9,18 +9,18 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
-public sealed class GetMySessionsQueryHandlerTests
+public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
 {
     private readonly IRefreshTokenRepository _tokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly GetMySessionsQueryHandler _handler;
+    private readonly GetCurrentPrincipalSessionsQueryHandler _handler;
     private readonly Guid _adminId = Guid.NewGuid();
 
-    public GetMySessionsQueryHandlerTests()
+    public GetCurrentPrincipalSessionsQueryHandlerTests()
     {
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc_{call.Arg<Guid>()}");
-        _handler = new GetMySessionsQueryHandler(_tokenRepository, _idEncryption);
+        _handler = new GetCurrentPrincipalSessionsQueryHandler(_tokenRepository, _idEncryption);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class GetMySessionsQueryHandlerTests
             .Returns(tokens);
 
         var result = await _handler.Handle(
-            new GetMySessionsQuery(_adminId, rawCurrentToken),
+            new GetCurrentPrincipalSessionsQuery(_adminId, rawCurrentToken),
             CancellationToken.None
         );
 
@@ -107,7 +107,7 @@ public sealed class GetMySessionsQueryHandlerTests
             .Returns(tokens);
 
         var result = await _handler.Handle(
-            new GetMySessionsQuery(_adminId, hashedToken),
+            new GetCurrentPrincipalSessionsQuery(_adminId, hashedToken),
             CancellationToken.None
         );
 
@@ -139,7 +139,7 @@ public sealed class GetMySessionsQueryHandlerTests
             .Returns(tokens);
 
         var result = await _handler.Handle(
-            new GetMySessionsQuery(_adminId, null),
+            new GetCurrentPrincipalSessionsQuery(_adminId, null),
             CancellationToken.None
         );
 

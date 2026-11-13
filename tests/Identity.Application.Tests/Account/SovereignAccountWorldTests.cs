@@ -370,7 +370,7 @@ public sealed class SovereignAccountWorldTests
     }
 
     [Fact]
-    public async Task GetAccountDossier_And_UpdateMyProfile_ShouldReadAndSaveDynamicCustomFields()
+    public async Task GetAccountDossier_And_UpdateAccountDossier_ShouldReadAndSaveDynamicCustomFields()
     {
         // Arrange
         var adminId = Guid.NewGuid();
@@ -456,7 +456,7 @@ public sealed class SovereignAccountWorldTests
         Assert.Contains(dossierResult.Value.CustomFields, f => f.Key == "executive_department");
 
         // Act 2 — Update Profile with CustomFields
-        var updateHandler = new UpdateMyProfileCommandHandler(
+        var updateHandler = new UpdateAccountDossierCommandHandler(
             _adminRepo,
             _unitOfWork,
             _auditService,
@@ -465,7 +465,7 @@ public sealed class SovereignAccountWorldTests
             customFieldService
         );
         var updateResult = await updateHandler.Handle(
-            new UpdateMyProfileCommand(
+            new UpdateAccountDossierCommand(
                 adminId,
                 FirstName: "Mahmoud",
                 LastName: "El-Khatib",
@@ -555,7 +555,7 @@ public sealed class SovereignAccountWorldTests
     }
 
     [Fact]
-    public async Task UpdateMyProfile_ShouldFail_WhenRequiredCustomFieldValidationFails()
+    public async Task UpdateAccountDossier_ShouldFail_WhenRequiredCustomFieldValidationFails()
     {
         // Arrange
         var adminId = Guid.NewGuid();
@@ -591,7 +591,7 @@ public sealed class SovereignAccountWorldTests
                 )
             );
 
-        var updateHandler = new UpdateMyProfileCommandHandler(
+        var updateHandler = new UpdateAccountDossierCommandHandler(
             _adminRepo,
             _unitOfWork,
             _auditService,
@@ -602,7 +602,7 @@ public sealed class SovereignAccountWorldTests
 
         // Act
         var result = await updateHandler.Handle(
-            new UpdateMyProfileCommand(
+            new UpdateAccountDossierCommand(
                 adminId,
                 FirstName: "Mahmoud",
                 LastName: "El-Khatib",
@@ -772,7 +772,7 @@ public sealed class SovereignAccountWorldTests
     }
 
     [Fact]
-    public async Task UpdateMyProfile_ShouldUpdateEmailAndUsername_AndDispatchSecurityNotification()
+    public async Task UpdateAccountDossier_ShouldUpdateEmailAndUsername_AndDispatchSecurityNotification()
     {
         // Arrange
         var adminId = Guid.NewGuid();
@@ -789,7 +789,7 @@ public sealed class SovereignAccountWorldTests
         };
         _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
-        var updateHandler = new UpdateMyProfileCommandHandler(
+        var updateHandler = new UpdateAccountDossierCommandHandler(
             _adminRepo,
             _unitOfWork,
             _auditService,
@@ -801,7 +801,7 @@ public sealed class SovereignAccountWorldTests
 
         // Act
         var result = await updateHandler.Handle(
-            new UpdateMyProfileCommand(
+            new UpdateAccountDossierCommand(
                 adminId,
                 FirstName: "Alex",
                 LastName: "Morgan",

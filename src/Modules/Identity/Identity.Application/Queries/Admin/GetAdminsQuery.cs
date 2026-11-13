@@ -30,7 +30,7 @@ public sealed record GetAdminsByTenantIdQuery(
 /// Get admins belonging to the current user's tenant
 /// If current user is system admin (no tenant), returns error
 /// </summary>
-public sealed record GetMyTenantAdminsQuery(
+public sealed record GetCurrentTenantAdminsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,

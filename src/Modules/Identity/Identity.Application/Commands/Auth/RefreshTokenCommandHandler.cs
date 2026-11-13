@@ -1,3 +1,4 @@
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -14,7 +15,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for refresh token command.
 /// Generates a lean JWT and primes the server-side permission cache.
 /// </summary>
-public sealed class RefreshTokenCommandHandler
+public sealed partial class RefreshTokenCommandHandler
     : IRequestHandler<RefreshTokenCommand, Result<TokenResponse>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -27,6 +28,7 @@ public sealed class RefreshTokenCommandHandler
     private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
+    private readonly IMapper _mapper;
 
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
@@ -38,7 +40,8 @@ public sealed class RefreshTokenCommandHandler
         IAdminPermissionCache permissionCache,
         IAccountRevocationCache accountRevocationCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IMapper mapper
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -51,6 +54,7 @@ public sealed class RefreshTokenCommandHandler
         _accountRevocationCache = accountRevocationCache;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
+        _mapper = mapper;
     }
 
     public async Task<Result<TokenResponse>> Handle(
@@ -95,6 +99,7 @@ public sealed class RefreshTokenCommandHandler
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
+        Identity.Application.DTOs.Admin.AdminResponse? userProfile = null;
 
         var newRefreshToken = new RefreshToken
         {
@@ -174,6 +179,19 @@ public sealed class RefreshTokenCommandHandler
 
             // Capture mustChangePassword from the already-loaded admin
             mustChangePassword = admin.MustChangePassword;
+
+            // Map fresh UserProfile for returning in TokenResponse
+            userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(admin);
+            var restrictedFields =
+                tokenData.RestrictedFields.Count > 0 ? tokenData.RestrictedFields : null;
+            userProfile = userProfile with
+            {
+                Permissions = tokenData.Permissions,
+                RestrictedFields =
+                    restrictedFields != null && restrictedFields.Count > 0
+                        ? new Dictionary<string, List<string>>(restrictedFields)
+                        : userProfile.RestrictedFields,
+            };
 
             // Query subscription status — reuse the admin already loaded above, no second DB call
             if (admin.TenantId.HasValue)
@@ -256,44 +274,8 @@ public sealed class RefreshTokenCommandHandler
             MustChangePassword: mustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
-            EditionName: editionName
+            EditionName: editionName,
+            UserProfile: userProfile
         );
-    }
-
-    private async Task RevokeAccountSessionsAsync(RefreshToken token, CancellationToken ct)
-    {
-        await _unitOfWork.ExecuteInTransactionAsync(
-            async transactionCt =>
-            {
-                if (token.AdminId.HasValue)
-                {
-                    await _refreshTokenRepository.RevokeAllForAdminAsync(
-                        token.AdminId.Value,
-                        "Refresh token reuse detected",
-                        transactionCt
-                    );
-                }
-                else if (token.UserId.HasValue)
-                {
-                    await _refreshTokenRepository.RevokeAllForUserAsync(
-                        token.UserId.Value,
-                        "Refresh token reuse detected",
-                        transactionCt
-                    );
-                }
-
-                var accountId = token.AdminId ?? token.UserId;
-                if (accountId.HasValue)
-                {
-                    // Persist the access-token cutoff before UnitOfWork saves and commits the
-                    // refresh-token revocations. Cache failure therefore rolls back the transaction.
-                    await _accountRevocationCache.MarkRevokedAsync(accountId.Value, transactionCt);
-                }
-            },
-            ct
-        );
-
-        if (token.AdminId.HasValue)
-            _permissionCache.InvalidateAdmin(token.AdminId.Value);
     }
 }

@@ -16,5 +16,5 @@ public sealed record SetRoleMenuVisibilityCommand(Guid RoleId, Guid MenuItemId, 
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "AuthorizedNavigation:"];
 }

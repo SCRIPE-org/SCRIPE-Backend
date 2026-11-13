@@ -110,6 +110,20 @@ public class AdminAuthController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Get current authenticated principal profile and active permissions
+    /// </summary>
+    [HttpGet("principal")]
+    [AdminOnly]
+    [DisableRateLimiting]
+    [ProducesResponseType(typeof(AdminResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetCurrentPrincipal(CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetCurrentPrincipalQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
     #region Session Management
 
     /// <summary>
@@ -133,7 +147,7 @@ public class AdminAuthController : ControllerBase
         currentToken ??= Request.Cookies[cookieName];
         currentToken ??= Request.Cookies["scr_refresh_token"];
 
-        var query = new GetMySessionsQuery(id, currentToken);
+        var query = new GetCurrentPrincipalSessionsQuery(id, currentToken);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -314,7 +328,7 @@ public class AdminAuthController : ControllerBase
             return Unauthorized();
 
         pageSize = Math.Min(pageSize, 100);
-        var query = new GetMySecurityLogQuery(id, pageSize, page);
+        var query = new GetCurrentPrincipalSecurityLogQuery(id, pageSize, page);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

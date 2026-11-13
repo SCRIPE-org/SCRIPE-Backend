@@ -3,13 +3,13 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.Connect.SyncMyAccount;
+using Entitlements.Application.Commands.Connect.SyncCurrentTenantConnectAccount;
 using Entitlements.Application.Queries.Connect;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
-namespace Entitlements.Application.Commands.Connect.SyncMyAccount;
+namespace Entitlements.Application.Commands.Connect.SyncCurrentTenantConnectAccount;
 
 /// <summary>
 /// Manually syncs the tenant's Stripe Connect account from the Stripe API.
@@ -23,8 +23,8 @@ namespace Entitlements.Application.Commands.Connect.SyncMyAccount;
 ///   4. Patch local entity with fresh data
 ///   5. Save and return updated response
 /// </summary>
-public sealed class SyncMyAccountCommandHandler
-    : IRequestHandler<SyncMyAccountCommand, Result<ConnectAccountResponse>>
+public sealed class SyncCurrentTenantConnectAccountCommandHandler
+    : IRequestHandler<SyncCurrentTenantConnectAccountCommand, Result<ConnectAccountResponse>>
 {
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IStripeConnectService _connectService;
@@ -35,9 +35,9 @@ public sealed class SyncMyAccountCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _localizer;
     private readonly ITenantInfoResolver _tenantInfoResolver;
-    private readonly ILogger<SyncMyAccountCommandHandler> _logger;
+    private readonly ILogger<SyncCurrentTenantConnectAccountCommandHandler> _logger;
 
-    public SyncMyAccountCommandHandler(
+    public SyncCurrentTenantConnectAccountCommandHandler(
         ITenantStripeAccountRepository accountRepo,
         IStripeConnectService connectService,
         IEditionRepository editionRepo,
@@ -47,7 +47,7 @@ public sealed class SyncMyAccountCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ITenantInfoResolver tenantInfoResolver,
-        ILogger<SyncMyAccountCommandHandler> logger
+        ILogger<SyncCurrentTenantConnectAccountCommandHandler> logger
     )
     {
         _accountRepo = accountRepo;
@@ -63,7 +63,7 @@ public sealed class SyncMyAccountCommandHandler
     }
 
     public async Task<Result<ConnectAccountResponse>> Handle(
-        SyncMyAccountCommand request,
+        SyncCurrentTenantConnectAccountCommand request,
         CancellationToken ct
     )
     {

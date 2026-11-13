@@ -19,7 +19,7 @@ public sealed record GetPermissionsQuery(string? Category = null, string? Search
 /// <summary>
 /// Get current user's assigned permissions
 /// </summary>
-public sealed record GetMyPermissionsQuery(string? Category = null, string? Search = null)
+public sealed record GetEffectivePermissionsQuery(string? Category = null, string? Search = null)
     : IQuery<Result<List<PermissionResponse>>>;
 
 /// <summary>

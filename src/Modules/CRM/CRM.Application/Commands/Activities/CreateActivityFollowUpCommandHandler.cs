@@ -114,75 +114,15 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified activity does not exist.");
         }
 
-        var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
+        var accessError = await ValidateActivityAccessAsync(
+            activity,
             tenantId.Value,
             callerUserId.Value,
-            DateTime.UtcNow,
-            null,
             ct
         );
-
-        if (activity.LeadId.HasValue)
+        if (accessError != null)
         {
-            var lead = await _leadRepository.GetByIdAsync(activity.LeadId.Value, ct);
-            if (
-                lead == null
-                || !_visibilityPolicy.IsVisible(
-                    lead,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    Array.Empty<Guid>(),
-                    activeGrants
-                )
-            )
-            {
-                return Error.Forbidden(
-                    "CRM_ACCESS_DENIED",
-                    "You do not have permission to attach follow-ups to this record."
-                );
-            }
-        }
-
-        if (activity.AccountId.HasValue)
-        {
-            var account = await _accountRepository.GetByIdAsync(activity.AccountId.Value, ct);
-            if (
-                account == null
-                || !_visibilityPolicy.IsVisible(
-                    account,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    Array.Empty<Guid>(),
-                    activeGrants
-                )
-            )
-            {
-                return Error.Forbidden(
-                    "CRM_ACCESS_DENIED",
-                    "You do not have permission to attach follow-ups to this record."
-                );
-            }
-        }
-
-        if (activity.OpportunityId.HasValue)
-        {
-            var opp = await _opportunityRepository.GetByIdAsync(activity.OpportunityId.Value, ct);
-            if (
-                opp == null
-                || !_visibilityPolicy.IsVisible(
-                    opp,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    Array.Empty<Guid>(),
-                    activeGrants
-                )
-            )
-            {
-                return Error.Forbidden(
-                    "CRM_ACCESS_DENIED",
-                    "You do not have permission to attach follow-ups to this record."
-                );
-            }
+            return accessError;
         }
 
         var decAssigneeId = !string.IsNullOrWhiteSpace(request.AssigneeUserId)
@@ -278,110 +218,19 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             );
         }
 
-        var workItemResult = await _followUpTaskService.CreateFollowUpWorkItemAsync(
-            crmEntityTypeKey: entityTypeKey,
-            crmEntityId: entityId,
-            title: trimmedTitle,
-            description: request.Description?.Trim(),
-            assigneeUserId: assigneeUserId,
-            dueAtUtc: request.DueAtUtc,
-            idempotencyKeyHash: keyHash,
-            payloadHash: payloadHash,
-            ct: ct
-        );
-
-        if (!workItemResult.IsSuccess)
-        {
-            return workItemResult.Error;
-        }
-
-        var workItemId = workItemResult.Value;
-        var createdStatusResult = await _followUpTaskService.GetWorkItemStatusesAsync(
-            new[] { workItemId },
+        return await ExecuteFollowUpCreationAsync(
+            activity,
+            request,
+            trimmedTitle,
+            expectedFollowUpSummary,
+            entityId,
+            entityTypeKey,
+            tenantId.Value,
+            callerUserId.Value,
+            assigneeUserId,
+            keyHash,
+            payloadHash,
             ct
         );
-        var createdWorkItemStatus =
-            createdStatusResult != null
-            && createdStatusResult.IsSuccess
-            && createdStatusResult.Value != null
-            && createdStatusResult.Value.TryGetValue(workItemId, out var liveStatus)
-                ? liveStatus
-                : "Todo";
-
-        var actorDisplayName = _currentUser.Username ?? "CRM User";
-        var utcNow = DateTime.UtcNow;
-
-        var followUpActivity = new CrmSalesActivity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            LeadId = activity.LeadId,
-            AccountId = activity.AccountId,
-            OpportunityId = activity.OpportunityId,
-            PartyId = activity.PartyId,
-            ActivityKind = SalesActivityKind.FollowUpLinked,
-            Summary = expectedFollowUpSummary,
-            BodyText = request.Description?.Trim(),
-            WorkItemRefId = workItemId,
-            ActorUserId = callerUserId.Value,
-            ActorDisplaySnapshot = actorDisplayName,
-            OccurredAtUtc = utcNow,
-            IsActive = true,
-        };
-
-        await _activityRepository.AddAsync(followUpActivity, ct);
-
-        var responseDto = MapToFollowUpResponse(
-            followUpActivity,
-            workItemId,
-            createdWorkItemStatus,
-            callerUserId.Value,
-            isReplay: false
-        );
-
-        if (_idempotencyStore is not null)
-        {
-            var receipt = new CrmIdempotencyReceipt
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                OperationKey = OperationKey,
-                IdempotencyKeyHash = keyHash,
-                PayloadHash = payloadHash,
-                TargetEntityId = followUpActivity.Id,
-                StatusCode = 201,
-                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(responseDto),
-                ExpiresAtUtc = utcNow.AddHours(24),
-                ReplayCount = 0,
-            };
-            _idempotencyStore.AddReceipt(receipt);
-        }
-
-        var (savedPrimary, winningReceipt, raceError) =
-            await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-                _unitOfWork,
-                _idempotencyStore,
-                tenantId.Value,
-                OperationKey,
-                keyHash,
-                payloadHash,
-                ct
-            );
-
-        if (!savedPrimary)
-        {
-            if (raceError is not null)
-                return raceError;
-
-            if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(
-                    winningReceipt,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    ct
-                );
-        }
-
-        return responseDto;
     }
 }

@@ -5,9 +5,9 @@ using Identity.Application.DTOs.Admin;
 namespace Identity.Application.Queries.Admin;
 
 /// <summary>
-/// Get current logged-in admin's profile
+/// Get current authenticated principal's profile
 /// </summary>
-public sealed record GetCurrentAdminQuery() : IQuery<Result<AdminResponse>>;
+public sealed record GetCurrentPrincipalQuery() : IQuery<Result<AdminResponse>>;
 
 /// <summary>
 /// Get admin's assigned roles

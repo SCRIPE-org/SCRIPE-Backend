@@ -25,5 +25,5 @@ public sealed record CreateMenuItemCommand(
 ) : ICommand<Guid>, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "AuthorizedNavigation:"];
 }

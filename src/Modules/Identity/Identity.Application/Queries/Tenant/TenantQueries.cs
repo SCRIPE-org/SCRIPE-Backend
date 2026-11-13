@@ -94,22 +94,22 @@ public sealed record GetTenantSettingsQuery(string TenantId)
 
 /// <summary>Get settings for the current user's tenant (self-service).</summary>
 /// <summary>
-/// Represents the GetMyTenantSettingsQuery type.
+/// Represents the GetCurrentTenantSettingsQuery type.
 /// </summary>
-public sealed record GetMyTenantSettingsQuery() : IQuery<Result<TenantSettingsResponse>>;
+public sealed record GetCurrentTenantSettingsQuery() : IQuery<Result<TenantSettingsResponse>>;
 
 /// <summary>Get children of the current user's tenant (paginated).</summary>
 /// <summary>
-/// Represents the GetMyChildrenQuery type.
+/// Represents the GetCurrentTenantChildrenQuery type.
 /// </summary>
-public sealed record GetMyChildrenQuery(int Page = 1, int PageSize = 20, string? Search = null)
+public sealed record GetCurrentTenantChildrenQuery(int Page = 1, int PageSize = 20, string? Search = null)
     : IQuery<Result<PagedResult<TenantTreeNode>>>;
 
 /// <summary>Get the current user's tenant and its children as a flat list.</summary>
 /// <summary>
-/// Represents the GetMyTenantAndChildrenQuery type.
+/// Represents the GetCurrentTenantHierarchyQuery type.
 /// </summary>
-public sealed record GetMyTenantAndChildrenQuery(string? Search = null)
+public sealed record GetCurrentTenantHierarchyQuery(string? Search = null)
     : IQuery<Result<List<TenantTreeNode>>>;
 
 /// <summary>Get available permissions for tenant creation (subset of parent's permissions).</summary>
@@ -143,9 +143,9 @@ public sealed record GetSystemSettingsQuery() : IQuery<Result<SystemSettingsResp
 
 /// <summary>Get current admin's personal settings.</summary>
 /// <summary>
-/// Represents the GetMyAdminSettingsQuery type.
+/// Represents the GetCurrentAdminSettingsQuery type.
 /// </summary>
-public sealed record GetMyAdminSettingsQuery() : IQuery<Result<AdminSettingsResponse>>;
+public sealed record GetCurrentAdminSettingsQuery() : IQuery<Result<AdminSettingsResponse>>;
 
 /// <summary>Get paginated settings audit log for the current tenant.</summary>
 /// <summary>
@@ -162,6 +162,6 @@ public sealed record GetTenantDescendantCountQuery(string Id) : IQuery<Result<in
 
 /// <summary>Get branding settings for current user's tenant.</summary>
 /// <summary>
-/// Represents the GetMyTenantBrandingQuery type.
+/// Represents the GetCurrentTenantBrandingQuery type.
 /// </summary>
-public sealed record GetMyTenantBrandingQuery() : IQuery<Result<PublicTenantBrandingDto>>;
+public sealed record GetCurrentTenantBrandingQuery() : IQuery<Result<PublicTenantBrandingDto>>;

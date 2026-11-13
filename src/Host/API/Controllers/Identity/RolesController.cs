@@ -70,18 +70,18 @@ public class RolesController : ControllerBase
     /// - Super admin (TenantId = null): returns system roles (TenantId = null)
     /// - Tenant user: returns only their tenant's roles
     /// </summary>
-    [HttpGet("myTenantRoles")]
+    [HttpGet("current-tenant")]
     [PermissionRequired("roles.view")]
     [ProducesResponseType(typeof(PagedResult<RoleListItemResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> GetMyTenantRoles(
+    public async Task<IActionResult> GetCurrentTenantRoles(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var query = new GetMyTenantRolesQuery(page, pageSize, search);
+        var query = new GetCurrentTenantRolesQuery(page, pageSize, search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -92,14 +92,14 @@ public class RolesController : ControllerBase
     /// - Super admin: returns ALL permissions
     /// - Tenant user: returns only their tenant's permission pool
     /// </summary>
-    [HttpGet("myTenant/available-permissions")]
+    [HttpGet("current-tenant/available-permissions")]
     [PermissionRequired("roles.view")]
     [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyTenantAvailablePermissions(
+    public async Task<IActionResult> GetCurrentTenantAvailablePermissions(
         [FromQuery] string? category = null
     )
     {
-        var query = new GetMyTenantAvailablePermissionsQuery(category);
+        var query = new GetCurrentTenantAvailablePermissionsQuery(category);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -112,14 +112,14 @@ public class RolesController : ControllerBase
     /// Backend-driven hierarchy — no client-side grouping needed.
     /// Used by the Role Detail page permission tree.
     /// </summary>
-    [HttpGet("myTenant/available-permissions/grouped")]
+    [HttpGet("current-tenant/available-permissions/grouped")]
     [PermissionRequired("roles.view")]
     [ProducesResponseType(typeof(List<PermissionModuleGroup>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyTenantAvailablePermissionsGrouped(
+    public async Task<IActionResult> GetCurrentTenantAvailablePermissionsGrouped(
         [FromQuery] string? search = null
     )
     {
-        var query = new GetMyTenantAvailablePermissionsGroupedQuery(search);
+        var query = new GetCurrentTenantAvailablePermissionsGroupedQuery(search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -203,13 +203,13 @@ public class RolesController : ControllerBase
     /// Create a new role for current user's tenant
     /// Uses tenant ID from JWT token
     /// </summary>
-    [HttpPost("createForMyTenant")]
+    [HttpPost("current-tenant")]
     [PermissionRequired("roles.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateRoleForMyTenant(
-        [FromBody] CreateRoleForMyTenantRequest request
+    public async Task<IActionResult> CreateCurrentTenantRole(
+        [FromBody] CreateCurrentTenantRoleRequest request
     )
     {
         // Get tenant ID from current user's token

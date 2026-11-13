@@ -135,7 +135,7 @@ public static class RateLimitingConfiguration
             );
 
             // ─── Login policy: strict brute-force protection ────────────────
-            // Applied ONLY to /login and /2fa/verify endpoints (not /me, /refresh)
+            // Applied ONLY to /login and /2fa/verify endpoints (not /principal, /refresh)
             options.AddPolicy(
                 "Login",
                 context =>

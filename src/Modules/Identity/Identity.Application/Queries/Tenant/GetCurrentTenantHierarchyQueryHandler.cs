@@ -10,13 +10,13 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Handler for GetMyTenantAndChildrenQuery
+/// Handler for GetCurrentTenantHierarchyQuery
 /// Returns the current user's tenant AND all children tenants
 /// For Admin Transfer dialog - enables transferring to own tenant or any descendant
 /// System admins get a "System" pseudo-tenant with null ID
 /// </summary>
-public sealed class GetMyTenantAndChildrenQueryHandler
-    : IRequestHandler<GetMyTenantAndChildrenQuery, Result<List<TenantTreeNode>>>
+public sealed class GetCurrentTenantHierarchyQueryHandler
+    : IRequestHandler<GetCurrentTenantHierarchyQuery, Result<List<TenantTreeNode>>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
@@ -24,7 +24,7 @@ public sealed class GetMyTenantAndChildrenQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
-    public GetMyTenantAndChildrenQueryHandler(
+    public GetCurrentTenantHierarchyQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
@@ -40,7 +40,7 @@ public sealed class GetMyTenantAndChildrenQueryHandler
     }
 
     public async Task<Result<List<TenantTreeNode>>> Handle(
-        GetMyTenantAndChildrenQuery request,
+        GetCurrentTenantHierarchyQuery request,
         CancellationToken ct
     )
     {

@@ -12,14 +12,14 @@ namespace Identity.Application.Queries.Theme;
 /// <summary>
 /// Get admin's favorited themes.
 /// </summary>
-public sealed class GetMyFavoriteThemesQueryHandler
-    : IRequestHandler<GetMyFavoriteThemesQuery, Result<PagedResult<ThemeCardDto>>>
+public sealed class GetFavoriteThemesQueryHandler
+    : IRequestHandler<GetFavoriteThemesQuery, Result<PagedResult<ThemeCardDto>>>
 {
     private readonly ILoginThemeRepository _themeRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
 
-    public GetMyFavoriteThemesQueryHandler(
+    public GetFavoriteThemesQueryHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker
@@ -31,7 +31,7 @@ public sealed class GetMyFavoriteThemesQueryHandler
     }
 
     public async Task<Result<PagedResult<ThemeCardDto>>> Handle(
-        GetMyFavoriteThemesQuery request,
+        GetFavoriteThemesQuery request,
         CancellationToken ct
     )
     {

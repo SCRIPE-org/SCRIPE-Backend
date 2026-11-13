@@ -109,13 +109,13 @@ public class ThemesController : ControllerBase
     /// </summary>
     [HttpGet("favorites")]
     [ProducesResponseType(typeof(PagedResult<ThemeCardDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyFavoriteThemes(
+    public async Task<IActionResult> GetFavoriteThemes(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var result = await _mediator.Send(new GetMyFavoriteThemesQuery(page, pageSize));
+        var result = await _mediator.Send(new GetFavoriteThemesQuery(page, pageSize));
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

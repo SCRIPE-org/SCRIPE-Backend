@@ -6,16 +6,16 @@ using Core.Application.Common;
 namespace Compliance.Application.Queries.Consent;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetMyConsent"/> query.
+/// Executes read operations to resolve the <see cref="GetCurrentSubjectConsentQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetMyConsentQueryHandler(
+public sealed class GetCurrentSubjectConsentQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IIdEncryptionService enc
-) : IRequestHandler<GetMyConsentQuery, Result<List<ConsentStatusResponse>>>
+) : IRequestHandler<GetCurrentSubjectConsentQuery, Result<List<ConsentStatusResponse>>>
 {
     public async Task<Result<List<ConsentStatusResponse>>> Handle(
-        GetMyConsentQuery request,
+        GetCurrentSubjectConsentQuery request,
         CancellationToken ct
     )
     {

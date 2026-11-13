@@ -12,7 +12,7 @@ namespace Identity.Application.Tests.Seeding;
 /// <summary>
 /// <c>MenuItemSeeder.SyncFromProvidersAsync</c> silently dropped <c>MenuItemDefinition.FeatureFlag</c>
 /// on both the insert and the update path -- neither the new-<c>MenuItem</c> construction nor the
-/// system-item diff block ever read it. Live consequence: <c>GetMyMenuQueryHandler.IsVisible</c> skips
+/// system-item diff block ever read it. Live consequence: <c>GetAuthorizedNavigationQueryHandler.IsVisible</c> skips
 /// its feature-flag gate entirely when <c>MenuItem.FeatureFlag</c> is null/empty
 /// (<c>!string.IsNullOrEmpty(item.FeatureFlag) &amp;&amp; ...</c>), so every menu item any provider
 /// declared a <c>FeatureFlag</c> on -- Plugins, WorkManagement, CatalogPricing, CustomFields,

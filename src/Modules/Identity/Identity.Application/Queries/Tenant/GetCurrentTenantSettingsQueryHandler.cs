@@ -8,18 +8,18 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Handler for GetMyTenantSettingsQuery - get settings for current user's tenant
+/// Handler for GetCurrentTenantSettingsQuery - get settings for current user's tenant
 /// Requires: tenant_settings.view permission
 /// </summary>
-public sealed class GetMyTenantSettingsQueryHandler
-    : IRequestHandler<GetMyTenantSettingsQuery, Result<TenantSettingsResponse>>
+public sealed class GetCurrentTenantSettingsQueryHandler
+    : IRequestHandler<GetCurrentTenantSettingsQuery, Result<TenantSettingsResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepo;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
-    public GetMyTenantSettingsQueryHandler(
+    public GetCurrentTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepo,
         ICurrentUser currentUser,
@@ -33,7 +33,7 @@ public sealed class GetMyTenantSettingsQueryHandler
     }
 
     public async Task<Result<TenantSettingsResponse>> Handle(
-        GetMyTenantSettingsQuery request,
+        GetCurrentTenantSettingsQuery request,
         CancellationToken ct
     )
     {

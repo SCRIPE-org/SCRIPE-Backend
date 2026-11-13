@@ -6,28 +6,34 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Queries.Admin;
 
 /// <summary>
-/// Query to get security activity log for the current admin.
+/// Query to get security activity log for the current principal.
 /// Returns recent security-relevant events (login, password change, 2FA, session revocation).
 /// </summary>
-public sealed record GetMySecurityLogQuery(Guid AdminId, int PageSize = 50, int Page = 1)
-    : IQuery<Result<IReadOnlyList<SecurityLogEntry>>>;
+public sealed record GetCurrentPrincipalSecurityLogQuery(
+    Guid AdminId,
+    int PageSize = 50,
+    int Page = 1
+) : IQuery<Result<IReadOnlyList<SecurityLogEntry>>>;
 
 /// <summary>
-/// Handler for GetMySecurityLogQuery.
+/// Handler for GetCurrentPrincipalSecurityLogQuery.
 /// Reads from AuditLog filtered by the admin's ID.
 /// </summary>
-public sealed class GetMySecurityLogQueryHandler
-    : IRequestHandler<GetMySecurityLogQuery, Result<IReadOnlyList<SecurityLogEntry>>>
+public sealed class GetCurrentPrincipalSecurityLogQueryHandler
+    : IRequestHandler<
+        GetCurrentPrincipalSecurityLogQuery,
+        Result<IReadOnlyList<SecurityLogEntry>>
+    >
 {
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public GetMySecurityLogQueryHandler(IAuditLogRepository auditLogRepository)
+    public GetCurrentPrincipalSecurityLogQueryHandler(IAuditLogRepository auditLogRepository)
     {
         _auditLogRepository = auditLogRepository;
     }
 
     public async Task<Result<IReadOnlyList<SecurityLogEntry>>> Handle(
-        GetMySecurityLogQuery request,
+        GetCurrentPrincipalSecurityLogQuery request,
         CancellationToken ct
     )
     {

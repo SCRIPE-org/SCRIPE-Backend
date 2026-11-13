@@ -43,7 +43,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         // gate below was only ever reached nested inside "FeatureFlag is set". A future
         // Module workspace with no FeatureFlag would skip the gate entirely and let a
         // platform SuperAdmin (no tenant context) pin it -- unlike every other Menu
-        // handler (GetMyMenuQueryHandler Gate 3, BootstrapAdminPinsCommandHandler), where
+        // handler (GetAuthorizedNavigationQueryHandler Gate 3, BootstrapAdminPinsCommandHandler), where
         // the tenant-context check is unconditional for every Module workspace.
         var workspace = new Workspace
         {

@@ -67,10 +67,10 @@ public class UserGroupsController : ControllerBase
     /// <summary>
     /// Get user groups for the current user's tenant
     /// </summary>
-    [HttpGet("myTenantGroups")]
+    [HttpGet("current-tenant")]
     [PermissionRequired("user_groups.view")]
     [ProducesResponseType(typeof(PagedResult<UserGroupListItemResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyTenantGroups(
+    public async Task<IActionResult> GetCurrentTenantGroups(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
@@ -78,7 +78,7 @@ public class UserGroupsController : ControllerBase
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var query = new GetMyTenantUserGroupsQuery(page, pageSize, search, isActive);
+        var query = new GetCurrentTenantUserGroupsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -165,14 +165,14 @@ public class UserGroupsController : ControllerBase
     /// <summary>
     /// Create a user group for the current user's tenant
     /// </summary>
-    [HttpPost("createForMyTenant")]
+    [HttpPost("current-tenant")]
     [PermissionRequired("user_groups.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateForMyTenant([FromBody] CreateUserGroupRequest request)
+    public async Task<IActionResult> CreateCurrentTenantGroup([FromBody] CreateUserGroupRequest request)
     {
-        var command = new CreateUserGroupForMyTenantCommand(
+        var command = new CreateCurrentTenantUserGroupCommand(
             request.NameEn,
             request.NameAr,
             request.Code,

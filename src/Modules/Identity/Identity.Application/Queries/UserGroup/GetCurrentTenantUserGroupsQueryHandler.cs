@@ -12,18 +12,18 @@ namespace Identity.Application.Queries.UserGroup;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetMyTenantUserGroups"/> query.
+/// Executes read operations to resolve the <see cref="GetCurrentTenantUserGroupsQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetMyTenantUserGroupsQueryHandler
-    : IRequestHandler<GetMyTenantUserGroupsQuery, Result<PagedResult<UserGroupListItemResponse>>>
+public sealed class GetCurrentTenantUserGroupsQueryHandler
+    : IRequestHandler<GetCurrentTenantUserGroupsQuery, Result<PagedResult<UserGroupListItemResponse>>>
 {
     private readonly IUserGroupRepository _repo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
-    public GetMyTenantUserGroupsQueryHandler(
+    public GetCurrentTenantUserGroupsQueryHandler(
         IUserGroupRepository repo,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
@@ -37,7 +37,7 @@ public sealed class GetMyTenantUserGroupsQueryHandler
     }
 
     public async Task<Result<PagedResult<UserGroupListItemResponse>>> Handle(
-        GetMyTenantUserGroupsQuery request,
+        GetCurrentTenantUserGroupsQuery request,
         CancellationToken ct
     )
     {

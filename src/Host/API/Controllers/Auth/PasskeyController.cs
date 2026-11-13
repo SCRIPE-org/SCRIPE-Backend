@@ -168,7 +168,6 @@ public class PasskeyController : ControllerBase
     /// to issue a short-lived sudo mode authorization ticket.
     /// </summary>
     [HttpPost("sudo-verify")]
-    [HttpPost("/api/v{version:apiVersion}/auth/me/sudo-verify")]
     [Authorize]
     [ProducesResponseType(typeof(SudoVerifyResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

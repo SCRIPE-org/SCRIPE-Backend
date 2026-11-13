@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Validator for UpdateMyAdminSettingsCommand.
+/// Validator for UpdateCurrentAdminSettingsCommand.
 /// </summary>
-public sealed class UpdateMyAdminSettingsCommandValidator
-    : AbstractValidator<UpdateMyAdminSettingsCommand>
+public sealed class UpdateCurrentAdminSettingsCommandValidator
+    : AbstractValidator<UpdateCurrentAdminSettingsCommand>
 {
-    public UpdateMyAdminSettingsCommandValidator()
+    public UpdateCurrentAdminSettingsCommandValidator()
     {
         RuleFor(v => v.AdminSettingsJson)
             .MaximumLength(100_000)

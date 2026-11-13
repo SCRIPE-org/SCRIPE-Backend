@@ -33,7 +33,7 @@ public sealed record ActionsDto(bool CanView, bool CanCreate, bool CanUpdate, bo
 /// Full menu response with routes.
 /// MenuItems + Routes are populated when WorkspaceKey is provided or fallback to the default workspace.
 /// </summary>
-public sealed record MyMenuResponse(
+public sealed record AuthorizedNavigationResponse(
     IReadOnlyList<MenuItemResponse> MenuItems,
     IReadOnlyList<string> Routes,
     IReadOnlyList<WorkspaceMenuGroup> WorkspaceGroups = null!
@@ -41,7 +41,7 @@ public sealed record MyMenuResponse(
 
 /// <summary>
 /// A workspace group with its filtered menu tree.
-/// Returned when GET /api/menus/my is called without a WorkspaceKey filter.
+/// Returned when GET /api/v1/menus/navigation is called without a WorkspaceKey filter.
 ///
 /// Field names use the workspace* prefix so the frontend NavigationMapper can
 /// deserialise them directly without additional aliasing.
@@ -103,7 +103,7 @@ public sealed record WorkspaceMenuGroup(
 
 /// <summary>
 /// Lightweight workspace metadata stub — no menu items.
-/// Returned by GET /Menus/my/workspaces so the primary rail can render workspace icons
+/// Returned by GET /Menus/navigation/workspaces so the primary rail can render workspace icons
 /// and names without loading any menu items (JIT loading pattern).
 /// </summary>
 public sealed record WorkspaceStub(

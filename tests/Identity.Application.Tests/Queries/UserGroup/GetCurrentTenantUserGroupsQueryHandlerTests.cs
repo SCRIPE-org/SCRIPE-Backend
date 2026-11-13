@@ -10,7 +10,7 @@ namespace Identity.Application.Tests.Queries.UserGroup;
 
 using UserGroup = Identity.Domain.Entities.UserGroup;
 
-public sealed class GetMyTenantUserGroupsQueryHandlerTests
+public sealed class GetCurrentTenantUserGroupsQueryHandlerTests
 {
     [Fact]
     public async Task Handle_DeniesNonProtectedTenantlessCallerFromListingSystemGroups()
@@ -22,14 +22,14 @@ public sealed class GetMyTenantUserGroupsQueryHandlerTests
         var localizer = Substitute.For<ILocalizer>();
         localizer["auth.forbidden"].Returns("Forbidden");
 
-        var handler = new GetMyTenantUserGroupsQueryHandler(
+        var handler = new GetCurrentTenantUserGroupsQueryHandler(
             repository,
             currentUser,
             Substitute.For<IIdEncryptionService>(),
             localizer
         );
 
-        var result = await handler.Handle(new GetMyTenantUserGroupsQuery(), CancellationToken.None);
+        var result = await handler.Handle(new GetCurrentTenantUserGroupsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         await repository
@@ -58,14 +58,14 @@ public sealed class GetMyTenantUserGroupsQueryHandlerTests
         currentUser.IsSystemProtectedAdmin.Returns(true);
         currentUser.HasPermissionForTenant("user_groups.view", (Guid?)null).Returns(true);
 
-        var handler = new GetMyTenantUserGroupsQueryHandler(
+        var handler = new GetCurrentTenantUserGroupsQueryHandler(
             repository,
             currentUser,
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<ILocalizer>()
         );
 
-        var result = await handler.Handle(new GetMyTenantUserGroupsQuery(), CancellationToken.None);
+        var result = await handler.Handle(new GetCurrentTenantUserGroupsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         await repository

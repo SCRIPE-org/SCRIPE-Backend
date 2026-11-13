@@ -143,7 +143,7 @@ public sealed record VerifyPasskeyAuthenticationRequest(
     object? ClientExtensionResults = null
 );
 
-/// <summary>Request body for POST /auth/me/sudo-verify</summary>
+/// <summary>Request body for POST /auth/passkeys/sudo-verify</summary>
 public sealed record BiometricSudoVerifyRequest(
     string CredentialIdBase64,
     string AuthenticatorDataBase64,
@@ -152,7 +152,7 @@ public sealed record BiometricSudoVerifyRequest(
     object? ClientExtensionResults = null
 );
 
-/// <summary>Response for POST /auth/me/sudo-verify</summary>
+/// <summary>Response for POST /auth/passkeys/sudo-verify</summary>
 public sealed record SudoVerifyResult(
     string SudoToken,
     DateTime ExpiresAt,
@@ -197,7 +197,7 @@ public sealed record QrSessionStatusResponse(
     DateTime? ExpiresAt,
     /// <summary>Display name of the admin who approved (UX feedback)</summary>
     string? ApproverName,
-    /// <summary>Profile of logged-in admin (avoids extra getMe round-trip)</summary>
+    /// <summary>Profile of logged-in admin (avoids extra getCurrentPrincipal round-trip)</summary>
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
     /// <summary>Redirect path after login</summary>
     string? DefaultRedirectPath

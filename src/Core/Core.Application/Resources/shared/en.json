@@ -323,6 +323,9 @@
     "deleteOwnOverrides": "You can only delete your own user-scope overrides",
     "deleteOwnTenantOverrides": "You can only delete overrides for your own tenant"
   },
+  "customFields": {
+    "unknownEntityType": "'{key}' is not a registered entity type"
+  },
   "recycleBin": {
     "unknownEntityType": "Unknown entity type: {type}",
     "notFound": "Deleted {entity} not found",

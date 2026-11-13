@@ -10,18 +10,18 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="UpdateMyAdminSettings"/> command.
+/// Executes the business operations for processing the <see cref="UpdateCurrentAdminSettingsCommand"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class UpdateMyAdminSettingsCommandHandler
-    : IRequestHandler<UpdateMyAdminSettingsCommand, Result>
+public sealed class UpdateCurrentAdminSettingsCommandHandler
+    : IRequestHandler<UpdateCurrentAdminSettingsCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
-    public UpdateMyAdminSettingsCommandHandler(
+    public UpdateCurrentAdminSettingsCommandHandler(
         IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
@@ -34,7 +34,7 @@ public sealed class UpdateMyAdminSettingsCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(UpdateMyAdminSettingsCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdateCurrentAdminSettingsCommand request, CancellationToken ct)
     {
         var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
             _currentUser.Id!.Value,

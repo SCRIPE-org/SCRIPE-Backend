@@ -192,45 +192,11 @@ public sealed partial class MoveOpportunityStageCommandHandler
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
-        var targetStage = ResolveTargetStage(stages, request.TargetStageKey);
-        if (targetStage == null)
+        var (targetStage, currentStage, effectiveFromStageKey, stageResolutionError) =
+            ResolveStages(pipeline, opportunity, request.TargetStageKey);
+        if (stageResolutionError is not null || targetStage is null)
         {
-            return Error.Validation(
-                "CRM_VALIDATION_FAILED",
-                $"Target stage '{request.TargetStageKey}' does not exist in pipeline."
-            );
-        }
-
-        if (opportunity.IsClosed && targetStage.IsTerminalOutcome())
-        {
-            return Error.Validation(
-                "CRM_OPPORTUNITY_CLOSED",
-                "Opportunity is already closed in a terminal outcome."
-            );
-        }
-
-        var currentStage = stages.FirstOrDefault(s =>
-            string.Equals(s.StageKey, opportunity.StageKey, StringComparison.OrdinalIgnoreCase)
-        );
-
-        var effectiveFromStageKey = opportunity.StageKey;
-        if (currentStage == null)
-        {
-            if (opportunity.Status == OpportunityStatus.Won || string.Equals(opportunity.StageKey, "terminal-won", StringComparison.OrdinalIgnoreCase))
-            {
-                currentStage = stages.FirstOrDefault(s => string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase));
-                effectiveFromStageKey = currentStage?.StageKey ?? "default.closed_won";
-            }
-            else if (opportunity.Status == OpportunityStatus.Lost || string.Equals(opportunity.StageKey, "terminal-lost", StringComparison.OrdinalIgnoreCase))
-            {
-                currentStage = stages.FirstOrDefault(s => string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase));
-                effectiveFromStageKey = currentStage?.StageKey ?? "default.closed_lost";
-            }
-            else
-            {
-                currentStage = stages.FirstOrDefault();
-                effectiveFromStageKey = currentStage?.StageKey ?? opportunity.StageKey;
-            }
+            return stageResolutionError ?? Error.Validation("CRM_VALIDATION_FAILED", "Target stage is invalid.");
         }
 
         var fieldMutationError = await ApplyAndSnapshotStageGateFieldsAsync(
@@ -244,19 +210,24 @@ public sealed partial class MoveOpportunityStageCommandHandler
             return fieldMutationError;
         }
 
-        var gateError = ValidateStageExitGates(opportunity, stages, currentStage, targetStage);
+        var hasConfiguredTransitions = WorkflowPipelineMapper.HasConfiguredTransitions(pipeline);
+        var gateError = ValidateStageExitGates(opportunity, stages, currentStage, targetStage, hasConfiguredTransitions);
         if (gateError is not null)
         {
             return gateError;
         }
 
-        var effectiveReason = !string.IsNullOrWhiteSpace(request.Reason)
+        var userProvidedReason = !string.IsNullOrWhiteSpace(request.Reason)
             ? request.Reason.Trim()
             : (!string.IsNullOrWhiteSpace(request.StageTransitionNote)
                 ? request.StageTransitionNote.Trim()
                 : (!string.IsNullOrWhiteSpace(request.CloseNotes)
                     ? request.CloseNotes.Trim()
-                    : request.LossReasonCode?.Trim()));
+                    : (!string.IsNullOrWhiteSpace(request.LossReasonCode)
+                        ? request.LossReasonCode.Trim()
+                        : null)));
+
+        var effectiveReason = userProvidedReason ?? "Moved stage via Kanban drag-and-drop";
 
         var (transitionError, transitionKind, usedOverride, evalResult) =
             await EvaluateStageTransitionAuthorizationAsync(
@@ -266,6 +237,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 currentStage,
                 targetStage,
                 effectiveFromStageKey,
+                userProvidedReason,
                 effectiveReason,
                 request.TransitionId,
                 ct
@@ -280,207 +252,41 @@ public sealed partial class MoveOpportunityStageCommandHandler
         var fromStageLabelEn = opportunity.StageLabelEnSnapshot ?? currentStage?.LabelEn ?? fromStageKey;
         var fromStageLabelAr = opportunity.StageLabelArSnapshot ?? currentStage?.LabelAr;
         var utcNow = DateTime.UtcNow;
-        var effectivePipelineVersion = pipeline.Version > 0 ? pipeline.Version : 1;
         var fromStatus = opportunity.Status;
-        OpportunityStatus toStatus;
 
-        if (opportunity.IsClosed)
-        {
-            opportunity.Reopen(
-                targetStage.Id,
-                targetStage.StageKey,
-                targetStage.LabelEn,
-                targetStage.LabelAr,
-                effectivePipelineVersion
-            );
-            toStatus = OpportunityStatus.Open;
-            transitionKind = OpportunityStageTransitionKind.Reopened;
-        }
-        else if (string.Equals(targetStage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!opportunity.PartyId.HasValue)
-            {
-                return Error.Validation(
-                    "CRM_OPPORTUNITY_PARTY_REQUIRED",
-                    "A verified Customer Account or Contact must be linked before closing an opportunity as Won."
-                );
-            }
-
-            var closeNotes = !string.IsNullOrWhiteSpace(request.CloseNotes)
-                ? request.CloseNotes.Trim()
-                : (!string.IsNullOrWhiteSpace(effectiveReason) ? effectiveReason : "Closed Won via workflow transition");
-
-            if (request.ActualAmount.HasValue && request.ActualAmount.Value > 0)
-            {
-                opportunity.EstimatedAmount = request.ActualAmount.Value;
-            }
-
-            opportunity.StageId = targetStage.Id;
-            opportunity.StageKey = targetStage.StageKey;
-            opportunity.StageLabelEnSnapshot = targetStage.LabelEn;
-            opportunity.StageLabelArSnapshot = targetStage.LabelAr;
-            opportunity.PipelineVersionSnapshot = effectivePipelineVersion;
-
-            opportunity.CloseWon(
-                closeNotes: closeNotes,
-                closedAtUtc: utcNow,
-                closedByUserId: callerUserId.Value,
-                dealKind: opportunity.DealKind != default ? opportunity.DealKind : DealKind.NewBusiness,
-                hqOutcomeKind: null,
-                targetExistingTenantId: null,
-                approvalEvidenceRef: null
-            );
-            toStatus = OpportunityStatus.Won;
-        }
-        else if (string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase))
-        {
-            var lossCode = !string.IsNullOrWhiteSpace(request.LossReasonCode)
-                ? request.LossReasonCode.Trim()
-                : (!string.IsNullOrWhiteSpace(request.Reason) ? request.Reason.Trim() : null);
-
-            if (string.IsNullOrWhiteSpace(lossCode))
-            {
-                return Error.Validation(
-                    "CRM_STAGE_LOSS_REASON_REQUIRED",
-                    "A valid loss reason code is required when closing an opportunity as Lost."
-                );
-            }
-
-            if (lossCode.Contains("competitor", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(request.CompetitorName))
-            {
-                return Error.Validation(
-                    "CRM_STAGE_COMPETITOR_REQUIRED",
-                    "Competitor name is required when lost to a competitor."
-                );
-            }
-
-            opportunity.StageId = targetStage.Id;
-            opportunity.StageKey = targetStage.StageKey;
-            opportunity.StageLabelEnSnapshot = targetStage.LabelEn;
-            opportunity.StageLabelArSnapshot = targetStage.LabelAr;
-            opportunity.PipelineVersionSnapshot = effectivePipelineVersion;
-
-            opportunity.CloseLost(
-                lossReasonCode: lossCode,
-                competitorName: request.CompetitorName?.Trim(),
-                closedAtUtc: utcNow,
-                closedByUserId: callerUserId.Value,
-                closeNotes: request.CloseNotes?.Trim() ?? effectiveReason
-            );
-            toStatus = OpportunityStatus.Lost;
-        }
-        else
-        {
-            opportunity.MoveStage(
-                targetStage.Id,
-                targetStage.StageKey,
-                targetStage.LabelEn,
-                targetStage.LabelAr,
-                effectivePipelineVersion
-            );
-            toStatus = OpportunityStatus.Open;
-        }
-
-        var history = new CrmOpportunityStageHistory
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OpportunityId = opportunity.Id,
-            PipelineId = pipeline.Id,
-            PipelineVersion = effectivePipelineVersion,
-            FromStageKey = fromStageKey,
-            ToStageKey = targetStage.StageKey,
-            FromStageLabelEnSnapshot = fromStageLabelEn,
-            FromStageLabelArSnapshot = fromStageLabelAr,
-            ToStageLabelEnSnapshot = targetStage.LabelEn,
-            ToStageLabelArSnapshot = targetStage.LabelAr,
-            FromStatus = fromStatus,
-            ToStatus = toStatus,
-            TransitionKind = transitionKind,
-            UsedStageOverride = usedOverride,
-            Reason = effectiveReason,
-            ActorUserId = callerUserId.Value,
-            OccurredAtUtc = utcNow,
-        };
-
-        _opportunityRepository.AddStageHistory(history);
-
-        await ExecuteWorkflowPostActionsAsync(
+        var executionError = await ExecuteStageChangeAndPostActionsAsync(
             opportunity,
+            pipeline,
             targetStage,
-            evalResult,
-            tenantId.Value,
-            callerUserId.Value,
-            utcNow,
-            ct
-        );
-
-        await AppendStageMovedActivityIfEnabledAsync(
-            opportunity,
-            targetStage,
+            request,
             fromStageKey,
             fromStageLabelEn,
+            fromStageLabelAr,
+            fromStatus,
             transitionKind,
             usedOverride,
             effectiveReason,
-            request,
+            evalResult,
             tenantId.Value,
             callerUserId.Value,
             utcNow,
-            evalResult,
             ct
         );
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            "crm.opportunities",
-            ct
-        );
-        var dto = CrmOpportunityDtoMapper.MapToDto(
-            opportunity,
-            restrictedFields,
-            _idEncryption,
-            isReplay: false
-        );
-
-        var receipt = new CrmIdempotencyReceipt
+        if (executionError is not null)
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OperationKey = OperationKey,
-            IdempotencyKeyHash = idempotencyKeyHash,
-            PayloadHash = payloadHash,
-            TargetEntityId = opportunity.Id,
-            StatusCode = 200,
-            ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = utcNow.AddDays(30),
-        };
-
-        _idempotencyStore.AddReceipt(receipt);
-
-        var raceResult = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            OperationKey,
-            idempotencyKeyHash,
-            payloadHash,
-            winningReceipt =>
-                ReplayFromReceiptAsync(
-                    winningReceipt,
-                    payloadHash,
-                    opportunityId,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    ct
-                ),
-            ct
-        );
-
-        if (raceResult.HasValue)
-        {
-            return raceResult.Value;
+            return executionError;
         }
 
-        return dto;
+        return await FinalizeOpportunityResponseAsync(
+            opportunity,
+            opportunityId,
+            tenantId.Value,
+            callerUserId.Value,
+            idempotencyKeyHash,
+            payloadHash,
+            utcNow,
+            ct
+        );
     }
 }

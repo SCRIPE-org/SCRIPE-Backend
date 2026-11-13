@@ -55,7 +55,7 @@ public class TenantPaymentGatewaysController : ControllerBase
     /// </summary>
     [HttpGet]
     [PermissionRequired("tenant_payment_gateways.view")]
-    public async Task<IActionResult> GetMyGateways(CancellationToken ct)
+    public async Task<IActionResult> GetCurrentTenantGateways(CancellationToken ct)
     {
         var tenantId =
             _currentUser.TenantId

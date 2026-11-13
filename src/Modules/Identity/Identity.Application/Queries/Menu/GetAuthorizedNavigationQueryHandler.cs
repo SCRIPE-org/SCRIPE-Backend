@@ -9,10 +9,11 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetMyMenu"/> query.
+/// Executes read operations to resolve the <see cref="GetAuthorizedNavigationQuery"/> query.
 /// Queries the database using read-only optimization filters (AsNoTracking) to fetch specific detailed fields without tracking overhead.
 /// </summary>
-public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Result<MyMenuResponse>>
+public sealed class GetAuthorizedNavigationQueryHandler
+    : IRequestHandler<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>
 {
     // Permissions that indicate the admin can manage subscriptions/upgrades.
     // Only admins with one of these see locked (unlicensed) workspaces.
@@ -36,7 +37,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminWorkspacePinRepository _pinRepository;
 
-    public GetMyMenuQueryHandler(
+    public GetAuthorizedNavigationQueryHandler(
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
         ITenantMenuOverrideRepository overrideRepository,
@@ -59,7 +60,10 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         _pinRepository = pinRepository;
     }
 
-    public async Task<Result<MyMenuResponse>> Handle(GetMyMenuQuery request, CancellationToken ct)
+    public async Task<Result<AuthorizedNavigationResponse>> Handle(
+        GetAuthorizedNavigationQuery request,
+        CancellationToken ct
+    )
     {
         // 1. Get all active menu items
         var allMenuItems = await _menuItemRepository.GetAllActiveAsync(ct);
@@ -137,7 +141,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         // ── JIT Workspace path (no WorkspaceKey) ────────────────────────────────────
         // Returns ONLY the default (admin) workspace's menu tree.
         // Module workspace menus are NOT loaded here — they are fetched on demand
-        // via GET /Menus/my?workspace={key} when the user navigates to that module.
+        // via GET /Menus/navigation?workspace={key} when the user navigates to that module.
         // ─────────────────────────────────────────────────────────────────────────────
         if (request.WorkspaceKey is null)
         {
@@ -205,7 +209,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 ?? contextFiltered.FirstOrDefault();
 
             if (defaultWorkspace is null)
-                return new MyMenuResponse([], [], []);
+                return new AuthorizedNavigationResponse([], [], []);
 
             // ── Build menu only for the default workspace ────────────────────────────
             var defaultWorkspaceItems = visibleItems
@@ -267,7 +271,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                     var wsItems = visibleItems.Where(m => m.WorkspaceId == w.Id).ToList();
 
                     // Only count LEAF items (those with a navigable Href) to match
-                    // the JIT path's CountAllMenuItems(pruned) and GetMyWorkspaces.
+                    // the JIT path's CountAllMenuItems(pruned) and GetAuthorizedWorkspaces.
                     var leafItems = wsItems.Where(m => !string.IsNullOrEmpty(m.Href)).ToList();
 
                     if (isSuperAdmin)
@@ -327,13 +331,13 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 );
             }
 
-            return new MyMenuResponse(defaultPruned, defaultRoutes, workspaceGroups);
+            return new AuthorizedNavigationResponse(defaultPruned, defaultRoutes, workspaceGroups);
         }
 
         var targetWorkspace = await _workspaceRepository.GetByKeyAsync(request.WorkspaceKey, ct);
         if (targetWorkspace is null)
         {
-            return new MyMenuResponse([], [], []);
+            return new AuthorizedNavigationResponse([], [], []);
         }
 
         // Block JIT fetch for locked workspaces (defense in depth — frontend should not request these).
@@ -344,7 +348,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
         var isModuleWsJit = targetWorkspace.Type == Identity.Domain.Entities.WorkspaceType.Module;
         if (isModuleWsJit && !hasTenantContextJit)
         {
-            return new MyMenuResponse([], [], []);
+            return new AuthorizedNavigationResponse([], [], []);
         }
 
         // Check 2: FeatureFlag — use Entitlements feature resolution.
@@ -356,14 +360,14 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
                 ct
             );
             if (!isUnlocked)
-                return new MyMenuResponse([], [], []);
+                return new AuthorizedNavigationResponse([], [], []);
         }
 
         // ── JIT Gate 4: Explicit RequiredPermission ──────────────────────────────
         if (!isSuperAdmin && !string.IsNullOrEmpty(targetWorkspace.RequiredPermission))
         {
             if (!adminPermissions.Contains(targetWorkspace.RequiredPermission))
-                return new MyMenuResponse([], [], []);
+                return new AuthorizedNavigationResponse([], [], []);
         }
 
         visibleItems = visibleItems.Where(m => m.WorkspaceId == targetWorkspace.Id).ToList();
@@ -374,7 +378,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
 
         // ── JIT Gate 5: Auto-Compute — reject if zero accessible items ──────────
         if (!isSuperAdmin && singlePruned.Count == 0)
-            return new MyMenuResponse([], [], []);
+            return new AuthorizedNavigationResponse([], [], []);
 
         var singleGroup = new WorkspaceMenuGroup(
             _idEncryption.Encrypt(targetWorkspace.Id),
@@ -399,7 +403,7 @@ public sealed class GetMyMenuQueryHandler : IRequestHandler<GetMyMenuQuery, Resu
             AccessibleItemCount: CountAllMenuItems(singlePruned)
         );
 
-        return new MyMenuResponse(singlePruned, singleRoutes, [singleGroup]);
+        return new AuthorizedNavigationResponse(singlePruned, singleRoutes, [singleGroup]);
     }
 
     private async Task<HashSet<string>> ResolveEnabledFeatureFlagsAsync(

@@ -165,7 +165,10 @@ public static partial class WorkflowPipelineMapper
                         Rules: ruleSpecs,
                         Properties: ParseRuleParams(relTr.PropertiesJson),
                         SourcePort: relTr.SourcePort ?? matchingJson?.SourcePort,
-                        TargetPort: relTr.TargetPort ?? matchingJson?.TargetPort
+                        TargetPort: relTr.TargetPort ?? matchingJson?.TargetPort,
+                        Direction: string.IsNullOrWhiteSpace(relTr.Direction)
+                            ? (matchingJson?.Direction ?? "forward")
+                            : relTr.Direction
                     )
                 );
             }

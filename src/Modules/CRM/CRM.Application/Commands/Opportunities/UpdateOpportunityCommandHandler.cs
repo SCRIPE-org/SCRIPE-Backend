@@ -208,64 +208,16 @@ public sealed partial class UpdateOpportunityCommandHandler
             (currentStage?.RequiresVerifiedParty(partyGateStage?.SortOrder) ?? false)
             || traversedExitFields.Contains("partyId");
 
-        Guid? newPartyId = opportunity.PartyId;
-        if (request.PartyId != null)
+        var (newAccountId, newPartyId, linkError) = await ResolveAccountAndPartyLinksAsync(
+            request,
+            opportunity,
+            requiresPartyInCurrentStage,
+            tenantId.Value,
+            ct
+        );
+        if (linkError is not null)
         {
-            if (string.IsNullOrWhiteSpace(request.PartyId))
-            {
-                if (requiresPartyInCurrentStage)
-                {
-                    return Error.Validation(
-                        "CRM_OPPORTUNITY_PARTY_REQUIRED",
-                        "Cannot remove Customer Account or Contact link once an opportunity has reached a stage requiring a verified Customer Account or Contact."
-                    );
-                }
-                newPartyId = null;
-            }
-            else
-            {
-                var decryptedParty = _idEncryption.TryDecrypt(request.PartyId);
-                if (decryptedParty.HasValue && decryptedParty.Value != Guid.Empty)
-                {
-                    newPartyId = decryptedParty.Value;
-                }
-            }
-        }
-
-        Guid? newAccountId = opportunity.AccountId;
-        if (request.AccountId != null)
-        {
-            if (string.IsNullOrWhiteSpace(request.AccountId))
-            {
-                if (requiresPartyInCurrentStage && opportunity.AccountId.HasValue)
-                {
-                    return Error.Validation(
-                        "CRM_OPPORTUNITY_PARTY_REQUIRED",
-                        "Cannot remove Account link once an opportunity has reached a stage requiring a verified Customer Account or Contact."
-                    );
-                }
-                newAccountId = null;
-            }
-            else
-            {
-                var decryptedAcc = _idEncryption.TryDecrypt(request.AccountId);
-                if (decryptedAcc.HasValue && decryptedAcc.Value != Guid.Empty)
-                {
-                    newAccountId = decryptedAcc.Value;
-                    var accountRef = await _accountPartyRefRepository.GetByIdAsync(
-                        newAccountId.Value,
-                        ct
-                    );
-                    if (
-                        accountRef != null
-                        && accountRef.TenantId == tenantId.Value
-                        && !newPartyId.HasValue
-                    )
-                    {
-                        newPartyId = accountRef.PartyId;
-                    }
-                }
-            }
+            return linkError;
         }
 
         var lockError = ValidateStageLockedFields(
@@ -332,56 +284,14 @@ public sealed partial class UpdateOpportunityCommandHandler
             }
         }
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            "crm.opportunities",
-            ct
-        );
-        var dto = CrmOpportunityDtoMapper.MapToDto(
+        return await FinalizeUpdateResponseAsync(
             opportunity,
-            restrictedFields,
-            _idEncryption,
-            isReplay: false
-        );
-
-        var receipt = new CrmIdempotencyReceipt
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OperationKey = OperationKey,
-            IdempotencyKeyHash = idempotencyKeyHash,
-            PayloadHash = payloadHash,
-            TargetEntityId = opportunity.Id,
-            StatusCode = 200,
-            ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
-        };
-
-        _idempotencyStore.AddReceipt(receipt);
-
-        var raceResult = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
+            opportunityId,
             tenantId.Value,
-            OperationKey,
+            callerUserId.Value,
             idempotencyKeyHash,
             payloadHash,
-            winningReceipt =>
-                ReplayFromReceiptAsync(
-                    winningReceipt,
-                    payloadHash,
-                    opportunityId,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    ct
-                ),
             ct
         );
-
-        if (raceResult.HasValue)
-        {
-            return raceResult.Value;
-        }
-
-        return dto;
     }
 }

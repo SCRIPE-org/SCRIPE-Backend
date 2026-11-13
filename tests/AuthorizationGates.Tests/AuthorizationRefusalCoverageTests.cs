@@ -558,18 +558,18 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkUpdate_DeniesTenantlessNonProtectedCallerBeforeRepositoryWrite",
         [typeof(Identity.Application.Commands.UserGroup.CreateUserGroupCommandHandler)] =
             "tests/Identity.Application.Tests/CreateUserGroupCommandHandlerTests.cs::Handle_TenantOutsideCallerScope_Rejected",
-        [typeof(Identity.Application.Commands.UserGroup.CreateUserGroupForMyTenantCommandHandler)] =
-            "tests/Identity.Application.Tests/CreateUserGroupForMyTenantCommandHandlerTests.cs::Handle_TenantlessNonProtectedCaller_CannotCreateSystemGroup",
+        [typeof(Identity.Application.Commands.UserGroup.CreateCurrentTenantUserGroupCommandHandler)] =
+            "tests/Identity.Application.Tests/CreateCurrentTenantUserGroupCommandHandlerTests.cs::Handle_TenantlessNonProtectedCaller_CannotCreateSystemGroup",
         [typeof(Identity.Application.Queries.Role.GetRolesQueryHandler)] =
             "tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles",
-        [typeof(Identity.Application.Queries.Tenant.GetMyChildrenQueryHandler)] =
-            "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetMyChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants",
-        [typeof(Identity.Application.Queries.Tenant.GetMyTenantAndChildrenQueryHandler)] =
-            "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetMyTenantAndChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants",
+        [typeof(Identity.Application.Queries.Tenant.GetCurrentTenantChildrenQueryHandler)] =
+            "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetCurrentTenantChildren_RejectsTenantlessNonProtectedCallerBeforeReadingTenants",
+        [typeof(Identity.Application.Queries.Tenant.GetCurrentTenantHierarchyQueryHandler)] =
+            "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetCurrentTenantHierarchy_RejectsTenantlessNonProtectedCallerBeforeReadingTenants",
         [typeof(Identity.Application.Queries.Tenant.GetTenantsQueryHandler)] =
             "tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetTenants_RejectsTenantlessNonProtectedCallerWithTenantViewPermission",
-        [typeof(Identity.Application.Queries.UserGroup.GetMyTenantUserGroupsQueryHandler)] =
-            "tests/Identity.Application.Tests/Queries/UserGroup/GetMyTenantUserGroupsQueryHandlerTests.cs::Handle_DeniesNonProtectedTenantlessCallerFromListingSystemGroups",
+        [typeof(Identity.Application.Queries.UserGroup.GetCurrentTenantUserGroupsQueryHandler)] =
+            "tests/Identity.Application.Tests/Queries/UserGroup/GetCurrentTenantUserGroupsQueryHandlerTests.cs::Handle_DeniesNonProtectedTenantlessCallerFromListingSystemGroups",
         [typeof(Identity.Application.Queries.UserGroup.GetUserGroupsQueryHandler)] =
             "tests/Identity.Application.Tests/Queries/UserGroup/GetUserGroupsByTenantQueryHandlerTests.cs::PagedList_DeniesTenantlessCallerWithUnrestrictedScopeForExplicitTenant",
         [typeof(Venue.Application.Commands.GenerateGuestAccessCommandHandler)] =
@@ -616,11 +616,11 @@ public sealed class AuthorizationRefusalCoverageTests
         // ── Menu and navigation projection ──────────────────────────────────────
         [typeof(Identity.Application.Commands.Menu.BootstrapAdminPinsCommandHandler)] =
             "IsSuperAdmin selects which default pins a new admin receives.",
-        [typeof(Identity.Application.Queries.Menu.GetMyMenuQueryHandler)] =
+        [typeof(Identity.Application.Queries.Menu.GetAuthorizedNavigationQueryHandler)] =
             "IsSuperAdmin decides which menu items are projected for the caller.",
-        [typeof(Identity.Application.Queries.Menu.GetMyRoutesQueryHandler)] =
+        [typeof(Identity.Application.Queries.Menu.GetAuthorizedRoutesQueryHandler)] =
             "IsSuperAdmin decides which routes are projected for the caller.",
-        [typeof(Identity.Application.Queries.Menu.GetMyWorkspacesQueryHandler)] =
+        [typeof(Identity.Application.Queries.Menu.GetAuthorizedWorkspacesQueryHandler)] =
             "IsSuperAdmin decides which workspaces are projected for the caller.",
         [typeof(Identity.Application.Queries.IdentityContext.GetActorContextQueryHandler)] =
             "Reports the caller's own IsSuperAdmin/IsSystemProtectedAdmin back to it as context.",
@@ -809,8 +809,8 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized group role mutation.",
         [typeof(Identity.Application.Commands.UserGroup.UpdateUserGroupCommandHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group update.",
-        [typeof(Identity.Application.Queries.Role.GetMyTenantRolesQueryHandler)] =
-            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized tenant role list. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::MyTenantRoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles.",
+        [typeof(Identity.Application.Queries.Role.GetCurrentTenantRolesQueryHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized tenant role list. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::CurrentTenantRoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles.",
         [typeof(Identity.Application.Queries.Role.GetRoleAdminCountQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role admin count. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleAdminCount_DeniesCallerOutsideTargetTenantBeforeCounting.",
         [typeof(Identity.Application.Queries.Role.GetRoleByIdQueryHandler)] =

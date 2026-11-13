@@ -18,7 +18,7 @@ public sealed record GetUserGroupsQuery(
 /// <summary>
 /// Get user groups for current user's tenant
 /// </summary>
-public sealed record GetMyTenantUserGroupsQuery(
+public sealed record GetCurrentTenantUserGroupsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,

@@ -3,24 +3,24 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
+using Entitlements.Application.Queries.Subscriptions.GetCurrentTenantSubscription;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Queries.Subscriptions.GetMyTenantSubscription;
+namespace Entitlements.Application.Queries.Subscriptions.GetCurrentTenantSubscription;
 
-/// <summary>Handler for GetMyTenantSubscriptionQuery.</summary>
+/// <summary>Handler for GetCurrentTenantSubscriptionQuery.</summary>
 /// <summary>
-/// Represents the GetMyTenantSubscriptionQueryHandler type.
+/// Represents the GetCurrentTenantSubscriptionQueryHandler type.
 /// </summary>
-public sealed class GetMyTenantSubscriptionQueryHandler
-    : IRequestHandler<GetMyTenantSubscriptionQuery, Result<SubscriptionResponse?>>
+public sealed class GetCurrentTenantSubscriptionQueryHandler
+    : IRequestHandler<GetCurrentTenantSubscriptionQuery, Result<SubscriptionResponse?>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly AstraFlow.Mapper.IMapper _mapper;
 
-    public GetMyTenantSubscriptionQueryHandler(
+    public GetCurrentTenantSubscriptionQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
@@ -34,7 +34,7 @@ public sealed class GetMyTenantSubscriptionQueryHandler
     }
 
     public async Task<Result<SubscriptionResponse?>> Handle(
-        GetMyTenantSubscriptionQuery request,
+        GetCurrentTenantSubscriptionQuery request,
         CancellationToken ct
     )
     {

@@ -76,13 +76,13 @@ public sealed class AccountController : ControllerBase
     [HttpPost("dossier/change-identity")]
     [ProducesResponseType(typeof(AccountDossierDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateDossier(
-        [FromBody] UpdateMyProfileRequest request,
+        [FromBody] UpdateAccountDossierRequest request,
         CancellationToken ct
     )
     {
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
-        var command = new UpdateMyProfileCommand(
+        var command = new UpdateAccountDossierCommand(
             userId,
             request.FirstName,
             request.LastName,
@@ -186,7 +186,13 @@ public sealed class AccountController : ControllerBase
         }
 
         await _sender.Send(
-            new UpdateMyProfileCommand(userId, null, null, null, IsAvailableForOperations: false),
+            new UpdateAccountDossierCommand(
+                userId,
+                null,
+                null,
+                null,
+                IsAvailableForOperations: false
+            ),
             ct
         );
         await _sender.Send(new RevokeAllSessionsCommand(userId, null), ct);

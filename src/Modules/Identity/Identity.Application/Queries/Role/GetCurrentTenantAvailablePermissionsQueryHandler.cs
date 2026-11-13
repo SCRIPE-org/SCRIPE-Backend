@@ -8,19 +8,19 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Role;
 
 /// <summary>
-/// Handler for GetMyTenantAvailablePermissionsQuery - get permissions available for role assignment
+/// Handler for GetCurrentTenantAvailablePermissionsQuery - get permissions available for role assignment
 /// - If TenantId == null (super admin): returns ALL permissions
 /// - Else: returns current tenant's permission pool
 /// </summary>
-public sealed class GetMyTenantAvailablePermissionsQueryHandler
-    : IRequestHandler<GetMyTenantAvailablePermissionsQuery, Result<List<PermissionResponse>>>
+public sealed class GetCurrentTenantAvailablePermissionsQueryHandler
+    : IRequestHandler<GetCurrentTenantAvailablePermissionsQuery, Result<List<PermissionResponse>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
-    public GetMyTenantAvailablePermissionsQueryHandler(
+    public GetCurrentTenantAvailablePermissionsQueryHandler(
         IPermissionRepository permissionRepository,
         ITenantPermissionRepository tenantPermissionRepository,
         ICurrentUser currentUser,
@@ -34,7 +34,7 @@ public sealed class GetMyTenantAvailablePermissionsQueryHandler
     }
 
     public async Task<Result<List<PermissionResponse>>> Handle(
-        GetMyTenantAvailablePermissionsQuery request,
+        GetCurrentTenantAvailablePermissionsQuery request,
         CancellationToken ct
     )
     {

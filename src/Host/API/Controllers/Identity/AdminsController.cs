@@ -93,11 +93,11 @@ public class AdminsController : ControllerBase
     /// Get admins belonging to the current user's tenant
     /// Returns error if user is not associated with any tenant
     /// </summary>
-    [HttpGet("myTenantAdmins")]
+    [HttpGet("current-tenant")]
     [PermissionRequired("admins.view")]
     [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> GetMyTenantAdmins(
+    public async Task<IActionResult> GetCurrentTenantAdmins(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
@@ -105,7 +105,7 @@ public class AdminsController : ControllerBase
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var query = new GetMyTenantAdminsQuery(page, pageSize, search, isActive);
+        var query = new GetCurrentTenantAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -193,12 +193,12 @@ public class AdminsController : ControllerBase
     /// Create admin for the current user's tenant (gets TenantId from JWT token)
     /// If user is a system admin (no tenant), creates a system admin
     /// </summary>
-    [HttpPost("createForMyTenant")]
+    [HttpPost("current-tenant")]
     [PermissionRequired("admins.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateForMyTenant([FromBody] CreateAdminRequest request)
+    public async Task<IActionResult> CreateCurrentTenantAdmin([FromBody] CreateAdminRequest request)
     {
         // Get current user's tenant from token
         var currentTenantId = _currentUser.TenantId;
