@@ -172,8 +172,7 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("id");
 
                     b.Property<string>("ActorSnapshotJson")
-                        .HasMaxLength(8000)
-                        .HasColumnType("character varying(8000)")
+                        .HasColumnType("text")
                         .HasColumnName("actor_snapshot_json");
 
                     b.Property<bool>("AllowCreateMissingLookups")
@@ -215,8 +214,7 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("entity_key");
 
                     b.Property<string>("ErrorSummary")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasColumnType("text")
                         .HasColumnName("error_summary");
 
                     b.Property<DateTime>("ExpiresAtUtc")
@@ -257,8 +255,7 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("kind");
 
                     b.Property<string>("MappingJson")
-                        .HasMaxLength(16000)
-                        .HasColumnType("character varying(16000)")
+                        .HasColumnType("text")
                         .HasColumnName("mapping_json");
 
                     b.Property<DateTime?>("ModifiedAt")
@@ -319,8 +316,7 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("row_version");
 
                     b.Property<string>("SheetMappingsJson")
-                        .HasMaxLength(16000)
-                        .HasColumnType("character varying(16000)")
+                        .HasColumnType("text")
                         .HasColumnName("sheet_mappings_json");
 
                     b.Property<string>("SourceBlobKey")
@@ -492,8 +488,7 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("MappingJson")
                         .IsRequired()
-                        .HasMaxLength(16000)
-                        .HasColumnType("character varying(16000)")
+                        .HasColumnType("text")
                         .HasColumnName("mapping_json");
 
                     b.Property<DateTime?>("ModifiedAt")

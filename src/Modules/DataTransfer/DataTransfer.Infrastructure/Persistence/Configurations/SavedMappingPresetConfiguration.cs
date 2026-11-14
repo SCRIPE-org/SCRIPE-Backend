@@ -14,7 +14,7 @@ public sealed class SavedMappingPresetConfiguration : IEntityTypeConfiguration<S
         builder.Property(x => x.EntityKey).HasMaxLength(120).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(120).IsRequired();
         builder.Property(x => x.ImportMode).HasMaxLength(32).IsRequired();
-        builder.Property(x => x.MappingJson).HasMaxLength(16000).IsRequired();
+        builder.Property(x => x.MappingJson).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
         builder.HasIndex(x => new { x.TenantId, x.EntityKey, x.Name });

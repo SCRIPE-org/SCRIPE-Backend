@@ -172,7 +172,6 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Id");
 
                     b.Property<string>("ActorSnapshotJson")
-                        .HasMaxLength(8000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ActorSnapshotJson");
 
@@ -215,8 +214,7 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
                         .HasColumnName("EntityKey");
 
                     b.Property<string>("ErrorSummary")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("ErrorSummary");
 
                     b.Property<DateTime>("ExpiresAtUtc")
@@ -257,7 +255,6 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
                         .HasColumnName("Kind");
 
                     b.Property<string>("MappingJson")
-                        .HasMaxLength(16000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("MappingJson");
 
@@ -319,7 +316,6 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
                         .HasColumnName("RowVersion");
 
                     b.Property<string>("SheetMappingsJson")
-                        .HasMaxLength(16000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("SheetMappingsJson");
 
@@ -492,7 +488,6 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("MappingJson")
                         .IsRequired()
-                        .HasMaxLength(16000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("MappingJson");
 

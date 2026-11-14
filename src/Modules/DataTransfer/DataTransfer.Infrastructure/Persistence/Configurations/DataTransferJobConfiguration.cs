@@ -20,10 +20,10 @@ public sealed class DataTransferJobConfiguration : IEntityTypeConfiguration<Data
         builder.Property(x => x.SourceBlobKey).HasMaxLength(500);
         builder.Property(x => x.RejectedBlobKey).HasMaxLength(500);
         builder.Property(x => x.ExportBlobKey).HasMaxLength(500);
-        builder.Property(x => x.ActorSnapshotJson).HasMaxLength(8000);
-        builder.Property(x => x.MappingJson).HasMaxLength(16000);
-        builder.Property(x => x.SheetMappingsJson).HasMaxLength(16000);
-        builder.Property(x => x.ErrorSummary).HasMaxLength(2000);
+        builder.Property(x => x.ActorSnapshotJson);
+        builder.Property(x => x.MappingJson);
+        builder.Property(x => x.SheetMappingsJson);
+        builder.Property(x => x.ErrorSummary);
         builder.Property(x => x.TimeZoneId).HasMaxLength(100);
         builder.Property(x => x.ProcessedRows).HasDefaultValue(0);
         builder.Property(x => x.RowVersion).IsConcurrencyToken();

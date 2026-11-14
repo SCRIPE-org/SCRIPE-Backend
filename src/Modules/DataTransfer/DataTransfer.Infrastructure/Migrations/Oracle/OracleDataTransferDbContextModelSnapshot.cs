@@ -172,7 +172,6 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                         .HasColumnName("ID");
 
                     b.Property<string>("ActorSnapshotJson")
-                        .HasMaxLength(8000)
                         .HasColumnType("CLOB")
                         .HasColumnName("ACTOR_SNAPSHOT_JSON");
 
@@ -215,8 +214,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                         .HasColumnName("ENTITY_KEY");
 
                     b.Property<string>("ErrorSummary")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnType("CLOB")
                         .HasColumnName("ERROR_SUMMARY");
 
                     b.Property<DateTime>("ExpiresAtUtc")
@@ -257,7 +255,6 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                         .HasColumnName("KIND");
 
                     b.Property<string>("MappingJson")
-                        .HasMaxLength(16000)
                         .HasColumnType("CLOB")
                         .HasColumnName("MAPPING_JSON");
 
@@ -319,7 +316,6 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                         .HasColumnName("ROW_VERSION");
 
                     b.Property<string>("SheetMappingsJson")
-                        .HasMaxLength(16000)
                         .HasColumnType("CLOB")
                         .HasColumnName("SHEET_MAPPINGS_JSON");
 
@@ -492,7 +488,6 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("MappingJson")
                         .IsRequired()
-                        .HasMaxLength(16000)
                         .HasColumnType("CLOB")
                         .HasColumnName("MAPPING_JSON");
 
