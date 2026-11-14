@@ -4,6 +4,9 @@ using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// Entity Framework Core configuration for the <see cref="GuestReservationAccess"/> entity.
+/// </summary>
 public class GuestReservationAccessConfiguration : IEntityTypeConfiguration<GuestReservationAccess>
 {
     public void Configure(EntityTypeBuilder<GuestReservationAccess> builder)

@@ -39,32 +39,12 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(StaffMemberListResponse))
         {
-            return new StaffMemberListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.IdentityUserId.HasValue ? _ids.Encrypt(entity.IdentityUserId.Value) : null,
-                entity.FirstName,
-                entity.LastName,
-                entity.Email,
-                entity.JobTitle,
-                entity.IsActive,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(StaffMemberResponse))
         {
-            return new StaffMemberResponse(
-                _ids.Encrypt(entity.Id),
-                entity.IdentityUserId.HasValue ? _ids.Encrypt(entity.IdentityUserId.Value) : null,
-                entity.FirstName,
-                entity.LastName,
-                entity.Email,
-                entity.JobTitle,
-                entity.IsActive,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

@@ -40,29 +40,12 @@ public sealed class BookingHoldMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(BookingHoldListResponse))
         {
-            return new BookingHoldListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.ReservationId),
-                entity.Status,
-                entity.ExpiresAtUtc,
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(BookingHoldResponse))
         {
-            return new BookingHoldResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.ReservationId),
-                entity.BookingRequestId.HasValue
-                    ? _ids.Encrypt(entity.BookingRequestId.Value)
-                    : null,
-                entity.IdempotencyKey,
-                entity.Status,
-                entity.ExpiresAtUtc,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

@@ -39,21 +39,12 @@ public sealed class DepartmentMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(DepartmentListResponse))
         {
-            return new DepartmentListResponse(_ids.Encrypt(entity.Id), entity.Name);
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(DepartmentResponse))
         {
-            return new DepartmentResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                _ids.Encrypt(entity.BranchId),
-                entity.ParentDepartmentId.HasValue
-                    ? _ids.Encrypt(entity.ParentDepartmentId.Value)
-                    : null,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

@@ -39,26 +39,12 @@ public sealed class QualificationMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(QualificationListResponse))
         {
-            return new QualificationListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.Title,
-                entity.Institution,
-                entity.AwardedOn
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(QualificationResponse))
         {
-            return new QualificationResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.Title,
-                entity.Institution,
-                entity.AwardedOn,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

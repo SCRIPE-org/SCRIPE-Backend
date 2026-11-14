@@ -39,37 +39,12 @@ public sealed class VenueProfileMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(VenueProfileResponse))
         {
-            return new VenueProfileResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.SiteId),
-                entity.Code,
-                entity.Name,
-                entity.Description,
-                entity.IsActive,
-                entity.CreatedAt,
-                entity.ModifiedAt,
-                null,
-                entity.EnableGuestExperience,
-                entity.ExposeCancellationToGuests,
-                entity.RowVersion
-            );
+            return entity.ToResponse(_ids);
         }
 
         if (destinationType == typeof(VenueProfileListResponse))
         {
-            return new VenueProfileListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.SiteId),
-                entity.Code,
-                entity.Name,
-                entity.Description,
-                entity.IsActive,
-                entity.CreatedAt,
-                null,
-                entity.EnableGuestExperience,
-                entity.ExposeCancellationToGuests,
-                entity.RowVersion
-            );
+            return entity.ToListResponse(_ids);
         }
 
         throw new InvalidOperationException(

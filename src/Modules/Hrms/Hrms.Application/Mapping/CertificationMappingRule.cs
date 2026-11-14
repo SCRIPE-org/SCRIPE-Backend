@@ -39,28 +39,12 @@ public sealed class CertificationMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(CertificationListResponse))
         {
-            return new CertificationListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.Name,
-                entity.Issuer,
-                entity.IssuedOn,
-                entity.ExpiresOn
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(CertificationResponse))
         {
-            return new CertificationResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.Name,
-                entity.Issuer,
-                entity.IssuedOn,
-                entity.ExpiresOn,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

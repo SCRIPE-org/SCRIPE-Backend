@@ -13,6 +13,9 @@ namespace CustomFields.Infrastructure.Providers;
 /// </summary>
 public class LocalKeyManagementProvider : IKeyManagementProvider
 {
+    private const string DefaultDevMasterKey =
+        "SCRIPE_ENTERPRISE_DEV_ENCRYPTION_MASTER_KEY_2026_32BYTES";
+
     private readonly IConfiguration _configuration;
     private readonly ILogger<LocalKeyManagementProvider> _logger;
     private readonly Dictionary<int, byte[]> _keyBytes = new();
@@ -70,11 +73,7 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
         // Backward compatibility fallback to single CustomFields:EncryptionKey as Key ID 1
         if (_keyBytes.Count == 0)
         {
-            var singleKey =
-                _configuration["CustomFields:EncryptionKey"]
-                ?? "SCRIPE_ENTERPRISE_DEV_ENCRYPTION_MASTER_KEY_2026_32BYTES";
-
-            _keyBytes[1] = NormalizeKeyMaterial(singleKey);
+            _keyBytes[1] = ResolveDefaultFallbackKey();
             _catalog[1] = "Platform Default Master Key";
         }
 
@@ -113,6 +112,16 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
         );
     }
 
+    private byte[] ResolveDefaultFallbackKey()
+    {
+        var singleKey = _configuration["CustomFields:EncryptionKey"] ?? DefaultDevMasterKey;
+        return NormalizeKeyMaterial(singleKey);
+    }
+
+    /// <summary>
+    /// Resolves the 32-byte master key for the requested <paramref name="keyId"/>,
+    /// falling back deterministically to the active or default keyring entry if unavailable.
+    /// </summary>
     public byte[] GetMasterKey(int keyId)
     {
         if (_keyBytes.TryGetValue(keyId, out var key))
@@ -130,9 +139,12 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
             return _keyBytes.Values.First();
         }
 
-        throw new KeyNotFoundException(
-            $"Platform master key with ID {keyId} is not configured in Keyring."
+        _logger.LogWarning(
+            "Platform master key with ID {KeyId} was not found in an empty keyring; falling back to default configured master key.",
+            keyId
         );
+
+        return ResolveDefaultFallbackKey();
     }
 
     public int GetActiveKeyId() => _activeKeyId;

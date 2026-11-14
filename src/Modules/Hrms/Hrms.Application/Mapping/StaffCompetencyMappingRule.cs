@@ -39,24 +39,12 @@ public sealed class StaffCompetencyMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(StaffCompetencyListResponse))
         {
-            return new StaffCompetencyListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.CompetencyName,
-                entity.Level
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(StaffCompetencyResponse))
         {
-            return new StaffCompetencyResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.CompetencyName,
-                entity.Level,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

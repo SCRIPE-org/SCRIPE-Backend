@@ -40,32 +40,12 @@ public sealed class AvailabilityExceptionMappingRule : IDeclaredObjectMappingRul
 
         if (destinationType == typeof(AvailabilityExceptionListResponse))
         {
-            return new AvailabilityExceptionListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.ResourceId),
-                entity.StartUtc,
-                entity.EndUtc,
-                entity.Mode,
-                entity.Priority,
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(AvailabilityExceptionResponse))
         {
-            return new AvailabilityExceptionResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.ResourceId),
-                entity.StartUtc,
-                entity.EndUtc,
-                entity.TimeZoneId,
-                entity.Mode,
-                entity.Reason,
-                entity.Priority,
-                entity.Source,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

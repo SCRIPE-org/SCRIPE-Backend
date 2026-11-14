@@ -15,4 +15,13 @@
     <ProjectReference Include="..\PartyKernel.Domain\PartyKernel.Domain.csproj" />
     <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference
+      Include="AstraFlow.Generators"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
 </Project>

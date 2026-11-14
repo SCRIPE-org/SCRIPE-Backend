@@ -38,20 +38,7 @@ public sealed class AnalyticsEventMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(AnalyticsEventResponse))
         {
-            return new AnalyticsEventResponse(
-                _ids.Encrypt(entity.Id),
-                entity.EventName,
-                entity.SchemaVersion,
-                entity.SourceModule,
-                entity.SubjectEntityTypeKey,
-                entity.SubjectEntityId,
-                entity.ActorId,
-                entity.CorrelationId,
-                entity.Value,
-                entity.Unit,
-                entity.OccurredAt,
-                entity.CreatedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

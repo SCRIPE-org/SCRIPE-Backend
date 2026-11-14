@@ -39,21 +39,12 @@ public sealed class BusinessUnitMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(BusinessUnitListResponse))
         {
-            return new BusinessUnitListResponse(_ids.Encrypt(entity.Id), entity.Name);
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(BusinessUnitResponse))
         {
-            return new BusinessUnitResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                _ids.Encrypt(entity.LegalEntityId),
-                entity.ParentBusinessUnitId.HasValue
-                    ? _ids.Encrypt(entity.ParentBusinessUnitId.Value)
-                    : null,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

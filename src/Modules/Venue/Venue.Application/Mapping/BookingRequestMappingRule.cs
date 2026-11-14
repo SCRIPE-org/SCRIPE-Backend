@@ -40,21 +40,12 @@ public sealed class BookingRequestMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(BookingRequestListResponse))
         {
-            return new BookingRequestListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.ReservationId),
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(BookingRequestResponse))
         {
-            return new BookingRequestResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.ReservationId),
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

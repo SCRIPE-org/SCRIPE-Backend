@@ -39,26 +39,12 @@ public sealed class EmploymentRecordMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(EmploymentRecordListResponse))
         {
-            return new EmploymentRecordListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.EmploymentType,
-                entity.StartDate,
-                entity.EndDate
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(EmploymentRecordResponse))
         {
-            return new EmploymentRecordResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.EmploymentType,
-                entity.StartDate,
-                entity.EndDate,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

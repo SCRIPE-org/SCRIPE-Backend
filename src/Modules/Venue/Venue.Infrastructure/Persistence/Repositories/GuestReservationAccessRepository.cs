@@ -5,6 +5,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Infrastructure.Persistence.Repositories;
 
+/// <summary>
+/// Persistence repository for managing <see cref="GuestReservationAccess"/> records.
+/// </summary>
 public class GuestReservationAccessRepository
     : Repository<GuestReservationAccess, Guid>,
         IGuestReservationAccessRepository

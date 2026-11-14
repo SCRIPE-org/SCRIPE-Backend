@@ -39,25 +39,12 @@ public sealed class SiteMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(SiteListResponse))
         {
-            return new SiteListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                entity.Address,
-                entity.TimeZone
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(SiteResponse))
         {
-            return new SiteResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                _ids.Encrypt(entity.BranchId),
-                entity.Address,
-                entity.TimeZone,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

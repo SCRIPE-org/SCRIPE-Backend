@@ -39,28 +39,12 @@ public sealed class StaffAssignmentMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(StaffAssignmentListResponse))
         {
-            return new StaffAssignmentListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.OrganizationUnitId,
-                entity.AssignmentType,
-                entity.ValidFrom,
-                entity.ValidTo
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(StaffAssignmentResponse))
         {
-            return new StaffAssignmentResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.OrganizationUnitId,
-                entity.AssignmentType,
-                entity.ValidFrom,
-                entity.ValidTo,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

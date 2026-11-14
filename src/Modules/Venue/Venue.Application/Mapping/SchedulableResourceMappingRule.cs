@@ -11,8 +11,6 @@ using Entity = Venue.Domain.Entities.SchedulableResource;
 /// </summary>
 public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
 {
-    private const string CommercialReadinessNote =
-        "Commercial booking readiness is not available yet — CatalogPricing (Slice C) has not been built.";
 
     private static readonly ObjectMappingPair[] MappingPairs =
     [
@@ -42,62 +40,10 @@ public sealed class SchedulableResourceMappingRule : IDeclaredObjectMappingRule
         }
 
         if (destinationType == typeof(SchedulableResourceListResponse))
-        {
-            return new SchedulableResourceListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.FacilityResourceProfileId),
-                entity.Name,
-                entity.Description,
-                entity.IsComposite,
-                entity.PublicationStatus,
-                entity.CreatedAt,
-                entity.ImageUrl
-            );
-        }
+            return entity.ToListResponse(_ids);
 
         if (destinationType == typeof(SchedulableResourceResponse))
-        {
-            var capacity = entity.Capacity is null
-                ? null
-                : new CapacityPolicyResponse(
-                    entity.Capacity.AllocationMode,
-                    entity.Capacity.MaxConcurrentUsage,
-                    entity.Capacity.OverbookingAllowed
-                );
-
-            var slotPolicy = entity.SlotPolicy is null
-                ? null
-                : new BookingSlotPolicyResponse(
-                    entity.SlotPolicy.SlotDurationMinutes,
-                    entity.SlotPolicy.StartIncrementMinutes,
-                    entity.SlotPolicy.TimeZoneId,
-                    entity.SlotPolicy.AllowMultiSlot
-                );
-
-            return new SchedulableResourceResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.FacilityResourceProfileId),
-                entity.Name,
-                entity.Description,
-                entity.ParentSchedulableResourceId.HasValue
-                    ? _ids.Encrypt(entity.ParentSchedulableResourceId.Value)
-                    : null,
-                entity.IsComposite,
-                entity.NamedUnitLabel,
-                entity.UnitCount,
-                capacity,
-                entity.PublicationStatus,
-                entity.PublishedAtUtc,
-                entity.ArchivedAtUtc,
-                CommercialReadinessNote,
-                entity.CreatedAt,
-                entity.ModifiedAt,
-                slotPolicy,
-                entity.RowVersion,
-                entity.ImageUrl,
-                entity.PhotoMetadata
-            );
-        }
+            return entity.ToResponse(_ids);
 
         throw new InvalidOperationException(
             $"No SchedulableResource mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."

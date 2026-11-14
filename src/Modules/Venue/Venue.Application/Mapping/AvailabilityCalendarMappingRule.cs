@@ -40,43 +40,12 @@ public sealed class AvailabilityCalendarMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(AvailabilityCalendarListResponse))
         {
-            return new AvailabilityCalendarListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.ResourceId),
-                entity.TimeZoneId,
-                entity.EffectiveFrom,
-                entity.EffectiveTo,
-                entity.Status,
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(AvailabilityCalendarResponse))
         {
-            var windows = entity
-                .Windows.OrderBy(w => w.DayOfWeek)
-                .ThenBy(w => w.StartLocal)
-                .Select(w => new AvailabilityWindowResponse(
-                    _ids.Encrypt(w.Id),
-                    w.DayOfWeek,
-                    w.StartLocal,
-                    w.EndLocal,
-                    w.CapacityOverride
-                ))
-                .ToList();
-
-            return new AvailabilityCalendarResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.ResourceId),
-                entity.TimeZoneId,
-                entity.EffectiveFrom,
-                entity.EffectiveTo,
-                entity.Status,
-                windows,
-                entity.Version,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

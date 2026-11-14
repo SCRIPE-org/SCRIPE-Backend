@@ -40,30 +40,12 @@ public sealed class FacilityMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(FacilityListResponse))
         {
-            return new FacilityListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.VenueProfileId),
-                entity.Code,
-                entity.Name,
-                entity.Description,
-                entity.CreatedAt,
-                entity.VenueProfile?.Name
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(FacilityResponse))
         {
-            return new FacilityResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.VenueProfileId),
-                entity.Code,
-                entity.Name,
-                entity.Description,
-                entity.CreatedAt,
-                entity.ModifiedAt,
-                entity.VenueProfile?.Name,
-                entity.RowVersion
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

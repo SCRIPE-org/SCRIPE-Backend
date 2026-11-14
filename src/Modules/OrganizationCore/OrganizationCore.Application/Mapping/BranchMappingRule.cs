@@ -39,19 +39,12 @@ public sealed class BranchMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(BranchListResponse))
         {
-            return new BranchListResponse(_ids.Encrypt(entity.Id), entity.Name, entity.TimeZone);
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(BranchResponse))
         {
-            return new BranchResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                _ids.Encrypt(entity.BusinessUnitId),
-                entity.TimeZone,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

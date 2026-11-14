@@ -39,28 +39,12 @@ public sealed class PartyMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(PartyListResponse))
         {
-            return new PartyListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Type.ToString(),
-                entity.DisplayName,
-                _ids.Encrypt(entity.LinkedAdminId),
-                _ids.Encrypt(entity.LinkedUserId),
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(PartyResponse))
         {
-            return new PartyResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Type.ToString(),
-                entity.DisplayName,
-                _ids.Encrypt(entity.LinkedAdminId),
-                _ids.Encrypt(entity.LinkedUserId),
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

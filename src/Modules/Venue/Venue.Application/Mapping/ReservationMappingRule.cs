@@ -39,37 +39,10 @@ public sealed class ReservationMappingRule : IDeclaredObjectMappingRule
         }
 
         if (destinationType == typeof(ReservationListResponse))
-        {
-            return new ReservationListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.ReservationNumber,
-                entity.Status,
-                _ids.Encrypt(entity.ResourceId),
-                entity.RequestedStartUtc,
-                entity.RequestedEndUtc,
-                entity.Quantity,
-                entity.CreatedAt
-            );
-        }
+            return entity.ToListResponse(_ids);
 
         if (destinationType == typeof(ReservationResponse))
-        {
-            return new ReservationResponse(
-                _ids.Encrypt(entity.Id),
-                entity.ReservationNumber,
-                entity.Status,
-                _ids.Encrypt(entity.ResourceId),
-                entity.RequestedStartUtc,
-                entity.RequestedEndUtc,
-                entity.Quantity,
-                _ids.Encrypt(entity.CustomerPartyId),
-                _ids.Encrypt(entity.BookerPartyId),
-                _ids.Encrypt(entity.PayerPartyId),
-                entity.PriceSnapshotId.HasValue ? _ids.Encrypt(entity.PriceSnapshotId.Value) : null,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
-        }
+            return entity.ToResponse(_ids);
 
         throw new InvalidOperationException(
             $"No Reservation mapping from '{source.GetType().FullName}' to '{destinationType.FullName}'."

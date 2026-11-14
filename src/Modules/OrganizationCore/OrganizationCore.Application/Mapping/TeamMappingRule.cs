@@ -39,18 +39,12 @@ public sealed class TeamMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(TeamListResponse))
         {
-            return new TeamListResponse(_ids.Encrypt(entity.Id), entity.Name);
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(TeamResponse))
         {
-            return new TeamResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                _ids.Encrypt(entity.DepartmentId),
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

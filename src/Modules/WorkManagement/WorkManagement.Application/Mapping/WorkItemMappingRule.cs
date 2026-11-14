@@ -39,36 +39,12 @@ public sealed class WorkItemMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(WorkItemResponse))
         {
-            return new WorkItemResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Title,
-                entity.Description,
-                entity.Status,
-                entity.Priority,
-                entity.DueAt,
-                entity.OwnerEntityTypeKey,
-                entity.OwnerEntityId,
-                entity.AssignedToId,
-                entity.CompletedAt,
-                entity.IsActive,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         if (destinationType == typeof(WorkItemListResponse))
         {
-            return new WorkItemListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Title,
-                entity.Status,
-                entity.Priority,
-                entity.DueAt,
-                entity.OwnerEntityTypeKey,
-                entity.AssignedToId,
-                entity.IsActive,
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         throw new InvalidOperationException(

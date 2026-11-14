@@ -39,25 +39,12 @@ public sealed class MediasMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(MediasResponse))
         {
-            return new MediasResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                entity.Description,
-                entity.IsActive,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         if (destinationType == typeof(MediasListResponse))
         {
-            return new MediasListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                entity.Description,
-                entity.IsActive,
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         throw new InvalidOperationException(

@@ -39,26 +39,12 @@ public sealed class LegalEntityMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(LegalEntityListResponse))
         {
-            return new LegalEntityListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                entity.RegistrationNumber,
-                entity.Country,
-                entity.DefaultTimeZone
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(LegalEntityResponse))
         {
-            return new LegalEntityResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                entity.RegistrationNumber,
-                entity.Country,
-                entity.DefaultTimeZone,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

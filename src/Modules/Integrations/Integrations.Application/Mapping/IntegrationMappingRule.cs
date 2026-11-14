@@ -39,25 +39,12 @@ public sealed class IntegrationMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(IntegrationResponse))
         {
-            return new IntegrationResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                entity.Description,
-                entity.IsActive,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         if (destinationType == typeof(IntegrationListResponse))
         {
-            return new IntegrationListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.Name,
-                entity.Description,
-                entity.IsActive,
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         throw new InvalidOperationException(

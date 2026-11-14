@@ -39,28 +39,12 @@ public sealed class StaffAvailabilityMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(StaffAvailabilityListResponse))
         {
-            return new StaffAvailabilityListResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.DayOfWeek,
-                entity.StartTime,
-                entity.EndTime,
-                entity.IsAvailable
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(StaffAvailabilityResponse))
         {
-            return new StaffAvailabilityResponse(
-                _ids.Encrypt(entity.Id),
-                entity.StaffMemberId,
-                entity.DayOfWeek,
-                entity.StartTime,
-                entity.EndTime,
-                entity.IsAvailable,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

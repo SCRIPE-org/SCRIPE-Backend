@@ -39,29 +39,12 @@ public sealed class MergeCandidateMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(MergeCandidateListResponse))
         {
-            return new MergeCandidateListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.PrimaryPartyId),
-                _ids.Encrypt(entity.DuplicatePartyId),
-                entity.Status.ToString(),
-                entity.MatchScore,
-                entity.Reason,
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(MergeCandidateResponse))
         {
-            return new MergeCandidateResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.PrimaryPartyId),
-                _ids.Encrypt(entity.DuplicatePartyId),
-                entity.Status.ToString(),
-                entity.MatchScore,
-                entity.Reason,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

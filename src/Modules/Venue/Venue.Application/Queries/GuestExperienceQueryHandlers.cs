@@ -9,6 +9,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
+/// <summary>
+/// Handles <see cref="GetGuestReservationViewQuery"/> requests to render the token-authenticated guest reservation portal view.
+/// </summary>
 public sealed class GetGuestReservationViewQueryHandler
     : IRequestHandler<GetGuestReservationViewQuery, Result<GuestReservationResponse>>
 {
@@ -161,6 +164,9 @@ public sealed class GetGuestReservationViewQueryHandler
     }
 }
 
+/// <summary>
+/// Handles <see cref="GetGuestAccessStatusQuery"/> requests to retrieve guest pass and QR token issuance metadata.
+/// </summary>
 public sealed class GetGuestAccessStatusQueryHandler
     : IRequestHandler<GetGuestAccessStatusQuery, Result<GuestAccessStatusResponse>>
 {

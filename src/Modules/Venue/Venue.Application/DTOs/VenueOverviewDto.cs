@@ -23,6 +23,9 @@ public sealed record VenueOverviewDto(
     IReadOnlyList<CalendarResourceDto>? TimelineResources = null
 );
 
+/// <summary>
+/// Aggregate key performance indicators for the venue executive overview dashboard.
+/// </summary>
 public sealed record VenueOverviewKpiDto(
     int TodayReservationsCount,
     int TodayReservationsConfirmedCount,
@@ -33,6 +36,9 @@ public sealed record VenueOverviewKpiDto(
     int ActiveResourcesCount
 );
 
+/// <summary>
+/// Hourly booking load breakdown bucket for the venue executive overview timeline.
+/// </summary>
 public sealed record VenueOverviewHourlyLoadBucketDto(
     int Hour,
     string Label,
@@ -44,8 +50,14 @@ public sealed record VenueOverviewHourlyLoadBucketDto(
     int Total
 );
 
+/// <summary>
+/// Status-grouped reservation summary item for the venue overview at-a-glance breakdown.
+/// </summary>
 public sealed record VenueOverviewAtAGlanceItemDto(string Status, int Count);
 
+/// <summary>
+/// Upcoming reservation entry displayed in the venue overview schedule queue.
+/// </summary>
 public sealed record VenueOverviewUpNextItemDto(
     string ReservationId,
     string ReservationNumber,
@@ -60,6 +72,9 @@ public sealed record VenueOverviewUpNextItemDto(
     string EndLocal
 );
 
+/// <summary>
+/// Current live status and active reservation summary for a single schedulable resource.
+/// </summary>
 public sealed record VenueOverviewResourceActivityItemDto(
     string ResourceId,
     string ResourceName,
@@ -72,6 +87,9 @@ public sealed record VenueOverviewResourceActivityItemDto(
     string? CustomerDisplayName = null
 );
 
+/// <summary>
+/// Schedulable resource metadata item formatted for the venue availability calendar view.
+/// </summary>
 public sealed record CalendarResourceDto(
     string Id,
     string Name,

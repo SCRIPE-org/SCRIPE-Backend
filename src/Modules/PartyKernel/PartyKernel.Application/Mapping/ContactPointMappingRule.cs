@@ -39,27 +39,12 @@ public sealed class ContactPointMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(ContactPointListResponse))
         {
-            return new ContactPointListResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.PartyId),
-                entity.Type.ToString(),
-                entity.Value,
-                entity.IsPrimary,
-                entity.CreatedAt
-            );
+            return entity.ToListResponse(_ids);
         }
 
         if (destinationType == typeof(ContactPointResponse))
         {
-            return new ContactPointResponse(
-                _ids.Encrypt(entity.Id),
-                _ids.Encrypt(entity.PartyId),
-                entity.Type.ToString(),
-                entity.Value,
-                entity.IsPrimary,
-                entity.CreatedAt,
-                entity.ModifiedAt
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(
