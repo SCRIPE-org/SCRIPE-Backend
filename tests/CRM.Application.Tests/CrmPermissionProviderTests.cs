@@ -15,7 +15,7 @@ public class CrmPermissionProviderTests
         var permissions = _provider.GetPermissions();
 
         // Assert
-        permissions.Should().HaveCount(35);
+        permissions.Should().HaveCount(46);
     }
 
     [Fact]

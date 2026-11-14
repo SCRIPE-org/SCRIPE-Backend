@@ -65,6 +65,17 @@ public sealed class CRMFeatureProvider : IModuleFeatureProvider
                 "CRM Operations",
                 40
             ),
+            new(
+                "CRM.DataImport",
+                "CRM Bulk Data Import & Migration",
+                "استيراد وترحيل بيانات المبيعات الجماعي",
+                "Enables schema-aware XLSX/CSV bulk import and multi-sheet CRM migration workbooks.",
+                "تفعيل الاستيراد الجماعي والترحيل متعدد الأوراق لبيانات نظام إدارة علاقات العملاء.",
+                "Boolean",
+                "false",
+                "CRM Operations",
+                45
+            ),
             // ── Quotas & Quantitative Tier Limits (Numeric Limits) ──
             new(
                 "CRM.MaxPipelines",

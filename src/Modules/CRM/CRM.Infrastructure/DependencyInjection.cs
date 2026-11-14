@@ -1,4 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.DataExchange;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -10,6 +12,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.BackgroundJobs;
+using CRM.Infrastructure.DataExchange;
 using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Repositories;
 using CRM.Infrastructure.Persistence.Seeding;
@@ -105,6 +108,14 @@ public static class DependencyInjection
 
         // Register feature & quota definitions provider (auto-discovered by FeatureSeeder at startup)
         services.AddSingleton<IModuleFeatureProvider, CRMFeatureProvider>();
+
+        // Register CRM Data Exchange providers & batch natural-key EntityLookupProvider
+        services.AddScoped<IEntityLookupProvider, CrmEntityLookupProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmLeadDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmAccountDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmContactDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmOpportunityDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmActivityDataExchangeProvider>();
 
         return services;
     }

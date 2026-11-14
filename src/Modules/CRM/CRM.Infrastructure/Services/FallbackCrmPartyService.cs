@@ -85,4 +85,16 @@ public sealed class FallbackCrmPartyService : ICrmPartyReadService, ICrmPartyWri
     {
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyDictionary<int, BatchPartyEnsureResultItem>> EnsurePartiesBatchAsync(
+        IReadOnlyList<BatchPartyEnsureRequestItem> items,
+        CancellationToken cancellationToken = default
+    )
+    {
+        IReadOnlyDictionary<int, BatchPartyEnsureResultItem> result = items.ToDictionary(
+            i => i.RowNumber,
+            i => new BatchPartyEnsureResultItem(i.RowNumber, Guid.NewGuid(), true)
+        );
+        return Task.FromResult(result);
+    }
 }
