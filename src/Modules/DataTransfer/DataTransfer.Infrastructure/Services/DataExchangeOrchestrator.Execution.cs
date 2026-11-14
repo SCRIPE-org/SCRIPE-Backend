@@ -93,7 +93,7 @@ public sealed partial class DataExchangeOrchestrator
 
         var orderedSpecs = DataExchangeMappingHelper.TopologicalSortSheets(sheetSpecs, s => s.EntityKey, descriptors);
 
-        var sessionResolvedKeys = new Dictionary<(string EntityKey, string Key), Guid>();
+        var sessionResolvedKeys = new Dictionary<(string EntityKey, string Key), Guid>(SessionEntityKeyComparer.Instance);
         var failedKeysByEntity = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var rejectedSheets = new List<RejectedWorkbookSheetSpec>();
         var allCredentials = new List<DataExchangeGeneratedCredential>();
@@ -170,9 +170,12 @@ public sealed partial class DataExchangeOrchestrator
                     if (tmpErrs.Count > 0)
                         continue;
                     if (vals.TryGetValue("ExternalKey", out var ek) && !string.IsNullOrWhiteSpace(ek))
-                        inSheetSelfKeys.Add(ek);
-                    if (naturalKeyCol is not null && vals.TryGetValue(naturalKeyCol.Key, out var nk) && !string.IsNullOrWhiteSpace(nk))
-                        inSheetSelfKeys.Add(nk);
+                        inSheetSelfKeys.Add(ek.Trim());
+                    var nk = naturalKeyCol is not null && vals.TryGetValue(naturalKeyCol.Key, out var nv) ? nv : null;
+                    if (!string.IsNullOrWhiteSpace(nk))
+                        inSheetSelfKeys.Add(nk.Trim());
+                    foreach (var sec in ExtractSecondaryLookupKeys(desc, vals, nk))
+                        inSheetSelfKeys.Add(sec);
                 }
             }
 
@@ -221,6 +224,7 @@ public sealed partial class DataExchangeOrchestrator
                     var natKey = naturalKeyCol is not null && normalizedValues.TryGetValue(naturalKeyCol.Key, out var nv)
                         ? nv
                         : null;
+                    var secKeys = ExtractSecondaryLookupKeys(desc, normalizedValues, natKey);
 
                     if (rowErrs.Count > 0)
                     {
@@ -228,7 +232,8 @@ public sealed partial class DataExchangeOrchestrator
                         sheetRejectedRows.Add(
                             new RejectedWorkbookRow(row.RowNumber, firstErr.ErrorCode, firstErr.ColumnKey, firstErr.ErrorMessage, null, row.Cells)
                         );
-                        RecordFailedKeys(failedKeysByEntity, desc.EntityKey, extKey, natKey);
+                        RecordFailedKeys(failedKeysByEntity, desc.EntityKey, extKey, natKey, secKeys);
+                        RecordRawFailedKeyFallbacks(failedKeysByEntity, desc.EntityKey, naturalKeyCol, spec.Mappings, row.Cells);
                         continue;
                     }
 
@@ -242,10 +247,10 @@ public sealed partial class DataExchangeOrchestrator
                             && normalizedValues.TryGetValue(pCol.Key, out var parentVal)
                             && !string.IsNullOrWhiteSpace(parentVal)
                             && failedKeysByEntity.TryGetValue(pCol.LookupEntityKey, out var failedSet)
-                            && failedSet.Contains(parentVal)
+                            && failedSet.Contains(parentVal.Trim())
                         )
                         {
-                            failedParentRef = $"{pCol.LookupEntityKey}:{parentVal}";
+                            failedParentRef = $"{pCol.LookupEntityKey}:{parentVal.Trim()}";
                             break;
                         }
                     }
@@ -263,7 +268,7 @@ public sealed partial class DataExchangeOrchestrator
                                 row.Cells
                             )
                         );
-                        RecordFailedKeys(failedKeysByEntity, desc.EntityKey, extKey, natKey);
+                        RecordFailedKeys(failedKeysByEntity, desc.EntityKey, extKey, natKey, secKeys);
                         continue;
                     }
 
@@ -274,8 +279,8 @@ public sealed partial class DataExchangeOrchestrator
                         if (
                             normalizedValues.TryGetValue(sCol.Key, out var selfTargetVal)
                             && !string.IsNullOrWhiteSpace(selfTargetVal)
-                            && inSheetSelfKeys.Contains(selfTargetVal)
-                            && !sessionResolvedKeys.ContainsKey((desc.EntityKey, selfTargetVal))
+                            && inSheetSelfKeys.Contains(selfTargetVal.Trim())
+                            && !sessionResolvedKeys.ContainsKey((desc.EntityKey, selfTargetVal.Trim()))
                         )
                         {
                             selfDeferredCols[sCol.Key] = selfTargetVal;
@@ -298,7 +303,7 @@ public sealed partial class DataExchangeOrchestrator
                         sheetRejectedRows.Add(
                             new RejectedWorkbookRow(row.RowNumber, firstErr.ErrorCode, firstErr.ColumnKey, firstErr.ErrorMessage, null, row.Cells)
                         );
-                        RecordFailedKeys(failedKeysByEntity, desc.EntityKey, extKey, natKey);
+                        RecordFailedKeys(failedKeysByEntity, desc.EntityKey, extKey, natKey, secKeys);
                         continue;
                     }
 
@@ -368,7 +373,8 @@ public sealed partial class DataExchangeOrchestrator
                                     new RejectedWorkbookRow(p.RowNumber, cfErr.ErrorCode, cfErr.ColumnKey, cfErr.ErrorMessage, null, rawByRowNumber[p.RowNumber])
                                 );
                                 var nk = naturalKeyCol is not null && p.Values.TryGetValue(naturalKeyCol.Key, out var nkv) ? nkv : null;
-                                RecordFailedKeys(failedKeysByEntity, desc.EntityKey, p.ExternalKey, nk);
+                                var secs = ExtractSecondaryLookupKeys(desc, p.Values, nk);
+                                RecordFailedKeys(failedKeysByEntity, desc.EntityKey, p.ExternalKey, nk, secs);
                             }
                             else
                             {
@@ -432,7 +438,8 @@ public sealed partial class DataExchangeOrchestrator
                                 rawByRowNumber[outcome.RowNumber]
                             )
                         );
-                        RecordFailedKeys(failedKeysByEntity, desc.EntityKey, outcome.ExternalKey ?? p?.ExternalKey, nk);
+                        var rejSecKeys = p is not null ? ExtractSecondaryLookupKeys(desc, p.Values, nk) : [];
+                        RecordFailedKeys(failedKeysByEntity, desc.EntityKey, outcome.ExternalKey ?? p?.ExternalKey, nk, rejSecKeys);
                         continue;
                     }
 
@@ -455,23 +462,27 @@ public sealed partial class DataExchangeOrchestrator
 
                     var entityId = outcome.EntityId.Value;
                     var ext = outcome.ExternalKey ?? p?.ExternalKey;
+                    var secResolved = p is not null ? ExtractSecondaryLookupKeys(desc, p.Values, nk) : [];
                     if (!string.IsNullOrWhiteSpace(ext))
                     {
-                        sessionResolvedKeys[(desc.EntityKey, ext)] = entityId;
+                        var cleanExt = ext.Trim();
+                        sessionResolvedKeys[(desc.EntityKey, cleanExt)] = entityId;
                         newLegacyMaps.Add(
                             new ExternalLegacyKeyMap
                             {
                                 Id = Guid.NewGuid(),
                                 TenantId = tenantId,
                                 EntityKey = desc.EntityKey,
-                                ExternalKey = ext.Trim(),
+                                ExternalKey = cleanExt,
                                 InternalEntityId = entityId,
                                 JobId = job.Id,
                             }
                         );
                     }
                     if (!string.IsNullOrWhiteSpace(nk))
-                        sessionResolvedKeys[(desc.EntityKey, nk)] = entityId;
+                        sessionResolvedKeys[(desc.EntityKey, nk.Trim())] = entityId;
+                    foreach (var sec in secResolved)
+                        sessionResolvedKeys.TryAdd((desc.EntityKey, sec), entityId);
 
                     if (mappedCfKeys.Count > 0 && p is not null)
                         cfPatchInputs.Add(new CustomFieldBatchRowInput(outcome.RowNumber, entityId, p.Values));
@@ -636,8 +647,27 @@ public sealed partial class DataExchangeOrchestrator
         {
             try
             {
+                string primaryDisplayName;
+                if (descriptors.TryGetValue(job.EntityKey, out var primaryDesc))
+                {
+                    primaryDisplayName = primaryDesc.DisplayNameEn;
+                }
+                else if (TryResolveProvider(job.EntityKey, out var fallbackProvider))
+                {
+                    var fallbackDesc = await fallbackProvider.GetDescriptorAsync(tenantId, CancellationToken.None);
+                    primaryDisplayName = fallbackDesc.DisplayNameEn;
+                }
+                else if (orderedSpecs.Count > 0 && descriptors.TryGetValue(orderedSpecs[0].EntityKey, out var firstDesc))
+                {
+                    primaryDisplayName = firstDesc.DisplayNameEn;
+                }
+                else
+                {
+                    primaryDisplayName = job.EntityKey;
+                }
+
                 await _notificationService.SendAsync(
-                    title: $"Data Exchange {job.Status}: {job.EntityKey}",
+                    title: $"Data Exchange {job.Status}: {primaryDisplayName}",
                     body: $"Committed {totalCommitted} row(s) ({totalCreated} new, {totalUpdated} updated), rejected {totalRejected} row(s).",
                     type: cancelled || totalRejected > 0 ? Core.Domain.Enums.NotificationType.Warning : Core.Domain.Enums.NotificationType.Success,
                     target: Core.Domain.Enums.NotificationTarget.User,
@@ -645,7 +675,7 @@ public sealed partial class DataExchangeOrchestrator
                     tenantId: tenantId,
                     category: Core.Domain.Enums.NotificationCategory.System,
                     actionUrl: "/admin/data-exchange",
-                    ct: ct
+                    ct: cancelled ? CancellationToken.None : ct
                 );
             }
             catch
@@ -958,20 +988,30 @@ public sealed partial class DataExchangeOrchestrator
                 if (!p.Values.TryGetValue(col.Key, out var rawLookup) || string.IsNullOrWhiteSpace(rawLookup))
                     continue;
 
-                if (sessionResolvedKeys.TryGetValue((targetKey, rawLookup), out var hit))
+                var trimmedLookup = rawLookup.Trim();
+                if (sessionResolvedKeys.TryGetValue((targetKey, trimmedLookup), out var hit))
                     p.ResolvedLookups[col.Key] = hit;
                 else
-                    unresolved.Add(rawLookup);
+                    unresolved.Add(trimmedLookup);
             }
 
             if (unresolved.Count == 0)
                 continue;
 
-            // Check persistent ExternalLegacyKeyMaps first
-            var extHits = await _db.ExternalLegacyKeyMaps
+            // Check persistent ExternalLegacyKeyMaps first (case-insensitive across SQL Server, PostgreSQL, Oracle, and InMemory)
+            var unresolvedLower = unresolved.Select(k => k.ToLowerInvariant()).Distinct().ToList();
+            var extRows = await _db.ExternalLegacyKeyMaps
                 .AsNoTracking()
-                .Where(m => !m.IsDeleted && m.TenantId == tenantId && m.EntityKey == targetKey && unresolved.Contains(m.ExternalKey))
-                .ToDictionaryAsync(m => m.ExternalKey, m => m.InternalEntityId, StringComparer.OrdinalIgnoreCase, ct);
+                .Where(m => !m.IsDeleted && m.TenantId == tenantId && m.EntityKey == targetKey && unresolvedLower.Contains(m.ExternalKey.ToLower()))
+                .Select(m => new { m.ExternalKey, m.InternalEntityId })
+                .ToListAsync(ct);
+
+            var extHits = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in extRows)
+            {
+                if (!string.IsNullOrWhiteSpace(m.ExternalKey))
+                    extHits.TryAdd(m.ExternalKey.Trim(), m.InternalEntityId);
+            }
 
             // Resolve remaining keys through IEntityLookupRegistry in <= 200-key sub-batches
             var remainingForRegistry = unresolved.Where(k => !extHits.ContainsKey(k)).ToList();
@@ -985,7 +1025,10 @@ public sealed partial class DataExchangeOrchestrator
                     if (res.IsSuccess)
                     {
                         foreach (var kv in res.Value)
-                            regHits[kv.Key] = kv.Value.Id;
+                        {
+                            if (!string.IsNullOrWhiteSpace(kv.Key))
+                                regHits[kv.Key.Trim()] = kv.Value.Id;
+                        }
                     }
                 }
             }
@@ -997,15 +1040,16 @@ public sealed partial class DataExchangeOrchestrator
                 if (!p.Values.TryGetValue(col.Key, out var rawLookup) || string.IsNullOrWhiteSpace(rawLookup))
                     continue;
 
-                if (extHits.TryGetValue(rawLookup, out var extId))
+                var trimmedLookup = rawLookup.Trim();
+                if (extHits.TryGetValue(trimmedLookup, out var extId))
                 {
                     p.ResolvedLookups[col.Key] = extId;
-                    sessionResolvedKeys[(targetKey, rawLookup)] = extId;
+                    sessionResolvedKeys[(targetKey, trimmedLookup)] = extId;
                 }
-                else if (regHits.TryGetValue(rawLookup, out var regId))
+                else if (regHits.TryGetValue(trimmedLookup, out var regId))
                 {
                     p.ResolvedLookups[col.Key] = regId;
-                    sessionResolvedKeys[(targetKey, rawLookup)] = regId;
+                    sessionResolvedKeys[(targetKey, trimmedLookup)] = regId;
                 }
             }
         }
@@ -1387,19 +1431,80 @@ public sealed partial class DataExchangeOrchestrator
             return fallbackEntityKey;
 
         var normSheet = DataExchangeMappingHelper.NormalizeToken(sheetName);
+        if (string.IsNullOrEmpty(normSheet))
+            return fallbackEntityKey;
+
+        var singularSheet = SingularizeNormalizedToken(normSheet);
+        var fallbackDot = fallbackEntityKey.IndexOf('.');
+        var fallbackModule = fallbackDot > 0 ? fallbackEntityKey[..fallbackDot] : string.Empty;
+
+        static bool SameModule(string key, string modulePrefix) =>
+            !string.IsNullOrEmpty(modulePrefix)
+            && key.StartsWith(modulePrefix + ".", StringComparison.OrdinalIgnoreCase);
+
+        // Pass 1: exact match on full EntityKey, DisplayNameEn, or DisplayNameAr
         foreach (var kv in descriptors)
         {
             if (
                 DataExchangeMappingHelper.NormalizeToken(kv.Value.DisplayNameEn) == normSheet
                 || DataExchangeMappingHelper.NormalizeToken(kv.Value.DisplayNameAr) == normSheet
                 || DataExchangeMappingHelper.NormalizeToken(kv.Key) == normSheet
-                || normSheet.Contains(DataExchangeMappingHelper.NormalizeToken(kv.Value.DisplayNameEn), StringComparison.Ordinal)
             )
             {
                 return kv.Key;
             }
         }
-        return fallbackEntityKey;
+
+        // Pass 2: exact match on EntityKey leaf token (e.g., "Accounts" -> "crm.account", "Activities" -> "crm.activity")
+        var leafMatches = descriptors
+            .Where(kv =>
+            {
+                var dot = kv.Key.IndexOf('.');
+                var rawLeaf = dot >= 0 ? kv.Key[(dot + 1)..] : kv.Key;
+                var normLeaf = DataExchangeMappingHelper.NormalizeToken(rawLeaf);
+                return normLeaf == normSheet || SingularizeNormalizedToken(normLeaf) == singularSheet;
+            })
+            .OrderByDescending(kv => SameModule(kv.Key, fallbackModule))
+            .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (leafMatches.Count > 0)
+            return leafMatches[0].Key;
+
+        // Pass 3: substring match on DisplayNameEn (prefer same module as fallback, then longer match)
+        var containsMatches = descriptors
+            .Where(kv =>
+            {
+                var normEn = DataExchangeMappingHelper.NormalizeToken(kv.Value.DisplayNameEn);
+                return !string.IsNullOrEmpty(normEn)
+                    && (
+                        normSheet.Contains(normEn, StringComparison.Ordinal)
+                        || (normSheet.Length >= 3 && normEn.Contains(normSheet, StringComparison.Ordinal))
+                    );
+            })
+            .OrderByDescending(kv => SameModule(kv.Key, fallbackModule))
+            .ThenByDescending(kv => DataExchangeMappingHelper.NormalizeToken(kv.Value.DisplayNameEn).Length)
+            .ToList();
+
+        return containsMatches.Count > 0 ? containsMatches[0].Key : fallbackEntityKey;
+    }
+
+    private static string SingularizeNormalizedToken(string token)
+    {
+        if (token.Length > 4 && token.EndsWith("ies", StringComparison.Ordinal))
+            return token[..^3] + "y";
+        if (token.Length > 4 && (
+            token.EndsWith("ches", StringComparison.Ordinal)
+            || token.EndsWith("shes", StringComparison.Ordinal)
+            || token.EndsWith("sses", StringComparison.Ordinal)
+            || token.EndsWith("xes", StringComparison.Ordinal)
+        ))
+        {
+            return token[..^2];
+        }
+        if (token.Length > 3 && token.EndsWith('s') && !token.EndsWith("ss", StringComparison.Ordinal))
+            return token[..^1];
+        return token;
     }
 
     private static IReadOnlyList<DataExchangeSheetMappingInputDto> NormalizeSheetInputs(
@@ -1419,11 +1524,58 @@ public sealed partial class DataExchangeOrchestrator
         return [];
     }
 
+    private static List<string> ExtractSecondaryLookupKeys(
+        DataExchangeEntityDescriptor desc,
+        IReadOnlyDictionary<string, string?> values,
+        string? primaryNaturalKey
+    )
+    {
+        var results = new List<string>();
+        foreach (var col in desc.Columns)
+        {
+            if (
+                col.IsAutoGenerated
+                || col.Direction == DataExchangeFieldDirection.ExportOnly
+                || col.DataType is not (DataExchangeColumnType.String or DataExchangeColumnType.Email)
+                || !IsSecondaryLookupKeyColumn(desc.EntityKey, col.Key)
+            )
+            {
+                continue;
+            }
+
+            if (!values.TryGetValue(col.Key, out var raw) || string.IsNullOrWhiteSpace(raw))
+                continue;
+
+            var trimmed = raw.Trim();
+            if (
+                SpreadsheetValueNormalizer.IsNullPlaceholder(trimmed)
+                || SpreadsheetValueNormalizer.LooksLikeRawGuid(trimmed)
+                || string.Equals(trimmed, primaryNaturalKey?.Trim(), StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                continue;
+            }
+
+            results.Add(trimmed);
+        }
+
+        return results;
+    }
+
+    private static bool IsSecondaryLookupKeyColumn(string entityKey, string columnKey) =>
+        columnKey.Trim().ToLowerInvariant() switch
+        {
+            "title" or "code" or "name" or "fullnameen" or "fullnamear" or "organizationnameen" or "organizationnamear" => true,
+            "email" => !string.Equals(entityKey, "crm.account", StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
+
     private static void RecordFailedKeys(
         Dictionary<string, HashSet<string>> failedKeysByEntity,
         string entityKey,
         string? externalKey,
-        string? naturalKey
+        string? naturalKey,
+        IEnumerable<string>? secondaryKeys = null
     )
     {
         if (!failedKeysByEntity.TryGetValue(entityKey, out var set))
@@ -1432,9 +1584,64 @@ public sealed partial class DataExchangeOrchestrator
             failedKeysByEntity[entityKey] = set;
         }
         if (!string.IsNullOrWhiteSpace(externalKey))
-            set.Add(externalKey);
+            set.Add(externalKey.Trim());
         if (!string.IsNullOrWhiteSpace(naturalKey))
-            set.Add(naturalKey);
+            set.Add(naturalKey.Trim());
+        if (secondaryKeys is not null)
+        {
+            foreach (var sec in secondaryKeys)
+            {
+                if (!string.IsNullOrWhiteSpace(sec))
+                    set.Add(sec.Trim());
+            }
+        }
+    }
+
+    private static void RecordRawFailedKeyFallbacks(
+        Dictionary<string, HashSet<string>> failedKeysByEntity,
+        string entityKey,
+        DataExchangeColumnDescriptor? naturalKeyCol,
+        IReadOnlyList<DataExchangeColumnMapping> mappings,
+        IReadOnlyDictionary<string, string?> rawCells
+    )
+    {
+        if (!failedKeysByEntity.TryGetValue(entityKey, out var set))
+        {
+            set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            failedKeysByEntity[entityKey] = set;
+        }
+
+        foreach (var mapping in mappings)
+        {
+            if (string.IsNullOrWhiteSpace(mapping.TargetFieldKey))
+                continue;
+
+            var isIdentifier =
+                string.Equals(mapping.TargetFieldKey, "ExternalKey", StringComparison.OrdinalIgnoreCase)
+                || (naturalKeyCol is not null && string.Equals(mapping.TargetFieldKey, naturalKeyCol.Key, StringComparison.OrdinalIgnoreCase))
+                || IsSecondaryLookupKeyColumn(entityKey, mapping.TargetFieldKey);
+
+            if (!isIdentifier)
+                continue;
+
+            if (rawCells.TryGetValue(mapping.SourceColumnHeader, out var rawVal) && !string.IsNullOrWhiteSpace(rawVal))
+                set.Add(rawVal.Trim());
+        }
+    }
+
+    private sealed class SessionEntityKeyComparer : IEqualityComparer<(string EntityKey, string Key)>
+    {
+        public static readonly SessionEntityKeyComparer Instance = new();
+
+        public bool Equals((string EntityKey, string Key) x, (string EntityKey, string Key) y) =>
+            string.Equals(x.EntityKey, y.EntityKey, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.Key, y.Key, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string EntityKey, string Key) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.EntityKey ?? string.Empty),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Key ?? string.Empty)
+            );
     }
 
     private static SpreadsheetFormat ParseFormat(string? format) =>

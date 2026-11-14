@@ -346,15 +346,14 @@ public sealed class CrmEntityLookupProvider(
                         (x.Email != null && lowered.Contains(x.Email.ToLower()))
                         || (x.Title != null && lowered.Contains(x.Title.ToLower()))
                     )
+                    .OrderByDescending(x => x.CreatedAt)
                     .Select(x => new { x.Id, x.Title, x.Email, x.CompanyName, x.TenantId })
                     .ToListAsync(ct);
 
                 foreach (var k in cleanKeys)
                 {
-                    var found = matches.FirstOrDefault(m =>
-                        string.Equals(m.Email, k, StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(m.Title, k, StringComparison.OrdinalIgnoreCase)
-                    );
+                    var found = matches.FirstOrDefault(m => string.Equals(m.Email, k, StringComparison.OrdinalIgnoreCase))
+                        ?? matches.FirstOrDefault(m => string.Equals(m.Title, k, StringComparison.OrdinalIgnoreCase));
                     if (found is not null)
                         result[k] = new EntityLookupRow(
                             new EntityLookupItem(found.Id, found.Title ?? found.Email ?? found.Id.ToString(), found.CompanyName, true),
@@ -372,6 +371,7 @@ public sealed class CrmEntityLookupProvider(
 
                 var matches = await q
                     .Where(x => lowered.Contains(x.Title.ToLower()))
+                    .OrderByDescending(x => x.CreatedAt)
                     .Select(x => new { x.Id, x.Title, x.StageLabelEnSnapshot, x.Status, x.TenantId })
                     .ToListAsync(ct);
 
@@ -424,9 +424,9 @@ public sealed class CrmEntityLookupProvider(
                 var q = db.ContactPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
                 if (tenantIds is not null)
                     q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
-                var tenantContacts = await q.Take(1000).ToListAsync(ct);
+                var tenantContacts = await q.OrderByDescending(x => x.CreatedAt).Take(1000).ToListAsync(ct);
 
-                var byKey = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
+                var contactEntries = new List<(EntityLookupRow Row, string? Email, string? LegalNameEn, string? LegalNameAr)>(tenantContacts.Count);
                 foreach (var contact in tenantContacts)
                 {
                     var summary = await partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
@@ -439,10 +439,24 @@ public sealed class CrmEntityLookupProvider(
                         new EntityLookupItem(contact.Id, summary.LegalNameEn, email ?? contact.JobTitleSnapshot, summary.IsActive),
                         contact.TenantId
                     );
-                    if (!string.IsNullOrWhiteSpace(email))
-                        byKey.TryAdd(email.Trim(), row);
-                    if (!string.IsNullOrWhiteSpace(summary.LegalNameEn))
-                        byKey.TryAdd(summary.LegalNameEn.Trim(), row);
+                    contactEntries.Add((row, email, summary.LegalNameEn, summary.LegalNameAr));
+                }
+
+                // Pass 1: prioritize exact Email matches over display name fallbacks
+                var byKey = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in contactEntries)
+                {
+                    if (!string.IsNullOrWhiteSpace(entry.Email))
+                        byKey.TryAdd(entry.Email.Trim(), entry.Row);
+                }
+
+                // Pass 2: secondary lookup via bilingual LegalNameEn / LegalNameAr
+                foreach (var entry in contactEntries)
+                {
+                    if (!string.IsNullOrWhiteSpace(entry.LegalNameEn))
+                        byKey.TryAdd(entry.LegalNameEn.Trim(), entry.Row);
+                    if (!string.IsNullOrWhiteSpace(entry.LegalNameAr))
+                        byKey.TryAdd(entry.LegalNameAr.Trim(), entry.Row);
                 }
 
                 foreach (var k in cleanKeys)
