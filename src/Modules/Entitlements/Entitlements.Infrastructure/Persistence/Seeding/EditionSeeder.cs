@@ -575,6 +575,13 @@ public static class EditionSeeder
         values["CRM.MaxPipelines"] = "1";
         values["CRM.Pipelines.Custom"] = "false";
         values["CRM.ManagerGrants.Enabled"] = "false";
+        values["CRM.DataImport"] = "false";
+        values["PartyKernel.DataImport"] = "false";
+        values["Identity.BulkProvisioning"] = "false";
+        values["DataTransfer.Access"] = "true";
+        values["DataTransfer.Import"] = "false";
+        values["DataTransfer.Export"] = "true";
+        values["DataTransfer.MultiSheetMigration"] = "false";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -627,6 +634,13 @@ public static class EditionSeeder
         values["CRM.MaxPipelines"] = "1";
         values["CRM.Pipelines.Custom"] = "false";
         values["CRM.ManagerGrants.Enabled"] = "false";
+        values["CRM.DataImport"] = "true";
+        values["PartyKernel.DataImport"] = "true";
+        values["Identity.BulkProvisioning"] = "true";
+        values["DataTransfer.Access"] = "true";
+        values["DataTransfer.Import"] = "true";
+        values["DataTransfer.Export"] = "true";
+        values["DataTransfer.MultiSheetMigration"] = "false";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -679,6 +693,13 @@ public static class EditionSeeder
         values["CRM.MaxPipelines"] = "-1";
         values["CRM.Pipelines.Custom"] = "true";
         values["CRM.ManagerGrants.Enabled"] = "true";
+        values["CRM.DataImport"] = "true";
+        values["PartyKernel.DataImport"] = "true";
+        values["Identity.BulkProvisioning"] = "true";
+        values["DataTransfer.Access"] = "true";
+        values["DataTransfer.Import"] = "true";
+        values["DataTransfer.Export"] = "true";
+        values["DataTransfer.MultiSheetMigration"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -731,6 +752,13 @@ public static class EditionSeeder
         values["CRM.MaxPipelines"] = "-1";
         values["CRM.Pipelines.Custom"] = "true";
         values["CRM.ManagerGrants.Enabled"] = "true";
+        values["CRM.DataImport"] = "true";
+        values["PartyKernel.DataImport"] = "true";
+        values["Identity.BulkProvisioning"] = "true";
+        values["DataTransfer.Access"] = "true";
+        values["DataTransfer.Import"] = "true";
+        values["DataTransfer.Export"] = "true";
+        values["DataTransfer.MultiSheetMigration"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -987,9 +1015,18 @@ public static class EditionSeeder
             ["CRM.Pipelines.Custom"] = "false",
             ["CRM.ManagerGrants.Enabled"] = "false",
             ["CRM.Activities.Enabled"] = "false",
+            ["CRM.DataImport"] = "false",
             ["CRM.MaxPipelines"] = "0",
             ["CRM.MaxLeads"] = "0",
             ["CRM.MaxOpportunities"] = "0",
+
+            // ── Data Exchange Studio (Free tier) ──
+            ["PartyKernel.DataImport"] = "false",
+            ["Identity.BulkProvisioning"] = "false",
+            ["DataTransfer.Access"] = "false",
+            ["DataTransfer.Import"] = "false",
+            ["DataTransfer.Export"] = "false",
+            ["DataTransfer.MultiSheetMigration"] = "false",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -1234,9 +1271,18 @@ public static class EditionSeeder
             ["CRM.Pipelines.Custom"] = "false",
             ["CRM.ManagerGrants.Enabled"] = "false",
             ["CRM.Activities.Enabled"] = "false",
+            ["CRM.DataImport"] = "true",
             ["CRM.MaxPipelines"] = "0",
             ["CRM.MaxLeads"] = "0",
             ["CRM.MaxOpportunities"] = "0",
+
+            // ── Data Exchange Studio (Standard tier) ──
+            ["PartyKernel.DataImport"] = "true",
+            ["Identity.BulkProvisioning"] = "true",
+            ["DataTransfer.Access"] = "true",
+            ["DataTransfer.Import"] = "true",
+            ["DataTransfer.Export"] = "true",
+            ["DataTransfer.MultiSheetMigration"] = "false",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -1508,9 +1554,18 @@ public static class EditionSeeder
             ["CRM.Pipelines.Custom"] = "true",
             ["CRM.ManagerGrants.Enabled"] = "true",
             ["CRM.Activities.Enabled"] = "true",
+            ["CRM.DataImport"] = "true",
             ["CRM.MaxPipelines"] = "-1",
             ["CRM.MaxLeads"] = "-1",
             ["CRM.MaxOpportunities"] = "-1",
+
+            // ── Data Exchange Studio (Enterprise tier) ──
+            ["PartyKernel.DataImport"] = "true",
+            ["Identity.BulkProvisioning"] = "true",
+            ["DataTransfer.Access"] = "true",
+            ["DataTransfer.Import"] = "true",
+            ["DataTransfer.Export"] = "true",
+            ["DataTransfer.MultiSheetMigration"] = "true",
         };
     }
 
@@ -1700,9 +1755,18 @@ public static class EditionSeeder
             ["CRM.Pipelines.Custom"] = "false",
             ["CRM.ManagerGrants.Enabled"] = "false",
             ["CRM.Activities.Enabled"] = "false",
+            ["CRM.DataImport"] = "false",
             ["CRM.MaxPipelines"] = "0",
             ["CRM.MaxLeads"] = "0",
             ["CRM.MaxOpportunities"] = "0",
+
+            // ── Data Exchange Studio (Free tier) ──
+            ["PartyKernel.DataImport"] = "false",
+            ["Identity.BulkProvisioning"] = "false",
+            ["DataTransfer.Access"] = "false",
+            ["DataTransfer.Import"] = "false",
+            ["DataTransfer.Export"] = "false",
+            ["DataTransfer.MultiSheetMigration"] = "false",
         };
     }
 
@@ -1892,9 +1956,18 @@ public static class EditionSeeder
             ["CRM.Pipelines.Custom"] = "false",
             ["CRM.ManagerGrants.Enabled"] = "false",
             ["CRM.Activities.Enabled"] = "false",
+            ["CRM.DataImport"] = "true",
             ["CRM.MaxPipelines"] = "0",
             ["CRM.MaxLeads"] = "0",
             ["CRM.MaxOpportunities"] = "0",
+
+            // ── Data Exchange Studio (Standard tier) ──
+            ["PartyKernel.DataImport"] = "true",
+            ["Identity.BulkProvisioning"] = "true",
+            ["DataTransfer.Access"] = "true",
+            ["DataTransfer.Import"] = "true",
+            ["DataTransfer.Export"] = "true",
+            ["DataTransfer.MultiSheetMigration"] = "false",
         };
     }
 

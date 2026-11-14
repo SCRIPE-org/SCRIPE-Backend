@@ -1,4 +1,5 @@
-﻿using Entitlements.Domain.Entities;
+﻿using Core.Application.Abstractions;
+using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Domain.Specifications;
 using Entitlements.Infrastructure.Persistence;
@@ -429,5 +430,234 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
                         .SetProperty(q => q.UsagePeriodStartUtc, periodStartUtc),
                 ct
             );
+    }
+
+    public async Task<QuotaCounterSnapshot> GetQuotaStatusAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    )
+    {
+        var counter = await _db.QuotaCounters
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                q => q.TenantId == tenantId && q.ResourceType == resourceType && !q.IsDeleted,
+                ct
+            );
+
+        if (counter is null)
+        {
+            return new QuotaCounterSnapshot(false, 0, 0, -1, int.MaxValue);
+        }
+
+        var remaining = counter.Max == -1
+            ? int.MaxValue
+            : Math.Max(0, counter.Max - counter.Used - counter.Reserved);
+
+        int? poolMax = null;
+        int? poolUsage = null;
+        if (counter.PoolRootTenantId.HasValue)
+        {
+            var rootCounter = await _db.QuotaCounters
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    q => q.TenantId == counter.PoolRootTenantId.Value && q.ResourceType == resourceType && !q.IsDeleted,
+                    ct
+                );
+
+            if (rootCounter is not null && rootCounter.PoolMax != -1)
+            {
+                poolMax = rootCounter.PoolMax;
+                poolUsage = await GetPoolUsageAsync(counter.PoolRootTenantId.Value, resourceType, ct);
+                remaining = Math.Min(remaining, Math.Max(0, rootCounter.PoolMax - poolUsage.Value));
+            }
+        }
+
+        return new QuotaCounterSnapshot(
+            IsEnforced: true,
+            Used: counter.Used,
+            Reserved: counter.Reserved,
+            MaxLimit: counter.Max,
+            RemainingSlots: remaining,
+            PoolRootTenantId: counter.PoolRootTenantId,
+            PoolMax: poolMax,
+            PoolUsage: poolUsage
+        );
+    }
+
+    public async Task<QuotaLeaseOutcome> TryReserveSlotsAsync(
+        Guid tenantId,
+        string resourceType,
+        int count,
+        TimeSpan ttl,
+        string correlationKey,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        if (count == 0)
+        {
+            var snap = await GetQuotaStatusAsync(tenantId, resourceType, ct);
+            return new QuotaLeaseOutcome(true, null, 0, snap.RemainingSlots, snap.MaxLimit, null);
+        }
+
+        var counter = await GetAsync(tenantId, resourceType, ct);
+        if (counter is null)
+        {
+            LogNoQuotaCounterFound(tenantId, resourceType);
+            return new QuotaLeaseOutcome(true, null, count, int.MaxValue, -1, null);
+        }
+
+        if (counter.PoolRootTenantId.HasValue)
+        {
+            var rootCounter = await GetAsync(counter.PoolRootTenantId.Value, resourceType, ct);
+            if (rootCounter is not null && rootCounter.PoolMax != -1)
+            {
+                var poolUsage = await GetPoolUsageAsync(counter.PoolRootTenantId.Value, resourceType, ct);
+                if (poolUsage + count > rootCounter.PoolMax)
+                {
+                    var remPool = Math.Max(0, rootCounter.PoolMax - poolUsage);
+                    return new QuotaLeaseOutcome(
+                        false,
+                        null,
+                        0,
+                        remPool,
+                        rootCounter.PoolMax,
+                        $"Pool quota exceeded for '{resourceType}': remaining {remPool}, requested {count}."
+                    );
+                }
+            }
+        }
+
+        var rows = await _db.QuotaCounters
+            .Where(q =>
+                q.Id == counter.Id
+                && (q.Max == -1 || q.Used + q.Reserved + count <= q.Max)
+            )
+            .ExecuteUpdateAsync(s => s.SetProperty(q => q.Reserved, q => q.Reserved + count), ct);
+
+        if (rows == 0)
+        {
+            var fresh = await GetQuotaStatusAsync(tenantId, resourceType, ct);
+            return new QuotaLeaseOutcome(
+                false,
+                null,
+                0,
+                fresh.RemainingSlots,
+                fresh.MaxLimit,
+                $"Quota exceeded for '{resourceType}': remaining {fresh.RemainingSlots}, requested {count}."
+            );
+        }
+
+        var lease = new QuotaReservationLease
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ResourceType = resourceType,
+            ReservedCount = count,
+            ConfirmedCount = 0,
+            CorrelationKey = correlationKey,
+            Status = "Active",
+            ExpiresAtUtc = DateTime.UtcNow.Add(ttl > TimeSpan.Zero ? ttl : TimeSpan.FromMinutes(30)),
+        };
+
+        _db.QuotaReservationLeases.Add(lease);
+        await _db.SaveChangesAsync(ct);
+
+        var remainingAfter = counter.Max == -1
+            ? int.MaxValue
+            : Math.Max(0, counter.Max - counter.Used - counter.Reserved - count);
+
+        return new QuotaLeaseOutcome(true, lease.Id, count, remainingAfter, counter.Max, null);
+    }
+
+    public async Task ReconcileReservationLeaseAsync(
+        Guid leaseId,
+        int actualConfirmedCount,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(actualConfirmedCount);
+
+        var lease = await _db.QuotaReservationLeases
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == leaseId && !l.IsDeleted, ct);
+
+        if (lease is null || !lease.TenantId.HasValue)
+            return;
+
+        var clampedConfirmed = Math.Min(actualConfirmedCount, lease.ReservedCount);
+        var now = DateTime.UtcNow;
+
+        // Idempotent transition guard so concurrent retries never double-credit or double-debit
+        var transitioned = await _db.QuotaReservationLeases
+            .IgnoreQueryFilters()
+            .Where(l => l.Id == leaseId && l.Status == "Active")
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(l => l.Status, "Reconciled")
+                      .SetProperty(l => l.ConfirmedCount, clampedConfirmed)
+                      .SetProperty(l => l.ReconciledAtUtc, now),
+                ct
+            );
+
+        if (transitioned == 0)
+            return;
+
+        var counter = await GetAsync(lease.TenantId.Value, lease.ResourceType, ct);
+        if (counter is null)
+            return;
+
+        var reservedDelta = lease.ReservedCount;
+        await _db.QuotaCounters
+            .Where(q => q.Id == counter.Id)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(q => q.Reserved, q => q.Reserved >= reservedDelta ? q.Reserved - reservedDelta : 0)
+                      .SetProperty(q => q.Used, q => q.Used + clampedConfirmed),
+                ct
+            );
+    }
+
+    public async Task<int> ReleaseExpiredReservationLeasesAsync(CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var expiredIds = await _db.QuotaReservationLeases
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(l => l.Status == "Active" && !l.IsDeleted && l.ExpiresAtUtc <= now)
+            .OrderBy(l => l.ExpiresAtUtc)
+            .Take(100)
+            .Select(l => new { l.Id, l.TenantId, l.ResourceType, l.ReservedCount })
+            .ToListAsync(ct);
+
+        var releasedCount = 0;
+        foreach (var item in expiredIds)
+        {
+            var transitioned = await _db.QuotaReservationLeases
+                .IgnoreQueryFilters()
+                .Where(l => l.Id == item.Id && l.Status == "Active")
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(l => l.Status, "Expired")
+                          .SetProperty(l => l.ReconciledAtUtc, now),
+                    ct
+                );
+
+            if (transitioned == 0 || !item.TenantId.HasValue)
+                continue;
+
+            var delta = item.ReservedCount;
+            await _db.QuotaCounters
+                .IgnoreQueryFilters()
+                .Where(q => q.TenantId == item.TenantId.Value && q.ResourceType == item.ResourceType && !q.IsDeleted)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(q => q.Reserved, q => q.Reserved >= delta ? q.Reserved - delta : 0),
+                    ct
+                );
+            releasedCount++;
+        }
+
+        return releasedCount;
     }
 }

@@ -3,10 +3,12 @@ using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
+using Core.Application.DataExchange;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Events;
 using Core.Infrastructure.Localization;
@@ -251,6 +253,9 @@ public static class DependencyInjection
         services.AddScoped<IUploadService, UploadService>();
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IImageService, ImageService>();
+        services.AddSingleton<OwaspSpreadsheetSecurityValidator>();
+        services.AddSingleton<ISpreadsheetStreamEngine, SpreadsheetStreamEngine>();
+        services.AddScoped<ICustomFieldBatchDataExchangeBridge, NoOpCustomFieldBatchDataExchangeBridge>();
 
         // Register SCRIPE Localization Engine (JSON-based, replaces .resx)
         services.AddScripeLocalization(options =>

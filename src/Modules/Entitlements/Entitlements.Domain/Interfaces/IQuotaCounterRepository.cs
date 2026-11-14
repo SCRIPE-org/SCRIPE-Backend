@@ -132,4 +132,47 @@ public interface IQuotaCounterRepository
         DateTime periodStartUtc,
         CancellationToken ct = default
     );
+
+    Task<QuotaLeaseOutcome> TryReserveSlotsAsync(
+        Guid tenantId,
+        string resourceType,
+        int count,
+        TimeSpan ttl,
+        string correlationKey,
+        CancellationToken ct = default
+    );
+
+    Task ReconcileReservationLeaseAsync(
+        Guid leaseId,
+        int actualConfirmedCount,
+        CancellationToken ct = default
+    );
+
+    Task<int> ReleaseExpiredReservationLeasesAsync(CancellationToken ct = default);
+
+    Task<QuotaCounterSnapshot> GetQuotaStatusAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    );
 }
+
+public sealed record QuotaLeaseOutcome(
+    bool Allowed,
+    Guid? LeaseId,
+    int ReservedCount,
+    int RemainingAfter,
+    int MaxLimit,
+    string? DenialReason
+);
+
+public sealed record QuotaCounterSnapshot(
+    bool IsEnforced,
+    int Used,
+    int Reserved,
+    int MaxLimit,
+    int RemainingSlots,
+    Guid? PoolRootTenantId = null,
+    int? PoolMax = null,
+    int? PoolUsage = null
+);

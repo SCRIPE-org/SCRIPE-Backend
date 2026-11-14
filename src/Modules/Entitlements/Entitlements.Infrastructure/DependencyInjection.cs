@@ -196,6 +196,11 @@ public static class DependencyInjection
             sp.GetRequiredService<SubscriptionReconciliationJob>()
         );
 
+        services.AddScoped<QuotaLeaseExpiryCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<QuotaLeaseExpiryCleanupJob>()
+        );
+
         // Register trial notification background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
         services.AddScoped<TrialNotificationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<TrialNotificationJob>());

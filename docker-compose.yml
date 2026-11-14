@@ -68,6 +68,7 @@ services:
       - ServiceDiscovery__Services__CatalogPricing=http://catalog-pricing:8080
       - ServiceDiscovery__Services__Finance=http://finance:8080
       - ServiceDiscovery__Services__CRM=http://crm:8080
+      - ServiceDiscovery__Services__DataTransfer=http://data-transfer:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -504,6 +505,28 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       - Database__Modules__CRM__ConnectionString=Server=host.docker.internal\SEIF;Database=CRM;User Id=sa;Password=15987412;TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── DataTransfer Module -- Port 5001 (uses SQL Server) ──
+  data-transfer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5001:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=DataTransfer
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__DataTransfer__ConnectionString=Server=host.docker.internal\SEIF;Database=DataTransfer;User Id=sa;Password=15987412;TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

@@ -33,6 +33,7 @@ public sealed class ProviderSeederParityTests
         typeof(Venue.Infrastructure.Providers.VenueFeatureProvider).Assembly,
         typeof(Finance.Infrastructure.Providers.FinanceFeatureProvider).Assembly,
         typeof(CatalogPricing.Infrastructure.Providers.CatalogPricingFeatureProvider).Assembly,
+        typeof(DataTransfer.Infrastructure.Providers.DataTransferFeatureProvider).Assembly,
     };
 
     private static Dictionary<string, Feature> BuildDummyFeatureLookup(

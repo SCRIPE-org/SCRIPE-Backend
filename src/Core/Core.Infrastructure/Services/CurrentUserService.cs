@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Constants;
+using Core.Application.DataExchange;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -54,26 +55,32 @@ public class CurrentUserService : ICurrentUser
     private bool _isResolvingPermissions;
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
+    private DataTransferActorSnapshot? Ambient =>
+        _httpContextAccessor.HttpContext is null ? DataExchangeAmbientContext.Current : null;
 
     public Guid? Id
     {
         get
         {
+            if (Ambient is { } ambient)
+                return ambient.UserId;
             var id = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             return Guid.TryParse(id, out var result) ? result : null;
         }
     }
 
-    public string? Username => User?.FindFirst(ClaimTypes.Name)?.Value;
+    public string? Username => Ambient?.Username ?? User?.FindFirst(ClaimTypes.Name)?.Value;
 
-    public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
+    public bool IsAuthenticated => Ambient is not null || (User?.Identity?.IsAuthenticated ?? false);
 
-    public bool IsAdmin => User?.FindFirst("admin")?.Value == "true";
+    public bool IsAdmin => Ambient?.IsAdmin ?? (User?.FindFirst("admin")?.Value == "true");
 
     private Guid? _claimTenantId
     {
         get
         {
+            if (Ambient is { } ambient)
+                return ambient.ClaimTenantId;
             var tenantId = User?.FindFirst("tenantId")?.Value;
             return Guid.TryParse(tenantId, out var result) ? result : null;
         }
@@ -119,12 +126,16 @@ public class CurrentUserService : ICurrentUser
     /// </summary>
     public Guid? ClaimTenantId => _claimTenantId;
 
-    public string? TenantHierarchyPath => User?.FindFirst("hierarchy_path")?.Value;
+    public string? TenantHierarchyPath =>
+        Ambient?.TenantHierarchyPath ?? User?.FindFirst("hierarchy_path")?.Value;
 
     public bool IncludeChildTenants
     {
         get
         {
+            if (Ambient is { } ambient)
+                return ambient.IncludeChildTenants && !string.IsNullOrEmpty(ambient.TenantHierarchyPath);
+
             // Security: Only allow hierarchy mode if user HAS a hierarchy path (from InheritToChildren role)
             if (string.IsNullOrEmpty(TenantHierarchyPath))
                 return false;
@@ -157,6 +168,9 @@ public class CurrentUserService : ICurrentUser
                 return isProtected;
             }
 
+            if (Ambient is { } ambient)
+                return ambient.IsSystemProtectedAdmin;
+
             return false;
         }
     }
@@ -165,6 +179,11 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (Ambient is { } ambient)
+            {
+                return HasPermission("tenants.drill_down") ? ambient.ContextTenantId : null;
+            }
+
             var context = _httpContextAccessor.HttpContext;
             if (context is null || !HasPermission("tenants.drill_down"))
             {
@@ -202,6 +221,12 @@ public class CurrentUserService : ICurrentUser
                 return _cachedRoles;
             }
 
+            if (Ambient is { } ambient && ambient.Roles.Count > 0)
+            {
+                _cachedRoles = ambient.Roles;
+                return _cachedRoles;
+            }
+
             return [];
         }
     }
@@ -221,6 +246,12 @@ public class CurrentUserService : ICurrentUser
             )
             {
                 _cachedPermissions = permissions;
+                return _cachedPermissions;
+            }
+
+            if (Ambient is { } ambient && ambient.Permissions.Count > 0)
+            {
+                _cachedPermissions = [.. ambient.Permissions];
                 return _cachedPermissions;
             }
 
@@ -244,6 +275,12 @@ public class CurrentUserService : ICurrentUser
         )
         {
             _cachedPermissions = permissions;
+            return _cachedPermissions.Contains(permission);
+        }
+
+        if (Ambient is { } ambient && ambient.Permissions.Count > 0)
+        {
+            _cachedPermissions = [.. ambient.Permissions];
             return _cachedPermissions.Contains(permission);
         }
 
@@ -390,11 +427,11 @@ public class CurrentUserService : ICurrentUser
     /// Handles X-Forwarded-For when behind a reverse proxy (if ForwardedHeaders middleware is enabled).
     /// </summary>
     public string? IpAddress =>
-        _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+        Ambient?.IpAddress ?? _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     /// <summary>
     /// Client User-Agent from Request headers.
     /// </summary>
     public string? UserAgent =>
-        _httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString();
+        Ambient?.UserAgent ?? _httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString();
 }

@@ -200,6 +200,17 @@ public interface IEntityLookupProvider
         EntityLookupScope scope,
         CancellationToken ct
     );
+
+    /// <summary>
+    /// Batch-resolves natural keys (codes, emails, names, titles — never raw GUIDs) in bounded &lt;= 200-key
+    /// sub-batches, enforcing caller view permission, active data scope, and !IsDeleted.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        EntityLookupScope scope,
+        CancellationToken ct
+    ) => Task.FromResult<IReadOnlyDictionary<string, EntityLookupRow>>(new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase));
 }
 
 /// <summary>
@@ -298,6 +309,12 @@ public interface IEntityLookupRegistry
         string entityTypeKey,
         Guid entityId,
         CancellationToken ct
+    );
+
+    Task<Result<IReadOnlyDictionary<string, EntityLookupItem>>> ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        CancellationToken ct = default
     );
 
     /// <summary>

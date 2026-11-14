@@ -61,7 +61,7 @@ public sealed class DatabaseOptionsSchemaTests
     {
         var options = new DatabaseOptions
         {
-            Mode = "Single",
+            Mode = "Multi",
             Provider = "PostgreSql",
             Modules = { ["SpecialModule"] = new ModuleDatabaseOptions { Provider = "Oracle" } },
         };

@@ -240,4 +240,96 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
             return null;
         }
     }
+
+    public async Task<QuotaReservationLeaseResult> TryReserveSlotsAsync(
+        Guid tenantId,
+        string resourceType,
+        int count,
+        TimeSpan ttl,
+        string correlationKey,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            var outcome = await repo.TryReserveSlotsAsync(tenantId, resourceType, count, ttl, correlationKey, ct);
+            return new QuotaReservationLeaseResult(
+                outcome.Allowed,
+                outcome.LeaseId,
+                outcome.ReservedCount,
+                outcome.RemainingAfter,
+                outcome.MaxLimit,
+                outcome.DenialReason
+            );
+        }
+        catch (Exception ex)
+        {
+            LogTryReserveSlotError(ex, tenantId, resourceType);
+            return new QuotaReservationLeaseResult(false, null, 0, 0, 0, "Quota verification failed (fail-closed).");
+        }
+    }
+
+    public async Task ReconcileReservationLeaseAsync(
+        Guid leaseId,
+        int actualConfirmedCount,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            await repo.ReconcileReservationLeaseAsync(leaseId, actualConfirmedCount, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error reconciling QuotaReservationLease {LeaseId}", leaseId);
+        }
+    }
+
+    public async Task<int> ReleaseExpiredReservationLeasesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            return await repo.ReleaseExpiredReservationLeasesAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error releasing expired QuotaReservationLeases");
+            return 0;
+        }
+    }
+
+    public async Task<QuotaStatusSnapshot> GetQuotaStatusAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            var snap = await repo.GetQuotaStatusAsync(tenantId, resourceType, ct);
+            return new QuotaStatusSnapshot(
+                snap.IsEnforced,
+                snap.Used,
+                snap.Reserved,
+                snap.MaxLimit,
+                snap.RemainingSlots,
+                snap.PoolRootTenantId,
+                snap.PoolMax,
+                snap.PoolUsage
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error reading quota status for {TenantId}/{ResourceType}", tenantId, resourceType);
+            return new QuotaStatusSnapshot(true, 0, 0, 0, 0);
+        }
+    }
 }

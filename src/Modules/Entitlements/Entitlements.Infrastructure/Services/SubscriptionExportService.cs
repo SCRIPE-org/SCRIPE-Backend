@@ -2,6 +2,7 @@
 
 using System.Text;
 using ClosedXML.Excel;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Services.Export;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -665,10 +666,13 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         return Task.FromResult(result);
     }
 
-    private static string Esc(string v) =>
-        v.Contains('"') || v.Contains(',') || v.Contains('\n') || v.Contains('\r')
-            ? $"\"{v.Replace("\"", "\"\"")}\""
-            : v;
+    private static string Esc(string v)
+    {
+        var safe = CsvFormulaGuard.Neutralize(v);
+        return safe.Contains('"') || safe.Contains(',') || safe.Contains('\n') || safe.Contains('\r')
+            ? $"\"{safe.Replace("\"", "\"\"")}\""
+            : safe;
+    }
 
     // ════════════════════════════════════════════════════════════════
     //  PDF  ·  QuestPDF  ·  Landscape A4

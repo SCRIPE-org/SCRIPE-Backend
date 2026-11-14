@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Core.Application.Abstractions;
+using Core.Application.DataExchange;
 using Core.Application.DTOs;
 using CsvHelper;
 using CsvHelper.Configuration;
@@ -47,17 +48,17 @@ public sealed class CsvExportService
         foreach (var row in data.Rows)
         {
             ct.ThrowIfCancellationRequested();
-            csv.WriteField(row.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"));
-            csv.WriteField(row.EventType);
-            csv.WriteField(row.HttpMethod ?? "");
-            csv.WriteField(row.Endpoint ?? "");
-            csv.WriteField(row.EntityType ?? "");
-            csv.WriteField(row.EntityId ?? "");
-            csv.WriteField(row.Username ?? "");
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")));
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.EventType));
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.HttpMethod));
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.Endpoint));
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.EntityType));
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.EntityId));
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.Username));
             csv.WriteField(row.IsAdmin ? "Yes" : "No");
-            csv.WriteField(row.IpAddress ?? "");
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.IpAddress));
             csv.WriteField(row.IsSuccess ? "Success" : "Failed");
-            csv.WriteField(row.ErrorMessage ?? "");
+            csv.WriteField(CsvFormulaGuard.Neutralize(row.ErrorMessage));
             csv.NextRecord();
         }
 

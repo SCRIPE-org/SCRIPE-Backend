@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 
@@ -197,6 +198,75 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
                 )
             )
             : Result.Success(row.Item);
+    }
+
+    public async Task<Result<IReadOnlyDictionary<string, EntityLookupItem>>> ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        CancellationToken ct = default
+    )
+    {
+        var (entityType, provider, scope, failure) = await ResolveGatesAsync(entityTypeKey, ct);
+        if (failure is not null)
+        {
+            return Result.Failure<IReadOnlyDictionary<string, EntityLookupItem>>(failure);
+        }
+
+        if (!provider!.EnforcesScopeInSearchQuery || !provider.EnforcesFieldVisibilityForResolution)
+        {
+            return Result.Failure<IReadOnlyDictionary<string, EntityLookupItem>>(
+                Error.Problem(
+                    ErrorCodes.LookupScopeUnavailable,
+                    "This lookup is temporarily unavailable for batch resolution."
+                )
+            );
+        }
+
+        var sanitizedKeys = new List<string>();
+        foreach (var rawKey in naturalKeys)
+        {
+            var normalized = rawKey?.Trim();
+            if (string.IsNullOrEmpty(normalized))
+                continue;
+
+            // Block raw internal GUID probing as a natural lookup key
+            if (SpreadsheetValueNormalizer.LooksLikeRawGuid(normalized))
+            {
+                return Result.Failure<IReadOnlyDictionary<string, EntityLookupItem>>(
+                    Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        $"Lookup key '{normalized}' for '{entityType!.Key}' cannot be a raw internal GUID; supply a natural code, email, or name."
+                    )
+                );
+            }
+
+            sanitizedKeys.Add(normalized);
+        }
+
+        var distinctKeys = sanitizedKeys.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var resolved = new Dictionary<string, EntityLookupItem>(StringComparer.OrdinalIgnoreCase);
+
+        // Partition IN (...) queries into <= 200-key batches (safe for Oracle 1,000 IN limit & SQL Server 2,100 params)
+        foreach (var chunk in distinctKeys.Chunk(200))
+        {
+            ct.ThrowIfCancellationRequested();
+            var batchResult = await provider.ResolveByNaturalKeysBatchAsync(
+                entityType!.Key,
+                chunk,
+                scope!,
+                ct
+            );
+
+            foreach (var (key, row) in batchResult)
+            {
+                if (scope!.Permits(row.TenantId))
+                {
+                    resolved[key] = row.Item;
+                }
+            }
+        }
+
+        return Result.Success<IReadOnlyDictionary<string, EntityLookupItem>>(resolved);
     }
 
     /// <summary>
