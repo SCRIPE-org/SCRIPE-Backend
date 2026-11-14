@@ -186,6 +186,34 @@ public sealed class SaveDataExchangePresetCommandHandler(IDataExchangeOrchestrat
 }
 
 /// <summary>
+/// Marks a tenant-scoped saved column-mapping preset as the default preset for its entity.
+/// </summary>
+public sealed record SetDefaultDataExchangePresetCommand(
+    Guid PresetId,
+    string? IdempotencyKey = null
+) : ICommand<DataExchangeSavedPresetDto>, IIdempotentCommand, IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Access";
+
+    public string? IdempotencyKey { get; init; } =
+        IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
+
+    bool IIdempotentCommand.IsResponseCacheable => false;
+}
+
+/// <summary>
+/// Handles <see cref="SetDefaultDataExchangePresetCommand"/> via <see cref="IDataExchangeOrchestrator"/>.
+/// </summary>
+public sealed class SetDefaultDataExchangePresetCommandHandler(IDataExchangeOrchestrator orchestrator)
+    : IRequestHandler<SetDefaultDataExchangePresetCommand, Result<DataExchangeSavedPresetDto>>
+{
+    public Task<Result<DataExchangeSavedPresetDto>> Handle(
+        SetDefaultDataExchangePresetCommand request,
+        CancellationToken cancellationToken
+    ) => orchestrator.SetDefaultPresetAsync(request.PresetId, cancellationToken);
+}
+
+/// <summary>
 /// Soft-deletes a tenant-scoped saved column-mapping preset.
 /// </summary>
 public sealed record DeleteDataExchangePresetCommand(

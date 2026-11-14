@@ -19,13 +19,8 @@ namespace API.Controllers.DataTransfer;
 /// pre-flight dry-run &amp; hard quota checks, partial-commit single/multi-sheet import,
 /// formula-safe exports, mapping presets, and job history dispatched via AstraFlow Mediator.
 /// </summary>
-[ApiController]
-[ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/data-transfer")]
-[BelongsToModule("DataTransfer")]
-[Authorize]
-[AdminOnly]
-[EnableRateLimiting("per-user")]
+[ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/data-transfer")]
+[BelongsToModule("DataTransfer"), Authorize, EnableRateLimiting("per-user")]
 public sealed class DataTransferController(ISender mediator) : ControllerBase
 {
     /// <summary>
@@ -189,6 +184,18 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     )
     {
         var result = await mediator.Send(new SaveDataExchangePresetCommand(request), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Marks a saved column-mapping preset as the default for its entity within the caller's tenant.
+    /// </summary>
+    [HttpPost("presets/{id:guid}/default")]
+    [PermissionRequired("datatransfer.presets.manage")]
+    [ProducesResponseType(typeof(DataExchangeSavedPresetDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetDefaultPreset(Guid id, CancellationToken ct = default)
+    {
+        var result = await mediator.Send(new SetDefaultDataExchangePresetCommand(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

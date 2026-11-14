@@ -1,0 +1,216 @@
+using System.Text.Json;
+using Core.Application.Common;
+using Core.Application.DataExchange;
+using DataTransfer.Application.DTOs;
+using DataTransfer.Domain.Entities;
+using DataTransfer.Domain.Enums;
+
+namespace DataTransfer.Infrastructure.Services;
+
+/// <summary>
+/// Import orchestration entry point performing pre-flight validation, quota lease reservation,
+/// job ledger creation, and synchronous or background execution dispatch for <see cref="DataExchangeOrchestrator"/>.
+/// </summary>
+public sealed partial class DataExchangeOrchestrator
+{
+    /// <summary>
+    /// Executes a single-entity or multi-sheet import synchronously (when within sync threshold)
+    /// or queues it for immediate background worker execution after reserving required quota slots.
+    /// </summary>
+    /// <param name="request">Import execution request containing staged upload ID, mode, and mappings.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Import execution result or queued job summary.</returns>
+    public async Task<Result<DataExchangeExecuteImportResponseDto>> ExecuteImportAsync(
+        DataExchangeExecuteImportRequestDto request,
+        CancellationToken ct = default
+    )
+    {
+        var tenantId = ResolveTenantIdOrEmpty();
+        if (tenantId == Guid.Empty)
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+
+        var sheetSpecs = NormalizeSheetInputs(
+            request.IsMultiSheet,
+            request.EntityKey,
+            request.Mode,
+            request.Mappings,
+            request.SheetMappings
+        );
+        if (sheetSpecs.Count == 0)
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(Error.Validation("DataTransfer.MissingMappings", "Map at least one column before importing."));
+
+        foreach (var spec in sheetSpecs)
+        {
+            var gate = await EnsureImportGateAsync(tenantId, spec.EntityKey, spec.Mode, request.IsMultiSheet, requireWriteModes: true, ct);
+            if (gate.IsFailure)
+                return Result.Failure<DataExchangeExecuteImportResponseDto>(gate.Error);
+        }
+
+        // Pre-flight dry run guarantees Hard Quota Block BEFORE any write
+        var dryRun = await DryRunAsync(
+            new DataExchangeDryRunRequestDto(
+                request.UploadId,
+                request.Format,
+                request.EntityKey,
+                request.IsMultiSheet,
+                request.Mode,
+                request.OnboardingMode,
+                request.AllowCreateMissingLookups,
+                request.TimeZoneId,
+                request.Mappings,
+                request.SheetMappings
+            ),
+            ct
+        );
+        if (dryRun.IsFailure)
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(dryRun.Error);
+
+        if (!dryRun.Value.QuotaPassed)
+        {
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                Error.Validation(
+                    "DataTransfer.QuotaExceeded",
+                    dryRun.Value.QuotaDenialReason ?? "Tenant quota exceeded for requested new records."
+                )
+            );
+        }
+
+        if (
+            request.OnboardingMode == DataExchangeIdentityOnboardingMode.OneTimeAutoPassword
+            && dryRun.Value.TotalRows > OneTimePasswordSyncLimit
+        )
+        {
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                Error.Validation(
+                    "DataTransfer.OneTimePasswordLimit",
+                    $"One-time password generation supports at most {OneTimePasswordSyncLimit} rows synchronously."
+                )
+            );
+        }
+
+        var ext = FormatToExtension(ParseFormat(request.Format));
+        var stagingKey = BuildStagingBlobKey(tenantId, request.UploadId, ext);
+        var primaryProviderResult = ResolveProviderResult(request.EntityKey);
+        if (primaryProviderResult.IsFailure)
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(primaryProviderResult.Error);
+
+        var (primaryDesc, _) = await BuildEffectiveDescriptorAsync(tenantId, primaryProviderResult.Value, ct);
+        var sheetDescriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase)
+        {
+            [request.EntityKey] = primaryDesc,
+        };
+        foreach (var spec in sheetSpecs)
+        {
+            if (!sheetDescriptors.ContainsKey(spec.EntityKey))
+            {
+                var specProviderResult = ResolveProviderResult(spec.EntityKey);
+                if (specProviderResult.IsFailure)
+                    return Result.Failure<DataExchangeExecuteImportResponseDto>(specProviderResult.Error);
+
+                var (specDesc, _) = await BuildEffectiveDescriptorAsync(tenantId, specProviderResult.Value, ct);
+                sheetDescriptors[spec.EntityKey] = specDesc;
+            }
+        }
+
+        var targetQuotaResourceType = !string.IsNullOrWhiteSpace(primaryDesc.QuotaResourceType)
+            ? primaryDesc.QuotaResourceType
+            : sheetSpecs
+                .Select(s => sheetDescriptors[s.EntityKey].QuotaResourceType)
+                .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r));
+
+        var quotaEstimatedNewInserts = !string.IsNullOrWhiteSpace(targetQuotaResourceType)
+            ? dryRun
+                .Value.SheetSummaries.Where(s =>
+                    sheetDescriptors.TryGetValue(s.EntityKey, out var sDesc)
+                    && string.Equals(sDesc.QuotaResourceType, targetQuotaResourceType, StringComparison.OrdinalIgnoreCase)
+                )
+                .Sum(s => s.EstimatedNewInserts)
+            : 0;
+
+        Guid? quotaLeaseId = null;
+        var reservedSlots = 0;
+        if (!string.IsNullOrWhiteSpace(targetQuotaResourceType) && quotaEstimatedNewInserts > 0)
+        {
+            var lease = await _quotaCounter.TryReserveSlotsAsync(
+                tenantId,
+                targetQuotaResourceType,
+                quotaEstimatedNewInserts,
+                TimeSpan.FromHours(2),
+                $"datatransfer:{request.UploadId:N}",
+                ct
+            );
+            if (!lease.Allowed)
+            {
+                return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                    Error.Validation(
+                        "DataTransfer.QuotaExceeded",
+                        lease.DenialReason ?? "Hard quota reservation block prevented import."
+                    )
+                );
+            }
+            quotaLeaseId = lease.LeaseId;
+            reservedSlots = lease.ReservedCount;
+        }
+
+        var actorSnapshot = DataExchangeAmbientContext.Capture(_currentUser);
+        var job = new DataTransferJob
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Kind = request.IsMultiSheet ? DataTransferJobKind.MultiSheetMigration : DataTransferJobKind.Import,
+            EntityKey = request.EntityKey,
+            IsMultiSheet = request.IsMultiSheet,
+            ImportMode = request.Mode.ToString(),
+            OnboardingMode = request.OnboardingMode.ToString(),
+            AllowCreateMissingLookups = request.AllowCreateMissingLookups,
+            FileFormat = ext,
+            OriginalFileName = request.OriginalFileName,
+            Status = DataTransferJobStatus.Queued,
+            TotalRows = dryRun.Value.TotalRows,
+            ValidRows = dryRun.Value.ValidRows,
+            QuotaResourceType = targetQuotaResourceType,
+            QuotaLeaseId = quotaLeaseId,
+            ReservedQuotaSlots = reservedSlots,
+            SourceBlobKey = stagingKey,
+            ActorSnapshotJson = actorSnapshot is null ? null : JsonSerializer.Serialize(actorSnapshot, JsonOpts),
+            MappingJson = request.Mappings is null ? null : JsonSerializer.Serialize(request.Mappings, JsonOpts),
+            SheetMappingsJson = JsonSerializer.Serialize(sheetSpecs, JsonOpts),
+            TimeZoneId = request.TimeZoneId,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+        };
+
+        _db.Jobs.Add(job);
+        await _db.SaveChangesAsync(ct);
+
+        // Synchronous path when <= 250 rows (or OneTimeAutoPassword <= 100) AND background mode was not explicitly requested
+        if (dryRun.Value.ExecutedSyncEligible && !request.RunInBackground)
+        {
+            var (executedResult, ephemeralCredentials) = await ExecuteJobCoreAsync(job, ct);
+            return Result.Success(
+                executedResult with { EphemeralCredentials = ephemeralCredentials }
+            );
+        }
+
+        // Asynchronous queued execution: signal immediate worker for <50ms pickup (1-min cron acts as durable safety net)
+        _wakeupSignal?.Signal(job.Id);
+
+        return Result.Success(
+            new DataExchangeExecuteImportResponseDto(
+                JobId: job.Id,
+                Status: DataTransferJobStatus.Queued,
+                ExecutedSynchronously: false,
+                TotalRows: job.TotalRows,
+                CommittedRows: 0,
+                CreatedRows: 0,
+                UpdatedRows: 0,
+                RejectedRows: 0,
+                CascadeDeferredRows: 0,
+                HasRejectedWorkbook: false,
+                RejectedDownloadPath: null,
+                ErrorSummary: null,
+                EphemeralCredentials: null,
+                ProcessedRows: 0
+            )
+        );
+    }
+}

@@ -26,7 +26,8 @@ public sealed record DataExchangeEntitySummaryDto(
     bool IsImportFeatureEnabled,
     bool IsExportFeatureEnabled,
     bool CanImport,
-    bool CanExport
+    bool CanExport,
+    IReadOnlyList<string> RelatedMultiSheetEntityKeys
 );
 
 /// <summary>
@@ -43,7 +44,8 @@ public sealed record DataExchangeDescriptorResponseDto(
     bool IsExportFeatureEnabled,
     bool CanImport,
     bool CanExport,
-    IReadOnlySet<string> RestrictedFieldKeys
+    IReadOnlySet<string> RestrictedFieldKeys,
+    IReadOnlyList<string> RelatedMultiSheetEntityKeys
 );
 
 /// <summary>

@@ -4,8 +4,13 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DataTransfer.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="ExternalLegacyKeyMap"/> in schema <c>datatransfer</c>.
+/// </summary>
 public sealed class ExternalLegacyKeyMapConfiguration : IEntityTypeConfiguration<ExternalLegacyKeyMap>
 {
+    /// <summary>Configures columns and lookup indexes for <see cref="ExternalLegacyKeyMap"/>.</summary>
+    /// <param name="builder">Entity type builder for <see cref="ExternalLegacyKeyMap"/>.</param>
     public void Configure(EntityTypeBuilder<ExternalLegacyKeyMap> builder)
     {
         builder.ToTable("external_legacy_key_maps", "datatransfer");

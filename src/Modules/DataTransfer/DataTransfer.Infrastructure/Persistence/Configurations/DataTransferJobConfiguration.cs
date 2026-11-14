@@ -4,12 +4,18 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DataTransfer.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// EF Core entity configuration for <see cref="DataTransferJob"/> in schema <c>datatransfer</c>.
+/// </summary>
 public sealed class DataTransferJobConfiguration : IEntityTypeConfiguration<DataTransferJob>
 {
+    /// <summary>Configures columns, concurrency tokens, ignored domain events, and indexes.</summary>
+    /// <param name="builder">Entity type builder for <see cref="DataTransferJob"/>.</param>
     public void Configure(EntityTypeBuilder<DataTransferJob> builder)
     {
         builder.ToTable("data_transfer_jobs", "datatransfer");
         builder.HasKey(x => x.Id);
+        builder.Ignore(x => x.DomainEvents);
 
         builder.Property(x => x.EntityKey).HasMaxLength(120).IsRequired();
         builder.Property(x => x.ImportMode).HasMaxLength(32).IsRequired();

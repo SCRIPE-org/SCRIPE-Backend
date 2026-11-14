@@ -1,0 +1,243 @@
+using System.Text.Json;
+using Core.Application.Common;
+using Core.Application.DataExchange;
+using DataTransfer.Application.DTOs;
+using DataTransfer.Application.Mapping;
+using DataTransfer.Domain.Entities;
+using DataTransfer.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace DataTransfer.Infrastructure.Services;
+
+/// <summary>
+/// Job ledger querying, artifact download streaming, and cooperative cancellation
+/// for <see cref="DataExchangeOrchestrator"/>.
+/// </summary>
+public sealed partial class DataExchangeOrchestrator
+{
+    /// <summary>
+    /// Returns a paginated history of Data Exchange jobs for the current tenant.
+    /// </summary>
+    /// <param name="page">1-based page number.</param>
+    /// <param name="pageSize">Requested page size (clamped between 1 and 100).</param>
+    /// <param name="entityKey">Optional entity key filter.</param>
+    /// <param name="search">Optional case-insensitive text search.</param>
+    /// <param name="status">Optional lifecycle status filter.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Paged list of job DTOs.</returns>
+    public async Task<Result<PagedResult<DataTransferJobDto>>> ListJobsAsync(
+        int page,
+        int pageSize,
+        string? entityKey,
+        string? search = null,
+        DataTransferJobStatus? status = null,
+        CancellationToken ct = default
+    )
+    {
+        var tenantId = ResolveTenantIdOrEmpty();
+        if (tenantId == Guid.Empty)
+            return Result.Failure<PagedResult<DataTransferJobDto>>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+
+        if (!HasPerm("datatransfer.jobs.view"))
+            return Result.Failure<PagedResult<DataTransferJobDto>>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.jobs.view."));
+
+        var clampedPage = Math.Max(1, page);
+        var clampedSize = Math.Clamp(pageSize, 1, Math.Min(100, PagedResult<DataTransferJobDto>.MaxPageSize));
+
+        var query = _db.Jobs.AsNoTracking().Where(j => !j.IsDeleted && j.TenantId == tenantId);
+        if (!string.IsNullOrWhiteSpace(entityKey))
+        {
+            var canonicalKey = TryResolveProvider(entityKey, out var prov)
+                ? prov.EntityKey
+                : entityKey.Trim();
+            query = query.Where(j => j.EntityKey == canonicalKey);
+        }
+
+        if (status.HasValue)
+            query = query.Where(j => j.Status == status.Value);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(j =>
+                j.EntityKey.ToLower().Contains(term)
+                || (j.OriginalFileName != null && j.OriginalFileName.ToLower().Contains(term))
+                || (j.ErrorSummary != null && j.ErrorSummary.ToLower().Contains(term))
+                || j.ImportMode.ToLower().Contains(term)
+                || j.FileFormat.ToLower().Contains(term)
+            );
+        }
+
+        var total = await query.CountAsync(ct);
+        var rows = await query
+            .OrderByDescending(j => j.CreatedAt)
+            .Skip((clampedPage - 1) * clampedSize)
+            .Take(clampedSize)
+            .ToListAsync(ct);
+
+        return Result.Success(
+            new PagedResult<DataTransferJobDto>(rows.Select(MapJob).ToList(), total, clampedPage, clampedSize)
+        );
+    }
+
+    /// <summary>
+    /// Gets detailed status and counters for a single Data Exchange job owned by the current tenant.
+    /// </summary>
+    /// <param name="jobId">Job identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Job status DTO or not-found/forbidden failure result.</returns>
+    public async Task<Result<DataTransferJobDto>> GetJobAsync(Guid jobId, CancellationToken ct = default)
+    {
+        var tenantId = ResolveTenantIdOrEmpty();
+        if (tenantId == Guid.Empty)
+            return Result.Failure<DataTransferJobDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+
+        if (!HasPerm("datatransfer.jobs.view"))
+            return Result.Failure<DataTransferJobDto>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.jobs.view."));
+
+        var job = await _db.Jobs.AsNoTracking().FirstOrDefaultAsync(
+            j => j.Id == jobId && !j.IsDeleted && j.TenantId == tenantId,
+            ct
+        );
+        return job is null
+            ? Result.Failure<DataTransferJobDto>(Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found."))
+            : Result.Success(MapJob(job));
+    }
+
+    /// <summary>
+    /// Downloads an expired-safe rejected-rows workbook or exported spreadsheet stream for a job.
+    /// </summary>
+    /// <param name="jobId">Job identifier.</param>
+    /// <param name="artifactKind">Artifact kind (<c>rejected</c> or <c>export</c>).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Stream artifact descriptor or not-found/forbidden failure result.</returns>
+    public async Task<Result<DataExchangeStreamFile>> DownloadArtifactAsync(
+        Guid jobId,
+        string artifactKind,
+        CancellationToken ct = default
+    )
+    {
+        var tenantId = ResolveTenantIdOrEmpty();
+        if (tenantId == Guid.Empty)
+            return Result.Failure<DataExchangeStreamFile>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+
+        if (!HasPerm("datatransfer.jobs.view"))
+            return Result.Failure<DataExchangeStreamFile>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.jobs.view."));
+
+        var job = await _db.Jobs.AsNoTracking().FirstOrDefaultAsync(
+            j => j.Id == jobId && !j.IsDeleted && j.TenantId == tenantId,
+            ct
+        );
+        if (job is null)
+            return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found."));
+
+        var isRejected = string.Equals(artifactKind, "rejected", StringComparison.OrdinalIgnoreCase);
+        var blobKey = isRejected ? job.RejectedBlobKey : job.ExportBlobKey;
+        if (string.IsNullOrWhiteSpace(blobKey))
+            return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.ArtifactUnavailable", "Requested artifact is unavailable or expired."));
+
+        var stream = await _blobStorage.DownloadAsync(BlobContainer, blobKey, ct);
+        if (stream is null)
+            return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.ArtifactUnavailable", "Requested artifact could not be loaded from storage."));
+
+        var fileName = isRejected
+            ? $"{job.EntityKey.Replace('.', '-')}-rejected-{job.Id:N}.xlsx"
+            : $"{job.EntityKey.Replace('.', '-')}-export-{job.Id:N}.{job.FileFormat}";
+
+        return Result.Success(new DataExchangeStreamFile(stream, FormatToContentType(ParseFormat(isRejected ? "xlsx" : job.FileFormat)), fileName));
+    }
+
+    /// <summary>
+    /// Requests cancellation of a queued or running job, releasing queued quota holds immediately.
+    /// </summary>
+    /// <param name="jobId">Target job identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Updated job DTO or validation/not-found/forbidden failure result.</returns>
+    public async Task<Result<DataTransferJobDto>> CancelJobAsync(Guid jobId, CancellationToken ct = default)
+    {
+        var tenantId = ResolveTenantIdOrEmpty();
+        if (tenantId == Guid.Empty)
+            return Result.Failure<DataTransferJobDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+
+        if (!HasPerm("datatransfer.jobs.manage"))
+            return Result.Failure<DataTransferJobDto>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.jobs.manage."));
+
+        var job = await _db.Jobs.FirstOrDefaultAsync(
+            j => j.Id == jobId && !j.IsDeleted && j.TenantId == tenantId,
+            ct
+        );
+        if (job is null)
+            return Result.Failure<DataTransferJobDto>(Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found."));
+
+        var wasQueued = false;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (job.Status == DataTransferJobStatus.Cancelled)
+            {
+                _cancellationRegistry?.RequestCancel(job.Id);
+                return Result.Success(MapJob(job));
+            }
+
+            if (job.Status is not (DataTransferJobStatus.Queued or DataTransferJobStatus.Running))
+            {
+                return Result.Failure<DataTransferJobDto>(
+                    Error.Validation("DataTransfer.JobNotCancellable", $"Job in status '{job.Status}' cannot be cancelled.")
+                );
+            }
+
+            wasQueued = job.Status == DataTransferJobStatus.Queued;
+            job.Status = DataTransferJobStatus.Cancelled;
+            job.ErrorSummary = wasQueued
+                ? "Cancelled by user before processing started."
+                : "Cancellation requested by user; halting at current chunk boundary.";
+            if (wasQueued)
+                job.CompletedAtUtc ??= DateTime.UtcNow;
+            job.RowVersion = Guid.NewGuid().ToByteArray();
+
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+                break;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < 2)
+            {
+                await _db.Entry(job).ReloadAsync(ct);
+            }
+        }
+
+        _cancellationRegistry?.RequestCancel(job.Id);
+
+        if (wasQueued && job.QuotaLeaseId.HasValue)
+            await _quotaCounter.ReconcileReservationLeaseAsync(job.QuotaLeaseId.Value, 0, ct);
+
+        await _auditService.LogSecurityEventAsync(
+            "DATA_EXCHANGE_JOB_CANCELLED",
+            JsonSerializer.Serialize(new { TenantId = tenantId, JobId = job.Id, EntityKey = job.EntityKey, WasQueued = wasQueued }),
+            ct
+        );
+
+        return Result.Success(MapJob(job));
+    }
+
+    private static DataTransferJobDto MapJob(DataTransferJob job) => job.ToJobDto();
+
+    private static DataExchangeExecuteImportResponseDto BuildJobResult(DataTransferJob job, int cascadeDeferredRows) =>
+        new(
+            JobId: job.Id,
+            Status: job.Status,
+            ExecutedSynchronously: true,
+            TotalRows: job.TotalRows,
+            CommittedRows: job.CommittedRows,
+            CreatedRows: job.CreatedRows,
+            UpdatedRows: job.UpdatedRows,
+            RejectedRows: job.RejectedRows,
+            CascadeDeferredRows: cascadeDeferredRows,
+            HasRejectedWorkbook: !string.IsNullOrWhiteSpace(job.RejectedBlobKey),
+            RejectedDownloadPath: !string.IsNullOrWhiteSpace(job.RejectedBlobKey)
+                ? $"/api/v1/data-transfer/jobs/{job.Id}/download/rejected"
+                : null,
+            ErrorSummary: job.ErrorSummary,
+            EphemeralCredentials: null,
+            ProcessedRows: job.ProcessedRows
+        );
+}

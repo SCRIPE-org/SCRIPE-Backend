@@ -343,6 +343,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         rootGroup.Slug.Should().Be("data-transfer-group");
         rootGroup.FeatureFlag.Should().Be("DataTransfer.Access");
         rootGroup.Resource.Should().Be("datatransfer.jobs.view");
+        rootGroup.RequiresTenantContext.Should().BeTrue();
         rootGroup.Children.Should().HaveCount(3);
 
         var entities = rootGroup.Children![0];
@@ -352,6 +353,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         entities.Resource.Should().Be("datatransfer.jobs.view");
         entities.FeatureFlag.Should().Be("DataTransfer.Access");
         entities.SortOrder.Should().Be(1);
+        entities.RequiresTenantContext.Should().BeTrue();
 
         var jobs = rootGroup.Children[1];
         jobs.Slug.Should().Be("data-transfer-jobs");
@@ -360,6 +362,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         jobs.Resource.Should().Be("datatransfer.jobs.view");
         jobs.FeatureFlag.Should().Be("DataTransfer.Access");
         jobs.SortOrder.Should().Be(2);
+        jobs.RequiresTenantContext.Should().BeTrue();
 
         var presets = rootGroup.Children[2];
         presets.Slug.Should().Be("data-transfer-presets");
@@ -368,6 +371,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         presets.Resource.Should().Be("datatransfer.presets.view");
         presets.FeatureFlag.Should().Be("DataTransfer.Access");
         presets.SortOrder.Should().Be(3);
+        presets.RequiresTenantContext.Should().BeTrue();
     }
 
     [Fact]

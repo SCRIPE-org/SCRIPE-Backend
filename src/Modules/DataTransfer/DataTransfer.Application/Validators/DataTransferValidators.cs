@@ -146,6 +146,18 @@ public sealed class SaveDataExchangePresetCommandValidator
 }
 
 /// <summary>
+/// Validates <see cref="SetDefaultDataExchangePresetCommand"/>.
+/// </summary>
+public sealed class SetDefaultDataExchangePresetCommandValidator
+    : AbstractValidator<SetDefaultDataExchangePresetCommand>
+{
+    public SetDefaultDataExchangePresetCommandValidator()
+    {
+        RuleFor(x => x.PresetId).NotEmpty();
+    }
+}
+
+/// <summary>
 /// Validates <see cref="DeleteDataExchangePresetCommand"/>.
 /// </summary>
 public sealed class DeleteDataExchangePresetCommandValidator

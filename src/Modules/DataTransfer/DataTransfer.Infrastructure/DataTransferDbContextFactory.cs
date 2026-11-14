@@ -14,7 +14,12 @@ public abstract class BaseDataTransferDbContextFactory<TContext> : IDesignTimeDb
             {
             protected abstract string ProviderName { get; }
 
-            public TContext CreateDbContext(string[] args)
+    /// <summary>
+    /// Creates a new <typeparamref name="TContext"/> instance configured for design-time tooling.
+    /// </summary>
+    /// <param name="args">Design-time command-line arguments.</param>
+    /// <returns>A configured database context instance.</returns>
+    public TContext CreateDbContext(string[] args)
             {
             var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
             var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
@@ -121,6 +126,7 @@ public abstract class BaseDataTransferDbContextFactory<TContext> : IDesignTimeDb
                   }
                   }
 
+                  /// <summary>Design-time EF factory targeting SQL Server for DataTransfer migrations.</summary>
                   public class SqlServerDataTransferDbContextFactory : BaseDataTransferDbContextFactory
                   <SqlServerDataTransferDbContext>
                         {
@@ -134,6 +140,7 @@ public abstract class BaseDataTransferDbContextFactory<TContext> : IDesignTimeDb
                         }
                         }
 
+                        /// <summary>Design-time EF factory targeting Oracle for DataTransfer migrations.</summary>
                         public class OracleDataTransferDbContextFactory : BaseDataTransferDbContextFactory
                         <OracleDataTransferDbContext>
                               {
@@ -150,6 +157,7 @@ public abstract class BaseDataTransferDbContextFactory<TContext> : IDesignTimeDb
                               }
                               }
 
+                              /// <summary>Design-time EF factory targeting PostgreSQL for DataTransfer migrations.</summary>
                               public class PostgreSqlDataTransferDbContextFactory :
                               BaseDataTransferDbContextFactory<PostgreSqlDataTransferDbContext>
                                     {

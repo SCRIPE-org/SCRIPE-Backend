@@ -32,6 +32,7 @@ public sealed class DataTransferMenuProvider : IModuleMenuProvider
                 SortOrder: 85,
                 Resource: "datatransfer.jobs.view",
                 FeatureFlag: "DataTransfer.Access",
+                RequiresTenantContext: true,
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -42,7 +43,8 @@ public sealed class DataTransferMenuProvider : IModuleMenuProvider
                         Route: "/admin/data-exchange",
                         Resource: "datatransfer.jobs.view",
                         FeatureFlag: "DataTransfer.Access",
-                        SortOrder: 1
+                        SortOrder: 1,
+                        RequiresTenantContext: true
                     ),
                     new(
                         Slug: "data-transfer-jobs",
@@ -52,7 +54,8 @@ public sealed class DataTransferMenuProvider : IModuleMenuProvider
                         Route: "/admin/data-exchange/jobs",
                         Resource: "datatransfer.jobs.view",
                         FeatureFlag: "DataTransfer.Access",
-                        SortOrder: 2
+                        SortOrder: 2,
+                        RequiresTenantContext: true
                     ),
                     new(
                         Slug: "data-transfer-presets",
@@ -62,7 +65,8 @@ public sealed class DataTransferMenuProvider : IModuleMenuProvider
                         Route: "/admin/data-exchange/presets",
                         Resource: "datatransfer.presets.view",
                         FeatureFlag: "DataTransfer.Access",
-                        SortOrder: 3
+                        SortOrder: 3,
+                        RequiresTenantContext: true
                     ),
                 }.AsReadOnly()
             ),

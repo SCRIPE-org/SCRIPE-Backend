@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using System.Text;
 using Core.Application.DataExchange;
 using DataTransfer.Application.DTOs;
@@ -10,7 +9,7 @@ namespace DataTransfer.Infrastructure.Services;
 /// exact/alias/fuzzy column matching, diagnostic header detection, strict type &amp; domain validation,
 /// and topological DAG sorting across parent-child migration sheets.
 /// </summary>
-internal static class DataExchangeMappingHelper
+internal static partial class DataExchangeMappingHelper
 {
     public static IReadOnlyList<DataExchangeSuggestedMappingDto> AutoMapHeaders(
         IReadOnlyList<string> headers,
@@ -46,76 +45,7 @@ internal static class DataExchangeMappingHelper
             }
 
             var normalizedHeader = NormalizeToken(header);
-            DataExchangeColumnDescriptor? matched = null;
-            var confidence = "unmapped";
-
-            // 1. Exact key or display name match
-            foreach (var col in mappableColumns)
-            {
-                if (claimedTargets.Contains(col.Key))
-                    continue;
-
-                if (
-                    NormalizeToken(col.Key) == normalizedHeader
-                    || NormalizeToken(col.DisplayNameEn) == normalizedHeader
-                    || NormalizeToken(col.DisplayNameAr) == normalizedHeader
-                )
-                {
-                    matched = col;
-                    confidence = "exact";
-                    break;
-                }
-            }
-
-            // 2. Alias match
-            if (matched is null)
-            {
-                foreach (var col in mappableColumns)
-                {
-                    if (claimedTargets.Contains(col.Key) || col.Aliases is null)
-                        continue;
-
-                    if (col.Aliases.Any(a => NormalizeToken(a) == normalizedHeader))
-                    {
-                        matched = col;
-                        confidence = "alias";
-                        break;
-                    }
-                }
-            }
-
-            // 3. Fuzzy normalized Levenshtein score >= 0.72
-            if (matched is null && !string.IsNullOrEmpty(normalizedHeader))
-            {
-                var bestScore = 0.0;
-                foreach (var col in mappableColumns)
-                {
-                    if (claimedTargets.Contains(col.Key))
-                        continue;
-
-                    var candidates = new List<string>
-                    {
-                        NormalizeToken(col.Key),
-                        NormalizeToken(col.DisplayNameEn),
-                        NormalizeToken(col.DisplayNameAr),
-                    };
-                    if (col.Aliases is not null)
-                        candidates.AddRange(col.Aliases.Select(NormalizeToken));
-
-                    foreach (var candidate in candidates)
-                    {
-                        if (string.IsNullOrEmpty(candidate))
-                            continue;
-                        var score = ComputeSimilarity(normalizedHeader, candidate);
-                        if (score >= 0.72 && score > bestScore)
-                        {
-                            bestScore = score;
-                            matched = col;
-                            confidence = "fuzzy";
-                        }
-                    }
-                }
-            }
+            var (matched, confidence) = MatchHeaderToColumn(normalizedHeader, mappableColumns, claimedTargets);
 
             if (matched is not null)
                 claimedTargets.Add(matched.Key);
@@ -134,493 +64,9 @@ internal static class DataExchangeMappingHelper
         return suggestions;
     }
 
-    public static List<DataExchangeRowValidationError> ValidateAndNormalizeRow(
-        string sheetName,
-        int rowNumber,
-        IReadOnlyDictionary<string, string?> rawCells,
-        IReadOnlyList<DataExchangeColumnMapping> mappings,
-        IReadOnlyDictionary<string, DataExchangeColumnDescriptor> columnsByKey,
-        DataExchangeImportMode mode,
-        out Dictionary<string, string?> normalizedValues
-    )
-    {
-        normalizedValues = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        var errors = new List<DataExchangeRowValidationError>();
-        var mappedTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var mapping in mappings)
-        {
-            if (
-                string.IsNullOrWhiteSpace(mapping.TargetFieldKey)
-                || SpreadsheetValueNormalizer.IsDiagnosticHeader(mapping.SourceColumnHeader)
-                || SpreadsheetValueNormalizer.IsDiagnosticHeader(mapping.TargetFieldKey)
-            )
-            {
-                continue;
-            }
-
-            if (!columnsByKey.TryGetValue(mapping.TargetFieldKey, out var col))
-            {
-                errors.Add(
-                    new DataExchangeRowValidationError(
-                        rowNumber,
-                        sheetName,
-                        mapping.TargetFieldKey,
-                        "UNKNOWN_COLUMN",
-                        $"Column '{mapping.TargetFieldKey}' is not registered or is restricted for this entity."
-                    )
-                );
-                continue;
-            }
-
-            if (
-                !col.IsMappable
-                || col.IsAutoGenerated
-                || col.Direction == DataExchangeFieldDirection.ExportOnly
-                || col.Direction == DataExchangeFieldDirection.SystemGenerated
-                || DataExchangeSecurityPolicy.IsImportDeniedField(col.Key)
-            )
-            {
-                errors.Add(
-                    new DataExchangeRowValidationError(
-                        rowNumber,
-                        sheetName,
-                        col.Key,
-                        "UNMAPPABLE_SYSTEM_COLUMN",
-                        $"System-generated column '{col.Key}' cannot be written by import."
-                    )
-                );
-                continue;
-            }
-
-            mappedTargets.Add(col.Key);
-            rawCells.TryGetValue(mapping.SourceColumnHeader, out var rawValue);
-            var cleanValue = SpreadsheetValueNormalizer.ApplyTransform(rawValue, mapping.Transform);
-
-            if (SpreadsheetValueNormalizer.LooksLikeMaskedSentinel(cleanValue))
-            {
-                errors.Add(
-                    new DataExchangeRowValidationError(
-                        rowNumber,
-                        sheetName,
-                        col.Key,
-                        "MASKED_SENTINEL",
-                        $"Column '{col.Key}' contains a redacted sentinel value that cannot overwrite live data."
-                    )
-                );
-                continue;
-            }
-
-            if (string.IsNullOrEmpty(cleanValue))
-            {
-                var requiredHere =
-                    col.IsRequired && (mode == DataExchangeImportMode.Insert || !col.IsNullable);
-                if (requiredHere && mode != DataExchangeImportMode.Update)
-                {
-                    errors.Add(
-                        new DataExchangeRowValidationError(
-                            rowNumber,
-                            sheetName,
-                            col.Key,
-                            "REQUIRED_VALUE_MISSING",
-                            $"Required field '{col.DisplayNameEn}' is empty."
-                        )
-                    );
-                }
-                else
-                {
-                    normalizedValues[col.Key] = null;
-                }
-                continue;
-            }
-
-            switch (col.DataType)
-            {
-                case DataExchangeColumnType.Int:
-                    if (
-                        !SpreadsheetValueNormalizer.TryParseInt64Strict(
-                            cleanValue,
-                            mapping.Transform,
-                            out var intVal
-                        )
-                    )
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "INVALID_INTEGER",
-                                $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid whole number."
-                            )
-                        );
-                        continue;
-                    }
-                    if (
-                        (col.MinValue.HasValue && intVal < col.MinValue.Value)
-                        || (col.MaxValue.HasValue && intVal > col.MaxValue.Value)
-                    )
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "OUT_OF_RANGE",
-                                $"Value '{intVal}' in '{col.DisplayNameEn}' is outside allowed range [{col.MinValue}..{col.MaxValue}]."
-                            )
-                        );
-                        continue;
-                    }
-                    normalizedValues[col.Key] = intVal.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    break;
-
-                case DataExchangeColumnType.Decimal:
-                    if (
-                        !SpreadsheetValueNormalizer.TryParseDecimalStrict(
-                            cleanValue,
-                            mapping.Transform,
-                            out var decVal
-                        )
-                    )
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "INVALID_DECIMAL",
-                                $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid decimal number."
-                            )
-                        );
-                        continue;
-                    }
-                    if (
-                        (col.MinValue.HasValue && decVal < col.MinValue.Value)
-                        || (col.MaxValue.HasValue && decVal > col.MaxValue.Value)
-                    )
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "OUT_OF_RANGE",
-                                $"Value '{decVal}' in '{col.DisplayNameEn}' is outside allowed range [{col.MinValue}..{col.MaxValue}]."
-                            )
-                        );
-                        continue;
-                    }
-                    normalizedValues[col.Key] = decVal.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    break;
-
-                case DataExchangeColumnType.Bool:
-                    if (!SpreadsheetValueNormalizer.TryParseBooleanStrict(cleanValue, out var boolVal))
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "INVALID_BOOLEAN",
-                                $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a recognized boolean (true/false/yes/no/1/0)."
-                            )
-                        );
-                        continue;
-                    }
-                    normalizedValues[col.Key] = boolVal ? "true" : "false";
-                    break;
-
-                case DataExchangeColumnType.Date:
-                case DataExchangeColumnType.DateTime:
-                    if (
-                        !SpreadsheetValueNormalizer.TryParseDateTimeUtcStrict(
-                            cleanValue,
-                            mapping.Transform?.DateFormat,
-                            mapping.Transform?.SourceTimeZoneId,
-                            out var utcDt
-                        )
-                    )
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "INVALID_DATE",
-                                $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid date/timestamp."
-                            )
-                        );
-                        continue;
-                    }
-                    normalizedValues[col.Key] = utcDt.ToString("O");
-                    break;
-
-                case DataExchangeColumnType.Enum:
-                    if (col.AllowedValues is { Count: > 0 })
-                    {
-                        var matchedEnum = col.AllowedValues.FirstOrDefault(v =>
-                            string.Equals(v, cleanValue, StringComparison.OrdinalIgnoreCase)
-                        );
-                        if (matchedEnum is null)
-                        {
-                            var normalizedTokenKey = SpreadsheetValueNormalizer.NormalizeTokenKey(cleanValue);
-                            if (!string.IsNullOrEmpty(normalizedTokenKey))
-                            {
-                                matchedEnum = col.AllowedValues.FirstOrDefault(v =>
-                                    string.Equals(
-                                        SpreadsheetValueNormalizer.NormalizeTokenKey(v),
-                                        normalizedTokenKey,
-                                        StringComparison.Ordinal
-                                    )
-                                );
-                            }
-                        }
-                        if (matchedEnum is null)
-                        {
-                            errors.Add(
-                                new DataExchangeRowValidationError(
-                                    rowNumber,
-                                    sheetName,
-                                    col.Key,
-                                    "INVALID_ENUM_VALUE",
-                                    $"Value '{cleanValue}' in '{col.DisplayNameEn}' must be one of: {string.Join(", ", col.AllowedValues)}."
-                                )
-                            );
-                            continue;
-                        }
-                        normalizedValues[col.Key] = matchedEnum;
-                    }
-                    else
-                    {
-                        normalizedValues[col.Key] = cleanValue;
-                    }
-                    break;
-
-                case DataExchangeColumnType.Email:
-                    var shouldNormalizeEmail = mapping.Transform?.NormalizeEmailAddress ?? true;
-                    var candidateEmail = shouldNormalizeEmail
-                        ? SpreadsheetValueNormalizer.NormalizeEmailAddress(cleanValue)
-                        : cleanValue.Trim();
-                    if (
-                        string.IsNullOrEmpty(candidateEmail)
-                        || !MailAddress.TryCreate(candidateEmail, out var parsedMail)
-                        || !string.Equals(
-                            parsedMail.Address,
-                            candidateEmail,
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                    )
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "INVALID_EMAIL",
-                                $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid email address."
-                            )
-                        );
-                        continue;
-                    }
-                    normalizedValues[col.Key] = candidateEmail.Trim().ToLowerInvariant();
-                    break;
-
-                case DataExchangeColumnType.Phone:
-                    var phoneDigits = SpreadsheetValueNormalizer.NormalizeDigits(cleanValue);
-                    if (SpreadsheetValueNormalizer.LooksLikeScientificNotation(phoneDigits))
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "SCIENTIFIC_NOTATION_CORRUPTION",
-                                $"Phone value '{cleanValue}' appears corrupted into scientific notation by Excel."
-                            )
-                        );
-                        continue;
-                    }
-                    var digitCount = phoneDigits.Count(char.IsDigit);
-                    if (digitCount < 6)
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "INVALID_PHONE",
-                                $"Phone value '{cleanValue}' must contain at least 6 digits."
-                            )
-                        );
-                        continue;
-                    }
-                    normalizedValues[col.Key] = SpreadsheetValueNormalizer.NormalizePhoneNumber(
-                        phoneDigits,
-                        mapping.Transform?.DefaultCountryDialCode
-                    );
-                    break;
-
-                case DataExchangeColumnType.Lookup:
-                    if (SpreadsheetValueNormalizer.LooksLikeRawGuid(cleanValue))
-                    {
-                        errors.Add(
-                            new DataExchangeRowValidationError(
-                                rowNumber,
-                                sheetName,
-                                col.Key,
-                                "RAW_GUID_NOT_ALLOWED",
-                                $"Lookup '{col.DisplayNameEn}' must reference a natural key (name, code, or external key), never a raw internal GUID."
-                            )
-                        );
-                        continue;
-                    }
-                    normalizedValues[col.Key] = SpreadsheetValueNormalizer.NormalizeDigits(cleanValue).Trim();
-                    break;
-
-                default:
-                    if (!string.IsNullOrEmpty(mapping.Transform?.MultiValueDelimiter))
-                    {
-                        var multiValues = SpreadsheetValueNormalizer.SplitAndDeduplicateMultiValues(
-                            cleanValue,
-                            mapping.Transform.MultiValueDelimiter
-                        );
-                        if (multiValues.Count == 0)
-                        {
-                            var requiredHere =
-                                col.IsRequired && (mode == DataExchangeImportMode.Insert || !col.IsNullable);
-                            if (requiredHere && mode != DataExchangeImportMode.Update)
-                            {
-                                errors.Add(
-                                    new DataExchangeRowValidationError(
-                                        rowNumber,
-                                        sheetName,
-                                        col.Key,
-                                        "REQUIRED_VALUE_MISSING",
-                                        $"Required field '{col.DisplayNameEn}' is empty."
-                                    )
-                                );
-                            }
-                            else
-                            {
-                                normalizedValues[col.Key] = null;
-                            }
-                            continue;
-                        }
-                        normalizedValues[col.Key] = string.Join(
-                            mapping.Transform.MultiValueDelimiter,
-                            multiValues
-                        );
-                    }
-                    else
-                    {
-                        normalizedValues[col.Key] = cleanValue;
-                    }
-                    break;
-            }
-
-            if (col.MaxLength.HasValue)
-            {
-                var effectiveLength =
-                    normalizedValues.TryGetValue(col.Key, out var normalizedObj)
-                    && normalizedObj is string normalizedString
-                        ? normalizedString.Length
-                        : cleanValue.Length;
-                if (effectiveLength > col.MaxLength.Value)
-                {
-                    normalizedValues.Remove(col.Key);
-                    errors.Add(
-                        new DataExchangeRowValidationError(
-                            rowNumber,
-                            sheetName,
-                            col.Key,
-                            "MAX_LENGTH_EXCEEDED",
-                            $"'{col.DisplayNameEn}' exceeds maximum length of {col.MaxLength.Value} characters."
-                        )
-                    );
-                }
-            }
-        }
-
-        // Verify required schema fields for Insert/Upsert are mapped or defaulted
-        if (mode is DataExchangeImportMode.Insert or DataExchangeImportMode.Upsert)
-        {
-            foreach (var col in columnsByKey.Values)
-            {
-                if (
-                    col.IsRequired
-                    && col.IsMappable
-                    && !col.IsAutoGenerated
-                    && !mappedTargets.Contains(col.Key)
-                )
-                {
-                    errors.Add(
-                        new DataExchangeRowValidationError(
-                            rowNumber,
-                            sheetName,
-                            col.Key,
-                            "REQUIRED_COLUMN_UNMAPPED",
-                            $"Required field '{col.DisplayNameEn}' ({col.Key}) is not mapped."
-                        )
-                    );
-                }
-            }
-        }
-
-        return errors;
-    }
-
-    public static IReadOnlyList<TItem> TopologicalSortSheets<TItem>(
-        IReadOnlyList<TItem> items,
-        Func<TItem, string> getEntityKey,
-        IReadOnlyDictionary<string, DataExchangeEntityDescriptor> descriptors
-    )
-    {
-        var selectedKeys = items
-            .Select(getEntityKey)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var remaining = items.ToList();
-        var emittedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var ordered = new List<TItem>(items.Count);
-
-        while (remaining.Count > 0)
-        {
-            var progressed = false;
-            for (var i = 0; i < remaining.Count; i++)
-            {
-                var candidate = remaining[i];
-                var key = getEntityKey(candidate);
-                descriptors.TryGetValue(key, out var desc);
-                var parents = desc?.ParentEntityKeys ?? [];
-
-                var blocked = parents.Any(p =>
-                    !string.Equals(p, key, StringComparison.OrdinalIgnoreCase)
-                    && selectedKeys.Contains(p)
-                    && !emittedKeys.Contains(p)
-                );
-
-                if (!blocked)
-                {
-                    ordered.Add(candidate);
-                    emittedKeys.Add(key);
-                    remaining.RemoveAt(i);
-                    progressed = true;
-                    break;
-                }
-            }
-
-            if (!progressed)
-            {
-                ordered.AddRange(remaining);
-                break;
-            }
-        }
-
-        return ordered;
-    }
-
+    /// <summary>
+    /// Normalizes a column header or field identifier into an alphanumeric comparison token.
+    /// </summary>
     public static string NormalizeToken(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -634,6 +80,71 @@ internal static class DataExchangeMappingHelper
                 sb.Append(ch);
         }
         return sb.ToString();
+    }
+
+    private static (DataExchangeColumnDescriptor? Column, string Confidence) MatchHeaderToColumn(
+        string normalizedHeader,
+        IReadOnlyList<DataExchangeColumnDescriptor> mappableColumns,
+        HashSet<string> claimedTargets
+    )
+    {
+        foreach (var col in mappableColumns)
+        {
+            if (claimedTargets.Contains(col.Key))
+                continue;
+
+            if (
+                NormalizeToken(col.Key) == normalizedHeader
+                || NormalizeToken(col.DisplayNameEn) == normalizedHeader
+                || NormalizeToken(col.DisplayNameAr) == normalizedHeader
+            )
+            {
+                return (col, "exact");
+            }
+        }
+
+        foreach (var col in mappableColumns)
+        {
+            if (claimedTargets.Contains(col.Key) || col.Aliases is null)
+                continue;
+
+            if (col.Aliases.Any(a => NormalizeToken(a) == normalizedHeader))
+                return (col, "alias");
+        }
+
+        if (string.IsNullOrEmpty(normalizedHeader))
+            return (null, "unmapped");
+
+        DataExchangeColumnDescriptor? bestColumn = null;
+        var bestScore = 0.0;
+        foreach (var col in mappableColumns)
+        {
+            if (claimedTargets.Contains(col.Key))
+                continue;
+
+            var candidates = new List<string>
+            {
+                NormalizeToken(col.Key),
+                NormalizeToken(col.DisplayNameEn),
+                NormalizeToken(col.DisplayNameAr),
+            };
+            if (col.Aliases is not null)
+                candidates.AddRange(col.Aliases.Select(NormalizeToken));
+
+            foreach (var candidate in candidates)
+            {
+                if (string.IsNullOrEmpty(candidate))
+                    continue;
+                var score = ComputeSimilarity(normalizedHeader, candidate);
+                if (score >= 0.72 && score > bestScore)
+                {
+                    bestScore = score;
+                    bestColumn = col;
+                }
+            }
+        }
+
+        return bestColumn is not null ? (bestColumn, "fuzzy") : (null, "unmapped");
     }
 
     private static double ComputeSimilarity(string a, string b)
