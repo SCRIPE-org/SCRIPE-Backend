@@ -82,5 +82,7 @@
     <ProjectReference Include="..\..\Modules\Finance\Finance.Application\Finance.Application.csproj" />
     <ProjectReference Include="..\..\Modules\CRM\CRM.Infrastructure\CRM.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\CRM\CRM.Application\CRM.Application.csproj" />
+      <ProjectReference Include="..\..\Modules\DataTransfer\DataTransfer.Infrastructure\DataTransfer.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\DataTransfer\DataTransfer.Application\DataTransfer.Application.csproj" />
   </ItemGroup>
 </Project>

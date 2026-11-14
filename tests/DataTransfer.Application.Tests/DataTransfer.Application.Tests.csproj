@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>DataTransfer.Application.Tests</RootNamespace>
+    <AssemblyName>DataTransfer.Application.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="AstraFlow.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
+    <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/DataTransfer/DataTransfer.Domain/DataTransfer.Domain.csproj" />
+    <ProjectReference Include="../../src/Modules/DataTransfer/DataTransfer.Application/DataTransfer.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/DataTransfer/DataTransfer.Infrastructure/DataTransfer.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Host/API/API.csproj" />
+    <ProjectReference Include="../TestCommon/TestCommon.csproj" />
+  </ItemGroup>
+
+</Project>

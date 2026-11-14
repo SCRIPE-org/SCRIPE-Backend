@@ -1,0 +1,1146 @@
+using ClosedXML.Excel;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using Core.Application.DataExchange;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.DataExchange;
+using CRM.Domain.Entities;
+using CRM.Domain.Enums;
+using CRM.Domain.Interfaces;
+using CRM.Infrastructure.DataExchange;
+using CRM.Infrastructure.Persistence;
+using DataTransfer.Application.DTOs;
+using DataTransfer.Domain.Enums;
+using DataTransfer.Infrastructure.Persistence;
+using DataTransfer.Infrastructure.Services;
+using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
+using Identity.Domain.Enums;
+using Identity.Domain.Interfaces;
+using Identity.Infrastructure.DataExchange;
+using Identity.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using PartyKernel.Domain.Entities;
+using PartyKernel.Domain.Enums;
+using PartyKernel.Infrastructure.DataExchange;
+using PartyKernel.Infrastructure.Persistence;
+
+namespace DataTransfer.Application.Tests;
+
+public sealed class CrossModuleProviderNormalizationTests
+{
+    [Fact]
+    public async Task CrmLead_NormalizesMoneyEmailPhoneNullPlaceholdersAndPreservesDecision()
+    {
+        var tenantId = Guid.NewGuid();
+        using var crmDb = CreateCrmDb(tenantId);
+        var provider = new CrmLeadDataExchangeProvider(crmDb);
+
+        var row = new DataExchangeRowPayload(
+            SheetName: "Leads",
+            RowNumber: 2,
+            ExternalKey: null,
+            Values: new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Title"] = "Annual Pitch Deal",
+                ["CompanyName"] = "Al-Nile Academy",
+                ["ContactName"] = "Omar Hassan",
+                ["Email"] = "mailto:Lead.One@Club.Test",
+                ["Phone"] = "٠٠٢٠ ١٠٠-١٢٣-٤٥٦٧",
+                ["EstimatedValue"] = "USD 1,250.50",
+                ["Currency"] = "usd",
+                ["Status"] = "qualified",
+                ["QualificationDecision"] = "Qualified",
+                ["Source"] = "Website",
+            },
+            ResolvedLookups: new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+        );
+
+        var ctx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Upsert,
+            ["Title", "CompanyName", "ContactName", "Email", "Phone", "EstimatedValue", "Currency", "Status", "QualificationDecision", "Source"]
+        );
+
+        var validationErrors = await provider.ValidateRowAsync(row, ctx);
+        validationErrors.Should().BeEmpty();
+
+        var insertResult = await provider.ExecuteChunkAsync([row], ctx);
+        insertResult.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        insertResult.Outcomes.Single().Success.Should().BeTrue();
+
+        var saved = await crmDb.Set<CrmLead>().SingleAsync();
+        saved.Email.Should().Be("lead.one@club.test");
+        saved.Phone.Should().Be("+201001234567");
+        saved.EstimatedValue.Should().Be(1250.50m);
+        saved.Currency.Should().Be("USD");
+        saved.Status.Should().Be(LeadStatus.Qualified);
+        saved.QualificationDecision.Should().Be(QualificationDecision.Qualified);
+
+        // Update with N/A QualificationDecision should NOT clear existing decision,
+        // and display-name wrapped Email must match existing normalized lead.
+        var updateRow = new DataExchangeRowPayload(
+            SheetName: "Leads",
+            RowNumber: 3,
+            ExternalKey: null,
+            Values: new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Title"] = "Annual Pitch Deal Updated",
+                ["Email"] = "Omar Hassan <Lead.One@Club.Test>",
+                ["QualificationDecision"] = "N/A",
+            },
+            ResolvedLookups: new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+        );
+
+        var updateCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Upsert,
+            ["Title", "Email", "QualificationDecision"]
+        );
+
+        var updateResult = await provider.ExecuteChunkAsync([updateRow], updateCtx);
+        updateResult.Outcomes.Count(o => o.Success && !o.WasCreated).Should().Be(1);
+
+        var updated = await crmDb.Set<CrmLead>().SingleAsync();
+        updated.Title.Should().Be("Annual Pitch Deal Updated");
+        updated.QualificationDecision.Should().Be(QualificationDecision.Qualified);
+
+        // Reject Converted status, long Currency, bad email, scientific phone
+        var badRow = new DataExchangeRowPayload(
+            SheetName: "Leads",
+            RowNumber: 4,
+            ExternalKey: null,
+            Values: new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Title"] = "Bad Lead",
+                ["Email"] = "not-an-email",
+                ["Phone"] = "2.01E+11",
+                ["Currency"] = "EURO",
+                ["Status"] = "Converted",
+            },
+            ResolvedLookups: new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+        );
+
+        var badErrors = await provider.ValidateRowAsync(badRow, ctx);
+        badErrors.Should().Contain(e => e.ColumnKey == "Email");
+        badErrors.Should().Contain(e => e.ColumnKey == "Phone" && e.ErrorCode == "SCIENTIFIC_NOTATION_CORRUPTION");
+        badErrors.Should().Contain(e => e.ColumnKey == "Currency" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
+        badErrors.Should().Contain(e => e.ColumnKey == "Status");
+    }
+
+    [Fact]
+    public async Task CrmAccount_And_CrmContact_ValidateNormalizeAndPreserveNullPlaceholders()
+    {
+        var tenantId = Guid.NewGuid();
+        using var crmDb = CreateCrmDb(tenantId);
+
+        var partyRead = Substitute.For<ICrmPartyReadService>();
+        partyRead.FindCandidatePartiesAsync(Arg.Any<string>(), Arg.Any<CrmPartyReadPurpose>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var orgPartyId = Guid.NewGuid();
+        var personPartyId = Guid.NewGuid();
+        IReadOnlyList<BatchPartyEnsureRequestItem>? capturedOrgBatch = null;
+        IReadOnlyList<BatchPartyEnsureRequestItem>? capturedPersonBatch = null;
+
+        var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
+        partyWrite.EnsurePartiesBatchAsync(Arg.Any<IReadOnlyList<BatchPartyEnsureRequestItem>>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var items = ci.ArgAt<IReadOnlyList<BatchPartyEnsureRequestItem>>(0);
+                if (items.Any(i => i.Kind == "Organization"))
+                {
+                    capturedOrgBatch = items;
+                    return Task.FromResult<IReadOnlyDictionary<int, BatchPartyEnsureResultItem>>(
+                        items.ToDictionary(i => i.RowNumber, i => new BatchPartyEnsureResultItem(i.RowNumber, orgPartyId, true))
+                    );
+                }
+
+                capturedPersonBatch = items;
+                return Task.FromResult<IReadOnlyDictionary<int, BatchPartyEnsureResultItem>>(
+                    items.ToDictionary(i => i.RowNumber, i => new BatchPartyEnsureResultItem(i.RowNumber, personPartyId, true))
+                );
+            });
+
+        var accountProvider = new CrmAccountDataExchangeProvider(crmDb, partyRead, partyWrite);
+        var accountCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Upsert,
+            ["OrganizationNameEn", "Email", "Phone", "CommercialTierCode", "PreferredCurrencyCode"]
+        );
+
+        var invalidAccountRow = new DataExchangeRowPayload(
+            "Accounts",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["OrganizationNameEn"] = "Bad Corp",
+                ["Email"] = "invalid-email",
+                ["Phone"] = "123",
+                ["CommercialTierCode"] = "Diamond",
+                ["PreferredCurrencyCode"] = "EURO",
+            },
+            new()
+        );
+
+        var accValidation = await accountProvider.ValidateRowAsync(invalidAccountRow, accountCtx);
+        accValidation.Should().Contain(e => e.ColumnKey == "Email");
+        accValidation.Should().Contain(e => e.ColumnKey == "Phone" && e.ErrorCode == "INVALID_PHONE");
+        accValidation.Should().Contain(e => e.ColumnKey == "CommercialTierCode");
+        accValidation.Should().Contain(e => e.ColumnKey == "PreferredCurrencyCode" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
+
+        // Ensure invalid row fails without invoking ICrmPartyWriteFacade
+        var invalidExec = await accountProvider.ExecuteChunkAsync([invalidAccountRow], accountCtx);
+        invalidExec.Outcomes.Single().Success.Should().BeFalse();
+        capturedOrgBatch.Should().BeNull();
+
+        var validAccountRow = new DataExchangeRowPayload(
+            "Accounts",
+            3,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["OrganizationNameEn"] = "Pyramids Sports Co",
+                ["Email"] = "Sales <Sales@Pyramids.Test>",
+                ["Phone"] = "+20 (100) 999-8877",
+                ["CommercialTierCode"] = "gold",
+                ["PreferredCurrencyCode"] = "egp",
+            },
+            new()
+        );
+
+        var validExec = await accountProvider.ExecuteChunkAsync([validAccountRow], accountCtx);
+        validExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        capturedOrgBatch.Should().NotBeNull();
+        capturedOrgBatch![0].PrimaryEmail.Should().Be("sales@pyramids.test");
+        capturedOrgBatch[0].PrimaryPhone.Should().Be("+201009998877");
+
+        var savedAccount = await crmDb.Set<CrmAccountPartyRef>().SingleAsync();
+        savedAccount.CommercialTierCode.Should().Be("Gold");
+        savedAccount.PreferredCurrencyCode.Should().Be("EGP");
+
+        // Update Account with N/A CommercialTierCode keeps Gold intact
+        var accountUpdateRow = new DataExchangeRowPayload(
+            "Accounts",
+            4,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["OrganizationNameEn"] = "Pyramids Sports Co",
+                ["CommercialTierCode"] = "N/A",
+                ["PreferredCurrencyCode"] = "-",
+            },
+            new()
+        );
+        var accountUpdateCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["OrganizationNameEn", "CommercialTierCode", "PreferredCurrencyCode"]
+        );
+        var accountUpdRes = await accountProvider.ExecuteChunkAsync([accountUpdateRow], accountUpdateCtx);
+        accountUpdRes.Outcomes.Count(o => o.Success && !o.WasCreated).Should().Be(1);
+        savedAccount.CommercialTierCode.Should().Be("Gold");
+        savedAccount.PreferredCurrencyCode.Should().Be("EGP");
+
+        // Contact test: valid insert passes normalized values; N/A PrimaryAccount preserves FK
+        var contactProvider = new CrmContactDataExchangeProvider(crmDb, partyRead, partyWrite);
+        var contactCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Upsert,
+            ["FullNameEn", "Email", "Phone", "PrimaryAccount"]
+        );
+
+        var validContactRow = new DataExchangeRowPayload(
+            "Contacts",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["FullNameEn"] = "Hossam Adel",
+                ["Email"] = "mailto:Hossam@Pyramids.Test",
+                ["Phone"] = "٠١٠٥٥٥٦٦٦٧٧",
+                ["PrimaryAccount"] = savedAccount.Id.ToString(),
+            },
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PrimaryAccount"] = savedAccount.Id,
+            }
+        );
+
+        var contactExec = await contactProvider.ExecuteChunkAsync([validContactRow], contactCtx);
+        contactExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        capturedPersonBatch.Should().NotBeNull();
+        capturedPersonBatch![0].PrimaryEmail.Should().Be("hossam@pyramids.test");
+        capturedPersonBatch[0].PrimaryPhone.Should().Be("01055566677");
+
+        var savedContact = await crmDb.Set<CrmContactPartyRef>().SingleAsync();
+        savedContact.PrimaryAccountId.Should().Be(savedAccount.Id);
+
+        var contactUpdateRow = new DataExchangeRowPayload(
+            "Contacts",
+            3,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["FullNameEn"] = "Hossam Adel",
+                ["Email"] = "mailto:Hossam@Pyramids.Test",
+                ["PrimaryAccount"] = "N/A",
+            },
+            new()
+        );
+        var contactUpdateCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["FullNameEn", "Email", "PrimaryAccount"]);
+        var contactUpdateRes = await contactProvider.ExecuteChunkAsync([contactUpdateRow], contactUpdateCtx);
+        contactUpdateRes.Outcomes.Count(o => o.Success && !o.WasCreated).Should().Be(1);
+        savedContact.PrimaryAccountId.Should().Be(savedAccount.Id);
+    }
+
+    [Fact]
+    public async Task CrmOpportunity_And_CrmActivity_NormalizeAndRejectInvalidInputs()
+    {
+        var tenantId = Guid.NewGuid();
+        using var crmDb = CreateCrmDb(tenantId);
+
+        var stage = new CrmPipelineStage
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            StageKey = "default.discovery",
+            SortOrder = 1,
+            LabelEn = "Discovery",
+            ProbabilityPercent = 10,
+        };
+        var pipeline = new CrmPipeline
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Key = "default",
+            NameEn = "Default Sales Pipeline",
+            IsDefault = true,
+            EntityType = "deal",
+            Stages = [stage],
+        };
+        stage.PipelineId = pipeline.Id;
+        crmDb.Set<CrmPipeline>().Add(pipeline);
+        await crmDb.SaveChangesAsync();
+
+        var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
+        pipelineRepo.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
+        pipelineRepo.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
+        var partyRead = Substitute.For<ICrmPartyReadService>();
+
+        var oppProvider = new CrmOpportunityDataExchangeProvider(crmDb, pipelineRepo, partyRead);
+        var oppCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["Title", "DealKind", "EstimatedAmount", "CurrencyCode", "ExpectedCloseDate"]
+        );
+
+        var goodOpp = new DataExchangeRowPayload(
+            "Opps",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Title"] = "Club Software License",
+                ["DealKind"] = "new business",
+                ["EstimatedAmount"] = "١,٥٠٠.٢٥",
+                ["CurrencyCode"] = "egp",
+                ["ExpectedCloseDate"] = "15/03/2026",
+            },
+            new()
+        );
+        var badOpp = new DataExchangeRowPayload(
+            "Opps",
+            3,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Title"] = "Bad Currency Deal",
+                ["CurrencyCode"] = "EURO",
+            },
+            new()
+        );
+
+        (await oppProvider.ValidateRowAsync(goodOpp, oppCtx)).Should().BeEmpty();
+        (await oppProvider.ValidateRowAsync(badOpp, oppCtx)).Should().Contain(e => e.ColumnKey == "CurrencyCode" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
+
+        var oppResult = await oppProvider.ExecuteChunkAsync([goodOpp, badOpp], oppCtx);
+        oppResult.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        oppResult.Outcomes.Count(o => !o.Success).Should().Be(1);
+
+        var savedOpp = await crmDb.Set<CrmOpportunity>().SingleAsync();
+        savedOpp.DealKind.Should().Be(DealKind.NewBusiness);
+        savedOpp.EstimatedAmount.Should().Be(1500.25m);
+        savedOpp.CurrencyCode.Should().Be("EGP");
+        savedOpp.TargetCloseDate.Should().Be(new DateTime(2026, 3, 15, 0, 0, 0, DateTimeKind.Utc));
+
+        // CrmActivity: token-normalized ActivityKind, Arabic bool ContainsPii, reject invalid date/bool
+        var activityProvider = new CrmActivityDataExchangeProvider(crmDb, partyRead);
+        var activityCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["Opportunity", "ActivityKind", "Summary", "OccurredAtUtc", "ContainsPii"]
+        );
+
+        var parentOppLookup = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Opportunity"] = savedOpp.Id,
+        };
+
+        var goodAct = new DataExchangeRowPayload(
+            "Activities",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Opportunity"] = savedOpp.Title,
+                ["ActivityKind"] = "call log",
+                ["Summary"] = "Introductory call",
+                ["OccurredAtUtc"] = "15/03/2026 10:30",
+                ["ContainsPii"] = "نعم",
+            },
+            parentOppLookup
+        );
+        var badDateAct = new DataExchangeRowPayload(
+            "Activities",
+            3,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Opportunity"] = savedOpp.Title,
+                ["ActivityKind"] = "Note",
+                ["Summary"] = "Bad date",
+                ["OccurredAtUtc"] = "not-a-date",
+                ["ContainsPii"] = "false",
+            },
+            parentOppLookup
+        );
+        var badBoolAct = new DataExchangeRowPayload(
+            "Activities",
+            4,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Opportunity"] = savedOpp.Title,
+                ["ActivityKind"] = "Note",
+                ["Summary"] = "Bad bool",
+                ["OccurredAtUtc"] = "2026-03-15",
+                ["ContainsPii"] = "maybe",
+            },
+            parentOppLookup
+        );
+
+        (await activityProvider.ValidateRowAsync(goodAct, activityCtx)).Should().BeEmpty();
+        (await activityProvider.ValidateRowAsync(badDateAct, activityCtx)).Should().Contain(e => e.ColumnKey == "OccurredAtUtc" && e.ErrorCode == "INVALID_DATETIME");
+        (await activityProvider.ValidateRowAsync(badBoolAct, activityCtx)).Should().Contain(e => e.ColumnKey == "ContainsPii" && e.ErrorCode == "INVALID_BOOLEAN");
+
+        var actExec = await activityProvider.ExecuteChunkAsync([goodAct, badDateAct, badBoolAct], activityCtx);
+        actExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        actExec.Outcomes.Count(o => !o.Success).Should().Be(2);
+        actExec.Outcomes.Single(o => o.RowNumber == 3).ErrorCode.Should().Be("INVALID_DATETIME");
+        actExec.Outcomes.Single(o => o.RowNumber == 4).ErrorCode.Should().Be("INVALID_BOOLEAN");
+
+        var savedAct = await crmDb.Set<CrmSalesActivity>().SingleAsync();
+        savedAct.OpportunityId.Should().Be(savedOpp.Id);
+        savedAct.ActivityKind.Should().Be(SalesActivityKind.CallLog);
+        savedAct.ContainsPii.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PartyKernel_PersonOrgAndContactPoint_NormalizeAndDemoteConflictingPrimaries()
+    {
+        var tenantId = Guid.NewGuid();
+        using var partyDb = CreatePartyDb(tenantId);
+
+        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
+        var personCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["FullName", "DateOfBirth", "IsMinor", "Email", "Phone"]
+        );
+
+        // Excel OADate 38426 = 2005-03-15
+        var goodPerson = new DataExchangeRowPayload(
+            "People",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["FullName"] = "Youssef Tarek",
+                ["DateOfBirth"] = "38426",
+                ["IsMinor"] = "نعم",
+                ["Email"] = "mailto:Youssef@Club.Test",
+                ["Phone"] = "٠١٠١٢٣٤٥٦٧٨",
+            },
+            new()
+        );
+        var badPerson = new DataExchangeRowPayload(
+            "People",
+            3,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["FullName"] = "Broken Dates",
+                ["DateOfBirth"] = "not-a-date",
+                ["IsMinor"] = "not-a-bool",
+            },
+            new()
+        );
+
+        var badPersonValidation = await personProvider.ValidateRowAsync(badPerson, personCtx);
+        badPersonValidation.Should().Contain(e => e.ColumnKey == "DateOfBirth" && e.ErrorCode == "INVALID_DATE");
+        badPersonValidation.Should().Contain(e => e.ColumnKey == "IsMinor" && e.ErrorCode == "INVALID_BOOLEAN");
+
+        var personExec = await personProvider.ExecuteChunkAsync([goodPerson, badPerson], personCtx);
+        personExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        personExec.Outcomes.Count(o => !o.Success).Should().Be(1);
+
+        var savedPerson = await partyDb.Set<PartyPerson>().SingleAsync();
+        savedPerson.DateOfBirth.Should().Be(new DateTime(2005, 3, 15, 0, 0, 0, DateTimeKind.Utc));
+        savedPerson.IsMinor.Should().BeTrue();
+
+        var personContacts = await partyDb.Set<ContactPoint>()
+            .Where(c => c.PartyId == savedPerson.PartyId)
+            .ToListAsync();
+        personContacts.Should().Contain(c => c.Type == ContactPointType.Email && c.Value == "youssef@club.test");
+        personContacts.Should().Contain(c => c.Type == ContactPointType.Phone && c.Value == "01012345678");
+
+        // PartyOrganization
+        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var orgCtx = CreateContext(tenantId, DataExchangeImportMode.Insert, ["LegalName", "Email", "Phone"]);
+        var goodOrg = new DataExchangeRowPayload(
+            "Orgs",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["LegalName"] = "Ahly Holdings",
+                ["Email"] = "Contact <Info@Ahly.Test>",
+                ["Phone"] = "+966 (50) 111-2233",
+            },
+            new()
+        );
+        var orgExec = await orgProvider.ExecuteChunkAsync([goodOrg], orgCtx);
+        orgExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+
+        var orgContacts = await partyDb.Set<ContactPoint>()
+            .Where(c => c.PartyId != savedPerson.PartyId)
+            .ToListAsync();
+        orgContacts.Should().Contain(c => c.Type == ContactPointType.Email && c.Value == "info@ahly.test");
+        orgContacts.Should().Contain(c => c.Type == ContactPointType.Phone && c.Value == "+966501112233");
+
+        // PartyContactPoint: adding a new primary Email contact demotes the existing primary Email on the same PartyId
+        var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
+        var cpCtx = CreateContext(tenantId, DataExchangeImportMode.Upsert, ["PartyRef", "Type", "Value", "IsPrimary"]);
+
+        var newPrimaryRow = new DataExchangeRowPayload(
+            "ContactPoints",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PartyRef"] = "Youssef Tarek",
+                ["Type"] = "email",
+                ["Value"] = "Youssef Alt <Alt.Youssef@Club.Test>",
+                ["IsPrimary"] = "نعم",
+            },
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PartyRef"] = savedPerson.PartyId,
+            }
+        );
+        var badBoolCp = new DataExchangeRowPayload(
+            "ContactPoints",
+            3,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PartyRef"] = "Youssef Tarek",
+                ["Type"] = "Phone",
+                ["Value"] = "01099988877",
+                ["IsPrimary"] = "sometimes",
+            },
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["PartyRef"] = savedPerson.PartyId,
+            }
+        );
+
+        var cpValidation = await cpProvider.ValidateRowAsync(badBoolCp, cpCtx);
+        cpValidation.Should().Contain(e => e.ColumnKey == "IsPrimary" && e.ErrorCode == "INVALID_BOOLEAN");
+
+        var cpExec = await cpProvider.ExecuteChunkAsync([newPrimaryRow, badBoolCp], cpCtx);
+        cpExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        cpExec.Outcomes.Count(o => !o.Success).Should().Be(1);
+
+        var emailPointsAfter = await partyDb.Set<ContactPoint>()
+            .Where(c => c.PartyId == savedPerson.PartyId && c.Type == ContactPointType.Email)
+            .ToListAsync();
+        emailPointsAfter.Should().HaveCount(2);
+        emailPointsAfter.Single(c => c.Value == "youssef@club.test").IsPrimary.Should().BeFalse();
+        emailPointsAfter.Single(c => c.Value == "alt.youssef@club.test").IsPrimary.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Identity_UserAndAdmin_NormalizeDatesGenderContactsAndEnforceMaxLengths()
+    {
+        var tenantId = Guid.NewGuid();
+        using var identityDb = CreateIdentityDb(tenantId);
+        identityDb.Set<Tenant>().Add(new Tenant
+        {
+            Id = tenantId,
+            Name = "Ahly Club",
+            Code = "ahly",
+        });
+        await identityDb.SaveChangesAsync();
+
+        var hasher = Substitute.For<IPasswordHasher>();
+        hasher.Hash(Arg.Any<string>()).Returns("HASHED_PW");
+        var emailSender = Substitute.For<IEmailSender>();
+        var urlResolver = Substitute.For<ITenantUrlResolver>();
+        urlResolver.GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>()).Returns("http://localhost:3000");
+
+        var userProvider = new UserDataExchangeProvider(
+            identityDb,
+            hasher,
+            emailSender,
+            urlResolver,
+            NullLogger<UserDataExchangeProvider>.Instance
+        );
+
+        var userCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["Username", "Email", "FirstName", "LastName", "PhoneNumber", "BirthDate", "Gender", "IsActive"],
+            DataExchangeIdentityOnboardingMode.StagedPendingInvite
+        );
+
+        var goodUser = new DataExchangeRowPayload(
+            "Users",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Username"] = "athlete.one",
+                ["Email"] = "Athlete <Athlete.One@Club.Test>",
+                ["FirstName"] = "Karim",
+                ["LastName"] = "Zaki",
+                ["PhoneNumber"] = "٠١٠٢-٣٤٥-٦٧٨٩",
+                ["BirthDate"] = "15/03/2001",
+                ["Gender"] = "prefer not to say",
+                ["IsActive"] = "نعم",
+            },
+            new()
+        );
+        var tooLongUser = new DataExchangeRowPayload(
+            "Users",
+            3,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Username"] = "bad.user",
+                ["Email"] = new string('a', 95) + "@test.com", // 104 chars > 100
+                ["PhoneNumber"] = "+20100123456789012345", // > 20 chars
+                ["BirthDate"] = "invalid-date",
+                ["IsActive"] = "maybe",
+            },
+            new()
+        );
+
+        var userVal = await userProvider.ValidateRowAsync(tooLongUser, userCtx);
+        userVal.Should().Contain(e => e.ColumnKey == "Email");
+        userVal.Should().Contain(e => e.ColumnKey == "PhoneNumber");
+        userVal.Should().Contain(e => e.ColumnKey == "BirthDate");
+        userVal.Should().Contain(e => e.ColumnKey == "IsActive" && e.ErrorCode == "INVALID_BOOLEAN");
+
+        var userExec = await userProvider.ExecuteChunkAsync([goodUser, tooLongUser], userCtx);
+        userExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        userExec.Outcomes.Count(o => !o.Success).Should().Be(1);
+
+        var savedUser = await identityDb.Set<User>().SingleAsync();
+        savedUser.Email.Should().Be("athlete.one@club.test");
+        savedUser.PhoneNumber.Should().Be("01023456789");
+        savedUser.BirthDate.Should().Be(new DateTime(2001, 3, 15, 0, 0, 0, DateTimeKind.Utc));
+        savedUser.Gender.Should().Be((int)Gender.PreferNotToSay);
+
+        // Admin
+        var roleRepo = Substitute.For<IRoleRepository>();
+        var adminRepo = Substitute.For<IAdminRepository>();
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
+        var currentUser = new TestCurrentUser(tenantId);
+
+        var adminProvider = new AdminDataExchangeProvider(
+            identityDb,
+            roleRepo,
+            adminRepo,
+            currentUser,
+            hasher,
+            emailSender,
+            urlResolver,
+            localizer,
+            NullLogger<AdminDataExchangeProvider>.Instance
+        );
+
+        var adminCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["Username", "Email", "FirstName", "LastName", "PhoneNumber", "IsActive", "IsAvailableForOperations"],
+            DataExchangeIdentityOnboardingMode.StagedPendingInvite
+        );
+
+        var goodAdmin = new DataExchangeRowPayload(
+            "Admins",
+            2,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Username"] = "ops.admin",
+                ["Email"] = "mailto:Ops.Admin@Club.Test",
+                ["FirstName"] = "Nadia",
+                ["LastName"] = "Saeed",
+                ["PhoneNumber"] = "+20 100 777 8899",
+                ["IsActive"] = "true",
+                ["IsAvailableForOperations"] = "لا",
+            },
+            new()
+        );
+        var badAdmin = new DataExchangeRowPayload(
+            "Admins",
+            3,
+            null,
+            new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Username"] = "bad.admin",
+                ["Email"] = "ok@club.test",
+                ["PhoneNumber"] = "+20100123456789012345", // > 20
+                ["IsActive"] = "dunno",
+                ["IsAvailableForOperations"] = "perhaps",
+            },
+            new()
+        );
+
+        var adminVal = await adminProvider.ValidateRowAsync(badAdmin, adminCtx);
+        adminVal.Should().Contain(e => e.ColumnKey == "PhoneNumber");
+        adminVal.Should().Contain(e => e.ColumnKey == "IsActive" && e.ErrorCode == "INVALID_BOOLEAN");
+        adminVal.Should().Contain(e => e.ColumnKey == "IsAvailableForOperations" && e.ErrorCode == "INVALID_BOOLEAN");
+
+        var adminExec = await adminProvider.ExecuteChunkAsync([goodAdmin, badAdmin], adminCtx);
+        adminExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        adminExec.Outcomes.Count(o => !o.Success).Should().Be(1);
+
+        var savedAdmin = await identityDb.Set<Admin>().SingleAsync();
+        savedAdmin.Email.Should().Be("ops.admin@club.test");
+        savedAdmin.PhoneNumber.Should().Be("+201007778899");
+        savedAdmin.IsAvailableForOperations.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Orchestrator_CustomFieldRoundTrip_CrmLeadPartyContactPointAndIdentityUser_WorksWithoutExplicitIdSelection()
+    {
+        var tenantId = Guid.NewGuid();
+        using var crmDb = CreateCrmDb(tenantId);
+        using var partyDb = CreatePartyDb(tenantId);
+        using var identityDb = CreateIdentityDb(tenantId);
+
+        // Seed parent Party so party.contact-point import has a valid PartyId
+        var seededParty = new Party
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Type = PartyType.Person,
+            DisplayName = "Custom Field Contact Owner",
+        };
+        partyDb.Set<Party>().Add(seededParty);
+        await partyDb.SaveChangesAsync();
+
+        var leadProvider = new CrmLeadDataExchangeProvider(crmDb);
+        var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
+
+        var hasher = Substitute.For<IPasswordHasher>();
+        hasher.Hash(Arg.Any<string>()).Returns("HASHED");
+        var emailSender = Substitute.For<IEmailSender>();
+        var urlResolver = Substitute.For<ITenantUrlResolver>();
+        urlResolver.GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>()).Returns("http://localhost:3000");
+        var userProvider = new UserDataExchangeProvider(
+            identityDb,
+            hasher,
+            emailSender,
+            urlResolver,
+            NullLogger<UserDataExchangeProvider>.Instance
+        );
+
+        var cfBridge = new RecordingCustomFieldBridge();
+        var (orchestrator, _, _) = BuildOrchestrator(
+            tenantId,
+            [leadProvider, cpProvider, userProvider],
+            cfBridge,
+            [
+                new EntityTypeItem("crm.lead", "CRM", "Lead", "العميل المحتمل", "crm.leads"),
+                new EntityTypeItem("party.contact-point", "PartyKernel", "Contact Point", "نقطة الاتصال", "contact-points"),
+                new EntityTypeItem("identity.user", "Identity", "User", "المستخدم", "users"),
+            ]
+        );
+
+        // 1. crm.lead import + cf:Tier + selective export without "Id"
+        await RoundTripCustomFieldAsync(
+            orchestrator,
+            entityKey: "crm.lead",
+            headers: ["Title", "Email", "cf:Tier"],
+            row: ["CF Deal", "mailto:CF.Lead@Club.Test", "VIP-Lead"],
+            exportColumnsWithoutId: ["Email", "cf:Tier"],
+            expectedMatchKey: "cf.lead@club.test",
+            expectedCfValue: "VIP-Lead"
+        );
+
+        // 2. party.contact-point import + cf:Tier + selective export without "Id"
+        await RoundTripCustomFieldAsync(
+            orchestrator,
+            entityKey: "party.contact-point",
+            headers: ["PartyRef", "Type", "Value", "IsPrimary", "cf:Tier"],
+            row: ["Custom Field Contact Owner", "Email", "cf.cp@club.test", "true", "Verified-Channel"],
+            exportColumnsWithoutId: ["Value", "cf:Tier"],
+            expectedMatchKey: "cf.cp@club.test",
+            expectedCfValue: "Verified-Channel"
+        );
+
+        // 3. identity.user import + cf:Tier + selective export without "Id"
+        await RoundTripCustomFieldAsync(
+            orchestrator,
+            entityKey: "identity.user",
+            headers: ["Username", "Email", "cf:Tier"],
+            row: ["cf.user", "cf.user@club.test", "Elite-Member"],
+            exportColumnsWithoutId: ["Username", "cf:Tier"],
+            expectedMatchKey: "cf.user",
+            expectedCfValue: "Elite-Member"
+        );
+    }
+
+    private static async Task RoundTripCustomFieldAsync(
+        DataExchangeOrchestrator orchestrator,
+        string entityKey,
+        IReadOnlyList<string> headers,
+        IReadOnlyList<string> row,
+        IReadOnlyList<string> exportColumnsWithoutId,
+        string expectedMatchKey,
+        string expectedCfValue
+    )
+    {
+        using var xlsx = BuildSingleSheetXlsx("Data", headers, [row]);
+        var inspect = await orchestrator.InspectUploadAsync(entityKey, xlsx, $"{entityKey}.xlsx", multiSheet: false);
+        inspect.IsSuccess.Should().BeTrue();
+
+        var mappings = headers.Select(h => new DataExchangeColumnMapping(h, h)).ToArray();
+        var importResult = await orchestrator.ExecuteImportAsync(
+            new DataExchangeExecuteImportRequestDto(
+                inspect.Value.UploadId,
+                "xlsx",
+                $"{entityKey}.xlsx",
+                entityKey,
+                IsMultiSheet: false,
+                DataExchangeImportMode.Insert,
+                DataExchangeIdentityOnboardingMode.StagedPendingInvite,
+                AllowCreateMissingLookups: false,
+                TimeZoneId: null,
+                Mappings: mappings,
+                SheetMappings: null
+            )
+        );
+        importResult.IsSuccess.Should().BeTrue();
+        importResult.Value.CommittedRows.Should().Be(1, because: $"{entityKey} custom-field import must commit cleanly");
+
+        var export = await orchestrator.ExecuteExportAsync(
+            new DataExchangeExportRequestDto(
+                EntityKey: entityKey,
+                Format: "xlsx",
+                Locale: "en",
+                Search: null,
+                SelectedColumns: exportColumnsWithoutId,
+                Filters: null
+            )
+        );
+        export.IsSuccess.Should().BeTrue();
+
+        using var ms = new MemoryStream(export.Value.Bytes, writable: false);
+        using var wb = new XLWorkbook(ms);
+        var ws = wb.Worksheets.First();
+        var exportedHeaders = new List<string>();
+        var lastCol = ws.Row(1).LastCellUsed()?.Address.ColumnNumber ?? 0;
+        for (var col = 1; col <= lastCol; col++)
+            exportedHeaders.Add(ws.Cell(1, col).GetString());
+
+        exportedHeaders.Should().Contain(exportColumnsWithoutId[0]);
+        exportedHeaders.Should().Contain("cf:Tier");
+
+        var matchColIdx = exportedHeaders.IndexOf(exportColumnsWithoutId[0]) + 1;
+        var cfColIdx = exportedHeaders.IndexOf("cf:Tier") + 1;
+        ws.Cell(2, matchColIdx).GetString().Should().Be(expectedMatchKey);
+        ws.Cell(2, cfColIdx).GetString().Should().Be(expectedCfValue);
+    }
+
+    private static DataExchangeExecutionContext CreateContext(
+        Guid tenantId,
+        DataExchangeImportMode mode,
+        IEnumerable<string> mappedFields,
+        DataExchangeIdentityOnboardingMode onboardingMode = DataExchangeIdentityOnboardingMode.StagedPendingInvite
+    ) =>
+        new(
+            TenantId: tenantId,
+            ActorUserId: Guid.NewGuid(),
+            JobId: Guid.NewGuid(),
+            Mode: mode,
+            MappedFields: mappedFields.ToHashSet(StringComparer.OrdinalIgnoreCase),
+            OnboardingMode: onboardingMode,
+            AllowCreateMissingLookups: false,
+            TimeZoneId: null,
+            CancellationToken: CancellationToken.None
+        );
+
+    private static PostgreSqlCRMDbContext CreateCrmDb(Guid tenantId) =>
+        new(
+            new DbContextOptionsBuilder<PostgreSqlCRMDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+                .Options,
+            new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
+            new TestCurrentUser(tenantId)
+        );
+
+    private static PostgreSqlPartyKernelDbContext CreatePartyDb(Guid tenantId) =>
+        new(
+            new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+                .Options,
+            new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
+            new TestCurrentUser(tenantId)
+        );
+
+    private static PostgreSqlIdentityDbContext CreateIdentityDb(Guid tenantId) =>
+        new(
+            new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+                .Options,
+            new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
+            new TestCurrentUser(tenantId)
+        );
+
+    private static (
+        DataExchangeOrchestrator Orchestrator,
+        PostgreSqlDataTransferDbContext Db,
+        InMemoryTestBlobStorage BlobStorage
+    ) BuildOrchestrator(
+        Guid tenantId,
+        IEnumerable<IEntityDataExchangeProvider> providers,
+        ICustomFieldBatchDataExchangeBridge customFieldBridge,
+        IEnumerable<EntityTypeItem> registeredEntityTypes
+    )
+    {
+        var dbOpts = new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .Options;
+        var currentUser = new TestCurrentUser(tenantId);
+        var db = new PostgreSqlDataTransferDbContext(
+            dbOpts,
+            new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
+            currentUser
+        );
+
+        var featureChecker = Substitute.For<IFeatureChecker>();
+        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+
+        var quotaCounter = Substitute.For<IQuotaCounterService>();
+        quotaCounter.GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
+        quotaCounter.TryReserveSlotsAsync(tenantId, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new QuotaReservationLeaseResult(true, Guid.NewGuid(), ci.ArgAt<int>(2), 1000, -1, null));
+
+        var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
+        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+
+        var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
+        entityTypeRegistry.IsRegistered(Arg.Any<string>()).Returns(false);
+        foreach (var item in registeredEntityTypes)
+        {
+            entityTypeRegistry.IsRegistered(item.Key).Returns(true);
+            entityTypeRegistry.Get(item.Key).Returns(item);
+        }
+
+        var blobStorage = new InMemoryTestBlobStorage();
+        var orchestrator = new DataExchangeOrchestrator(
+            db,
+            providers,
+            new SpreadsheetStreamEngine(),
+            blobStorage,
+            currentUser,
+            featureChecker,
+            quotaCounter,
+            flsResolver,
+            customFieldBridge,
+            entityTypeRegistry,
+            Substitute.For<IEntityLookupRegistry>(),
+            Substitute.For<IAuditService>(),
+            NullLogger<DataExchangeOrchestrator>.Instance
+        );
+
+        return (orchestrator, db, blobStorage);
+    }
+
+    private static MemoryStream BuildSingleSheetXlsx(
+        string sheetName,
+        IReadOnlyList<string> headers,
+        IReadOnlyList<IReadOnlyList<string>> rows
+    )
+    {
+        var ms = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.Worksheets.Add(sheetName);
+            for (var c = 0; c < headers.Count; c++)
+                ws.Cell(1, c + 1).Value = headers[c];
+
+            for (var r = 0; r < rows.Count; r++)
+            {
+                for (var c = 0; c < rows[r].Count; c++)
+                    ws.Cell(r + 2, c + 1).Value = rows[r][c];
+            }
+
+            wb.SaveAs(ms);
+        }
+
+        ms.Position = 0;
+        return ms;
+    }
+
+    private sealed class RecordingCustomFieldBridge : ICustomFieldBatchDataExchangeBridge
+    {
+        private readonly Dictionary<(string EntityTypeKey, Guid OwnerId), Dictionary<string, string?>> _store = new();
+
+        public Task<IReadOnlyList<DataExchangeColumnDescriptor>> GetCustomFieldColumnsAsync(
+            string entityTypeKey,
+            string permissionResource,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult<IReadOnlyList<DataExchangeColumnDescriptor>>(
+                [new DataExchangeColumnDescriptor("cf:Tier", "Tier", "الفئة", DataExchangeColumnType.String, IsRequired: false)]
+            );
+
+        public Task<IReadOnlyList<DataExchangeRowValidationError>> ValidateBatchAsync(
+            string entityTypeKey,
+            string permissionResource,
+            IReadOnlySet<string> mappedCustomFieldKeys,
+            IReadOnlyList<CustomFieldBatchValidationItem> rows,
+            CancellationToken ct = default
+        ) => Task.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
+
+        public Task<IReadOnlyList<DataExchangeRowValidationError>> ApplyBatchPatchAsync(
+            string entityTypeKey,
+            string permissionResource,
+            IReadOnlySet<string> mappedCustomFieldKeys,
+            IReadOnlyList<CustomFieldBatchRowInput> rows,
+            CancellationToken ct = default
+        )
+        {
+            foreach (var r in rows)
+            {
+                if (!_store.TryGetValue((entityTypeKey, r.OwnerEntityId), out var bag))
+                {
+                    bag = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+                    _store[(entityTypeKey, r.OwnerEntityId)] = bag;
+                }
+
+                foreach (var key in mappedCustomFieldKeys)
+                {
+                    if (r.Values.TryGetValue(key, out var val))
+                        bag[key] = val;
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
+        }
+
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>> GetExportValuesBatchAsync(
+            string entityTypeKey,
+            string permissionResource,
+            IReadOnlyCollection<Guid> ownerIds,
+            IReadOnlySet<string> callerRestrictedFields,
+            CancellationToken ct = default
+        )
+        {
+            var result = new Dictionary<Guid, IReadOnlyDictionary<string, string?>>();
+            foreach (var ownerId in ownerIds)
+            {
+                if (_store.TryGetValue((entityTypeKey, ownerId), out var bag))
+                {
+                    var copy = bag
+                        .Where(kv => !callerRestrictedFields.Contains(kv.Key))
+                        .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+                    result[ownerId] = copy;
+                }
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>>(result);
+        }
+    }
+
+    private sealed class TestCurrentUser(Guid tenantId) : ICurrentUser
+    {
+        public Guid? Id { get; } = Guid.NewGuid();
+        public string? Username => "tester";
+        public bool IsAuthenticated => true;
+        public bool IsAdmin => true;
+        public bool IsSuperAdmin => false;
+        public bool IsSystemProtectedAdmin => false;
+        public Guid? TenantId => tenantId;
+        public Guid? ClaimTenantId => tenantId;
+        public string? TenantHierarchyPath => null;
+        public bool IncludeChildTenants => false;
+        public Guid? ContextTenantId => null;
+        public Guid? EffectiveTenantId => tenantId;
+        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Permissions => [];
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public string? IpAddress => "127.0.0.1";
+        public string? UserAgent => "UnitTest";
+
+        public bool HasPermission(string permission) => true;
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => targetTenantId == tenantId;
+        public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
+        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+        public string? GetClaim(string claimType) => null;
+    }
+
+    private sealed class InMemoryTestBlobStorage : IBlobStorage
+    {
+        private readonly Dictionary<(string Container, string FileName), byte[]> _store = new();
+
+        public async Task<string> UploadAsync(string container, string fileName, Stream data, string? contentType = null, CancellationToken ct = default)
+        {
+            using var ms = new MemoryStream();
+            await data.CopyToAsync(ms, ct);
+            _store[(container, fileName)] = ms.ToArray();
+            return $"{container}/{fileName}";
+        }
+
+        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        {
+            if (_store.TryGetValue((container, fileName), out var bytes))
+                return Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false));
+            return Task.FromResult<Stream?>(null);
+        }
+
+        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
+            Task.FromResult(_store.Remove((container, fileName)));
+
+        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
+            Task.FromResult($"memory://{container}/{fileName}");
+
+        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
+            Task.FromResult(_store.ContainsKey((container, fileName)));
+    }
+}

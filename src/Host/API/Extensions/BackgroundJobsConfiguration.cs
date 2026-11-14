@@ -8,6 +8,7 @@ using Hangfire.Oracle.Core;
 using Hangfire.PostgreSql;
 using Hangfire.SqlServer;
 using Quartz;
+using DataTransfer.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

@@ -21,6 +21,7 @@ using PartyKernel.Infrastructure;
 using Plugins.Infrastructure;
 using Venue.Infrastructure;
 using WorkManagement.Infrastructure;
+using DataTransfer.Infrastructure;
 
 namespace API.Extensions;
 
@@ -274,6 +275,12 @@ public static class ModuleRegistration
         {
             mediatorAssemblies.Add(typeof(CRM.Application.DependencyInjection));
             builder.Services.AddCRMModule(builder.Configuration);
+        }
+
+        if (isMonolith || moduleName.Equals("DataTransfer", StringComparison.OrdinalIgnoreCase))
+        {
+            mediatorAssemblies.Add(typeof(DataTransfer.Application.DependencyInjection));
+            builder.Services.AddDataTransferModule(builder.Configuration);
         }
 
         // Register Core Application (mediator, behaviors, Domain Events, Caching)
