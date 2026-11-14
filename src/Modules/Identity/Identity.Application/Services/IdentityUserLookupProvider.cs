@@ -165,6 +165,59 @@ public sealed class IdentityUserLookupProvider(
         return user is null ? null : Project(user);
     }
 
+    public async Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
+    {
+        var result = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
+        if (
+            !string.Equals(entityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase)
+            || naturalKeys.Count == 0
+        )
+        {
+            return result;
+        }
+
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
+        if (restricted.Overlaps(UserSearchOrProjectionFields))
+        {
+            return result;
+        }
+
+        var cleanKeys = naturalKeys
+            .Where(k =>
+                !string.IsNullOrWhiteSpace(k)
+                && !Core.Application.DataExchange.SpreadsheetValueNormalizer.LooksLikeRawGuid(k)
+            )
+            .Select(k => k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
+            .ToList();
+
+        if (cleanKeys.Count == 0)
+        {
+            return result;
+        }
+
+        var matches = await users.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
+        foreach (var key in cleanKeys)
+        {
+            var found = matches.FirstOrDefault(u =>
+                (u.Email is not null && string.Equals(u.Email, key, StringComparison.OrdinalIgnoreCase))
+                || string.Equals(u.Username, key, StringComparison.OrdinalIgnoreCase)
+            );
+            if (found is not null)
+            {
+                result[key] = Project(found);
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>
     /// One projection, shared by both paths. IsActive is <c>user.IsActive</c>, inherited unchanged from
     /// <c>Entity&lt;TId&gt;</c> -- NOT derived from <c>LockoutEnd</c>. <c>User</c> does have the flag:

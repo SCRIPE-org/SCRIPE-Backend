@@ -29,6 +29,15 @@ public interface IPartyEntityLookupReader
 
     /// <summary>Indexes one bounded batch of pre-existing Party names without rewriting Party rows.</summary>
     Task<int> BackfillAsync(int batchSize, CancellationToken ct = default);
+
+    /// <summary>Resolves a batch of natural keys to coherent party lookup rows within tenant scope.</summary>
+    Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
+        PartyType type,
+        IReadOnlyList<string> naturalKeys,
+        EntityLookupScope scope,
+        PartyLookupFieldVisibility visibility,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>Only fields explicitly permitted by the current actor's target-resource FLS are usable.</summary>

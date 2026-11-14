@@ -172,5 +172,69 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
+            // ── Data Exchange (.import / .export) ──
+            new(
+                Resource: "parties",
+                Action: "import",
+                DescriptionEn: "Bulk import root parties via Data Exchange Studio.",
+                DescriptionAr: "استيراد الأطراف الأساسية بشكل جماعي عبر استوديو تبادل البيانات.",
+                NameEn: "Import Contacts Directory",
+                NameAr: "استيراد دليل جهات الاتصال",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.DataImport"
+            ),
+            new(
+                Resource: "parties",
+                Action: "export",
+                DescriptionEn: "Export root parties via Data Exchange Studio.",
+                DescriptionAr: "تصدير الأطراف الأساسية عبر استوديو تبادل البيانات.",
+                NameEn: "Export Contacts Directory",
+                NameAr: "تصدير دليل جهات الاتصال",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel"
+            ),
+            new(
+                Resource: "party-people",
+                Action: "import",
+                DescriptionEn: "Bulk import individual person profiles via Data Exchange Studio.",
+                DescriptionAr: "استيراد ملفات الأفراد بشكل جماعي عبر استوديو تبادل البيانات.",
+                NameEn: "Import Individual Contacts",
+                NameAr: "استيراد جهات اتصال الأفراد",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.DataImport"
+            ),
+            new(
+                Resource: "party-people",
+                Action: "export",
+                DescriptionEn: "Export individual person profiles via Data Exchange Studio.",
+                DescriptionAr: "تصدير ملفات الأفراد عبر استوديو تبادل البيانات.",
+                NameEn: "Export Individual Contacts",
+                NameAr: "تصدير جهات اتصال الأفراد",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel"
+            ),
+            new(
+                Resource: "party-organizations",
+                Action: "import",
+                DescriptionEn: "Bulk import organization profiles via Data Exchange Studio.",
+                DescriptionAr: "استيراد ملفات المؤسسات بشكل جماعي عبر استوديو تبادل البيانات.",
+                NameEn: "Import Organization Contacts",
+                NameAr: "استيراد جهات اتصال المؤسسات",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.DataImport"
+            ),
+            new(
+                Resource: "party-organizations",
+                Action: "export",
+                DescriptionEn: "Export organization profiles via Data Exchange Studio.",
+                DescriptionAr: "تصدير ملفات المؤسسات عبر استوديو تبادل البيانات.",
+                NameEn: "Export Organization Contacts",
+                NameAr: "تصدير جهات اتصال المؤسسات",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel"
+            ),
         };
 }

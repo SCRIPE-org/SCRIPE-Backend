@@ -433,6 +433,46 @@ public class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         return await query.FirstOrDefaultAsync(admin => admin.Id == adminId, ct);
     }
 
+    public async Task<IReadOnlyList<Admin>> GetLookupByNaturalKeysAsync(
+        IReadOnlyList<string> naturalKeys,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default
+    )
+    {
+        if (naturalKeys.Count == 0)
+            return [];
+
+        var lowered = naturalKeys
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .Select(k => k.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToList();
+
+        if (lowered.Count == 0)
+            return [];
+
+        var query = AsNoTrackingIgnoreFilters();
+        if (accessibleTenantIds is null)
+        {
+            query = query.Where(admin => admin.TenantId == null);
+        }
+        else if (accessibleTenantIds.Count == 0)
+        {
+            return [];
+        }
+        else
+        {
+            query = query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
+        }
+
+        return await query
+            .Where(admin =>
+                lowered.Contains(admin.Email.ToLower())
+                || lowered.Contains(admin.Username.ToLower())
+            )
+            .ToListAsync(ct);
+    }
+
     public async Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid>? ids,
         bool isActive,

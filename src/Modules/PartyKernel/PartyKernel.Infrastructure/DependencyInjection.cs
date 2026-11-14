@@ -114,6 +114,20 @@ public static class DependencyInjection
             CrmPartyWriteFacade
         >();
 
+        // SCRIPE Data Exchange Studio providers
+        services.AddScoped<
+            Core.Application.DataExchange.IEntityDataExchangeProvider,
+            DataExchange.PartyPersonDataExchangeProvider
+        >();
+        services.AddScoped<
+            Core.Application.DataExchange.IEntityDataExchangeProvider,
+            DataExchange.PartyOrganizationDataExchangeProvider
+        >();
+        services.AddScoped<
+            Core.Application.DataExchange.IEntityDataExchangeProvider,
+            DataExchange.PartyContactPointDataExchangeProvider
+        >();
+
         return services;
     }
 }

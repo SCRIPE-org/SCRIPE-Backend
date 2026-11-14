@@ -192,6 +192,39 @@ public class UserRepository : Repository<User, Guid>, IUserRepository
             .FirstOrDefaultAsync(user => user.Id == userId, ct);
     }
 
+    public async Task<IReadOnlyList<User>> GetLookupByNaturalKeysAsync(
+        IReadOnlyList<string> naturalKeys,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default
+    )
+    {
+        if (accessibleTenantIds is null || accessibleTenantIds.Count == 0 || naturalKeys.Count == 0)
+        {
+            return [];
+        }
+
+        var lowered = naturalKeys
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .Select(k => k.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToList();
+
+        if (lowered.Count == 0)
+        {
+            return [];
+        }
+
+        return await AsNoTrackingIgnoreFilters()
+            .Where(user =>
+                accessibleTenantIds.Contains(user.TenantId)
+                && (
+                    (user.Email != null && lowered.Contains(user.Email.ToLower()))
+                    || lowered.Contains(user.Username.ToLower())
+                )
+            )
+            .ToListAsync(ct);
+    }
+
     public async Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid>? ids,
         bool isActive,

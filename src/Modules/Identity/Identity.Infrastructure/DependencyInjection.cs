@@ -579,6 +579,16 @@ public static class DependencyInjection
         // Register Identity Module Dev Data Seeder
         services.AddSingleton<IModuleDevDataSeeder, IdentityDevDataSeeder>();
 
+        // Register SCRIPE Data Exchange Studio Providers
+        services.AddScoped<
+            Core.Application.DataExchange.IEntityDataExchangeProvider,
+            DataExchange.AdminDataExchangeProvider
+        >();
+        services.AddScoped<
+            Core.Application.DataExchange.IEntityDataExchangeProvider,
+            DataExchange.UserDataExchangeProvider
+        >();
+
         return services;
     }
 }

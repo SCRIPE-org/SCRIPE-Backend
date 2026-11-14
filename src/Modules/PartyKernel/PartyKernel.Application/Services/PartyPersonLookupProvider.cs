@@ -51,6 +51,31 @@ public sealed class PartyPersonLookupProvider(
         return await reader.ResolveAsync(PartyType.Person, entityId, scope, visibility, ct);
     }
 
+    public async Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
+    {
+        if (
+            !string.Equals(entityTypeKey, PartyPersonKey, StringComparison.OrdinalIgnoreCase)
+            || naturalKeys.Count == 0
+        )
+        {
+            return new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        var visibility = await GetVisibilityAsync(ct);
+        return await reader.ResolveByNaturalKeysBatchAsync(
+            PartyType.Person,
+            naturalKeys,
+            scope,
+            visibility,
+            ct
+        );
+    }
+
     private async Task<PartyLookupFieldVisibility> GetVisibilityAsync(CancellationToken ct)
     {
         var partyFields = await restrictedFields.GetRestrictedFieldsAsync("parties", ct);

@@ -78,6 +78,13 @@ public interface IAdminRepository : IRepository<Admin, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Batch-resolves admins by natural key (email or username) within the exact registry tenant scope.</summary>
+    Task<IReadOnlyList<Admin>> GetLookupByNaturalKeysAsync(
+        IReadOnlyList<string> naturalKeys,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default
+    );
+
     /// <summary>
     /// Bulk update IsActive status for multiple admins
     /// </summary>

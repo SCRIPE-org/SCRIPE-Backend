@@ -94,6 +94,25 @@ public class User : AggregateRoot<Guid>
     /// </summary>
     public bool IsProcessingRestricted { get; set; }
 
+    /// <summary>
+    /// Whether the user has completed initial account activation and established credentials.
+    /// Existing active users remain activated (default true).
+    /// </summary>
+    public bool IsAccountActivated { get; set; } = true;
+
+    /// <summary>
+    /// When true, the user must change their password upon next login.
+    /// </summary>
+    public bool MustChangePassword { get; set; }
+
+    /// <summary>SHA-256 hash of the one-time bulk account activation token.</summary>
+    [AuditRedacted]
+    [MaxLength(200)]
+    public string? AccountSetupTokenHash { get; set; }
+
+    /// <summary>Expiry UTC timestamp for the account setup token.</summary>
+    public DateTime? AccountSetupTokenExpiry { get; set; }
+
     public virtual Tenant Tenant { get; set; } = default!;
 
     // ─── Rich Domain Behaviors (DDD Compliance) ───────────────────

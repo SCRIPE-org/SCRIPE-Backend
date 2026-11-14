@@ -226,6 +226,59 @@ public sealed class IdentityAdminLookupProvider(
         return admin is null ? null : Project(admin);
     }
 
+    public async Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
+    {
+        var result = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
+        if (
+            !string.Equals(entityTypeKey, AdminKey, StringComparison.OrdinalIgnoreCase)
+            || naturalKeys.Count == 0
+        )
+        {
+            return result;
+        }
+
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        if (restricted.Overlaps(AdminSearchOrProjectionFields))
+        {
+            return result;
+        }
+
+        var cleanKeys = naturalKeys
+            .Where(k =>
+                !string.IsNullOrWhiteSpace(k)
+                && !Core.Application.DataExchange.SpreadsheetValueNormalizer.LooksLikeRawGuid(k)
+            )
+            .Select(k => k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
+            .ToList();
+
+        if (cleanKeys.Count == 0)
+        {
+            return result;
+        }
+
+        var matches = await admins.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
+        foreach (var key in cleanKeys)
+        {
+            var found = matches.FirstOrDefault(a =>
+                string.Equals(a.Email, key, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(a.Username, key, StringComparison.OrdinalIgnoreCase)
+            );
+            if (found is not null)
+            {
+                result[key] = Project(found);
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>
     /// One projection, shared by both paths, carrying the row's own <c>TenantId</c> so the registry can
     /// apply the caller's scope to it. A second projection written inline on the by-id path would be

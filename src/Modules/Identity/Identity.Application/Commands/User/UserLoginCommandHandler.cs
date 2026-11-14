@@ -82,6 +82,11 @@ public sealed class UserLoginCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
+        if (!user.IsAccountActivated)
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
         // Verify password
         if (!user.VerifyPassword(request.Password, _passwordHasher.Verify))
         {

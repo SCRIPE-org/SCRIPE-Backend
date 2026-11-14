@@ -70,6 +70,17 @@ public sealed class IdentityFeatureProvider : IModuleFeatureProvider
                 "Security",
                 103
             ),
+            new(
+                "Identity.BulkProvisioning",
+                "Bulk Admin & User Provisioning",
+                "الإنشاء الجماعي للمشرفين والمستخدمين",
+                "Allow controlled bulk spreadsheet import and onboarding of admins and users.",
+                "السماح بالاستيراد الجماعي وتهيئة المشرفين والمستخدمين عبر الجداول.",
+                "Boolean",
+                "false",
+                "Security",
+                104
+            ),
             // ── User Management ──
             new(
                 "Identity.Users.Enabled",

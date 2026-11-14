@@ -70,6 +70,13 @@ public interface IUserRepository : IRepository<User, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Batch-resolves users by natural key (email or username) constrained to the exact registry-authorized tenant set.</summary>
+    Task<IReadOnlyList<User>> GetLookupByNaturalKeysAsync(
+        IReadOnlyList<string> naturalKeys,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default
+    );
+
     /// <summary>
     /// Bulk update IsActive status for multiple users
     /// </summary>

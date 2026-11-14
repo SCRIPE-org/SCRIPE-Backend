@@ -44,5 +44,16 @@ public sealed class PartyKernelFeatureProvider : IModuleFeatureProvider
                 "Quotas",
                 1202
             ),
+            new(
+                "PartyKernel.DataImport",
+                "Contacts Directory Bulk Import",
+                "الاستيراد الجماعي لدليل جهات الاتصال",
+                "Enable schema-aware bulk import of person, organization, and contact method records.",
+                "تفعيل الاستيراد الجماعي لملفات الأفراد والمؤسسات ووسائل الاتصال.",
+                "Boolean",
+                "false",
+                "Modules",
+                1203
+            ),
         ];
 }

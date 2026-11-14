@@ -135,6 +135,26 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "Admin Management",
                 RequiredFeature: "Identity.Admins.Transfer.Enabled"
             ),
+            new PermissionDefinition(
+                "admins",
+                "import",
+                "Bulk import and onboard administrator accounts via Data Exchange Studio.",
+                "استيراد وتهيئة حسابات المشرفين بشكل جماعي عبر استوديو تبادل البيانات.",
+                "Import Admins",
+                "استيراد المشرفين",
+                "Admin Management",
+                RequiredFeature: "Identity.BulkProvisioning"
+            ),
+            new PermissionDefinition(
+                "admins",
+                "export",
+                "Export administrator directory data via Data Exchange Studio.",
+                "تصدير بيانات دليل المشرفين عبر استوديو تبادل البيانات.",
+                "Export Admins",
+                "تصدير المشرفين",
+                "Admin Management",
+                RequiredFeature: "Identity.Admins.Enabled"
+            ),
             // ═══ ROLE MANAGEMENT (6 permissions) ═══
             new PermissionDefinition(
                 "roles",
@@ -776,7 +796,7 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Identity.ThemeMarketplace.Enabled",
                 PlatformOnly: true
             ),
-            // ═══ USER MANAGEMENT (7 permissions) ═══
+            // ═══ USER MANAGEMENT (10 permissions) ═══
             new PermissionDefinition(
                 "users",
                 "view",
@@ -785,6 +805,36 @@ public sealed class IdentityPermissionProvider : IModulePermissionProvider
                 "View Users",
                 "عرض المستخدمين",
                 "User Management"
+            ),
+            new PermissionDefinition(
+                "users",
+                "create",
+                "Create new end-user accounts directly.",
+                "إنشاء حسابات مستخدمين جدد مباشرة.",
+                "Create User",
+                "إنشاء مستخدم",
+                "User Management",
+                RequiredFeature: "Identity.Users.Enabled"
+            ),
+            new PermissionDefinition(
+                "users",
+                "import",
+                "Bulk import and onboard end-user accounts via Data Exchange Studio.",
+                "استيراد وتهيئة حسابات المستخدمين بشكل جماعي عبر استوديو تبادل البيانات.",
+                "Import Users",
+                "استيراد المستخدمين",
+                "User Management",
+                RequiredFeature: "Identity.BulkProvisioning"
+            ),
+            new PermissionDefinition(
+                "users",
+                "export",
+                "Export end-user directory data via Data Exchange Studio.",
+                "تصدير بيانات دليل المستخدمين عبر استوديو تبادل البيانات.",
+                "Export Users",
+                "تصدير المستخدمين",
+                "User Management",
+                RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
