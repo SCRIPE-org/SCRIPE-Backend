@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Academy.Application.Services;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -8,6 +9,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Domain.Policies;
 
 namespace Academy.Application.Commands;
 
@@ -418,7 +420,8 @@ public sealed class ArchiveTrainingGroupCommandHandler : IRequestHandler<Archive
 public sealed record AssignAthleteToGroupCommand(
     Guid GroupId,
     Guid EnrollmentId,
-    DateOnly? StartDate = null
+    DateOnly? StartDate = null,
+    string? AgeOverrideJustification = null
 ) : IRequest<Result<GroupMembershipDto>>;
 
 public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignAthleteToGroupCommand, Result<GroupMembershipDto>>
@@ -428,6 +431,9 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<GroupMembership> _membershipRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
+    private readonly IAcademyRepository<AcademySeason>? _seasonRepository;
+    private readonly IAuditService? _auditService;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
 
@@ -438,7 +444,10 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
         IAcademyRepository<GroupMembership> membershipRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyProgram>? programRepository = null,
+        IAcademyRepository<AcademySeason>? seasonRepository = null,
+        IAuditService? auditService = null)
     {
         _groupRepository = groupRepository;
         _enrollmentRepository = enrollmentRepository;
@@ -447,6 +456,9 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _programRepository = programRepository;
+        _seasonRepository = seasonRepository;
+        _auditService = auditService;
     }
 
     public async Task<Result<GroupMembershipDto>> Handle(AssignAthleteToGroupCommand request, CancellationToken ct)
@@ -480,6 +492,79 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
         var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
         if (athlete == null || athlete.TenantId != tenantId)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Athlete not found."));
+
+        // Authoritative Age Eligibility & Season Anchor Check (DEF-003)
+        if (_programRepository != null && _seasonRepository != null)
+        {
+            var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
+            var season = await _seasonRepository.GetByIdAsync(offering.SeasonId, ct);
+
+            if (program != null && season != null)
+            {
+                var seasonRefYear = season.StartDate.Year;
+                var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
+
+                // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
+                if (competitionAge > program.MaxAge)
+                {
+                    return Result.Failure<GroupMembershipDto>(Error.Validation(
+                        "AgeIneligibleOverAge",
+                        $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for group '{group.NameEn}'. Over-age athletes cannot be enrolled."));
+                }
+
+                // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
+                if (competitionAge < program.MinAge)
+                {
+                    var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
+                                                _currentUser.HasPermission("academy-enrollments.override");
+
+                    if (!hasOverridePermission)
+                    {
+                        return Result.Failure<GroupMembershipDto>(Error.Validation(
+                            "AgeIneligibleUnderAge",
+                            $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for group '{group.NameEn}'. Under-age assignment requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                    }
+
+                    if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                    {
+                        return Result.Failure<GroupMembershipDto>(Error.Validation(
+                            "AgeIneligibleUnderAge",
+                            $"Assigning an under-age player (competition age {competitionAge} vs minimum {program.MinAge}) requires a mandatory justification in the structured audit field."));
+                    }
+
+                    if (_auditService != null)
+                    {
+                        var auditDetails = JsonSerializer.Serialize(new
+                        {
+                            Action = "UnderAgeGroupAssignmentOverride",
+                            AthleteId = athlete.Id,
+                            GroupId = group.Id,
+                            OfferingId = offering.Id,
+                            ProgramId = program.Id,
+                            SeasonId = season.Id,
+                            SeasonReferenceYear = seasonRefYear,
+                            AthleteBirthYear = athlete.DateOfBirth.Year,
+                            CompetitionAge = competitionAge,
+                            ProgramMinAge = program.MinAge,
+                            ProgramMaxAge = program.MaxAge,
+                            Justification = request.AgeOverrideJustification.Trim(),
+                            AuthorizedBy = _currentUser.Id ?? Guid.Empty,
+                            AuthorizedAt = DateTimeOffset.UtcNow
+                        });
+
+                        await _auditService.LogEntityChangeAsync(
+                            "AgeOverride",
+                            "GroupMembership",
+                            null,
+                            null,
+                            auditDetails,
+                            "AgeEligibilityOverride",
+                            ct
+                        );
+                    }
+                }
+            }
+        }
 
         // Check if athlete already has an active membership in this group
         var existingMemberships = await _membershipRepository.GetAllAsync(ct);
@@ -603,7 +688,8 @@ public sealed record TransferAthleteGroupCommand(
     Guid CurrentMembershipId,
     Guid TargetGroupId,
     string Reason,
-    DateOnly? EffectiveDate = null
+    DateOnly? EffectiveDate = null,
+    string? AgeOverrideJustification = null
 ) : IRequest<Result<GroupMembershipDto>>;
 
 public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<TransferAthleteGroupCommand, Result<GroupMembershipDto>>
@@ -612,6 +698,9 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
     private readonly IAcademyRepository<GroupMembership> _membershipRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
+    private readonly IAcademyRepository<AcademySeason>? _seasonRepository;
+    private readonly IAuditService? _auditService;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
 
@@ -621,7 +710,10 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyProgram>? programRepository = null,
+        IAcademyRepository<AcademySeason>? seasonRepository = null,
+        IAuditService? auditService = null)
     {
         _groupRepository = groupRepository;
         _membershipRepository = membershipRepository;
@@ -629,6 +721,9 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _programRepository = programRepository;
+        _seasonRepository = seasonRepository;
+        _auditService = auditService;
     }
 
     public async Task<Result<GroupMembershipDto>> Handle(TransferAthleteGroupCommand request, CancellationToken ct)
@@ -680,6 +775,80 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
         var athlete = await _athleteRepository.GetByIdAsync(currentMembership.AthleteId, ct);
         if (athlete == null || athlete.TenantId != tenantId)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Athlete not found."));
+
+        // Authoritative Age Eligibility & Season Anchor Check for Target Group (DEF-003)
+        if (_programRepository != null && _seasonRepository != null)
+        {
+            var targetProgram = await _programRepository.GetByIdAsync(targetOffering.ProgramId, ct);
+            var targetSeason = await _seasonRepository.GetByIdAsync(targetOffering.SeasonId, ct);
+
+            if (targetProgram != null && targetSeason != null)
+            {
+                var seasonRefYear = targetSeason.StartDate.Year;
+                var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
+
+                // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
+                if (competitionAge > targetProgram.MaxAge)
+                {
+                    return Result.Failure<GroupMembershipDto>(Error.Validation(
+                        "AgeIneligibleOverAge",
+                        $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({targetProgram.MaxAge}) for target group '{targetGroup.NameEn}'. Over-age athletes cannot be enrolled."));
+                }
+
+                // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
+                if (competitionAge < targetProgram.MinAge)
+                {
+                    var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
+                                                _currentUser.HasPermission("academy-enrollments.override");
+
+                    if (!hasOverridePermission)
+                    {
+                        return Result.Failure<GroupMembershipDto>(Error.Validation(
+                            "AgeIneligibleUnderAge",
+                            $"Athlete competition age ({competitionAge}) is below minimum allowed age ({targetProgram.MinAge}) for target group '{targetGroup.NameEn}'. Under-age transfer requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                    }
+
+                    if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                    {
+                        return Result.Failure<GroupMembershipDto>(Error.Validation(
+                            "AgeIneligibleUnderAge",
+                            $"Transferring an under-age player (competition age {competitionAge} vs minimum {targetProgram.MinAge}) requires a mandatory justification in the structured audit field."));
+                    }
+
+                    if (_auditService != null)
+                    {
+                        var auditDetails = JsonSerializer.Serialize(new
+                        {
+                            Action = "UnderAgeGroupTransferOverride",
+                            AthleteId = athlete.Id,
+                            SourceGroupId = currentGroup.Id,
+                            TargetGroupId = targetGroup.Id,
+                            TargetOfferingId = targetOffering.Id,
+                            ProgramId = targetProgram.Id,
+                            SeasonId = targetSeason.Id,
+                            SeasonReferenceYear = seasonRefYear,
+                            AthleteBirthYear = athlete.DateOfBirth.Year,
+                            CompetitionAge = competitionAge,
+                            ProgramMinAge = targetProgram.MinAge,
+                            ProgramMaxAge = targetProgram.MaxAge,
+                            Justification = request.AgeOverrideJustification.Trim(),
+                            AuthorizedBy = _currentUser.Id ?? Guid.Empty,
+                            AuthorizedAt = DateTimeOffset.UtcNow
+                        });
+
+                        await _auditService.LogEntityChangeAsync(
+                            "AgeOverride",
+                            "GroupMembership",
+                            null,
+                            null,
+                            auditDetails,
+                            "AgeEligibilityOverride",
+                            ct
+                        );
+                    }
+                }
+            }
+        }
 
         var transferDate = request.EffectiveDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
 

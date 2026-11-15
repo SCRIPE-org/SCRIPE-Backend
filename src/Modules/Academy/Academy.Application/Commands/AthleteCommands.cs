@@ -7,6 +7,7 @@ using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Domain.Entities;
+using Academy.Domain.Policies;
 
 namespace Academy.Application.Commands;
 
@@ -180,7 +181,7 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
             LastNameAr = request.LastNameAr.Trim(),
             DateOfBirth = request.DateOfBirth,
             Gender = request.Gender,
-            IsMinor = true,
+            IsMinor = AcademyAgePolicy.ExactAge(request.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) < 18,
             NationalId = request.NationalId?.Trim(),
             GuardianName = request.GuardianName.Trim(),
             GuardianPhone = request.GuardianPhone.Trim(),
@@ -381,7 +382,7 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
             LastNameAr = request.LastNameAr.Trim(),
             DateOfBirth = request.DateOfBirth,
             Gender = request.Gender,
-            IsMinor = false,
+            IsMinor = AcademyAgePolicy.ExactAge(request.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) < 18,
             NationalId = request.NationalId?.Trim(),
             GuardianName = null,
             GuardianPhone = null,
@@ -638,7 +639,7 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
             LastNameAr = request.LastNameAr.Trim(),
             DateOfBirth = request.DateOfBirth,
             Gender = request.Gender,
-            IsMinor = true,
+            IsMinor = AcademyAgePolicy.ExactAge(request.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) < 18,
             NationalId = request.NationalId?.Trim(),
             GuardianName = request.GuardianName.Trim(),
             GuardianPhone = request.GuardianPhone.Trim(),

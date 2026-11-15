@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -7,6 +8,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Domain.Policies;
 
 namespace Academy.Application.Commands;
 
@@ -18,7 +20,8 @@ public sealed record CreateGovernedEnrollmentCommand(
     string PriceCurrency = "SAR",
     Guid? PayerPartyId = null,
     Guid? TrialId = null,
-    string? Notes = null
+    string? Notes = null,
+    string? AgeOverrideJustification = null
 ) : IRequest<Result<EnrollmentDto>>;
 
 public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<CreateGovernedEnrollmentCommand, Result<EnrollmentDto>>
@@ -30,6 +33,9 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
     private readonly ICatalogPricingContract _pricingContract;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
+    private readonly IAcademyRepository<AcademySeason>? _seasonRepository;
+    private readonly IAuditService? _auditService;
 
     public CreateGovernedEnrollmentCommandHandler(
         IAcademyRepository<AcademyEnrollment> enrollmentRepository,
@@ -38,7 +44,10 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
         IAcademyRepository<AcademyTrial> trialRepository,
         ICatalogPricingContract pricingContract,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyProgram>? programRepository = null,
+        IAcademyRepository<AcademySeason>? seasonRepository = null,
+        IAuditService? auditService = null)
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
@@ -47,6 +56,9 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
         _pricingContract = pricingContract;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _programRepository = programRepository;
+        _seasonRepository = seasonRepository;
+        _auditService = auditService;
     }
 
     public async Task<Result<EnrollmentDto>> Handle(CreateGovernedEnrollmentCommand request, CancellationToken ct)
@@ -70,6 +82,78 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
         if (offering == null || offering.TenantId != tenantId)
         {
             return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
+        }
+
+        // 2b. Authoritative Age Eligibility & Season Anchor Check (DEF-003)
+        if (_programRepository != null && _seasonRepository != null)
+        {
+            var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
+            var season = await _seasonRepository.GetByIdAsync(offering.SeasonId, ct);
+
+            if (program != null && season != null)
+            {
+                var seasonRefYear = season.StartDate.Year;
+                var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
+
+                // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
+                if (competitionAge > program.MaxAge)
+                {
+                    return Result.Failure<EnrollmentDto>(Error.Validation(
+                        "AgeIneligibleOverAge",
+                        $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for program '{program.NameEn}'. Over-age athletes cannot be enrolled."));
+                }
+
+                // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
+                if (competitionAge < program.MinAge)
+                {
+                    var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
+                                                _currentUser.HasPermission("academy-enrollments.override");
+
+                    if (!hasOverridePermission)
+                    {
+                        return Result.Failure<EnrollmentDto>(Error.Validation(
+                            "AgeIneligibleUnderAge",
+                            $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for program '{program.NameEn}'. Under-age enrollment requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                    }
+
+                    if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                    {
+                        return Result.Failure<EnrollmentDto>(Error.Validation(
+                            "AgeIneligibleUnderAge",
+                            $"Enrolling an under-age player (competition age {competitionAge} vs minimum {program.MinAge}) requires a mandatory justification in the structured audit field."));
+                    }
+
+                    if (_auditService != null)
+                    {
+                        var auditDetails = JsonSerializer.Serialize(new
+                        {
+                            Action = "UnderAgeEnrollmentOverride",
+                            AthleteId = athlete.Id,
+                            OfferingId = offering.Id,
+                            ProgramId = program.Id,
+                            SeasonId = season.Id,
+                            SeasonReferenceYear = seasonRefYear,
+                            AthleteBirthYear = athlete.DateOfBirth.Year,
+                            CompetitionAge = competitionAge,
+                            ProgramMinAge = program.MinAge,
+                            ProgramMaxAge = program.MaxAge,
+                            Justification = request.AgeOverrideJustification.Trim(),
+                            AuthorizedBy = _currentUser.Id ?? Guid.Empty,
+                            AuthorizedAt = DateTimeOffset.UtcNow
+                        });
+
+                        await _auditService.LogEntityChangeAsync(
+                            "AgeOverride",
+                            "AcademyEnrollment",
+                            null,
+                            null,
+                            auditDetails,
+                            "AgeEligibilityOverride",
+                            ct
+                        );
+                    }
+                }
+            }
         }
 
         // 3. MultiBranchScopeEvaluator server-side branch authority check (P0-05)

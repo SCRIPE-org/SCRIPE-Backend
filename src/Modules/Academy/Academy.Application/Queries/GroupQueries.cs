@@ -26,19 +26,25 @@ public sealed class GetTrainingGroupsQueryHandler : IRequestHandler<GetTrainingG
     private readonly IAcademyRepository<TrainingGroupCoach> _coachRepository;
     private readonly IStaffReader _staffReader;
     private readonly ICurrentUser _currentUser;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
+    private readonly IAcademyRepository<AcademySeason>? _seasonRepository;
 
     public GetTrainingGroupsQueryHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<TrainingGroupCoach> coachRepository,
         IStaffReader staffReader,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyProgram>? programRepository = null,
+        IAcademyRepository<AcademySeason>? seasonRepository = null)
     {
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _coachRepository = coachRepository;
         _staffReader = staffReader;
         _currentUser = currentUser;
+        _programRepository = programRepository;
+        _seasonRepository = seasonRepository;
     }
 
     public async Task<Result<IReadOnlyList<TrainingGroupDto>>> Handle(GetTrainingGroupsQuery request, CancellationToken ct)
@@ -112,6 +118,9 @@ public sealed class GetTrainingGroupsQueryHandler : IRequestHandler<GetTrainingG
                     .ToList();
             }
 
+            var program = _programRepository != null ? await _programRepository.GetByIdAsync(offering.ProgramId, ct) : null;
+            var season = _seasonRepository != null ? await _seasonRepository.GetByIdAsync(offering.SeasonId, ct) : null;
+
             resultList.Add(new TrainingGroupDto(
                 group.Id,
                 group.OfferingId,
@@ -131,7 +140,10 @@ public sealed class GetTrainingGroupsQueryHandler : IRequestHandler<GetTrainingG
                 scheduleDays,
                 group.ScheduleStartTime,
                 group.ScheduleEndTime,
-                group.ScheduleTimeZoneId
+                group.ScheduleTimeZoneId,
+                program?.MinAge,
+                program?.MaxAge,
+                season?.StartDate.Year
             ));
         }
 
@@ -151,19 +163,25 @@ public sealed class GetTrainingGroupByIdQueryHandler : IRequestHandler<GetTraini
     private readonly IAcademyRepository<TrainingGroupCoach> _coachRepository;
     private readonly IStaffReader _staffReader;
     private readonly ICurrentUser _currentUser;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
+    private readonly IAcademyRepository<AcademySeason>? _seasonRepository;
 
     public GetTrainingGroupByIdQueryHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<TrainingGroupCoach> coachRepository,
         IStaffReader staffReader,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyProgram>? programRepository = null,
+        IAcademyRepository<AcademySeason>? seasonRepository = null)
     {
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _coachRepository = coachRepository;
         _staffReader = staffReader;
         _currentUser = currentUser;
+        _programRepository = programRepository;
+        _seasonRepository = seasonRepository;
     }
 
     public async Task<Result<TrainingGroupDto>> Handle(GetTrainingGroupByIdQuery request, CancellationToken ct)
@@ -210,6 +228,9 @@ public sealed class GetTrainingGroupByIdQueryHandler : IRequestHandler<GetTraini
                 .ToList();
         }
 
+        var program = _programRepository != null ? await _programRepository.GetByIdAsync(offering.ProgramId, ct) : null;
+        var season = _seasonRepository != null ? await _seasonRepository.GetByIdAsync(offering.SeasonId, ct) : null;
+
         return new TrainingGroupDto(
             group.Id,
             group.OfferingId,
@@ -229,7 +250,10 @@ public sealed class GetTrainingGroupByIdQueryHandler : IRequestHandler<GetTraini
             scheduleDays,
             group.ScheduleStartTime,
             group.ScheduleEndTime,
-            group.ScheduleTimeZoneId
+            group.ScheduleTimeZoneId,
+            program?.MinAge,
+            program?.MaxAge,
+            season?.StartDate.Year
         );
     }
 }

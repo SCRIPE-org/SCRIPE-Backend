@@ -41,5 +41,8 @@ public sealed record EnrollmentDto(
     string? FinanceInvoiceReference,
     string? Notes,
     Guid? PayerPartyId = null,
-    Guid? TrialId = null
+    Guid? TrialId = null,
+    DateOnly? AthleteDateOfBirth = null,
+    int? AthleteExactAge = null,
+    int? AthleteCompetitionAge = null
 );

@@ -21,7 +21,10 @@ public sealed record TrainingGroupDto(
     IReadOnlyList<int>? ScheduleDaysOfWeek = null,
     string? ScheduleStartTime = null,
     string? ScheduleEndTime = null,
-    string? ScheduleTimeZoneId = null
+    string? ScheduleTimeZoneId = null,
+    int? MinAge = null,
+    int? MaxAge = null,
+    int? SeasonReferenceYear = null
 );
 
 public sealed record GroupMembershipDto(

@@ -67,7 +67,8 @@ public sealed class AcademyEnrollmentsController : ControllerBase
             request.PriceCurrency ?? "SAR",
             request.PayerPartyId,
             request.TrialId,
-            request.Notes
+            request.Notes,
+            request.AgeOverrideJustification
         );
 
         var result = await _mediator.Send(command, ct);
@@ -120,7 +121,8 @@ public sealed record CreateEnrollmentRequest(
     string? PriceCurrency = null,
     Guid? PayerPartyId = null,
     Guid? TrialId = null,
-    string? Notes = null
+    string? Notes = null,
+    string? AgeOverrideJustification = null
 );
 
 public sealed record FinanceHandoffRequest(

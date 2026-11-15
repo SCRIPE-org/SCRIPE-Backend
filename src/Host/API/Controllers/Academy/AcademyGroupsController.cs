@@ -144,7 +144,7 @@ public sealed class AcademyGroupsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> AssignAthlete(Guid id, [FromBody] AssignAthleteToGroupRequest request, CancellationToken ct = default)
     {
-        var command = new AssignAthleteToGroupCommand(id, request.EnrollmentId, request.StartDate);
+        var command = new AssignAthleteToGroupCommand(id, request.EnrollmentId, request.StartDate, request.AgeOverrideJustification);
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ErrorResult(result.Error);
     }
@@ -173,7 +173,7 @@ public sealed class AcademyGroupsController : ControllerBase
         [FromBody] TransferAthleteGroupRequest request,
         CancellationToken ct = default)
     {
-        var command = new TransferAthleteGroupCommand(membershipId, request.TargetGroupId, request.Reason, request.EffectiveDate);
+        var command = new TransferAthleteGroupCommand(membershipId, request.TargetGroupId, request.Reason, request.EffectiveDate, request.AgeOverrideJustification);
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -236,13 +236,15 @@ public sealed record UpdateTrainingGroupRequest(
 
 public sealed record AssignAthleteToGroupRequest(
     Guid EnrollmentId,
-    DateOnly? StartDate = null
+    DateOnly? StartDate = null,
+    string? AgeOverrideJustification = null
 );
 
 public sealed record TransferAthleteGroupRequest(
     Guid TargetGroupId,
     string Reason,
-    DateOnly? EffectiveDate = null
+    DateOnly? EffectiveDate = null,
+    string? AgeOverrideJustification = null
 );
 
 public sealed record AssignGroupCoachRequest(
