@@ -89,6 +89,10 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
                 continue;
             }
 
+            int? calculatedAge = athlete != null
+                ? (int?)((DateTime.UtcNow.Year - athlete.DateOfBirth.Year) - (DateTime.UtcNow.DayOfYear < athlete.DateOfBirth.DayOfYear ? 1 : 0))
+                : null;
+
             list.Add(new TrialDto(
                 t.Id,
                 t.AthleteId,
@@ -108,7 +112,11 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
                 t.EvaluatedAt,
                 t.AdminDecisionNotes,
                 t.DecidedBy,
-                t.DecidedAt
+                t.DecidedAt,
+                athlete?.DateOfBirth,
+                calculatedAge,
+                athlete?.Gender,
+                null
             ));
         }
 
@@ -166,6 +174,10 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
 
         var athlete = await _athleteRepository.GetByIdAsync(trial.AthleteId, ct);
 
+        int? calculatedAge = athlete != null
+            ? (int?)((DateTime.UtcNow.Year - athlete.DateOfBirth.Year) - (DateTime.UtcNow.DayOfYear < athlete.DateOfBirth.DayOfYear ? 1 : 0))
+            : null;
+
         var dto = new TrialDto(
             trial.Id,
             trial.AthleteId,
@@ -185,7 +197,11 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
             trial.EvaluatedAt,
             trial.AdminDecisionNotes,
             trial.DecidedBy,
-            trial.DecidedAt
+            trial.DecidedAt,
+            athlete?.DateOfBirth,
+            calculatedAge,
+            athlete?.Gender,
+            null
         );
 
         return Result<TrialDto>.Success(dto);

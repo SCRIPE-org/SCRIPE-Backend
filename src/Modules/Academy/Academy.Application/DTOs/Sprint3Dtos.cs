@@ -21,7 +21,11 @@ public sealed record TrialDto(
     DateTimeOffset? EvaluatedAt,
     string? AdminDecisionNotes,
     Guid? DecidedBy,
-    DateTimeOffset? DecidedAt
+    DateTimeOffset? DecidedAt,
+    DateOnly? AthleteDateOfBirth = null,
+    int? AthleteCalculatedAge = null,
+    string? AthleteGender = null,
+    string? AthletePrimarySport = null
 );
 
 public sealed record EnrollmentDto(
