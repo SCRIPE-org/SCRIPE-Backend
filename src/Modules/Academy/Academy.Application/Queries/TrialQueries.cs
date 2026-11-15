@@ -117,7 +117,9 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
                 athlete?.DateOfBirth,
                 calculatedAge,
                 athlete?.Gender,
-                null
+                null,
+                t.OverallScore,
+                t.RubricBreakdownJson
             ));
         }
 
@@ -202,7 +204,9 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
             athlete?.DateOfBirth,
             calculatedAge,
             athlete?.Gender,
-            null
+            null,
+            trial.OverallScore,
+            trial.RubricBreakdownJson
         );
 
         return Result<TrialDto>.Success(dto);

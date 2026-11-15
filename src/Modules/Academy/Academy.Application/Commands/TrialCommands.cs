@@ -7,6 +7,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Domain.Policies;
 
 namespace Academy.Application.Commands;
 
@@ -99,7 +100,13 @@ public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCom
             trial.EvaluatedAt,
             trial.AdminDecisionNotes,
             trial.DecidedBy,
-            trial.DecidedAt
+            trial.DecidedAt,
+            null,
+            null,
+            null,
+            null,
+            trial.OverallScore,
+            trial.RubricBreakdownJson
         );
 
         return Result<TrialDto>.Success(dto);
@@ -111,7 +118,8 @@ public sealed record SubmitTrialEvaluationCommand(
     string TechnicalRecommendation,
     ProgramLevel? RecommendedLevel,
     int? TechnicalScore,
-    string? TechnicalNotes
+    string? TechnicalNotes,
+    IReadOnlyList<RubricCriterionScoreDto>? RubricScores = null
 ) : IRequest<Result<TrialDto>>;
 
 public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<SubmitTrialEvaluationCommand, Result<TrialDto>>
@@ -119,6 +127,7 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
     private readonly IAcademyRepository<AcademyTrial> _trialRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
 
@@ -127,11 +136,13 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyProgram>? programRepository = null)
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
         _offeringRepository = offeringRepository;
+        _programRepository = programRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
     }
@@ -162,10 +173,46 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
             return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
         }
 
+        if (request.RubricScores != null && request.RubricScores.Count > 0)
+        {
+            Guid sportId = TrialRubricPolicy.FootballSportId;
+            if (_programRepository != null)
+            {
+                var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
+                if (program != null && program.SportId != Guid.Empty)
+                {
+                    sportId = program.SportId;
+                }
+            }
+
+            var inputs = request.RubricScores.Select(s => new RubricCriterionInput(
+                s.Key,
+                s.LabelEn,
+                s.LabelAr,
+                s.WeightPercent,
+                s.Score
+            )).ToList();
+
+            var evalResult = TrialRubricPolicy.Evaluate(sportId, inputs);
+            if (!evalResult.IsSuccess)
+            {
+                return Result.Failure<TrialDto>(Error.Validation(evalResult.ErrorCode!, evalResult.ErrorMessage!));
+            }
+
+            trial.OverallScore = evalResult.OverallScore;
+            trial.RubricBreakdownJson = evalResult.SnapshotJson;
+            trial.TechnicalScore = (int)Math.Round(evalResult.OverallScore, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            trial.TechnicalScore = request.TechnicalScore;
+            trial.OverallScore = null;
+            trial.RubricBreakdownJson = null;
+        }
+
         trial.EvaluatingCoachId = _currentUser.Id;
         trial.TechnicalRecommendation = request.TechnicalRecommendation.Trim();
         trial.RecommendedLevel = request.RecommendedLevel;
-        trial.TechnicalScore = request.TechnicalScore;
         trial.TechnicalNotes = request.TechnicalNotes?.Trim();
         trial.EvaluatedAt = DateTimeOffset.UtcNow;
         trial.Status = TrialStatus.Evaluated;
@@ -194,7 +241,13 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
             trial.EvaluatedAt,
             trial.AdminDecisionNotes,
             trial.DecidedBy,
-            trial.DecidedAt
+            trial.DecidedAt,
+            null,
+            null,
+            null,
+            null,
+            trial.OverallScore,
+            trial.RubricBreakdownJson
         );
 
         return Result<TrialDto>.Success(dto);
@@ -303,7 +356,13 @@ public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialComma
             trial.EvaluatedAt,
             trial.AdminDecisionNotes,
             trial.DecidedBy,
-            trial.DecidedAt
+            trial.DecidedAt,
+            null,
+            null,
+            null,
+            null,
+            trial.OverallScore,
+            trial.RubricBreakdownJson
         );
 
         return Result<TrialDto>.Success(dto);

@@ -608,6 +608,15 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("technical_score");
 
+                    b.Property<decimal?>("OverallScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)")
+                        .HasColumnName("overall_score");
+
+                    b.Property<string>("RubricBreakdownJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rubric_breakdown_json");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -620,7 +629,10 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("Trials", "academy");
+                    b.ToTable("Trials", "academy", t =>
+                        {
+                            t.HasCheckConstraint("CK_Trials_OverallScore_Range", "overall_score IS NULL OR (overall_score >= 0 AND overall_score <= 10)");
+                        });
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>

@@ -83,7 +83,8 @@ public sealed class AcademyTrialsController : ControllerBase
             request.TechnicalRecommendation,
             request.RecommendedLevel,
             request.TechnicalScore,
-            request.TechnicalNotes
+            request.TechnicalNotes,
+            request.RubricScores
         );
 
         var result = await _mediator.Send(command, ct);
@@ -122,7 +123,8 @@ public sealed record SubmitEvaluationRequest(
     string TechnicalRecommendation,
     ProgramLevel? RecommendedLevel,
     int? TechnicalScore,
-    string? TechnicalNotes
+    string? TechnicalNotes,
+    IReadOnlyList<RubricCriterionScoreDto>? RubricScores = null
 );
 
 public sealed record DecideTrialRequest(

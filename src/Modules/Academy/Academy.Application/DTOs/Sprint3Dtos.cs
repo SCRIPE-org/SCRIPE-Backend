@@ -25,7 +25,17 @@ public sealed record TrialDto(
     DateOnly? AthleteDateOfBirth = null,
     int? AthleteCalculatedAge = null,
     string? AthleteGender = null,
-    string? AthletePrimarySport = null
+    string? AthletePrimarySport = null,
+    decimal? OverallScore = null,
+    string? RubricBreakdownJson = null
+);
+
+public sealed record RubricCriterionScoreDto(
+    string Key,
+    string? LabelEn,
+    string? LabelAr,
+    decimal WeightPercent,
+    decimal Score
 );
 
 public sealed record EnrollmentDto(

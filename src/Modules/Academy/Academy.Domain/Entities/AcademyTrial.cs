@@ -26,6 +26,8 @@ public sealed class AcademyTrial : AuditableEntity<Guid>, ITenantAwareEntity
     public string? TechnicalRecommendation { get; set; }
     public ProgramLevel? RecommendedLevel { get; set; }
     public int? TechnicalScore { get; set; }
+    public decimal? OverallScore { get; set; }
+    public string? RubricBreakdownJson { get; set; }
     public string? TechnicalNotes { get; set; }
     public DateTimeOffset? EvaluatedAt { get; set; }
 
