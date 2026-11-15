@@ -38,26 +38,25 @@ public class AcademyMenuProviderTests
         var allChildren = menuItems.SelectMany(m => m.Children ?? Array.Empty<MenuItemDefinition>()).ToList();
         var childSlugs = allChildren.Select(c => c.Slug).ToList();
 
-        // 1. Operations Overview Group
-        childSlugs.Should().Contain("academy-overview");
-        childSlugs.Should().Contain("academy-seasons");
-        childSlugs.Should().Contain("academy-sessions");
-        childSlugs.Should().Contain("academy-attendance");
-        childSlugs.Should().Contain("academy-finance");
-        childSlugs.Should().Contain("academy-analytics");
+        // 1. Operations Overview Group (DEF-007: Command Center, Seasons, Finance, Reports)
+        var operationsGroup = menuItems.Single(m => m.Slug == "academy-group-operations");
+        var operationsChildren = operationsGroup.Children!.Select(c => c.Slug).ToList();
+        operationsChildren.Should().Equal("academy-overview", "academy-seasons", "academy-finance", "academy-analytics");
 
         // 2. Athlete Lifecycle Group
-        childSlugs.Should().Contain("academy-athletes");
-        childSlugs.Should().Contain("academy-trials");
-        childSlugs.Should().Contain("academy-enrollments");
+        var lifecycleGroup = menuItems.Single(m => m.Slug == "academy-group-lifecycle");
+        var lifecycleChildren = lifecycleGroup.Children!.Select(c => c.Slug).ToList();
+        lifecycleChildren.Should().Equal("academy-athletes", "academy-trials", "academy-enrollments");
 
-        // 3. Training Delivery Group
-        childSlugs.Should().Contain("academy-programs");
-        childSlugs.Should().Contain("academy-groups");
+        // 3. Training Delivery Group (DEF-007 + DEF-009: Programs, Offerings, Groups, Sessions, Attendance)
+        var deliveryGroup = menuItems.Single(m => m.Slug == "academy-group-delivery");
+        var deliveryChildren = deliveryGroup.Children!.Select(c => c.Slug).ToList();
+        deliveryChildren.Should().Equal("academy-programs", "academy-offerings", "academy-groups", "academy-sessions", "academy-attendance");
 
         // 4. Settings & Locations Group
-        childSlugs.Should().Contain("academy-locations");
-        childSlugs.Should().Contain("academy-sports");
+        var settingsGroup = menuItems.Single(m => m.Slug == "academy-group-settings");
+        var settingsChildren = settingsGroup.Children!.Select(c => c.Slug).ToList();
+        settingsChildren.Should().Equal("academy-locations", "academy-sports");
 
         // Unreleased future features must NOT be present in navigation
         childSlugs.Should().NotContain("academy-assessments");
@@ -68,6 +67,10 @@ public class AcademyMenuProviderTests
     {
         var menuItems = _provider.GetMenuItems();
         var allChildren = menuItems.SelectMany(m => m.Children ?? Array.Empty<MenuItemDefinition>()).ToList();
+
+        var offerings = allChildren.Single(c => c.Slug == "academy-offerings");
+        offerings.Route.Should().Be("/academy/offerings");
+        offerings.Resource.Should().Be("academy-offerings");
 
         var sessions = allChildren.Single(c => c.Slug == "academy-sessions");
         sessions.Route.Should().Be("/academy/sessions");

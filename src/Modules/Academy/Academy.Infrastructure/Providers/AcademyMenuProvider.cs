@@ -52,30 +52,12 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         Resource: "academy-programs"
                     ),
                     new(
-                        Slug: "academy-sessions",
-                        NameEn: "Session Schedule",
-                        NameAr: "جدول الحصص",
-                        Route: "/academy/sessions",
-                        Icon: "CalendarDays",
-                        SortOrder: 3,
-                        Resource: "academy-sessions"
-                    ),
-                    new(
-                        Slug: "academy-attendance",
-                        NameEn: "Session Attendance",
-                        NameAr: "سجل الحضور والغياب",
-                        Route: "/academy/attendance",
-                        Icon: "ClipboardCheck",
-                        SortOrder: 4,
-                        Resource: "academy-attendance"
-                    ),
-                    new(
                         Slug: "academy-finance",
                         NameEn: "Fees & Receivables",
                         NameAr: "الرسوم والمستحقات",
                         Route: "/academy/fees-receivables",
                         Icon: "Receipt",
-                        SortOrder: 5,
+                        SortOrder: 3,
                         Resource: "academy-enrollments"
                     ),
                     new(
@@ -84,7 +66,7 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         NameAr: "التقارير والمؤشرات",
                         Route: "/academy/reports",
                         Icon: "BarChart3",
-                        SortOrder: 6,
+                        SortOrder: 4,
                         Resource: "academy-overview"
                     ),
                 }.AsReadOnly()
@@ -142,12 +124,21 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                 {
                     new(
                         Slug: "academy-programs",
-                        NameEn: "Programs & Offerings",
-                        NameAr: "البرامج والعروض",
+                        NameEn: "Programs",
+                        NameAr: "البرامج",
                         Route: "/academy/programs",
                         Icon: "Layers",
                         SortOrder: 1,
                         Resource: "academy-programs"
+                    ),
+                    new(
+                        Slug: "academy-offerings",
+                        NameEn: "Program Offerings",
+                        NameAr: "عروض البرامج",
+                        Route: "/academy/offerings",
+                        Icon: "CalendarDays",
+                        SortOrder: 2,
+                        Resource: "academy-offerings"
                     ),
                     new(
                         Slug: "academy-groups",
@@ -155,8 +146,26 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                         NameAr: "المجموعات والقوائم",
                         Route: "/academy/groups",
                         Icon: "Users2",
-                        SortOrder: 2,
+                        SortOrder: 3,
                         Resource: "academy-groups"
+                    ),
+                    new(
+                        Slug: "academy-sessions",
+                        NameEn: "Session Schedule",
+                        NameAr: "جدول الحصص",
+                        Route: "/academy/sessions",
+                        Icon: "CalendarDays",
+                        SortOrder: 4,
+                        Resource: "academy-sessions"
+                    ),
+                    new(
+                        Slug: "academy-attendance",
+                        NameEn: "Session Attendance",
+                        NameAr: "سجل الحضور والغياب",
+                        Route: "/academy/attendance",
+                        Icon: "ClipboardCheck",
+                        SortOrder: 5,
+                        Resource: "academy-attendance"
                     ),
                 }.AsReadOnly()
             ),
