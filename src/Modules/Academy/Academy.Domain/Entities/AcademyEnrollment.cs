@@ -47,4 +47,9 @@ public sealed class AcademyEnrollment : AuditableEntity<Guid>, ITenantAwareEntit
     /// Operational enrollment notes.
     /// </summary>
     public new string? Notes { get; set; }
+
+    /// <summary>
+    /// Indicates whether this enrollment was created under an authorized age override (playing up).
+    /// </summary>
+    public bool IsAgeOverride { get; set; }
 }

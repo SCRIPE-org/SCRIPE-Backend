@@ -84,6 +84,7 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
             return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
         }
 
+        bool isAgeOverride = false;
         // 2b. Authoritative Age Eligibility & Season Anchor Check (DEF-003)
         if (_programRepository != null && _seasonRepository != null)
         {
@@ -92,65 +93,82 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
 
             if (program != null && season != null)
             {
-                var seasonRefYear = season.StartDate.Year;
-                var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
+                var seasonRefYear = AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate);
 
-                // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
-                if (competitionAge > program.MaxAge)
+                // Date of Birth presence check
+                if (athlete.DateOfBirth == default || athlete.DateOfBirth == DateOnly.MinValue)
                 {
-                    return Result.Failure<EnrollmentDto>(Error.Validation(
-                        "AgeIneligibleOverAge",
-                        $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for program '{program.NameEn}'. Over-age athletes cannot be enrolled."));
+                    // If program has bounds, DOB is required to verify age eligibility
+                    if (program.MinAge > 0 || program.MaxAge > 0)
+                    {
+                        return Result.Failure<EnrollmentDto>(Error.Validation(
+                            "MissingDateOfBirth",
+                            "Athlete date of birth is required to verify age eligibility."));
+                    }
                 }
-
-                // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
-                if (competitionAge < program.MinAge)
+                else
                 {
-                    var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
-                                                _currentUser.HasPermission("academy-enrollments.override");
+                    var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
 
-                    if (!hasOverridePermission)
+                    // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
+                    if (program.MaxAge > 0 && competitionAge > program.MaxAge)
                     {
                         return Result.Failure<EnrollmentDto>(Error.Validation(
-                            "AgeIneligibleUnderAge",
-                            $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for program '{program.NameEn}'. Under-age enrollment requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                            "AgeIneligibleOverAge",
+                            $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for program '{program.NameEn}'. Over-age athletes cannot be enrolled."));
                     }
 
-                    if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                    // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
+                    if (program.MinAge > 0 && competitionAge < program.MinAge)
                     {
-                        return Result.Failure<EnrollmentDto>(Error.Validation(
-                            "AgeIneligibleUnderAge",
-                            $"Enrolling an under-age player (competition age {competitionAge} vs minimum {program.MinAge}) requires a mandatory justification in the structured audit field."));
-                    }
+                        var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
+                                                    _currentUser.HasPermission("academy-enrollments.override");
 
-                    if (_auditService != null)
-                    {
-                        var auditDetails = JsonSerializer.Serialize(new
+                        if (!hasOverridePermission)
                         {
-                            Action = "UnderAgeEnrollmentOverride",
-                            AthleteId = athlete.Id,
-                            OfferingId = offering.Id,
-                            ProgramId = program.Id,
-                            SeasonId = season.Id,
-                            SeasonReferenceYear = seasonRefYear,
-                            AthleteBirthYear = athlete.DateOfBirth.Year,
-                            CompetitionAge = competitionAge,
-                            ProgramMinAge = program.MinAge,
-                            ProgramMaxAge = program.MaxAge,
-                            Justification = request.AgeOverrideJustification.Trim(),
-                            AuthorizedBy = _currentUser.Id ?? Guid.Empty,
-                            AuthorizedAt = DateTimeOffset.UtcNow
-                        });
+                            return Result.Failure<EnrollmentDto>(Error.Validation(
+                                "AgeIneligibleUnderAge",
+                                $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for program '{program.NameEn}'. Under-age enrollment requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                        }
 
-                        await _auditService.LogEntityChangeAsync(
-                            "AgeOverride",
-                            "AcademyEnrollment",
-                            null,
-                            null,
-                            auditDetails,
-                            "AgeEligibilityOverride",
-                            ct
-                        );
+                        if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                        {
+                            return Result.Failure<EnrollmentDto>(Error.Validation(
+                                "AgeIneligibleUnderAge",
+                                $"Enrolling an under-age player (competition age {competitionAge} vs minimum {program.MinAge}) requires a mandatory justification in the structured audit field."));
+                        }
+
+                        isAgeOverride = true;
+
+                        if (_auditService != null)
+                        {
+                            var auditDetails = JsonSerializer.Serialize(new
+                            {
+                                Action = "UnderAgeEnrollmentOverride",
+                                AthleteId = athlete.Id,
+                                OfferingId = offering.Id,
+                                ProgramId = program.Id,
+                                SeasonId = season.Id,
+                                SeasonReferenceYear = seasonRefYear,
+                                AthleteBirthYear = athlete.DateOfBirth.Year,
+                                CompetitionAge = competitionAge,
+                                ProgramMinAge = program.MinAge,
+                                ProgramMaxAge = program.MaxAge,
+                                Justification = request.AgeOverrideJustification.Trim(),
+                                AuthorizedBy = _currentUser.Id ?? Guid.Empty,
+                                AuthorizedAt = DateTimeOffset.UtcNow
+                            });
+
+                            await _auditService.LogEntityChangeAsync(
+                                "AgeOverride",
+                                "AcademyEnrollment",
+                                null,
+                                null,
+                                auditDetails,
+                                "AgeEligibilityOverride",
+                                ct
+                            );
+                        }
                     }
                 }
             }
@@ -233,7 +251,8 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
             PriceAmount = quote.GrandTotal,
             PriceCurrency = quote.CurrencyCode,
             BillingStatus = BillingStatus.Unbilled,
-            Notes = request.Notes?.Trim()
+            Notes = request.Notes?.Trim(),
+            IsAgeOverride = isAgeOverride
         };
 
         await _enrollmentRepository.AddAsync(enrollment, ct);
@@ -264,7 +283,11 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
             enrollment.FinanceInvoiceReference,
             enrollment.Notes,
             enrollment.PayerPartyId,
-            enrollment.TrialId
+            enrollment.TrialId,
+            athlete.DateOfBirth,
+            AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)),
+            null,
+            enrollment.IsAgeOverride
         );
 
         return Result<EnrollmentDto>.Success(dto);
@@ -386,7 +409,11 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
             enrollment.FinanceInvoiceReference,
             enrollment.Notes,
             enrollment.PayerPartyId,
-            enrollment.TrialId
+            enrollment.TrialId,
+            athlete.DateOfBirth,
+            AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)),
+            null,
+            enrollment.IsAgeOverride
         );
 
         return Result<EnrollmentDto>.Success(dto);
@@ -515,7 +542,11 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
             enrollment.FinanceInvoiceReference,
             enrollment.Notes,
             enrollment.PayerPartyId,
-            enrollment.TrialId
+            enrollment.TrialId,
+            athlete.DateOfBirth,
+            AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)),
+            null,
+            enrollment.IsAgeOverride
         );
 
         return Result<EnrollmentDto>.Success(dto);

@@ -17,6 +17,7 @@ public sealed class AcademyEnrollmentConfiguration : IEntityTypeConfiguration<Ac
         builder.Property(e => e.PayerPartyId);
         builder.Property(e => e.TrialId);
         builder.Property(e => e.Notes).HasMaxLength(1000);
+        builder.Property(e => e.IsAgeOverride).IsRequired().HasDefaultValue(false);
 
         builder.HasIndex(e => new { e.TenantId, e.AthleteId, e.OfferingId }).IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.OfferingId });

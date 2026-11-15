@@ -44,5 +44,6 @@ public sealed record EnrollmentDto(
     Guid? TrialId = null,
     DateOnly? AthleteDateOfBirth = null,
     int? AthleteExactAge = null,
-    int? AthleteCompetitionAge = null
+    int? AthleteCompetitionAge = null,
+    bool IsAgeOverride = false
 );

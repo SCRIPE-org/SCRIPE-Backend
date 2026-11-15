@@ -7,6 +7,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Domain.Policies;
 
 namespace Academy.Application.Queries;
 
@@ -143,7 +144,7 @@ public sealed class GetTrainingGroupsQueryHandler : IRequestHandler<GetTrainingG
                 group.ScheduleTimeZoneId,
                 program?.MinAge,
                 program?.MaxAge,
-                season?.StartDate.Year
+                season != null ? AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate) : null
             ));
         }
 
@@ -253,7 +254,7 @@ public sealed class GetTrainingGroupByIdQueryHandler : IRequestHandler<GetTraini
             group.ScheduleTimeZoneId,
             program?.MinAge,
             program?.MaxAge,
-            season?.StartDate.Year
+            season != null ? AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate) : null
         );
     }
 }

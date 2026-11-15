@@ -6,6 +6,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Domain.Policies;
 
 namespace Academy.Application.Queries;
 
@@ -112,7 +113,11 @@ public sealed class GetEnrollmentsQueryHandler : IRequestHandler<GetEnrollmentsQ
                 e.FinanceInvoiceReference,
                 e.Notes,
                 e.PayerPartyId,
-                e.TrialId
+                e.TrialId,
+                athlete?.DateOfBirth,
+                athlete != null ? AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) : null,
+                null,
+                e.IsAgeOverride
             ));
         }
 
@@ -187,7 +192,11 @@ public sealed class GetEnrollmentByIdQueryHandler : IRequestHandler<GetEnrollmen
             enrollment.FinanceInvoiceReference,
             enrollment.Notes,
             enrollment.PayerPartyId,
-            enrollment.TrialId
+            enrollment.TrialId,
+            athlete?.DateOfBirth,
+            athlete != null ? AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) : null,
+            null,
+            enrollment.IsAgeOverride
         );
 
         return Result<EnrollmentDto>.Success(dto);

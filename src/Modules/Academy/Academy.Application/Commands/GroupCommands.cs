@@ -501,66 +501,80 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
 
             if (program != null && season != null)
             {
-                var seasonRefYear = season.StartDate.Year;
-                var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
+                var seasonRefYear = AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate);
 
-                // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
-                if (competitionAge > program.MaxAge)
+                // Date of Birth presence check
+                if (athlete.DateOfBirth == default || athlete.DateOfBirth == DateOnly.MinValue)
                 {
-                    return Result.Failure<GroupMembershipDto>(Error.Validation(
-                        "AgeIneligibleOverAge",
-                        $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for group '{group.NameEn}'. Over-age athletes cannot be enrolled."));
+                    if (program.MinAge > 0 || program.MaxAge > 0)
+                    {
+                        return Result.Failure<GroupMembershipDto>(Error.Validation(
+                            "MissingDateOfBirth",
+                            "Athlete date of birth is required to verify age eligibility."));
+                    }
                 }
-
-                // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
-                if (competitionAge < program.MinAge)
+                else
                 {
-                    var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
-                                                _currentUser.HasPermission("academy-enrollments.override");
+                    var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
 
-                    if (!hasOverridePermission)
+                    // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
+                    if (program.MaxAge > 0 && competitionAge > program.MaxAge)
                     {
                         return Result.Failure<GroupMembershipDto>(Error.Validation(
-                            "AgeIneligibleUnderAge",
-                            $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for group '{group.NameEn}'. Under-age assignment requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                            "AgeIneligibleOverAge",
+                            $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for group '{group.NameEn}'. Over-age athletes cannot be enrolled."));
                     }
 
-                    if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                    // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
+                    if (program.MinAge > 0 && competitionAge < program.MinAge)
                     {
-                        return Result.Failure<GroupMembershipDto>(Error.Validation(
-                            "AgeIneligibleUnderAge",
-                            $"Assigning an under-age player (competition age {competitionAge} vs minimum {program.MinAge}) requires a mandatory justification in the structured audit field."));
-                    }
+                        var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
+                                                    _currentUser.HasPermission("academy-enrollments.override");
 
-                    if (_auditService != null)
-                    {
-                        var auditDetails = JsonSerializer.Serialize(new
+                        if (!hasOverridePermission)
                         {
-                            Action = "UnderAgeGroupAssignmentOverride",
-                            AthleteId = athlete.Id,
-                            GroupId = group.Id,
-                            OfferingId = offering.Id,
-                            ProgramId = program.Id,
-                            SeasonId = season.Id,
-                            SeasonReferenceYear = seasonRefYear,
-                            AthleteBirthYear = athlete.DateOfBirth.Year,
-                            CompetitionAge = competitionAge,
-                            ProgramMinAge = program.MinAge,
-                            ProgramMaxAge = program.MaxAge,
-                            Justification = request.AgeOverrideJustification.Trim(),
-                            AuthorizedBy = _currentUser.Id ?? Guid.Empty,
-                            AuthorizedAt = DateTimeOffset.UtcNow
-                        });
+                            return Result.Failure<GroupMembershipDto>(Error.Validation(
+                                "AgeIneligibleUnderAge",
+                                $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for group '{group.NameEn}'. Under-age assignment requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                        }
 
-                        await _auditService.LogEntityChangeAsync(
-                            "AgeOverride",
-                            "GroupMembership",
-                            null,
-                            null,
-                            auditDetails,
-                            "AgeEligibilityOverride",
-                            ct
-                        );
+                        if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                        {
+                            return Result.Failure<GroupMembershipDto>(Error.Validation(
+                                "AgeIneligibleUnderAge",
+                                $"Assigning an under-age player (competition age {competitionAge} vs minimum {program.MinAge}) requires a mandatory justification in the structured audit field."));
+                        }
+
+                        if (_auditService != null)
+                        {
+                            var auditDetails = JsonSerializer.Serialize(new
+                            {
+                                Action = "UnderAgeGroupAssignmentOverride",
+                                AthleteId = athlete.Id,
+                                GroupId = group.Id,
+                                OfferingId = offering.Id,
+                                ProgramId = program.Id,
+                                SeasonId = season.Id,
+                                SeasonReferenceYear = seasonRefYear,
+                                AthleteBirthYear = athlete.DateOfBirth.Year,
+                                CompetitionAge = competitionAge,
+                                ProgramMinAge = program.MinAge,
+                                ProgramMaxAge = program.MaxAge,
+                                Justification = request.AgeOverrideJustification.Trim(),
+                                AuthorizedBy = _currentUser.Id ?? Guid.Empty,
+                                AuthorizedAt = DateTimeOffset.UtcNow
+                            });
+
+                            await _auditService.LogEntityChangeAsync(
+                                "AgeOverride",
+                                "GroupMembership",
+                                null,
+                                null,
+                                auditDetails,
+                                "AgeEligibilityOverride",
+                                ct
+                            );
+                        }
                     }
                 }
             }
@@ -784,67 +798,81 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
 
             if (targetProgram != null && targetSeason != null)
             {
-                var seasonRefYear = targetSeason.StartDate.Year;
-                var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
+                var seasonRefYear = AcademyAgePolicy.SeasonReferenceYear(targetSeason.StartDate, targetSeason.EndDate);
 
-                // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
-                if (competitionAge > targetProgram.MaxAge)
+                // Date of Birth presence check
+                if (athlete.DateOfBirth == default || athlete.DateOfBirth == DateOnly.MinValue)
                 {
-                    return Result.Failure<GroupMembershipDto>(Error.Validation(
-                        "AgeIneligibleOverAge",
-                        $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({targetProgram.MaxAge}) for target group '{targetGroup.NameEn}'. Over-age athletes cannot be enrolled."));
+                    if (targetProgram.MinAge > 0 || targetProgram.MaxAge > 0)
+                    {
+                        return Result.Failure<GroupMembershipDto>(Error.Validation(
+                            "MissingDateOfBirth",
+                            "Athlete date of birth is required to verify age eligibility."));
+                    }
                 }
-
-                // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
-                if (competitionAge < targetProgram.MinAge)
+                else
                 {
-                    var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
-                                                _currentUser.HasPermission("academy-enrollments.override");
+                    var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
 
-                    if (!hasOverridePermission)
+                    // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
+                    if (targetProgram.MaxAge > 0 && competitionAge > targetProgram.MaxAge)
                     {
                         return Result.Failure<GroupMembershipDto>(Error.Validation(
-                            "AgeIneligibleUnderAge",
-                            $"Athlete competition age ({competitionAge}) is below minimum allowed age ({targetProgram.MinAge}) for target group '{targetGroup.NameEn}'. Under-age transfer requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                            "AgeIneligibleOverAge",
+                            $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({targetProgram.MaxAge}) for target group '{targetGroup.NameEn}'. Over-age athletes cannot be enrolled."));
                     }
 
-                    if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                    // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
+                    if (targetProgram.MinAge > 0 && competitionAge < targetProgram.MinAge)
                     {
-                        return Result.Failure<GroupMembershipDto>(Error.Validation(
-                            "AgeIneligibleUnderAge",
-                            $"Transferring an under-age player (competition age {competitionAge} vs minimum {targetProgram.MinAge}) requires a mandatory justification in the structured audit field."));
-                    }
+                        var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
+                                                    _currentUser.HasPermission("academy-enrollments.override");
 
-                    if (_auditService != null)
-                    {
-                        var auditDetails = JsonSerializer.Serialize(new
+                        if (!hasOverridePermission)
                         {
-                            Action = "UnderAgeGroupTransferOverride",
-                            AthleteId = athlete.Id,
-                            SourceGroupId = currentGroup.Id,
-                            TargetGroupId = targetGroup.Id,
-                            TargetOfferingId = targetOffering.Id,
-                            ProgramId = targetProgram.Id,
-                            SeasonId = targetSeason.Id,
-                            SeasonReferenceYear = seasonRefYear,
-                            AthleteBirthYear = athlete.DateOfBirth.Year,
-                            CompetitionAge = competitionAge,
-                            ProgramMinAge = targetProgram.MinAge,
-                            ProgramMaxAge = targetProgram.MaxAge,
-                            Justification = request.AgeOverrideJustification.Trim(),
-                            AuthorizedBy = _currentUser.Id ?? Guid.Empty,
-                            AuthorizedAt = DateTimeOffset.UtcNow
-                        });
+                            return Result.Failure<GroupMembershipDto>(Error.Validation(
+                                "AgeIneligibleUnderAge",
+                                $"Athlete competition age ({competitionAge}) is below minimum allowed age ({targetProgram.MinAge}) for target group '{targetGroup.NameEn}'. Under-age transfer requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                        }
 
-                        await _auditService.LogEntityChangeAsync(
-                            "AgeOverride",
-                            "GroupMembership",
-                            null,
-                            null,
-                            auditDetails,
-                            "AgeEligibilityOverride",
-                            ct
-                        );
+                        if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
+                        {
+                            return Result.Failure<GroupMembershipDto>(Error.Validation(
+                                "AgeIneligibleUnderAge",
+                                $"Transferring an under-age player (competition age {competitionAge} vs minimum {targetProgram.MinAge}) requires a mandatory justification in the structured audit field."));
+                        }
+
+                        if (_auditService != null)
+                        {
+                            var auditDetails = JsonSerializer.Serialize(new
+                            {
+                                Action = "UnderAgeGroupTransferOverride",
+                                AthleteId = athlete.Id,
+                                SourceGroupId = currentGroup.Id,
+                                TargetGroupId = targetGroup.Id,
+                                TargetOfferingId = targetOffering.Id,
+                                ProgramId = targetProgram.Id,
+                                SeasonId = targetSeason.Id,
+                                SeasonReferenceYear = seasonRefYear,
+                                AthleteBirthYear = athlete.DateOfBirth.Year,
+                                CompetitionAge = competitionAge,
+                                ProgramMinAge = targetProgram.MinAge,
+                                ProgramMaxAge = targetProgram.MaxAge,
+                                Justification = request.AgeOverrideJustification.Trim(),
+                                AuthorizedBy = _currentUser.Id ?? Guid.Empty,
+                                AuthorizedAt = DateTimeOffset.UtcNow
+                            });
+
+                            await _auditService.LogEntityChangeAsync(
+                                "AgeOverride",
+                                "GroupMembership",
+                                null,
+                                null,
+                                auditDetails,
+                                "AgeEligibilityOverride",
+                                ct
+                            );
+                        }
                     }
                 }
             }
