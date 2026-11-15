@@ -21,6 +21,9 @@ public sealed class GetTenantsQueryHandler
     private readonly IMapper _mapper;
     private readonly ISubscriptionPricingSummary _pricingSummary;
     private readonly ILocalizer _l;
+    private readonly IOperationalScopeGrantRepository? _operationalScopeGrants;
+    private readonly ITenantMembershipRepository? _tenantMemberships;
+    private readonly IScopeGrantResolver? _scopeGrantResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetTenantsQueryHandler"/>.
@@ -32,6 +35,9 @@ public sealed class GetTenantsQueryHandler
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="pricingSummary">Provider for pricing context and currency configuration.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="operationalScopeGrants">Optional repository for tenant-context operational scope grants.</param>
+    /// <param name="tenantMemberships">Optional repository for standing cross-tenant memberships.</param>
+    /// <param name="scopeGrantResolver">Optional resolver for ad-hoc permission scope grants.</param>
     public GetTenantsQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
@@ -39,7 +45,10 @@ public sealed class GetTenantsQueryHandler
         ICurrentUser currentUser,
         IMapper mapper,
         ISubscriptionPricingSummary pricingSummary,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOperationalScopeGrantRepository? operationalScopeGrants = null,
+        ITenantMembershipRepository? tenantMemberships = null,
+        IScopeGrantResolver? scopeGrantResolver = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -49,6 +58,9 @@ public sealed class GetTenantsQueryHandler
         _mapper = mapper;
         _pricingSummary = pricingSummary;
         _l = localizer;
+        _operationalScopeGrants = operationalScopeGrants;
+        _tenantMemberships = tenantMemberships;
+        _scopeGrantResolver = scopeGrantResolver;
     }
 
     /// <summary>
@@ -62,14 +74,80 @@ public sealed class GetTenantsQueryHandler
         CancellationToken ct
     )
     {
-        // Null tenant scope is unrestricted in DataScopeService. Only the protected
-        // platform admin may use that scope to enumerate tenants.
-        if (
-            !_currentUser.HasPermission("tenants.view")
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
-        )
+        if (!_currentUser.HasPermission("tenants.view"))
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        IReadOnlyList<Guid>? accessibleTenantIds;
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+        {
+            if (!_currentUser.Id.HasValue || _currentUser.Id.Value == Guid.Empty)
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+            }
+
+            var hasAllTenantsScopeGrant = false;
+            if (_scopeGrantResolver is not null)
+            {
+                var scopeGrant = await _scopeGrantResolver.GetActiveGrantAsync(
+                    _currentUser.Id.Value,
+                    "tenants.view",
+                    ct
+                );
+                hasAllTenantsScopeGrant =
+                    scopeGrant is not null
+                    && scopeGrant.Scope.Trim().ToLowerInvariant()
+                        is "all" or "global" or DataScope.AllTenants;
+            }
+
+            if (hasAllTenantsScopeGrant)
+            {
+                accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                    "tenants.view",
+                    ct
+                );
+            }
+            else
+            {
+                var targetIds = new HashSet<Guid>();
+                if (_operationalScopeGrants is not null)
+                {
+                    var grantedIds =
+                        await _operationalScopeGrants.GetActiveTenantContextTargetIdsAsync(
+                            _currentUser.Id.Value,
+                            ct
+                        );
+                    targetIds.UnionWith(grantedIds);
+                }
+
+                if (_tenantMemberships is not null)
+                {
+                    var memberships = await _tenantMemberships.GetActiveForAdminAsync(
+                        _currentUser.Id.Value,
+                        ct
+                    );
+                    foreach (var m in memberships)
+                    {
+                        targetIds.Add(m.MemberTenantId);
+                    }
+                }
+
+                if (targetIds.Count == 0)
+                {
+                    return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+                }
+
+                accessibleTenantIds = targetIds.ToList();
+            }
+        }
+        else
+        {
+            // Get accessible tenant IDs based on user's scope
+            accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "tenants.view",
+                ct
+            );
         }
 
         Guid? parentId = null;
@@ -77,12 +155,6 @@ public sealed class GetTenantsQueryHandler
         {
             parentId = _idEncryption.TryDecrypt(request.ParentTenantId);
         }
-
-        // Get accessible tenant IDs based on user's scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.view",
-            ct
-        );
 
         var (items, totalCount) = await _tenantRepository.GetPagedAsync(
             request.Page,

@@ -352,12 +352,6 @@ public sealed class AuthorizationRefusalCoverageTests
     private static readonly Dictionary<Type, string> KnownUncoveredRefusals = new()
     {
         [
-            typeof(Core.Application.Features.Webhooks.Commands.CreateWebhookSubscriptionCommandHandler)
-        ] =
-            "Refuses a platform caller with no tenant unless it is the system protected admin. "
-            + "Untested: no webhook suite constructs a caller at all.",
-
-        [
             typeof(Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport.GenerateAnalyticsReportCommandHandler)
         ] =
             "Same two ownership refusals as ExportAnalyticsCommandHandler (cross-tenant masked as "
@@ -591,12 +585,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSuperAdmin picks null (all tenants) or the caller's tenant as the query filter.",
         [typeof(API.Controllers.ComplianceReportsController)] =
             "IsSuperAdmin picks null (all tenants) or the caller's tenant as the query filter.",
-        [typeof(Core.Application.Features.Webhooks.Commands.BulkToggleWebhooksCommandHandler)] =
-            "IsSystemProtectedAdmin widens the toggle's tenant scope to all tenants.",
-        [typeof(Core.Application.Features.Webhooks.Queries.GetWebhookHealthSummaryQueryHandler)] =
-            "IsSystemProtectedAdmin widens the summary's tenant scope to all tenants.",
-        [typeof(Core.Application.Features.Webhooks.Queries.GetWebhookSubscriptionsQueryHandler)] =
-            "IsSystemProtectedAdmin widens the listing's tenant scope to all tenants.",
         [typeof(CustomFields.Application.Queries.GetFieldUsageQueryHandler)] =
             "IsSuperAdmin decides whether platform-owned fields appear in the usage report.",
         [typeof(CustomFields.Application.Queries.GetTenantEncryptionStatusQueryHandler)] =
@@ -608,8 +596,6 @@ public sealed class AuthorizationRefusalCoverageTests
             + "::Handle_ShouldFailTheGroup_WhenItRequestsGlobal_AndTheCallerIsNotSuperAdmin.",
         [typeof(Entitlements.Application.Queries.Editions.GetEditions.GetEditionsQueryHandler)] =
             "IsSystemProtectedAdmin decides whether unpublished editions are listed.",
-        [typeof(Identity.Application.Queries.Workspace.GetAllWorkspacesQueryHandler)] =
-            "IsSuperAdmin decides whether platform-scoped workspaces are listed.",
         [typeof(Identity.Application.Commands.TenantDomain.UpdateTenantDomainCommandHandler)] =
             "IsSystemProtectedAdmin allows a platform caller with no tenant claim to update domain configuration.",
 

@@ -39,7 +39,11 @@ public partial class IdentityDevDataSeeder
         var existingSuper = await context
             .Admins.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                a => a.Id == DevSeedConstants.PlatformSuperAdminId || a.Username == "superadmin",
+                a =>
+                    a.Id == DevSeedConstants.PlatformSuperAdminId
+                    || a.Username == "superadmin"
+                    || a.Email == "admin-seif@scripe.org"
+                    || a.Email == "superadmin@scripe-dev.local",
                 ct
             );
         Guid superAdminId;
@@ -77,7 +81,10 @@ public partial class IdentityDevDataSeeder
         var existingOps = await context
             .Admins.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                a => a.Id == DevSeedConstants.PlatformOpsAdminId || a.Username == "opsadmin",
+                a =>
+                    a.Id == DevSeedConstants.PlatformOpsAdminId
+                    || a.Username == "opsadmin"
+                    || a.Email == "opsadmin@scripe-dev.local",
                 ct
             );
         Guid opsAdminId;

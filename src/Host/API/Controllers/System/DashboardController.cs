@@ -273,7 +273,7 @@ public sealed class DashboardController : ControllerBase
         typeof(Entitlements.Application.DTOs.SubscriptionDashboardResponse),
         StatusCodes.Status200OK
     )]
-    [ResponseCache(Duration = 60, VaryByHeader = "Authorization")]
+    [ResponseCache(Duration = 60, VaryByHeader = "Authorization,X-Tenant-Context")]
     public async Task<IActionResult> GetSubscriptionDashboard(CancellationToken ct = default)
     {
         var query = new GetSubscriptionDashboardQuery();

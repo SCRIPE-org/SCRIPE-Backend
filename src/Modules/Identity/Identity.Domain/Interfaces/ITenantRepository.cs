@@ -89,6 +89,22 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     );
 
     /// <summary>
+    /// Checks whether the specified tenant exists, is not deleted, is active, and is not suspended.
+    /// </summary>
+    Task<bool> IsActiveTenantAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets a paginated list of active, non-deleted, non-suspended tenants authorized for switching/drill-down.
+    /// </summary>
+    Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetSwitchablePagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Acquires an exclusive row-level lock on the tenant row (SELECT ... FOR UPDATE).
     /// Call this inside a transaction BEFORE counting resources for quota checks.
     /// This serializes concurrent creates for the same tenant without Serializable isolation.

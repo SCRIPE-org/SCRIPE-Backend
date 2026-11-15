@@ -81,7 +81,7 @@ public sealed class ToggleWorkspacePinCommandHandler
             if (!string.IsNullOrEmpty(workspace.FeatureFlag))
             {
                 var isUnlocked =
-                    _currentUser.IsSuperAdmin
+                    _currentUser.IsSystemProtectedAdmin
                     || await _featureChecker.IsEnabledAsync(
                         tenantId.Value,
                         workspace.FeatureFlag,

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.DTOs.Workspace;
 using Identity.Domain.Interfaces;
 
@@ -17,6 +18,7 @@ public sealed class GetAllWorkspacesQueryHandler
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAllWorkspacesQueryHandler"/>.
@@ -25,17 +27,20 @@ public sealed class GetAllWorkspacesQueryHandler
     /// <param name="menuItemRepository">Repository for retrieving menu item definitions.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="localizer">Optional localizer for authorization error messages.</param>
     public GetAllWorkspacesQueryHandler(
         IWorkspaceRepository workspaceRepository,
         IMenuItemRepository menuItemRepository,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILocalizer? localizer = null
     )
     {
         _workspaceRepository = workspaceRepository;
         _menuItemRepository = menuItemRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _l = localizer;
     }
 
     /// <summary>
@@ -49,13 +54,35 @@ public sealed class GetAllWorkspacesQueryHandler
         CancellationToken ct
     )
     {
-        var workspaces =
-            _currentUser.IsSuperAdmin || request.IncludeDisabled
-                ? await _workspaceRepository.GetAllAsync(ct)
-                : await _workspaceRepository.GetAllEnabledAsync(ct);
+        if (
+            !_currentUser.IsAuthenticated
+            || (
+                !_currentUser.IsSuperAdmin
+                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("menus.view")
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l?["auth.forbidden"] ?? "auth.forbidden"
+            );
+        }
 
-        // Get menu item counts per workspace (for UI display)
-        var allMenuItems = await _menuItemRepository.GetAllIncludingInactiveAsync(ct);
+        // Only privileged SuperAdmins / system-protected platform admins may enumerate disabled
+        // workspaces and inactive menu item counts — never grant that via `|| request.IncludeDisabled`.
+        var canIncludeDisabled =
+            _currentUser.IsSuperAdmin || _currentUser.IsSystemProtectedAdmin;
+        var includeDisabled = request.IncludeDisabled && canIncludeDisabled;
+
+        var workspaces = includeDisabled
+            ? await _workspaceRepository.GetAllAsync(ct)
+            : await _workspaceRepository.GetAllEnabledAsync(ct);
+
+        // Get menu item counts per workspace (active-only unless caller may inspect disabled state)
+        var allMenuItems = includeDisabled
+            ? await _menuItemRepository.GetAllIncludingInactiveAsync(ct)
+            : await _menuItemRepository.GetAllActiveAsync(ct);
         var countByWorkspace = allMenuItems
             .Where(m => m.WorkspaceId.HasValue)
             .GroupBy(m => m.WorkspaceId!.Value)

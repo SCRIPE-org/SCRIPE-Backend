@@ -63,6 +63,9 @@ public partial class IdentityDevDataSeeder : IModuleDevDataSeeder
         // ── 8. Sovereign Account World v3.0 Bounded Entities ─────────────────
         await SeedSovereignAccountWorldDataAsync(context, logger, ct);
 
+        // ── 9. Development OperationalScopeGrants (TenantContext Drill-Down) ──
+        await SeedOperationalScopeGrantsAsync(context, logger, ct);
+
         logger.LogInformation("Identity dev test data seeding completed successfully ✅");
     }
 }

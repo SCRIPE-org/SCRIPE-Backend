@@ -1,0 +1,306 @@
+using System.Reflection;
+using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Seeding;
+using Core.Application.Common;
+using Identity.Application.Queries.Menu;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using WorkspaceContextScope = Identity.Domain.Entities.WorkspaceContextScope;
+using WorkspaceType = Identity.Domain.Entities.WorkspaceType;
+using NSubstitute;
+
+namespace Identity.Application.Tests;
+
+public sealed class MenuUnifiedAuthorizationTests
+{
+    private readonly IMenuItemRepository _menus = Substitute.For<IMenuItemRepository>();
+    private readonly IRoleMenuItemRepository _roleMenus = Substitute.For<IRoleMenuItemRepository>();
+    private readonly ITenantMenuOverrideRepository _overrides =
+        Substitute.For<ITenantMenuOverrideRepository>();
+    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IWorkspaceRepository _workspaces = Substitute.For<IWorkspaceRepository>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
+    private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
+    private readonly IAdminWorkspacePinRepository _pins =
+        Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IAdminPermissionCache _permCache = Substitute.For<IAdminPermissionCache>();
+
+    public MenuUnifiedAuthorizationTests()
+    {
+        _roleMenus
+            .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<RoleMenuItem>());
+        _overrides
+            .GetResolvedOverridesAsync(Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<TenantMenuOverride>());
+        _pins
+            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<AdminWorkspacePin>());
+        _permCache
+            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(["tenants.view", "editions.view"], StringComparer.OrdinalIgnoreCase));
+        _ids.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
+    }
+
+    [Fact]
+    public void OptionC_Removal_VerifiedOnMenuContractsAndRouteResponse()
+    {
+        typeof(MenuItem).GetProperty("SupportsTenantGuidance").Should().BeNull();
+        typeof(MenuItemDefinition).GetProperty("SupportsTenantGuidance").Should().BeNull();
+        typeof(AuthorizedRoutesResponse).GetProperty(nameof(AuthorizedRoutesResponse.RouteDescriptors))
+            .Should()
+            .NotBeNull();
+    }
+
+    [Fact]
+    public async Task RouteDescriptors_EmitAllFourAccessStatesAccurately()
+    {
+        var adminId = Guid.NewGuid();
+        var adminWs = CreateWorkspace("admin", WorkspaceType.Admin, WorkspaceContextScope.Both, platformHome: "/overview");
+        var crmWs = CreateWorkspace("crm", WorkspaceType.Module, WorkspaceContextScope.TenantOnly);
+
+        var okItem = CreateItem(adminWs.Id, "overview", "/overview");
+        var tenantReqItem = CreateItem(crmWs.Id, "crm-leads", "/crm/leads", resource: "crm.leads.view", requiresTenant: true);
+        var platformReqItem = CreateItem(adminWs.Id, "tenants", "/tenants", resource: "tenants.view", requiresPlatform: true);
+        var featDisabledItem = CreateItem(adminWs.Id, "ai-beta", "/ai/beta", featureFlag: "AI.Beta");
+
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([adminWs, crmWs]);
+        _menus.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([okItem, tenantReqItem, platformReqItem, featDisabledItem]);
+
+        // Scenario A: Tenantless non-protected platform admin with permissions -> authorized, tenant_context_required, feature_disabled
+        _currentUser.Id.Returns(adminId);
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.ClaimTenantId.Returns((Guid?)null);
+        _currentUser.ContextTenantId.Returns((Guid?)null);
+        _currentUser.Permissions.Returns(["crm.leads.view", "tenants.view"]);
+
+        var routesHandler = CreateRoutesHandler();
+        var noTenantResult = await routesHandler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
+
+        noTenantResult.IsSuccess.Should().BeTrue();
+        noTenantResult.Value.RouteDescriptors.Should().Contain(d =>
+            d.Route == "/overview" && d.AccessState == MenuAccessState.Authorized);
+        noTenantResult.Value.RouteDescriptors.Should().Contain(d =>
+            d.Route == "/tenants" && d.AccessState == MenuAccessState.Authorized);
+        noTenantResult.Value.RouteDescriptors.Should().Contain(d =>
+            d.Route == "/crm/leads"
+            && d.AccessState == MenuAccessState.TenantContextRequired
+            && d.RequiresTenantContext);
+        noTenantResult.Value.RouteDescriptors.Should().Contain(d =>
+            d.Route == "/ai/beta"
+            && d.AccessState == MenuAccessState.FeatureDisabled
+            && d.RequiredFeature == "AI.Beta");
+
+        // Scenario B: Platform admin drilled into TenantA with platform-required item -> platform_context_required
+        var tenantA = Guid.NewGuid();
+        _currentUser.ContextTenantId.Returns(tenantA);
+        _features.IsEnabledAsync(tenantA, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var drilledResult = await routesHandler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
+
+        drilledResult.IsSuccess.Should().BeTrue();
+        drilledResult.Value.RouteDescriptors.Should().Contain(d =>
+            d.Route == "/tenants" && d.AccessState == MenuAccessState.PlatformContextRequired);
+        drilledResult.Value.RouteDescriptors.Should().Contain(d =>
+            d.Route == "/crm/leads" && d.AccessState == MenuAccessState.Authorized);
+    }
+
+    [Fact]
+    public async Task AncestorCascade_PropagatesFeatureFlagResourceContextAndTenantScopeToChildren()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var ws = CreateWorkspace("admin", WorkspaceType.Admin, WorkspaceContextScope.Both);
+        var parentFeature = CreateItem(
+            ws.Id,
+            "parent-group",
+            null,
+            resource: "reports.view",
+            featureFlag: "Analytics.Pro",
+            tenantScopeJson: $"[\"{tenantA}\"]"
+        );
+        var childPage = CreateItem(ws.Id, "child-page", "/reports/pro", parentId: parentFeature.Id);
+
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([ws]);
+        _menus.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([parentFeature, childPage]);
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.ContextTenantId.Returns(tenantA);
+        _currentUser.Permissions.Returns(["reports.view"]);
+        _features.IsEnabledAsync(tenantA, "Analytics.Pro", Arg.Any<CancellationToken>()).Returns(false);
+
+        var routesResult = await CreateRoutesHandler().Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
+        routesResult.Value.RouteDescriptors.Should().ContainSingle(d =>
+            d.Route == "/reports/pro"
+            && d.AccessState == MenuAccessState.FeatureDisabled
+            && d.RequiredFeature == "Analytics.Pro");
+
+        // Wrong tenant fails parent TenantScopeJson even with feature enabled
+        _currentUser.ContextTenantId.Returns(tenantB);
+        _features.IsEnabledAsync(tenantB, "Analytics.Pro", Arg.Any<CancellationToken>()).Returns(true);
+        var wrongTenantResult = await CreateRoutesHandler().Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
+        wrongTenantResult.Value.RouteDescriptors.Should().NotContain(d => d.Route == "/reports/pro");
+
+        // Right tenant without permission fails parent PBAC
+        _currentUser.ContextTenantId.Returns(tenantA);
+        _currentUser.Permissions.Returns(Array.Empty<string>());
+        _features.IsEnabledAsync(tenantA, "Analytics.Pro", Arg.Any<CancellationToken>()).Returns(true);
+        var noPermResult = await CreateRoutesHandler().Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
+        noPermResult.Value.RouteDescriptors.Should().NotContain(d => d.Route == "/reports/pro");
+    }
+
+    [Fact]
+    public async Task RoleMenuItem_IsVisibleTrueNeverEscalates_AndIsVisibleFalseHidesMenuAndRoute()
+    {
+        var adminId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var ws = CreateWorkspace("admin", WorkspaceType.Admin, WorkspaceContextScope.Both);
+        var gatedItem = CreateItem(ws.Id, "billing", "/billing", resource: "billing.view");
+        var hiddenByRoleItem = CreateItem(ws.Id, "audit", "/audit", resource: "audit.view");
+
+        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(
+            new Admin { Id = adminId, AdminRoles = [new AdminRole { AdminId = adminId, RoleId = roleId, IsActive = true }] }
+        );
+        _roleMenus.GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns([
+            new RoleMenuItem { Id = Guid.NewGuid(), RoleId = roleId, MenuItemId = gatedItem.Id, IsVisible = true },
+            new RoleMenuItem { Id = Guid.NewGuid(), RoleId = roleId, MenuItemId = hiddenByRoleItem.Id, IsVisible = false },
+        ]);
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([ws]);
+        _menus.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([gatedItem, hiddenByRoleItem]);
+        _currentUser.Id.Returns(adminId);
+        _currentUser.ClaimTenantId.Returns(tenantId);
+        _currentUser.Permissions.Returns(["audit.view"]); // lacks billing.view, holds audit.view
+
+        var navResult = await CreateNavHandler().Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        var routesResult = await CreateRoutesHandler().Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
+
+        navResult.Value.MenuItems.Should().BeEmpty();
+        routesResult.Value.Routes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task NonProtectedSuperAdminDrillDown_MatchesFeatureCheckBehaviorAcrossNavRoutesWorkspaces()
+    {
+        var tenantId = Guid.NewGuid();
+        var modWs = CreateWorkspace("academy", WorkspaceType.Module, WorkspaceContextScope.TenantOnly, featureFlag: "Academy.Access");
+        var academyItem = CreateItem(modWs.Id, "athletes", "/academy/athletes", featureFlag: "Academy.Access");
+
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([modWs]);
+        _menus.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([academyItem]);
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.ContextTenantId.Returns(tenantId);
+        _features.IsEnabledAsync(tenantId, "Academy.Access", Arg.Any<CancellationToken>()).Returns(false);
+
+        var routesResult = await CreateRoutesHandler().Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
+        var wsResult = await CreateWorkspacesHandler().Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
+        var navResult = await CreateNavHandler().Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+
+        routesResult.Value.Routes.Should().NotContain("/academy/athletes");
+        routesResult.Value.RouteDescriptors.Should().Contain(d =>
+            d.Route == "/academy/athletes"
+            && d.AccessState == MenuAccessState.FeatureDisabled
+            && d.RequiredFeature == "Academy.Access");
+
+        wsResult.Value.Should().ContainSingle(w => w.WorkspaceKey == "academy" && w.IsLocked && w.LockReason == "SubscriptionRequired" && w.AccessibleItemCount == 0);
+        navResult.Value.WorkspaceGroups.Should().ContainSingle(g => g.WorkspaceKey == "academy" && g.IsLocked);
+    }
+
+    [Fact]
+    public async Task TenantMenuOverride_WorkspaceIdNull_AndPlatformHomeRouteSuppressionWorkConsistently()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var adminWs = CreateWorkspace("admin", WorkspaceType.Admin, WorkspaceContextScope.Both, homeRoute: "/overview", platformHome: "/platform-overview");
+        var crmWs = CreateWorkspace("crm", WorkspaceType.Module, WorkspaceContextScope.TenantOnly, homeRoute: "/crm");
+
+        var visibleItem = CreateItem(adminWs.Id, "overview", "/overview");
+        var hiddenByOverrideItem = CreateItem(adminWs.Id, "reports", "/reports");
+        var orphanNoWorkspaceItem = CreateItem(null, "standalone", "/standalone");
+
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([adminWs, crmWs]);
+        _menus.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([visibleItem, hiddenByOverrideItem, orphanNoWorkspaceItem]);
+        _overrides.GetResolvedOverridesAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns([
+            new TenantMenuOverride { Id = Guid.NewGuid(), MenuItemId = hiddenByOverrideItem.Id, TenantId = tenantId, Scope = MenuOverrideScope.Tenant, IsHidden = true },
+        ]);
+
+        _currentUser.Id.Returns(adminId);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.ContextTenantId.Returns(tenantId);
+
+        var navResult = await CreateNavHandler().Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        var routesResult = await CreateRoutesHandler().Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
+        var wsResult = await CreateWorkspacesHandler().Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
+
+        navResult.Value.MenuItems.Should().ContainSingle(m => m.Slug == "overview");
+        navResult.Value.MenuItems.Should().NotContain(m => m.Slug == "reports");
+        navResult.Value.MenuItems.Should().NotContain(m => m.Slug == "standalone");
+
+        routesResult.Value.Routes.Should().Contain("/reports").And.Contain("/standalone");
+        wsResult.Value.Should().ContainSingle(w => w.WorkspaceKey == "admin")
+            .Which.Should().BeEquivalentTo(new { AccessibleItemCount = 1, PlatformHomeRoute = (string?)null }, o => o.Including(x => x.AccessibleItemCount).Including(x => x.PlatformHomeRoute));
+    }
+
+    private GetAuthorizedNavigationQueryHandler CreateNavHandler() =>
+        new(_menus, _roleMenus, _overrides, _admins, _workspaces, _currentUser, _features, _ids, _pins, _permCache);
+
+    private GetAuthorizedRoutesQueryHandler CreateRoutesHandler() =>
+        new(_menus, _roleMenus, _admins, _workspaces, _overrides, _currentUser, _features, _permCache);
+
+    private GetAuthorizedWorkspacesQueryHandler CreateWorkspacesHandler() =>
+        new(_workspaces, _menus, _currentUser, _features, _ids, _pins, _roleMenus, _overrides, _admins, _permCache);
+
+    private static Workspace CreateWorkspace(
+        string key,
+        Identity.Domain.Entities.WorkspaceType type,
+        Identity.Domain.Entities.WorkspaceContextScope scope,
+        string? homeRoute = null,
+        string? platformHome = null,
+        string? featureFlag = null
+    ) => new()
+    {
+        Id = Guid.NewGuid(),
+        Key = key,
+        NameEn = key,
+        NameAr = key,
+        Type = type,
+        ContextScope = scope,
+        HomeRoute = homeRoute,
+        PlatformHomeRoute = platformHome,
+        FeatureFlag = featureFlag,
+        IsEnabled = true,
+        SortOrder = 0,
+    };
+
+    private static MenuItem CreateItem(
+        Guid? workspaceId,
+        string slug,
+        string? href,
+        Guid? parentId = null,
+        string? resource = null,
+        string? featureFlag = null,
+        bool requiresTenant = false,
+        bool requiresPlatform = false,
+        string? tenantScopeJson = null
+    ) => new()
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = workspaceId,
+        ParentMenuItemId = parentId,
+        Slug = slug,
+        NameEn = slug,
+        NameAr = slug,
+        Href = href,
+        Resource = resource,
+        FeatureFlag = featureFlag,
+        RequiresTenantContext = requiresTenant,
+        RequiresPlatformContext = requiresPlatform,
+        TenantScopeJson = tenantScopeJson,
+        IsActive = true,
+        Order = 1,
+    };
+}

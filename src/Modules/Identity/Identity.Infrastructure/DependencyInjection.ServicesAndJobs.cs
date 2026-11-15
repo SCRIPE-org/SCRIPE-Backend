@@ -55,6 +55,7 @@ public static partial class DependencyInjection
         services.AddScoped<IScopeGrantResolver, ScopeGrantResolver>();
         services.AddScoped<IOperationalScopeAccessResolver, OperationalScopeAccessResolver>();
         services.AddScoped<ITenantContextGrantVerifier, TenantContextGrantVerifier>();
+        services.AddScoped<ITenantMembershipContextResolver, TenantMembershipContextResolver>();
 
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
         services.AddScoped<IPlatformHealthService, PlatformHealthService>();

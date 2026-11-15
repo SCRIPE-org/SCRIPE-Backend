@@ -3,7 +3,6 @@ using Core.Application.Authorization;
 using global::Identity.Application.Commands.Menu;
 using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.Queries.Menu;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -19,7 +18,7 @@ public sealed partial class MenusController
     /// <param name="workspace">Optional workspace key to load a specific workspace tree.</param>
     /// <returns>The authorized navigation payload for the requested workspace or default workspace.</returns>
     [HttpGet("navigation")]
-    [Authorize]
+    [AdminOnly]
     [ProducesResponseType(typeof(AuthorizedNavigationResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuthorizedNavigation([FromQuery] string? workspace = null)
     {
@@ -44,7 +43,7 @@ public sealed partial class MenusController
     /// </summary>
     /// <returns>A list of authorized workspace metadata stubs.</returns>
     [HttpGet("navigation/workspaces")]
-    [Authorize]
+    [AdminOnly]
     [ProducesResponseType(typeof(IReadOnlyList<WorkspaceStub>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuthorizedWorkspaces()
     {
@@ -103,7 +102,7 @@ public sealed partial class MenusController
     /// </summary>
     /// <returns>The complete authorized route set and per-workspace route map.</returns>
     [HttpGet("navigation/routes")]
-    [Authorize]
+    [AdminOnly]
     [ProducesResponseType(typeof(AuthorizedRoutesResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuthorizedRoutes()
     {
@@ -128,7 +127,7 @@ public sealed partial class MenusController
     /// </summary>
     /// <returns>The list of active menu override records.</returns>
     [HttpGet("navigation/overrides")]
-    [Authorize]
+    [AdminOnly]
     [ProducesResponseType(typeof(IReadOnlyList<MenuOverrideDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetActiveMenuOverrides()
     {

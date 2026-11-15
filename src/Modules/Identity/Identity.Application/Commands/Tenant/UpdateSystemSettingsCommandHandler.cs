@@ -19,17 +19,20 @@ public sealed class UpdateSystemSettingsCommandHandler
 {
     private readonly ICustomizationRepository _customizationRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateSystemSettingsCommandHandler"/>.
     /// </summary>
     public UpdateSystemSettingsCommandHandler(
         ICustomizationRepository customizationRepo,
-        IIdentityUnitOfWork unitOfWork
+        IIdentityUnitOfWork unitOfWork,
+        ICurrentUser currentUser
     )
     {
         _customizationRepo = customizationRepo;
         _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -37,6 +40,22 @@ public sealed class UpdateSystemSettingsCommandHandler
     /// </summary>
     public async Task<Result> Handle(UpdateSystemSettingsCommand request, CancellationToken ct)
     {
+        if (
+            _currentUser.TenantId.HasValue
+            || _currentUser.ContextTenantId.HasValue
+            || _currentUser.EffectiveTenantId.HasValue
+            || (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("system_settings.update")
+            )
+        )
+        {
+            return Error.Forbidden(
+                "SystemSettings.PlatformAdminRequired",
+                "Global system settings can only be updated by platform administrators without a tenant context."
+            );
+        }
+
         var existingSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
         if (
             existingSettings != null

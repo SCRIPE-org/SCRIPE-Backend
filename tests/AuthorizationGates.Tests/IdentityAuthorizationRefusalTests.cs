@@ -6,6 +6,8 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Queries.Tenant;
+using Identity.Application.Queries.Workspace;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -487,4 +489,148 @@ public sealed class IdentityAuthorizationRefusalTests
         ICurrentUser caller,
         ITenantMenuOverrideRepository overrides
     ) => new(overrides, caller, Substitute.For<IIdentityUnitOfWork>(), _l);
+
+    // ── Workspace enumeration ──────────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetAllWorkspacesQueryHandler),
+        "menus.view (or SuperAdmin) gates GetAllWorkspacesQueryHandler against unprivileged callers"
+    )]
+    public async Task GetAllWorkspaces_ShouldRefuse_WhenCallerLacksMenusViewPermission()
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA);
+
+        var workspaces = Substitute.For<IWorkspaceRepository>();
+        var menuItems = Substitute.For<IMenuItemRepository>();
+        var handler = new GetAllWorkspacesQueryHandler(
+            workspaces,
+            menuItems,
+            caller,
+            _enc,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new GetAllWorkspacesQuery(IncludeDisabled: true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("auth.forbidden");
+        await workspaces.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetAllWorkspaces_ShouldExcludeDisabledWorkspaces_WhenRegularAdminWithMenusViewPassesIncludeDisabled()
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("menus.view");
+
+        var workspaces = Substitute.For<IWorkspaceRepository>();
+        workspaces
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<Workspace>());
+        var menuItems = Substitute.For<IMenuItemRepository>();
+        menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<MenuItem>());
+
+        var handler = new GetAllWorkspacesQueryHandler(
+            workspaces,
+            menuItems,
+            caller,
+            _enc,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new GetAllWorkspacesQuery(IncludeDisabled: true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await workspaces.Received(1).GetAllEnabledAsync(Arg.Any<CancellationToken>());
+        await workspaces.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+        await menuItems.Received(1).GetAllActiveAsync(Arg.Any<CancellationToken>());
+        await menuItems.DidNotReceive().GetAllIncludingInactiveAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ── Switchable tenant discovery ────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetSwitchableTenantsQueryHandler),
+        "tenants.drill_down gates GetSwitchableTenantsQueryHandler against unprivileged callers"
+    )]
+    public async Task GetSwitchableTenants_ShouldRefuse_WhenCallerLacksDrillDownPermission()
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA);
+
+        var tenants = Substitute.For<ITenantRepository>();
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        var grants = Substitute.For<IOperationalScopeGrantRepository>();
+        var handler = new GetSwitchableTenantsQueryHandler(
+            tenants,
+            hierarchy,
+            grants,
+            _enc,
+            caller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new GetSwitchableTenantsQuery(null, 1, 50),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("auth.forbidden");
+        await tenants
+            .DidNotReceiveWithAnyArgs()
+            .GetSwitchablePagedAsync(default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task GetSwitchableTenants_ShouldReturnEmptyPage_WhenProtectedAdminHasNoActiveGrants()
+    {
+        var caller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId);
+
+        var tenants = Substitute.For<ITenantRepository>();
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        var grants = Substitute.For<IOperationalScopeGrantRepository>();
+        grants
+            .GetActiveTenantContextTargetIdsAsync(CallerId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Guid>());
+        var handler = new GetSwitchableTenantsQueryHandler(
+            tenants,
+            hierarchy,
+            grants,
+            _enc,
+            caller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new GetSwitchableTenantsQuery(null, 1, 50),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Items.Should().BeEmpty();
+        result.Value.TotalCount.Should().Be(0);
+    }
 }

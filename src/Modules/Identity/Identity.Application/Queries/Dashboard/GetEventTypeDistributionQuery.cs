@@ -7,4 +7,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Get event type distribution for pie charts.
 /// </summary>
 public sealed record GetEventTypeDistributionQuery(int Days = 30)
-    : IQuery<Result<IReadOnlyList<EventTypeCount>>>;
+    : IQuery<Result<IReadOnlyList<EventTypeCount>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Dashboard.Enabled";
+}

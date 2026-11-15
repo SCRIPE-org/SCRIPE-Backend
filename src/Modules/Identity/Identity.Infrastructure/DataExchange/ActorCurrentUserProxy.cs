@@ -45,6 +45,9 @@ internal sealed class ActorCurrentUserProxy(
     public Guid? ContextTenantId => tenantId;
 
     /// <inheritdoc />
+    public bool IsMembershipContext => inner.IsMembershipContext;
+
+    /// <inheritdoc />
     public IEnumerable<string> Roles => inner.Roles;
 
     /// <inheritdoc />

@@ -55,7 +55,7 @@ public sealed class AnalyticsMenuProvider : IModuleMenuProvider
                 NameAr: "التحليلات",
                 Icon: "TrendingUp",
                 SortOrder: 3,
-                FeatureFlag: "Analytics.Access",
+                FeatureFlag: "Analytics.Enabled",
                 Children: new List<MenuItemDefinition>
                 {
                     new(
@@ -65,7 +65,8 @@ public sealed class AnalyticsMenuProvider : IModuleMenuProvider
                         Route: "/analytics/events",
                         Icon: "Activity",
                         SortOrder: 1,
-                        Resource: "analytics-events"
+                        Resource: "analytics-events",
+                        FeatureFlag: "Analytics.Enabled"
                     ),
                 }.AsReadOnly()
             ),

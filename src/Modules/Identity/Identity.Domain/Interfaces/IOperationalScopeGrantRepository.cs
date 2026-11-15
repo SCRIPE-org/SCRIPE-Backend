@@ -23,4 +23,13 @@ public interface IOperationalScopeGrantRepository : IRepository<OperationalScope
         Guid tenantId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Gets active, non-deleted, non-revoked, non-expired tenant-context grant target tenant IDs
+    /// whose target tenants are active and not suspended.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetActiveTenantContextTargetIdsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
 }

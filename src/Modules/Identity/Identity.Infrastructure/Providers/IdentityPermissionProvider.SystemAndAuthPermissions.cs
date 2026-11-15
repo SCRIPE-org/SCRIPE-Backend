@@ -32,6 +32,28 @@ public sealed partial class IdentityPermissionProvider
                 RequiredFeature: "Tenancy.Settings.Enabled",
                 PlatformOnly: true
             ),
+            new PermissionDefinition(
+                "system_settings",
+                "view",
+                "View global platform system settings.",
+                "عرض إعدادات النظام العالمية للمنصة.",
+                "System Settings",
+                "إعدادات النظام",
+                "System Management",
+                RequiredFeature: "Tenancy.Settings.Enabled",
+                PlatformOnly: true
+            ),
+            new PermissionDefinition(
+                "system_settings",
+                "update",
+                "Update global platform system settings.",
+                "تحديث إعدادات النظام العالمية للمنصة.",
+                "System Settings",
+                "إعدادات النظام",
+                "System Management",
+                RequiredFeature: "Tenancy.Settings.Enabled",
+                PlatformOnly: true
+            ),
             // ═══ TENANT SETTINGS (2 permissions) ═══
             new PermissionDefinition(
                 "tenant_settings",

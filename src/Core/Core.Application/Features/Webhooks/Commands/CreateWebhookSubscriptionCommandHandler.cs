@@ -78,7 +78,8 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         // Super Admin with no tenant â†’ System scope (TenantId = null)
         // Admin with tenant â†’ Tenant scope
         // Non-admin without tenant â†’ blocked
-        if (_currentUser.TenantId is null && !_currentUser.IsSystemProtectedAdmin)
+        Guid? resolvedTenantId = ResolveEffectiveTenantId(_currentUser);
+        if (resolvedTenantId is null && !_currentUser.IsSystemProtectedAdmin)
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Forbidden(
                     "Webhook.Unauthorized",
@@ -97,7 +98,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
 
         // Validate scope permissions
         if (
-            _currentUser.TenantId is null
+            resolvedTenantId is null
             && scope != Core.Domain.Enums.WebhookScope.PlatformOnly
             && scope != Core.Domain.Enums.WebhookScope.AllTenants
         )
@@ -109,7 +110,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             );
 
         if (
-            _currentUser.TenantId is not null
+            resolvedTenantId is not null
             && scope != Core.Domain.Enums.WebhookScope.TenantOnly
             && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren
         )
@@ -121,10 +122,10 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             );
 
         // Quota check (only for tenant-scoped subscriptions)
-        if (_currentUser.TenantId is not null)
+        if (resolvedTenantId is not null)
         {
             var maxWebhooks = await _featureChecker.GetLimitAsync(
-                _currentUser.TenantId.Value,
+                resolvedTenantId.Value,
                 "Integrations.Webhooks.MaxPerTenant",
                 cancellationToken
             );
@@ -134,7 +135,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                     1,
                     1,
                     isActive: true,
-                    scopeTenantId: _currentUser.TenantId.Value,
+                    scopeTenantId: resolvedTenantId.Value,
                     ct: cancellationToken
                 );
                 if (currentCount >= maxWebhooks)
@@ -156,7 +157,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         var subscription = new WebhookSubscription
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId, // null = System, Guid = Tenant
+            TenantId = resolvedTenantId, // null = System, Guid = Tenant
             Scope = scope,
             Url = request.Url.Trim(),
             Description = request.Description?.Trim(),
@@ -249,6 +250,18 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     /// Verifies the current user has access to the given subscription.
     /// System protected admin can access all; tenant admins only their own.
     /// </summary>
-    internal static bool HasTenantAccess(ICurrentUser currentUser, WebhookSubscription sub) =>
-        currentUser.IsSystemProtectedAdmin || sub.TenantId == currentUser.TenantId;
+    internal static Guid? ResolveEffectiveTenantId(ICurrentUser currentUser) =>
+        currentUser.ContextTenantId ?? currentUser.EffectiveTenantId ?? currentUser.TenantId;
+
+    internal static bool HasTenantAccess(ICurrentUser currentUser, WebhookSubscription sub)
+    {
+        Guid? effectiveTenantId = ResolveEffectiveTenantId(currentUser);
+        if (currentUser.IsSystemProtectedAdmin)
+        {
+            return !effectiveTenantId.HasValue || sub.TenantId == effectiveTenantId.Value;
+        }
+
+        // Reject tenantless non-protected admins even when sub.TenantId is null (prevents null == null IDOR).
+        return effectiveTenantId.HasValue && sub.TenantId == effectiveTenantId.Value;
+    }
 }

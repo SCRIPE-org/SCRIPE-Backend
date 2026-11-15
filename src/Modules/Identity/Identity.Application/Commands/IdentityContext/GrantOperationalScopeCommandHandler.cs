@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -22,6 +23,7 @@ public sealed class GrantOperationalScopeCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
+    private readonly IAdminPermissionCache? _adminPermissions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GrantOperationalScopeCommandHandler"/> class.
@@ -33,7 +35,8 @@ public sealed class GrantOperationalScopeCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAdminPermissionCache? adminPermissions = null
     )
     {
         _grants = grants;
@@ -43,6 +46,7 @@ public sealed class GrantOperationalScopeCommandHandler
         _currentUser = currentUser;
         _ids = ids;
         _l = localizer;
+        _adminPermissions = adminPermissions;
     }
 
     /// <summary>
@@ -99,18 +103,17 @@ public sealed class GrantOperationalScopeCommandHandler
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Tenant-context grants require the target tenant, a different protected platform admin, a reason, and an expiry."
+                    "Tenant-context grants require the target tenant, a different authorized platform admin, a reason, and an expiry."
                 );
             }
 
-            var protectedAdmin = await _admins.GetByIdIgnoreFiltersAsync(adminId.Value, ct);
+            var platformAdmin = await _admins.GetByIdIgnoreFiltersAsync(adminId.Value, ct);
             if (
-                protectedAdmin is null
-                || protectedAdmin.IsDeleted
-                || !protectedAdmin.IsActive
-                || !protectedAdmin.IsProtected
-                || !protectedAdmin.IsSuperAdmin
-                || protectedAdmin.TenantId.HasValue
+                platformAdmin is null
+                || platformAdmin.IsDeleted
+                || !platformAdmin.IsActive
+                || platformAdmin.TenantId.HasValue
+                || !(await IsEligibleForTenantContextGrantAsync(platformAdmin, ct))
             )
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -141,5 +144,38 @@ public sealed class GrantOperationalScopeCommandHandler
         await _grants.AddAsync(grant, ct);
         await _unitOfWork.SaveChangesAsync(ct);
         return _ids.Encrypt(grant.Id);
+    }
+
+    private async Task<bool> IsEligibleForTenantContextGrantAsync(AdminEntity targetAdmin, CancellationToken ct)
+    {
+        if (targetAdmin.IsSuperAdmin)
+        {
+            return true;
+        }
+
+        if (_adminPermissions is not null)
+        {
+            var perms = await _adminPermissions.GetPermissionsAsync(targetAdmin.Id, ct);
+            if (perms.Contains("tenants.drill_down"))
+            {
+                return true;
+            }
+        }
+
+        var adminWithRoles = await _admins.GetWithRolesAsync(targetAdmin.Id, ct);
+        if (adminWithRoles is null)
+        {
+            return false;
+        }
+
+        return adminWithRoles.AdminRoles.Any(ar =>
+            ar.IsActive
+            && !ar.IsDeleted
+            && ar.Role.RolePermissions.Any(rp =>
+                !rp.IsDeleted
+                && string.Equals(rp.Permission.Resource, "tenants", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(rp.Permission.Action, "drill_down", StringComparison.OrdinalIgnoreCase)
+            )
+        );
     }
 }

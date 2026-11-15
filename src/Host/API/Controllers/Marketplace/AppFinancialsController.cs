@@ -30,6 +30,7 @@ namespace API.Controllers.Marketplace;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/marketplace/financials")]
 [Authorize]
+[AdminOnly]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
 public class AppFinancialsController(ISender mediator, IIdEncryptionService idEncryption)
@@ -197,7 +198,7 @@ public class AppFinancialsController(ISender mediator, IIdEncryptionService idEn
     public async Task<IActionResult> GetCommissionSettings(CancellationToken ct)
     {
         var result = await mediator.Send(new GetMarketplaceCommissionSettingsQuery(), ct);
-        return Ok(result);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>

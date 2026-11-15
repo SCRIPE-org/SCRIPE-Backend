@@ -136,6 +136,10 @@ public class CurrentUserService : ICurrentUser
             if (Ambient is { } ambient)
                 return ambient.IncludeChildTenants && !string.IsNullOrEmpty(ambient.TenantHierarchyPath);
 
+            // Standing TenantMembership grants access solely to the explicit MemberTenantId, never descendants.
+            if (IsMembershipContext)
+                return false;
+
             // Security: Only allow hierarchy mode if user HAS a hierarchy path (from InheritToChildren role)
             if (string.IsNullOrEmpty(TenantHierarchyPath))
                 return false;
@@ -146,7 +150,19 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
-    public bool IsSuperAdmin => HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN");
+    public bool IsSuperAdmin =>
+        !IsMembershipContext && (HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN"));
+
+    public bool IsMembershipContext =>
+        _httpContextAccessor.HttpContext?.Items.TryGetValue(
+            TenantContextRequestItemKeys.ValidatedContextMode,
+            out var modeObj
+        ) == true
+        && string.Equals(
+            modeObj as string,
+            TenantContextRequestItemKeys.MembershipMode,
+            StringComparison.Ordinal
+        );
 
     /// <summary>
     /// The ONE system protected admin who bypasses everything.
@@ -181,24 +197,55 @@ public class CurrentUserService : ICurrentUser
         {
             if (Ambient is { } ambient)
             {
-                return HasPermission("tenants.drill_down") ? ambient.ContextTenantId : null;
+                return IsSystemProtectedAdmin
+                    || HasHomePermissionInternal("tenants.drill_down")
+                    || HasHomePermissionInternal("identity_context.switch")
+                    ? ambient.ContextTenantId
+                    : null;
             }
 
             var context = _httpContextAccessor.HttpContext;
-            if (context is null || !HasPermission("tenants.drill_down"))
+            if (
+                context is null
+                || !context.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedTenantId,
+                    out var value
+                )
+                || value is not Guid tenantId
+                || tenantId == Guid.Empty
+            )
             {
                 return null;
             }
 
-            // Only TenantContextMiddleware may set this item after validating the
-            // encrypted header and tenant hierarchy or a live explicit grant.
-            return
+            // Read middleware-validated context mode directly from HttpContext.Items so
+            // membership-scoped Permissions never recurse back through HasPermission -> ContextTenantId.
+            if (
                 context.Items.TryGetValue(
-                    TenantContextRequestItemKeys.ValidatedTenantId,
-                    out var value
-                )
-                && value is Guid tenantId
-                && tenantId != Guid.Empty
+                    TenantContextRequestItemKeys.ValidatedContextMode,
+                    out var modeObj
+                ) && modeObj is string mode
+            )
+            {
+                if (string.Equals(mode, TenantContextRequestItemKeys.MembershipMode, StringComparison.Ordinal))
+                {
+                    return tenantId;
+                }
+
+                if (string.Equals(mode, TenantContextRequestItemKeys.DrillDownMode, StringComparison.Ordinal))
+                {
+                    return IsSystemProtectedAdmin || HasHomePermissionInternal("tenants.drill_down")
+                        ? tenantId
+                        : null;
+                }
+
+                return null;
+            }
+
+            // Fallback when unit tests populate ValidatedTenantId directly in HttpContext.Items.
+            return IsSystemProtectedAdmin
+                || HasHomePermissionInternal("tenants.drill_down")
+                || HasHomePermissionInternal("identity_context.switch")
                 ? tenantId
                 : null;
         }
@@ -212,6 +259,18 @@ public class CurrentUserService : ICurrentUser
         {
             if (!Id.HasValue)
                 return [];
+
+            if (
+                _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    TenantContextRequestItemKeys.EffectiveRoles,
+                    out var effectiveRolesObj
+                ) == true
+                && effectiveRolesObj is IReadOnlyList<string> effectiveRoles
+            )
+            {
+                return effectiveRoles;
+            }
+
             if (_cachedRoles != null)
                 return _cachedRoles;
 
@@ -237,6 +296,18 @@ public class CurrentUserService : ICurrentUser
         {
             if (!Id.HasValue)
                 return [];
+
+            if (
+                _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    TenantContextRequestItemKeys.EffectivePermissions,
+                    out var effectivePermsObj
+                ) == true
+                && effectivePermsObj is HashSet<string> effectivePermissions
+            )
+            {
+                return effectivePermissions;
+            }
+
             if (_cachedPermissions != null)
                 return _cachedPermissions;
 
@@ -263,6 +334,25 @@ public class CurrentUserService : ICurrentUser
         IsSystemProtectedAdmin || HasPermissionInternal(permission);
 
     private bool HasPermissionInternal(string permission)
+    {
+        if (!Id.HasValue)
+            return false;
+
+        if (
+            _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                TenantContextRequestItemKeys.EffectivePermissions,
+                out var effectivePermsObj
+            ) == true
+            && effectivePermsObj is HashSet<string> effectivePermissions
+        )
+        {
+            return effectivePermissions.Contains(permission);
+        }
+
+        return HasHomePermissionInternal(permission);
+    }
+
+    private bool HasHomePermissionInternal(string permission)
     {
         if (!Id.HasValue)
             return false;
@@ -327,6 +417,10 @@ public class CurrentUserService : ICurrentUser
         // Exact tenant match
         if (effectiveTenant == targetTenantId)
             return true;
+
+        // Standing TenantMembership grants access solely to the explicit MemberTenantId, never descendants.
+        if (IsMembershipContext)
+            return false;
 
         // Hierarchy-based access: check if target is a child tenant
         if (

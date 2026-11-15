@@ -236,7 +236,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Process Payouts",
                 "معالجة المدفوعات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                PlatformOnly: true
             ),
             new(
                 "marketplacesettings",
@@ -246,7 +247,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Manage Marketplace Settings",
                 "إدارة إعدادات السوق",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                PlatformOnly: true
             ),
         }.AsReadOnly();
 }

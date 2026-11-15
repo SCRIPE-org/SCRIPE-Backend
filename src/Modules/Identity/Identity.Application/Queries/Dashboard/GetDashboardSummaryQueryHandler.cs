@@ -81,7 +81,7 @@ public sealed class GetDashboardSummaryQueryHandler
             .Sum(s => s.Count);
 
         // ── Subscription KPIs (from Entitlements via Core interface) ──
-        var subKpis = await _subscriptionDashboard.GetKpisAsync(ct);
+        var subKpis = await _subscriptionDashboard.GetKpisAsync(tenantIds, ct);
 
         return new DashboardSummaryResponse(
             TotalAdmins: totalAdmins,

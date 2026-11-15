@@ -131,6 +131,56 @@ public partial class TenantRepository
     }
 
     /// <summary>
+    /// Checks whether the specified tenant exists, is not deleted, is active, and is not suspended.
+    /// </summary>
+    public async Task<bool> IsActiveTenantAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .AnyAsync(t => t.Id == id && !t.IsDeleted && t.IsActive && !t.IsSuspended, ct);
+    }
+
+    /// <summary>
+    /// Retrieves a paginated list of active, non-deleted, non-suspended tenants authorized for switching.
+    /// </summary>
+    public async Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetSwitchablePagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(t => !t.IsDeleted && t.IsActive && !t.IsSuspended);
+
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+            {
+                return (Array.Empty<Tenant>(), 0);
+            }
+
+            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(new TenantSearchSpec(search));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(t => t.HierarchyLevel)
+            .ThenBy(t => t.Name)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    /// <summary>
     /// Acquires a provider-specific row-level database lock on the tenant row for quota serialization.
     /// </summary>
     public async Task LockTenantForQuotaAsync(Guid tenantId, CancellationToken ct = default)

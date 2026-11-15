@@ -21,14 +21,20 @@ public sealed class GetSystemSettingsQueryHandler
     : IRequestHandler<GetSystemSettingsQuery, Result<SystemSettingsResponse>>
 {
     private readonly ICustomizationRepository _customizationRepo;
+    private readonly ICurrentUser _currentUser;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetSystemSettingsQueryHandler"/>.
     /// </summary>
     /// <param name="customizationRepo">Repository for querying tenant and system customization settings.</param>
-    public GetSystemSettingsQueryHandler(ICustomizationRepository customizationRepo)
+    /// <param name="currentUser">Authenticated user context.</param>
+    public GetSystemSettingsQueryHandler(
+        ICustomizationRepository customizationRepo,
+        ICurrentUser currentUser
+    )
     {
         _customizationRepo = customizationRepo;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -42,6 +48,24 @@ public sealed class GetSystemSettingsQueryHandler
         CancellationToken ct
     )
     {
+        if (
+            _currentUser.TenantId.HasValue
+            || _currentUser.ContextTenantId.HasValue
+            || _currentUser.EffectiveTenantId.HasValue
+            || (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("system_settings.view")
+            )
+        )
+        {
+            return Result.Failure<SystemSettingsResponse>(
+                Error.Forbidden(
+                    "SystemSettings.PlatformAdminRequired",
+                    "Global system settings are restricted to platform administrators without a tenant context."
+                )
+            );
+        }
+
         var settings = await _customizationRepo.GetSystemSettingsAsync(ct);
         return new SystemSettingsResponse
         {

@@ -7,4 +7,7 @@ namespace Identity.Application.Queries.Dashboard;
 /// Get admin roles expiring within N days.
 /// </summary>
 public sealed record GetExpiringRolesQuery(int WithinDays = 7)
-    : IQuery<Result<IReadOnlyList<ExpiringRoleAlert>>>;
+    : IQuery<Result<IReadOnlyList<ExpiringRoleAlert>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Identity.Dashboard.Enabled";
+}

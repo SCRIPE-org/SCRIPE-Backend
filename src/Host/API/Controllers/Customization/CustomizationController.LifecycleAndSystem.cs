@@ -139,7 +139,7 @@ public sealed partial class CustomizationController
     /// </summary>
     /// <returns>The platform system settings response.</returns>
     [HttpGet("system/settings")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("system_settings.view")]
     [ProducesResponseType(typeof(SystemSettingsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSystemSettings()
     {
@@ -153,7 +153,7 @@ public sealed partial class CustomizationController
     /// <param name="request">The system settings update command payload.</param>
     /// <returns>No content when system settings are updated.</returns>
     [HttpPut("system/settings")]
-    [PermissionRequired("tenants.update")]
+    [PermissionRequired("system_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateSystemSettings(
         [FromBody] UpdateSystemSettingsCommand request

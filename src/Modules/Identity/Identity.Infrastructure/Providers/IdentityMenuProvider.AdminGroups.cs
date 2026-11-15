@@ -27,7 +27,7 @@ public sealed partial class IdentityMenuProvider
                         Route: "/overview",
                         Icon: "LayoutDashboard",
                         SortOrder: 1,
-                        Resource: null
+                        Resource: "dashboard.view"
                     ),
                     new(
                         Slug: "platform-health",

@@ -30,7 +30,10 @@ public class TenantHierarchyService : ITenantHierarchyService
         CancellationToken ct = default
     )
     {
-        // Same tenant = always accessible
+        if (!await _tenantRepository.IsActiveTenantAsync(targetTenantId, ct))
+            return false;
+
+        // Same active tenant is accessible
         if (parentTenantId == targetTenantId)
             return true;
 
@@ -53,7 +56,7 @@ public class TenantHierarchyService : ITenantHierarchyService
             return cachedPath;
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
-        if (tenant == null)
+        if (tenant == null || tenant.IsDeleted || !tenant.IsActive || tenant.IsSuspended)
             return null;
 
         _cache.Set(cacheKey, tenant.HierarchyPath, CacheDuration);

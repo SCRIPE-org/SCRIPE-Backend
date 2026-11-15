@@ -8,4 +8,8 @@ namespace CRM.Application.Queries.Settings;
 /// <summary>
 /// Query to retrieve the current tenant's CRM settings, the caller's user preference overrides, and live exchange rates.
 /// </summary>
-public sealed record GetCrmSettingsQuery : IQuery<Result<CrmSettingsResponseDto>>;
+public sealed record GetCrmSettingsQuery : IQuery<Result<CrmSettingsResponseDto>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CRM.Enabled";
+}

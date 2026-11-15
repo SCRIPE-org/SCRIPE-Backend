@@ -21,14 +21,12 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("System")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 // Authorization note: Workspace is a GLOBAL entity — it has no TenantId, so a
 // single row is shared by every tenant and one bad write changes navigation for
-// the whole platform. Reading is therefore open to any authenticated user (the
-// primary rail cannot render without it), but all four mutations require the
-// menus.* permissions, exactly as the sibling MenusController does. They
-// previously carried [Authorize] alone, which let any authenticated end user
-// rename, re-colour, disable, reorder or soft-delete platform navigation.
+// the whole platform. All workspace administration endpoints (listing and mutations)
+// therefore require [AdminOnly] plus explicit menus.* permissions, mirroring MenusController.
 public sealed class WorkspacesController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -53,7 +51,10 @@ public sealed class WorkspacesController : ControllerBase
     /// <param name="includeDisabled">Whether to include disabled workspaces (SuperAdmin only).</param>
     /// <returns>The list of workspaces wrapped in the standard API envelope.</returns>
     [HttpGet]
+    [AdminOnly]
+    [PermissionRequired("menus.view")]
     [ProducesResponseType(typeof(IReadOnlyList<WorkspaceResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetAll([FromQuery] bool includeDisabled = false)
     {
         var result = await _mediator.Send(new GetAllWorkspacesQuery(includeDisabled));
