@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Admin;
 /// </summary>
 public sealed class ManualSetupAdminCommandValidator : AbstractValidator<ManualSetupAdminCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ManualSetupAdminCommandValidator"/> class.
+    /// </summary>
     public ManualSetupAdminCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

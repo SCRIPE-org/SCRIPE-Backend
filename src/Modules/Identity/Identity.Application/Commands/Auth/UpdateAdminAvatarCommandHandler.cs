@@ -23,6 +23,9 @@ public sealed class UpdateAdminAvatarCommandHandler
     private readonly ILocalizer _l;
     private readonly IMediaFileRegistrar _mediaFileRegistrar;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateAdminAvatarCommandHandler"/>.
+    /// </summary>
     public UpdateAdminAvatarCommandHandler(
         IAdminRepository adminRepository,
         IImageService imageService,
@@ -40,12 +43,30 @@ public sealed class UpdateAdminAvatarCommandHandler
         _mediaFileRegistrar = mediaFileRegistrar;
     }
 
+    /// <summary>
+    /// Uploads, processes, and persists a new avatar image for the administrator.
+    /// </summary>
     public async Task<Result<string>> Handle(UpdateAdminAvatarCommand request, CancellationToken ct)
     {
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && admin.RowVersion is { Length: > 0 }
+            && !admin.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         // Delete old avatar if exists
@@ -68,7 +89,22 @@ public sealed class UpdateAdminAvatarCommandHandler
             );
 
             admin.ProfileImageUrl = imageUrl;
-            await _unitOfWork.SaveChangesAsync(ct);
+            admin.AdvanceRowVersion();
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+            catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+            {
+                var conflictMsg = _l["entity.concurrencyConflict"];
+                return Error.Conflict(
+                    ErrorCodes.ConcurrencyConflict,
+                    string.IsNullOrWhiteSpace(conflictMsg)
+                    || conflictMsg == "entity.concurrencyConflict"
+                        ? "The administrator record was modified by another operation. Please refresh and retry."
+                        : conflictMsg
+                );
+            }
 
             // Makes the avatar discoverable via CanAccessFileQuery/DownloadsController.
             // PublicUrl is recorded verbatim (including the "?v=" cache-buster

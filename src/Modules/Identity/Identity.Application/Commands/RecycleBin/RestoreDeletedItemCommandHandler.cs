@@ -8,22 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.RecycleBin;
 
 /// <summary>
-/// Command payload record used to execute state changes for restore deleted item command.
-/// Contains fields such as EntityType, Id, RestoreAdmins, RequiredFeatureName.
-/// </summary>
-public sealed record RestoreDeletedItemCommand(
-    string EntityType,
-    string Id,
-    bool RestoreAdmins = false
-) : ICommand, IRequireFeature, Core.Application.Idempotency.IIdempotentCommand
-{
-    public string? IdempotencyKey { get; init; } =
-        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
-    public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
-}
-
-/// <summary>
-/// Handler for RestoreDeletedItemCommand.
+/// Handler for <see cref="RestoreDeletedItemCommand"/>.
 /// Restores a single soft-deleted entity by setting IsDeleted=false.
 /// </summary>
 public sealed class RestoreDeletedItemCommandHandler
@@ -35,6 +20,9 @@ public sealed class RestoreDeletedItemCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RestoreDeletedItemCommandHandler"/> class.
+    /// </summary>
     public RestoreDeletedItemCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
@@ -50,6 +38,9 @@ public sealed class RestoreDeletedItemCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the restore deleted item operation.
+    /// </summary>
     public async Task<Result> Handle(RestoreDeletedItemCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);

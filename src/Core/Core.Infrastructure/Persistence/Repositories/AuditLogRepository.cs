@@ -11,7 +11,7 @@ namespace Core.Infrastructure.Persistence.Repositories;
 /// EF Core implementation of IAuditLogRepository.
 /// Queries the AuditLogs table with tenant scoping, filtering, and aggregation.
 /// </summary>
-public sealed class AuditLogRepository : IAuditLogRepository
+public sealed partial class AuditLogRepository : IAuditLogRepository
 {
     private readonly IAuditDbContext _context;
 

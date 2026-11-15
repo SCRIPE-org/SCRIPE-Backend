@@ -21,6 +21,9 @@ public class SamlClientService : ISamlClientService
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityProviderRepository _idpRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SamlClientService"/> class.
+    /// </summary>
     public SamlClientService(
         IHttpContextAccessor httpContextAccessor,
         IIdEncryptionService idEncryption,
@@ -32,6 +35,7 @@ public class SamlClientService : ISamlClientService
         _idpRepository = idpRepository;
     }
 
+    /// <inheritdoc />
     public async Task<IActionResult> CreateLoginRequestAsync(
         Guid providerId,
         string? relayState = null
@@ -68,6 +72,7 @@ public class SamlClientService : ISamlClientService
         return binding.ToActionResult();
     }
 
+    /// <inheritdoc />
     public async Task<(
         System.Security.Claims.ClaimsPrincipal Principal,
         string? RelayState

@@ -5,51 +5,6 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Flat TenantTreeNode projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
-/// </summary>
-public sealed class TenantTreeNodeMapModel
-{
-    public string? Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string Code { get; set; } = string.Empty;
-    public int Level { get; set; }
-    public bool IsActive { get; set; }
-    public string? Description { get; set; }
-    public string? ParentId { get; set; }
-    public string? EditionName { get; set; }
-    public DateTime? EditionEndDate { get; set; }
-    public bool IsSuspended { get; set; }
-    public string? SuspensionType { get; set; }
-    public string? SuspensionReason { get; set; }
-    public IReadOnlyList<TenantTreeNode> Children { get; set; } = [];
-}
-
-/// <summary>
-/// Compile-time source-generated DTO projection for <see cref="TenantTreeNode"/> hierarchy items.
-/// </summary>
-public sealed class TenantTreeNodeMapDto
-{
-    public string? Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string Code { get; set; } = string.Empty;
-    public int Level { get; set; }
-    public bool IsActive { get; set; }
-    public string? Description { get; set; }
-    public string? ParentId { get; set; }
-    public string? EditionName { get; set; }
-
-    [AstraValueConverter(typeof(TenantTreeMaps), nameof(TenantTreeMaps.IdentityNullableDateTime))]
-    public DateTime? EditionEndDate { get; set; }
-
-    public bool IsSuspended { get; set; }
-    public string? SuspensionType { get; set; }
-    public string? SuspensionReason { get; set; }
-
-    [AstraValueConverter(typeof(TenantTreeMaps), nameof(TenantTreeMaps.IdentityChildren))]
-    public IReadOnlyList<TenantTreeNode> Children { get; set; } = [];
-}
-
-/// <summary>
 /// Compile-time source-generated hierarchy mapper for <see cref="TenantTreeNode"/> using AstraFlow 2.3.0 Roslyn generator.
 /// </summary>
 public static partial class TenantTreeMaps

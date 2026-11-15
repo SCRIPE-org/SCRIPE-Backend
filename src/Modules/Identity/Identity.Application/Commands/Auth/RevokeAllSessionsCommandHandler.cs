@@ -21,6 +21,9 @@ public sealed class RevokeAllSessionsCommandHandler
     private readonly IAccountRevocationCache _revocationCache;
     private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeAllSessionsCommandHandler"/> class.
+    /// </summary>
     public RevokeAllSessionsCommandHandler(
         IRefreshTokenRepository tokenRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -36,6 +39,9 @@ public sealed class RevokeAllSessionsCommandHandler
         _auditHubSubscriptions = auditHubSubscriptions;
     }
 
+    /// <summary>
+    /// Handles the revoke all sessions operation.
+    /// </summary>
     public async Task<Result<int>> Handle(RevokeAllSessionsCommand request, CancellationToken ct)
     {
         // Get count before revoking

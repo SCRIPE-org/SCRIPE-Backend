@@ -432,7 +432,9 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "EntityKey", "ExternalKey");
+                    b.HasIndex("TenantId", "EntityKey", "ExternalKey")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "EntityKey", "InternalEntityId");
 

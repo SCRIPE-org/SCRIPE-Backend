@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +21,7 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
     private readonly IVenueProfileRepository _venueProfiles;
     private readonly VenueDbContext _context;
 
+    /// <summary>Initializes a new instance of the <see cref="FacilityResourceProfileReader"/> class.</summary>
     public FacilityResourceProfileReader(
         IFacilityResourceProfileRepository profiles,
         IFacilityRepository facilities,
@@ -34,6 +35,7 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<Result<FacilityResourceProfileSummary>> GetByIdAsync(
         Guid tenantId,
         Guid facilityResourceProfileId,
@@ -84,6 +86,7 @@ public sealed class FacilityResourceProfileReader : IFacilityResourceProfileRead
         );
     }
 
+    /// <inheritdoc />
     public async Task<
         IReadOnlyList<FacilityResourceProfileScopeTarget>
     > GetOperationalScopeTargetsAsync(

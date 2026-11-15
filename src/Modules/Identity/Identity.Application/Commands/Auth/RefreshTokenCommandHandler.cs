@@ -30,6 +30,9 @@ public sealed partial class RefreshTokenCommandHandler
     private readonly ILocalizer _l;
     private readonly IMapper _mapper;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
+    /// </summary>
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAdminRepository adminRepository,
@@ -57,6 +60,9 @@ public sealed partial class RefreshTokenCommandHandler
         _mapper = mapper;
     }
 
+    /// <summary>
+    /// Validates and rotates a refresh token, issuing a fresh JWT access token for admins or users.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         RefreshTokenCommand request,
         CancellationToken ct
@@ -121,109 +127,26 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (token.AdminId.HasValue)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
-            if (admin == null)
-                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+            var adminSession = await BuildAdminRefreshSessionAsync(token.AdminId.Value, ct);
+            if (adminSession.IsFailure)
+                return adminSession.Error;
 
-            // Block admins whose tenant has been suspended/canceled/deactivated
-            if (admin.TenantId.HasValue)
-            {
-                var tenant = admin.Tenant;
-                if (tenant != null)
-                {
-                    // Check tenant manual deactivation (IsActive = false, set by platform admin)
-                    if (!tenant.IsActive)
-                        return Error.Unauthorized(
-                            ErrorCodes.AccountDeactivated,
-                            _l["auth.tenantDeactivated"]
-                        );
-
-                    // Check subscription-driven suspension
-                    if (tenant.IsSuspended)
-                    {
-                        var isCanceled = tenant.SuspensionType == "Canceled";
-                        var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-                        return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-                    }
-                }
-            }
-
-            // Block deactivated, soft-deleted, or non-activated admins from refreshing tokens
-            if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
-                return Error.Unauthorized(
-                    ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"]
-                );
-
-            // Extract security data and refresh the cache
-            var tokenData = _adminSecurityService.ExtractTokenData(admin);
-
-            // Re-prime the cache with fresh data from DB
-            _permissionCache.PrimeCache(
-                admin.Id,
-                tokenData.Roles,
-                tokenData.Permissions,
-                tokenData.RestrictedFields,
-                tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
-            );
-
-            // Generate lean JWT (identity claims only)
-            accessToken = _jwtService.GenerateAdminToken(
-                admin.Id,
-                admin.Username,
-                tokenData.TenantId,
-                tokenData.HierarchyPath,
-                admin.MustChangePassword
-            );
-
-            // Capture mustChangePassword from the already-loaded admin
-            mustChangePassword = admin.MustChangePassword;
-
-            // Map fresh UserProfile for returning in TokenResponse
-            userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(admin);
-            var restrictedFields =
-                tokenData.RestrictedFields.Count > 0 ? tokenData.RestrictedFields : null;
-            userProfile = userProfile with
-            {
-                Permissions = tokenData.Permissions,
-                RestrictedFields =
-                    restrictedFields != null && restrictedFields.Count > 0
-                        ? new Dictionary<string, List<string>>(restrictedFields)
-                        : userProfile.RestrictedFields,
-            };
-
-            // Query subscription status — reuse the admin already loaded above, no second DB call
-            if (admin.TenantId.HasValue)
-            {
-                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                    admin.TenantId.Value,
-                    ct
-                );
-                if (subInfo != null)
-                {
-                    subscriptionStatus = subInfo.Status;
-                    gracePhase = subInfo.GracePhase;
-                    editionName = subInfo.EditionName;
-                }
-            }
+            (
+                accessToken,
+                mustChangePassword,
+                subscriptionStatus,
+                gracePhase,
+                editionName,
+                userProfile
+            ) = adminSession.Value;
         }
         else if (token.UserId.HasValue)
         {
-            var user = await _userRepository.GetByIdAsync(token.UserId.Value, ct);
-            if (user == null)
-                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
+            var userAccessToken = await BuildUserRefreshSessionAsync(token.UserId.Value, ct);
+            if (userAccessToken.IsFailure)
+                return userAccessToken.Error;
 
-            // SF-5: block deactivated or soft-deleted users from refreshing tokens — mirrors
-            // the Admin branch above. Without this, a deactivated/deleted user could keep
-            // refreshing their session indefinitely.
-            if (!user.IsActive || user.IsDeleted)
-                return Error.Unauthorized(
-                    ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"]
-                );
-
-            accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+            accessToken = userAccessToken.Value;
         }
         else
         {

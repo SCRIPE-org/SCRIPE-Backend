@@ -1,4 +1,3 @@
-using System.Reflection;
 using Analytics.Infrastructure.Persistence;
 using CatalogPricing.Infrastructure.Persistence;
 using Communication.Infrastructure.Persistence;
@@ -15,13 +14,12 @@ using Identity.Infrastructure.Persistence;
 using Integrations.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Persistence;
 using Media.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using OrganizationCore.Infrastructure.Persistence;
 using PartyKernel.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence;
+using Venue.Infrastructure.Persistence;
 using WorkManagement.Infrastructure.Persistence;
 using Xunit;
 
@@ -30,11 +28,11 @@ namespace Core.Application.Tests.Idempotency;
 /// <summary>
 /// Architectural and generic verification test suite:
 /// 1. Proves every DbContext registered via services.AddModuleReceiptContext&lt;TContext&gt;(moduleName)
-///    has migration files on disk (*AddIdempotencyReceipts.cs) across all 3 database providers (SqlServer, Oracle, PostgreSql).
+///    has migration files on disk (*IdempotencyReceipts.cs) across all 3 database providers (SqlServer, Oracle, PostgreSql).
 /// 2. Proves IdempotencyStartupValidator executes with zero missing receipt contexts across all monorepo modules.
-/// 3. Validates Oracle &lt;= 30-char index identifier limits and Operation &lt;= 128-char column bounds.
+/// 3. Validates Oracle &lt;= 30-char index identifier limits, Operation &lt;= 128-char bounds, and zero pending model changes.
 /// </summary>
-public sealed class IdempotencyMigrationPresenceTests
+public sealed partial class IdempotencyMigrationPresenceTests
 {
     private static readonly string[] RequiredProviders = ["SqlServer", "Oracle", "PostgreSql"];
 
@@ -59,11 +57,16 @@ public sealed class IdempotencyMigrationPresenceTests
         services.AddModuleReceiptContext<OrganizationCoreDbContext>("OrganizationCore");
         services.AddModuleReceiptContext<PartyKernelDbContext>("PartyKernel");
         services.AddModuleReceiptContext<PluginsDbContext>("Plugins");
+        services.AddModuleReceiptContext<VenueDbContext>("Venue");
         services.AddModuleReceiptContext<WorkManagementDbContext>("WorkManagement");
 
         return services;
     }
 
+    /// <summary>
+    /// Verifies that all 18 registered receipt DbContexts have idempotency receipt migrations
+    /// across SQL Server, Oracle, and PostgreSQL with required table and index definitions.
+    /// </summary>
     [Fact]
     public void EveryRegisteredDbContext_HasAddIdempotencyReceiptsMigration_OnDisk_ForAllThreeProviders()
     {
@@ -72,7 +75,7 @@ public sealed class IdempotencyMigrationPresenceTests
 
         var registrations = sp.GetServices<ModuleReceiptRegistration>().ToList();
         Assert.NotEmpty(registrations);
-        Assert.Equal(17, registrations.Count); // 16 modules + Core
+        Assert.Equal(18, registrations.Count); // 17 modules + Core
 
         var backendRoot = FindBackendRootDirectory();
         var failureReports = new List<string>();
@@ -111,7 +114,7 @@ public sealed class IdempotencyMigrationPresenceTests
                     continue;
                 }
 
-                // Look for *Add*IdempotencyReceipts.cs (excluding *.Designer.cs)
+                // Look for *IdempotencyReceipts.cs (excluding *.Designer.cs)
                 var migrationFiles = Directory
                     .GetFiles(migrationsDir, "*IdempotencyReceipts.cs")
                     .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
@@ -162,113 +165,16 @@ public sealed class IdempotencyMigrationPresenceTests
             }
         }
 
-        // Assert zero missing migration files across all 17 contexts * 3 providers = 51 migrations
+        // Assert zero missing migration files across all 18 contexts * 3 providers = 54 migrations
         Assert.Empty(failureReports);
-        Assert.Equal(17 * 3, verifiedMigrationsCount); // Exactly 51 verified provider migrations
+        Assert.Equal(18 * 3, verifiedMigrationsCount); // Exactly 54 verified provider migrations
     }
 
-    [Fact]
-    public void IdempotencyStartupValidator_AcrossAllMonorepoAssemblies_ProvesZeroMissingReceiptContexts()
-    {
-        var services = CreateRegisteredModuleServices();
-        var sp = services.BuildServiceProvider();
-
-        var registry = new ModuleReceiptContextRegistry(
-            sp.GetServices<ModuleReceiptRegistration>()
-        );
-        var validator = new IdempotencyStartupValidator(
-            registry,
-            NullLogger<IdempotencyStartupValidator>.Instance
-        );
-
-        // Discover all loaded and discoverable assemblies in AppDomain
-        var assemblies = AppDomain
-            .CurrentDomain.GetAssemblies()
-            .Where(a => !a.IsDynamic && a.GetName().Name != null)
-            .ToList();
-
-        // Ensure all module application assemblies are loaded
-        LoadModuleAssembly("Analytics.Application");
-        LoadModuleAssembly("CatalogPricing.Application");
-        LoadModuleAssembly("Communication.Application");
-        LoadModuleAssembly("Compliance.Application");
-        LoadModuleAssembly("Core.Application");
-        LoadModuleAssembly("CustomFields.Application");
-        LoadModuleAssembly("Entitlements.Application");
-        LoadModuleAssembly("Finance.Application");
-        LoadModuleAssembly("Hrms.Application");
-        LoadModuleAssembly("Identity.Application");
-        LoadModuleAssembly("Integrations.Application");
-        LoadModuleAssembly("Marketplace.Application");
-        LoadModuleAssembly("Media.Application");
-        LoadModuleAssembly("OrganizationCore.Application");
-        LoadModuleAssembly("PartyKernel.Application");
-        LoadModuleAssembly("Plugins.Application");
-        LoadModuleAssembly("WorkManagement.Application");
-
-        // Re-query loaded assemblies
-        assemblies = AppDomain.CurrentDomain.GetAssemblies().ToList();
-
-        // Collect all modules declaring IIdempotentCommand
-        var modulesWithIdempotency = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var asm in assemblies)
-        {
-            var asmName = asm.GetName().Name ?? "";
-            if (
-                !asmName.EndsWith(".Application", StringComparison.OrdinalIgnoreCase)
-                && !asmName.Contains("Core.Application", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                continue;
-            }
-
-            try
-            {
-                var types = asm.GetExportedTypes();
-                if (
-                    types.Any(t =>
-                        !t.IsAbstract
-                        && !t.IsInterface
-                        && typeof(IIdempotentCommand).IsAssignableFrom(t)
-                    )
-                )
-                {
-                    var inferred = asmName.Split('.')[0];
-                    if (
-                        !string.Equals(inferred, "CRM", StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(inferred, "Venue", StringComparison.OrdinalIgnoreCase)
-                    )
-                    {
-                        modulesWithIdempotency.Add(inferred);
-                    }
-                }
-            }
-            catch
-            {
-                // Ignore load errors for optional reflection types
-            }
-        }
-
-        // Validate assemblies against the registry - must complete without throwing
-        var recordException = Record.Exception(() => validator.ValidateAssemblies(assemblies));
-        Assert.Null(recordException);
-
-        // Explicitly assert every discovered module is registered in the registry
-        foreach (var mod in modulesWithIdempotency)
-        {
-            Assert.True(
-                registry.TryGetContextType(mod, out var ctxType),
-                $"Module '{mod}' declares IIdempotentCommand but is missing in ModuleReceiptContextRegistry"
-            );
-            Assert.NotNull(ctxType);
-        }
-
-        Assert.True(
-            modulesWithIdempotency.Count >= 15,
-            $"Expected at least 15 modules with IIdempotentCommand, found {modulesWithIdempotency.Count}"
-        );
-    }
-
+    /// <summary>
+    /// Verifies that <see cref="IdempotencyStartupValidator"/> throws a descriptive
+    /// <see cref="InvalidOperationException"/> when a module declaring idempotent commands
+    /// omits receipt DbContext registration.
+    /// </summary>
     [Fact]
     public void IdempotencyStartupValidator_WhenModuleMissing_FailsFastWithDescriptiveError()
     {
@@ -289,247 +195,6 @@ public sealed class IdempotencyMigrationPresenceTests
         Assert.Contains(
             "declare commands implementing IIdempotentCommand but have not registered a receipt DbContext",
             ex.Message
-        );
-    }
-
-    [Fact]
-    public void MigrationIndexNames_AdhereToOracleThirtyCharacterLimit()
-    {
-        const string compoundIndexName = "IX_idemp_rcpt_ten_act_op_key";
-        const string purgeIndexName = "IX_idemp_rcpt_expires_at";
-
-        Assert.True(
-            compoundIndexName.Length <= 30,
-            $"Compound index name '{compoundIndexName}' length {compoundIndexName.Length} must be <= 30 chars for Oracle compatibility."
-        );
-        Assert.True(
-            purgeIndexName.Length <= 30,
-            $"Purge index name '{purgeIndexName}' length {purgeIndexName.Length} must be <= 30 chars for Oracle compatibility."
-        );
-
-        Assert.Equal(28, compoundIndexName.Length);
-        Assert.Equal(24, purgeIndexName.Length);
-    }
-
-    [Fact]
-    public void OperationColumnLength_IsCappedAt128Characters_AcrossAllMigrations()
-    {
-        var backendRoot = FindBackendRootDirectory();
-        var migrationFiles = Directory
-            .GetFiles(backendRoot, "*IdempotencyReceipts.cs", SearchOption.AllDirectories)
-            .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        Assert.NotEmpty(migrationFiles);
-
-        foreach (var file in migrationFiles)
-        {
-            var content = File.ReadAllText(file);
-            Assert.True(
-                content.Contains("maxLength: 128")
-                    || content.Contains("VARCHAR2(128)")
-                    || content.Contains("varying(128)"),
-                $"Migration file {Path.GetFileName(file)} must configure Operation column with 128 character max length."
-            );
-        }
-    }
-
-    [Fact]
-    public void AllRegisteredDbContexts_AcrossAllThreeProviders_HaveConsistentModelSnapshots_WithZeroPendingModelChanges()
-    {
-        var services = CreateRegisteredModuleServices();
-        var sp = services.BuildServiceProvider();
-        var registrations = sp.GetServices<ModuleReceiptRegistration>().ToList();
-        Assert.NotEmpty(registrations);
-        Assert.Equal(17, registrations.Count);
-
-        EnsureAllInfrastructureAssembliesLoaded();
-
-        var factoryTypes = AppDomain
-            .CurrentDomain.GetAssemblies()
-            .Where(a =>
-                !a.IsDynamic
-                && a.GetName().Name != null
-                && (
-                    a.GetName().Name!.EndsWith(".Infrastructure")
-                    || a.GetName().Name == "Core.Infrastructure"
-                )
-            )
-            .SelectMany(a =>
-            {
-                try
-                {
-                    return a.GetExportedTypes();
-                }
-                catch
-                {
-                    return Type.EmptyTypes;
-                }
-            })
-            .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t =>
-                t.GetInterfaces()
-                    .Any(i =>
-                        i.IsGenericType
-                        && i.GetGenericTypeDefinition() == typeof(IDesignTimeDbContextFactory<>)
-                    )
-            )
-            .ToList();
-
-        Assert.NotEmpty(factoryTypes);
-
-        var pendingChangesReports = new List<string>();
-        int testedCombinationsCount = 0;
-
-        foreach (var reg in registrations)
-        {
-            var moduleName = reg.ModuleName;
-
-            foreach (var provider in RequiredProviders)
-            {
-                // Match factory by provider prefix and module name (e.g. SqlServerComplianceDbContextFactory)
-                var expectedFactory = factoryTypes.FirstOrDefault(f =>
-                    f.Name.StartsWith(provider, StringComparison.OrdinalIgnoreCase)
-                    && f.Name.Contains(moduleName, StringComparison.OrdinalIgnoreCase)
-                );
-
-                if (expectedFactory == null)
-                {
-                    pendingChangesReports.Add(
-                        $"[{moduleName} - {provider}] Missing IDesignTimeDbContextFactory implementation."
-                    );
-                    continue;
-                }
-
-                try
-                {
-                    var factoryInstance = Activator.CreateInstance(expectedFactory);
-                    Assert.NotNull(factoryInstance);
-
-                    var createMethod = expectedFactory.GetMethod(
-                        "CreateDbContext",
-                        [typeof(string[])]
-                    );
-                    Assert.NotNull(createMethod);
-
-                    using var dbContext = (DbContext)
-                        createMethod.Invoke(factoryInstance, [Array.Empty<string>()])!;
-                    Assert.NotNull(dbContext);
-
-                    bool hasPendingChanges = dbContext.Database.HasPendingModelChanges();
-                    if (hasPendingChanges)
-                    {
-                        pendingChangesReports.Add(
-                            $"[{moduleName} - {provider} ({expectedFactory.Name})] Detected unmigrated model changes against model snapshot."
-                        );
-                    }
-
-                    testedCombinationsCount++;
-                }
-                catch (Exception ex)
-                {
-                    pendingChangesReports.Add(
-                        $"[{moduleName} - {provider} ({expectedFactory.Name})] Exception evaluating model snapshot: {ex.InnerException?.Message ?? ex.Message}"
-                    );
-                }
-            }
-        }
-
-        Assert.Empty(pendingChangesReports);
-        Assert.Equal(17 * 3, testedCombinationsCount); // Exactly 51 verified provider-context combinations
-    }
-
-    private static void EnsureAllInfrastructureAssembliesLoaded()
-    {
-        string[] infraAssemblies =
-        [
-            "Analytics.Infrastructure",
-            "CatalogPricing.Infrastructure",
-            "Communication.Infrastructure",
-            "Compliance.Infrastructure",
-            "Core.Infrastructure",
-            "CustomFields.Infrastructure",
-            "Entitlements.Infrastructure",
-            "Finance.Infrastructure",
-            "Hrms.Infrastructure",
-            "Identity.Infrastructure",
-            "Integrations.Infrastructure",
-            "Marketplace.Infrastructure",
-            "Media.Infrastructure",
-            "OrganizationCore.Infrastructure",
-            "PartyKernel.Infrastructure",
-            "Plugins.Infrastructure",
-            "WorkManagement.Infrastructure",
-        ];
-
-        foreach (var asmName in infraAssemblies)
-        {
-            try
-            {
-                Assembly.Load(asmName);
-            }
-            catch { }
-        }
-    }
-
-    private static void LoadModuleAssembly(string assemblyName)
-    {
-        try
-        {
-            Assembly.Load(assemblyName);
-        }
-        catch
-        {
-            // Best effort load if already present in AppDomain or output dir
-        }
-    }
-
-    private static string FindBackendRootDirectory()
-    {
-        // 1. Check current working directory
-        var cwd = Directory.GetCurrentDirectory();
-        if (Directory.Exists(Path.Combine(cwd, "SCRIPE-Backend", "src")))
-            return Path.Combine(cwd, "SCRIPE-Backend");
-        if (
-            Directory.Exists(Path.Combine(cwd, "src"))
-            && (
-                File.Exists(Path.Combine(cwd, "SCRIPE-Backend.slnx"))
-                || File.Exists(Path.Combine(cwd, "SCRIPE-Backend.sln"))
-            )
-        )
-            return cwd;
-
-        // 2. Walk up from AppContext.BaseDirectory
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current != null)
-        {
-            var backendDir = Path.Combine(current.FullName, "SCRIPE-Backend");
-            if (Directory.Exists(backendDir) && Directory.Exists(Path.Combine(backendDir, "src")))
-            {
-                return backendDir;
-            }
-
-            if (
-                Directory.Exists(Path.Combine(current.FullName, "src"))
-                && (
-                    File.Exists(Path.Combine(current.FullName, "SCRIPE-Backend.slnx"))
-                    || File.Exists(Path.Combine(current.FullName, "SCRIPE-Backend.sln"))
-                )
-            )
-            {
-                return current.FullName;
-            }
-
-            current = current.Parent;
-        }
-
-        // 3. Fallback to known workspace root if present
-        const string standardPath = @"D:\01_PROJECTS\SCRIPE\SCRIPE-Backend";
-        if (Directory.Exists(standardPath))
-            return standardPath;
-
-        throw new InvalidOperationException(
-            $"Could not locate SCRIPE-Backend root directory from base: {AppContext.BaseDirectory}"
         );
     }
 }

@@ -13,7 +13,7 @@ namespace Identity.Application.Commands.UserGroup;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="RemoveMemberFromGroup"/> command.
+/// Executes the business operations for processing the <see cref="RemoveMemberFromGroupCommand"/> command.
 /// Integrates with ID parameter decryption checks to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class RemoveMemberFromGroupCommandHandler
@@ -25,6 +25,9 @@ public sealed class RemoveMemberFromGroupCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemoveMemberFromGroupCommandHandler"/> class.
+    /// </summary>
     public RemoveMemberFromGroupCommandHandler(
         IUserGroupRepository repo,
         IAdminRepository adminRepository,
@@ -40,6 +43,9 @@ public sealed class RemoveMemberFromGroupCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the remove member from group operation.
+    /// </summary>
     public async Task<Result> Handle(RemoveMemberFromGroupCommand request, CancellationToken ct)
     {
         var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);

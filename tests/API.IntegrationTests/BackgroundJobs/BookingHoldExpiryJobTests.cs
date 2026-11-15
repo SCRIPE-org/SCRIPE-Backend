@@ -49,14 +49,14 @@ public sealed class BookingHoldExpiryJobTests
         _unitOfWork
             .ExecuteInTransactionAsync(
                 Arg.Any<
-                    Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>
+                    Func<CancellationToken, Task<Result<ExpiryOutcome>>>
                 >(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(async callInfo =>
             {
                 var op = callInfo.Arg<
-                    Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>
+                    Func<CancellationToken, Task<Result<ExpiryOutcome>>>
                 >();
                 var ct = callInfo.Arg<CancellationToken>();
                 try
@@ -189,7 +189,7 @@ public sealed class BookingHoldExpiryJobTests
             .DidNotReceive()
             .ExecuteInTransactionAsync(
                 Arg.Any<
-                    Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>
+                    Func<CancellationToken, Task<Result<ExpiryOutcome>>>
                 >(),
                 Arg.Any<CancellationToken>()
             );

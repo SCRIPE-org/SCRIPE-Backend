@@ -16,12 +16,16 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RefreshTokenRepository"/>.
+    /// </summary>
     public RefreshTokenRepository(IdentityDbContext context)
         : base(context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken ct = default)
     {
         var hashedToken = HashToken(token);
@@ -30,6 +34,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
             .FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<bool> TryRevokeAsync(
         Guid tokenId,
         string reason,
@@ -56,6 +61,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         return changed == 1;
     }
 
+    /// <inheritdoc />
     public async Task RevokeAllForUserAsync(
         Guid userId,
         string? reason = null,
@@ -72,6 +78,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         }
     }
 
+    /// <inheritdoc />
     public async Task RevokeAllForAdminAsync(
         Guid adminId,
         string? reason = null,
@@ -88,6 +95,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         }
     }
 
+    /// <inheritdoc />
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
         var cutoff = DateTime.UtcNow.AddDays(-30);
@@ -98,6 +106,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         DeleteRange(expired);
     }
 
+    /// <inheritdoc />
     public async Task<List<RefreshToken>> GetActiveByAdminIdAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -109,6 +118,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task RevokeAllExceptAsync(
         Guid adminId,
         string exceptToken,

@@ -22,6 +22,7 @@ public sealed class AccountSetupService : IAccountSetupService
     private readonly ICacheService _cacheService;
     private readonly ILogger<AccountSetupService> _logger;
 
+    /// <summary>Initializes a new instance of <see cref="AccountSetupService"/>.</summary>
     public AccountSetupService(
         IAdminRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -39,6 +40,7 @@ public sealed class AccountSetupService : IAccountSetupService
         _logger = logger;
     }
 
+    /// <summary>Resends an account setup activation email if cooldown and hourly limits permit.</summary>
     public async Task<AccountSetupResendResult> ResendSetupEmailAsync(
         Admin admin,
         CancellationToken ct = default

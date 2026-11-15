@@ -9,10 +9,7 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Commands;
 
-/// <summary>Handler for UpdateFacilityResourceProfileCommand.</summary>
-/// <summary>
-/// Represents the UpdateFacilityResourceProfileCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="UpdateFacilityResourceProfileCommand"/>.</summary>
 public sealed class UpdateFacilityResourceProfileCommandHandler
     : IRequestHandler<UpdateFacilityResourceProfileCommand, Result>
 {
@@ -22,6 +19,9 @@ public sealed class UpdateFacilityResourceProfileCommandHandler
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateFacilityResourceProfileCommandHandler"/>.
+    /// </summary>
     public UpdateFacilityResourceProfileCommandHandler(
         IFacilityResourceProfileRepository repository,
         IIdEncryptionService idEncryption,
@@ -37,6 +37,9 @@ public sealed class UpdateFacilityResourceProfileCommandHandler
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Updates an existing facility resource profile after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(
         UpdateFacilityResourceProfileCommand request,
         CancellationToken ct

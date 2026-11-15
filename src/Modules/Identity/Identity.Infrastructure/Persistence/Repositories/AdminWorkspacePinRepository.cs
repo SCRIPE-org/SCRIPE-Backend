@@ -11,11 +11,15 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AdminWorkspacePinRepository"/>.
+    /// </summary>
     public AdminWorkspacePinRepository(IdentityDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<AdminWorkspacePin>> GetByAdminIdAsync(
         Guid adminId,
         Guid? tenantId,
@@ -30,6 +34,7 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<AdminWorkspacePin?> GetAsync(
         Guid adminId,
         Guid? tenantId,
@@ -43,28 +48,31 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
         );
     }
 
+    /// <inheritdoc />
     public async Task<bool> HasAnyPinsAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
-        return await _context.AdminWorkspacePins.AnyAsync(
-            p => p.AdminId == adminId && p.TenantId == tenantId,
-            ct
-        );
+        return await _context
+            .AdminWorkspacePins.AsNoTracking()
+            .AnyAsync(p => p.AdminId == adminId && p.TenantId == tenantId, ct);
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(AdminWorkspacePin pin, CancellationToken ct = default)
     {
         await _context.AdminWorkspacePins.AddAsync(pin, ct);
     }
 
+    /// <inheritdoc />
     public void Remove(AdminWorkspacePin pin)
     {
         _context.AdminWorkspacePins.Remove(pin);
     }
 
+    /// <inheritdoc />
     public async Task<int> GetNextSortOrderAsync(
         Guid adminId,
         Guid? tenantId,

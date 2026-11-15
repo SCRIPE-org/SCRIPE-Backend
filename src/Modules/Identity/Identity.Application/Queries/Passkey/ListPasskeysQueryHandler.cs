@@ -20,6 +20,12 @@ public sealed class ListPasskeysQueryHandler
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly IIdEncryptionService _idEncryptionService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ListPasskeysQueryHandler"/>.
+    /// </summary>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="passkeyRepository">Repository for querying registered administrator WebAuthn passkeys.</param>
+    /// <param name="idEncryptionService">Service for encrypting and decrypting external entity identifiers.</param>
     public ListPasskeysQueryHandler(
         ICurrentUser currentUser,
         IAdminPasskeyRepository passkeyRepository,
@@ -31,6 +37,12 @@ public sealed class ListPasskeysQueryHandler
         _idEncryptionService = idEncryptionService;
     }
 
+    /// <summary>
+    /// Handles <see cref="ListPasskeysQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<IReadOnlyList<PasskeyListResponse>>> Handle(
         ListPasskeysQuery request,
         CancellationToken ct

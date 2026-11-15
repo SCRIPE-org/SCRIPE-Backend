@@ -98,4 +98,12 @@ public class NoOpQuotaCounterService : IQuotaCounterService
                 RemainingSlots: int.MaxValue
             )
         );
+
+    public Task EnsureCounterAsync(
+        Guid tenantId,
+        string resourceType,
+        int maxLimit,
+        int currentUsed,
+        CancellationToken ct = default
+    ) => Task.CompletedTask;
 }

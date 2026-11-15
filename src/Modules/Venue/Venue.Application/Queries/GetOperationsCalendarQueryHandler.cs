@@ -11,12 +11,16 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Queries;
 
 /// <summary>
-/// Represents the GetOperationsCalendarQueryHandler type.
+/// Builds the bounded operator day-calendar projection over RSB-owned reservations, calendars,
+/// blackouts, maintenance blocks, and availability exceptions.
 /// </summary>
-public sealed class GetOperationsCalendarQueryHandler
+public sealed partial class GetOperationsCalendarQueryHandler
     : IRequestHandler<GetOperationsCalendarQuery, Result<OperationsCalendarResponse>>
 {
+    /// <summary>Maximum distinct schedulable resources accepted per calendar query.</summary>
     public const int MaxResources = 50;
+
+    /// <summary>Maximum reservation allocation blocks returned per calendar query.</summary>
     public const int MaxBlocks = 500;
 
     private readonly IReservationRepository _reservations;
@@ -31,6 +35,7 @@ public sealed class GetOperationsCalendarQueryHandler
     private readonly IMaintenanceBlockRepository? _maintenance;
     private readonly IAvailabilityExceptionRepository? _exceptions;
 
+    /// <summary>Initializes a new instance of <see cref="GetOperationsCalendarQueryHandler"/>.</summary>
     public GetOperationsCalendarQueryHandler(
         IReservationRepository reservations,
         IIdEncryptionService ids,
@@ -58,6 +63,7 @@ public sealed class GetOperationsCalendarQueryHandler
         _exceptions = exceptions;
     }
 
+    /// <summary>Executes the operations calendar read for the specified local date and resource IDs.</summary>
     public async Task<Result<OperationsCalendarResponse>> Handle(
         GetOperationsCalendarQuery request,
         CancellationToken ct
@@ -146,137 +152,18 @@ public sealed class GetOperationsCalendarQueryHandler
             ))
             .ToList();
 
-        // Batch-load active calendars for authorized resources (O(1) database queries)
-        IReadOnlyDictionary<Guid, AvailabilityCalendar> calendarByResource =
-            new Dictionary<Guid, AvailabilityCalendar>();
-        if (_calendars is not null && authorizedResourceIds.Count > 0)
-        {
-            var activeCalendars = await _calendars.GetActiveForResourcesAsync(
-                authorizedResourceIds,
-                fromResult.Value,
-                ct
-            );
-            calendarByResource = activeCalendars
-                .GroupBy(c => c.ResourceId)
-                .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.EffectiveFrom).First());
-        }
-
-        // Batch-load closures (blackouts, maintenance, exceptions) (O(1) database queries)
-        var closures = new List<OperationsCalendarClosureResponse>();
-        if (authorizedResourceIds.Count > 0)
-        {
-            if (_blackouts is not null)
-            {
-                var blackouts = await _blackouts.GetOverlappingForResourcesAsync(
-                    authorizedResourceIds,
-                    fromResult.Value,
-                    toResult.Value,
-                    ct
-                );
-                foreach (var b in blackouts)
-                {
-                    closures.Add(
-                        new OperationsCalendarClosureResponse(
-                            _ids.Encrypt(b.ResourceId),
-                            "Blackout",
-                            b.StartUtc,
-                            b.EndUtc,
-                            b.Reason,
-                            b.HardBlock
-                        )
-                    );
-                }
-            }
-
-            if (_maintenance is not null)
-            {
-                var maintenanceList = await _maintenance.GetOverlappingForResourcesAsync(
-                    authorizedResourceIds,
-                    fromResult.Value,
-                    toResult.Value,
-                    ct
-                );
-                foreach (var m in maintenanceList)
-                {
-                    closures.Add(
-                        new OperationsCalendarClosureResponse(
-                            _ids.Encrypt(m.ResourceId),
-                            "Maintenance",
-                            m.StartUtc,
-                            m.EndUtc,
-                            m.Reason,
-                            m.HardBlock
-                        )
-                    );
-                }
-            }
-
-            if (_exceptions is not null)
-            {
-                var exceptions = await _exceptions.GetOverlappingForResourcesAsync(
-                    authorizedResourceIds,
-                    fromResult.Value,
-                    toResult.Value,
-                    ct
-                );
-                foreach (
-                    var ex in exceptions.Where(e => e.Mode == AvailabilityExceptionMode.Closed)
-                )
-                {
-                    closures.Add(
-                        new OperationsCalendarClosureResponse(
-                            _ids.Encrypt(ex.ResourceId),
-                            "ExceptionClosed",
-                            ex.StartUtc,
-                            ex.EndUtc,
-                            ex.Reason,
-                            false
-                        )
-                    );
-                }
-            }
-        }
-
-        // Authoritative resource projection with slot policy and working windows
-        var resourceProjections = new List<OperationsCalendarResourceProjection>();
-        foreach (var (resId, r) in authorizedResources)
-        {
-            BookingSlotPolicyResponse? slotPolicyDto = null;
-            if (r.SlotPolicy is not null)
-            {
-                slotPolicyDto = new BookingSlotPolicyResponse(
-                    r.SlotPolicy.SlotDurationMinutes,
-                    r.SlotPolicy.StartIncrementMinutes,
-                    r.SlotPolicy.TimeZoneId,
-                    r.SlotPolicy.AllowMultiSlot
-                );
-            }
-
-            var workingWindows = new List<OperationsCalendarWorkingWindowResponse>();
-            if (calendarByResource.TryGetValue(resId, out var cal))
-            {
-                foreach (var w in cal.Windows)
-                {
-                    workingWindows.Add(
-                        new OperationsCalendarWorkingWindowResponse(
-                            w.DayOfWeek,
-                            w.StartLocal,
-                            w.EndLocal,
-                            w.CapacityOverride
-                        )
-                    );
-                }
-            }
-
-            resourceProjections.Add(
-                new OperationsCalendarResourceProjection(
-                    _ids.Encrypt(resId),
-                    r.Name,
-                    slotPolicyDto,
-                    workingWindows
-                )
-            );
-        }
+        var calendarByResource = await LoadActiveCalendarsAsync(
+            authorizedResourceIds,
+            fromResult.Value,
+            ct
+        );
+        var closures = await LoadClosuresAsync(
+            authorizedResourceIds,
+            fromResult.Value,
+            toResult.Value,
+            ct
+        );
+        var resourceProjections = BuildResourceProjections(authorizedResources, calendarByResource);
 
         return Result.Success(
             new OperationsCalendarResponse(

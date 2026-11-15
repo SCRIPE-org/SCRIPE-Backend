@@ -33,6 +33,9 @@ public sealed class GrantScopedAccessCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GrantScopedAccessCommandHandler"/> class.
+    /// </summary>
     public GrantScopedAccessCommandHandler(
         IScopeGrantRepository scopeGrants,
         IPermissionRepository permissions,
@@ -54,6 +57,9 @@ public sealed class GrantScopedAccessCommandHandler
         _l = l;
     }
 
+    /// <summary>
+    /// Handles the grant scoped access operation.
+    /// </summary>
     public async Task<Result<string>> Handle(GrantScopedAccessCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)

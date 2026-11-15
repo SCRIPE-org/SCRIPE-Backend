@@ -1,5 +1,3 @@
-using Identity.Application.DTOs.Auth;
-
 namespace Identity.Application.Abstractions;
 
 /// <summary>
@@ -74,21 +72,3 @@ public interface IWebAuthnService
         string signatureBase64
     );
 }
-
-/// <summary>
-/// Registration options returned by IWebAuthnService.BeginRegistrationAsync.
-/// Lightweight DTO — avoids leaking Fido2NetLib types into Application layer.
-/// </summary>
-public sealed record RegistrationOptionsDto(
-    string RpId,
-    string RpName,
-    IReadOnlyList<PublicKeyCredentialParam> PubKeyCredParams,
-    int Timeout,
-    string Attestation,
-    AuthenticatorSelection AuthenticatorSelection
-);
-
-/// <summary>
-/// Authentication options returned by IWebAuthnService.BeginAuthenticationAsync.
-/// </summary>
-public sealed record AuthenticationOptionsDto(string RpId, int Timeout, string UserVerification);

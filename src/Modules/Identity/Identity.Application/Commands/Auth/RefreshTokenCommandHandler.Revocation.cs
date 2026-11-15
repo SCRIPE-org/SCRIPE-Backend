@@ -2,6 +2,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Auth;
 
+/// <summary>
+/// Provides refresh token revocation and reuse-detection helpers for <see cref="RefreshTokenCommandHandler"/>.
+/// </summary>
 public sealed partial class RefreshTokenCommandHandler
 {
     private async Task RevokeAccountSessionsAsync(RefreshToken token, CancellationToken ct)

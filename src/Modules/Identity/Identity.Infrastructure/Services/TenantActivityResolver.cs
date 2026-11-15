@@ -18,11 +18,15 @@ public sealed class TenantActivityResolver : ITenantActivityResolver
 {
     private readonly IdentityDbContext _db;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantActivityResolver"/>.
+    /// </summary>
     public TenantActivityResolver(IdentityDbContext db)
     {
         _db = db;
     }
 
+    /// <inheritdoc />
     public async Task<TenantActivityInfo> GetActivityAsync(
         Guid tenantId,
         DateTime from,
@@ -39,6 +43,7 @@ public sealed class TenantActivityResolver : ITenantActivityResolver
         return batch.GetValueOrDefault(tenantId, TenantActivityInfo.Empty);
     }
 
+    /// <inheritdoc />
     public async Task<Dictionary<Guid, TenantActivityInfo>> GetActivityBatchAsync(
         IEnumerable<Guid> tenantIds,
         DateTime from,

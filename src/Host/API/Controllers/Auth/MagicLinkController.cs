@@ -1,7 +1,6 @@
 ﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -14,11 +13,11 @@ namespace API.Controllers;
 /// Passwordless magic-link authentication endpoints.
 ///
 /// Flow:
-///   1. POST /request  â†’ Generate token, send email (always 200, enumeration-safe).
-///   2. User clicks link in email â†’ browser hits /verify with the raw token.
-///   3. POST /verify   â†’ Validate hash, issue JWT (same shape as password login).
+///   1. POST /request  → Generate token, send email (always 200, enumeration-safe).
+///   2. User clicks link in email → browser hits /verify with the raw token.
+///   3. POST /verify   → Validate hash, issue JWT (same shape as password login).
 ///
-/// Rate limits align with security-policy.md Â§3:
+/// Rate limits align with security-policy.md §3:
 ///   Request: 3 / 15 min per email (same as password-reset).
 ///   Verify:  5 / 15 min (brute-force protection, but tokens expire in 10 min anyway).
 /// </summary>
@@ -26,10 +25,13 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/magic-link")]
 [BelongsToModule("Auth")]
-public class MagicLinkController : ControllerBase
+public sealed class MagicLinkController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="MagicLinkController"/>.
+    /// </summary>
     public MagicLinkController(ISender mediator) => _mediator = mediator;
 
     /// <summary>
@@ -44,14 +46,15 @@ public class MagicLinkController : ControllerBase
         CancellationToken ct
     )
     {
-        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var result = await _mediator.Send(
             new RequestMagicLinkLoginCommand(body.Email, body.TenantId),
             ct
         );
 
         // Always 200 — never reveal whether the account exists
-        return Ok(new { sent = true });
+        return result.IsSuccess
+            ? this.ToIdempotentOkResult(result, new { sent = true })
+            : Ok(new { sent = true });
     }
 
     /// <summary>
@@ -81,7 +84,8 @@ public class MagicLinkController : ControllerBase
         // from the response body. Same pattern as AdminAuthController.Login.
         var response = result.Value;
 
-        return Ok(
+        return this.ToIdempotentOkResult(
+            result,
             new
             {
                 accessToken = response.AccessToken,
@@ -96,17 +100,3 @@ public class MagicLinkController : ControllerBase
         );
     }
 }
-
-/// <summary>
-/// Represents the MagicLinkRequestBody type.
-/// </summary>
-public sealed record MagicLinkRequestBody(string Email, string? TenantId = null);
-
-/// <summary>
-/// Represents the MagicLinkVerifyBody type.
-/// </summary>
-public sealed record MagicLinkVerifyBody(
-    string Token,
-    string? TenantId = null,
-    string? DeviceInfo = null
-);

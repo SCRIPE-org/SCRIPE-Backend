@@ -9,8 +9,15 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class GuestReservationAccessConfiguration : IEntityTypeConfiguration<GuestReservationAccess>
 {
+    /// <summary>
+    /// Configures the database schema, indexes, and concurrency token for <see cref="GuestReservationAccess"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="GuestReservationAccess"/>.</param>
     public void Configure(EntityTypeBuilder<GuestReservationAccess> builder)
     {
+        builder.ToTable("GuestReservationAccesses");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);

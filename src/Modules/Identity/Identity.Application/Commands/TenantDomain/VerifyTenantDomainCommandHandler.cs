@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.TenantDomain;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="VerifyTenantDomain"/> command.
+/// Executes the business operations for processing the <see cref="VerifyTenantDomainCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class VerifyTenantDomainCommandHandler
@@ -29,6 +29,9 @@ public sealed class VerifyTenantDomainCommandHandler
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyTenantDomainCommandHandler"/> class.
+    /// </summary>
     public VerifyTenantDomainCommandHandler(
         ITenantDomainRepository domainRepo,
         IIdentityUnitOfWork unitOfWork,
@@ -46,6 +49,9 @@ public sealed class VerifyTenantDomainCommandHandler
         _tenancySettings = tenancySettings.Value;
     }
 
+    /// <summary>
+    /// Handles the verify tenant domain operation.
+    /// </summary>
     public async Task<Result<TenantDomainResponse>> Handle(
         VerifyTenantDomainCommand request,
         CancellationToken ct

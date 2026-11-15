@@ -20,6 +20,17 @@ public sealed partial class DataExchangeOrchestrator
     )
     {
         var desc = sheetCtx.Descriptor;
+        chunkPayloads = await FilterInsertExternalKeyConflictsAsync(
+            chunkPayloads,
+            rawByRowNumber,
+            parentRefByRowNumber,
+            sheetCtx,
+            state,
+            hostCt
+        );
+        if (chunkPayloads.Count == 0)
+            return await SaveImportChunkProgressAsync(chunkRowCount, sheetCtx, state, hostCt);
+
         var chunkResult = await sheetCtx.Provider.ExecuteChunkAsync(chunkPayloads, sheetCtx.ExecutionContext);
         if (
             sheetCtx.OnboardingMode == DataExchangeIdentityOnboardingMode.OneTimeAutoPassword
@@ -30,7 +41,12 @@ public sealed partial class DataExchangeOrchestrator
         }
 
         var cfPatchInputs = new List<CustomFieldBatchRowInput>();
+        var chunkLegacyMaps = new List<StagedLegacyKeyMapCandidate>();
+        var pendingCommits = new List<(DataExchangeRowOutcome Outcome, Guid EntityId, string? NaturalKey, List<string> SecondaryKeys)>(
+            chunkResult.Outcomes.Count
+        );
         var payloadByRow = chunkPayloads.ToDictionary(p => p.RowNumber);
+        var chunkRejectedRows = new HashSet<int>();
 
         foreach (var outcome in chunkResult.Outcomes)
         {
@@ -41,6 +57,7 @@ public sealed partial class DataExchangeOrchestrator
 
             if (!outcome.Success || !outcome.EntityId.HasValue)
             {
+                chunkRejectedRows.Add(outcome.RowNumber);
                 sheetCtx.SheetRejectedRows.Add(
                     new RejectedWorkbookRow(
                         outcome.RowNumber,
@@ -48,7 +65,7 @@ public sealed partial class DataExchangeOrchestrator
                         outcome.ErrorColumn ?? "*",
                         outcome.ErrorMessage ?? "Row failed to commit.",
                         parentRefByRowNumber.GetValueOrDefault(outcome.RowNumber),
-                        rawByRowNumber[outcome.RowNumber]
+                        RedactSensitiveRawCells(rawByRowNumber[outcome.RowNumber], sheetCtx)
                     )
                 );
                 var rejSecKeys = p is not null ? ExtractSecondaryLookupKeys(desc, p.Values, nk) : [];
@@ -56,10 +73,133 @@ public sealed partial class DataExchangeOrchestrator
                 continue;
             }
 
+            var entityId = outcome.EntityId.Value;
+            var ext = outcome.ExternalKey ?? p?.ExternalKey;
+            var secResolved = p is not null ? ExtractSecondaryLookupKeys(desc, p.Values, nk) : [];
+            if (!string.IsNullOrWhiteSpace(ext))
+            {
+                var cleanExt = ext.Trim();
+                chunkLegacyMaps.Add(
+                    new StagedLegacyKeyMapCandidate(
+                        outcome.RowNumber,
+                        nk,
+                        secResolved,
+                        new ExternalLegacyKeyMap
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = sheetCtx.TenantId,
+                            EntityKey = desc.EntityKey,
+                            ExternalKey = cleanExt,
+                            InternalEntityId = entityId,
+                            JobId = sheetCtx.Job.Id,
+                        }
+                    )
+                );
+            }
+
+            if (sheetCtx.MappedCustomFieldKeys.Count > 0 && p is not null)
+                cfPatchInputs.Add(new CustomFieldBatchRowInput(outcome.RowNumber, entityId, p.Values));
+
+            pendingCommits.Add((outcome, entityId, nk, secResolved));
+        }
+
+        if (cfPatchInputs.Count > 0)
+        {
+            var cfErrors = await _customFieldBridge.ApplyBatchPatchAsync(
+                desc.EntityKey,
+                sheetCtx.PermissionResource,
+                sheetCtx.MappedCustomFieldKeys,
+                cfPatchInputs,
+                hostCt
+            );
+
+            if (cfErrors.Count > 0)
+            {
+                foreach (var grp in cfErrors.GroupBy(e => e.RowNumber))
+                {
+                    if (!chunkRejectedRows.Add(grp.Key))
+                        continue;
+
+                    var firstErr = grp.First();
+                    var messages = grp
+                        .Select(e => e.ErrorMessage)
+                        .Where(m => !string.IsNullOrWhiteSpace(m))
+                        .Distinct()
+                        .ToList();
+                    var combinedMessage = messages.Count > 1
+                        ? string.Join("; ", messages)
+                        : (firstErr.ErrorMessage ?? "Custom field persistence failed.");
+
+                    var rawCells = rawByRowNumber.TryGetValue(grp.Key, out var foundCells)
+                        ? foundCells
+                        : new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
+                    sheetCtx.SheetRejectedRows.Add(
+                        new RejectedWorkbookRow(
+                            grp.Key,
+                            firstErr.ErrorCode,
+                            firstErr.ColumnKey,
+                            combinedMessage,
+                            parentRefByRowNumber.GetValueOrDefault(grp.Key),
+                            RedactSensitiveRawCells(rawCells, sheetCtx)
+                        )
+                    );
+
+                    payloadByRow.TryGetValue(grp.Key, out var failedPayload);
+                    var failedNk = failedPayload is not null
+                        && sheetCtx.NaturalKeyColumn is not null
+                        && failedPayload.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
+                        ? nkv
+                        : null;
+                    var failedSecs = failedPayload is not null
+                        ? ExtractSecondaryLookupKeys(desc, failedPayload.Values, failedNk)
+                        : [];
+                    RecordFailedKeys(
+                        state.FailedKeysByEntity,
+                        desc.EntityKey,
+                        failedPayload?.ExternalKey,
+                        failedNk,
+                        failedSecs
+                    );
+                }
+            }
+        }
+
+        var eligibleLegacyMaps = chunkRejectedRows.Count > 0
+            ? chunkLegacyMaps.Where(c => !chunkRejectedRows.Contains(c.RowNumber)).ToList()
+            : chunkLegacyMaps;
+
+        if (eligibleLegacyMaps.Count > 0)
+        {
+            await StageExternalLegacyKeyMapsAsync(
+                sheetCtx,
+                state,
+                eligibleLegacyMaps,
+                rawByRowNumber,
+                parentRefByRowNumber,
+                chunkRejectedRows,
+                hostCt
+            );
+        }
+
+        if (chunkRejectedRows.Count > 0 && sheetCtx.Pass2SelfFkPayloads.Count > 0)
+            sheetCtx.Pass2SelfFkPayloads.RemoveAll(x => chunkRejectedRows.Contains(x.Payload.RowNumber));
+
+        foreach (var committed in pendingCommits)
+        {
+            if (chunkRejectedRows.Contains(committed.Outcome.RowNumber))
+                continue;
+
             state.TotalCommitted++;
-            if (outcome.WasCreated)
+            if (committed.Outcome.WasCreated)
             {
                 state.TotalCreated++;
+                if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType))
+                {
+                    state.QuotaResourceCreatedByType[desc.QuotaResourceType] =
+                        state.QuotaResourceCreatedByType.GetValueOrDefault(desc.QuotaResourceType) + 1;
+                }
+
                 if (
                     !string.IsNullOrWhiteSpace(sheetCtx.Job.QuotaResourceType)
                     && string.Equals(desc.QuotaResourceType, sheetCtx.Job.QuotaResourceType, StringComparison.OrdinalIgnoreCase)
@@ -73,43 +213,10 @@ public sealed partial class DataExchangeOrchestrator
                 state.TotalUpdated++;
             }
 
-            var entityId = outcome.EntityId.Value;
-            var ext = outcome.ExternalKey ?? p?.ExternalKey;
-            var secResolved = p is not null ? ExtractSecondaryLookupKeys(desc, p.Values, nk) : [];
-            if (!string.IsNullOrWhiteSpace(ext))
-            {
-                var cleanExt = ext.Trim();
-                state.SessionResolvedKeys[(desc.EntityKey, cleanExt)] = entityId;
-                state.NewLegacyMaps.Add(
-                    new ExternalLegacyKeyMap
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = sheetCtx.TenantId,
-                        EntityKey = desc.EntityKey,
-                        ExternalKey = cleanExt,
-                        InternalEntityId = entityId,
-                        JobId = sheetCtx.Job.Id,
-                    }
-                );
-            }
-            if (!string.IsNullOrWhiteSpace(nk))
-                state.SessionResolvedKeys[(desc.EntityKey, nk.Trim())] = entityId;
-            foreach (var sec in secResolved)
-                state.SessionResolvedKeys.TryAdd((desc.EntityKey, sec), entityId);
-
-            if (sheetCtx.MappedCustomFieldKeys.Count > 0 && p is not null)
-                cfPatchInputs.Add(new CustomFieldBatchRowInput(outcome.RowNumber, entityId, p.Values));
-        }
-
-        if (cfPatchInputs.Count > 0)
-        {
-            await _customFieldBridge.ApplyBatchPatchAsync(
-                desc.EntityKey,
-                sheetCtx.PermissionResource,
-                sheetCtx.MappedCustomFieldKeys,
-                cfPatchInputs,
-                hostCt
-            );
+            if (!string.IsNullOrWhiteSpace(committed.NaturalKey))
+                state.SessionResolvedKeys[(desc.EntityKey, committed.NaturalKey.Trim())] = committed.EntityId;
+            foreach (var sec in committed.SecondaryKeys)
+                state.SessionResolvedKeys.TryAdd((desc.EntityKey, sec), committed.EntityId);
         }
 
         return await SaveImportChunkProgressAsync(chunkRowCount, sheetCtx, state, hostCt);
@@ -141,7 +248,14 @@ public sealed partial class DataExchangeOrchestrator
             if (badMap.TryGetValue(p.RowNumber, out var cfErr))
             {
                 sheetCtx.SheetRejectedRows.Add(
-                    new RejectedWorkbookRow(p.RowNumber, cfErr.ErrorCode, cfErr.ColumnKey, cfErr.ErrorMessage, null, rawByRowNumber[p.RowNumber])
+                    new RejectedWorkbookRow(
+                        p.RowNumber,
+                        cfErr.ErrorCode,
+                        cfErr.ColumnKey,
+                        cfErr.ErrorMessage,
+                        null,
+                        RedactSensitiveRawCells(rawByRowNumber[p.RowNumber], sheetCtx)
+                    )
                 );
                 var nk = sheetCtx.NaturalKeyColumn is not null && p.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
                     ? nkv
@@ -155,6 +269,40 @@ public sealed partial class DataExchangeOrchestrator
             }
         }
         return filtered;
+    }
+
+    private static IReadOnlyDictionary<string, string?> RedactSensitiveRawCells(
+        IReadOnlyDictionary<string, string?> rawCells,
+        ImportSheetExecutionContext sheetCtx
+    )
+    {
+        if (rawCells.Count == 0)
+            return rawCells;
+
+        var requiresRedaction = rawCells.Keys.Any(k =>
+            sheetCtx.SensitiveMappedHeaders.Contains(k)
+            || k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+        );
+        if (!requiresRedaction)
+            return rawCells;
+
+        var sanitized = new Dictionary<string, string?>(rawCells.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, val) in rawCells)
+        {
+            if (
+                (sheetCtx.SensitiveMappedHeaders.Contains(key) || key.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+                && !string.IsNullOrWhiteSpace(val)
+            )
+            {
+                sanitized[key] = "[REDACTED]";
+            }
+            else
+            {
+                sanitized[key] = val;
+            }
+        }
+
+        return sanitized;
     }
 
     private async Task<bool> SaveImportChunkProgressAsync(

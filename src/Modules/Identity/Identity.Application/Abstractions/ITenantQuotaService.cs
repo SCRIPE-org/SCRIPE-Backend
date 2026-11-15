@@ -65,39 +65,3 @@ public interface ITenantQuotaService
     /// <param name="resourceType">Type of resource: "admin", "role", "subtenant", "usergroup".</param>
     Task OnResourceDeletedAsync(Guid tenantId, string resourceType, CancellationToken ct = default);
 }
-
-/// <summary>
-/// Current quota usage for a tenant
-/// </summary>
-public record TenantQuotaStatus(
-    int CurrentAdmins,
-    int MaxAdmins,
-    int CurrentRoles,
-    int MaxRoles,
-    int CurrentSubTenants,
-    int MaxSubTenants,
-    int CurrentUserGroups,
-    int MaxUserGroups,
-    int? PooledAdminsUsed = null,
-    int? PooledAdminsMax = null,
-    int? PooledTenantsUsed = null,
-    int? PooledTenantsMax = null
-)
-{
-    public bool IsAdminQuotaReached => MaxAdmins != -1 && CurrentAdmins >= MaxAdmins;
-    public bool IsRoleQuotaReached => MaxRoles != -1 && CurrentRoles >= MaxRoles;
-    public bool IsSubTenantQuotaReached =>
-        MaxSubTenants != -1 && CurrentSubTenants >= MaxSubTenants;
-    public bool IsUserGroupQuotaReached =>
-        MaxUserGroups != -1 && CurrentUserGroups >= MaxUserGroups;
-    public bool IsPooledAdminQuotaReached =>
-        PooledAdminsMax.HasValue
-        && PooledAdminsMax != -1
-        && PooledAdminsUsed.HasValue
-        && PooledAdminsUsed >= PooledAdminsMax;
-    public bool IsPooledTenantQuotaReached =>
-        PooledTenantsMax.HasValue
-        && PooledTenantsMax != -1
-        && PooledTenantsUsed.HasValue
-        && PooledTenantsUsed >= PooledTenantsMax;
-}

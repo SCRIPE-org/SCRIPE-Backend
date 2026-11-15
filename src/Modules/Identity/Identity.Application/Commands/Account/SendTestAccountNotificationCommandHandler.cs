@@ -21,6 +21,9 @@ public sealed class SendTestAccountNotificationCommandHandler
     private readonly ISender _sender;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SendTestAccountNotificationCommandHandler"/>.
+    /// </summary>
     public SendTestAccountNotificationCommandHandler(
         ICurrentUser currentUser,
         INotificationService notificationService,
@@ -34,6 +37,9 @@ public sealed class SendTestAccountNotificationCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Sends a verification notification to the current administrator and returns the refreshed summary.
+    /// </summary>
     public async Task<Result<AccountNotificationsDto>> Handle(
         SendTestAccountNotificationCommand request,
         CancellationToken ct

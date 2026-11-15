@@ -21,12 +21,16 @@ public class TenantPasswordValidator : ITenantPasswordValidator
     private const bool DefaultRequireNumber = true;
     private const bool DefaultRequireSpecial = false;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantPasswordValidator"/>.
+    /// </summary>
     public TenantPasswordValidator(ITenantRepository tenantRepository, ILocalizer localizer)
     {
         _tenantRepository = tenantRepository;
         _l = localizer;
     }
 
+    /// <inheritdoc />
     public async Task<Result> ValidateAsync(
         string password,
         Guid? tenantId,
@@ -75,6 +79,7 @@ public class TenantPasswordValidator : ITenantPasswordValidator
         return Result.Success();
     }
 
+    /// <inheritdoc />
     public async Task<TenantPasswordPolicyDto> GetPasswordPolicyAsync(
         Guid? tenantId,
         CancellationToken ct = default
@@ -89,6 +94,7 @@ public class TenantPasswordValidator : ITenantPasswordValidator
         );
     }
 
+    /// <inheritdoc />
     public async Task<bool> IsPasswordExpiredAsync(
         DateTime? passwordLastChanged,
         Guid? tenantId,

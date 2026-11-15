@@ -1,11 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.IdentityProvider;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,10 +20,13 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/auth/oidc")]
 [BelongsToModule("Auth")]
 [EnableRateLimiting("Login")]
-public class OidcClientController : ControllerBase
+public sealed class OidcClientController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="OidcClientController"/>.
+    /// </summary>
     public OidcClientController(ISender mediator)
     {
         _mediator = mediator;
@@ -104,7 +104,8 @@ public class OidcClientController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return Ok(
+        return this.ToIdempotentOkResult(
+            result,
             new
             {
                 authorizationUrl = result.Value.AuthorizationUrl,
@@ -166,7 +167,8 @@ public class OidcClientController : ControllerBase
 
         if (authResult.RequiresWorkspaceSelection)
         {
-            return Ok(
+            return this.ToIdempotentOkResult(
+                result,
                 new
                 {
                     requiresWorkspaceSelection = true,
@@ -180,7 +182,8 @@ public class OidcClientController : ControllerBase
             );
         }
 
-        return Ok(
+        return this.ToIdempotentOkResult(
+            result,
             new
             {
                 type = authResult.Type,
@@ -220,7 +223,8 @@ public class OidcClientController : ControllerBase
             return this.ErrorResult(result.Error);
 
         var authResult = result.Value;
-        return Ok(
+        return this.ToIdempotentOkResult(
+            result,
             new
             {
                 type = authResult.Type,
@@ -236,26 +240,3 @@ public class OidcClientController : ControllerBase
         );
     }
 }
-
-// â”€â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>
-/// Represents the OidcWorkspaceSelectionRequest type.
-/// </summary>
-public record OidcWorkspaceSelectionRequest(string Token, string TenantId);
-
-/// <summary>
-/// Represents the OidcChallengeRequest type.
-/// </summary>
-public record OidcChallengeRequest(string ProviderId, string? RedirectUri);
-
-/// <summary>
-/// Represents the OidcCallbackRequest type.
-/// </summary>
-public record OidcCallbackRequest(
-    string ProviderId,
-    string Code,
-    string CodeVerifier,
-    string State,
-    string? RedirectUri
-);

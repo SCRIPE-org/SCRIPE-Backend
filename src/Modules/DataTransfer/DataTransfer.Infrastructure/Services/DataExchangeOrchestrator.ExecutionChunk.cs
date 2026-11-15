@@ -20,10 +20,14 @@ public sealed partial class DataExchangeOrchestrator
         string PermissionResource,
         HashSet<string> MappedFieldKeys,
         HashSet<string> MappedCustomFieldKeys,
+        HashSet<string> SensitiveMappedHeaders,
         DataExchangeColumnDescriptor? NaturalKeyColumn,
+        List<DataExchangeColumnDescriptor> NaturalKeyColumns,
         List<DataExchangeColumnDescriptor> ParentLookupColumns,
         List<DataExchangeColumnDescriptor> SelfFkColumns,
         HashSet<string> InSheetSelfKeys,
+        HashSet<string> SeenExternalKeys,
+        HashSet<string> SeenNaturalKeys,
         DataExchangeIdentityOnboardingMode OnboardingMode,
         DataExchangeExecutionContext ExecutionContext,
         List<RejectedWorkbookRow> SheetRejectedRows,
@@ -66,7 +70,14 @@ public sealed partial class DataExchangeOrchestrator
             {
                 var firstErr = rowErrs[0];
                 sheetCtx.SheetRejectedRows.Add(
-                    new RejectedWorkbookRow(row.RowNumber, firstErr.ErrorCode, firstErr.ColumnKey, firstErr.ErrorMessage, null, row.Cells)
+                    new RejectedWorkbookRow(
+                        row.RowNumber,
+                        firstErr.ErrorCode,
+                        firstErr.ColumnKey,
+                        firstErr.ErrorMessage,
+                        null,
+                        RedactSensitiveRawCells(row.Cells, sheetCtx)
+                    )
                 );
                 RecordFailedKeys(state.FailedKeysByEntity, desc.EntityKey, extKey, natKey, secKeys);
                 RecordRawFailedKeyFallbacks(state.FailedKeysByEntity, desc.EntityKey, sheetCtx.NaturalKeyColumn, sheetCtx.Spec.Mappings, row.Cells);
@@ -101,7 +112,7 @@ public sealed partial class DataExchangeOrchestrator
                         sheetCtx.ParentLookupColumns[0].Key,
                         $"Deferred because referenced parent ({failedParentRef}) failed validation or commit.",
                         failedParentRef,
-                        row.Cells
+                        RedactSensitiveRawCells(row.Cells, sheetCtx)
                     )
                 );
                 RecordFailedKeys(state.FailedKeysByEntity, desc.EntityKey, extKey, natKey, secKeys);
@@ -137,11 +148,64 @@ public sealed partial class DataExchangeOrchestrator
             {
                 var firstErr = domainErrs[0];
                 sheetCtx.SheetRejectedRows.Add(
-                    new RejectedWorkbookRow(row.RowNumber, firstErr.ErrorCode, firstErr.ColumnKey, firstErr.ErrorMessage, null, row.Cells)
+                    new RejectedWorkbookRow(
+                        row.RowNumber,
+                        firstErr.ErrorCode,
+                        firstErr.ColumnKey,
+                        firstErr.ErrorMessage,
+                        null,
+                        RedactSensitiveRawCells(row.Cells, sheetCtx)
+                    )
                 );
                 RecordFailedKeys(state.FailedKeysByEntity, desc.EntityKey, extKey, natKey, secKeys);
                 continue;
             }
+
+            // Intra-workbook uniqueness check across chunks BEFORE provider batch persistence
+            var trimmedExtKey = !string.IsNullOrWhiteSpace(extKey) ? extKey.Trim() : null;
+            if (trimmedExtKey is not null && sheetCtx.SeenExternalKeys.Contains(trimmedExtKey))
+            {
+                sheetCtx.SheetRejectedRows.Add(
+                    new RejectedWorkbookRow(
+                        row.RowNumber,
+                        "DUPLICATE_EXTERNAL_KEY_IN_WORKBOOK",
+                        "ExternalKey",
+                        $"Duplicate ExternalKey '{trimmedExtKey}' in worksheet '{sheetCtx.Spec.SheetName}'. Earlier row already claimed this key.",
+                        null,
+                        RedactSensitiveRawCells(row.Cells, sheetCtx)
+                    )
+                );
+                continue;
+            }
+
+            string? compositeNatKey = null;
+            if (
+                sheetCtx.Spec.Mode is DataExchangeImportMode.Insert or DataExchangeImportMode.Upsert
+                && sheetCtx.NaturalKeyColumns.Count > 0
+            )
+            {
+                compositeNatKey = BuildCompositeNaturalKey(sheetCtx.NaturalKeyColumns, normalizedValues);
+                if (compositeNatKey is not null && sheetCtx.SeenNaturalKeys.Contains(compositeNatKey))
+                {
+                    var natColKey = sheetCtx.NaturalKeyColumn?.Key ?? sheetCtx.NaturalKeyColumns[0].Key;
+                    sheetCtx.SheetRejectedRows.Add(
+                        new RejectedWorkbookRow(
+                            row.RowNumber,
+                            "DUPLICATE_NATURAL_KEY_IN_WORKBOOK",
+                            natColKey,
+                            $"Duplicate natural key combination in worksheet '{sheetCtx.Spec.SheetName}'. Earlier row already defines this key.",
+                            null,
+                            RedactSensitiveRawCells(row.Cells, sheetCtx)
+                        )
+                    );
+                    continue;
+                }
+            }
+
+            if (trimmedExtKey is not null)
+                sheetCtx.SeenExternalKeys.Add(trimmedExtKey);
+            if (compositeNatKey is not null)
+                sheetCtx.SeenNaturalKeys.Add(compositeNatKey);
 
             if (selfDeferredCols.Count > 0)
             {
@@ -185,5 +249,30 @@ public sealed partial class DataExchangeOrchestrator
             state,
             hostCt
         );
+    }
+
+    private static string? BuildCompositeNaturalKey(
+        IReadOnlyList<DataExchangeColumnDescriptor> naturalKeyColumns,
+        IReadOnlyDictionary<string, string?> normalizedValues
+    )
+    {
+        if (naturalKeyColumns.Count == 0)
+            return null;
+
+        var parts = new string[naturalKeyColumns.Count];
+        var hasNonEmpty = false;
+        for (var i = 0; i < naturalKeyColumns.Count; i++)
+        {
+            var colKey = naturalKeyColumns[i].Key;
+            var val = normalizedValues.TryGetValue(colKey, out var raw) && !string.IsNullOrWhiteSpace(raw)
+                ? raw.Trim()
+                : string.Empty;
+            if (val.Length > 0)
+                hasNonEmpty = true;
+
+            parts[i] = $"{colKey}={val}";
+        }
+
+        return hasNonEmpty ? string.Join('\u001F', parts) : null;
     }
 }

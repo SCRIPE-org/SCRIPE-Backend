@@ -21,5 +21,6 @@ public sealed record UpdateAccountDossierRequest(
     [MaxLength(16)] string? VerificationOtpCode = null
 )
 {
+    /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
     public byte[]? RowVersion { get; set; }
 }

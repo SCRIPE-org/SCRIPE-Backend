@@ -14,5 +14,6 @@ public sealed record UpdateTenantRequest(
     [MaxLength(50)] string? TimeZone = null
 )
 {
+    /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
     public byte[]? RowVersion { get; set; }
 }

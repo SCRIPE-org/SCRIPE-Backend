@@ -38,6 +38,9 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
     private readonly ILogger<AdminResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminResetPasswordWithOtpCommandHandler"/> class.
+    /// </summary>
     public AdminResetPasswordWithOtpCommandHandler(
         IOtpService otpService,
         IAdminRepository adminRepository,
@@ -65,6 +68,9 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the admin reset password with otp operation.
+    /// </summary>
     public async Task<Result> Handle(AdminResetPasswordWithOtpCommand request, CancellationToken ct)
     {
         // AdminResetPasswordWithOtpCommand.Code carries either credential, depending on which

@@ -23,6 +23,9 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Confirm2FACommandHandler"/> class.
+    /// </summary>
     public Confirm2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
@@ -40,6 +43,9 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Handles the confirm2 f a operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(Confirm2FACommand request, CancellationToken ct)
     {
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);

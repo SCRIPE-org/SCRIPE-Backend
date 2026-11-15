@@ -24,6 +24,9 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateRoleCommandHandler"/> class.
+    /// </summary>
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -47,6 +50,9 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the create role operation.
+    /// </summary>
     public async Task<Result<string>> Handle(CreateRoleCommand request, CancellationToken ct)
     {
         // NOTE: code prefix logic is applied AFTER tenantId validation below

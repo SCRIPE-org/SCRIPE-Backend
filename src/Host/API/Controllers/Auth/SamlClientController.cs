@@ -25,7 +25,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/auth/saml")]
 [BelongsToModule("Auth")]
 [EnableRateLimiting("Login")]
-public class SamlClientController : ControllerBase
+public sealed class SamlClientController : ControllerBase
 {
     private readonly ISamlClientService _samlClientService;
     private readonly ISender _mediator;
@@ -35,6 +35,9 @@ public class SamlClientController : ControllerBase
 
     private static readonly TimeSpan SamlLoginCodeLifetime = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SamlClientController"/>.
+    /// </summary>
     public SamlClientController(
         ISamlClientService samlClientService,
         ISender mediator,
@@ -234,7 +237,8 @@ public class SamlClientController : ControllerBase
             return this.ErrorResult(result.Error);
 
         var authResult = result.Value;
-        return Ok(
+        return this.ToIdempotentOkResult(
+            result,
             new
             {
                 type = authResult.Type,
@@ -247,10 +251,3 @@ public class SamlClientController : ControllerBase
         );
     }
 }
-
-// â”€â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>
-/// Represents the SamlCallbackRequest type.
-/// </summary>
-public record SamlCallbackRequest(string Code, string State);

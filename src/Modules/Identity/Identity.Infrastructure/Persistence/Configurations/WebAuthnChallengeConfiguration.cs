@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class WebAuthnChallengeConfiguration : IEntityTypeConfiguration<WebAuthnChallenge>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<WebAuthnChallenge> builder)
     {
         builder.HasKey(c => c.Id);

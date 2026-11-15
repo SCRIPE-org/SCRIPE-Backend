@@ -9,6 +9,9 @@ namespace Identity.Application.Commands.Account;
 public sealed class DeleteAccountIntegrationItemCommandValidator
     : AbstractValidator<DeleteAccountIntegrationItemCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="DeleteAccountIntegrationItemCommand"/>.
+    /// </summary>
     public DeleteAccountIntegrationItemCommandValidator()
     {
         RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);

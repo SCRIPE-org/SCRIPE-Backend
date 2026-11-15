@@ -8,7 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="BulkUpdateAdminsStatus"/> command.
+/// Executes the business operations for processing the <see cref="BulkUpdateAdminsStatusCommand"/>.
 /// Coordinates mutations and saves modifications into repository storage.
 /// </summary>
 public sealed class BulkUpdateAdminsStatusCommandHandler
@@ -19,6 +19,9 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IDataScopeService _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="BulkUpdateAdminsStatusCommandHandler"/>.
+    /// </summary>
     public BulkUpdateAdminsStatusCommandHandler(
         IAdminRepository adminRepository,
         IAuditService auditService,
@@ -32,6 +35,9 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
         _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Bulk activates or deactivates matching administrator accounts within accessible tenant scope.
+    /// </summary>
     public async Task<Result<int>> Handle(
         BulkUpdateAdminsStatusCommand request,
         CancellationToken ct

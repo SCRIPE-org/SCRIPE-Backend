@@ -10,9 +10,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="ScopeGrantRepository"/>.
+    /// </summary>
     public ScopeGrantRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<ScopeGrant?> GetActiveGrantAsync(
         Guid adminId,
         Guid permissionId,
@@ -28,6 +32,7 @@ public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRep
             .OrderByDescending(g => g.GrantedAt)
             .FirstOrDefaultAsync(ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ScopeGrant>> GetActiveForAdminAsync(
         Guid adminId,
         CancellationToken ct = default

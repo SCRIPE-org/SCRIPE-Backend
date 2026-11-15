@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.Persistence;
@@ -11,6 +11,7 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 /// </summary>
 public sealed class VenueAttentionRepository(VenueDbContext context) : IVenueAttentionRepository
 {
+    /// <inheritdoc />
     public async Task<VenueAttentionSignalPage> GetPagedAsync(
         IReadOnlyCollection<Guid> accessibleFacilityResourceProfileIds,
         IReadOnlyCollection<VenueAttentionSignalKind> allowedKinds,

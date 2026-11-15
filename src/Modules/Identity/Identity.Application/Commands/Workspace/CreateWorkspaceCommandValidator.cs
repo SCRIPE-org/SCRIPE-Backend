@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Workspace;
 /// </summary>
 public sealed class CreateWorkspaceCommandValidator : AbstractValidator<CreateWorkspaceCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateWorkspaceCommandValidator"/> class.
+    /// </summary>
     public CreateWorkspaceCommandValidator()
     {
         RuleFor(v => v.Key).NotEmpty().MaximumLength(200);

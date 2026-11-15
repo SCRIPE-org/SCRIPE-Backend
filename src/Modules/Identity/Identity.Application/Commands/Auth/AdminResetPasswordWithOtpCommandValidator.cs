@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 public sealed class AdminResetPasswordWithOtpCommandValidator
     : AbstractValidator<AdminResetPasswordWithOtpCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminResetPasswordWithOtpCommandValidator"/> class.
+    /// </summary>
     public AdminResetPasswordWithOtpCommandValidator()
     {
         RuleFor(v => v.Email).NotEmpty().MaximumLength(200);

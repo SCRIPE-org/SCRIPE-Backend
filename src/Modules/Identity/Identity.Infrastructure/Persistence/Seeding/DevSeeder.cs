@@ -13,6 +13,15 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static class DevSeeder
 {
+    /// <summary>
+    /// Seeds development data by delegating to <see cref="IdentityDevDataSeeder"/>.
+    /// </summary>
+    /// <param name="context">The Identity database context.</param>
+    /// <param name="passwordHasher">The password hasher service.</param>
+    /// <param name="allPermissions">All seeded system permissions.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous seeding operation.</returns>
     public static async Task SeedAsync(
         IdentityDbContext context,
         IPasswordHasher passwordHasher,

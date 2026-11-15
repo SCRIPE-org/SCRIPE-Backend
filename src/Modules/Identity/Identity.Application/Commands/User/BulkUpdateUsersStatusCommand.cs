@@ -1,19 +1,23 @@
 using AstraFlow.Mediator;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Command payload record used to execute state changes for bulk update users status command.
-/// Contains fields such as IsActive, Search, CurrentStatus.
+/// Command payload record used to execute state changes for bulk updating user status.
 /// </summary>
 public sealed record BulkUpdateUsersStatusCommand(
     IEnumerable<Guid>? Ids,
     bool IsActive,
     string? Search = null,
     bool? CurrentStatus = null
-) : ICommand<int>, IIdempotentCommand
+) : ICommand<int>, IInvalidatesCache, IIdempotentCommand
 {
+    /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated by bulk user status updates.</summary>
+    public string[] CachePrefixesToInvalidate => ["User:"];
 }

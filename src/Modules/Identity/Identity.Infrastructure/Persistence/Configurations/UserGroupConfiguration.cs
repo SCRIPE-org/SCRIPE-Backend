@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class UserGroupConfiguration : IEntityTypeConfiguration<UserGroup>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<UserGroup> builder)
     {
         builder.HasKey(g => g.Id);

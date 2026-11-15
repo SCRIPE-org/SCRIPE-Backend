@@ -19,7 +19,8 @@ public sealed record SpreadsheetInspectResult(
     SpreadsheetFormat Format,
     string FileName,
     long ByteSize,
-    IReadOnlyList<SpreadsheetSheetMetadata> Sheets
+    IReadOnlyList<SpreadsheetSheetMetadata> Sheets,
+    IReadOnlyDictionary<string, string>? TemplateSchemaFingerprints = null
 );
 
 public sealed record SpreadsheetRow(
@@ -31,7 +32,8 @@ public sealed record SpreadsheetRow(
 public sealed record MultiTabTemplateSheetSpec(
     string SheetName,
     string EntityKey,
-    DataExchangeEntityDescriptor Descriptor
+    DataExchangeEntityDescriptor Descriptor,
+    string? SchemaFingerprint = null
 );
 
 public sealed record RejectedWorkbookRow(

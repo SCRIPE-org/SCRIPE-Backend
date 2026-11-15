@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 public sealed class AuthenticateExternalSamlUserCommandValidator
     : AbstractValidator<AuthenticateExternalSamlUserCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AuthenticateExternalSamlUserCommandValidator"/> class.
+    /// </summary>
     public AuthenticateExternalSamlUserCommandValidator()
     {
         RuleFor(v => v.ProviderId).NotEmpty();

@@ -15,6 +15,7 @@ public sealed class ResourceSchedulingBookingEntityExistenceChecker(
     IAvailabilityExceptionRepository availabilityExceptions
 ) : IEntityExistenceChecker
 {
+    /// <inheritdoc />
     public IReadOnlyList<string> HandledKeys { get; } =
     [
         "venue.schedulable-resource",
@@ -31,6 +32,7 @@ public sealed class ResourceSchedulingBookingEntityExistenceChecker(
         "resourceschedulingbooking.availability-exception",
     ];
 
+    /// <inheritdoc />
     public async Task<bool> ExistsAsync(
         string entityTypeKey,
         Guid entityId,
@@ -72,6 +74,7 @@ public sealed class ResourceSchedulingBookingEntityExistenceChecker(
         };
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> entityIds,

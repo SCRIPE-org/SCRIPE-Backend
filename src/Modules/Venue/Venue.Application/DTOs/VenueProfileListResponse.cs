@@ -1,9 +1,6 @@
 ﻿namespace Venue.Application.DTOs;
 
 /// <summary>Response DTO for venueProfile list (GET list).</summary>
-/// <summary>
-/// Represents the VenueProfileListResponse type.
-/// </summary>
 public sealed record VenueProfileListResponse(
     string Id,
     string SiteId,

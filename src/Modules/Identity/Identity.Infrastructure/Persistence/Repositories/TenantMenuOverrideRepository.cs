@@ -13,9 +13,13 @@ public class TenantMenuOverrideRepository
     : Repository<TenantMenuOverride, Guid>,
         ITenantMenuOverrideRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantMenuOverrideRepository"/>.
+    /// </summary>
     public TenantMenuOverrideRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TenantMenuOverride>> GetByMenuItemIdAsync(
         Guid menuItemId,
         CancellationToken ct = default
@@ -26,6 +30,7 @@ public class TenantMenuOverrideRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TenantMenuOverride>> GetByAdminIdAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -34,6 +39,7 @@ public class TenantMenuOverrideRepository
         return await AsNoTracking().Where(new MenuOverrideByUserScopeSpec(adminId)).ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TenantMenuOverride>> GetByTenantIdAsync(
         Guid tenantId,
         CancellationToken ct = default

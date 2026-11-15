@@ -22,6 +22,9 @@ public sealed class RemoveAdminAvatarCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemoveAdminAvatarCommandHandler"/> class.
+    /// </summary>
     public RemoveAdminAvatarCommandHandler(
         IAdminRepository adminRepository,
         IImageService imageService,
@@ -37,6 +40,9 @@ public sealed class RemoveAdminAvatarCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the remove admin avatar operation.
+    /// </summary>
     public async Task<Result> Handle(RemoveAdminAvatarCommand request, CancellationToken ct)
     {
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);

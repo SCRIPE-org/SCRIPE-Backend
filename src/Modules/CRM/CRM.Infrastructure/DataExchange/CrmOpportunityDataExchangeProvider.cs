@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
 using CRM.Domain.Entities;
@@ -65,7 +66,7 @@ public sealed class CrmOpportunityDataExchangeProvider(
                 RequiredCreatePermission: "crm.opportunities.create",
                 RequiredUpdatePermission: "crm.opportunities.update",
                 RequiredViewPermission: "crm.opportunities.read",
-                QuotaResourceType: null,
+                QuotaResourceType: QuotaResourceTypes.CrmOpportunity,
                 SupportsBulkAutoCreateLookup: false,
                 SupportsIdentityOnboardingModes: false,
                 SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
@@ -78,7 +79,9 @@ public sealed class CrmOpportunityDataExchangeProvider(
 
     public ValueTask<int> GetCurrentUsageCountAsync(Guid tenantId, CancellationToken ct = default) =>
         new(
-            db.Opportunities.AsNoTracking().CountAsync(x => !x.IsDeleted && x.TenantId == tenantId && x.Status == OpportunityStatus.Open, ct)
+            db.Opportunities.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(x => !x.IsDeleted && x.TenantId == tenantId && x.Status == OpportunityStatus.Open, ct)
         );
 
     public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(

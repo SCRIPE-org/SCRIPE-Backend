@@ -9,7 +9,8 @@
     "alreadyExists": "{entity} موجود بالفعل",
     "createSuccess": "تم إنشاء {entity} بنجاح",
     "updateSuccess": "تم تحديث {entity} بنجاح",
-    "deleteSuccess": "تم حذف {entity} بنجاح"
+    "deleteSuccess": "تم حذف {entity} بنجاح",
+    "concurrencyConflict": "تم تعديل السجل بواسطة عملية أخرى. يرجى التحديث وإعادة المحاولة."
   },
   "workspace": {
     "keyAlreadyExists": "مساحة العمل ذات المفتاح '{key}' موجودة بالفعل",

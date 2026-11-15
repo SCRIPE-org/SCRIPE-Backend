@@ -11,6 +11,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Tests.Queries;
 
+/// <summary>
+/// Unit tests for <see cref="ResourceBlockQueryHandlers"/>.
+/// </summary>
 public sealed class ResourceBlockQueryHandlersTests
 {
     private readonly IBlackoutRepository _blackouts = Substitute.For<IBlackoutRepository>();
@@ -47,6 +50,7 @@ public sealed class ResourceBlockQueryHandlersTests
         );
     }
 
+    /// <summary>Verifies blackout queries return all authoring fields needed for the operator list.</summary>
     [Fact]
     public async Task GetBlackouts_ReturnsAuthoringFieldsNeededByTheResourceScopedOperatorList()
     {
@@ -61,6 +65,7 @@ public sealed class ResourceBlockQueryHandlersTests
             Reason = "Safety inspection",
             HardBlock = true,
             Version = 4,
+            RowVersion = [1, 2, 3, 4],
         };
         _ids.TryDecrypt("resource-id").Returns(_resourceId);
         _blackouts
@@ -79,8 +84,31 @@ public sealed class ResourceBlockQueryHandlersTests
         item.Reason.Should().Be("Safety inspection");
         item.Version.Should().Be(4);
         item.HardBlock.Should().BeTrue();
+        item.RowVersion.Should().Equal([1, 2, 3, 4]);
     }
 
+    /// <summary>Verifies oversized page sizes and non-positive page numbers are clamped for blackouts.</summary>
+    [Fact]
+    public async Task GetBlackouts_ClampsOversizedPageSizeAndNegativePage()
+    {
+        _ids.TryDecrypt("resource-id").Returns(_resourceId);
+        _blackouts
+            .GetPagedAsync(1, 100, _resourceId, Arg.Any<CancellationToken>())
+            .Returns(((IReadOnlyList<Blackout>)[], 0));
+        var handler = Create();
+
+        var result = await handler.Handle(
+            new GetBlackoutsQuery("resource-id", Page: 0, PageSize: 500),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PageNumber.Should().Be(1);
+        result.Value.PageSize.Should().Be(100);
+        await _blackouts.Received(1).GetPagedAsync(1, 100, _resourceId, Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Verifies blackout detail queries return NotFound when the resource is outside operational scope.</summary>
     [Fact]
     public async Task GetBlackoutById_ReturnsNotFound_WhenTheExistingResourceIsOutsideOperationalScope()
     {
@@ -111,6 +139,7 @@ public sealed class ResourceBlockQueryHandlersTests
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
 
+    /// <summary>Verifies block detail queries do not implement ICacheable.</summary>
     [Fact]
     public void BlockDetailQueries_AreNotCacheable_SoScopeRevocationsTakeEffectOnTheNextRead()
     {

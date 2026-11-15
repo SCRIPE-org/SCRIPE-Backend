@@ -23,6 +23,9 @@ public sealed class Enable2FACommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Enable2FACommandHandler"/> class.
+    /// </summary>
     public Enable2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
@@ -38,6 +41,9 @@ public sealed class Enable2FACommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the enable2 f a operation.
+    /// </summary>
     public async Task<Result<Enable2FAResult>> Handle(
         Enable2FACommand request,
         CancellationToken ct

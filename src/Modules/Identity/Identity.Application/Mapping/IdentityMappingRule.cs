@@ -1,31 +1,39 @@
 using AstraFlow.Mapper;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
+using UserEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Declared AstraFlow mapping rule for complex Identity entities, delegating projections
+/// Declared AstraFlow mapping rule for Identity entities, delegating all projections
 /// to compile-time source-generated <c>[AstraGenerateMapping]</c> mappers.
 /// </summary>
 public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
 {
     /// <summary>
     /// Explicit mapping pairs handled by this rule.
-    /// Simple flat pairs are served by <see cref="IdentityConventionProfile"/>.
     /// </summary>
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<AdminRole, AdminRoleResponse>(),
         ObjectMappingPair.Create<Admin, AdminResponse>(),
         ObjectMappingPair.Create<Admin, AdminListResponse>(),
+        ObjectMappingPair.Create<Permission, PermissionResponse>(),
+        ObjectMappingPair.Create<Permission, PermissionListResponse>(),
         ObjectMappingPair.Create<RolePermission, RolePermissionResponse>(),
         ObjectMappingPair.Create<Role, RoleResponse>(),
+        ObjectMappingPair.Create<Role, RoleListResponse>(),
+        ObjectMappingPair.Create<Role, RoleListItemResponse>(),
         ObjectMappingPair.Create<Tenant, TenantResponse>(),
         ObjectMappingPair.Create<Tenant, TenantListResponse>(),
         ObjectMappingPair.Create<Tenant, TenantTreeNode>(),
+        ObjectMappingPair.Create<UserEntity, UserListResponse>(),
+        ObjectMappingPair.Create<UserEntity, UserResponse>(),
     ];
 
     private readonly SecureIdMapper _ids;
@@ -64,16 +72,28 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
                 admin.ToResponse(_ids, mapper),
             Admin admin when destinationType == typeof(AdminListResponse) =>
                 admin.ToListResponse(_ids),
+            Permission permission when destinationType == typeof(PermissionResponse) =>
+                permission.ToResponse(_ids),
+            Permission permission when destinationType == typeof(PermissionListResponse) =>
+                permission.ToListResponse(_ids),
             RolePermission rolePermission when destinationType == typeof(RolePermissionResponse) =>
                 rolePermission.ToResponse(_ids),
             Role role when destinationType == typeof(RoleResponse) =>
                 role.ToResponse(_ids, mapper),
+            Role role when destinationType == typeof(RoleListResponse) =>
+                role.ToListResponse(_ids),
+            Role role when destinationType == typeof(RoleListItemResponse) =>
+                role.ToListItemResponse(_ids),
             Tenant tenant when destinationType == typeof(TenantResponse) =>
                 tenant.ToResponse(_ids),
             Tenant tenant when destinationType == typeof(TenantListResponse) =>
                 tenant.ToListResponse(_ids),
             Tenant tenant when destinationType == typeof(TenantTreeNode) =>
                 tenant.ToTreeNode(_ids, mapper),
+            UserEntity user when destinationType == typeof(UserListResponse) =>
+                user.ToListResponse(_ids),
+            UserEntity user when destinationType == typeof(UserResponse) =>
+                user.ToResponse(_ids),
             _ => throw new InvalidOperationException(
                 $"No Identity mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
             ),

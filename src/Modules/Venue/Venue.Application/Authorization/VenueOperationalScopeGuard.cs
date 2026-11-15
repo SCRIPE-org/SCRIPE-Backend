@@ -17,6 +17,9 @@ public class VenueOperationalScopeGuard
     private readonly IOperationalScopeAccessResolver _scope;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="VenueOperationalScopeGuard"/>.
+    /// </summary>
     public VenueOperationalScopeGuard(
         ICurrentUser currentUser,
         IFacilityResourceProfileReader profiles,

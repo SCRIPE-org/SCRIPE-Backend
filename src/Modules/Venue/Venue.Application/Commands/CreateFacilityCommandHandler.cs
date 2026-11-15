@@ -10,10 +10,7 @@ namespace Venue.Application.Commands;
 
 using Entity = Venue.Domain.Entities.Facility;
 
-/// <summary>Handler for CreateFacilityCommand.</summary>
-/// <summary>
-/// Represents the CreateFacilityCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="CreateFacilityCommand"/>.</summary>
 public sealed class CreateFacilityCommandHandler
     : IRequestHandler<CreateFacilityCommand, Result<string>>
 {
@@ -27,6 +24,9 @@ public sealed class CreateFacilityCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateFacilityCommandHandler"/>.
+    /// </summary>
     public CreateFacilityCommandHandler(
         IFacilityRepository repository,
         IVenueProfileRepository venueProfileRepository,
@@ -50,6 +50,9 @@ public sealed class CreateFacilityCommandHandler
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Creates a facility under a venue profile and returns its encrypted identifier.
+    /// </summary>
     public async Task<Result<string>> Handle(CreateFacilityCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.EffectiveTenantId;

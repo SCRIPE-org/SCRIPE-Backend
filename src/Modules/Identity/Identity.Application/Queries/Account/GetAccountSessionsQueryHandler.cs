@@ -18,6 +18,9 @@ public sealed class GetAccountSessionsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountSessionsQueryHandler"/>.
+    /// </summary>
     public GetAccountSessionsQueryHandler(
         ICurrentUser currentUser,
         IRefreshTokenRepository refreshTokenRepository,
@@ -31,6 +34,9 @@ public sealed class GetAccountSessionsQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Lists active sessions and refresh token workstation nodes for the current administrator.
+    /// </summary>
     public async Task<Result<AccountSessionsDto>> Handle(
         GetAccountSessionsQuery request,
         CancellationToken ct
@@ -39,7 +45,7 @@ public sealed class GetAccountSessionsQueryHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var tokens = await _refreshTokenRepository.GetActiveByAdminIdAsync(adminId, ct);
+        var tokens = (await _refreshTokenRepository.GetActiveByAdminIdAsync(adminId, ct)) ?? [];
         var nodes = new List<AccountSessionNodeDto>();
 
         var ordered = tokens.OrderByDescending(t => t.CreatedAt).ToList();

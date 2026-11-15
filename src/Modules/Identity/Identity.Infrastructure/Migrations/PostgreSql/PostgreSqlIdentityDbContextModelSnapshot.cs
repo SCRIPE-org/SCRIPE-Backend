@@ -246,9 +246,46 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(20)")
                         .HasColumnName("channel");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean")
                         .HasColumnName("enabled");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
 
                     b.Property<TimeSpan?>("QuietHoursEnd")
                         .HasColumnType("interval")
@@ -257,6 +294,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<TimeSpan?>("QuietHoursStart")
                         .HasColumnType("interval")
                         .HasColumnName("quiet_hours_start");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -600,6 +643,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("profile_image_url");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<string>("StaffCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -839,6 +888,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("public_key");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<long>("SignatureCounter")
                         .HasColumnType("bigint")
                         .HasColumnName("signature_counter");
@@ -971,6 +1026,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("ReducedMotionEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("reduced_motion_enabled");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("SavedPresetsJson")
                         .HasMaxLength(4000)
@@ -1151,6 +1212,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("SuccessionCustodianAdminId")
                         .HasColumnType("uuid")
@@ -1402,6 +1469,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("preview_image_url");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -1756,6 +1829,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("redirect_uri");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<string>("SamlCertificate")
                         .HasColumnType("text")
                         .HasColumnName("saml_certificate");
@@ -1980,6 +2059,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("replaced_by_slug");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("ScreenshotsJson")
                         .HasMaxLength(2000)
@@ -2247,6 +2332,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(100)")
                         .HasColumnName("resource");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2398,6 +2489,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("RequirePkce")
                         .HasColumnType("boolean")
                         .HasColumnName("require_pkce");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("SamlAcsUrl")
                         .HasMaxLength(500)
@@ -3173,6 +3270,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("priority");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -3543,6 +3646,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
                     b.Property<int>("Currency")
                         .HasColumnType("integer")
                         .HasColumnName("currency");
@@ -3582,6 +3689,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -3750,6 +3865,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<int>("SettingsVersion")
                         .HasColumnType("integer")
                         .HasColumnName("settings_version");
@@ -3867,6 +3988,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("parent_tenant_id");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<string>("SuspensionReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -3966,6 +4093,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(253)
                         .HasColumnType("character varying(253)")
                         .HasColumnName("redirect_to");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -4156,6 +4289,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("ParentMenuItemIdOverride")
                         .HasColumnType("uuid")
                         .HasColumnName("parent_menu_item_id_override");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("Scope")
                         .IsRequired()
@@ -4448,6 +4587,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("require2_f_a");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<string>("SecondaryColor")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -4494,6 +4639,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("admin_id");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -4517,6 +4670,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid>("LoginThemeId")
                         .HasColumnType("uuid")
                         .HasColumnName("login_theme_id");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4812,6 +4973,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("providers");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -4917,6 +5084,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
@@ -5267,6 +5440,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("required_permission");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")

@@ -25,10 +25,13 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/phone-otp")]
 [BelongsToModule("Auth")]
-public class PhoneOtpLoginController : ControllerBase
+public sealed class PhoneOtpLoginController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="PhoneOtpLoginController"/>.
+    /// </summary>
     public PhoneOtpLoginController(ISender mediator) => _mediator = mediator;
 
     /// <summary>
@@ -49,7 +52,7 @@ public class PhoneOtpLoginController : ControllerBase
         );
 
         // Always 200 — enumeration-safe
-        return Ok(result.Value);
+        return result.IsSuccess ? this.ToIdempotentOkResult(result) : Ok(result.Value);
     }
 
     /// <summary>
@@ -77,9 +80,6 @@ public class PhoneOtpLoginController : ControllerBase
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 }

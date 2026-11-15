@@ -36,6 +36,15 @@ public sealed partial class DataExchangeOrchestrator
         if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Access", ct))
             return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("FeatureDisabled", "Data Exchange Studio is not enabled for this edition."));
 
+        if (multiSheet)
+        {
+            if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.MultiSheetMigration", ct))
+                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("FeatureDisabled", "Multi-Sheet Migration Workbooks are not enabled for this edition."));
+
+            if (!HasPerm("datatransfer.migrations.execute"))
+                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.migrations.execute."));
+        }
+
         var fmt = ParseFormat(format);
         if (multiSheet && fmt != SpreadsheetFormat.Xlsx)
             fmt = SpreadsheetFormat.Xlsx;
@@ -55,6 +64,14 @@ public sealed partial class DataExchangeOrchestrator
 
             var provider = providerResult.Value;
             var (desc, _) = await BuildEffectiveDescriptorAsync(tenantId, provider, ct);
+            if (
+                !string.IsNullOrWhiteSpace(desc.RequiredFeatureKey)
+                && !await IsFeatureEnabledAsync(tenantId, desc.RequiredFeatureKey, ct)
+            )
+            {
+                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("FeatureDisabled", $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant."));
+            }
+
             if (!HasPerm(desc.RequiredImportPermission) && !HasPerm(desc.RequiredViewPermission))
                 return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("DataTransfer.Forbidden", $"Missing permissions for '{key}'."));
 
@@ -63,10 +80,12 @@ public sealed partial class DataExchangeOrchestrator
             specs.Add(new MultiTabTemplateSheetSpec(tabName, key, desc));
         }
 
-        var ordered = DataExchangeMappingHelper.TopologicalSortSheets(specs, s => s.EntityKey, descriptors);
+        var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(specs, s => s.EntityKey, descriptors);
+        if (sortResult.IsFailure)
+            return Result.Failure<DataExchangeBinaryFile>(sortResult.Error);
 
         using var ms = new MemoryStream();
-        await _streamEngine.WriteMultiTabTemplateAsync(ms, fmt, ordered, locale, ct);
+        await _streamEngine.WriteMultiTabTemplateAsync(ms, fmt, sortResult.Value, locale, ct);
 
         var ext = FormatToExtension(fmt);
         var contentType = FormatToContentType(fmt);

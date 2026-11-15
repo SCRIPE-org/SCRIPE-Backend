@@ -5,14 +5,15 @@ namespace Identity.Application.DTOs.Auth;
 /// <summary>
 /// Request DTO for admin login
 /// </summary>
+/// <param name="Identifier">Username or email address for authentication.</param>
+/// <param name="Password">Plaintext initial password (used when SendSetupEmail is false).</param>
+/// <param name="TenantId">Encrypted tenant identifier, or null for platform administrators.</param>
+/// <param name="DeviceInfo">Optional client device and browser fingerprint descriptor.</param>
+/// <param name="IsPlatformAdmin">Set to true when the user explicitly selects the Platform Administration workspace from the multi-workspace picker. Prevents workspace discovery loop.</param>
 public sealed record AdminLoginRequest(
     [Required] string Identifier,
     [Required] string Password,
     string? TenantId,
     string? DeviceInfo,
-    /// <summary>
-    /// Set to true when the user explicitly selects the Platform Administration
-    /// workspace from the multi-workspace picker. Prevents workspace discovery loop.
-    /// </summary>
     bool IsPlatformAdmin = false
 );

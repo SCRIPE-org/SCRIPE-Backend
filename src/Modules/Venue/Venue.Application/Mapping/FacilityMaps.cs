@@ -6,17 +6,44 @@ namespace Venue.Application.Mapping;
 
 /// <summary>
 /// Source-generated compile-time mapper for Venue Facility models using AstraFlow 2.3.0 Roslyn generator.
-/// Leverages compile-time collection mapping projections (<see cref="FacilityModel.Courts"/> to <see cref="FacilityDto.Courts"/>)
-/// and scalar list projections (<see cref="FacilityModel.Amenities"/> to <see cref="FacilityDto.Amenities"/>).
+/// Bridges domain entities via flat map models to support compile-time collection projections and SecureId encoding.
 /// </summary>
 public static partial class FacilityMaps
 {
     /// <summary>
-    /// Maps a <see cref="FacilityModel"/> domain entity to a <see cref="FacilityDto"/>.
-    /// Supports extension method invocation: <c>facility.ToDto()</c> or method group <c>FacilityMaps.ToDto</c>.
+    /// Maps a flat <see cref="FacilityShowcaseMapModel"/> bridge to a <see cref="FacilityDto"/> at compile time.
     /// </summary>
+    /// <param name="model">The flat facility showcase bridge model.</param>
+    /// <returns>A mapped <see cref="FacilityDto"/> instance.</returns>
     [AstraGenerateMapping]
-    public static partial FacilityDto ToDto(this FacilityModel facility);
+    public static partial FacilityDto ToDto(this FacilityShowcaseMapModel model);
+
+    /// <summary>
+    /// Projects a <see cref="FacilityModel"/> domain entity onto a flat <see cref="FacilityShowcaseMapModel"/>.
+    /// </summary>
+    /// <param name="facility">The source facility showcase domain entity.</param>
+    /// <returns>A flat <see cref="FacilityShowcaseMapModel"/> ready for compile-time mapping.</returns>
+    public static FacilityShowcaseMapModel ToMapModel(this FacilityModel facility)
+    {
+        ArgumentNullException.ThrowIfNull(facility);
+        return new FacilityShowcaseMapModel
+        {
+            Id = facility.Id,
+            Code = facility.Code,
+            Name = facility.Name,
+            Description = facility.Description,
+            Amenities = [.. facility.Amenities],
+            Courts = facility.Courts.Select(CourtMaps.ToMapModel).ToList()
+        };
+    }
+
+    /// <summary>
+    /// Maps a <see cref="FacilityModel"/> domain entity to a <see cref="FacilityDto"/>.
+    /// Supports extension method invocation: <c>facility.ToDto()</c>.
+    /// </summary>
+    /// <param name="facility">The source facility showcase domain entity.</param>
+    /// <returns>A mapped <see cref="FacilityDto"/> instance.</returns>
+    public static FacilityDto ToDto(this FacilityModel facility) => facility.ToMapModel().ToDto();
 
     /// <summary>
     /// Maps a <see cref="FacilityResponseModel"/> to a <see cref="FacilityResponseProjection"/> at compile time.

@@ -12,6 +12,9 @@ public class CustomizationRepository : ICustomizationRepository
 {
     private readonly IdentityDbContext _dbContext;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CustomizationRepository"/>.
+    /// </summary>
     public CustomizationRepository(IdentityDbContext dbContext)
     {
         _dbContext = dbContext;
@@ -19,11 +22,13 @@ public class CustomizationRepository : ICustomizationRepository
 
     // ─── Audit Log ──────────────────────────────────────
 
+    /// <inheritdoc />
     public async Task AddAuditLogAsync(SettingsAuditLog entry, CancellationToken ct = default)
     {
         await _dbContext.SettingsAuditLogs.AddAsync(entry, ct);
     }
 
+    /// <inheritdoc />
     public async Task<(
         IReadOnlyList<SettingsAuditLog> Items,
         int TotalCount
@@ -44,6 +49,7 @@ public class CustomizationRepository : ICustomizationRepository
         return (items, totalCount);
     }
 
+    /// <inheritdoc />
     public async Task<SettingsAuditLog?> GetAuditLogByVersionAsync(
         Guid? tenantId,
         int versionNumber,
@@ -60,11 +66,13 @@ public class CustomizationRepository : ICustomizationRepository
 
     // ─── System Settings (singleton) ────────────────────
 
+    /// <inheritdoc />
     public async Task<SystemSettings?> GetSystemSettingsAsync(CancellationToken ct = default)
     {
         return await _dbContext.SystemSettings.FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task UpsertSystemSettingsAsync(
         SystemSettings settings,
         CancellationToken ct = default
@@ -86,6 +94,7 @@ public class CustomizationRepository : ICustomizationRepository
 
     // ─── Dashboard Presets ──────────────────────────────
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DashboardPreset>> GetDashboardPresetsAsync(
         Guid? tenantId,
         CancellationToken ct = default
@@ -102,6 +111,7 @@ public class CustomizationRepository : ICustomizationRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<DashboardPreset?> GetDashboardPresetByIdAsync(
         Guid id,
         CancellationToken ct = default
@@ -113,6 +123,7 @@ public class CustomizationRepository : ICustomizationRepository
         );
     }
 
+    /// <inheritdoc />
     public async Task AddDashboardPresetAsync(
         DashboardPreset preset,
         CancellationToken ct = default
@@ -121,6 +132,7 @@ public class CustomizationRepository : ICustomizationRepository
         await _dbContext.DashboardPresets.AddAsync(preset, ct);
     }
 
+    /// <inheritdoc />
     public void DeleteDashboardPreset(DashboardPreset preset)
     {
         // Soft delete via AuditableEntity
@@ -129,11 +141,11 @@ public class CustomizationRepository : ICustomizationRepository
         _dbContext.DashboardPresets.Update(preset);
     }
 
+    /// <inheritdoc />
     public async Task<int> CountTenantPresetsAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await _dbContext.DashboardPresets.CountAsync(
-            p => p.TenantId == tenantId && !p.IsDeleted && !p.IsSystem,
-            ct
-        );
+        return await _dbContext
+            .DashboardPresets.AsNoTracking()
+            .CountAsync(p => p.TenantId == tenantId && !p.IsDeleted && !p.IsSystem, ct);
     }
 }

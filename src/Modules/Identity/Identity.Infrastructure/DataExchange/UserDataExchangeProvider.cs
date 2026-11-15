@@ -1,10 +1,6 @@
-using System.Globalization;
-using System.Runtime.CompilerServices;
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
-using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -16,7 +12,7 @@ namespace Identity.Infrastructure.DataExchange;
 /// Enforces global Username/Email uniqueness checks, non-mappable secret exclusions,
 /// <c>Identity.Users.MaxPerTenant</c> quota tracking, and 3 onboarding modes.
 /// </summary>
-public sealed class UserDataExchangeProvider(
+public sealed partial class UserDataExchangeProvider(
     IdentityDbContext db,
     IPasswordHasher passwordHasher,
     IEmailSender emailSender,
@@ -24,8 +20,10 @@ public sealed class UserDataExchangeProvider(
     ILogger<UserDataExchangeProvider> logger
 ) : IEntityDataExchangeProvider
 {
+    /// <inheritdoc />
     public string EntityKey => "identity.user";
 
+    /// <inheritdoc />
     public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
         Guid tenantId,
         CancellationToken ct = default
@@ -71,7 +69,7 @@ public sealed class UserDataExchangeProvider(
                 RequiredCreatePermission: "users.create",
                 RequiredUpdatePermission: "users.update",
                 RequiredViewPermission: "users.view",
-                QuotaResourceType: null,
+                QuotaResourceType: QuotaResourceTypes.User,
                 SupportsBulkAutoCreateLookup: false,
                 SupportsIdentityOnboardingModes: true,
                 SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
@@ -82,9 +80,15 @@ public sealed class UserDataExchangeProvider(
         );
     }
 
+    /// <inheritdoc />
     public ValueTask<int> GetCurrentUsageCountAsync(Guid tenantId, CancellationToken ct = default) =>
-        new(db.Users.AsNoTracking().CountAsync(u => !u.IsDeleted && u.TenantId == tenantId, ct));
+        new(
+            db.Users.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(u => !u.IsDeleted && u.TenantId == tenantId, ct)
+        );
 
+    /// <inheritdoc />
     public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context
@@ -95,27 +99,19 @@ public sealed class UserDataExchangeProvider(
         foreach (var mappedKey in row.Values.Keys)
         {
             if (IdentityDataExchangeHelpers.BlockedSensitiveColumnNames.Contains(mappedKey))
-            {
                 errs.Add(IdentityDataExchangeHelpers.Error(row, mappedKey, "SENSITIVE_COLUMN_FORBIDDEN", $"Column '{mappedKey}' contains protected security state and cannot be imported."));
-            }
         }
 
         var username = IdentityDataExchangeHelpers.GetValue(row.Values, "Username");
         var email = IdentityDataExchangeHelpers.GetValue(row.Values, "Email");
 
         if (context.Mode == DataExchangeImportMode.Insert && string.IsNullOrWhiteSpace(username))
-        {
             errs.Add(IdentityDataExchangeHelpers.Error(row, "Username", "REQUIRED_FIELD", "Username is required when creating a user."));
-        }
         else if (context.Mode == DataExchangeImportMode.Update && string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(email))
-        {
             errs.Add(IdentityDataExchangeHelpers.Error(row, "Username", "MISSING_MATCH_KEY", "Update mode requires Username or Email."));
-        }
 
         if (!string.IsNullOrWhiteSpace(email) && !IdentityDataExchangeHelpers.IsValidEmail(email, 100))
-        {
             errs.Add(IdentityDataExchangeHelpers.Error(row, "Email", "INVALID_EMAIL", $"Email '{email}' is invalid or exceeds 100 characters."));
-        }
 
         if (IdentityDataExchangeHelpers.GetValue(row.Values, "PhoneNumber") is { } phoneStr
             && !IdentityDataExchangeHelpers.TryValidatePhoneNumber(phoneStr, 20, out var phoneErrCode, out var phoneErrMsg))
@@ -142,345 +138,5 @@ public sealed class UserDataExchangeProvider(
         }
 
         return ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>(errs);
-    }
-
-    public async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
-        IReadOnlyList<DataExchangeRowPayload> rows,
-        DataExchangeExecutionContext context
-    )
-    {
-        var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
-        var credentials = new List<DataExchangeGeneratedCredential>();
-        var pendingInviteEmails = new List<(Guid UserId, string Email, string Username, string RawToken)>();
-        var createdCount = 0;
-
-        var tenant = await db.Tenants.AsNoTracking()
-            .FirstOrDefaultAsync(t => !t.IsDeleted && t.Id == context.TenantId, context.CancellationToken);
-
-        var loweredUsernames = rows
-            .Select(r => IdentityDataExchangeHelpers.GetValue(r.Values, "Username")?.ToLowerInvariant())
-            .Where(u => !string.IsNullOrWhiteSpace(u))
-            .Distinct()
-            .ToList();
-
-        var loweredEmails = rows
-            .Select(r => IdentityDataExchangeHelpers.NormalizeEmail(IdentityDataExchangeHelpers.GetValue(r.Values, "Email")))
-            .Where(e => !string.IsNullOrWhiteSpace(e))
-            .Distinct()
-            .ToList();
-
-        // Check globally (IgnoreQueryFilters) because Username and Email unique indexes on Users are global.
-        var collidingUsers = await db.Users
-            .IgnoreQueryFilters()
-            .Where(u =>
-                loweredUsernames.Contains(u.Username.ToLower())
-                || (u.Email != null && loweredEmails.Contains(u.Email.ToLower()))
-            )
-            .Select(u => new { u.Id, u.TenantId, u.IsDeleted, Username = u.Username.ToLower(), Email = u.Email != null ? u.Email.ToLower() : null })
-            .ToListAsync(context.CancellationToken);
-
-        var tenantUsers = await db.Users
-            .Where(u =>
-                !u.IsDeleted
-                && u.TenantId == context.TenantId
-                && (
-                    loweredUsernames.Contains(u.Username.ToLower())
-                    || (u.Email != null && loweredEmails.Contains(u.Email.ToLower()))
-                )
-            )
-            .ToListAsync(context.CancellationToken);
-
-        var byUsername = tenantUsers
-            .GroupBy(u => u.Username.ToLowerInvariant())
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-
-        var byEmail = tenantUsers
-            .Where(u => !string.IsNullOrWhiteSpace(u.Email))
-            .GroupBy(u => u.Email!.ToLowerInvariant())
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-
-        foreach (var row in rows)
-        {
-            var sensitiveHit = row.Values.Keys.FirstOrDefault(k => IdentityDataExchangeHelpers.BlockedSensitiveColumnNames.Contains(k));
-            if (sensitiveHit is not null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "SENSITIVE_COLUMN_FORBIDDEN", sensitiveHit, $"Forbidden sensitive column '{sensitiveHit}'."));
-                continue;
-            }
-
-            var username = IdentityDataExchangeHelpers.GetValue(row.Values, "Username");
-            var rawEmail = IdentityDataExchangeHelpers.GetValue(row.Values, "Email");
-            if (!string.IsNullOrWhiteSpace(rawEmail) && !IdentityDataExchangeHelpers.IsValidEmail(rawEmail, 100))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_EMAIL", "Email", $"Email '{rawEmail}' is invalid or exceeds 100 characters."));
-                continue;
-            }
-            var email = IdentityDataExchangeHelpers.NormalizeEmail(rawEmail);
-
-            var rawPhone = IdentityDataExchangeHelpers.GetValue(row.Values, "PhoneNumber");
-            if (!IdentityDataExchangeHelpers.TryValidatePhoneNumber(rawPhone, 20, out var phoneErrCode, out var phoneErrMsg))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, phoneErrCode, "PhoneNumber", phoneErrMsg));
-                continue;
-            }
-            var phoneNumber = IdentityDataExchangeHelpers.NormalizePhone(rawPhone);
-
-            User? existing = null;
-            if (username is not null && byUsername.TryGetValue(username.ToLowerInvariant(), out var foundByUser))
-                existing = foundByUser;
-            else if (email is not null && byEmail.TryGetValue(email, out var foundByEmail))
-                existing = foundByEmail;
-
-            if (context.Mode == DataExchangeImportMode.Insert && existing is not null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "DUPLICATE_NATURAL_KEY", "Username", "A user with this username or email already exists."));
-                continue;
-            }
-
-            if (context.Mode == DataExchangeImportMode.Update && existing is null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "RECORD_NOT_FOUND", "Username", "Matching tenant user was not found for Update mode."));
-                continue;
-            }
-
-            DateTime? birthDate = null;
-            if (IdentityDataExchangeHelpers.GetValue(row.Values, "BirthDate") is { } birthStr)
-            {
-                if (!IdentityDataExchangeHelpers.TryParseUtcDateTime(birthStr, context.TimeZoneId, out var parsedDob))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_DATE", "BirthDate", $"'{birthStr}' is not a valid BirthDate."));
-                    continue;
-                }
-
-                birthDate = parsedDob;
-            }
-
-            var rawGender = IdentityDataExchangeHelpers.GetValue(row.Values, "Gender");
-            if (!IdentityDataExchangeHelpers.TryParseGender(rawGender, out var parsedGender))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_ENUM", "Gender", $"'{rawGender}' is not a valid Gender."));
-                continue;
-            }
-
-            bool? parsedActive = null;
-            if (IdentityDataExchangeHelpers.GetValue(row.Values, "IsActive") is { } activeStr)
-            {
-                if (!IdentityDataExchangeHelpers.TryParseBool(activeStr, out var aVal))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_BOOLEAN", "IsActive", $"'{activeStr}' is not a valid boolean for IsActive."));
-                    continue;
-                }
-
-                parsedActive = aVal;
-            }
-
-            if (existing is null)
-            {
-                if (string.IsNullOrWhiteSpace(username))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "REQUIRED_FIELD", "Username", "Username is required for user creation."));
-                    continue;
-                }
-
-                // Enforce global index uniqueness cleanly without leaking cross-tenant identity details
-                if (collidingUsers.Any(c =>
-                    string.Equals(c.Username, username.ToLowerInvariant(), StringComparison.OrdinalIgnoreCase)
-                    || (email is not null && string.Equals(c.Email, email, StringComparison.OrdinalIgnoreCase))))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "UNIQUE_CONSTRAINT_UNAVAILABLE", "Username", "The requested username or email is unavailable."));
-                    continue;
-                }
-
-                string passwordHash;
-                bool isAccountActivated;
-                bool mustChangePassword;
-                string? setupTokenHash = null;
-                DateTime? setupTokenExpiry = null;
-                string? rawSetupToken = null;
-
-                switch (context.OnboardingMode)
-                {
-                    case DataExchangeIdentityOnboardingMode.OneTimeAutoPassword:
-                    {
-                        var tempPassword = IdentityDataExchangeHelpers.GenerateOneTimePassword();
-                        passwordHash = passwordHasher.Hash(tempPassword);
-                        isAccountActivated = true;
-                        mustChangePassword = true;
-                        credentials.Add(new DataExchangeGeneratedCredential(row.RowNumber, email ?? string.Empty, username, tempPassword));
-                        break;
-                    }
-                    case DataExchangeIdentityOnboardingMode.ThrottledActivationEmails:
-                    case DataExchangeIdentityOnboardingMode.StagedPendingInvite:
-                    default:
-                    {
-                        passwordHash = passwordHasher.Hash(IdentityDataExchangeHelpers.GenerateDummyUnusablePassword());
-                        isAccountActivated = false;
-                        mustChangePassword = false;
-                        rawSetupToken = IdentityDataExchangeHelpers.GenerateSecureToken();
-                        setupTokenHash = IdentityDataExchangeHelpers.HashToken(rawSetupToken);
-                        setupTokenExpiry = DateTime.UtcNow.AddHours(24);
-                        break;
-                    }
-                }
-
-                var user = new User
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = context.TenantId,
-                    Username = username,
-                    Email = email,
-                    PasswordHash = passwordHash,
-                    FirstName = IdentityDataExchangeHelpers.GetValue(row.Values, "FirstName"),
-                    LastName = IdentityDataExchangeHelpers.GetValue(row.Values, "LastName"),
-                    MiddleName = IdentityDataExchangeHelpers.GetValue(row.Values, "MiddleName"),
-                    PhoneNumber = phoneNumber,
-                    NationalId = IdentityDataExchangeHelpers.GetValue(row.Values, "NationalId"),
-                    BirthDate = birthDate,
-                    Gender = parsedGender,
-                    Country = IdentityDataExchangeHelpers.GetValue(row.Values, "Country"),
-                    Government = IdentityDataExchangeHelpers.GetValue(row.Values, "Government"),
-                    City = IdentityDataExchangeHelpers.GetValue(row.Values, "City"),
-                    IsActive = parsedActive ?? true,
-                    IsAccountActivated = isAccountActivated,
-                    MustChangePassword = mustChangePassword,
-                    AccountSetupTokenHash = setupTokenHash,
-                    AccountSetupTokenExpiry = setupTokenExpiry,
-                    CreatedBy = context.ActorUserId,
-                };
-
-                await db.Users.AddAsync(user, context.CancellationToken);
-                byUsername[username.ToLowerInvariant()] = user;
-                if (email is not null)
-                    byEmail[email] = user;
-
-                if (context.OnboardingMode == DataExchangeIdentityOnboardingMode.ThrottledActivationEmails
-                    && rawSetupToken is not null
-                    && !string.IsNullOrWhiteSpace(email))
-                {
-                    pendingInviteEmails.Add((user.Id, email, username, rawSetupToken));
-                }
-
-                createdCount++;
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, user.Id, true, row.ExternalKey, null, null, null));
-            }
-            else
-            {
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "FirstName"))
-                    existing.FirstName = IdentityDataExchangeHelpers.GetValue(row.Values, "FirstName");
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "LastName"))
-                    existing.LastName = IdentityDataExchangeHelpers.GetValue(row.Values, "LastName");
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "MiddleName"))
-                    existing.MiddleName = IdentityDataExchangeHelpers.GetValue(row.Values, "MiddleName");
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "PhoneNumber"))
-                    existing.PhoneNumber = phoneNumber;
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "NationalId"))
-                    existing.NationalId = IdentityDataExchangeHelpers.GetValue(row.Values, "NationalId");
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "BirthDate") && birthDate.HasValue)
-                    existing.BirthDate = birthDate;
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "Gender") && parsedGender.HasValue)
-                    existing.Gender = parsedGender;
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "Country"))
-                    existing.Country = IdentityDataExchangeHelpers.GetValue(row.Values, "Country");
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "Government"))
-                    existing.Government = IdentityDataExchangeHelpers.GetValue(row.Values, "Government");
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "City"))
-                    existing.City = IdentityDataExchangeHelpers.GetValue(row.Values, "City");
-                if (IdentityDataExchangeHelpers.HasMappedField(context, "IsActive") && parsedActive.HasValue)
-                    existing.IsActive = parsedActive.Value;
-
-                existing.ModifiedAt = DateTime.UtcNow;
-                existing.ModifiedBy = context.ActorUserId;
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, existing.Id, false, row.ExternalKey, null, null, null));
-            }
-        }
-
-        await db.SaveChangesAsync(context.CancellationToken);
-
-        foreach (var invite in pendingInviteEmails)
-        {
-            try
-            {
-                var setupPath = $"setup-account?token={Uri.EscapeDataString(invite.RawToken)}";
-                var setupUrl = tenant is not null
-                    ? await urlResolver.GetTenantUrlAsync(tenant.Id, tenant.Code, setupPath, context.CancellationToken)
-                    : urlResolver.GetPlatformUrl(setupPath);
-                await emailSender
-                    .ForRole(EmailSenderRole.Support)
-                    .SendTemplatedEmailAsync(
-                        invite.Email,
-                        "AccountSetup",
-                        new Dictionary<string, string>
-                        {
-                            ["TenantName"] = tenant?.Name ?? "SCRIPE Platform",
-                            ["Username"] = invite.Username,
-                            ["SetupUrl"] = setupUrl,
-                            ["ExpiryHours"] = "24",
-                        },
-                        context.CancellationToken
-                    );
-                await Task.Delay(50, context.CancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Failed sending throttled DataExchange activation email for User {UserId}", invite.UserId);
-            }
-        }
-
-        return new DataExchangeChunkResult(
-            outcomes,
-            createdCount,
-            credentials.Count > 0 ? credentials : null
-        );
-    }
-
-    public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
-        DataExchangeExportQuery query,
-        [EnumeratorCancellation] CancellationToken ct = default
-    )
-    {
-        var selected = IdentityDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
-        var q = db.Users.AsNoTracking().Where(u => !u.IsDeleted && u.TenantId == query.TenantId);
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var s = query.Search.Trim();
-            q = q.Where(u =>
-                u.Username.Contains(s)
-                || (u.Email != null && u.Email.Contains(s))
-                || (u.FirstName != null && u.FirstName.Contains(s))
-                || (u.LastName != null && u.LastName.Contains(s))
-            );
-        }
-
-        var items = await q
-            .OrderByDescending(u => u.CreatedAt)
-            .Take(Math.Clamp(query.MaxRows, 1, 50_000))
-            .ToListAsync(ct);
-
-        foreach (var u in items)
-        {
-            var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", u.Id.ToString());
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Username", u.Username);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Email", u.Email);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "FirstName", u.FirstName);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "LastName", u.LastName);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "MiddleName", u.MiddleName);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "PhoneNumber", u.PhoneNumber);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "NationalId", u.NationalId);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "BirthDate", u.BirthDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Gender", IdentityDataExchangeHelpers.FormatGender(u.Gender));
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Country", u.Country);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Government", u.Government);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "City", u.City);
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "IsActive", u.IsActive ? "true" : "false");
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "IsEmailVerified", u.IsEmailVerified ? "true" : "false");
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "IsPhoneVerified", u.IsPhoneVerified ? "true" : "false");
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "IsAccountActivated", u.IsAccountActivated ? "true" : "false");
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "LastLoginAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(u.LastLoginAt));
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CreatedAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(u.CreatedAt));
-            IdentityDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "UpdatedAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(u.ModifiedAt ?? u.CreatedAt));
-            yield return row;
-        }
     }
 }

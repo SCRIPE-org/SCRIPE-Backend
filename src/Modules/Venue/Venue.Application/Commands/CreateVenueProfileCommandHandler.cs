@@ -10,10 +10,7 @@ namespace Venue.Application.Commands;
 
 using Entity = Venue.Domain.Entities.VenueProfile;
 
-/// <summary>Handler for CreateVenueProfileCommand.</summary>
-/// <summary>
-/// Represents the CreateVenueProfileCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="CreateVenueProfileCommand"/>.</summary>
 public sealed class CreateVenueProfileCommandHandler
     : IRequestHandler<CreateVenueProfileCommand, Result<string>>
 {
@@ -26,6 +23,9 @@ public sealed class CreateVenueProfileCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateVenueProfileCommandHandler"/>.
+    /// </summary>
     public CreateVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
@@ -47,6 +47,9 @@ public sealed class CreateVenueProfileCommandHandler
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Creates a venue profile linked to a site and returns its encrypted identifier.
+    /// </summary>
     public async Task<Result<string>> Handle(
         CreateVenueProfileCommand request,
         CancellationToken ct

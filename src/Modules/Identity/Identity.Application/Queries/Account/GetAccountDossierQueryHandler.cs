@@ -25,6 +25,9 @@ public sealed class GetAccountDossierQueryHandler
     private readonly ILocalizer _l;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountDossierQueryHandler"/>.
+    /// </summary>
     public GetAccountDossierQueryHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
@@ -44,6 +47,9 @@ public sealed class GetAccountDossierQueryHandler
         _customFieldService = customFieldService;
     }
 
+    /// <summary>
+    /// Loads the current administrator's profile dossier, club memberships, custom fields, and concurrency token.
+    /// </summary>
     public async Task<Result<AccountDossierDto>> Handle(
         GetAccountDossierQuery request,
         CancellationToken ct
@@ -57,12 +63,8 @@ public sealed class GetAccountDossierQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var mapped = _mapper.Map<AdminResponse>(admin);
-        var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(
-            adminId,
-            admin.TenantId,
-            ct
-        );
-        var memberships = await _sovereignRepository.GetClubMembershipsAsync(adminId, ct);
+        var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(adminId, ct);
+        var memberships = (await _sovereignRepository.GetClubMembershipsAsync(adminId, ct)) ?? [];
 
         var clubDtos = memberships
             .Select(m => new AccountClubMembershipDto(
@@ -80,12 +82,15 @@ public sealed class GetAccountDossierQueryHandler
         IReadOnlyList<SetupCustomFieldDto> customFields = [];
         if (_customFieldService is not null)
         {
-            customFields = await _customFieldService.GetFieldsForSetupAsync(
-                "identity.admin",
-                admin.Id,
-                admin.TenantId,
-                ct
-            );
+            customFields =
+                (
+                    await _customFieldService.GetFieldsForSetupAsync(
+                        "identity.admin",
+                        admin.Id,
+                        admin.TenantId,
+                        ct
+                    )
+                ) ?? [];
         }
 
         if (customFields.Count == 0)
@@ -165,11 +170,12 @@ public sealed class GetAccountDossierQueryHandler
             mapped.ClubAffiliation,
             mapped.ActiveBranchName,
             admin.IsAvailableForOperations,
-            pref.OperatingTimezone,
+            pref?.OperatingTimezone ?? "Africa/Cairo",
             admin.CreatedAt,
             admin.LastLoginAt,
             clubDtos,
-            customFields
+            customFields,
+            admin.RowVersion
         );
     }
 }

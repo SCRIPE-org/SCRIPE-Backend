@@ -9,7 +9,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="DisableUser2FA"/> command.
+/// Executes the business operations for processing the <see cref="DisableUser2FACommand"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class DisableUser2FACommandHandler
@@ -22,6 +22,9 @@ public sealed class DisableUser2FACommandHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DisableUser2FACommandHandler"/> class.
+    /// </summary>
     public DisableUser2FACommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
@@ -39,6 +42,9 @@ public sealed class DisableUser2FACommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the disable user2 f a operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(DisableUser2FACommand request, CancellationToken ct)
     {
         var user = await _userRepository.GetByIdAsync(request.UserId, ct);

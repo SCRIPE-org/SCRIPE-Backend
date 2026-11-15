@@ -120,6 +120,19 @@ public interface IQuotaCounterService
         string resourceType,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Ensures a quota counter row exists for <paramref name="tenantId"/> and <paramref name="resourceType"/>,
+    /// synchronizing <c>Max</c> to <paramref name="maxLimit"/> without erasing existing usage or active
+    /// reservations, and initializing <c>Used</c> from <paramref name="currentUsed"/> when created or zero.
+    /// </summary>
+    Task EnsureCounterAsync(
+        Guid tenantId,
+        string resourceType,
+        int maxLimit,
+        int currentUsed,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>

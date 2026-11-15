@@ -32,6 +32,9 @@ public sealed class ChangeAdminPasswordCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ChangeAdminPasswordCommandHandler"/> class.
+    /// </summary>
     public ChangeAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -67,6 +70,9 @@ public sealed class ChangeAdminPasswordCommandHandler
         _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Handles the change admin password operation.
+    /// </summary>
     public async Task<Result> Handle(ChangeAdminPasswordCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);

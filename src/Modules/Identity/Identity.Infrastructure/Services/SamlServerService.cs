@@ -19,11 +19,16 @@ public class SamlServerService : ISamlServerService
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SamlServerService"/> class.
+    /// </summary>
+    /// <param name="httpContextAccessor">Accessor for the current HTTP request context.</param>
     public SamlServerService(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
     }
 
+    /// <inheritdoc />
     public Task<string?> ExtractIssuerAsync(HttpRequest request)
     {
         var dummyConfig = new Saml2Configuration();
@@ -50,6 +55,7 @@ public class SamlServerService : ISamlServerService
         }
     }
 
+    /// <inheritdoc />
     public Task<SamlAuthnRequestContext> ProcessAuthnRequestAsync(
         OAuthApplication application,
         HttpRequest request
@@ -89,6 +95,7 @@ public class SamlServerService : ISamlServerService
         );
     }
 
+    /// <inheritdoc />
     public Task<IActionResult> GenerateAssertionAsync(
         OAuthApplication application,
         SamlAuthnRequestContext context,
@@ -139,6 +146,7 @@ public class SamlServerService : ISamlServerService
         return Task.FromResult<IActionResult>(binding.ToActionResult());
     }
 
+    /// <inheritdoc />
     public IActionResult GetMetadata()
     {
         var request = _httpContextAccessor.HttpContext!.Request;

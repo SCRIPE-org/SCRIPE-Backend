@@ -7,13 +7,18 @@ namespace Identity.Domain.Entities;
 /// Persisted workstation and regional formatting preferences per Administrator.
 /// Synced between client local state and server database across devices.
 /// </summary>
-public class AdminPreference : AuditableEntity<Guid>
+public class AdminPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
+    /// <summary>The administrator who owns these workstation preferences.</summary>
     public Guid AdminId { get; set; }
+
+    /// <summary>Navigation property to the owning administrator.</summary>
     public virtual Admin Admin { get; set; } = null!;
 
+    /// <summary>Optional tenant scope for tenant-specific preference overrides.</summary>
     public Guid? TenantId { get; set; }
 
+    /// <summary>Version number of the client preference schema.</summary>
     public int SchemaVersion { get; set; } = 4;
 
     /// <summary>Theme mode: "dark", "light", or "system".</summary>
@@ -80,4 +85,14 @@ public class AdminPreference : AuditableEntity<Guid>
     /// <summary>JSON-serialized saved workstation view presets.</summary>
     [MaxLength(4000)]
     public string? SavedPresetsJson { get; set; }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

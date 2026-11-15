@@ -33,6 +33,9 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateUserGroupCommandHandler"/>.
+    /// </summary>
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
@@ -52,6 +55,9 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         _l = localizer;
     }
 
+    /// <summary>
+    /// Updates bilingual metadata, status, and assigned roles for an existing user group.
+    /// </summary>
     public async Task<Result> Handle(UpdateUserGroupCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -68,6 +74,21 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && group.RowVersion is { Length: > 0 }
+            && !group.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user group record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
         {
@@ -105,15 +126,30 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 return roleValidation.Error;
 
             _repo.Update(group);
+            group.AdvanceRowVersion();
             if (roleIds.Count > 0)
                 await _repo.SetRolesAsync(group.Id, roleIds, ct);
         }
         else
         {
             _repo.Update(group);
+            group.AdvanceRowVersion();
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user group record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

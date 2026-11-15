@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class FacilityConfiguration : IEntityTypeConfiguration<Facility>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="Facility"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="Facility"/>.</param>
     public void Configure(EntityTypeBuilder<Facility> builder)
     {
         builder.ToTable("Facilities");

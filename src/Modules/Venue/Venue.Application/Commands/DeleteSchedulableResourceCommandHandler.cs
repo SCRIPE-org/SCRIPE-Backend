@@ -21,6 +21,9 @@ public sealed class DeleteSchedulableResourceCommandHandler
     private readonly ILocalizer _l;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteSchedulableResourceCommandHandler"/>.
+    /// </summary>
     public DeleteSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
@@ -36,6 +39,9 @@ public sealed class DeleteSchedulableResourceCommandHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Soft-deletes the specified schedulable resource after enforcing scope and dependency checks.
+    /// </summary>
     public async Task<Result> Handle(DeleteSchedulableResourceCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);

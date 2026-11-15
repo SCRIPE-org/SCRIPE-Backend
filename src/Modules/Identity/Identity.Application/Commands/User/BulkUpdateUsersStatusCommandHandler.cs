@@ -7,8 +7,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="BulkUpdateUsersStatus"/> command.
-/// Integrates with localized response localization codes to validate rules, update records, and persist changes.
+/// Executes the business operations for processing the <see cref="BulkUpdateUsersStatusCommand"/>.
+/// Integrates with localized response codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class BulkUpdateUsersStatusCommandHandler
     : IRequestHandler<BulkUpdateUsersStatusCommand, Result<int>>
@@ -19,6 +19,9 @@ public sealed class BulkUpdateUsersStatusCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="BulkUpdateUsersStatusCommandHandler"/>.
+    /// </summary>
     public BulkUpdateUsersStatusCommandHandler(
         IUserRepository userRepository,
         IAdminRepository adminRepository,
@@ -34,6 +37,9 @@ public sealed class BulkUpdateUsersStatusCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Bulk activates or deactivates matching end users within accessible tenant scope.
+    /// </summary>
     public async Task<Result<int>> Handle(
         BulkUpdateUsersStatusCommand request,
         CancellationToken ct

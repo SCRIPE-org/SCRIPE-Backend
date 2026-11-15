@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for transferring admin to another tenant
 /// </summary>
-public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminCommand, Result>
+public sealed partial class TransferAdminCommandHandler : IRequestHandler<TransferAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -28,6 +28,9 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TransferAdminCommandHandler"/> class.
+    /// </summary>
     public TransferAdminCommandHandler(
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
@@ -55,6 +58,9 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         _l = localizer;
     }
 
+    /// <summary>
+    /// Validates source and target tenants/roles and transfers the administrator within an atomic transaction.
+    /// </summary>
     public async Task<Result> Handle(TransferAdminCommand request, CancellationToken ct)
     {
         // 1. Validate Admin
@@ -101,123 +107,16 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         // If transferring to a Tenant, isSuperAdmin becomes false.
         // If transferring to System (null tenant), isSuperAdmin becomes true.
 
-        // 2. Validate Target Tenant (Optional - could be null for System)
-        Identity.Domain.Entities.Tenant? targetTenant = null;
-        if (!string.IsNullOrEmpty(request.TargetTenantId))
-        {
-            var decryptedTenantIdOrNull = _idEncryption.TryDecrypt(request.TargetTenantId);
-            if (decryptedTenantIdOrNull is null)
-            {
-                return Error.NotFound(
-                    ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
-                );
-            }
-            var decryptedTenantId = decryptedTenantIdOrNull.Value;
-
-            if (
-                !_currentUser.HasPermissionForTenant("admins.transfer", decryptedTenantId)
-                || (accessibleTenantIds != null && !accessibleTenantIds.Contains(decryptedTenantId))
-            )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
-
-            targetTenant = await _tenantRepository.GetByIdAsync(decryptedTenantId, ct);
-
-            if (targetTenant == null)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
-
-            if (admin.TenantId == targetTenant.Id)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["validation.invalidValue", new { field = _l.Entity("tenant") }]
-                );
-            }
-        }
-        else
-        {
-            // System Admin Transfer (No Tenant)
-            if (!_currentUser.IsSystemProtectedAdmin)
-            {
-                return Error.Validation(ErrorCodes.Forbidden, _l["auth.forbidden"]);
-            }
-        }
-
-        // 3. Validate Target Role
-        var decryptedRoleIdOrNull = _idEncryption.TryDecrypt(request.TargetRoleId);
-        if (decryptedRoleIdOrNull is null)
-        {
-            return Error.NotFound(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("role") }]
-            );
-        }
-        var decryptedRoleId = decryptedRoleIdOrNull.Value;
-        var targetRole = await _roleRepository.GetByIdAsync(decryptedRoleId, ct);
-
-        if (targetRole == null)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-        }
-
-        // Validate Role belongs to Target Tenant (or is System/Global if System Admin)
-        if (targetTenant != null)
-        {
-            // Moving to a Tenant
-            if (targetRole.TenantId != targetTenant.Id && targetRole.TenantId != null)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["role.fallbackMustBeSameTenant"]
-                );
-            }
-        }
-        else
-        {
-            // Moving to System
-            if (targetRole.TenantId != null)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["role.fallbackMustBeSameTenant"]
-                );
-            }
-        }
-
-        if (
-            targetRole.Code == "SYSTEM_SUPER_ADMIN"
-            && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null)
-        )
-        {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["role.protectedRoleExclusive"]);
-        }
-
-        var rolePrivilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
-            _roleRepository,
-            _adminRepository,
-            _currentUser,
-            [targetRole],
-            _l,
+        var targetResult = await ValidateTransferTargetsAsync(
+            request,
+            admin,
+            accessibleTenantIds,
             ct
         );
-        if (rolePrivilegeCheck.IsFailure)
-            return rolePrivilegeCheck;
+        if (targetResult.IsFailure)
+            return targetResult.Error;
 
-        // Guardian validation: block transfer of protected or last super admin
-        var targetTenantId = targetTenant?.Id ?? Guid.Empty;
-        var guardianResult = await _guardianService.ValidateAdminTransfer(
-            decryptedAdminId,
-            targetTenantId,
-            ct
-        );
-        if (guardianResult.IsFailure)
-        {
-            return guardianResult;
-        }
+        var (targetTenant, targetRole) = targetResult.Value;
 
         // Execute in retriable transaction
         var oldTenantId = admin.TenantId;

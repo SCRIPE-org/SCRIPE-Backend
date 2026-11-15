@@ -23,9 +23,13 @@ public class SignupSessionCleanupJob(
     ILogger<SignupSessionCleanupJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <inheritdoc />
     public string JobId => "identity-signup-session-cleanup";
+
+    /// <inheritdoc />
     public string CronExpression => "0 * * * *"; // Every hour
 
+    /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var retentionDays = configuration.GetValue<int>("Signup:SessionRetentionDays", 7);

@@ -18,6 +18,9 @@ public sealed class DeleteIdentityProviderCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteIdentityProviderCommandHandler"/> class.
+    /// </summary>
     public DeleteIdentityProviderCommandHandler(
         IIdentityProviderRepository repository,
         IIdentityUnitOfWork unitOfWork,
@@ -31,6 +34,9 @@ public sealed class DeleteIdentityProviderCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the delete identity provider operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteIdentityProviderCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);

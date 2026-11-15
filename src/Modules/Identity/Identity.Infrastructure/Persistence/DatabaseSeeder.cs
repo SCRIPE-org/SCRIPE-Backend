@@ -28,7 +28,7 @@ namespace Identity.Infrastructure.Persistence;
 /// auto-discovered from DI — each module registers its own in DependencyInjection.cs.
 /// The CLI (scripe new-module) generates a provider class for each new module.
 /// </summary>
-public class DatabaseSeeder : IHostedService
+public partial class DatabaseSeeder : IHostedService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<DatabaseSeeder> _logger;
@@ -36,6 +36,14 @@ public class DatabaseSeeder : IHostedService
     private readonly IConfiguration _configuration;
     private readonly IHostApplicationLifetime _lifetime;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DatabaseSeeder"/> class.
+    /// </summary>
+    /// <param name="serviceProvider">The root service provider used to create seeding scopes.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="environment">The hosting environment.</param>
+    /// <param name="configuration">The application configuration.</param>
+    /// <param name="lifetime">The application lifetime controller.</param>
     public DatabaseSeeder(
         IServiceProvider serviceProvider,
         ILogger<DatabaseSeeder> logger,
@@ -51,6 +59,11 @@ public class DatabaseSeeder : IHostedService
         _lifetime = lifetime;
     }
 
+    /// <summary>
+    /// Executes schema setup, database migrations, and platform/module seeding on host startup.
+    /// </summary>
+    /// <param name="cancellationToken">A cancellation token triggered when host startup is aborted.</param>
+    /// <returns>A task representing the asynchronous startup seeding operation.</returns>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         using (SeedingScope.Begin())
@@ -177,124 +190,10 @@ public class DatabaseSeeder : IHostedService
             await DashboardPresetSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
 
             // ── 9. Module Seeders — discover and run all registered IModuleSeeder instances ──────
-            var moduleSeeders = scope
-                .ServiceProvider.GetServices<Core.Infrastructure.Architecture.IModuleSeeder>()
-                .OrderBy(s => s.Order)
-                .ToList();
-
-            if (moduleSeeders.Count > 0)
-            {
-                _logger.LogInformation(
-                    "Executing {Count} registered module seeders...",
-                    moduleSeeders.Count
-                );
-                foreach (var moduleSeeder in moduleSeeders)
-                {
-                    if (cancellationToken.IsCancellationRequested)
-                        break;
-
-                    _logger.LogInformation(
-                        "Executing module seeder: {ModuleName} (Order: {Order})...",
-                        moduleSeeder.ModuleName,
-                        moduleSeeder.Order
-                    );
-                    try
-                    {
-                        await moduleSeeder.SeedAsync(scope.ServiceProvider, cancellationToken);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        _logger.LogWarning(
-                            "Module seeder {ModuleName} execution was canceled.",
-                            moduleSeeder.ModuleName
-                        );
-                        break;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(
-                            ex,
-                            "Module seeder {ModuleName} failed during execution.",
-                            moduleSeeder.ModuleName
-                        );
-                    }
-                }
-            }
+            await RunModuleSeedersAsync(scope.ServiceProvider, cancellationToken);
 
             // ── 10. Development Data Seeders (Opt-in only) ───────────────────────
-            // Dev seed data does NOT run by default.
-            // It requires an explicit flag (--seed-dev or --seed-dev=<Mod>)
-            // or configuration setting: SeedDatabase:SeedDevData = true (or SeedDatabase:IncludeDevData = true).
-            var isDevSeedCli = System.Array.Exists(
-                args,
-                arg =>
-                    arg.Equals("--seed-dev", System.StringComparison.OrdinalIgnoreCase)
-                    || arg.StartsWith("--seed-dev=", System.StringComparison.OrdinalIgnoreCase)
-            );
-
-            var isDevSeedConfig =
-                _configuration.GetValue<bool>("SeedDatabase:SeedDevData", false)
-                || _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
-
-            string? devSeedTargetModule = null;
-            var devModuleArg = System.Array.Find(
-                args,
-                arg => arg.StartsWith("--seed-dev=", System.StringComparison.OrdinalIgnoreCase)
-            );
-            if (!string.IsNullOrWhiteSpace(devModuleArg))
-            {
-                var parts = devModuleArg.Split('=', 2);
-                if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
-                {
-                    devSeedTargetModule = parts[1].Trim();
-                }
-            }
-            else if (isDevSeedCli)
-            {
-                var moduleArg = System.Array.Find(
-                    args,
-                    arg =>
-                        arg.StartsWith("--seed-module=", System.StringComparison.OrdinalIgnoreCase)
-                );
-                if (!string.IsNullOrWhiteSpace(moduleArg))
-                {
-                    var parts = moduleArg.Split('=', 2);
-                    if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
-                    {
-                        devSeedTargetModule = parts[1].Trim();
-                    }
-                }
-            }
-
-            if (devSeedTargetModule == null && isDevSeedConfig)
-            {
-                devSeedTargetModule = _configuration.GetValue<string?>(
-                    "SeedDatabase:TargetModule",
-                    null
-                );
-            }
-
-            if (isDevSeedCli || isDevSeedConfig)
-            {
-                _logger.LogInformation(
-                    "Opt-in dev seeding requested (CLI: {IsCli}, Config: {IsConfig}, TargetModule: {Target})...",
-                    isDevSeedCli,
-                    isDevSeedConfig,
-                    devSeedTargetModule ?? "ALL"
-                );
-
-                var runner = scope.ServiceProvider.GetService<DevDataSeederRunner>();
-                if (runner != null)
-                {
-                    await runner.RunDevSeedersAsync(devSeedTargetModule, cancellationToken);
-                }
-                else
-                {
-                    _logger.LogWarning(
-                        "DevDataSeederRunner is not registered in DI container. Skipping dev seed execution."
-                    );
-                }
-            }
+            await RunDevSeedersIfRequestedAsync(scope.ServiceProvider, args, cancellationToken);
 
             _logger.LogInformation("Database seeding complete");
 
@@ -305,5 +204,10 @@ public class DatabaseSeeder : IHostedService
         }
     }
 
+    /// <summary>
+    /// Stops the hosted database seeder service.
+    /// </summary>
+    /// <param name="cancellationToken">A cancellation token triggered when host shutdown occurs.</param>
+    /// <returns>A completed task.</returns>
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

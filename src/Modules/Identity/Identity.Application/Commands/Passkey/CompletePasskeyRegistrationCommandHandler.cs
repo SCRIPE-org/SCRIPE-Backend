@@ -31,6 +31,9 @@ public sealed class CompletePasskeyRegistrationHandler
     private readonly IMemoryCache? _cache;
     private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationHandler"/> class.
+    /// </summary>
     public CompletePasskeyRegistrationHandler(
         ICurrentUser currentUser,
         IAdminPasskeyRepository passkeyRepository,
@@ -56,6 +59,9 @@ public sealed class CompletePasskeyRegistrationHandler
         _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Handles the complete passkey registration operation.
+    /// </summary>
     public async Task<Result<PasskeyRegistrationResult>> Handle(
         CompletePasskeyRegistrationCommand request,
         CancellationToken ct

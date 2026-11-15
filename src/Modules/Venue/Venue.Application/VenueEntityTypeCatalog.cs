@@ -8,6 +8,7 @@ namespace Venue.Application;
 /// </summary>
 public sealed class VenueEntityTypeCatalog : IEntityTypeCatalog
 {
+    /// <inheritdoc />
     public void Register(IEntityTypeRegistry registry)
     {
         // Consolidated authoritative registration under module key "Venue"

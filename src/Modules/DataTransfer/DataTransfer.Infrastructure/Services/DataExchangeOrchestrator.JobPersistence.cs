@@ -45,6 +45,7 @@ public sealed partial class DataExchangeOrchestrator
                 j.CreatedRows = createdRows;
                 j.UpdatedRows = updatedRows;
                 j.RejectedRows = rejectedRows;
+                j.ModifiedAt = DateTime.UtcNow;
             },
             applyOnConcurrentCancel: j =>
             {
@@ -54,20 +55,29 @@ public sealed partial class DataExchangeOrchestrator
                 j.CreatedRows = createdRows;
                 j.UpdatedRows = updatedRows;
                 j.RejectedRows = rejectedRows;
+                j.ModifiedAt = DateTime.UtcNow;
                 j.CompletedAtUtc ??= DateTime.UtcNow;
                 j.ErrorSummary =
                     $"Job cancelled by user after {processedRows} processed row(s) ({committedRows} committed, {createdRows} created, {updatedRows} updated).";
             },
-            ct
+            ct,
+            expectedPreMutationStatus: DataTransferJobStatus.Running
         );
 
     private async Task<bool> TrySaveJobMutationAsync(
         DataTransferJob job,
         Action<DataTransferJob> applyMutation,
         Action<DataTransferJob>? applyOnConcurrentCancel,
-        CancellationToken ct
+        CancellationToken ct,
+        DataTransferJobStatus? expectedPreMutationStatus = null,
+        Func<DataTransferJob, bool>? verifyReloadedState = null
     )
     {
+        if (expectedPreMutationStatus.HasValue && job.Status != expectedPreMutationStatus.Value)
+            return false;
+        if (verifyReloadedState is not null && !verifyReloadedState(job))
+            return false;
+
         applyMutation(job);
         job.RowVersion = Guid.NewGuid().ToByteArray();
 
@@ -119,10 +129,26 @@ public sealed partial class DataExchangeOrchestrator
                 return false;
             }
 
+            // Never overwrite another worker's claim or terminal transition on reload.
+            if (expectedPreMutationStatus.HasValue && job.Status != expectedPreMutationStatus.Value)
+                return false;
+            if (verifyReloadedState is not null && !verifyReloadedState(job))
+                return false;
+
             applyMutation(job);
             job.RowVersion = Guid.NewGuid().ToByteArray();
-            await _db.SaveChangesAsync(ct);
-            return true;
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+                return true;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                DetachPendingOutboxMessages();
+                job.ClearDomainEvents();
+                await _db.Entry(job).ReloadAsync(CancellationToken.None);
+                return false;
+            }
         }
     }
 
@@ -131,6 +157,16 @@ public sealed partial class DataExchangeOrchestrator
         foreach (
             var entry in _db.ChangeTracker
                 .Entries<OutboxMessage>()
+                .Where(e => e.State == EntityState.Added)
+                .ToList()
+        )
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        foreach (
+            var entry in _db.ChangeTracker
+                .Entries<ExternalLegacyKeyMap>()
                 .Where(e => e.State == EntityState.Added)
                 .ToList()
         )

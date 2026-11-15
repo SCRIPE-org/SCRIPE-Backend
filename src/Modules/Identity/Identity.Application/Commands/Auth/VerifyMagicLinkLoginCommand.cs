@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Idempotency;
 using Identity.Application.DTOs.Auth;
 
@@ -13,7 +14,11 @@ public sealed record VerifyMagicLinkLoginCommand(
     string? TenantId = null,
     string? DeviceInfo = null,
     string? IpAddress = null
-) : ICommand<TokenResponse>, IIdempotentCommand, IContainsSecretsInResponse
+) : ICommand<TokenResponse>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
+    /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when magic-link login completes.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AuthorizedNavigation:"];
 }

@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,14 +12,13 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.VenueProfile;
 
 /// <summary>VenueProfile repository implementation.</summary>
-/// <summary>
-/// Represents the VenueProfileRepository type.
-/// </summary>
 public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="VenueProfileRepository"/> class.</summary>
     public VenueProfileRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -31,10 +30,8 @@ public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRep
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1)
-            page = 1;
-        if (pageSize < 1)
-            pageSize = 1;
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
 
@@ -59,6 +56,7 @@ public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRep
         return (items, totalCount);
     }
 
+    /// <inheritdoc />
     public async Task<
         IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>
     > GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
@@ -75,6 +73,7 @@ public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRep
     // helper hard-excludes soft-deleted rows, so it is deliberately bypassed here in favor of the
     // raw DbSet (still tenant-filtered via the model's global query filter) — matching avoids a
     // DbUpdateException on insert when a name collides with a soft-deleted VenueProfile.
+    /// <inheritdoc />
     public async Task<bool> NameExistsAsync(
         string name,
         Guid? excludeId = null,
@@ -85,6 +84,7 @@ public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRep
             .AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
 
     // Same reasoning as NameExistsAsync above, for the (TenantId, Code) unique index.
+    /// <inheritdoc />
     public async Task<bool> CodeExistsAsync(
         string code,
         Guid? excludeId = null,
@@ -94,6 +94,7 @@ public class VenueProfileRepository : Repository<Entity, Guid>, IVenueProfileRep
             .AsNoTracking()
             .AnyAsync(e => e.Code == code && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
 
+    /// <inheritdoc />
     public async Task<bool> HasFacilitiesAsync(
         Guid venueProfileId,
         CancellationToken ct = default

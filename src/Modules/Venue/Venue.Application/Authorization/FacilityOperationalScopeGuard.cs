@@ -19,6 +19,9 @@ public class FacilityOperationalScopeGuard
     private readonly IOperationalScopeAccessResolver _scope;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="FacilityOperationalScopeGuard"/>.
+    /// </summary>
     public FacilityOperationalScopeGuard(
         ICurrentUser currentUser,
         IVenueProfileRepository venues,
@@ -34,6 +37,9 @@ public class FacilityOperationalScopeGuard
         _l = localizer;
     }
 
+    /// <summary>
+    /// Verifies that the current user can access the specified tenant site.
+    /// </summary>
     public virtual async Task<Result> EnsureCanAccessSiteAsync(
         Guid tenantId,
         Guid siteId,
@@ -47,6 +53,9 @@ public class FacilityOperationalScopeGuard
             ? Result.Success()
             : NotFound("venueProfile");
 
+    /// <summary>
+    /// Verifies that the current user can access the specified venue profile.
+    /// </summary>
     public virtual async Task<Result> EnsureCanAccessAsync(
         VenueProfile venue,
         CancellationToken ct = default
@@ -58,6 +67,9 @@ public class FacilityOperationalScopeGuard
         return await EnsureCanAccessSiteAsync(venue.TenantId!.Value, venue.SiteId, ct);
     }
 
+    /// <summary>
+    /// Verifies that the current user can access the specified facility.
+    /// </summary>
     public virtual async Task<Result> EnsureCanAccessAsync(
         Facility facility,
         CancellationToken ct = default
@@ -79,6 +91,9 @@ public class FacilityOperationalScopeGuard
             : NotFound("facility");
     }
 
+    /// <summary>
+    /// Verifies that the current user can access the specified facility resource profile.
+    /// </summary>
     public virtual async Task<Result> EnsureCanAccessAsync(
         FacilityResourceProfile profile,
         CancellationToken ct = default

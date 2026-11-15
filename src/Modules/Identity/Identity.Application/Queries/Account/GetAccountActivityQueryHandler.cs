@@ -20,6 +20,9 @@ public sealed class GetAccountActivityQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountActivityQueryHandler"/>.
+    /// </summary>
     public GetAccountActivityQueryHandler(
         ICurrentUser currentUser,
         IAuditLogRepository auditLogRepository,
@@ -33,6 +36,9 @@ public sealed class GetAccountActivityQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Retrieves personal audit log activity with database-level search and category filtering prior to pagination.
+    /// </summary>
     public async Task<Result<AccountActivityDto>> Handle(
         GetAccountActivityQuery request,
         CancellationToken ct
@@ -42,12 +48,17 @@ public sealed class GetAccountActivityQueryHandler
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
-        var items = await _auditLogRepository.GetSecurityEventsForUserAsync(
-            adminId,
-            page: 1,
-            pageSize: pageSize,
-            ct: ct
-        );
+        var items =
+            (
+                await _auditLogRepository.GetSecurityEventsForUserAsync(
+                    adminId,
+                    page: 1,
+                    pageSize: pageSize,
+                    search: request.Search,
+                    category: request.Category,
+                    ct: ct
+                )
+            ) ?? [];
 
         var dtos = new List<AccountAuditEntryDto>();
         var prevHash = "GENESIS-0000000000000000";

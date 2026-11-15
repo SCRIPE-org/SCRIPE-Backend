@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Tenant;
 public sealed class UpdateTenantPermissionsCommandValidator
     : AbstractValidator<UpdateTenantPermissionsCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateTenantPermissionsCommandValidator"/> class.
+    /// </summary>
     public UpdateTenantPermissionsCommandValidator()
     {
         RuleFor(v => v.TenantId).NotEmpty();

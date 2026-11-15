@@ -11,13 +11,16 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class MaintenanceBlock : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
+    /// <summary>Same-module reference to the schedulable resource under maintenance.</summary>
     public Guid ResourceId { get; set; }
 
     /// <summary>Half-open UTC interval [StartUtc, EndUtc) that is blocked for maintenance.</summary>
     public DateTime StartUtc { get; set; }
 
+    /// <summary>Exclusive UTC end timestamp of the maintenance interval.</summary>
     public DateTime EndUtc { get; set; }
 
     /// <summary>IANA timezone id the operator authored this maintenance block in — kept for explainability.</summary>
@@ -32,6 +35,7 @@ public class MaintenanceBlock : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Operator-facing reason — surfaced by the conflict engine as a machine-readable-adjacent explanation (Architecture Map §6.5).</summary>
     public string Reason { get; set; } = string.Empty;
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

@@ -8,10 +8,19 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface ITenantRepository : IRepository<Tenant, Guid>
 {
+    /// <summary>Gets a tenant by its unique code.</summary>
     Task<Tenant?> GetByCodeAsync(string code, CancellationToken ct = default);
+
+    /// <summary>Checks whether a tenant code is already taken by another tenant.</summary>
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>Gets direct child tenants of the specified parent tenant.</summary>
     Task<IReadOnlyList<Tenant>> GetChildrenAsync(Guid parentId, CancellationToken ct = default);
+
+    /// <summary>Gets the upward/downward hierarchy chain associated with a tenant.</summary>
     Task<IReadOnlyList<Tenant>> GetHierarchyAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>Gets the full descendant subtree starting from <paramref name="rootTenantId"/>.</summary>
     Task<IReadOnlyList<Tenant>> GetSubtreeAsync(Guid rootTenantId, CancellationToken ct = default);
 
     /// <summary>

@@ -5,29 +5,32 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.Authorization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Handler for GetBookingRequestByIdQuery.</summary>
 /// <summary>
-/// Represents the GetBookingRequestByIdQueryHandler type.
+/// Handles retrieval of a single booking request by encrypted identifier.
 /// </summary>
 public sealed class GetBookingRequestByIdQueryHandler
     : IRequestHandler<GetBookingRequestByIdQuery, Result<BookingRequestResponse>>
 {
     private readonly IBookingRequestRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l;
     private readonly IReservationRepository _reservations;
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetBookingRequestByIdQueryHandler"/> class.
+    /// </summary>
     public GetBookingRequestByIdQueryHandler(
         IBookingRequestRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         ILocalizer localizer,
         IReservationRepository reservations,
         ISchedulableResourceRepository resources,
@@ -36,13 +39,16 @@ public sealed class GetBookingRequestByIdQueryHandler
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _l = localizer;
         _reservations = reservations;
         _resources = resources;
         _scope = scope;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetBookingRequestByIdQuery"/> request.
+    /// </summary>
     public async Task<Result<BookingRequestResponse>> Handle(
         GetBookingRequestByIdQuery request,
         CancellationToken ct
@@ -78,6 +84,6 @@ public sealed class GetBookingRequestByIdQueryHandler
         )
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("bookingRequest"));
 
-        return _mapper.Map<BookingRequestResponse>(entity);
+        return entity.ToResponse(_secureIds);
     }
 }

@@ -666,7 +666,7 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
             + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
             + "::TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
-        [typeof(Identity.Application.Commands.TenantDomain.GetTenantDomainsQueryHandler)] =
+        [typeof(Identity.Application.Queries.TenantDomain.GetTenantDomainsQueryHandler)] =
             "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
             + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
             + "::GetTenantDomains_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
@@ -835,7 +835,7 @@ public sealed class AuthorizationRefusalCoverageTests
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant settings lookup.",
         [typeof(Identity.Application.Queries.Tenant.GetTenantStatsQueryHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant stats lookup.",
-        [typeof(Identity.Application.Queries.Tenant.UpdateTenantSettingsCommandHandler)] =
+        [typeof(Identity.Application.Commands.Tenant.UpdateTenantSettingsCommandHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant settings update. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::UpdateTenantSettings_RejectsTenantlessCallerBeforeReadingTenant.",
         [typeof(Identity.Application.Queries.UserGroup.GetUserGroupByIdQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group detail lookup.",

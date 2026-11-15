@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Menu;
 public sealed class SetRoleMenuVisibilityCommandValidator
     : AbstractValidator<SetRoleMenuVisibilityCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SetRoleMenuVisibilityCommandValidator"/> class.
+    /// </summary>
     public SetRoleMenuVisibilityCommandValidator()
     {
         RuleFor(v => v.RoleId).NotEmpty();

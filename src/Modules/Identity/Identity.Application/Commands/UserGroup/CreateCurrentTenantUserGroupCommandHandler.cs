@@ -29,6 +29,9 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateCurrentTenantUserGroupCommandHandler"/> class.
+    /// </summary>
     public CreateCurrentTenantUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
@@ -50,6 +53,9 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the create current tenant user group operation.
+    /// </summary>
     public async Task<Result<string>> Handle(
         CreateCurrentTenantUserGroupCommand request,
         CancellationToken ct

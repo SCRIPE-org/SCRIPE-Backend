@@ -8,6 +8,9 @@ namespace Venue.Application.Commands;
 public sealed class DeleteFacilityResourceProfileCommandValidator
     : AbstractValidator<DeleteFacilityResourceProfileCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="DeleteFacilityResourceProfileCommand"/>.
+    /// </summary>
     public DeleteFacilityResourceProfileCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

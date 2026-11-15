@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class ActivateAccountCommandValidator : AbstractValidator<ActivateAccountCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ActivateAccountCommandValidator"/> class.
+    /// </summary>
     public ActivateAccountCommandValidator()
     {
         RuleFor(v => v.Token).NotEmpty().MaximumLength(200);

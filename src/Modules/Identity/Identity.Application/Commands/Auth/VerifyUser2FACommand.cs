@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Identity.Application.DTOs.Auth;
@@ -10,8 +11,13 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record VerifyUser2FACommand(string Username, string Password, string Code)
     : ICommand<TokenResponse>,
+        IInvalidatesCache,
         IIdempotentCommand,
         IContainsSecretsInResponse
 {
+    /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when user 2FA login completes.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:"];
 }

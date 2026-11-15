@@ -10,9 +10,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class WorkspaceRepository : Repository<Workspace, Guid>, IWorkspaceRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="WorkspaceRepository"/>.
+    /// </summary>
     public WorkspaceRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<Workspace?> GetByKeyAsync(
         string key,
         CancellationToken cancellationToken = default
@@ -22,6 +26,7 @@ public class WorkspaceRepository : Repository<Workspace, Guid>, IWorkspaceReposi
             .FirstOrDefaultAsync(w => w.Key == key && !w.IsDeleted, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<List<Workspace>> GetAllEnabledAsync(
         CancellationToken cancellationToken = default
     )
@@ -33,6 +38,7 @@ public class WorkspaceRepository : Repository<Workspace, Guid>, IWorkspaceReposi
             .ToListAsync(cancellationToken);
     }
 
+    /// <inheritdoc />
     public new async Task<List<Workspace>> GetAllAsync(
         CancellationToken cancellationToken = default
     )

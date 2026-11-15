@@ -21,6 +21,9 @@ public sealed class DeleteVenueProfileCommandHandler
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteVenueProfileCommandHandler"/>.
+    /// </summary>
     public DeleteVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
@@ -36,6 +39,9 @@ public sealed class DeleteVenueProfileCommandHandler
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Soft-deletes the specified venue profile after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(DeleteVenueProfileCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);

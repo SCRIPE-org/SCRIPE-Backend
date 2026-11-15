@@ -26,6 +26,9 @@ public sealed class RemoveRoleFromAdminCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemoveRoleFromAdminCommandHandler"/> class.
+    /// </summary>
     public RemoveRoleFromAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
@@ -49,6 +52,9 @@ public sealed class RemoveRoleFromAdminCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the remove role from admin operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(RemoveRoleFromAdminCommand request, CancellationToken ct)
     {
         var adminId = _idEncryption.TryDecrypt(request.AdminId);

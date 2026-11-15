@@ -20,6 +20,9 @@ public sealed class RequestPasswordResetCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly ILogger<RequestPasswordResetCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RequestPasswordResetCommandHandler"/> class.
+    /// </summary>
     public RequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
@@ -33,6 +36,9 @@ public sealed class RequestPasswordResetCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the request password reset operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         RequestPasswordResetCommand request,
         CancellationToken ct

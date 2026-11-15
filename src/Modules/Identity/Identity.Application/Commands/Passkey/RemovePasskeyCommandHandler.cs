@@ -23,6 +23,9 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
     private readonly ILogger<RemovePasskeyHandler> _logger;
     private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemovePasskeyHandler"/> class.
+    /// </summary>
     public RemovePasskeyHandler(
         ICurrentUser currentUser,
         IAdminPasskeyRepository passkeyRepository,
@@ -42,6 +45,9 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
         _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Handles the remove passkey operation.
+    /// </summary>
     public async Task<Result> Handle(RemovePasskeyCommand request, CancellationToken ct)
     {
         var adminId = _currentUser.Id;

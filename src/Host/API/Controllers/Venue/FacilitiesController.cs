@@ -21,11 +21,13 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Venue")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
-public class FacilitiesController : ControllerBase
+public sealed class FacilitiesController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="FacilitiesController"/>.</summary>
     public FacilitiesController(ISender mediator)
     {
         _mediator = mediator;
@@ -43,8 +45,8 @@ public class FacilitiesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = new GetFacilitiesQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
@@ -83,15 +85,11 @@ public class FacilitiesController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return CreatedAtAction(
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
             nameof(GetById),
-            new { id = result.Value },
-            new { id = result.Value }
+            id => new { id },
+            id => new { id }
         );
     }
 
@@ -112,12 +110,7 @@ public class FacilitiesController : ControllerBase
         };
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -130,6 +123,6 @@ public class FacilitiesController : ControllerBase
         var command = new DeleteFacilityCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

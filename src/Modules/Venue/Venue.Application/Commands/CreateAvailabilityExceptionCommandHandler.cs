@@ -14,10 +14,7 @@ namespace Venue.Application.Commands;
 
 using Entity = Venue.Domain.Entities.AvailabilityException;
 
-/// <summary>Handler for CreateAvailabilityExceptionCommand.</summary>
-/// <summary>
-/// Represents the CreateAvailabilityExceptionCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="CreateAvailabilityExceptionCommand"/>.</summary>
 public sealed class CreateAvailabilityExceptionCommandHandler
     : IRequestHandler<CreateAvailabilityExceptionCommand, Result<string>>
 {
@@ -31,6 +28,9 @@ public sealed class CreateAvailabilityExceptionCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateAvailabilityExceptionCommandHandler"/>.
+    /// </summary>
     public CreateAvailabilityExceptionCommandHandler(
         ISchedulableResourceRepository resourceRepository,
         IAvailabilityExceptionRepository exceptionRepository,
@@ -54,6 +54,9 @@ public sealed class CreateAvailabilityExceptionCommandHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Creates an availability exception for the specified schedulable resource.
+    /// </summary>
     public async Task<Result<string>> Handle(
         CreateAvailabilityExceptionCommand request,
         CancellationToken ct

@@ -332,4 +332,47 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
             return new QuotaStatusSnapshot(true, 0, 0, 0, 0);
         }
     }
+
+    public async Task EnsureCounterAsync(
+        Guid tenantId,
+        string resourceType,
+        int maxLimit,
+        int currentUsed,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || string.IsNullOrWhiteSpace(resourceType))
+        {
+            return;
+        }
+
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            await repo.EnsureCounterAsync(tenantId, resourceType, maxLimit, currentUsed, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Error in EnsureCounterAsync for {TenantId}/{ResourceType} (Max={MaxLimit}, Used={CurrentUsed})",
+                tenantId,
+                resourceType,
+                maxLimit,
+                currentUsed
+            );
+
+            // Finite quotas (Max >= 0) must fail closed on provisioning errors rather than
+            // leaving TryReserveSlotsAsync to interpret a missing counter as unlimited (-1).
+            if (maxLimit >= 0)
+            {
+                throw;
+            }
+        }
+    }
 }

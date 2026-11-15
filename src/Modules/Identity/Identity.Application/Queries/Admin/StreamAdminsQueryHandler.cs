@@ -3,7 +3,6 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Application.Queries.Admin;
 
@@ -24,6 +23,7 @@ public sealed class StreamAdminsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>Initializes a new instance of <see cref="StreamAdminsQueryHandler"/>.</summary>
     public StreamAdminsQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
@@ -35,6 +35,7 @@ public sealed class StreamAdminsQueryHandler
         _idEncryption = idEncryption;
     }
 
+    /// <summary>Streams admin list responses matching the filter query without full list buffering.</summary>
     public async IAsyncEnumerable<AdminListResponse> Handle(
         StreamAdminsQuery request,
         [EnumeratorCancellation] CancellationToken cancellationToken
@@ -45,30 +46,16 @@ public sealed class StreamAdminsQueryHandler
             request.TenantId
             ?? (!_currentUser.IsSystemProtectedAdmin ? _currentUser.TenantId : null);
 
-        // Build query — push filters to DB via IQueryable
-        var query = _adminRepository
-            .AsNoTracking()
-            .Where(a => !a.IsDeleted)
-            .Where(a => effectiveTenantId == null || a.TenantId == effectiveTenantId)
-            .Where(a => request.IsActive == null || a.IsActive == request.IsActive)
-            .Where(a => request.IsSuperAdmin == null || a.IsSuperAdmin == request.IsSuperAdmin);
-
-        if (!string.IsNullOrWhiteSpace(request.Search))
-        {
-            var s = request.Search.ToLower();
-            query = query.Where(a =>
-                (a.Username != null && a.Username.ToLower().Contains(s))
-                || (a.FirstName != null && a.FirstName.ToLower().Contains(s))
-                || (a.LastName != null && a.LastName.ToLower().Contains(s))
-                || (a.Email != null && a.Email.ToLower().Contains(s))
-            );
-        }
-
-        // AsAsyncEnumerable() streams from EF Core without buffering
+        // Stream filtered records from repository without exposing EF Core to Application layer
         await foreach (
-            var admin in query
-                .OrderBy(a => a.Username)
-                .AsAsyncEnumerable()
+            var admin in _adminRepository
+                .StreamFilteredAsync(
+                    effectiveTenantId,
+                    request.IsActive,
+                    request.IsSuperAdmin,
+                    request.Search,
+                    cancellationToken
+                )
                 .WithCancellation(cancellationToken)
         )
         {

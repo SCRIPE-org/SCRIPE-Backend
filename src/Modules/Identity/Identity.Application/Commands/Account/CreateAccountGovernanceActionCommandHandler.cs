@@ -23,6 +23,9 @@ public sealed class CreateAccountGovernanceActionCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateAccountGovernanceActionCommandHandler"/>.
+    /// </summary>
     public CreateAccountGovernanceActionCommandHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
@@ -40,6 +43,9 @@ public sealed class CreateAccountGovernanceActionCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles creation of an account governance action such as a timed authority delegation.
+    /// </summary>
     public async Task<Result<AccountDelegationItemDto>> Handle(
         CreateAccountGovernanceActionCommand request,
         CancellationToken ct

@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class TenantMembershipConfiguration : IEntityTypeConfiguration<TenantMembership>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<TenantMembership> builder)
     {
         builder.HasKey(m => m.Id);

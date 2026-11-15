@@ -13,6 +13,7 @@ namespace Identity.Application.Queries.Account;
 
 /// <summary>
 /// Query handler for <see cref="GetAccountSecurityQuery"/>.
+/// Reads password, 2FA, passkey, Sudo, and CIDR allowlist posture without mutating persistence.
 /// </summary>
 public sealed class GetAccountSecurityQueryHandler
     : IRequestHandler<GetAccountSecurityQuery, Result<AccountSecurityDto>>
@@ -23,9 +24,11 @@ public sealed class GetAccountSecurityQueryHandler
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountSecurityQueryHandler"/>.
+    /// </summary>
     public GetAccountSecurityQueryHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
@@ -33,7 +36,6 @@ public sealed class GetAccountSecurityQueryHandler
         ISovereignAccountRepository sovereignRepository,
         ISovereignAccountSecurityEvaluator securityEvaluator,
         IIdEncryptionService idEncryption,
-        IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
@@ -43,10 +45,12 @@ public sealed class GetAccountSecurityQueryHandler
         _sovereignRepository = sovereignRepository;
         _securityEvaluator = securityEvaluator;
         _idEncryption = idEncryption;
-        _unitOfWork = unitOfWork;
         _l = localizer;
     }
 
+    /// <summary>
+    /// Returns the administrator's current security posture and optimistic concurrency token.
+    /// </summary>
     public async Task<Result<AccountSecurityDto>> Handle(
         GetAccountSecurityQuery request,
         CancellationToken ct
@@ -59,14 +63,9 @@ public sealed class GetAccountSecurityQueryHandler
         if (admin is null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(
-            adminId,
-            admin.TenantId,
-            ct
-        );
-        await _unitOfWork.SaveChangesAsync(ct);
+        var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(adminId, ct);
 
-        var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId, ct);
+        var passkeys = (await _passkeyRepository.GetByAdminIdAsync(adminId, ct)) ?? [];
         var passkeyDtos = passkeys
             .Select(p => new PasskeyListResponse(
                 _idEncryption.Encrypt(p.Id),
@@ -88,7 +87,7 @@ public sealed class GetAccountSecurityQueryHandler
         }
 
         List<string> cidrs = ["0.0.0.0/0"];
-        if (!string.IsNullOrWhiteSpace(secProfile.AllowedCidrsJson))
+        if (!string.IsNullOrWhiteSpace(secProfile?.AllowedCidrsJson))
         {
             try
             {
@@ -127,7 +126,8 @@ public sealed class GetAccountSecurityQueryHandler
             sudoExpiresAt,
             cidrs,
             _currentUser.IpAddress ?? "127.0.0.1",
-            ipAllowed
+            ipAllowed,
+            secProfile?.RowVersion
         );
     }
 }

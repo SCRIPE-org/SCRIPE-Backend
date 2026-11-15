@@ -6,5 +6,8 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public interface IHasRowVersion
 {
+    /// <summary>
+    /// Gets or sets the optimistic concurrency token for this entity.
+    /// </summary>
     byte[] RowVersion { get; set; }
 }

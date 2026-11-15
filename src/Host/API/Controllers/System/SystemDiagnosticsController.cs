@@ -11,8 +11,6 @@ namespace API.Controllers;
 
 /// <summary>
 /// Lightweight diagnostic endpoint for environment verification and database targeting verification.
-/// Used by automated acceptance test runners (e.g. Playwright) to guarantee the backend API is
-/// actively connected to an isolated test database (e.g. SCRIPE_UAT) before executing mutating tests.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -20,20 +18,29 @@ namespace API.Controllers;
 [BelongsToModule("System")]
 [AllowAnonymous]
 [EnableRateLimiting("per-user")]
-public class SystemDiagnosticsController : ControllerBase
+public sealed class SystemDiagnosticsController : ControllerBase
 {
     private readonly IConfiguration _configuration;
     private readonly IHostEnvironment _environment;
 
-    public SystemDiagnosticsController(IConfiguration configuration, IHostEnvironment environment)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SystemDiagnosticsController"/> class.
+    /// </summary>
+    /// <param name="configuration">The application configuration provider.</param>
+    /// <param name="environment">The hosting environment descriptor.</param>
+    public SystemDiagnosticsController(
+        IConfiguration configuration,
+        IHostEnvironment environment
+    )
     {
         _configuration = configuration;
         _environment = environment;
     }
 
     /// <summary>
-    /// Returns the active database targeting parameters (database name, server host, and port).
+    /// Returns the active database targeting parameters including database name, server host, and port.
     /// </summary>
+    /// <returns>The active database target diagnostic payload, or 404 when disabled.</returns>
     [HttpGet("database-target")]
     [ProducesResponseType(typeof(DatabaseTargetDiagnosticResponse), StatusCodes.Status200OK)]
     public IActionResult GetDatabaseTarget()
@@ -63,17 +70,4 @@ public class SystemDiagnosticsController : ControllerBase
 
         return Ok(response);
     }
-}
-
-/// <summary>
-/// Response payload for database target diagnostic endpoint.
-/// </summary>
-public class DatabaseTargetDiagnosticResponse
-{
-    public string Database { get; set; } = string.Empty;
-    public string Server { get; set; } = string.Empty;
-    public int Port { get; set; }
-    public string Environment { get; set; } = string.Empty;
-    public string Provider { get; set; } = string.Empty;
-    public string Mode { get; set; } = string.Empty;
 }

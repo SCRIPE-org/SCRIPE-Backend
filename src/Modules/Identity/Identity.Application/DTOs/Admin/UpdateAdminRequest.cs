@@ -14,5 +14,6 @@ public sealed record UpdateAdminRequest(
     bool? IsActive
 )
 {
+    /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
     public byte[]? RowVersion { get; set; }
 }

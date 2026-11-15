@@ -10,6 +10,9 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class BiometricSudoVerifyCommandValidator
     : AbstractValidator<BiometricSudoVerifyCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BiometricSudoVerifyCommandValidator"/> class.
+    /// </summary>
     public BiometricSudoVerifyCommandValidator()
     {
         RuleFor(v => v.CredentialIdBase64).NotEmpty().MaximumLength(2048);

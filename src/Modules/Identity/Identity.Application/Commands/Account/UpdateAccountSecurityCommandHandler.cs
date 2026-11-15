@@ -30,6 +30,9 @@ public sealed class UpdateAccountSecurityCommandHandler
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateAccountSecurityCommandHandler"/>.
+    /// </summary>
     public UpdateAccountSecurityCommandHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
@@ -55,6 +58,9 @@ public sealed class UpdateAccountSecurityCommandHandler
         _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Executes Sudo elevation, IP CIDR allowlist updates, or emergency lockdown after validating concurrency.
+    /// </summary>
     public async Task<Result<AccountSecurityDto>> Handle(
         UpdateAccountSecurityCommand request,
         CancellationToken ct
@@ -74,19 +80,23 @@ public sealed class UpdateAccountSecurityCommandHandler
             ct
         );
 
+        var expectedRowVersion = p.RowVersion ?? request.RowVersion;
+        if (
+            expectedRowVersion is { Length: > 0 }
+            && !AccountConcurrencyHelper.MatchesVersion(secProfile.RowVersion, expectedRowVersion)
+        )
+        {
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "CONFLICT: Your security profile was modified by another session. Please refresh and retry."
+            );
+        }
+
         if (p.TriggerEmergencyLockdown)
         {
             var phrase = p.LockdownConfirmationPhrase?.Trim() ?? string.Empty;
-            var matchesUsername = string.Equals(
-                phrase,
-                admin.Username,
-                StringComparison.OrdinalIgnoreCase
-            );
-            var matchesLockdown = string.Equals(
-                phrase,
-                "LOCKDOWN",
-                StringComparison.OrdinalIgnoreCase
-            );
+            var matchesUsername = string.Equals(phrase, admin.Username, StringComparison.OrdinalIgnoreCase);
+            var matchesLockdown = string.Equals(phrase, "LOCKDOWN", StringComparison.OrdinalIgnoreCase);
 
             if (!matchesUsername && !matchesLockdown)
             {
@@ -104,14 +114,7 @@ public sealed class UpdateAccountSecurityCommandHandler
 
             await _auditService.LogSecurityEventAsync(
                 "Account.EmergencyLockdown",
-                JsonSerializer.Serialize(
-                    new
-                    {
-                        AdminId = adminId,
-                        Username = admin.Username,
-                        ConfirmedBy = phrase,
-                    }
-                ),
+                JsonSerializer.Serialize(new { AdminId = adminId, admin.Username, ConfirmedBy = phrase }),
                 ct
             );
 
@@ -151,7 +154,15 @@ public sealed class UpdateAccountSecurityCommandHandler
             );
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        secProfile.AdvanceRowVersion();
+
+        var conflict = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
+            _unitOfWork,
+            "Your security profile was modified by another session. Please refresh and retry.",
+            ct
+        );
+        if (conflict is not null)
+            return conflict;
 
         return await _sender.Send(new GetAccountSecurityQuery(), ct);
     }

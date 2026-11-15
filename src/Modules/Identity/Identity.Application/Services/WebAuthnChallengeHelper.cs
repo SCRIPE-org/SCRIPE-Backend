@@ -3,17 +3,6 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Cached WebAuthn challenge representation for low-latency zero-padding mismatch handshakes.
-/// </summary>
-public sealed record CachedWebAuthnChallenge(
-    Guid? AdminId,
-    byte[] ChallengeBytes,
-    string CeremonyType,
-    DateTime ExpiresAt,
-    Guid? ChallengeId = null
-);
-
-/// <summary>
 /// Helper class for parsing WebAuthn challenge values and detecting devices.
 /// </summary>
 public static class WebAuthnChallengeHelper

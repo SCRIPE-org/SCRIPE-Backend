@@ -25,6 +25,9 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteRoleCommandHandler"/> class.
+    /// </summary>
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -50,6 +53,9 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the delete role operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteRoleCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);

@@ -406,7 +406,7 @@ public sealed class CrmMultiSheetEndToEndTests
             userId: harness.CurrentUser.Id,
             tenantId: tenantId,
             category: NotificationCategory.System,
-            actionUrl: "/admin/data-exchange",
+            actionUrl: "/data-exchange",
             metadataJson: Arg.Any<string?>(),
             ct: Arg.Any<CancellationToken>()
         );

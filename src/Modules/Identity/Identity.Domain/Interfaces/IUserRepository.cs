@@ -8,6 +8,7 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IUserRepository : IRepository<User, Guid>
 {
+    /// <summary>Gets a user by username or email.</summary>
     Task<User?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
 
     /// <summary>
@@ -21,13 +22,21 @@ public interface IUserRepository : IRepository<User, Guid>
         Guid? tenantId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>Gets a user by phone number.</summary>
     Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default);
+
+    /// <summary>Gets a user matching the specified normalized phone number.</summary>
     Task<User?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default);
+
+    /// <summary>Checks whether a username is already taken by another user.</summary>
     Task<bool> UsernameExistsAsync(
         string username,
         Guid? excludeId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>Checks whether an email address is already registered to another user.</summary>
     Task<bool> EmailExistsAsync(
         string email,
         Guid? excludeId = null,

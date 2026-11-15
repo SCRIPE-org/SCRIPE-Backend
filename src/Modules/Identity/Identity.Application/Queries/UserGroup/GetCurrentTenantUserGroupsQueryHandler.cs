@@ -23,6 +23,13 @@ public sealed class GetCurrentTenantUserGroupsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetCurrentTenantUserGroupsQueryHandler"/>.
+    /// </summary>
+    /// <param name="repo">Repository for querying user group entities.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetCurrentTenantUserGroupsQueryHandler(
         IUserGroupRepository repo,
         ICurrentUser currentUser,
@@ -36,6 +43,12 @@ public sealed class GetCurrentTenantUserGroupsQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetCurrentTenantUserGroupsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PagedResult<UserGroupListItemResponse>>> Handle(
         GetCurrentTenantUserGroupsQuery request,
         CancellationToken ct

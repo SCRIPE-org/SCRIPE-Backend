@@ -31,6 +31,9 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     private readonly ITenantDomainRepository _tenantDomainRepository;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteTenantCommandHandler"/> class.
+    /// </summary>
     public DeleteTenantCommandHandler(
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
@@ -66,6 +69,9 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the delete tenant operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteTenantCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);

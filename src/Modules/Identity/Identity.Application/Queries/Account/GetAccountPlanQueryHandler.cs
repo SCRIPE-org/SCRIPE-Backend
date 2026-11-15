@@ -21,16 +21,17 @@ public sealed class GetAccountPlanQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IAdminRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountPlanQueryHandler"/>.
+    /// </summary>
     public GetAccountPlanQueryHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
-        IIdentityUnitOfWork unitOfWork,
         IMapper mapper,
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null
@@ -39,12 +40,14 @@ public sealed class GetAccountPlanQueryHandler
         _currentUser = currentUser;
         _adminRepository = adminRepository;
         _sovereignRepository = sovereignRepository;
-        _unitOfWork = unitOfWork;
         _mapper = mapper;
         _l = localizer;
         _featureChecker = featureChecker;
     }
 
+    /// <summary>
+    /// Returns the administrator's subscription plan, capability matrix, and quota gauges without mutating persistence.
+    /// </summary>
     public async Task<Result<AccountPlanDto>> Handle(
         GetAccountPlanQuery request,
         CancellationToken ct
@@ -58,12 +61,7 @@ public sealed class GetAccountPlanQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var mapped = _mapper.Map<AdminResponse>(admin);
-        var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(
-            adminId,
-            admin.TenantId,
-            ct
-        );
-        await _unitOfWork.SaveChangesAsync(ct);
+        var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(adminId, ct);
 
         var usage = await _sovereignRepository.GetResourceUsageCountsAsync(
             adminId,
@@ -164,8 +162,8 @@ public sealed class GetAccountPlanQueryHandler
             daysRemaining,
             assignedSeatType,
             slaTierLabel,
-            secProfile.SupportVerificationPin ?? "842-910",
-            secProfile.SupportPinExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15),
+            secProfile?.SupportVerificationPin ?? "842-910",
+            secProfile?.SupportPinExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15),
             capabilities,
             quotas
         );

@@ -26,6 +26,9 @@ public sealed class CreateOAuthApplicationCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly BrandingSettings _brandingSettings;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateOAuthApplicationCommandHandler"/> class.
+    /// </summary>
     public CreateOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
@@ -45,6 +48,9 @@ public sealed class CreateOAuthApplicationCommandHandler
         _brandingSettings = brandingSettings.Value;
     }
 
+    /// <summary>
+    /// Handles the create o auth application operation.
+    /// </summary>
     public async Task<Result<CreateOAuthApplicationResult>> Handle(
         CreateOAuthApplicationCommand request,
         CancellationToken ct

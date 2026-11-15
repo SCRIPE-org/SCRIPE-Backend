@@ -9,6 +9,9 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPreference>
 {
+    /// <summary>
+    /// Configures the <see cref="AdminPreference"/> entity mapping.
+    /// </summary>
     public void Configure(EntityTypeBuilder<AdminPreference> builder)
     {
         builder.ToTable("admin_preferences", "identity");
@@ -27,6 +30,7 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPrefer
         builder.Property(x => x.NotificationMatrixJson).HasMaxLength(4000);
         builder.Property(x => x.LaunchpadHotkeysJson).HasMaxLength(4000);
         builder.Property(x => x.SavedPresetsJson).HasMaxLength(4000);
+        builder.Property(x => x.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasIndex(x => x.AdminId).IsUnique();
         builder.HasIndex(x => x.TenantId);

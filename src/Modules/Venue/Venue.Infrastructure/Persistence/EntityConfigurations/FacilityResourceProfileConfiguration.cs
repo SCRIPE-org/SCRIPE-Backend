@@ -10,6 +10,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 public class FacilityResourceProfileConfiguration
     : IEntityTypeConfiguration<FacilityResourceProfile>
 {
+    /// <summary>
+    /// Configures the database schema, owned policies, and indexes for <see cref="FacilityResourceProfile"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="FacilityResourceProfile"/>.</param>
     public void Configure(EntityTypeBuilder<FacilityResourceProfile> builder)
     {
         builder.ToTable("FacilityResourceProfiles");

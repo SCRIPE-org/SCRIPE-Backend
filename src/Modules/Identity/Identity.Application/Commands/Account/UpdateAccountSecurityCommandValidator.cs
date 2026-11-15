@@ -9,6 +9,9 @@ namespace Identity.Application.Commands.Account;
 public sealed class UpdateAccountSecurityCommandValidator
     : AbstractValidator<UpdateAccountSecurityCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="UpdateAccountSecurityCommand"/>.
+    /// </summary>
     public UpdateAccountSecurityCommandValidator()
     {
         RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);

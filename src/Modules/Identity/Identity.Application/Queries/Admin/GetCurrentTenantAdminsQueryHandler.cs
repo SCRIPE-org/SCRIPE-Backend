@@ -18,6 +18,12 @@ public sealed class GetCurrentTenantAdminsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetCurrentTenantAdminsQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     public GetCurrentTenantAdminsQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
@@ -29,6 +35,12 @@ public sealed class GetCurrentTenantAdminsQueryHandler
         _mapper = mapper;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetCurrentTenantAdminsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PagedResult<AdminListResponse>>> Handle(
         GetCurrentTenantAdminsQuery request,
         CancellationToken ct

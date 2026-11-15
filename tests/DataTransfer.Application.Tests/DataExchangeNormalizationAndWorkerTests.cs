@@ -348,7 +348,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
 
         var entities = rootGroup.Children![0];
         entities.Slug.Should().Be("data-transfer-entities");
-        entities.Route.Should().Be("/admin/data-exchange");
+        entities.Route.Should().Be("/data-exchange");
         entities.Icon.Should().Be("Database");
         entities.Resource.Should().Be("datatransfer.jobs.view");
         entities.FeatureFlag.Should().Be("DataTransfer.Access");
@@ -357,7 +357,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
 
         var jobs = rootGroup.Children[1];
         jobs.Slug.Should().Be("data-transfer-jobs");
-        jobs.Route.Should().Be("/admin/data-exchange/jobs");
+        jobs.Route.Should().Be("/data-exchange/jobs");
         jobs.Icon.Should().Be("History");
         jobs.Resource.Should().Be("datatransfer.jobs.view");
         jobs.FeatureFlag.Should().Be("DataTransfer.Access");
@@ -366,7 +366,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
 
         var presets = rootGroup.Children[2];
         presets.Slug.Should().Be("data-transfer-presets");
-        presets.Route.Should().Be("/admin/data-exchange/presets");
+        presets.Route.Should().Be("/data-exchange/presets");
         presets.Icon.Should().Be("SlidersHorizontal");
         presets.Resource.Should().Be("datatransfer.presets.view");
         presets.FeatureFlag.Should().Be("DataTransfer.Access");
@@ -530,6 +530,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         var rows251 = Enumerable.Range(1, 251)
             .Select(i => (IReadOnlyList<string>)[$"P-{i:D3}", $"Player {i}", $"player{i}@club.test"])
             .ToList();
+        var rows251Batch2 = Enumerable.Range(252, 251)
+            .Select(i => (IReadOnlyList<string>)[$"P-{i:D3}", $"Player {i}", $"player{i}@club.test"])
+            .ToList();
 
         Guid fallbackJobId;
         Guid queuedJobId;
@@ -550,7 +553,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         dbJob1.RowVersion = Guid.NewGuid().ToByteArray();
         await tenantDb.SaveChangesAsync();
 
-        using (var xlsx2 = BuildPlayersWorkbook(rows251))
+        using (var xlsx2 = BuildPlayersWorkbook(rows251Batch2))
         {
             var inspect2 = await tenantOrch.InspectUploadAsync("test.player", xlsx2, "batch2.xlsx", multiSheet: false);
             inspect2.IsSuccess.Should().BeTrue();

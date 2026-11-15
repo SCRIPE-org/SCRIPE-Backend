@@ -5,28 +5,31 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.Authorization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Handler for GetAvailabilityExceptionByIdQuery.</summary>
 /// <summary>
-/// Represents the GetAvailabilityExceptionByIdQueryHandler type.
+/// Handles retrieval of a single availability exception by encrypted identifier.
 /// </summary>
 public sealed class GetAvailabilityExceptionByIdQueryHandler
     : IRequestHandler<GetAvailabilityExceptionByIdQuery, Result<AvailabilityExceptionResponse>>
 {
     private readonly IAvailabilityExceptionRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l;
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetAvailabilityExceptionByIdQueryHandler"/> class.
+    /// </summary>
     public GetAvailabilityExceptionByIdQueryHandler(
         IAvailabilityExceptionRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
         VenueOperationalScopeGuard scope
@@ -34,12 +37,15 @@ public sealed class GetAvailabilityExceptionByIdQueryHandler
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _l = localizer;
         _resources = resources;
         _scope = scope;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetAvailabilityExceptionByIdQuery"/> request.
+    /// </summary>
     public async Task<Result<AvailabilityExceptionResponse>> Handle(
         GetAvailabilityExceptionByIdQuery request,
         CancellationToken ct
@@ -70,6 +76,6 @@ public sealed class GetAvailabilityExceptionByIdQueryHandler
         )
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityException"));
 
-        return _mapper.Map<AvailabilityExceptionResponse>(entity);
+        return entity.ToResponse(_secureIds);
     }
 }

@@ -18,6 +18,9 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyPhoneCommandHandler"/> class.
+    /// </summary>
     public VerifyPhoneCommandHandler(
         IOtpService otpService,
         IUserRepository userRepository,
@@ -31,6 +34,9 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the verify phone operation.
+    /// </summary>
     public async Task<Result> Handle(VerifyPhoneCommand request, CancellationToken ct)
     {
         // Verify OTP

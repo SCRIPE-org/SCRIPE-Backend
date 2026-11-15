@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminPasskeyConfiguration : IEntityTypeConfiguration<AdminPasskey>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AdminPasskey> builder)
     {
         builder.HasKey(p => p.Id);

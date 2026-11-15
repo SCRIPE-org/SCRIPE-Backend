@@ -4,9 +4,6 @@ using Venue.Domain.Entities;
 namespace Venue.Application.DTOs;
 
 /// <summary>Update facilityResourceProfile request DTO. FacilityId is immutable and not included.</summary>
-/// <summary>
-/// Represents the UpdateFacilityResourceProfileRequest type.
-/// </summary>
 public sealed record UpdateFacilityResourceProfileRequest(
     [Required] [MaxLength(50)] string Code,
     [Required] [MaxLength(200)] string Name,

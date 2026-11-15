@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 public sealed class ProcessOidcCallbackCommandValidator
     : AbstractValidator<ProcessOidcCallbackCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ProcessOidcCallbackCommandValidator"/> class.
+    /// </summary>
     public ProcessOidcCallbackCommandValidator()
     {
         RuleFor(v => v.ProviderId).NotEmpty();

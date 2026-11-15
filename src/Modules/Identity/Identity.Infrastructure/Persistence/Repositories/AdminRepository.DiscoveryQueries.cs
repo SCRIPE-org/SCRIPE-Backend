@@ -1,0 +1,226 @@
+using System.Runtime.CompilerServices;
+using Identity.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// Cross-tenant login discovery, token lookup, and filtered streaming queries for <see cref="AdminRepository"/>.
+/// </summary>
+public partial class AdminRepository
+{
+    /// <summary>
+    /// Retrieves a tracked administrator across all tenants matching the specified account setup token hash.
+    /// </summary>
+    public async Task<Admin?> GetBySetupTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    )
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.AccountSetupTokenHash == tokenHash)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Retrieves a tracked administrator across all tenants matching the specified magic-link token hash.
+    /// </summary>
+    public async Task<Admin?> GetByMagicLinkTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    )
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.MagicLinkTokenHash == tokenHash)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Retrieves all non-expired administrator accounts matching a magic-link token hash across workspaces.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> GetAllByMagicLinkTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    )
+    {
+        var now = DateTime.UtcNow;
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
+            .Where(a =>
+                !a.IsDeleted
+                && a.MagicLinkTokenHash == tokenHash
+                && a.MagicLinkTokenExpiry != null
+                && a.MagicLinkTokenExpiry > now
+            )
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Discovers all non-deleted administrator workspaces associated with an email address without tracking.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(
+        string email,
+        CancellationToken ct = default
+    )
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .AsNoTracking()
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Retrieves a tracked administrator by email across tenants for password reset initiation.
+    /// </summary>
+    public async Task<Admin?> GetByEmailForPasswordResetAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.Email == email);
+
+        if (tenantId.HasValue)
+        {
+            return await query.FirstOrDefaultAsync(a => a.TenantId == tenantId.Value, ct);
+        }
+
+        return await query.OrderBy(a => a.TenantId == null ? 0 : 1).FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Retrieves all tracked administrator records matching an email across tenants for unified password reset.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(
+        string email,
+        CancellationToken ct = default
+    )
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Directly updates the magic-link token hash and expiration across the specified administrator IDs.
+    /// </summary>
+    public async Task UpdateMagicLinkTokenAsync(
+        IReadOnlyList<Guid> adminIds,
+        string tokenHash,
+        DateTime expiry,
+        CancellationToken ct = default
+    )
+    {
+        await AsQueryable()
+            .IgnoreQueryFilters()
+            .Where(a => adminIds.Contains(a.Id))
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(a => a.MagicLinkTokenHash, tokenHash)
+                        .SetProperty(a => a.MagicLinkTokenExpiry, expiry),
+                ct
+            );
+    }
+
+    /// <summary>
+    /// Retrieves all tracked administrator records matching an email with tenant settings for workspace login discovery.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(
+        string email,
+        CancellationToken ct = default
+    )
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
+            .Where(a => !a.IsDeleted && a.Email == email)
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Finds all active, non-deleted administrator workspaces matching an email, username, or phone number.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> FindByIdentifierAcrossTenantsAsync(
+        string identifier,
+        CancellationToken ct = default
+    )
+    {
+        var normalized = identifier.Trim().ToLowerInvariant();
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
+            .Where(a =>
+                !a.IsDeleted
+                && a.IsActive
+                && (
+                    a.Email.ToLower() == normalized
+                    || a.Username.ToLower() == normalized
+                    || (a.PhoneNumber != null && a.PhoneNumber == identifier.Trim())
+                )
+            )
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .AsNoTracking()
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async IAsyncEnumerable<Admin> StreamFilteredAsync(
+        Guid? tenantId,
+        bool? isActive,
+        bool? isSuperAdmin,
+        string? search,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default
+    )
+    {
+        var query = AsNoTracking()
+            .Where(a => !a.IsDeleted)
+            .Where(a => tenantId == null || a.TenantId == tenantId)
+            .Where(a => isActive == null || a.IsActive == isActive)
+            .Where(a => isSuperAdmin == null || a.IsSuperAdmin == isSuperAdmin);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim().ToLowerInvariant();
+            query = query.Where(a =>
+                (a.Username != null && a.Username.ToLower().Contains(s))
+                || (a.FirstName != null && a.FirstName.ToLower().Contains(s))
+                || (a.LastName != null && a.LastName.ToLower().Contains(s))
+                || (a.Email != null && a.Email.ToLower().Contains(s))
+            );
+        }
+
+        await foreach (
+            var admin in query
+                .OrderBy(a => a.Username)
+                .AsAsyncEnumerable()
+                .WithCancellation(cancellationToken)
+        )
+        {
+            yield return admin;
+        }
+    }
+}

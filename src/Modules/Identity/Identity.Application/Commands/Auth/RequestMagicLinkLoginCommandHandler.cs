@@ -40,6 +40,9 @@ public sealed class RequestMagicLinkLoginCommandHandler
 
     private static readonly TimeSpan TokenTtl = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RequestMagicLinkLoginCommandHandler"/> class.
+    /// </summary>
     public RequestMagicLinkLoginCommandHandler(
         IAdminRepository adminRepository,
         IEmailSender emailSender,
@@ -57,6 +60,9 @@ public sealed class RequestMagicLinkLoginCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the request magic link login operation.
+    /// </summary>
     public async Task<Result<MagicLinkRequestResult>> Handle(
         RequestMagicLinkLoginCommand request,
         CancellationToken ct

@@ -22,6 +22,9 @@ public sealed class RequestPhoneOtpLoginCommandHandler
     private readonly ISmsSender _smsSender;
     private readonly ILogger<RequestPhoneOtpLoginCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RequestPhoneOtpLoginCommandHandler"/> class.
+    /// </summary>
     public RequestPhoneOtpLoginCommandHandler(
         IAdminRepository adminRepository,
         IOtpService otpService,
@@ -35,6 +38,9 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the request phone otp login operation.
+    /// </summary>
     public async Task<Result<PhoneOtpRequestResponse>> Handle(
         RequestPhoneOtpLoginCommand request,
         CancellationToken ct

@@ -20,6 +20,9 @@ public sealed class SendEmailVerificationCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SendEmailVerificationCommandHandler"/> class.
+    /// </summary>
     public SendEmailVerificationCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
@@ -33,6 +36,9 @@ public sealed class SendEmailVerificationCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the send email verification operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         SendEmailVerificationCommand request,
         CancellationToken ct

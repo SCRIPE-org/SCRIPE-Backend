@@ -26,10 +26,13 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/qr-login")]
 [BelongsToModule("Auth")]
-public class QrLoginController : ControllerBase
+public sealed class QrLoginController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="QrLoginController"/>.
+    /// </summary>
     public QrLoginController(ISender mediator) => _mediator = mediator;
 
     /// <summary>
@@ -52,12 +55,12 @@ public class QrLoginController : ControllerBase
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
+    /// <summary>
+    /// Poll the current status of a QR login session.
+    /// </summary>
     [HttpGet("session/{sessionId}/status")]
     [AllowAnonymous]
     [EnableRateLimiting("qr-poll")]
@@ -66,7 +69,7 @@ public class QrLoginController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CheckStatus(string sessionId, CancellationToken ct)
     {
-        var result = await _mediator.Send(new CheckQrSessionStatusQuery(sessionId), ct);
+        var result = await _mediator.Send(new CheckQrSessionStatusCommand(sessionId), ct);
 
         if (!result.IsSuccess)
         {
@@ -99,10 +102,7 @@ public class QrLoginController : ControllerBase
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -121,9 +121,6 @@ public class QrLoginController : ControllerBase
     {
         var result = await _mediator.Send(new RejectQrSessionCommand(body.SessionToken), ct);
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok();
+        return this.ToIdempotentOkResult(result);
     }
 }

@@ -7,7 +7,7 @@ namespace Identity.Domain.Entities;
 /// Administrator entity representing a platform or tenant-level administrator account.
 /// Implements aggregate root behavior for identity management and security controls.
 /// </summary>
-public partial class Admin : AggregateRoot<Guid>
+public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>The administrator's first name.</summary>
     [AuditRedacted]
@@ -193,8 +193,18 @@ public partial class Admin : AggregateRoot<Guid>
     /// Transient group restriction rules populated during authorization token generation.
     /// </summary>
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public List<(
+    public IReadOnlyCollection<(
         string PermissionCode,
         string RestrictedFieldsJson
     )> GroupRestrictions { get; set; } = [];
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

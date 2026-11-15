@@ -1,17 +1,15 @@
 ﻿namespace Venue.Domain.Entities;
 
+// ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
 /// <summary>
 /// Owned value object: the capacity policy for a leaf (non-composite) <see cref="SchedulableResource"/>.
 /// A composite resource (<see cref="SchedulableResource.IsComposite"/> true) has no capacity policy
 /// of its own — its bookable capacity is the aggregate of its children, which is a Slice B
 /// conflict-engine concern, not modeled here.
 /// </summary>
-// ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
-/// <summary>
-/// Represents the CapacityPolicy type.
-/// </summary>
 public class CapacityPolicy
 {
+    /// <summary>Allocation mode governing whether usage is exclusive or pooled across concurrent units.</summary>
     public ResourceAllocationMode AllocationMode { get; set; } = ResourceAllocationMode.SingleUnit;
 
     /// <summary>Maximum concurrent bookings this resource accepts (must be &gt;= 1).</summary>

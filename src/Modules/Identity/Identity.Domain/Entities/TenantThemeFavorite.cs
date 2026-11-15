@@ -6,7 +6,7 @@ namespace Identity.Domain.Entities;
 /// Tracks per-admin theme favorites in the marketplace.
 /// Allows admins to bookmark themes they're interested in.
 /// </summary>
-public class TenantThemeFavorite : Entity<Guid>
+public class TenantThemeFavorite : AuditableEntity<Guid>
 {
     /// <summary>
     /// The tenant the admin belongs to.
@@ -29,7 +29,12 @@ public class TenantThemeFavorite : Entity<Guid>
     public DateTime FavoritedAt { get; set; } = DateTime.UtcNow;
 
     // Navigation
+    /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant? Tenant { get; set; }
+
+    /// <summary>Navigation property to the administrator who favorited the theme.</summary>
     public virtual Admin? Admin { get; set; }
+
+    /// <summary>Navigation property to the favorited login theme.</summary>
     public virtual LoginTheme? LoginTheme { get; set; }
 }

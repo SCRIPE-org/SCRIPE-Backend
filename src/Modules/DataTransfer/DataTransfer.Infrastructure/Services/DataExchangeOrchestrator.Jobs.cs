@@ -132,6 +132,80 @@ public sealed partial class DataExchangeOrchestrator
             return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found."));
 
         var isRejected = string.Equals(artifactKind, "rejected", StringComparison.OrdinalIgnoreCase);
+        var isExport = string.Equals(artifactKind, "export", StringComparison.OrdinalIgnoreCase);
+        if (!isRejected && !isExport)
+        {
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.Validation("DataTransfer.InvalidArtifactKind", $"Unsupported artifact kind '{artifactKind}'. Expected 'rejected' or 'export'.")
+            );
+        }
+
+        var requiredFeature = isRejected ? "DataTransfer.Import" : "DataTransfer.Export";
+        if (!await IsFeatureEnabledAsync(tenantId, requiredFeature, ct))
+        {
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.Forbidden("DataTransfer.FeatureDisabled", $"Feature '{requiredFeature}' is not enabled for this edition.")
+            );
+        }
+
+        if (job.IsMultiSheet)
+        {
+            if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.MultiSheetMigration", ct))
+            {
+                return Result.Failure<DataExchangeStreamFile>(
+                    Error.Forbidden("DataTransfer.FeatureDisabled", "Multi-sheet migration feature is not enabled for this edition.")
+                );
+            }
+
+            if (!HasPerm("datatransfer.migrations.execute"))
+            {
+                return Result.Failure<DataExchangeStreamFile>(
+                    Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.migrations.execute.")
+                );
+            }
+        }
+
+        var (parsedSheets, _) = ParseJobPlanAndLeases(job);
+        var entityKeysToVerify = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { job.EntityKey };
+        foreach (var sheet in parsedSheets)
+        {
+            if (!string.IsNullOrWhiteSpace(sheet.EntityKey))
+                entityKeysToVerify.Add(sheet.EntityKey);
+        }
+
+        foreach (var entityKey in entityKeysToVerify)
+        {
+            var providerResult = ResolveProviderResult(entityKey);
+            if (providerResult.IsFailure)
+                return Result.Failure<DataExchangeStreamFile>(providerResult.Error);
+
+            var desc = await providerResult.Value.GetDescriptorAsync(tenantId, ct);
+            if (
+                !string.IsNullOrWhiteSpace(desc.RequiredFeatureKey)
+                && !await IsFeatureEnabledAsync(tenantId, desc.RequiredFeatureKey, ct)
+            )
+            {
+                return Result.Failure<DataExchangeStreamFile>(
+                    Error.Forbidden("DataTransfer.FeatureDisabled", $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant.")
+                );
+            }
+
+            if (!HasPerm(desc.RequiredViewPermission))
+            {
+                return Result.Failure<DataExchangeStreamFile>(
+                    Error.Forbidden("DataTransfer.Forbidden", $"Missing entity view permission '{desc.RequiredViewPermission}'.")
+                );
+            }
+
+            var actionPerm = isRejected ? desc.RequiredImportPermission : desc.RequiredExportPermission;
+            if (!HasPerm(actionPerm))
+            {
+                return Result.Failure<DataExchangeStreamFile>(
+                    Error.Forbidden("DataTransfer.Forbidden", $"Missing entity permission '{actionPerm}'.")
+                );
+            }
+        }
+
         var blobKey = isRejected ? job.RejectedBlobKey : job.ExportBlobKey;
         if (string.IsNullOrWhiteSpace(blobKey))
             return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.ArtifactUnavailable", "Requested artifact is unavailable or expired."));
@@ -207,8 +281,11 @@ public sealed partial class DataExchangeOrchestrator
 
         _cancellationRegistry?.RequestCancel(job.Id);
 
-        if (wasQueued && job.QuotaLeaseId.HasValue)
-            await _quotaCounter.ReconcileReservationLeaseAsync(job.QuotaLeaseId.Value, 0, ct);
+        if (wasQueued)
+        {
+            var (_, leaseSpecs) = ParseJobPlanAndLeases(job);
+            await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, ct);
+        }
 
         await _auditService.LogSecurityEventAsync(
             "DATA_EXCHANGE_JOB_CANCELLED",

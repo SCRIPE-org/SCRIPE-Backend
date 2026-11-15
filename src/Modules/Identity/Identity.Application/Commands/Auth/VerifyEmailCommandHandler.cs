@@ -18,6 +18,9 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyEmailCommandHandler"/> class.
+    /// </summary>
     public VerifyEmailCommandHandler(
         IOtpService otpService,
         IUserRepository userRepository,
@@ -31,6 +34,9 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the verify email operation.
+    /// </summary>
     public async Task<Result> Handle(VerifyEmailCommand request, CancellationToken ct)
     {
         // Verify OTP

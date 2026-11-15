@@ -21,10 +21,17 @@ using Venue.Infrastructure.Providers;
 namespace Venue.Infrastructure
 {
     /// <summary>
-    /// Represents the DependencyInjection type.
+    /// Dependency injection registration extensions for the sovereign Venue module.
     /// </summary>
     public static class DependencyInjection
     {
+        /// <summary>
+        /// Registers the Venue module's Application services, multi-provider persistence, outbox processing,
+        /// idempotency receipt context, repositories, providers, and background jobs.
+        /// </summary>
+        /// <param name="services">The service collection to configure.</param>
+        /// <param name="configuration">The application configuration root.</param>
+        /// <returns>The updated <see cref="IServiceCollection"/> for chaining.</returns>
         public static IServiceCollection AddVenueModule(
             this IServiceCollection services,
             IConfiguration configuration
@@ -41,8 +48,9 @@ namespace Venue.Infrastructure
                 PostgreSqlVenueDbContext
             >(configuration, "Venue");
 
-            // Register Venue context in outbox processing
+            // Register Venue context in outbox processing and unified idempotency receipts
             services.AddOutboxProcessing<VenueDbContext>();
+            services.AddModuleReceiptContext<VenueDbContext>("Venue");
 
             // Register Units of Work
             services.AddScoped<VenueUnitOfWork>();
@@ -116,14 +124,6 @@ namespace Venue.Infrastructure
             services.AddSingleton<IModuleMenuProvider, VenueMenuProvider>();
 
             return services;
-        }
-    }
-
-    internal class VenueModuleRegistration : IModuleRegistration
-    {
-        public void Register(ModuleRegistry registry)
-        {
-            registry.Register("Venue", "/api/v1/venue-profiles", "1.0");
         }
     }
 }

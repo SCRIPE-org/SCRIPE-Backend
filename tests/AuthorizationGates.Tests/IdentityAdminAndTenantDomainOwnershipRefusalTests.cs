@@ -6,6 +6,7 @@ using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.TenantDomain;
+using Identity.Application.Queries.TenantDomain;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;

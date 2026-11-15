@@ -1,0 +1,118 @@
+using Identity.Domain.Entities;
+
+namespace Identity.Domain.Interfaces;
+
+/// <summary>
+/// Partial contract for <see cref="IAdminRepository"/> covering authentication and account recovery queries.
+/// </summary>
+public partial interface IAdminRepository
+{
+    /// <summary>Looks up an admin by username or email for login within the requested tenant context.</summary>
+    Task<Admin?> GetByIdentifierForLoginAsync(
+        string identifier,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get an admin by ID for account setup operations, bypassing global tenant query filters
+    /// and eagerly loading Tenant information.
+    /// Tracked by change tracker so setup token updates can be saved.
+    /// </summary>
+    Task<Admin?> GetByIdForAccountSetupAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get an admin by their account setup token hash.
+    /// Used for the token-based account activation flow.
+    /// </summary>
+    Task<Admin?> GetBySetupTokenHashAsync(string tokenHash, CancellationToken ct = default);
+
+    /// <summary>
+    /// Find all admin records with the given email across ALL tenants (including platform).
+    /// Used by the credentials-first workspace discovery flow.
+    /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> FindByEmailAcrossTenantsAsync(
+        string email,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Find all admin records matching an email across all tenants and validate their password.
+    /// Used for the multi-workspace login flow: validate creds → return workspace list.
+    /// Returns all admins whose password hash matches (not locked out, active, activated).
+    /// </summary>
+    Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(
+        string email,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get an admin by their passwordless magic-link login token hash.
+    /// Includes Tenant navigation for suspension checks.
+    /// Returns null if not found, expired, or already consumed.
+    /// </summary>
+    Task<Admin?> GetByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get ALL admins that share the same magic-link token hash.
+    /// Used for multi-workspace magic-link: one token is stored on every admin record
+    /// for the email. Returns all non-expired records so the verify handler can decide
+    /// whether to issue JWT directly (single) or show workspace picker (multiple).
+    /// Includes Tenant and Settings navigation properties.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> GetAllByMagicLinkTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Find all admin records matching an identifier (email, username, or phone)
+    /// across ALL tenants. Used by phone OTP and other passwordless flows to discover
+    /// workspaces when no tenantId is specified in the request.
+    /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
+    /// Includes Tenant and Tenant.Settings navigation for workspace picker display.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> FindByIdentifierAcrossTenantsAsync(
+        string identifier,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get a single admin by email, bypassing the global tenant query filter.
+    /// Used for anonymous flows (password reset, account recovery) where CurrentTenantId is null
+    /// and the normal tenant filter would hide tenant admins.
+    /// When tenantId is provided: returns the admin for that specific tenant.
+    /// When tenantId is null: returns platform admin first, then any match.
+    /// Returns a tracked entity so modifications can be saved via UnitOfWork.
+    /// </summary>
+    Task<Admin?> GetByEmailForPasswordResetAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get ALL admins matching an email across ALL tenants, bypassing the global tenant query filter.
+    /// Returns tracked entities (no AsNoTracking) so they can be modified and saved.
+    /// Used for multi-workspace password reset where multiple admin records must be updated.
+    /// Includes Tenant navigation for display and scope validation.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(
+        string email,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Directly updates MagicLinkTokenHash and MagicLinkTokenExpiry for a set of admin IDs
+    /// via a single SQL UPDATE, bypassing EF change tracking.
+    /// Required because FindByEmailAcrossTenantsAsync returns AsNoTracking entities;
+    /// modifying them and calling SaveChanges silently writes nothing.
+    /// </summary>
+    Task UpdateMagicLinkTokenAsync(
+        IReadOnlyList<Guid> adminIds,
+        string tokenHash,
+        DateTime expiry,
+        CancellationToken ct = default
+    );
+}

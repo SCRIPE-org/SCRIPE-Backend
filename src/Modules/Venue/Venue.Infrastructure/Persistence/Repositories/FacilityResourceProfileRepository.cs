@@ -15,9 +15,11 @@ public class FacilityResourceProfileRepository
     : Repository<FacilityResourceProfile, Guid>,
         IFacilityResourceProfileRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="FacilityResourceProfileRepository"/> class.</summary>
     public FacilityResourceProfileRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<(IReadOnlyList<FacilityResourceProfile> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -30,14 +32,10 @@ public class FacilityResourceProfileRepository
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1)
-            page = 1;
-        if (pageSize < 1)
-            pageSize = 1;
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = AsNoTracking()
-            .Include(x => x.Facility)
-                .ThenInclude(x => x.VenueProfile)
             .Where(new NotDeletedSpec<FacilityResourceProfile>());
 
         if (allowedIds != null)
@@ -66,6 +64,7 @@ public class FacilityResourceProfileRepository
         return (items, totalCount);
     }
 
+    /// <inheritdoc />
     public async Task<
         IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>
     > GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
@@ -94,6 +93,7 @@ public class FacilityResourceProfileRepository
     // deliberately bypassed here in favor of the raw DbSet (still tenant-filtered via the model's
     // global query filter) — matching avoids a DbUpdateException on insert when a code collides
     // with a soft-deleted FacilityResourceProfile.
+    /// <inheritdoc />
     public async Task<bool> CodeExistsAsync(
         Guid facilityId,
         string code,

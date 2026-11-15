@@ -37,6 +37,9 @@ public sealed class Verify2FACommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
+    /// </summary>
     public Verify2FACommandHandler(
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -70,6 +73,9 @@ public sealed class Verify2FACommandHandler
         _subscriptionStatusProvider = subscriptionStatusProvider;
     }
 
+    /// <summary>
+    /// Handles the verify2 f a operation.
+    /// </summary>
     public async Task<Result<Verify2FAResult>> Handle(
         Verify2FACommand request,
         CancellationToken ct

@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
@@ -9,16 +9,15 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.CapacityLedgerEntry;
 
 /// <summary>CapacityLedgerEntry repository implementation. Append-only.</summary>
-/// <summary>
-/// Represents the CapacityLedgerEntryRepository type.
-/// </summary>
 public class CapacityLedgerEntryRepository
     : Repository<Entity, Guid>,
         ICapacityLedgerEntryRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="CapacityLedgerEntryRepository"/> class.</summary>
     public CapacityLedgerEntryRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Entity>> GetAllocationEntriesByReservationIdAsync(
         Guid reservationId,
         CancellationToken ct = default
@@ -37,6 +36,7 @@ public class CapacityLedgerEntryRepository
     // IgnoreQueryFilters: the hold-expiry background job runs with no ambient tenant, so the
     // ordinary ambient-filtered accessors would silently see nothing for a real tenant — R-04 /
     // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Entity>> GetByBookingHoldIdIgnoreFiltersAsync(
         Guid tenantId,
         Guid bookingHoldId,

@@ -20,6 +20,9 @@ public sealed class GetAccountIntegrationsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountIntegrationsQueryHandler"/>.
+    /// </summary>
     public GetAccountIntegrationsQueryHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
@@ -33,6 +36,9 @@ public sealed class GetAccountIntegrationsQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Loads connected enterprise SSO providers and active Personal Access Tokens for the current administrator.
+    /// </summary>
     public async Task<Result<AccountIntegrationsDto>> Handle(
         GetAccountIntegrationsQuery request,
         CancellationToken ct
@@ -41,12 +47,15 @@ public sealed class GetAccountIntegrationsQueryHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var ssoLinks = await _sovereignRepository.GetIdentityProvidersWithLinksAsync(
-            adminId,
-            _currentUser.TenantId,
-            ct
-        );
-        var pats = await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct);
+        var ssoLinks =
+            (
+                await _sovereignRepository.GetIdentityProvidersWithLinksAsync(
+                    adminId,
+                    _currentUser.TenantId,
+                    ct
+                )
+            ) ?? [];
+        var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
 
         var ssoDtos = ssoLinks
             .Select(s => new AccountSsoLinkDto(

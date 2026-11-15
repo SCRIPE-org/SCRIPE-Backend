@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class QrLoginSessionConfiguration : IEntityTypeConfiguration<QrLoginSession>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<QrLoginSession> builder)
     {
         builder.HasKey(s => s.Id);

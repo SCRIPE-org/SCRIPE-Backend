@@ -1,0 +1,255 @@
+using System.Diagnostics;
+using System.Linq;
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
+using Core.Domain.Entities;
+using Core.Domain.Enums;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Auth;
+using Identity.Application.Options;
+using Identity.Application.Services;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using AdminEntity = Identity.Domain.Entities.Admin;
+
+namespace Identity.Application.Commands.Auth;
+/// <summary>
+/// Partial implementation of <see cref="AdminLoginCommandHandler"/>.
+/// </summary>
+public sealed partial class AdminLoginCommandHandler
+{
+    // ─────────────────────────────────────────────────────────────────────────
+    // Shared authentication core — used by all 3 login paths.
+    // Performs all security checks and issues JWT tokens.
+    // ─────────────────────────────────────────────────────────────────────────
+    private async Task<Result<TokenResponse>> AuthenticateSingleAdminAsync(
+        AdminEntity admin,
+        AdminLoginCommand request,
+        long dbQueryMs,
+        Stopwatch totalSw,
+        CancellationToken ct
+    )
+    {
+        var sw = new Stopwatch();
+
+        // Check if tenant is suspended/canceled FIRST (before IsActive check).
+        // Suspension deactivates all admins, so we want users to see the real reason
+        // instead of a generic "account deactivated" message.
+        if (admin.Tenant != null && admin.Tenant.IsSuspended)
+        {
+            var isCanceled = admin.Tenant.SuspensionType == "Canceled";
+            var reason = admin.Tenant.SuspensionReason;
+            var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+            var message = string.IsNullOrEmpty(reason) ? _l[locKey] : $"{_l[locKey]} — {reason}";
+
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                $"Tenant is {admin.Tenant.SuspensionType}: {reason}",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
+        }
+
+        // GAP-M5 FIX: Also block login when the tenant is administratively deactivated (IsActive = false).
+        // This is distinct from IsSuspended (payment-driven) — IsActive is a manual admin toggle.
+        if (admin.TenantId.HasValue && admin.Tenant != null && !admin.Tenant.IsActive)
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "Tenant is deactivated (IsActive = false)",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+        }
+
+        if (!admin.IsActive)
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "Account deactivated",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
+        if (!admin.IsAccountActivated)
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "Account not yet activated - triggering setup resend check",
+                ct
+            );
+            var resendResult = await _accountSetupService.ResendSetupEmailAsync(admin, ct);
+            return Error.Unauthorized(ErrorCodes.AccountNotActivated, resendResult.Message);
+        }
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                $"Account locked until {admin.LockoutEnd:g}",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+        }
+
+        // Verify password
+        sw.Start();
+        var isPasswordValid = admin.VerifyPassword(request.Password, _passwordHasher.Verify);
+        sw.Stop();
+        var pwdHashMs = sw.ElapsedMilliseconds;
+
+        if (!isPasswordValid)
+        {
+            // Same before/after LockoutEnd comparison as the cross-tenant discovery loop:
+            // this call site is also only reached when the admin was not already locked
+            // (the check above returns early otherwise), so wasLockedBefore is always false
+            // in practice — kept explicit rather than assumed.
+            var wasLockedBefore = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
+            admin.RecordFailedAttempt(
+                _securityOptions.MaxFailedAttempts,
+                _securityOptions.LockoutMinutes
+            );
+            var wasLocked = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
+            if (wasLocked)
+            {
+                await _auditService.LogSecurityEventAsync(
+                    AuditEventTypes.AccountLocked,
+                    $"Admin '{request.Identifier}' locked after {admin.FailedLoginAttempts} failed attempts",
+                    ct
+                );
+            }
+            await _unitOfWork.SaveChangesAsync(ct);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                wasLocked ? "Account locked" : "Invalid password",
+                ct
+            );
+
+            if (wasLocked && !wasLockedBefore)
+            {
+                await SendLockoutAlertAsync(admin, ct);
+            }
+
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+
+        // ── Password expiry check ────────────────────────────────────────────────
+        // Platform admins (TenantId = null) are exempt — they use system-level
+        // password policies configured elsewhere. Expiry only applies to tenant admins.
+        if (admin.TenantId.HasValue)
+        {
+            var isExpired = await _tenantPasswordValidator.IsPasswordExpiredAsync(
+                admin.PasswordLastChanged,
+                admin.TenantId,
+                ct
+            );
+            if (isExpired && !admin.MustChangePassword)
+            {
+                // Mark expired so downstream consumers see it — no need for a separate code path;
+                // the existing MustChangePassword flow handles the redirect to /change-password.
+                admin.MustChangePassword = true;
+                await _unitOfWork.SaveChangesAsync(ct);
+                await _auditService.LogSecurityEventAsync(
+                    AuditEventTypes.PasswordChanged,
+                    $"Password expired for admin '{request.Identifier}' — forcing change",
+                    ct
+                );
+            }
+        }
+
+        // Check if 2FA is enabled — return challenge instead of tokens
+        if (admin.IsTwoFactorEnabled)
+        {
+            return new TokenResponse(
+                AccessToken: null!,
+                RefreshToken: null!,
+                ExpiresAt: DateTime.MinValue,
+                Requires2FA: true
+            );
+        }
+
+        // Load admin with full role/permission graph for token generation
+        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        if (adminWithRoles == null)
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+
+        // Prime the server-side permission cache
+        _permissionCache.PrimeCache(
+            admin.Id,
+            tokenData.Roles,
+            tokenData.Permissions,
+            tokenData.RestrictedFields,
+            tokenData.PermissionScopes,
+            tokenData.IsSystemProtectedAdmin
+        );
+
+        sw.Restart();
+        var accessToken = _jwtService.GenerateAdminToken(
+            admin.Id,
+            admin.Username,
+            tokenData.TenantId,
+            tokenData.HierarchyPath,
+            admin.MustChangePassword
+        );
+        var refreshTokenValue = _jwtService.GenerateRefreshToken();
+        sw.Stop();
+        var tokenGenMs = sw.ElapsedMilliseconds;
+
+        var refreshToken = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            AdminId = admin.Id,
+            Token = refreshTokenValue,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = request.StaySignedIn
+                ? DateTime.UtcNow.AddDays(7)
+                : DateTime.UtcNow.AddHours(24),
+            StaySignedIn = request.StaySignedIn,
+            DeviceInfo = request.DeviceInfo,
+            IpAddress = request.IpAddress,
+        };
+
+        await _refreshTokenRepository.AddAsync(refreshToken, ct);
+
+        admin.LastLoginAt = DateTime.UtcNow;
+        admin.ResetFailedAttempts();
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+
+        return await BuildAuthenticatedTokenResponseAsync(
+            admin,
+            adminWithRoles,
+            tokenData,
+            request,
+            accessToken,
+            refreshTokenValue,
+            dbQueryMs,
+            pwdHashMs,
+            tokenGenMs,
+            totalSw,
+            ct
+        );
+    }
+}

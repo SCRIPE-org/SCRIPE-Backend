@@ -12,17 +12,38 @@ namespace DataTransfer.Infrastructure.Services;
 /// </summary>
 public sealed partial class DataExchangeOrchestrator
 {
+    private sealed record DataTransferQuotaLeaseSpec(string ResourceType, Guid LeaseId, int ReservedSlots);
+
+    private sealed record DataTransferJobPlanEnvelope(
+        IReadOnlyList<DataExchangeSheetMappingInputDto> Sheets,
+        IReadOnlyList<DataTransferQuotaLeaseSpec>? QuotaLeases = null
+    );
+
+    private sealed class LeaseReconciliationTracker
+    {
+        public bool Reconciled { get; set; }
+    }
+
+    private Task<(
+        DataExchangeExecuteImportResponseDto Result,
+        IReadOnlyList<DataExchangeGeneratedCredential>? EphemeralCredentials
+    )> ExecuteJobCoreAsync(DataTransferJob job, CancellationToken ct) =>
+        ExecuteJobCoreAsync(job, leaseTracker: null, ct);
+
     private async Task<(
         DataExchangeExecuteImportResponseDto Result,
         IReadOnlyList<DataExchangeGeneratedCredential>? EphemeralCredentials
-    )> ExecuteJobCoreAsync(DataTransferJob job, CancellationToken ct)
+    )> ExecuteJobCoreAsync(DataTransferJob job, LeaseReconciliationTracker? leaseTracker, CancellationToken ct)
     {
         var tenantId = job.TenantId ?? Guid.Empty;
+        var (sheetSpecs, leaseSpecs) = ParseJobPlanAndLeases(job);
+
         if (job.Status == DataTransferJobStatus.Cancelled || ct.IsCancellationRequested)
         {
             await SaveCancelledJobSafeAsync(job, "Job cancelled by user.", CancellationToken.None);
-            if (job.QuotaLeaseId.HasValue)
-                await _quotaCounter.ReconcileReservationLeaseAsync(job.QuotaLeaseId.Value, 0, CancellationToken.None);
+            await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+            if (leaseTracker is not null)
+                leaseTracker.Reconciled = true;
             return (BuildJobResult(job, 0), null);
         }
 
@@ -33,14 +54,21 @@ public sealed partial class DataExchangeOrchestrator
                 {
                     j.Status = DataTransferJobStatus.Running;
                     j.StartedAtUtc = DateTime.UtcNow;
+                    j.ModifiedAt = DateTime.UtcNow;
                 },
                 applyOnConcurrentCancel: null,
-                ct
+                ct,
+                expectedPreMutationStatus: DataTransferJobStatus.Queued
             )
         )
         {
-            if (job.QuotaLeaseId.HasValue)
-                await _quotaCounter.ReconcileReservationLeaseAsync(job.QuotaLeaseId.Value, 0, CancellationToken.None);
+            // Only release leases if job was concurrently cancelled/failed; never touch an active worker's claim.
+            if (job.Status is DataTransferJobStatus.Cancelled or DataTransferJobStatus.Failed)
+            {
+                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                if (leaseTracker is not null)
+                    leaseTracker.Reconciled = true;
+            }
             return (BuildJobResult(job, 0), null);
         }
 
@@ -48,14 +76,19 @@ public sealed partial class DataExchangeOrchestrator
             ? _cancellationRegistry.RegisterJob(job.Id, ct)
             : ct;
 
+        var leasesReconciled = false;
+        ImportExecutionAccumulator? state = null;
+
         try
         {
             await using var sourceStream = await _blobStorage.DownloadAsync(BlobContainer, job.SourceBlobKey!, ct);
             if (sourceStream is null)
             {
                 await SaveFailedJobSafeAsync(job, "Source upload blob missing or expired.", ct);
-                if (job.QuotaLeaseId.HasValue)
-                    await _quotaCounter.ReconcileReservationLeaseAsync(job.QuotaLeaseId.Value, 0, ct);
+                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                leasesReconciled = true;
+                if (leaseTracker is not null)
+                    leaseTracker.Reconciled = true;
                 return (BuildJobResult(job, 0), null);
             }
 
@@ -66,14 +99,12 @@ public sealed partial class DataExchangeOrchestrator
             if (await IsCancellationRequestedAsync(job.Id, runCt, ct))
             {
                 await SaveCancelledJobSafeAsync(job, "Cancelled by user before processing started.", CancellationToken.None);
-                if (job.QuotaLeaseId.HasValue)
-                    await _quotaCounter.ReconcileReservationLeaseAsync(job.QuotaLeaseId.Value, 0, CancellationToken.None);
+                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                leasesReconciled = true;
+                if (leaseTracker is not null)
+                    leaseTracker.Reconciled = true;
                 return (BuildJobResult(job, 0), null);
             }
-
-            var sheetSpecs = !string.IsNullOrWhiteSpace(job.SheetMappingsJson)
-                ? JsonSerializer.Deserialize<List<DataExchangeSheetMappingInputDto>>(job.SheetMappingsJson, JsonOpts) ?? []
-                : [];
 
             var onboardingMode = Enum.TryParse<DataExchangeIdentityOnboardingMode>(job.OnboardingMode, true, out var om)
                 ? om
@@ -87,8 +118,10 @@ public sealed partial class DataExchangeOrchestrator
                 if (providerResult.IsFailure)
                 {
                     await SaveFailedJobSafeAsync(job, providerResult.Error.Message, CancellationToken.None);
-                    if (job.QuotaLeaseId.HasValue)
-                        await _quotaCounter.ReconcileReservationLeaseAsync(job.QuotaLeaseId.Value, 0, CancellationToken.None);
+                    await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                    leasesReconciled = true;
+                    if (leaseTracker is not null)
+                        leaseTracker.Reconciled = true;
                     return (BuildJobResult(job, 0), null);
                 }
 
@@ -97,8 +130,25 @@ public sealed partial class DataExchangeOrchestrator
                 descriptors[spec.EntityKey] = desc;
             }
 
-            var orderedSpecs = DataExchangeMappingHelper.TopologicalSortSheets(sheetSpecs, s => s.EntityKey, descriptors);
-            var state = new ImportExecutionAccumulator();
+            var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(
+                sheetSpecs,
+                s => s.EntityKey,
+                descriptors,
+                s => s.SheetName,
+                s => s.Mappings
+            );
+            if (sortResult.IsFailure)
+            {
+                await SaveFailedJobSafeAsync(job, sortResult.Error.Message, CancellationToken.None);
+                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                leasesReconciled = true;
+                if (leaseTracker is not null)
+                    leaseTracker.Reconciled = true;
+                return (BuildJobResult(job, 0), null);
+            }
+
+            var orderedSpecs = sortResult.Value;
+            state = new ImportExecutionAccumulator();
 
             using var bulkAudit = BulkAuditScope.Begin();
 
@@ -125,12 +175,6 @@ public sealed partial class DataExchangeOrchestrator
 
                 if (state.Cancelled)
                     break;
-            }
-
-            // Persist newly learned ExternalLegacyKeyMaps (idempotent upsert per tenant+entity+extKey)
-            if (state.NewLegacyMaps.Count > 0)
-            {
-                await PersistExternalLegacyKeyMapsAsync(tenantId, state.NewLegacyMaps, ct);
             }
 
             string? rejectedBlobKey = job.RejectedBlobKey;
@@ -169,6 +213,7 @@ public sealed partial class DataExchangeOrchestrator
                     j.UpdatedRows = state.TotalUpdated;
                     j.RejectedRows = state.TotalRejected;
                     j.CompletedAtUtc ??= DateTime.UtcNow;
+                    j.ModifiedAt = DateTime.UtcNow;
                     j.Status = terminalStatus;
                     j.ErrorSummary = terminalSummary;
 
@@ -187,16 +232,20 @@ public sealed partial class DataExchangeOrchestrator
                     j.UpdatedRows = state.TotalUpdated;
                     j.RejectedRows = state.TotalRejected;
                     j.CompletedAtUtc ??= DateTime.UtcNow;
+                    j.ModifiedAt = DateTime.UtcNow;
                     j.ErrorSummary =
                         $"Job cancelled by user after {state.TotalProcessedRows} processed row(s) ({state.TotalCommitted} committed, {state.TotalCreated} created, {state.TotalUpdated} updated).";
                 },
-                state.Cancelled ? CancellationToken.None : ct
+                state.Cancelled ? CancellationToken.None : ct,
+                expectedPreMutationStatus: DataTransferJobStatus.Running
             );
             if (!finalSaved)
                 state.Cancelled = true;
 
-            if (job.QuotaLeaseId.HasValue)
-                await _quotaCounter.ReconcileReservationLeaseAsync(job.QuotaLeaseId.Value, state.QuotaResourceCreated, ct);
+            await ReconcileJobLeasesAsync(leaseSpecs, job, state, useZeroConfirmedCount: false, CancellationToken.None);
+            leasesReconciled = true;
+            if (leaseTracker is not null)
+                leaseTracker.Reconciled = true;
 
             await _auditService.LogSecurityEventAsync(
                 "DATA_EXCHANGE_IMPORT",
@@ -227,6 +276,117 @@ public sealed partial class DataExchangeOrchestrator
         finally
         {
             _cancellationRegistry?.UnregisterJob(job.Id);
+
+            if (!leasesReconciled && leaseSpecs.Count > 0)
+            {
+                try
+                {
+                    await ReconcileJobLeasesAsync(
+                        leaseSpecs,
+                        job,
+                        state,
+                        useZeroConfirmedCount: false,
+                        CancellationToken.None
+                    );
+                    if (leaseTracker is not null)
+                        leaseTracker.Reconciled = true;
+                }
+                catch
+                {
+                    // Avoid masking execution failures if lease reconciliation throws transiently during unwinding
+                }
+            }
+        }
+    }
+
+    private static (
+        IReadOnlyList<DataExchangeSheetMappingInputDto> Sheets,
+        IReadOnlyList<DataTransferQuotaLeaseSpec> Leases
+    ) ParseJobPlanAndLeases(DataTransferJob job)
+    {
+        IReadOnlyList<DataExchangeSheetMappingInputDto> sheets = [];
+        var leases = new List<DataTransferQuotaLeaseSpec>();
+        var seenLeaseIds = new HashSet<Guid>();
+
+        if (!string.IsNullOrWhiteSpace(job.SheetMappingsJson))
+        {
+            var trimmed = job.SheetMappingsJson.TrimStart();
+            if (trimmed.StartsWith('{'))
+            {
+                var env = JsonSerializer.Deserialize<DataTransferJobPlanEnvelope>(job.SheetMappingsJson, JsonOpts);
+                sheets = env?.Sheets ?? [];
+                if (env?.QuotaLeases is { Count: > 0 })
+                {
+                    foreach (var l in env.QuotaLeases)
+                    {
+                        if (l.LeaseId != Guid.Empty && seenLeaseIds.Add(l.LeaseId))
+                            leases.Add(l);
+                    }
+                }
+            }
+            else
+            {
+                sheets =
+                    JsonSerializer.Deserialize<List<DataExchangeSheetMappingInputDto>>(job.SheetMappingsJson, JsonOpts)
+                    ?? [];
+            }
+        }
+
+        if (job.QuotaLeaseId.HasValue && job.QuotaLeaseId.Value != Guid.Empty && seenLeaseIds.Add(job.QuotaLeaseId.Value))
+        {
+            leases.Insert(
+                0,
+                new DataTransferQuotaLeaseSpec(job.QuotaResourceType ?? string.Empty, job.QuotaLeaseId.Value, job.ReservedQuotaSlots)
+            );
+        }
+
+        return (sheets, leases);
+    }
+
+    private async Task ReconcileJobLeasesAsync(
+        IReadOnlyList<DataTransferQuotaLeaseSpec> leaseSpecs,
+        DataTransferJob job,
+        ImportExecutionAccumulator? state,
+        bool useZeroConfirmedCount,
+        CancellationToken ct
+    )
+    {
+        if (leaseSpecs.Count == 0)
+            return;
+
+        var remainingJobCreated = Math.Max(0, job.CreatedRows);
+
+        foreach (var lease in leaseSpecs)
+        {
+            int confirmed;
+            if (useZeroConfirmedCount)
+            {
+                confirmed = 0;
+            }
+            else if (state is not null)
+            {
+                if (!string.IsNullOrWhiteSpace(lease.ResourceType) && state.QuotaResourceCreatedByType.TryGetValue(lease.ResourceType, out var exactCount))
+                    confirmed = exactCount;
+                else if (string.Equals(lease.ResourceType, job.QuotaResourceType, StringComparison.OrdinalIgnoreCase))
+                    confirmed = state.QuotaResourceCreated;
+                else
+                    confirmed = 0;
+            }
+            else if (leaseSpecs.Count == 1)
+            {
+                confirmed = Math.Max(0, job.CreatedRows);
+            }
+            else if (remainingJobCreated <= 0)
+            {
+                confirmed = 0;
+            }
+            else
+            {
+                confirmed = lease.ReservedSlots > 0 ? Math.Min(lease.ReservedSlots, remainingJobCreated) : remainingJobCreated;
+                remainingJobCreated = Math.Max(0, remainingJobCreated - confirmed);
+            }
+
+            await _quotaCounter.ReconcileReservationLeaseAsync(lease.LeaseId, confirmed, ct);
         }
     }
 
@@ -267,7 +427,7 @@ public sealed partial class DataExchangeOrchestrator
                 userId: _currentUser.Id,
                 tenantId: tenantId,
                 category: Core.Domain.Enums.NotificationCategory.System,
-                actionUrl: "/admin/data-exchange",
+                actionUrl: "/data-exchange",
                 ct: state.Cancelled ? CancellationToken.None : ct
             );
         }

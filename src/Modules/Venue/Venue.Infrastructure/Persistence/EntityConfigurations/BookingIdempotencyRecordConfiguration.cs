@@ -10,6 +10,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 public class BookingIdempotencyRecordConfiguration
     : IEntityTypeConfiguration<BookingIdempotencyRecord>
 {
+    /// <summary>
+    /// Configures the database schema and unique idempotency index for <see cref="BookingIdempotencyRecord"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="BookingIdempotencyRecord"/>.</param>
     public void Configure(EntityTypeBuilder<BookingIdempotencyRecord> builder)
     {
         builder.ToTable("BookingIdempotencyRecords");

@@ -26,6 +26,9 @@ public static class QuotaResourceTypes
     /// <summary>Tenant administrators — the <c>Identity.Admins.MaxPerTenant</c> entitlement.</summary>
     public const string Admin = "admin";
 
+    /// <summary>Tenant end-users — the <c>Identity.Users.MaxPerTenant</c> entitlement.</summary>
+    public const string User = "user";
+
     /// <summary>Tenant roles — the <c>Identity.Roles.MaxPerTenant</c> entitlement.</summary>
     public const string Role = "role";
 
@@ -34,4 +37,13 @@ public static class QuotaResourceTypes
 
     /// <summary>User groups — the <c>Identity.UserGroups.MaxPerTenant</c> entitlement.</summary>
     public const string UserGroup = "usergroup";
+
+    /// <summary>Commercial CRM leads — the <c>CRM.MaxLeads</c> entitlement.</summary>
+    public const string CrmLead = "crm_lead";
+
+    /// <summary>Commercial CRM opportunities — the <c>CRM.MaxOpportunities</c> entitlement.</summary>
+    public const string CrmOpportunity = "crm_opportunity";
+
+    /// <summary>Canonical PartyKernel parties (Person and Organization shared pool) — the <c>PartyKernel.Parties.MaxPerTenant</c> entitlement.</summary>
+    public const string Party = "party";
 }

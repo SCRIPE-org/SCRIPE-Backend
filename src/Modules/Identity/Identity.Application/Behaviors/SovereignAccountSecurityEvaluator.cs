@@ -16,6 +16,9 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
     private readonly ISovereignAccountRepository _repository;
     private readonly IMemoryCache? _cache;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SovereignAccountSecurityEvaluator"/>.
+    /// </summary>
     public SovereignAccountSecurityEvaluator(
         ISovereignAccountRepository repository,
         IMemoryCache? cache = null
@@ -25,6 +28,9 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         _cache = cache;
     }
 
+    /// <summary>
+    /// Evaluates whether the client IP address satisfies the administrator's CIDR allowlist policy.
+    /// </summary>
     public async Task<(bool Allowed, string? MatchedPolicyReason)> EvaluateIpAllowlistAsync(
         Guid adminId,
         string? clientIpAddress,
@@ -77,6 +83,9 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         );
     }
 
+    /// <summary>
+    /// Grants a 15-minute Sudo elevation window for the specified administrator.
+    /// </summary>
     public DateTime GrantSudoElevation(Guid adminId)
     {
         var expiresAt = DateTime.UtcNow.AddMinutes(15);
@@ -84,6 +93,9 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         return expiresAt;
     }
 
+    /// <summary>
+    /// Gets the current Sudo elevation status and UTC expiration timestamp for the specified administrator.
+    /// </summary>
     public (bool IsActive, DateTime? ExpiresAtUtc) GetSudoElevationStatus(Guid adminId)
     {
         if (
@@ -98,6 +110,9 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         return (false, null);
     }
 
+    /// <summary>
+    /// Computes the lowercase hexadecimal SHA-256 hash of the supplied input string.
+    /// </summary>
     public static string HashSha256(string input)
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));

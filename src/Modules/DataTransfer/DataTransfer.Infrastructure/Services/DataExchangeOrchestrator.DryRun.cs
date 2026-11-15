@@ -65,7 +65,17 @@ public sealed partial class DataExchangeOrchestrator
             descriptors[spec.EntityKey] = desc;
         }
 
-        var orderedSpecs = DataExchangeMappingHelper.TopologicalSortSheets(sheetSpecs, s => s.EntityKey, descriptors);
+        var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(
+            sheetSpecs,
+            s => s.EntityKey,
+            descriptors,
+            s => s.SheetName,
+            s => s.Mappings
+        );
+        if (sortResult.IsFailure)
+            return Result.Failure<DataExchangeDryRunResponseDto>(sortResult.Error);
+
+        var orderedSpecs = sortResult.Value;
 
         var totalRows = 0;
         var validRows = 0;
@@ -75,11 +85,14 @@ public sealed partial class DataExchangeOrchestrator
         var allQuotaPassed = true;
         string? firstDenialReason = null;
         var summaries = new List<DataExchangeDryRunSheetSummaryDto>();
+        var snapshotsByEntity = new Dictionary<string, (bool IsEnforced, int Used, int Reserved, int MaxLimit, int RemainingSlots)>(
+            StringComparer.OrdinalIgnoreCase
+        );
         var sampleErrors = new List<DataExchangeRowValidationError>();
 
         foreach (var spec in orderedSpecs)
         {
-            var (summary, quotaDenial) = await EvaluateDryRunSheetAsync(
+            var (summary, quotaDenial, quotaSnapshot) = await EvaluateDryRunSheetAsync(
                 tenantId,
                 request,
                 spec,
@@ -91,6 +104,7 @@ public sealed partial class DataExchangeOrchestrator
                 ct
             );
 
+            snapshotsByEntity[spec.EntityKey] = quotaSnapshot;
             if (!summary.QuotaPassed)
             {
                 allQuotaPassed = false;
@@ -103,6 +117,58 @@ public sealed partial class DataExchangeOrchestrator
             estNew += summary.EstimatedNewInserts;
             estUpd += summary.EstimatedUpdates;
             summaries.Add(summary);
+        }
+
+        // Pooled multi-sheet quota check: sum net-new inserts across sheets sharing QuotaResourceType or QuotaFeatureKey
+        var pooledGroups = Enumerable
+            .Range(0, summaries.Count)
+            .GroupBy(
+                i => ResolveQuotaPoolKey(descriptors[summaries[i].EntityKey], summaries[i].EntityKey),
+                StringComparer.OrdinalIgnoreCase
+            );
+
+        foreach (var group in pooledGroups)
+        {
+            var indices = group.ToList();
+            var poolRequestedNew = indices.Sum(i => summaries[i].EstimatedNewInserts);
+            if (poolRequestedNew <= 0)
+                continue;
+
+            var enforcedSnaps = indices
+                .Select(i => snapshotsByEntity[summaries[i].EntityKey])
+                .Where(s => s.IsEnforced && s.MaxLimit >= 0)
+                .ToList();
+
+            if (enforcedSnaps.Count == 0)
+                continue;
+
+            var poolMaxLimit = enforcedSnaps.Min(s => s.MaxLimit);
+            var poolRemaining = enforcedSnaps.Min(s => s.RemainingSlots);
+            if (poolMaxLimit != -1 && poolRequestedNew > poolRemaining)
+            {
+                var firstDesc = descriptors[summaries[indices[0]].EntityKey];
+                var poolLabel = !string.IsNullOrWhiteSpace(firstDesc.QuotaResourceType)
+                    ? firstDesc.QuotaResourceType!
+                    : firstDesc.QuotaFeatureKey ?? firstDesc.DisplayNameEn;
+
+                var poolDenial = indices.Count > 1
+                    ? $"Hard quota block for shared resource '{poolLabel}': {poolRequestedNew} combined net new record(s) requested across multiple sheets, only {poolRemaining} of {poolMaxLimit} slot(s) remaining."
+                    : $"Hard quota block for '{firstDesc.DisplayNameEn}': {poolRequestedNew} net new record(s) required, only {poolRemaining} of {poolMaxLimit} slot(s) remaining.";
+
+                allQuotaPassed = false;
+                firstDenialReason = poolDenial;
+
+                foreach (var idx in indices)
+                {
+                    summaries[idx] = summaries[idx] with
+                    {
+                        QuotaPassed = false,
+                        QuotaDenialReason = indices.Count > 1
+                            ? poolDenial
+                            : summaries[idx].QuotaDenialReason ?? poolDenial,
+                    };
+                }
+            }
         }
 
         if (
@@ -137,7 +203,11 @@ public sealed partial class DataExchangeOrchestrator
         );
     }
 
-    private async Task<(DataExchangeDryRunSheetSummaryDto Summary, string? QuotaDenial)> EvaluateDryRunSheetAsync(
+    private async Task<(
+        DataExchangeDryRunSheetSummaryDto Summary,
+        string? QuotaDenial,
+        (bool IsEnforced, int Used, int Reserved, int MaxLimit, int RemainingSlots) QuotaSnapshot
+    )> EvaluateDryRunSheetAsync(
         Guid tenantId,
         DataExchangeDryRunRequestDto request,
         DataExchangeSheetMappingInputDto spec,
@@ -258,7 +328,17 @@ public sealed partial class DataExchangeOrchestrator
                 QuotaPassed: sheetQuotaPassed,
                 QuotaDenialReason: sheetDenial
             ),
-            sheetDenial
+            sheetDenial,
+            quota
         );
+    }
+
+    private static string ResolveQuotaPoolKey(DataExchangeEntityDescriptor desc, string fallbackEntityKey)
+    {
+        if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType))
+            return $"res:{desc.QuotaResourceType.Trim().ToLowerInvariant()}";
+        if (!string.IsNullOrWhiteSpace(desc.QuotaFeatureKey))
+            return $"feat:{desc.QuotaFeatureKey.Trim().ToLowerInvariant()}";
+        return $"ent:{fallbackEntityKey.Trim().ToLowerInvariant()}";
     }
 }

@@ -12,9 +12,13 @@ public class TenantMembershipRepository
     : Repository<TenantMembership, Guid>,
         ITenantMembershipRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantMembershipRepository"/>.
+    /// </summary>
     public TenantMembershipRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TenantMembership>> GetActiveForAdminAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -25,6 +29,7 @@ public class TenantMembershipRepository
             )
             .ToListAsync(ct);
 
+    /// <inheritdoc />
     public async Task<TenantMembership?> GetByAdminAndTenantAsync(
         Guid adminId,
         Guid memberTenantId,
@@ -36,6 +41,7 @@ public class TenantMembershipRepository
                 ct
             );
 
+    /// <inheritdoc />
     public async Task<bool> ExistsActiveAsync(
         Guid adminId,
         Guid memberTenantId,

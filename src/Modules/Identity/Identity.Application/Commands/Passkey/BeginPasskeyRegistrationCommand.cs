@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Idempotency;
 using Identity.Application.DTOs.Auth;
 
@@ -11,7 +12,12 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 public sealed record BeginPasskeyRegistrationCommand(string? DeviceName = null)
     : ICommand<PasskeyRegistrationOptions>,
+        IInvalidatesCache,
         IIdempotentCommand
 {
+    /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when passkey registration begins.</summary>
+    public string[] CachePrefixesToInvalidate => ["Passkeys:", "Auth:"];
 }

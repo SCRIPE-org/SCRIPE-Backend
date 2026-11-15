@@ -18,11 +18,15 @@ public sealed class AdminReader : IAdminReader
 {
     private readonly IAdminRepository _repository;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AdminReader"/>.
+    /// </summary>
     public AdminReader(IAdminRepository repository)
     {
         _repository = repository;
     }
 
+    /// <inheritdoc />
     public async Task<Result<AdminSummary>> GetByIdAsync(
         Guid tenantId,
         Guid adminId,

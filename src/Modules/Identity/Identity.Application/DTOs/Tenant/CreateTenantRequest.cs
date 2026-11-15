@@ -6,7 +6,7 @@ namespace Identity.Application.DTOs.Tenant;
 /// Request DTO for creating a tenant via the multi-step stepper.
 /// Step 1: Tenant info + permissions
 /// Step 2: Admin setup (email + username)
-/// Step 3: Edition & billing
+/// Step 3: Edition &amp; billing
 /// </summary>
 public sealed record CreateTenantRequest(
     // Step 1: Tenant Info

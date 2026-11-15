@@ -13,8 +13,8 @@ namespace Identity.Application.Commands.UserGroup;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="SetGroupRestrictions"/> command.
-/// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
+/// Executes the business operations for processing the <see cref="SetGroupRestrictionsCommand"/>.
+/// Integrates with ID parameter decryption checks, and localized response codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class SetGroupRestrictionsCommandHandler
     : IRequestHandler<SetGroupRestrictionsCommand, Result>
@@ -25,6 +25,9 @@ public sealed class SetGroupRestrictionsCommandHandler
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SetGroupRestrictionsCommandHandler"/>.
+    /// </summary>
     public SetGroupRestrictionsCommandHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
@@ -40,6 +43,9 @@ public sealed class SetGroupRestrictionsCommandHandler
         _requiredFields = requiredFields;
     }
 
+    /// <summary>
+    /// Replaces field-level restriction definitions for an existing user group.
+    /// </summary>
     public async Task<Result> Handle(SetGroupRestrictionsCommand request, CancellationToken ct)
     {
         var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);
@@ -56,6 +62,21 @@ public sealed class SetGroupRestrictionsCommandHandler
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && group.RowVersion is { Length: > 0 }
+            && !group.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user group record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
         {
@@ -111,7 +132,21 @@ public sealed class SetGroupRestrictionsCommandHandler
             }
         );
 
-        await _repo.SetRestrictionsAsync(groupId, restrictions, ct);
+        group.AdvanceRowVersion();
+        try
+        {
+            await _repo.SetRestrictionsAsync(groupId, restrictions, ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user group record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

@@ -26,6 +26,9 @@ public sealed class TransferProtectionCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TransferProtectionCommandHandler"/> class.
+    /// </summary>
     public TransferProtectionCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
@@ -47,6 +50,9 @@ public sealed class TransferProtectionCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the transfer protection operation.
+    /// </summary>
     public async Task<Result> Handle(TransferProtectionCommand request, CancellationToken ct)
     {
         // Decrypt ID

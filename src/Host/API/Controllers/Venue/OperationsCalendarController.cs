@@ -23,8 +23,10 @@ public sealed class OperationsCalendarController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="OperationsCalendarController"/>.</summary>
     public OperationsCalendarController(ISender mediator) => _mediator = mediator;
 
+    /// <summary>Gets the bounded operator day calendar for the requested local date, time zone, and optional resource filter.</summary>
     [HttpGet]
     [PermissionRequired("reservations.view")]
     [ProducesResponseType(typeof(OperationsCalendarResponse), StatusCodes.Status200OK)]

@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class DashboardPresetConfiguration : IEntityTypeConfiguration<DashboardPreset>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DashboardPreset> builder)
     {
         builder.HasKey(p => p.Id);

@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class CapacityLedgerEntryConfiguration : IEntityTypeConfiguration<CapacityLedgerEntry>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="CapacityLedgerEntry"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="CapacityLedgerEntry"/>.</param>
     public void Configure(EntityTypeBuilder<CapacityLedgerEntry> builder)
     {
         builder.ToTable("CapacityLedgerEntries");

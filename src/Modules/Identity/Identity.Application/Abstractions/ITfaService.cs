@@ -36,8 +36,3 @@ public interface ITfaService
     /// </summary>
     string HashCode(string code);
 }
-
-/// <summary>
-/// Result of 2FA setup containing secret and QR code.
-/// </summary>
-public record TfaSetupResult(string Secret, string QrCodeDataUri, string ManualEntryKey);

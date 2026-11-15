@@ -17,11 +17,15 @@ public sealed class UserReader : IUserReader
 {
     private readonly IUserRepository _repository;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UserReader"/>.
+    /// </summary>
     public UserReader(IUserRepository repository)
     {
         _repository = repository;
     }
 
+    /// <inheritdoc />
     public async Task<Result<UserSummary>> GetByIdAsync(
         Guid tenantId,
         Guid userId,

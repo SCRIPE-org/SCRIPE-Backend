@@ -9,6 +9,9 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminConfiguration : IEntityTypeConfiguration<Admin>
 {
+    /// <summary>
+    /// Configures the <see cref="Admin"/> entity mapping.
+    /// </summary>
     public void Configure(EntityTypeBuilder<Admin> builder)
     {
         builder.HasKey(a => a.Id);
@@ -69,6 +72,7 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.HasIndex(a => a.PasswordResetTokenHash);
 
         builder.Ignore(a => a.DomainEvents);
+        builder.Property(a => a.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder
             .HasMany(a => a.AdminRoles)

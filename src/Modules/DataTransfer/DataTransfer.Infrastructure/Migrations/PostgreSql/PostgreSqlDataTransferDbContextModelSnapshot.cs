@@ -432,7 +432,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "EntityKey", "ExternalKey");
+                    b.HasIndex("TenantId", "EntityKey", "ExternalKey")
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "EntityKey", "InternalEntityId");
 

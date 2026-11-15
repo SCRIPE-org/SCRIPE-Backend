@@ -22,6 +22,9 @@ public sealed class CreateIdentityProviderCommandHandler
     private readonly ITenantQuotaService _quotaService;
     private readonly IFeatureChecker _featureChecker;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateIdentityProviderCommandHandler"/> class.
+    /// </summary>
     public CreateIdentityProviderCommandHandler(
         IIdentityProviderRepository repository,
         IIdentityUnitOfWork unitOfWork,
@@ -41,6 +44,9 @@ public sealed class CreateIdentityProviderCommandHandler
         _featureChecker = featureChecker;
     }
 
+    /// <summary>
+    /// Handles the create identity provider operation.
+    /// </summary>
     public async Task<Result<string>> Handle(
         CreateIdentityProviderCommand request,
         CancellationToken ct

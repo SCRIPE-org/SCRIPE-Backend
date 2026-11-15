@@ -24,6 +24,12 @@ public sealed class GetCurrentAdminSettingsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetCurrentAdminSettingsQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetCurrentAdminSettingsQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
@@ -35,6 +41,12 @@ public sealed class GetCurrentAdminSettingsQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetCurrentAdminSettingsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<AdminSettingsResponse>> Handle(
         GetCurrentAdminSettingsQuery request,
         CancellationToken ct

@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using Core.Application.DataExchange;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace DataTransfer.Infrastructure.Services;
 
@@ -79,6 +80,7 @@ public sealed partial class DataExchangeOrchestrator
         if (extKeys.Count > 0)
         {
             var foundExt = await _db.ExternalLegacyKeyMaps
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(m => !m.IsDeleted && m.TenantId == tenantId && m.EntityKey == desc.EntityKey && extKeys.Contains(m.ExternalKey))
                 .Select(m => m.ExternalKey)
@@ -139,37 +141,126 @@ public sealed partial class DataExchangeOrchestrator
         var maxLimit = -1;
         var remaining = int.MaxValue;
 
+        int? featureLimit = null;
+        int? liveUsed = null;
+        try
+        {
+            (featureLimit, liveUsed) = await EnsureQuotaCounterAndGetUsageAsync(
+                tenantId,
+                desc,
+                provider,
+                ct,
+                failClosedOnFiniteError: false
+            );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to provision or query quota telemetry snapshot for tenant {TenantId}, entity {EntityKey}.",
+                tenantId,
+                desc.EntityKey
+            );
+        }
+
         if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType))
         {
-            var snap = await _quotaCounter.GetQuotaStatusAsync(tenantId, desc.QuotaResourceType, ct);
-            if (snap.IsEnforced && snap.MaxLimit >= 0)
+            try
             {
-                enforced = true;
-                used = snap.Used;
-                reserved = snap.Reserved;
-                maxLimit = snap.MaxLimit;
-                remaining = snap.RemainingSlots;
+                var snap = await _quotaCounter.GetQuotaStatusAsync(tenantId, desc.QuotaResourceType, ct);
+                if (snap.IsEnforced && snap.MaxLimit >= 0)
+                {
+                    enforced = true;
+                    used = snap.Used;
+                    reserved = snap.Reserved;
+                    maxLimit = snap.MaxLimit;
+                    remaining = snap.RemainingSlots;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Failed to load persisted quota counter status for tenant {TenantId}, quota {QuotaResourceType}.",
+                    tenantId,
+                    desc.QuotaResourceType
+                );
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(desc.QuotaFeatureKey))
+        if (featureLimit is >= 0)
         {
-            var featureLimit = await _featureChecker.GetLimitAsync(tenantId, desc.QuotaFeatureKey, ct);
-            if (featureLimit >= 0)
+            liveUsed ??= Math.Max(0, await provider.GetCurrentUsageCountAsync(tenantId, ct));
+            var featureRemaining = Math.Max(0, featureLimit.Value - liveUsed.Value);
+            if (!enforced || featureRemaining < remaining)
             {
-                var liveUsed = await provider.GetCurrentUsageCountAsync(tenantId, ct);
-                var featureRemaining = Math.Max(0, featureLimit - liveUsed);
-                if (!enforced || featureRemaining < remaining)
-                {
-                    enforced = true;
-                    used = liveUsed;
-                    maxLimit = maxLimit >= 0 ? Math.Min(maxLimit, featureLimit) : featureLimit;
-                    remaining = featureRemaining;
-                }
+                enforced = true;
+                used = liveUsed.Value;
+                maxLimit = maxLimit >= 0 ? Math.Min(maxLimit, featureLimit.Value) : featureLimit.Value;
+                remaining = featureRemaining;
             }
         }
 
         return (enforced, used, reserved, maxLimit, enforced ? remaining : -1);
+    }
+
+    private async Task<(int? FeatureLimit, int? LiveUsed)> EnsureQuotaCounterAndGetUsageAsync(
+        Guid tenantId,
+        DataExchangeEntityDescriptor desc,
+        IEntityDataExchangeProvider provider,
+        CancellationToken ct,
+        bool failClosedOnFiniteError = true
+    )
+    {
+        int? featureLimit = null;
+        int? liveUsed = null;
+
+        if (!string.IsNullOrWhiteSpace(desc.QuotaFeatureKey))
+        {
+            featureLimit = await _featureChecker.GetLimitAsync(tenantId, desc.QuotaFeatureKey, ct);
+            if (
+                !string.IsNullOrWhiteSpace(desc.QuotaResourceType)
+                && featureLimit is >= -1
+            )
+            {
+                liveUsed = Math.Max(0, await provider.GetCurrentUsageCountAsync(tenantId, ct));
+                try
+                {
+                    await _quotaCounter.EnsureCounterAsync(
+                        tenantId,
+                        desc.QuotaResourceType,
+                        featureLimit.Value,
+                        liveUsed.Value,
+                        ct
+                    );
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (!failClosedOnFiniteError || featureLimit.Value < 0)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Non-fatal quota counter provisioning failure for tenant {TenantId}, entity {EntityKey}, quota {QuotaResourceType}, limit {FeatureLimit}.",
+                        tenantId,
+                        desc.EntityKey,
+                        desc.QuotaResourceType,
+                        featureLimit.Value
+                    );
+                }
+            }
+        }
+
+        return (featureLimit, liveUsed);
     }
 
     private async Task<Result> EnsureImportGateAsync(
@@ -233,6 +324,37 @@ public sealed partial class DataExchangeOrchestrator
 
             if (mode is DataExchangeImportMode.Update or DataExchangeImportMode.Upsert && !HasPerm(desc.RequiredUpdatePermission))
                 return Result.Failure(Error.Forbidden("DataTransfer.Forbidden", $"Mode '{mode}' requires permission '{desc.RequiredUpdatePermission}'."));
+        }
+
+        try
+        {
+            await EnsureQuotaCounterAndGetUsageAsync(
+                tenantId,
+                desc,
+                provider,
+                ct,
+                failClosedOnFiniteError: true
+            );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to provision finite quota counter for tenant {TenantId}, entity {EntityKey}, quota {QuotaResourceType}.",
+                tenantId,
+                desc.EntityKey,
+                desc.QuotaResourceType
+            );
+            return Result.Failure(
+                Error.Problem(
+                    "DATA_TRANSFER_QUOTA_PROVISIONING_FAILED",
+                    "Unable to provision or verify tenant quota counter for this import."
+                )
+            );
         }
 
         return Result.Success();

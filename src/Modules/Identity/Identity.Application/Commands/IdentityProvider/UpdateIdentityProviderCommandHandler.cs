@@ -19,6 +19,9 @@ public sealed class UpdateIdentityProviderCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateIdentityProviderCommandHandler"/>.
+    /// </summary>
     public UpdateIdentityProviderCommandHandler(
         IIdentityProviderRepository repository,
         IIdentityUnitOfWork unitOfWork,
@@ -32,6 +35,9 @@ public sealed class UpdateIdentityProviderCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Partially updates an existing identity provider configuration.
+    /// </summary>
     public async Task<Result> Handle(UpdateIdentityProviderCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -42,6 +48,21 @@ public sealed class UpdateIdentityProviderCommandHandler
         var provider = await _repository.GetByIdAsync(id, ct);
         if (provider == null)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("identityProvider")));
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && provider.RowVersion is { Length: > 0 }
+            && !provider.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The identity provider record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         // Check slug uniqueness if slug is being changed
         if (request.Slug != null && request.Slug != provider.Slug)
@@ -99,7 +120,21 @@ public sealed class UpdateIdentityProviderCommandHandler
             provider.DisplayOrder = request.DisplayOrder.Value;
 
         _repository.Update(provider);
-        await _unitOfWork.SaveChangesAsync(ct);
+        provider.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The identity provider record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

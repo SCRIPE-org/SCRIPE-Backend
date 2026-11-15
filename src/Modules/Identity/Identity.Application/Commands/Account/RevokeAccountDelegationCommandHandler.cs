@@ -21,6 +21,9 @@ public sealed class RevokeAccountDelegationCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RevokeAccountDelegationCommandHandler"/>.
+    /// </summary>
     public RevokeAccountDelegationCommandHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
@@ -38,6 +41,9 @@ public sealed class RevokeAccountDelegationCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Revokes an active authority delegation created by the current administrator.
+    /// </summary>
     public async Task<Result> Handle(RevokeAccountDelegationCommand request, CancellationToken ct)
     {
         if (_currentUser.Id is not Guid adminId)

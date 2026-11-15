@@ -20,6 +20,14 @@ public sealed class GetCurrentTenantBrandingQueryHandler
     private readonly IConfiguration _configuration;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetCurrentTenantBrandingQueryHandler"/>.
+    /// </summary>
+    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
+    /// <param name="customizationRepository">Repository for querying tenant and system customization settings.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="configuration">Application configuration provider.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     public GetCurrentTenantBrandingQueryHandler(
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepository,
@@ -35,6 +43,12 @@ public sealed class GetCurrentTenantBrandingQueryHandler
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetCurrentTenantBrandingQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PublicTenantBrandingDto>> Handle(
         GetCurrentTenantBrandingQuery request,
         CancellationToken ct

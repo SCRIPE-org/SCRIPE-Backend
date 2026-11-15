@@ -10,9 +10,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPasskeyRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="AdminPasskeyRepository"/>.
+    /// </summary>
     public AdminPasskeyRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<AdminPasskey?> GetByCredentialIdAsync(
         string credentialId,
         CancellationToken ct = default
@@ -38,6 +42,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         );
     }
 
+    /// <inheritdoc />
     public async Task<List<AdminPasskey>> GetByAdminIdAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -49,6 +54,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<bool> CredentialExistsAsync(
         string credentialId,
         CancellationToken ct = default
@@ -60,7 +66,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         var (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw) =
             NormalizeCredentialId(credentialId);
 
-        return await AsQueryable().AnyAsync(
+        return await AsNoTracking().AnyAsync(
             p =>
                 !p.IsDeleted
                 && (
@@ -99,6 +105,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         return (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw);
     }
 
+    /// <inheritdoc />
     public async Task<List<AdminPasskey>> GetByAdminUserHandleAsync(
         Guid adminId,
         CancellationToken ct = default

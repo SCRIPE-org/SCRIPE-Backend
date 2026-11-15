@@ -22,6 +22,16 @@ public sealed class GetTenantByIdQueryHandler
     private readonly ILocalizer _l;
     private readonly ISubscriptionPricingSummary _pricingSummary;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetTenantByIdQueryHandler"/>.
+    /// </summary>
+    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="pricingSummary">Provider for pricing context and currency configuration.</param>
     public GetTenantByIdQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
@@ -41,6 +51,12 @@ public sealed class GetTenantByIdQueryHandler
         _pricingSummary = pricingSummary;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetTenantByIdQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<TenantResponse>> Handle(
         GetTenantByIdQuery request,
         CancellationToken ct

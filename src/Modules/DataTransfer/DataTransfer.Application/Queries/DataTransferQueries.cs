@@ -11,7 +11,11 @@ namespace DataTransfer.Application.Queries;
 /// Lists all registered Data Exchange entities visible to the current tenant and caller permissions.
 /// </summary>
 public sealed record ListDataExchangeEntitiesQuery
-    : IQuery<Result<IReadOnlyList<DataExchangeEntitySummaryDto>>>;
+    : IQuery<Result<IReadOnlyList<DataExchangeEntitySummaryDto>>>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Access";
+}
 
 /// <summary>
 /// Handles <see cref="ListDataExchangeEntitiesQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
@@ -29,7 +33,11 @@ public sealed class ListDataExchangeEntitiesQueryHandler(IDataExchangeOrchestrat
 /// Retrieves the effective column descriptor, custom fields, FLS restrictions, and quota snapshot for an entity.
 /// </summary>
 public sealed record GetDataExchangeDescriptorQuery(string EntityKey)
-    : IQuery<Result<DataExchangeDescriptorResponseDto>>;
+    : IQuery<Result<DataExchangeDescriptorResponseDto>>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Access";
+}
 
 /// <summary>
 /// Handles <see cref="GetDataExchangeDescriptorQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
@@ -52,7 +60,10 @@ public sealed record GenerateDataExchangeTemplateQuery(
     string Locale = "en",
     bool MultiSheet = false,
     IReadOnlyList<string>? EntityKeys = null
-) : IQuery<Result<DataExchangeBinaryFile>>;
+) : IQuery<Result<DataExchangeBinaryFile>>, IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Access";
+}
 
 /// <summary>
 /// Handles <see cref="GenerateDataExchangeTemplateQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
@@ -78,7 +89,11 @@ public sealed class GenerateDataExchangeTemplateQueryHandler(IDataExchangeOrches
 /// Executes a non-mutating pre-flight validation and hard quota simulation against a staged upload.
 /// </summary>
 public sealed record DryRunDataExchangeQuery(DataExchangeDryRunRequestDto Request)
-    : IQuery<Result<DataExchangeDryRunResponseDto>>;
+    : IQuery<Result<DataExchangeDryRunResponseDto>>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Import";
+}
 
 /// <summary>
 /// Handles <see cref="DryRunDataExchangeQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
@@ -98,7 +113,10 @@ public sealed class DryRunDataExchangeQueryHandler(IDataExchangeOrchestrator orc
 public sealed record ListDataExchangePresetsQuery(
     string? EntityKey = null,
     string? Search = null
-) : IQuery<Result<IReadOnlyList<DataExchangeSavedPresetDto>>>;
+) : IQuery<Result<IReadOnlyList<DataExchangeSavedPresetDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Access";
+}
 
 /// <summary>
 /// Handles <see cref="ListDataExchangePresetsQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
@@ -121,7 +139,10 @@ public sealed record ListDataTransferJobsQuery(
     string? EntityKey = null,
     string? Search = null,
     DataTransferJobStatus? Status = null
-) : IQuery<Result<PagedResult<DataTransferJobDto>>>;
+) : IQuery<Result<PagedResult<DataTransferJobDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Access";
+}
 
 /// <summary>
 /// Handles <see cref="ListDataTransferJobsQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
@@ -146,7 +167,12 @@ public sealed class ListDataTransferJobsQueryHandler(IDataExchangeOrchestrator o
 /// <summary>
 /// Retrieves a single Data Transfer job by identifier within the caller's tenant scope.
 /// </summary>
-public sealed record GetDataTransferJobQuery(Guid JobId) : IQuery<Result<DataTransferJobDto>>;
+public sealed record GetDataTransferJobQuery(Guid JobId)
+    : IQuery<Result<DataTransferJobDto>>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Access";
+}
 
 /// <summary>
 /// Handles <see cref="GetDataTransferJobQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
@@ -164,7 +190,11 @@ public sealed class GetDataTransferJobQueryHandler(IDataExchangeOrchestrator orc
 /// Streams a generated export or rejected-rows workbook artifact for a completed job.
 /// </summary>
 public sealed record DownloadDataExchangeArtifactQuery(Guid JobId, string ArtifactKind)
-    : IQuery<Result<DataExchangeStreamFile>>;
+    : IQuery<Result<DataExchangeStreamFile>>,
+        IRequireFeature
+{
+    public string RequiredFeatureName => "DataTransfer.Access";
+}
 
 /// <summary>
 /// Handles <see cref="DownloadDataExchangeArtifactQuery"/> via <see cref="IDataExchangeOrchestrator"/>.

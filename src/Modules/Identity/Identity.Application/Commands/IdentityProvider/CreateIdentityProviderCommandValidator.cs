@@ -9,6 +9,9 @@ namespace Identity.Application.Commands.IdentityProvider;
 public sealed class CreateIdentityProviderCommandValidator
     : AbstractValidator<CreateIdentityProviderCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateIdentityProviderCommandValidator"/> class.
+    /// </summary>
     public CreateIdentityProviderCommandValidator()
     {
         RuleFor(v => v.Name).NotEmpty().MaximumLength(200);

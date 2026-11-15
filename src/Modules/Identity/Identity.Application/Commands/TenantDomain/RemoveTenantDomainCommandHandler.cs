@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.TenantDomain;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="RemoveTenantDomain"/> command.
+/// Executes the business operations for processing the <see cref="RemoveTenantDomainCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class RemoveTenantDomainCommandHandler
@@ -27,6 +27,9 @@ public sealed class RemoveTenantDomainCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemoveTenantDomainCommandHandler"/> class.
+    /// </summary>
     public RemoveTenantDomainCommandHandler(
         ITenantDomainRepository domainRepo,
         IIdentityUnitOfWork unitOfWork,
@@ -40,6 +43,9 @@ public sealed class RemoveTenantDomainCommandHandler
         _l = l;
     }
 
+    /// <summary>
+    /// Handles the remove tenant domain operation.
+    /// </summary>
     public async Task<Result> Handle(RemoveTenantDomainCommand request, CancellationToken ct)
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);

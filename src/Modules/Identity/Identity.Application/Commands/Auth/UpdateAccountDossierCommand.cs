@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.DTOs.Account;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -22,10 +23,14 @@ public sealed record UpdateAccountDossierCommand(
     IReadOnlyDictionary<string, object?>? CustomFields = null,
     string? Email = null,
     string? Username = null
-) : ICommand, IInvalidatesCache, IIdempotentCommand
+) : ICommand<AccountDossierDto>, IInvalidatesCache, IIdempotentCommand
 {
+    /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets or sets the optimistic concurrency token for the admin record.</summary>
     public byte[]? RowVersion { get; set; }
 
-    public string[] CachePrefixesToInvalidate => ["AccountDossier:"];
+    /// <summary>Gets the cache key prefixes invalidated when an account dossier is updated.</summary>
+    public string[] CachePrefixesToInvalidate => ["AccountDossier:", "Admin:"];
 }

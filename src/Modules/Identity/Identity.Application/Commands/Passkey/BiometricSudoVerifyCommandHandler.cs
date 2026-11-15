@@ -29,6 +29,9 @@ public sealed class BiometricSudoVerifyHandler
     private readonly ILogger<BiometricSudoVerifyHandler> _logger;
     private readonly IMemoryCache? _cache;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BiometricSudoVerifyHandler"/> class.
+    /// </summary>
     public BiometricSudoVerifyHandler(
         ICurrentUser currentUser,
         IAdminPasskeyRepository passkeyRepository,
@@ -50,6 +53,9 @@ public sealed class BiometricSudoVerifyHandler
         _cache = cache;
     }
 
+    /// <summary>
+    /// Handles the biometric sudo verify operation.
+    /// </summary>
     public async Task<Result<SudoVerifyResult>> Handle(
         BiometricSudoVerifyCommand request,
         CancellationToken ct

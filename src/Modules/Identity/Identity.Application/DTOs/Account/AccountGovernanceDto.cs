@@ -1,52 +1,21 @@
-using System.ComponentModel.DataAnnotations;
 using Identity.Application.DTOs.Admin;
 
 namespace Identity.Application.DTOs.Account;
 
 /// <summary>
-/// Effective permission item with provenance trace ("Why do I have access?").
+/// Response DTO for Page 5: /account/governance (Roles, Effective Permissions &amp; Access Scope).
 /// </summary>
-public sealed record AccountEffectivePermissionDto(
-    string Code,
-    string Module,
-    string Resource,
-    string Action,
-    string GrantedByRole,
-    string ScopeBadge,
-    string ProvenanceChain
-);
-
-/// <summary>
-/// Role persona simulation preview for the RBAC inspector.
-/// </summary>
-public sealed record AccountRolePersonaOptionDto(
-    string RoleId,
-    string RoleName,
-    string? Description,
-    bool IsSystemRole,
-    int PermissionCount,
-    IReadOnlyList<string> SamplePermissions
-);
-
-/// <summary>
-/// Time-bounded authority delegation record (feature-flagged in UI).
-/// </summary>
-public sealed record AccountDelegationItemDto(
-    string Id,
-    string GrantorAdminId,
-    string GrantorName,
-    string DelegateAdminId,
-    string DelegateName,
-    IReadOnlyList<string> DelegatedPermissions,
-    DateTime StartsAtUtc,
-    DateTime EndsAtUtc,
-    string Status,
-    string? Justification
-);
-
-/// <summary>
-/// Response DTO for Page 5: /account/governance (Roles, Effective Permissions & Access Scope).
-/// </summary>
+/// <param name="IsSuperAdmin">Whether the administrator holds SuperAdmin privilege.</param>
+/// <param name="IsProtected">Whether the account is protected from deletion or demotion.</param>
+/// <param name="IsVacationDelegationEnabled">Whether vacation authority delegation is enabled.</param>
+/// <param name="ActiveTenantName">Active tenant display name.</param>
+/// <param name="ActiveBranchName">Active branch display name.</param>
+/// <param name="AllowedBranches">Branch names the administrator is authorized to access.</param>
+/// <param name="AssignedRoles">Roles assigned to the administrator.</param>
+/// <param name="EffectivePermissions">Resolved effective permissions with provenance metadata.</param>
+/// <param name="SimulatablePersonas">Available role personas for RBAC inspection preview.</param>
+/// <param name="Delegations">Authority delegation records created by or granted to the administrator.</param>
+/// <param name="RestrictedFields">Field-level restrictions grouped by permission code.</param>
 public sealed record AccountGovernanceDto(
     bool IsSuperAdmin,
     bool IsProtected,
@@ -59,16 +28,4 @@ public sealed record AccountGovernanceDto(
     IReadOnlyList<AccountRolePersonaOptionDto> SimulatablePersonas,
     IReadOnlyList<AccountDelegationItemDto> Delegations,
     IReadOnlyDictionary<string, List<string>>? RestrictedFields
-);
-
-/// <summary>
-/// Request payload for POST /api/v1/account/governance/actions.
-/// </summary>
-public sealed record CreateAccountGovernanceActionRequest(
-    [Required] [MaxLength(32)] string ActionType,
-    [MaxLength(128)] string? TargetDelegateEmailOrId = null,
-    IReadOnlyList<string>? Permissions = null,
-    DateTime? StartsAtUtc = null,
-    DateTime? EndsAtUtc = null,
-    [MaxLength(500)] string? Justification = null
 );

@@ -112,35 +112,72 @@ public sealed partial class DataExchangeOrchestrator
             }
         }
 
-        var targetQuotaResourceType = !string.IsNullOrWhiteSpace(primaryDesc.QuotaResourceType)
-            ? primaryDesc.QuotaResourceType
-            : sheetSpecs
-                .Select(s => sheetDescriptors[s.EntityKey].QuotaResourceType)
-                .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r));
+        var orderedSpecsSort = DataExchangeMappingHelper.TryTopologicalSortSheets(
+            sheetSpecs,
+            s => s.EntityKey,
+            sheetDescriptors,
+            s => s.SheetName,
+            s => s.Mappings
+        );
+        if (orderedSpecsSort.IsFailure)
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(orderedSpecsSort.Error);
 
-        var quotaEstimatedNewInserts = !string.IsNullOrWhiteSpace(targetQuotaResourceType)
-            ? dryRun
-                .Value.SheetSummaries.Where(s =>
-                    sheetDescriptors.TryGetValue(s.EntityKey, out var sDesc)
-                    && string.Equals(sDesc.QuotaResourceType, targetQuotaResourceType, StringComparison.OrdinalIgnoreCase)
-                )
-                .Sum(s => s.EstimatedNewInserts)
-            : 0;
+        var resourceRequests = new List<(string ResourceType, int EstimatedNewInserts)>();
+        var requestedByResource = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var resourceOrder = new List<string>();
 
-        Guid? quotaLeaseId = null;
-        var reservedSlots = 0;
-        if (!string.IsNullOrWhiteSpace(targetQuotaResourceType) && quotaEstimatedNewInserts > 0)
+        foreach (var summary in dryRun.Value.SheetSummaries)
         {
+            if (
+                sheetDescriptors.TryGetValue(summary.EntityKey, out var sDesc)
+                && !string.IsNullOrWhiteSpace(sDesc.QuotaResourceType)
+            )
+            {
+                var rt = sDesc.QuotaResourceType.Trim();
+                if (!requestedByResource.ContainsKey(rt))
+                    resourceOrder.Add(rt);
+                requestedByResource[rt] = requestedByResource.GetValueOrDefault(rt) + summary.EstimatedNewInserts;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(primaryDesc.QuotaResourceType))
+        {
+            var primaryRt = primaryDesc.QuotaResourceType.Trim();
+            if (requestedByResource.TryGetValue(primaryRt, out var primaryCount) && primaryCount > 0)
+                resourceRequests.Add((primaryRt, primaryCount));
+        }
+
+        foreach (var rt in resourceOrder)
+        {
+            if (
+                !string.Equals(rt, primaryDesc.QuotaResourceType?.Trim(), StringComparison.OrdinalIgnoreCase)
+                && requestedByResource[rt] > 0
+            )
+            {
+                resourceRequests.Add((rt, requestedByResource[rt]));
+            }
+        }
+
+        var reservedLeases = new List<DataTransferQuotaLeaseSpec>(resourceRequests.Count);
+        foreach (var (resourceType, estimatedInserts) in resourceRequests)
+        {
+            var leaseKey = resourceRequests.Count == 1
+                ? $"datatransfer:{request.UploadId:N}"
+                : $"datatransfer:{request.UploadId:N}:{resourceType}";
+
             var lease = await _quotaCounter.TryReserveSlotsAsync(
                 tenantId,
-                targetQuotaResourceType,
-                quotaEstimatedNewInserts,
+                resourceType,
+                estimatedInserts,
                 TimeSpan.FromHours(2),
-                $"datatransfer:{request.UploadId:N}",
+                leaseKey,
                 ct
             );
             if (!lease.Allowed)
             {
+                foreach (var held in reservedLeases)
+                    await _quotaCounter.ReconcileReservationLeaseAsync(held.LeaseId, 0, CancellationToken.None);
+
                 return Result.Failure<DataExchangeExecuteImportResponseDto>(
                     Error.Validation(
                         "DataTransfer.QuotaExceeded",
@@ -148,9 +185,29 @@ public sealed partial class DataExchangeOrchestrator
                     )
                 );
             }
-            quotaLeaseId = lease.LeaseId;
-            reservedSlots = lease.ReservedCount;
+
+            if (lease.LeaseId.HasValue)
+            {
+                reservedLeases.Add(
+                    new DataTransferQuotaLeaseSpec(resourceType, lease.LeaseId.Value, lease.ReservedCount)
+                );
+            }
         }
+
+        var targetQuotaResourceType = reservedLeases.Count > 0
+            ? reservedLeases[0].ResourceType
+            : !string.IsNullOrWhiteSpace(primaryDesc.QuotaResourceType)
+                ? primaryDesc.QuotaResourceType.Trim()
+                : sheetSpecs
+                    .Select(s => sheetDescriptors[s.EntityKey].QuotaResourceType)
+                    .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r));
+
+        Guid? quotaLeaseId = reservedLeases.Count > 0 ? reservedLeases[0].LeaseId : null;
+        var reservedSlots = reservedLeases.Sum(l => l.ReservedSlots);
+
+        var serializedSheetPlan = reservedLeases.Count > 1
+            ? JsonSerializer.Serialize(new DataTransferJobPlanEnvelope(sheetSpecs, reservedLeases), JsonOpts)
+            : JsonSerializer.Serialize(sheetSpecs, JsonOpts);
 
         var actorSnapshot = DataExchangeAmbientContext.Capture(_currentUser);
         var job = new DataTransferJob
@@ -174,13 +231,22 @@ public sealed partial class DataExchangeOrchestrator
             SourceBlobKey = stagingKey,
             ActorSnapshotJson = actorSnapshot is null ? null : JsonSerializer.Serialize(actorSnapshot, JsonOpts),
             MappingJson = request.Mappings is null ? null : JsonSerializer.Serialize(request.Mappings, JsonOpts),
-            SheetMappingsJson = JsonSerializer.Serialize(sheetSpecs, JsonOpts),
+            SheetMappingsJson = serializedSheetPlan,
             TimeZoneId = request.TimeZoneId,
             ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
         };
 
-        _db.Jobs.Add(job);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            _db.Jobs.Add(job);
+            await _db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            foreach (var held in reservedLeases)
+                await _quotaCounter.ReconcileReservationLeaseAsync(held.LeaseId, 0, CancellationToken.None);
+            throw;
+        }
 
         // Synchronous path when <= 250 rows (or OneTimeAutoPassword <= 100) AND background mode was not explicitly requested
         if (dryRun.Value.ExecutedSyncEligible && !request.RunInBackground)

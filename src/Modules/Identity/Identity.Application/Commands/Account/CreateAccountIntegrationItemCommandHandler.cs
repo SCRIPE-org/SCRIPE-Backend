@@ -31,6 +31,9 @@ public sealed class CreateAccountIntegrationItemCommandHandler
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateAccountIntegrationItemCommandHandler"/>.
+    /// </summary>
     public CreateAccountIntegrationItemCommandHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
@@ -50,6 +53,9 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Handles creation of an integration item and returns its one-time token details.
+    /// </summary>
     public async Task<Result<CreatedAccountIntegrationItemResultDto>> Handle(
         CreateAccountIntegrationItemCommand request,
         CancellationToken ct

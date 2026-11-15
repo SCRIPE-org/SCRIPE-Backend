@@ -20,6 +20,9 @@ public sealed class SendPhoneVerificationCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SendPhoneVerificationCommandHandler"/> class.
+    /// </summary>
     public SendPhoneVerificationCommandHandler(
         IOtpService otpService,
         ISmsSender smsSender,
@@ -33,6 +36,9 @@ public sealed class SendPhoneVerificationCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the send phone verification operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         SendPhoneVerificationCommand request,
         CancellationToken ct

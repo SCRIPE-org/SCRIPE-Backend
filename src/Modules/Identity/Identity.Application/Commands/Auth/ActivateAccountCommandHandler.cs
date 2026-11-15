@@ -25,6 +25,9 @@ public sealed class ActivateAccountCommandHandler
     private readonly IImageService? _imageService;
     private readonly IMediaFileRegistrar? _mediaFileRegistrar;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ActivateAccountCommandHandler"/> class.
+    /// </summary>
     public ActivateAccountCommandHandler(
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
@@ -44,6 +47,9 @@ public sealed class ActivateAccountCommandHandler
         _mediaFileRegistrar = mediaFileRegistrar;
     }
 
+    /// <summary>
+    /// Handles the activate account operation.
+    /// </summary>
     public async Task<Result<ActivateAccountResult>> Handle(
         ActivateAccountCommand request,
         CancellationToken ct

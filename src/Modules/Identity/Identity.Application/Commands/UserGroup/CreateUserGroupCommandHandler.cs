@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.UserGroup;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="CreateUserGroup"/> command.
+/// Executes the business operations for processing the <see cref="CreateUserGroupCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class CreateUserGroupCommandHandler
@@ -30,6 +30,9 @@ public sealed class CreateUserGroupCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateUserGroupCommandHandler"/> class.
+    /// </summary>
     public CreateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
@@ -53,6 +56,9 @@ public sealed class CreateUserGroupCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the create user group operation.
+    /// </summary>
     public async Task<Result<string>> Handle(CreateUserGroupCommand request, CancellationToken ct)
     {
         // TenantId is optional — null means a system-level group (like system roles)

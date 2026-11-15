@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
@@ -8,9 +9,14 @@ namespace Venue.Domain.Entities;
 /// Stores only the cryptographically secure SHA-256 hash of the bearer token — raw tokens
 /// are never persisted or logged. Supports explicit expiry, revocation, and action scoping.
 /// </summary>
-public class GuestReservationAccess : AuditableEntity<Guid>, ITenantAwareEntity
+public class GuestReservationAccess : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVersion
 {
+    /// <summary>Optional owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
+
+    /// <summary>Optimistic concurrency row-version token.</summary>
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
     /// <summary>The reservation this guest credential authorizes access to.</summary>
     public Guid ReservationId { get; set; }

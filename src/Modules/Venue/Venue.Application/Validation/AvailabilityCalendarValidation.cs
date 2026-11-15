@@ -1,18 +1,15 @@
 ﻿using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
-using Venue.Application.Commands;
+using Venue.Application.DTOs;
 
 namespace Venue.Application.Validation;
 
-internal sealed record ValidatedAvailabilityCalendar(
-    DateTime EffectiveFromUtc,
-    DateTime? EffectiveToUtc,
-    IReadOnlyList<AvailabilityWindowInput> NormalizedWindows
-);
-
 internal static class AvailabilityCalendarValidation
 {
+    /// <summary>
+    /// Validates availability calendar entries and operating windows.
+    /// </summary>
     public static Result<ValidatedAvailabilityCalendar> Validate(
         string timeZoneId,
         DateTime effectiveFrom,

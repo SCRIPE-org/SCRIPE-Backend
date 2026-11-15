@@ -1,4 +1,3 @@
-using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -12,11 +11,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Governed Platform Health and Observability endpoint for the Platform Command Center.
-/// Strictly restricted to global Platform SuperAdmins with observability.view permission.
-/// Returns sanitized runtime vitals, dependency latency pings, and registered module matrix.
-/// Zero raw connection strings, hostnames, internal IPs, or stack traces are leaked.
-/// Follows strict CQRS clean architecture: delegates all query handling to mediator.
+/// Governed Platform Health and Observability endpoint restricted to global Platform SuperAdmins.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -25,18 +20,24 @@ namespace API.Controllers;
 [PermissionRequired("observability.view")]
 [BelongsToModule("System")]
 [EnableRateLimiting("per-user")]
-public class PlatformHealthController : ControllerBase
+public sealed class PlatformHealthController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PlatformHealthController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
     public PlatformHealthController(ISender mediator)
     {
         _mediator = mediator;
     }
 
     /// <summary>
-    /// Get real-time platform health, CLR runtime vitals, and infrastructure latencies.
+    /// Gets real-time platform health, CLR runtime vitals, dependency latency pings, and module status.
     /// </summary>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The sanitized platform health response.</returns>
     [HttpGet]
     [ProducesResponseType(typeof(PlatformHealthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

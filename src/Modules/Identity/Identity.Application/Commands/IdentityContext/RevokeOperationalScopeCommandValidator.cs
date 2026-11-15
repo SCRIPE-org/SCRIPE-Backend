@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.IdentityContext;
 public sealed class RevokeOperationalScopeCommandValidator
     : AbstractValidator<RevokeOperationalScopeCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeOperationalScopeCommandValidator"/> class.
+    /// </summary>
     public RevokeOperationalScopeCommandValidator()
     {
         RuleFor(v => v.GrantId).NotEmpty();

@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.Persistence;
@@ -8,16 +8,15 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.BookingStatusHistory;
 
 /// <summary>BookingStatusHistory repository implementation. Append-only.</summary>
-/// <summary>
-/// Represents the BookingStatusHistoryRepository type.
-/// </summary>
 public class BookingStatusHistoryRepository
     : Repository<Entity, Guid>,
         IBookingStatusHistoryRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="BookingStatusHistoryRepository"/> class.</summary>
     public BookingStatusHistoryRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Entity>> GetByReservationIdAsync(
         Guid reservationId,
         CancellationToken ct = default
@@ -33,6 +32,7 @@ public class BookingStatusHistoryRepository
     // "TenantId == null" and report zero usage for every real tenant — R-04, the same trap
     // BookingHoldExpiryJob documents.
 
+    /// <inheritdoc />
     public async Task<int> CountTransitionsForTenantAsync(
         Guid tenantId,
         string transitionCode,
@@ -50,6 +50,7 @@ public class BookingStatusHistoryRepository
                 ct
             );
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetDistinctTenantIdsWithActivityAsync(
         CancellationToken ct = default
     ) =>

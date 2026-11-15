@@ -8,7 +8,10 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class RefreshToken : AuditableEntity<Guid>
 {
+    /// <summary>Identifier of the end user that owns this token, if user-scoped.</summary>
     public Guid? UserId { get; set; }
+
+    /// <summary>Identifier of the administrator that owns this token, if admin-scoped.</summary>
     public Guid? AdminId { get; set; }
 
     /// <summary>
@@ -18,18 +21,24 @@ public class RefreshToken : AuditableEntity<Guid>
     /// </summary>
     public Guid? ImpersonatorAdminId { get; set; }
 
+    /// <summary>Opaque cryptographic refresh token string (or hash).</summary>
     [Required]
     [AuditRedacted]
     [MaxLength(500)]
     public string Token { get; set; } = null!;
 
+    /// <summary>UTC expiration timestamp of the refresh token.</summary>
     public DateTime ExpiresAt { get; set; }
+
+    /// <summary>UTC timestamp when the token was revoked, or null if active.</summary>
     public DateTime? RevokedAt { get; set; }
 
+    /// <summary>Token that superseded this token during rotation.</summary>
     [AuditRedacted]
     [MaxLength(500)]
     public string? ReplacedByToken { get; set; }
 
+    /// <summary>Human-readable reason recorded when the token was revoked.</summary>
     [MaxLength(200)]
     public string? RevokedReason { get; set; }
 
@@ -38,6 +47,7 @@ public class RefreshToken : AuditableEntity<Guid>
 
     private string? _deviceInfo;
 
+    /// <summary>Optional JSON or text describing the client device for session auditing.</summary>
     [AuditRedacted]
     [MaxLength(MaxDeviceInfoLength)]
     public string? DeviceInfo
@@ -47,14 +57,18 @@ public class RefreshToken : AuditableEntity<Guid>
         set => _deviceInfo = value is { Length: > MaxDeviceInfoLength } ? null : value;
     }
 
+    /// <summary>IP address associated with token issuance or revocation.</summary>
     [AuditRedacted]
     [MaxLength(50)]
     public string? IpAddress { get; set; }
 
+    /// <summary>Whether the user selected persistent sign-in for extended session lifetime.</summary>
     public bool StaySignedIn { get; set; }
 
+    /// <summary>Indicates whether the refresh token has not been revoked and has not expired.</summary>
     public new bool IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow;
 
+    /// <summary>Revokes the refresh token with an optional client IP and replacement token reference.</summary>
     public void Revoke(string reason, string? ipAddress = null, string? replacedByToken = null)
     {
         RevokedAt = DateTime.UtcNow;
@@ -64,6 +78,9 @@ public class RefreshToken : AuditableEntity<Guid>
     }
 
     // Navigation
+    /// <summary>Navigation property to the owning end user, if any.</summary>
     public virtual User? User { get; set; }
+
+    /// <summary>Navigation property to the owning administrator, if any.</summary>
     public virtual Admin? Admin { get; set; }
 }

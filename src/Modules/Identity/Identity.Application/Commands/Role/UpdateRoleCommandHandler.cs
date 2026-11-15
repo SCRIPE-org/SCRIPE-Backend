@@ -21,6 +21,9 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateRoleCommandHandler"/>.
+    /// </summary>
     public UpdateRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -40,6 +43,9 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         _l = localizer;
     }
 
+    /// <summary>
+    /// Updates bilingual metadata and priority for a non-system role.
+    /// </summary>
     public async Task<Result> Handle(UpdateRoleCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -56,6 +62,21 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         if (role == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+        }
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && role.RowVersion is { Length: > 0 }
+            && !role.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The role record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         if (!_currentUser.HasPermissionForTenant("roles.update", role.TenantId))
@@ -118,8 +139,22 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         role.DescriptionEn = request.DescriptionEn;
         role.DescriptionAr = request.DescriptionAr;
         role.Priority = request.Priority;
+        role.AdvanceRowVersion();
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The role record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

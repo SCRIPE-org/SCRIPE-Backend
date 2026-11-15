@@ -551,10 +551,8 @@ public sealed class IdempotencyGovernanceTests
             "BeginPasskeyRegistrationCommand",
             "BeginPasskeyAuthenticationCommand",
             "CreateQrSessionCommand",
-            "CheckQrSessionStatusQuery",
             "ApproveQrSessionCommand",
             "RejectQrSessionCommand",
-            "ValidateSetupTokenQuery",
             "ValidatePromoCodeCommand",
             "ValidateTenantPromotionCodeCommand",
             "RefreshOnboardingLinkCommand",
@@ -576,6 +574,8 @@ public sealed class IdempotencyGovernanceTests
             "UploadEmailAttachmentCommand",
             // Account security metadata (dates/counts, not plaintext secrets)
             "UpdateAccountSecurityCommand",
+            // Account HR dossier: StaffCode is an operational staff identifier, not a credential
+            "UpdateAccountDossierCommand",
             // CRM Pipelines: Business codes (slugs), not credentials
             "UpdateCrmTenantSettingsCommand",
             "UpdateCrmUserPreferencesCommand",

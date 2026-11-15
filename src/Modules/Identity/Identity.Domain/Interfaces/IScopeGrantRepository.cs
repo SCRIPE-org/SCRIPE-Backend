@@ -19,6 +19,7 @@ public interface IScopeGrantRepository : IRepository<ScopeGrant, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Gets all active scope grants for an administrator.</summary>
     Task<IReadOnlyList<ScopeGrant>> GetActiveForAdminAsync(
         Guid adminId,
         CancellationToken ct = default

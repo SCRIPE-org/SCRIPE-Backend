@@ -9,6 +9,9 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
+/// <summary>
+/// Unit tests verifying tenant isolation when linking external identity providers to admin and user accounts.
+/// </summary>
 public sealed class ExternalAccountLinkingTests
 {
     private readonly IExternalLoginRepository _externalLoginRepo = Substitute.For<IExternalLoginRepository>();
@@ -17,6 +20,9 @@ public sealed class ExternalAccountLinkingTests
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
     private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
 
+    /// <summary>
+    /// Verifies admins cannot link external identity providers owned by a different tenant.
+    /// </summary>
     [Fact]
     public async Task LinkAdminExternalAccount_ShouldFail_WhenIdpBelongsToDifferentTenant()
     {
@@ -68,6 +74,9 @@ public sealed class ExternalAccountLinkingTests
         result.Error.Message.Should().Contain("belonging to another tenant");
     }
 
+    /// <summary>
+    /// Verifies admins can link external identity providers owned by their own tenant.
+    /// </summary>
     [Fact]
     public async Task LinkAdminExternalAccount_ShouldSucceed_WhenIdpBelongsToSameTenant()
     {
@@ -123,6 +132,9 @@ public sealed class ExternalAccountLinkingTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// Verifies admins can link global external identity providers not scoped to a single tenant.
+    /// </summary>
     [Fact]
     public async Task LinkAdminExternalAccount_ShouldSucceed_WhenIdpIsGlobal()
     {
@@ -167,6 +179,9 @@ public sealed class ExternalAccountLinkingTests
         result.Value.ProviderName.Should().Be("Google");
     }
 
+    /// <summary>
+    /// Verifies end users cannot link external identity providers owned by another tenant.
+    /// </summary>
     [Fact]
     public async Task LinkUserExternalAccount_ShouldFail_WhenIdpBelongsToDifferentTenant()
     {
@@ -218,6 +233,9 @@ public sealed class ExternalAccountLinkingTests
         result.Error.Message.Should().Contain("belonging to another tenant");
     }
 
+    /// <summary>
+    /// Verifies end users can link external identity providers owned by their own tenant.
+    /// </summary>
     [Fact]
     public async Task LinkUserExternalAccount_ShouldSucceed_WhenIdpBelongsToSameTenant()
     {

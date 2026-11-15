@@ -20,6 +20,9 @@ public sealed class SendSignupOtpCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly ILogger<SendSignupOtpCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SendSignupOtpCommandHandler"/> class.
+    /// </summary>
     public SendSignupOtpCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
@@ -31,6 +34,9 @@ public sealed class SendSignupOtpCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the send signup otp operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         SendSignupOtpCommand request,
         CancellationToken ct

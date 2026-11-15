@@ -24,6 +24,9 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Disable2FACommandHandler"/> class.
+    /// </summary>
     public Disable2FACommandHandler(
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
@@ -43,6 +46,9 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Handles the disable2 f a operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(Disable2FACommand request, CancellationToken ct)
     {
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);

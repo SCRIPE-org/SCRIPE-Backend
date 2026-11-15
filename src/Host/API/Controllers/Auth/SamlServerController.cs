@@ -23,13 +23,16 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/auth/saml")]
 [BelongsToModule("Auth")]
 [EnableRateLimiting("Login")]
-public class SamlServerController : ControllerBase
+public sealed class SamlServerController : ControllerBase
 {
     private readonly ISamlServerService _samlServerService;
     private readonly global::Identity.Application.Abstractions.IJwtService _jwtService;
     private readonly ISender _mediator;
     private readonly ITenantUrlResolver _urlResolver;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SamlServerController"/>.
+    /// </summary>
     public SamlServerController(
         ISamlServerService samlServerService,
         global::Identity.Application.Abstractions.IJwtService jwtService,

@@ -15,12 +15,16 @@ public class OAuthApplicationRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="OAuthApplicationRepository"/>.
+    /// </summary>
     public OAuthApplicationRepository(IdentityDbContext context)
         : base(context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<OAuthApplication?> GetByClientIdForAuthorizationAsync(
         string clientId,
         Guid? userTenantId,
@@ -44,6 +48,7 @@ public class OAuthApplicationRepository
             );
     }
 
+    /// <inheritdoc />
     public async Task<OAuthApplication?> GetBySamlSpEntityIdAsync(
         string entityId,
         CancellationToken ct = default
@@ -52,11 +57,13 @@ public class OAuthApplicationRepository
         return await AsNoTracking().FirstOrDefaultAsync(oa => oa.SamlSpEntityId == entityId, ct);
     }
 
+    /// <inheritdoc />
     public async Task<bool> ClientIdExistsAsync(string clientId, CancellationToken ct = default)
     {
         return await AsNoTracking().AnyAsync(oa => oa.ClientId == clientId, ct);
     }
 
+    /// <inheritdoc />
     public async Task<(IReadOnlyList<OAuthApplication> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -92,6 +99,7 @@ public class OAuthApplicationRepository
         return (items, totalCount);
     }
 
+    /// <inheritdoc />
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
         return await AsNoTracking().Where(new OAuthAppByTenantSpec(tenantId)).CountAsync(ct);

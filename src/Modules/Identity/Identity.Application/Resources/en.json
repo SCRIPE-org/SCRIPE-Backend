@@ -9,7 +9,8 @@
     "alreadyExists": "{entity} already exists",
     "createSuccess": "{entity} created successfully",
     "updateSuccess": "{entity} updated successfully",
-    "deleteSuccess": "{entity} deleted successfully"
+    "deleteSuccess": "{entity} deleted successfully",
+    "concurrencyConflict": "The record was modified by another operation. Please refresh and retry."
   },
   "workspace": {
     "keyAlreadyExists": "Workspace with key '{key}' already exists",

@@ -9,8 +9,10 @@ namespace Venue.Infrastructure.Providers;
 /// </summary>
 public sealed class VenueMenuProvider : IModuleMenuProvider
 {
+    /// <inheritdoc />
     public string ModuleName => "Venue";
 
+    /// <inheritdoc />
     public WorkspaceDefinition Workspace =>
         new(
             Key: "venue",
@@ -26,6 +28,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
             HomeRoute: "/venue"
         );
 
+    /// <inheritdoc />
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {

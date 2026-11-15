@@ -29,6 +29,9 @@ public sealed class RollbackTenantCreationCommandHandler
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ITenantDomainRepository _tenantDomainRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RollbackTenantCreationCommandHandler"/> class.
+    /// </summary>
     public RollbackTenantCreationCommandHandler(
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
@@ -54,6 +57,9 @@ public sealed class RollbackTenantCreationCommandHandler
         _tenantDomainRepository = tenantDomainRepository;
     }
 
+    /// <summary>
+    /// Handles the rollback tenant creation operation.
+    /// </summary>
     public async Task<Result> Handle(RollbackTenantCreationCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.TenantId);

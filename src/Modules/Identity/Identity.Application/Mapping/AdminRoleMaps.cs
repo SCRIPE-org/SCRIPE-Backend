@@ -5,39 +5,6 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Flat AdminRole projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
-/// Inherits directly from System.Object per AFM001 source generator invariants.
-/// </summary>
-public sealed class AdminRoleMapModel
-{
-    public string RoleId { get; set; } = string.Empty;
-    public string RoleNameEn { get; set; } = string.Empty;
-    public string RoleNameAr { get; set; } = string.Empty;
-    public string RoleCode { get; set; } = string.Empty;
-    public string? TenantId { get; set; }
-    public string? TenantName { get; set; }
-    public bool InheritToChildren { get; set; }
-    public DateTime? ExpiresAt { get; set; }
-}
-
-/// <summary>
-/// Compile-time source-generated DTO projection for <see cref="AdminRole"/> records.
-/// </summary>
-public sealed class AdminRoleMapDto
-{
-    public string RoleId { get; set; } = string.Empty;
-    public string RoleNameEn { get; set; } = string.Empty;
-    public string RoleNameAr { get; set; } = string.Empty;
-    public string RoleCode { get; set; } = string.Empty;
-    public string? TenantId { get; set; }
-    public string? TenantName { get; set; }
-    public bool InheritToChildren { get; set; }
-
-    [AstraValueConverter(typeof(AdminRoleMaps), nameof(AdminRoleMaps.IdentityNullableDateTime))]
-    public DateTime? ExpiresAt { get; set; }
-}
-
-/// <summary>
 /// Compile-time source-generated mapper for <see cref="AdminRole"/> using AstraFlow 2.3.0 Roslyn generator.
 /// </summary>
 public static partial class AdminRoleMaps

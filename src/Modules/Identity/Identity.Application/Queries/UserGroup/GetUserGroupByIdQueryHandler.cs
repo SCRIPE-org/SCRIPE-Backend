@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.UserGroup;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetUserGroupById"/> query.
+/// Executes read operations to resolve the <see cref="GetUserGroupByIdQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetUserGroupByIdQueryHandler
@@ -23,6 +23,13 @@ public sealed class GetUserGroupByIdQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetUserGroupByIdQueryHandler"/>.
+    /// </summary>
+    /// <param name="repo">Repository for querying user group entities.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetUserGroupByIdQueryHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
@@ -36,6 +43,12 @@ public sealed class GetUserGroupByIdQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetUserGroupByIdQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<UserGroupDetailResponse>> Handle(
         GetUserGroupByIdQuery request,
         CancellationToken ct

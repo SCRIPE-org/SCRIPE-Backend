@@ -6,31 +6,34 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.Authorization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Handler for GetBookingRequestsQuery.</summary>
 /// <summary>
-/// Represents the GetBookingRequestsQueryHandler type.
+/// Handles paginated retrieval of booking requests.
 /// </summary>
 public sealed class GetBookingRequestsQueryHandler
     : IRequestHandler<GetBookingRequestsQuery, Result<PagedResult<BookingRequestListResponse>>>
 {
     private readonly IBookingRequestRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l;
     private readonly IReservationRepository _reservations;
     private readonly ISchedulableResourceRepository _resources;
     private readonly IOperationalScopeAccessResolver _scopeGuard;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetBookingRequestsQueryHandler"/> class.
+    /// </summary>
     public GetBookingRequestsQueryHandler(
         IBookingRequestRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         ILocalizer localizer,
         IReservationRepository reservations,
         ISchedulableResourceRepository resources,
@@ -40,7 +43,7 @@ public sealed class GetBookingRequestsQueryHandler
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _l = localizer;
         _reservations = reservations;
         _resources = resources;
@@ -48,6 +51,9 @@ public sealed class GetBookingRequestsQueryHandler
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetBookingRequestsQuery"/> request.
+    /// </summary>
     public async Task<Result<PagedResult<BookingRequestListResponse>>> Handle(
         GetBookingRequestsQuery request,
         CancellationToken ct
@@ -93,7 +99,7 @@ public sealed class GetBookingRequestsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<BookingRequestListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_secureIds)).ToList();
         return new PagedResult<BookingRequestListResponse>(dtos, totalCount, page, pageSize);
     }
 }

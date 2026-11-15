@@ -11,11 +11,15 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
 {
     private readonly ITenantRepository _tenantRepo;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantInfoResolver"/>.
+    /// </summary>
     public TenantInfoResolver(ITenantRepository tenantRepo)
     {
         _tenantRepo = tenantRepo;
     }
 
+    /// <inheritdoc />
     public async Task<TenantBasicInfo?> GetByIdAsync(Guid tenantId, CancellationToken ct = default)
     {
         // Load with settings to populate branding fields for emails/PDFs
@@ -34,6 +38,7 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
         );
     }
 
+    /// <inheritdoc />
     public async Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(
         IEnumerable<Guid> tenantIds,
         CancellationToken ct = default
@@ -51,6 +56,7 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
         );
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TenantBasicInfo>> SearchAsync(
         string? search,
         int maxResults = 50,
@@ -73,6 +79,7 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
         return items.Select(t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? "")).ToList();
     }
 
+    /// <inheritdoc />
     public async Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default)
     {
         var tenant = await _tenantRepo.GetByCodeAsync(code, ct);

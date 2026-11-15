@@ -279,6 +279,66 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         return ValueTask.CompletedTask;
     }
 
+    private static readonly IReadOnlyDictionary<int, TEntity> EmptyExistingEntities =
+        new Dictionary<int, TEntity>();
+
+    /// <summary>
+    /// Preloads existing entities for the current chunk in batched <c>Contains</c> queries keyed by
+    /// row number, preventing N+1 per-row database round-trips during Update/Upsert execution.
+    /// Override to preload entities by module-specific natural keys when applicable.
+    /// </summary>
+    protected virtual async ValueTask<IReadOnlyDictionary<int, TEntity>> PreloadExistingEntitiesAsync(
+        IReadOnlyList<DataExchangeRowPayload> rows,
+        DataExchangeExecutionContext context
+    )
+    {
+        var idByRowNumber = new Dictionary<int, Guid>();
+        foreach (var row in rows)
+        {
+            if (Guid.TryParse(GetValue(row.Values, "Id"), out var entityId) && entityId != Guid.Empty)
+            {
+                idByRowNumber[row.RowNumber] = entityId;
+            }
+        }
+
+        if (idByRowNumber.Count == 0)
+            return EmptyExistingEntities;
+
+        var isTenantAware = typeof(ITenantAwareEntity).IsAssignableFrom(typeof(TEntity));
+        var byId = new Dictionary<Guid, TEntity>(idByRowNumber.Count);
+
+        foreach (var idBatch in idByRowNumber.Values.Distinct().Chunk(500))
+        {
+            IQueryable<TEntity> q = EntitySet
+                .IgnoreQueryFilters()
+                .Where(x => !x.IsDeleted && idBatch.Contains(x.Id));
+            if (isTenantAware)
+            {
+                q = q.Where(x => ((ITenantAwareEntity)x).TenantId == context.TenantId);
+            }
+
+            var entities = await q.ToListAsync(context.CancellationToken);
+            foreach (var entity in entities)
+            {
+                byId[entity.Id] = entity;
+            }
+        }
+
+        if (byId.Count == 0)
+            return EmptyExistingEntities;
+
+        var resolved = new Dictionary<int, TEntity>(idByRowNumber.Count);
+        foreach (var (rowNumber, entityId) in idByRowNumber)
+        {
+            if (byId.TryGetValue(entityId, out var match))
+            {
+                resolved[rowNumber] = match;
+            }
+        }
+
+        return resolved;
+    }
+
     /// <summary>
     /// Resolves an existing entity for Update/Upsert by mapped <c>Id</c> (override to also support natural keys).
     /// </summary>
@@ -301,19 +361,39 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         return await q.FirstOrDefaultAsync(context.CancellationToken);
     }
 
+    private bool HasCustomFindExistingOverride()
+    {
+        var findMethod = GetType().GetMethod(
+            nameof(FindExistingEntityAsync),
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        );
+        return findMethod is not null
+            && findMethod.DeclaringType
+                != typeof(EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>);
+    }
+
     /// <inheritdoc />
     public virtual async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
     )
     {
+        if (rows.Count == 0)
+            return new DataExchangeChunkResult([], 0);
+
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var createdCount = 0;
+        var preloaded = await PreloadExistingEntitiesAsync(rows, context);
+        var hasCustomRowLookup = HasCustomFindExistingOverride();
 
         foreach (var row in rows)
         {
-            TEntity? existing = null;
-            if (context.Mode is DataExchangeImportMode.Update or DataExchangeImportMode.Upsert)
+            preloaded.TryGetValue(row.RowNumber, out var existing);
+            if (
+                existing is null
+                && hasCustomRowLookup
+                && context.Mode is DataExchangeImportMode.Update or DataExchangeImportMode.Upsert
+            )
             {
                 existing = await FindExistingEntityAsync(row, context);
             }
@@ -440,36 +520,74 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
 
         q = ApplyExportFilters(q, query);
 
-        var items = await q.OrderByDescending(x => x.CreatedAt)
-            .Take(Math.Clamp(query.MaxRows, 1, 50_000))
-            .ToListAsync(ct);
+        const int ExportPageSize = 500;
+        var remaining = Math.Clamp(query.MaxRows, 1, 50_000);
+        var offset = 0;
 
-        foreach (var entity in items)
+        var orderedQuery = q
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenBy(x => x.Id);
+
+        while (remaining > 0)
         {
-            var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var col in descriptor.Columns)
+            ct.ThrowIfCancellationRequested();
+            var take = Math.Min(ExportPageSize, remaining);
+            var page = await orderedQuery
+                .Skip(offset)
+                .Take(take)
+                .ToListAsync(ct);
+
+            if (page.Count == 0)
+                break;
+
+            foreach (var entity in page)
             {
-                if (col.Direction == DataExchangeFieldDirection.ImportOnly)
-                    continue;
-
-                var val = col.Key switch
-                {
-                    "Id" => entity.Id.ToString(),
-                    "CreatedAt" => entity.CreatedAt.ToString("O", CultureInfo.InvariantCulture),
-                    "ModifiedAt" or "UpdatedAt" => entity.ModifiedAt?.ToString(
-                        "O",
-                        CultureInfo.InvariantCulture
-                    ),
-                    "IsActive" => entity.IsActive ? "true" : "false",
-                    "Notes" => entity.Notes,
-                    _ => ExtractExportColumnValue(entity, col.Key),
-                };
-
-                TryAddColumn(row, selected, query.RestrictedFields, col.Key, val);
+                yield return BuildExportRow(
+                    entity,
+                    descriptor,
+                    selected,
+                    query.RestrictedFields
+                );
             }
 
-            yield return row;
+            offset += page.Count;
+            remaining -= page.Count;
+
+            if (page.Count < take)
+                break;
         }
+    }
+
+    private Dictionary<string, string?> BuildExportRow(
+        TEntity entity,
+        DataExchangeEntityDescriptor descriptor,
+        IReadOnlySet<string>? selected,
+        IReadOnlySet<string> restrictedFields
+    )
+    {
+        var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var col in descriptor.Columns)
+        {
+            if (col.Direction == DataExchangeFieldDirection.ImportOnly)
+                continue;
+
+            var val = col.Key switch
+            {
+                "Id" => entity.Id.ToString(),
+                "CreatedAt" => entity.CreatedAt.ToString("O", CultureInfo.InvariantCulture),
+                "ModifiedAt" or "UpdatedAt" => entity.ModifiedAt?.ToString(
+                    "O",
+                    CultureInfo.InvariantCulture
+                ),
+                "IsActive" => entity.IsActive ? "true" : "false",
+                "Notes" => entity.Notes,
+                _ => ExtractExportColumnValue(entity, col.Key),
+            };
+
+            TryAddColumn(row, selected, restrictedFields, col.Key, val);
+        }
+
+        return row;
     }
 
     protected static string? GetValue(IReadOnlyDictionary<string, string?> values, string key) =>

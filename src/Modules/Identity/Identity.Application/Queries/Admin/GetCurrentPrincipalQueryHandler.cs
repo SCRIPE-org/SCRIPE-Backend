@@ -25,6 +25,16 @@ public sealed class GetCurrentPrincipalQueryHandler
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetCurrentPrincipalQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="cache">In-memory cache for storing frequently accessed lookup results.</param>
+    /// <param name="adminSecurityService">Service for computing administrator security posture and credentials.</param>
+    /// <param name="permissionCache">Cache service for resolving effective administrator permissions.</param>
     public GetCurrentPrincipalQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
@@ -44,6 +54,12 @@ public sealed class GetCurrentPrincipalQueryHandler
         _permissionCache = permissionCache;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetCurrentPrincipalQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<AdminResponse>> Handle(
         GetCurrentPrincipalQuery request,
         CancellationToken ct

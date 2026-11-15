@@ -10,6 +10,9 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class CompletePasskeyRegistrationCommandValidator
     : AbstractValidator<CompletePasskeyRegistrationCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationCommandValidator"/> class.
+    /// </summary>
     public CompletePasskeyRegistrationCommandValidator()
     {
         RuleFor(v => v.AttestationObjectBase64).NotEmpty().MaximumLength(65536);

@@ -9,7 +9,7 @@ namespace Identity.Domain.Entities;
 /// Each admin can have multiple passkeys (e.g., Touch ID, YubiKey, Windows Hello).
 /// Credentials are discoverable (resident) by default for passwordless flows.
 /// </summary>
-public class AdminPasskey : AuditableEntity<Guid>
+public class AdminPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>Admin who owns this passkey</summary>
     public Guid AdminId { get; set; }
@@ -77,5 +77,16 @@ public class AdminPasskey : AuditableEntity<Guid>
     public bool IsDiscoverable { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the administrator who owns this passkey.</summary>
     public virtual Admin Admin { get; set; } = default!;
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

@@ -4,37 +4,44 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Venue.Application.Authorization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
 /// <summary>
-/// Handler for GetVenueProfilesQuery
+/// Handler for GetVenueProfilesQuery.
 /// </summary>
 public sealed class GetVenueProfilesQueryHandler
     : IRequestHandler<GetVenueProfilesQuery, Result<PagedResult<VenueProfileListResponse>>>
 {
     private readonly IVenueProfileRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly IOperationalScopeAccessResolver _scope;
     private readonly ISiteReader _siteReader;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetVenueProfilesQueryHandler"/> class.
+    /// </summary>
     public GetVenueProfilesQueryHandler(
         IVenueProfileRepository repository,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         IOperationalScopeAccessResolver scope,
         ISiteReader siteReader,
         ICurrentUser currentUser
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _scope = scope;
         _siteReader = siteReader;
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetVenueProfilesQuery"/> request.
+    /// </summary>
     public async Task<Result<PagedResult<VenueProfileListResponse>>> Handle(
         GetVenueProfilesQuery request,
         CancellationToken ct
@@ -63,7 +70,7 @@ public sealed class GetVenueProfilesQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<VenueProfileListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_secureIds)).ToList();
 
         var distinctSitePairs = items
             .Select(v => (TenantId: v.TenantId ?? tenantId, SiteId: v.SiteId))

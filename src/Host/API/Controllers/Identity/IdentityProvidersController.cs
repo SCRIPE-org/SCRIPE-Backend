@@ -22,10 +22,11 @@ namespace API.Controllers;
 [AdminOnly]
 [BelongsToModule("Identity")]
 [EnableRateLimiting("per-user")]
-public class IdentityProvidersController : ControllerBase
+public sealed class IdentityProvidersController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="IdentityProvidersController"/>.</summary>
     public IdentityProvidersController(ISender mediator)
     {
         _mediator = mediator;
@@ -47,7 +48,8 @@ public class IdentityProvidersController : ControllerBase
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var query = new GetIdentityProvidersQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 
@@ -108,15 +110,11 @@ public class IdentityProvidersController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return CreatedAtAction(
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
             nameof(GetById),
-            new { id = result.Value },
-            new { id = result.Value }
+            id => new { id },
+            id => new { id }
         );
     }
 

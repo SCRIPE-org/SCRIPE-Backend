@@ -13,7 +13,7 @@ namespace Identity.Application.Commands.UserGroup;
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="AddMembersToGroup"/> command.
+/// Executes the business operations for processing the <see cref="AddMembersToGroupCommand"/> command.
 /// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class AddMembersToGroupCommandHandler
@@ -25,6 +25,9 @@ public sealed class AddMembersToGroupCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AddMembersToGroupCommandHandler"/> class.
+    /// </summary>
     public AddMembersToGroupCommandHandler(
         IUserGroupRepository repo,
         IAdminRepository adminRepository,
@@ -40,6 +43,9 @@ public sealed class AddMembersToGroupCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the add members to group operation.
+    /// </summary>
     public async Task<Result> Handle(AddMembersToGroupCommand request, CancellationToken ct)
     {
         var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);

@@ -10,6 +10,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class AdminSecurityService : IAdminSecurityService
 {
+    /// <inheritdoc />
     public TokenGenerationModel ExtractTokenData(Admin admin)
     {
         // GetWithRolesAsync projection already filters:

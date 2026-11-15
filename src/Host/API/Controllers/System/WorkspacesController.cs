@@ -3,22 +3,18 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Workspace;
 using global::Identity.Application.DTOs.Workspace;
 using global::Identity.Application.Queries.Workspace;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
 /// <summary>
-/// Workspace management endpoints.
-/// Workspaces define top-level navigation contexts in the Nexus dual-rail layout.
-/// Each workspace has its own menu tree, color theme, and icon in the primary rail.
+/// Workspace management endpoints defining top-level navigation contexts in the Nexus dual-rail layout.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -38,6 +34,11 @@ public sealed class WorkspacesController : ControllerBase
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WorkspacesController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
+    /// <param name="idEncryption">The identifier encryption service.</param>
     public WorkspacesController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
@@ -47,10 +48,10 @@ public sealed class WorkspacesController : ControllerBase
     // ── READ ──────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Get all workspaces.
-    /// SuperAdmins can set includeDisabled=true to see hidden workspaces.
-    /// Regular admins always see only enabled workspaces.
+    /// Gets all workspaces visible to the caller, optionally including disabled workspaces for SuperAdmins.
     /// </summary>
+    /// <param name="includeDisabled">Whether to include disabled workspaces (SuperAdmin only).</param>
+    /// <returns>The list of workspaces wrapped in the standard API envelope.</returns>
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<WorkspaceResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] bool includeDisabled = false)
@@ -74,9 +75,10 @@ public sealed class WorkspacesController : ControllerBase
     // ── WRITE ─────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Create a new custom workspace (SuperAdmin only).
-    /// The Key must be unique and lowercase — it becomes the permanent workspace identifier.
+    /// Creates a new custom workspace (SuperAdmin only).
     /// </summary>
+    /// <param name="request">The workspace creation payload with a unique lowercase key.</param>
+    /// <returns>The encrypted identifier of the created workspace wrapped in the standard API envelope.</returns>
     [HttpPost]
     [PermissionRequired("menus.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
@@ -101,8 +103,9 @@ public sealed class WorkspacesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Created(
-            $"/api/v1/workspaces",
+        return this.ToIdempotentCreatedResult(
+            result,
+            "/api/v1/workspaces",
             new
             {
                 statusCode = 201,
@@ -114,9 +117,11 @@ public sealed class WorkspacesController : ControllerBase
     }
 
     /// <summary>
-    /// Update an existing workspace.
-    /// System workspaces (IsSystem=true) can be renamed, reordered, or toggled but not deleted.
+    /// Updates an existing workspace by encrypted identifier.
     /// </summary>
+    /// <param name="id">The encrypted workspace identifier.</param>
+    /// <param name="request">The workspace update payload.</param>
+    /// <returns>No content when the workspace is updated.</returns>
     [HttpPut("{id}")]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -153,9 +158,10 @@ public sealed class WorkspacesController : ControllerBase
     }
 
     /// <summary>
-    /// Delete a custom workspace (SuperAdmin only).
-    /// System workspaces (IsSystem=true) cannot be deleted — disable them instead.
+    /// Soft-deletes a custom workspace by encrypted identifier (system workspaces cannot be deleted).
     /// </summary>
+    /// <param name="id">The encrypted workspace identifier.</param>
+    /// <returns>No content when the workspace is deleted.</returns>
     [HttpDelete("{id}")]
     [PermissionRequired("menus.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -178,9 +184,10 @@ public sealed class WorkspacesController : ControllerBase
     }
 
     /// <summary>
-    /// Reorder workspaces — used by drag-drop in the primary rail management page.
-    /// Accepts an array of { id, sortOrder } pairs.
+    /// Bulk-reorders workspaces for primary rail navigation.
     /// </summary>
+    /// <param name="request">The list of encrypted workspace IDs and target sort orders.</param>
+    /// <returns>No content when reordering succeeds.</returns>
     [HttpPut("reorder")]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

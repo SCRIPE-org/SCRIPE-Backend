@@ -21,6 +21,9 @@ namespace Identity.Infrastructure.BackgroundJobs;
 [JobOwnership("Identity")]
 public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbContext>
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="IdentitySoftDeleteCleanupJob"/>.
+    /// </summary>
     public IdentitySoftDeleteCleanupJob(
         IdentityDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
@@ -28,6 +31,7 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
     )
         : base(context, options, logger) { }
 
+    /// <inheritdoc />
     public override string JobId => "identity-soft-delete-cleanup";
 
     /// <summary>

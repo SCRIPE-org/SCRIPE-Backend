@@ -7,6 +7,9 @@ namespace Identity.Infrastructure.Settings;
 /// </summary>
 public sealed class VerificationSettings
 {
+    /// <summary>
+    /// Configuration section name for OTP verification settings.
+    /// </summary>
     public const string SectionName = "Verification";
 
     /// <summary>

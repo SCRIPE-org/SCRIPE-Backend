@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class PersonalAccessTokenConfiguration : IEntityTypeConfiguration<PersonalAccessToken>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<PersonalAccessToken> builder)
     {
         builder.ToTable("personal_access_tokens", "identity");

@@ -15,8 +15,11 @@ public class IdentityUserDataProvider(
 ) : IUserDataProvider
 {
     private readonly ILogger<IdentityUserDataProvider> _logger = logger;
+
+    /// <inheritdoc />
     public string ModuleName => "Identity";
 
+    /// <inheritdoc />
     public async Task<UserDataExportSection> ExportUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
@@ -29,20 +32,20 @@ public class IdentityUserDataProvider(
         {
             var admin = await context
                 .Admins.AsNoTracking()
-                .FirstOrDefaultAsync(a => a.Id == subjectId, ct);
+                .Where(a => a.Id == subjectId)
+                .Select(a => new
+                {
+                    id = a.Id,
+                    firstName = a.FirstName,
+                    lastName = a.LastName,
+                    email = a.Email,
+                    phoneNumber = a.PhoneNumber,
+                    createdAt = a.CreatedAt,
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (admin is not null)
-            {
-                data["profile"] = new
-                {
-                    id = admin.Id,
-                    firstName = admin.FirstName,
-                    lastName = admin.LastName,
-                    email = admin.Email,
-                    phoneNumber = admin.PhoneNumber,
-                    createdAt = admin.CreatedAt,
-                };
-            }
+                data["profile"] = admin;
 
             var refreshTokens = await context
                 .RefreshTokens.AsNoTracking()
@@ -77,20 +80,20 @@ public class IdentityUserDataProvider(
         {
             var user = await context
                 .Users.AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Id == subjectId, ct);
+                .Where(u => u.Id == subjectId)
+                .Select(u => new
+                {
+                    id = u.Id,
+                    firstName = u.FirstName,
+                    lastName = u.LastName,
+                    email = u.Email,
+                    phoneNumber = u.PhoneNumber,
+                    createdAt = u.CreatedAt,
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (user is not null)
-            {
-                data["profile"] = new
-                {
-                    id = user.Id,
-                    firstName = user.FirstName,
-                    lastName = user.LastName,
-                    email = user.Email,
-                    phoneNumber = user.PhoneNumber,
-                    createdAt = user.CreatedAt,
-                };
-            }
+                data["profile"] = user;
         }
 
         return new UserDataExportSection(ModuleName, data);

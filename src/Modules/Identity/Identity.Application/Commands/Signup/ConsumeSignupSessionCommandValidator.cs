@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Signup;
 public sealed class ConsumeSignupSessionCommandValidator
     : AbstractValidator<ConsumeSignupSessionCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ConsumeSignupSessionCommandValidator"/> class.
+    /// </summary>
     public ConsumeSignupSessionCommandValidator()
     {
         RuleFor(v => v.SignupRef).NotEmpty().MaximumLength(200);

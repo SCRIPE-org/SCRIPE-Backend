@@ -27,6 +27,11 @@ public sealed record ResourceGraph
     /// </summary>
     public IReadOnlyList<Guid> AffectedResourceIds { get; }
 
+    /// <summary>
+    /// Initializes a <see cref="ResourceGraph"/> for a primary resource and all affected resources.
+    /// </summary>
+    /// <param name="resourceId">Identifier of the primary requested resource.</param>
+    /// <param name="affectedResourceIds">All resource identifiers whose capacity and locks are affected.</param>
     public ResourceGraph(Guid resourceId, IReadOnlyList<Guid> affectedResourceIds)
     {
         ResourceId = resourceId;

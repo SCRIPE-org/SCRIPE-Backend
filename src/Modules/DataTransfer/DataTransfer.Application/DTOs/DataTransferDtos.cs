@@ -45,7 +45,8 @@ public sealed record DataExchangeDescriptorResponseDto(
     bool CanImport,
     bool CanExport,
     IReadOnlySet<string> RestrictedFieldKeys,
-    IReadOnlyList<string> RelatedMultiSheetEntityKeys
+    IReadOnlyList<string> RelatedMultiSheetEntityKeys,
+    string? SchemaFingerprint = null
 );
 
 /// <summary>
@@ -60,6 +61,26 @@ public sealed record DataExchangeSuggestedMappingDto(
 );
 
 /// <summary>
+/// Structured, localizable schema or preset compatibility warning emitted during upload inspection.
+/// </summary>
+/// <param name="Code">Stable machine-readable warning code (for example, <c>TEMPLATE_FINGERPRINT_DRIFT</c>).</param>
+/// <param name="EntityKey">Entity key associated with the warning, when applicable.</param>
+/// <param name="EntityDisplayNameEn">Localized English entity display name, when applicable.</param>
+/// <param name="EntityDisplayNameAr">Localized Arabic entity display name, when applicable.</param>
+/// <param name="PresetName">Saved mapping preset name associated with the warning, when applicable.</param>
+/// <param name="SheetName">Worksheet name associated with the warning, when applicable.</param>
+/// <param name="Items">Technical field keys or missing header names associated with the warning.</param>
+public sealed record DataExchangeSchemaWarningDto(
+    string Code,
+    string? EntityKey = null,
+    string? EntityDisplayNameEn = null,
+    string? EntityDisplayNameAr = null,
+    string? PresetName = null,
+    string? SheetName = null,
+    IReadOnlyList<string>? Items = null
+);
+
+/// <summary>
 /// Inspected worksheet metadata, sample rows, and suggested column mappings.
 /// </summary>
 public sealed record DataExchangeInspectedSheetDto(
@@ -69,7 +90,8 @@ public sealed record DataExchangeInspectedSheetDto(
     IReadOnlyList<IReadOnlyDictionary<string, string?>> SampleRows,
     int EstimatedRowCount,
     bool IsEmpty,
-    IReadOnlyList<DataExchangeSuggestedMappingDto> SuggestedMappings
+    IReadOnlyList<DataExchangeSuggestedMappingDto> SuggestedMappings,
+    IReadOnlyList<DataExchangeSchemaWarningDto>? SchemaWarnings = null
 );
 
 /// <summary>

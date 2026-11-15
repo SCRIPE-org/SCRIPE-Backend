@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Tenant;
 public sealed class RollbackTenantCreationCommandValidator
     : AbstractValidator<RollbackTenantCreationCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RollbackTenantCreationCommandValidator"/> class.
+    /// </summary>
     public RollbackTenantCreationCommandValidator()
     {
         RuleFor(v => v.TenantId).NotEmpty();

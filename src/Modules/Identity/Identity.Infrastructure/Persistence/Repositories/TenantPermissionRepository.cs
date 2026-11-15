@@ -13,11 +13,15 @@ public class TenantPermissionRepository : ITenantPermissionRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantPermissionRepository"/>.
+    /// </summary>
     public TenantPermissionRepository(IdentityDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<List<TenantPermission>> GetByTenantIdAsync(
         Guid tenantId,
         CancellationToken ct
@@ -35,6 +39,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<List<Guid>> GetPermissionIdsForTenantAsync(
         Guid tenantId,
         CancellationToken ct
@@ -66,6 +71,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task AddRangeAsync(
         IEnumerable<TenantPermission> tenantPermissions,
         CancellationToken ct
@@ -74,11 +80,13 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         await _context.TenantPermissions.AddRangeAsync(tenantPermissions, ct);
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(TenantPermission tenantPermission, CancellationToken ct)
     {
         await _context.TenantPermissions.AddAsync(tenantPermission, ct);
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(Guid tenantId, Guid permissionId, CancellationToken ct)
     {
         var entity = await _context.TenantPermissions.FirstOrDefaultAsync(
@@ -91,6 +99,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task<bool> TenantHasPermissionAsync(
         Guid tenantId,
         Guid permissionId,

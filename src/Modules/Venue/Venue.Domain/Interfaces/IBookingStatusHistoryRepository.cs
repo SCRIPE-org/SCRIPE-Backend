@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,9 +6,6 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.BookingStatusHistory;
 
 /// <summary>BookingStatusHistory repository interface. Append-only — no update/delete surface beyond the inherited generic one.</summary>
-/// <summary>
-/// Represents the IBookingStatusHistoryRepository type.
-/// </summary>
 public interface IBookingStatusHistoryRepository : IRepository<Entity, Guid>
 {
     /// <summary>

@@ -40,9 +40,11 @@ public sealed partial class DataExchangeOrchestrator
                 {
                     j.Status = DataTransferJobStatus.Running;
                     j.StartedAtUtc = DateTime.UtcNow;
+                    j.ModifiedAt = DateTime.UtcNow;
                 },
                 applyOnConcurrentCancel: null,
-                ct
+                ct,
+                expectedPreMutationStatus: DataTransferJobStatus.Queued
             )
         )
         {
@@ -92,13 +94,16 @@ public sealed partial class DataExchangeOrchestrator
                         j.CommittedRows = rowCount;
                         j.Status = DataTransferJobStatus.Completed;
                         j.CompletedAtUtc = DateTime.UtcNow;
+                        j.ModifiedAt = DateTime.UtcNow;
                     },
                     applyOnConcurrentCancel: j =>
                     {
                         j.ErrorSummary ??= "Export job cancelled by user.";
                         j.CompletedAtUtc ??= DateTime.UtcNow;
+                        j.ModifiedAt = DateTime.UtcNow;
                     },
-                    CancellationToken.None
+                    CancellationToken.None,
+                    expectedPreMutationStatus: DataTransferJobStatus.Running
                 )
             )
             {
@@ -123,7 +128,7 @@ public sealed partial class DataExchangeOrchestrator
                         userId: _currentUser.Id,
                         tenantId: tenantId,
                         category: Core.Domain.Enums.NotificationCategory.System,
-                        actionUrl: "/admin/data-exchange",
+                        actionUrl: "/data-exchange",
                         ct: CancellationToken.None
                     );
                 }

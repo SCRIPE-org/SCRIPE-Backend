@@ -22,6 +22,9 @@ public sealed class RemovePermissionFromRoleCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemovePermissionFromRoleCommandHandler"/> class.
+    /// </summary>
     public RemovePermissionFromRoleCommandHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
@@ -41,6 +44,9 @@ public sealed class RemovePermissionFromRoleCommandHandler
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the remove permission from role operation.
+    /// </summary>
     public async Task<Result> Handle(RemovePermissionFromRoleCommand request, CancellationToken ct)
     {
         var roleIdDecrypted = _idEncryption.TryDecrypt(request.RoleId);

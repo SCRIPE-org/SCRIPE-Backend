@@ -12,6 +12,7 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity, IHasRowVersion
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Optimistic concurrency token.</summary>
@@ -20,15 +21,19 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity, IH
     /// <summary>The FacilityOperations resource profile this schedules against (cross-module id, no FK).</summary>
     public Guid FacilityResourceProfileId { get; set; }
 
+    /// <summary>Display name of the schedulable resource.</summary>
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>Optional operator-facing description of the schedulable resource.</summary>
     public string? Description { get; set; }
 
     /// <summary>Same-module self-reference for composition (e.g. "Court 1" under "Court Complex").</summary>
     public Guid? ParentSchedulableResourceId { get; set; }
 
+    /// <summary>Navigation property to the parent composite <see cref="SchedulableResource"/>, if any.</summary>
     public virtual SchedulableResource? ParentNavigation { get; set; }
 
+    /// <summary>Child <see cref="SchedulableResource"/> items aggregated by this composite resource.</summary>
     public virtual ICollection<SchedulableResource> Children { get; set; } =
         new List<SchedulableResource>();
 
@@ -45,6 +50,7 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity, IH
     /// <summary>Number of interchangeable named units (e.g. 4 identical courts under one schedulable identity).</summary>
     public int UnitCount { get; set; } = 1;
 
+    /// <summary>Owned capacity policy governing allocation mode and concurrency limits for leaf resources.</summary>
     public virtual CapacityPolicy? Capacity { get; set; }
 
     /// <summary>
@@ -53,11 +59,18 @@ public class SchedulableResource : AuditableEntity<Guid>, ITenantAwareEntity, IH
     /// </summary>
     public virtual BookingSlotPolicy? SlotPolicy { get; set; }
 
+    /// <summary>Operational publication status controlling scheduling visibility.</summary>
     public PublicationStatus PublicationStatus { get; set; } = PublicationStatus.Draft;
 
+    /// <summary>UTC timestamp when the resource was published for scheduling, if published.</summary>
     public DateTime? PublishedAtUtc { get; set; }
 
+    /// <summary>UTC timestamp when the resource was archived, if archived.</summary>
     public DateTime? ArchivedAtUtc { get; set; }
+
+    /// <summary>Optional primary image URL representing the schedulable resource.</summary>
     public string? ImageUrl { get; set; }
+
+    /// <summary>Optional JSON metadata describing uploaded resource photos.</summary>
     public string? PhotoMetadata { get; set; }
 }

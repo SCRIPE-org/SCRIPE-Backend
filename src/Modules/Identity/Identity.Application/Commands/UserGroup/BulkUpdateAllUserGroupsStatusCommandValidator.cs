@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class BulkUpdateAllUserGroupsStatusCommandValidator
     : AbstractValidator<BulkUpdateAllUserGroupsStatusCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BulkUpdateAllUserGroupsStatusCommandValidator"/> class.
+    /// </summary>
     public BulkUpdateAllUserGroupsStatusCommandValidator()
     {
         // Specific rules were not generated

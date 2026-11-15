@@ -37,6 +37,9 @@ public sealed class ConsumeSignupSessionCommandHandler
     private readonly TenancySettings _tenancySettings;
     private readonly ILogger<ConsumeSignupSessionCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ConsumeSignupSessionCommandHandler"/> class.
+    /// </summary>
     public ConsumeSignupSessionCommandHandler(
         ISignupSessionRepository sessions,
         IAdminRepository adminRepository,
@@ -64,6 +67,9 @@ public sealed class ConsumeSignupSessionCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the consume signup session operation.
+    /// </summary>
     public async Task<Result<SignupCompleteResult>> Handle(
         ConsumeSignupSessionCommand request,
         CancellationToken ct

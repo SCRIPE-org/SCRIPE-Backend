@@ -36,4 +36,9 @@ public interface IDataTransferCancellationRegistry
     /// Unregisters and disposes the linked token source once a job reaches a terminal state.
     /// </summary>
     void UnregisterJob(Guid jobId);
+
+    /// <summary>
+    /// Returns whether the specified job is currently active in this worker instance.
+    /// </summary>
+    bool IsJobActive(Guid jobId) => false;
 }

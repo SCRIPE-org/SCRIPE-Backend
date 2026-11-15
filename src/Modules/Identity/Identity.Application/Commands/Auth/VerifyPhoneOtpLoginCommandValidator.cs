@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 public sealed class VerifyPhoneOtpLoginCommandValidator
     : AbstractValidator<VerifyPhoneOtpLoginCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyPhoneOtpLoginCommandValidator"/> class.
+    /// </summary>
     public VerifyPhoneOtpLoginCommandValidator()
     {
         RuleFor(v => v.Identifier).NotEmpty();

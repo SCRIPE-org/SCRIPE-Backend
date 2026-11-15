@@ -246,9 +246,46 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NVARCHAR2(20)")
                         .HasColumnName("CHANNEL");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
                     b.Property<bool>("Enabled")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ENABLED");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
 
                     b.Property<TimeSpan?>("QuietHoursEnd")
                         .HasColumnType("INTERVAL DAY(8) TO SECOND(7)")
@@ -257,6 +294,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<TimeSpan?>("QuietHoursStart")
                         .HasColumnType("INTERVAL DAY(8) TO SECOND(7)")
                         .HasColumnName("QUIET_HOURS_START");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("RAW(16)")
@@ -600,6 +643,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("PROFILE_IMAGE_URL");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<string>("StaffCode")
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
@@ -840,6 +889,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2048)")
                         .HasColumnName("PUBLIC_KEY");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<long>("SignatureCounter")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SIGNATURE_COUNTER");
@@ -972,6 +1027,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("ReducedMotionEnabled")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("REDUCED_MOTION_ENABLED");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<string>("SavedPresetsJson")
                         .HasMaxLength(4000)
@@ -1153,6 +1214,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<Guid?>("SuccessionCustodianAdminId")
                         .HasColumnType("RAW(16)")
@@ -1405,6 +1472,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("PREVIEW_IMAGE_URL");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -1759,6 +1832,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("REDIRECT_URI");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<string>("SamlCertificate")
                         .HasColumnType("CLOB")
                         .HasColumnName("SAML_CERTIFICATE");
@@ -1984,6 +2063,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("REPLACED_BY_SLUG");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<string>("ScreenshotsJson")
                         .HasMaxLength(2000)
@@ -2251,6 +2336,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("RESOURCE");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2402,6 +2493,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("RequirePkce")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("REQUIRE_PKCE");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<string>("SamlAcsUrl")
                         .HasMaxLength(500)
@@ -3177,6 +3274,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("PRIORITY");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -3547,6 +3650,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
 
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
                     b.Property<int>("Currency")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("CURRENCY");
@@ -3586,6 +3693,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -3754,6 +3869,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<int>("SettingsVersion")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SETTINGS_VERSION");
@@ -3871,6 +3992,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PARENT_TENANT_ID");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<string>("SuspensionReason")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
@@ -3970,6 +4097,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(253)
                         .HasColumnType("VARCHAR2(253)")
                         .HasColumnName("REDIRECT_TO");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
@@ -4160,6 +4293,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("ParentMenuItemIdOverride")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PARENT_MENU_ITEM_ID_OVERRIDE");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<string>("Scope")
                         .IsRequired()
@@ -4453,6 +4592,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("REQUIRE2_F_A");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<string>("SecondaryColor")
                         .HasMaxLength(20)
                         .HasColumnType("VARCHAR2(20)")
@@ -4499,6 +4644,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ADMIN_ID");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETED_AT");
@@ -4522,6 +4675,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<Guid>("LoginThemeId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("LOGIN_THEME_ID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
@@ -4817,6 +4978,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("PROVIDERS");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -4923,6 +5090,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
@@ -5274,6 +5447,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("REQUIRED_PERMISSION");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("NUMBER(10)")

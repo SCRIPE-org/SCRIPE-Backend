@@ -20,6 +20,9 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteFacilityCommandHandler"/>.
+    /// </summary>
     public DeleteFacilityCommandHandler(
         IFacilityRepository repository,
         IIdEncryptionService idEncryption,
@@ -35,6 +38,9 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Soft-deletes the specified facility after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(DeleteFacilityCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);

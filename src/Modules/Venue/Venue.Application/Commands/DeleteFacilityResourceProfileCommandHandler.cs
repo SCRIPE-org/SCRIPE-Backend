@@ -21,6 +21,9 @@ public sealed class DeleteFacilityResourceProfileCommandHandler
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteFacilityResourceProfileCommandHandler"/>.
+    /// </summary>
     public DeleteFacilityResourceProfileCommandHandler(
         IFacilityResourceProfileRepository repository,
         IIdEncryptionService idEncryption,
@@ -36,6 +39,9 @@ public sealed class DeleteFacilityResourceProfileCommandHandler
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Soft-deletes the specified facility resource profile after enforcing scope checks.
+    /// </summary>
     public async Task<Result> Handle(
         DeleteFacilityResourceProfileCommand request,
         CancellationToken ct

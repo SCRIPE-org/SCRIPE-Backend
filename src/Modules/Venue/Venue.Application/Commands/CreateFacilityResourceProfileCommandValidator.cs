@@ -8,6 +8,9 @@ namespace Venue.Application.Commands;
 public sealed class CreateFacilityResourceProfileCommandValidator
     : AbstractValidator<CreateFacilityResourceProfileCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="CreateFacilityResourceProfileCommand"/>.
+    /// </summary>
     public CreateFacilityResourceProfileCommandValidator()
     {
         RuleFor(v => v.FacilityId).NotEmpty();

@@ -12,13 +12,16 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class Blackout : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
+    /// <summary>Same-module reference to the blocked schedulable resource.</summary>
     public Guid ResourceId { get; set; }
 
     /// <summary>Half-open UTC interval [StartUtc, EndUtc) that is blocked.</summary>
     public DateTime StartUtc { get; set; }
 
+    /// <summary>Exclusive UTC end timestamp of the blackout interval.</summary>
     public DateTime EndUtc { get; set; }
 
     /// <summary>IANA timezone id the operator authored this blackout in — kept for explainability.</summary>
@@ -33,6 +36,7 @@ public class Blackout : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Operator-facing reason — surfaced by the conflict engine as a machine-readable-adjacent explanation (Architecture Map §6.5).</summary>
     public string Reason { get; set; } = string.Empty;
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

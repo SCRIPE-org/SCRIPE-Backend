@@ -30,6 +30,9 @@ public sealed class BootstrapAdminPinsCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BootstrapAdminPinsCommandHandler"/> class.
+    /// </summary>
     public BootstrapAdminPinsCommandHandler(
         ICurrentUser currentUser,
         IWorkspaceRepository workspaceRepository,
@@ -47,6 +50,9 @@ public sealed class BootstrapAdminPinsCommandHandler
         _featureChecker = featureChecker;
     }
 
+    /// <summary>
+    /// Handles the bootstrap admin pins operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(BootstrapAdminPinsCommand request, CancellationToken ct)
     {
         // Must be authenticated

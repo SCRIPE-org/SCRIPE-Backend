@@ -30,5 +30,6 @@ public sealed record StreamAuditLogsQuery(
     bool? IsSuccess = null
 ) : IStreamQuery<AuditLogListResponse>, IRequireFeature // Complies with BE-005: IQuery
 {
+    /// <summary>Gets the feature flag name required to execute this query.</summary>
     public string RequiredFeatureName => "Identity.Audit.Enabled";
 }

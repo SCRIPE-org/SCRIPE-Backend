@@ -12,9 +12,17 @@ namespace Venue.Infrastructure.Persistence;
 /// </summary>
 public class VenueModuleSeeder : IModuleSeeder
 {
+    /// <inheritdoc />
     public string ModuleName => "Venue";
+
+    /// <inheritdoc />
     public int Order => 100; // Runs after Identity (0) and Entitlements (10)
 
+    /// <summary>
+    /// Applies pending Venue database migrations across the configured provider.
+    /// </summary>
+    /// <param name="serviceProvider">Root service provider used to resolve scoped infrastructure services.</param>
+    /// <param name="ct">Cancellation token.</param>
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         var logger = serviceProvider
@@ -40,6 +48,11 @@ public class VenueModuleSeeder : IModuleSeeder
         }
     }
 
+    /// <summary>
+    /// Ensures schema migrations are applied and executes the registered Venue development data seeder.
+    /// </summary>
+    /// <param name="serviceProvider">Root service provider.</param>
+    /// <param name="ct">Cancellation token.</param>
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         await SeedAsync(serviceProvider, ct);

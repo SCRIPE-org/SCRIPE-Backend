@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.User;
 /// </summary>
 public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUserCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RegisterUserCommandValidator"/> class.
+    /// </summary>
     public RegisterUserCommandValidator()
     {
         RuleFor(v => v.Username).NotEmpty().MaximumLength(200);

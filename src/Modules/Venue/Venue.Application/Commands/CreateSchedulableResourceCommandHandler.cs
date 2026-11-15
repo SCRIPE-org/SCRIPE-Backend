@@ -11,10 +11,7 @@ namespace Venue.Application.Commands;
 
 using Entity = Venue.Domain.Entities.SchedulableResource;
 
-/// <summary>Handler for CreateSchedulableResourceCommand.</summary>
-/// <summary>
-/// Represents the CreateSchedulableResourceCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="CreateSchedulableResourceCommand"/>.</summary>
 public sealed class CreateSchedulableResourceCommandHandler
     : IRequestHandler<CreateSchedulableResourceCommand, Result<string>>
 {
@@ -28,6 +25,9 @@ public sealed class CreateSchedulableResourceCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateSchedulableResourceCommandHandler"/>.
+    /// </summary>
     public CreateSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
@@ -51,6 +51,9 @@ public sealed class CreateSchedulableResourceCommandHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Creates a new schedulable resource in draft state and returns its encrypted identifier.
+    /// </summary>
     public async Task<Result<string>> Handle(
         CreateSchedulableResourceCommand request,
         CancellationToken ct

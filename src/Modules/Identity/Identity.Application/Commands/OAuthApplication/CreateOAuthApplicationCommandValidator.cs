@@ -9,6 +9,9 @@ namespace Identity.Application.Commands.OAuthApplication;
 public sealed class CreateOAuthApplicationCommandValidator
     : AbstractValidator<CreateOAuthApplicationCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateOAuthApplicationCommandValidator"/> class.
+    /// </summary>
     public CreateOAuthApplicationCommandValidator()
     {
         RuleFor(v => v.DisplayName).NotEmpty().MaximumLength(200);

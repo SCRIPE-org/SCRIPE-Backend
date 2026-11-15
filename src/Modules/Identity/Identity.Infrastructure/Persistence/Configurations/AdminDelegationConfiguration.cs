@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminDelegationConfiguration : IEntityTypeConfiguration<AdminDelegation>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AdminDelegation> builder)
     {
         builder.ToTable("admin_delegations", "identity");

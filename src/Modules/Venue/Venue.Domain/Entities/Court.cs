@@ -1,18 +1,25 @@
+using Core.Domain.Primitives;
+
 namespace Venue.Domain.Entities;
 
 /// <summary>
-/// Domain model representing a bookable court in the Venue module.
-/// Structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
-/// Directly inherits from System.Object per AFM001 generator specification.
+/// Domain entity representing a bookable court in the Venue module.
+/// Inherits <see cref="AuditableEntity{TId}"/> with a <see cref="Guid"/> identifier and soft-delete audit tracking.
 /// </summary>
-public class Court
+public class Court : AuditableEntity<Guid>
 {
-    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    /// <summary>Gets or sets the display name of the court.</summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the playing surface type (e.g., Clay, Hard, Panoramic Glass).</summary>
     public string SurfaceType { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the standard hourly booking rate for the court.</summary>
     public decimal HourlyRate { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the court is indoors.</summary>
     public bool IsIndoor { get; set; }
+
+    /// <summary>Gets or sets the maximum player capacity for the court.</summary>
     public int Capacity { get; set; }
-    public bool IsActive { get; set; } = true;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -1,24 +1,12 @@
 using AstraFlow.Mediator;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Result of SAML SSO authentication containing issued tokens and tenant subscription metadata.
-/// </summary>
-public sealed record SamlAuthResult(
-    string AccessToken,
-    string RefreshToken,
-    string Type,
-    string? SubscriptionStatus,
-    string? GracePhase,
-    string? EditionName
-);
-
-/// <summary>
-/// Command payload record used to execute state changes for authenticate external saml user command.
-/// Contains fields such as ProviderId, Subject, Email, Name.
+/// Command payload record used to authenticate an external SAML user.
 /// </summary>
 public sealed record AuthenticateExternalSamlUserCommand(
     Guid ProviderId,
@@ -26,7 +14,12 @@ public sealed record AuthenticateExternalSamlUserCommand(
     string Email,
     string Name,
     string? IpAddress
-) : ICommand<SamlAuthResult>, IIdempotentCommand, IContainsSecretsInResponse
+) : ICommand<SamlAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
+    /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when external SAML authentication succeeds.</summary>
+    public string[] CachePrefixesToInvalidate =>
+        ["Auth:", "Admin:", "User:", "AuthorizedNavigation:"];
 }

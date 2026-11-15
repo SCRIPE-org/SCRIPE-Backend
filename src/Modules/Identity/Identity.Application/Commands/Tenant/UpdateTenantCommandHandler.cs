@@ -21,6 +21,9 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateTenantCommandHandler"/>.
+    /// </summary>
     public UpdateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
@@ -40,6 +43,9 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         _l = localizer;
     }
 
+    /// <summary>
+    /// Updates profile metadata, region, timezone, and activation status of an existing tenant.
+    /// </summary>
     public async Task<Result> Handle(UpdateTenantCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -61,6 +67,21 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && tenant.RowVersion is { Length: > 0 }
+            && !tenant.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The tenant record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         // Validate Data Scope
@@ -90,8 +111,22 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         if (request.TimeZone is not null)
             tenant.TimeZone = request.TimeZone;
         tenant.IsActive = request.IsActive;
+        tenant.AdvanceRowVersion();
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The tenant record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         // GAP-M5: If the tenant was deactivated, evict all cached permissions so that
         // in-flight requests with existing tokens are rejected on their NEXT API call.

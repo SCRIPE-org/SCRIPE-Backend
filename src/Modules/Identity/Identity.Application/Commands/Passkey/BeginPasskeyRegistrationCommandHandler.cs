@@ -27,6 +27,9 @@ public sealed class BeginPasskeyRegistrationHandler
     private readonly ILogger<BeginPasskeyRegistrationHandler> _logger;
     private readonly IMemoryCache? _cache;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BeginPasskeyRegistrationHandler"/> class.
+    /// </summary>
     public BeginPasskeyRegistrationHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
@@ -48,6 +51,9 @@ public sealed class BeginPasskeyRegistrationHandler
         _cache = cache;
     }
 
+    /// <summary>
+    /// Handles the begin passkey registration operation.
+    /// </summary>
     public async Task<Result<PasskeyRegistrationOptions>> Handle(
         BeginPasskeyRegistrationCommand request,
         CancellationToken ct

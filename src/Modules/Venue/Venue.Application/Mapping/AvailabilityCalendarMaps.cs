@@ -81,6 +81,10 @@ public static partial class AvailabilityCalendarMaps
             Version = entity.Version,
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
+            RowVersionBase64 =
+                entity.RowVersion is { Length: > 0 }
+                    ? Convert.ToBase64String(entity.RowVersion)
+                    : null,
         };
     }
 
@@ -94,6 +98,9 @@ public static partial class AvailabilityCalendarMaps
     {
         ArgumentNullException.ThrowIfNull(ids);
         var dto = entity.ToModel(ids, includeWindows: true).ToProjection();
+        byte[]? rowVersion = string.IsNullOrEmpty(dto.RowVersionBase64)
+            ? null
+            : Convert.FromBase64String(dto.RowVersionBase64);
 
         return new AvailabilityCalendarResponse(
             dto.Id,
@@ -105,7 +112,8 @@ public static partial class AvailabilityCalendarMaps
             dto.Windows,
             dto.Version,
             dto.CreatedAt,
-            dto.ModifiedAt
+            dto.ModifiedAt,
+            rowVersion
         );
     }
 

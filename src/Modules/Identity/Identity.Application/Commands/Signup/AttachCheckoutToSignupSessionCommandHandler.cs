@@ -23,6 +23,9 @@ public sealed class AttachCheckoutToSignupSessionCommandHandler(
     ILogger<AttachCheckoutToSignupSessionCommandHandler> logger
 ) : IRequestHandler<AttachCheckoutToSignupSessionCommand, Result>
 {
+    /// <summary>
+    /// Handles the attach checkout to signup session operation.
+    /// </summary>
     public async Task<Result> Handle(
         AttachCheckoutToSignupSessionCommand request,
         CancellationToken ct

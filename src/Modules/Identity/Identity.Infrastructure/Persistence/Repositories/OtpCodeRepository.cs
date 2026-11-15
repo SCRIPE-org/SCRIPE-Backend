@@ -11,9 +11,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="OtpCodeRepository"/>.
+    /// </summary>
     public OtpCodeRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<OtpCode?> GetLatestValidAsync(
         string email,
         int purpose,
@@ -27,6 +31,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<int?> TryIncrementAttemptsAsync(
         Guid otpId,
         string expectedCode,
@@ -68,6 +73,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         return attempts;
     }
 
+    /// <inheritdoc />
     public async Task<bool> TryConsumeAsync(
         Guid otpId,
         string expectedCode,
@@ -122,6 +128,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
             .SingleOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<int> CountRecentAsync(
         string email,
         int purpose,
@@ -129,12 +136,13 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
-        return await AsQueryable()
+        return await AsNoTracking()
             .Where(o => o.Email == email && o.Purpose == purpose)
             .Where(o => o.ExpiresAt > since)
             .CountAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task InvalidateAllAsync(string email, int purpose, CancellationToken ct = default)
     {
         var codes = await AsQueryable()
@@ -147,6 +155,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
         var codes = await AsQueryable().Where(new OtpUnusedByUserSpec(userId)).ToListAsync(ct);
@@ -157,6 +166,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task InvalidateAllForAdminAsync(Guid adminId, CancellationToken ct = default)
     {
         var codes = await AsQueryable().Where(new OtpUnusedByAdminSpec(adminId)).ToListAsync(ct);
@@ -167,6 +177,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
         var cutoff = DateTime.UtcNow.AddDays(-7);

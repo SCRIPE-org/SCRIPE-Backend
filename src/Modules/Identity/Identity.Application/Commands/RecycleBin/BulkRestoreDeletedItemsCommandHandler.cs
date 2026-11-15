@@ -8,27 +8,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.RecycleBin;
 
 /// <summary>
-/// Command payload record used to execute state changes for bulk restore deleted items command.
-/// Contains fields such as RequiredFeatureName, EntityType.
-/// </summary>
-public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
-    : ICommand<int>,
-        IRequireFeature,
-        Core.Application.Idempotency.IIdempotentCommand
-{
-    public string? IdempotencyKey { get; init; } =
-        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
-    public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
-}
-
-/// <summary>
-/// Defines utility methods and parameters for the Bulk Restore Item component within the identity, billing, or system layers.
-/// </summary>
-public sealed record BulkRestoreItem(string EntityType, string Id, bool RestoreAdmins = false);
-
-/// <summary>
-/// Handler for BulkRestoreDeletedItemsCommand.
-/// Restores multiple soft-deleted entities, returns the count of items successfully restored.
+/// Handler for <see cref="BulkRestoreDeletedItemsCommand"/>.
+/// Restores multiple soft-deleted entities and returns the count of items successfully restored.
 /// </summary>
 public sealed class BulkRestoreDeletedItemsCommandHandler
     : IRequestHandler<BulkRestoreDeletedItemsCommand, Result<int>>
@@ -39,6 +20,9 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BulkRestoreDeletedItemsCommandHandler"/> class.
+    /// </summary>
     public BulkRestoreDeletedItemsCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
@@ -54,6 +38,9 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the bulk restore deleted items operation.
+    /// </summary>
     public async Task<Result<int>> Handle(
         BulkRestoreDeletedItemsCommand request,
         CancellationToken ct

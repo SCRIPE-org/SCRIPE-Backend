@@ -15,6 +15,12 @@ public sealed class GetAuditLogsQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAuditLogsQueryHandler"/>.
+    /// </summary>
+    /// <param name="auditLogRepository">Repository for querying audit log entries.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     public GetAuditLogsQueryHandler(
         IAuditLogRepository auditLogRepository,
         IDataScopeService dataScopeService,
@@ -26,6 +32,12 @@ public sealed class GetAuditLogsQueryHandler
         _idEncryption = idEncryption;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetAuditLogsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PagedResult<AuditLogListResponse>>> Handle(
         GetAuditLogsQuery request,
         CancellationToken ct

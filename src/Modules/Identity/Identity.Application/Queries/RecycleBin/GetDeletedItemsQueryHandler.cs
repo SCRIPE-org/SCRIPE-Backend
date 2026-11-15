@@ -8,11 +8,6 @@ using Microsoft.Extensions.Configuration;
 namespace Identity.Application.Queries.RecycleBin;
 
 /// <summary>
-/// Query to get all soft-deleted items in the recycle bin
-/// </summary>
-public sealed record GetDeletedItemsQuery : IQuery<Result<DeletedItemsResponse>>;
-
-/// <summary>
 /// Handler for GetDeletedItemsQuery
 /// Returns all soft-deleted Tenants, Admins, Users, and Roles
 /// </summary>
@@ -24,6 +19,13 @@ public sealed class GetDeletedItemsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly int _retentionDays;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetDeletedItemsQueryHandler"/>.
+    /// </summary>
+    /// <param name="recycleBinRepository">Repository for retrieving soft-deleted entities in the recycle bin.</param>
+    /// <param name="idEncryption">Service for encrypting internal entity identifiers.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="configuration">Application configuration provider for retention policy settings.</param>
     public GetDeletedItemsQueryHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
@@ -40,6 +42,12 @@ public sealed class GetDeletedItemsQueryHandler
         );
     }
 
+    /// <summary>
+    /// Handles <see cref="GetDeletedItemsQuery"/> and returns the query result.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution output.</returns>
     public async Task<Result<DeletedItemsResponse>> Handle(
         GetDeletedItemsQuery request,
         CancellationToken ct

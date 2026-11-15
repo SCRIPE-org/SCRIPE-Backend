@@ -20,6 +20,13 @@ public sealed class GetCurrentTenantAvailablePermissionsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetCurrentTenantAvailablePermissionsQueryHandler"/>.
+    /// </summary>
+    /// <param name="permissionRepository">Repository for querying permission definitions.</param>
+    /// <param name="tenantPermissionRepository">Repository for querying tenant-scoped permission pools.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     public GetCurrentTenantAvailablePermissionsQueryHandler(
         IPermissionRepository permissionRepository,
         ITenantPermissionRepository tenantPermissionRepository,
@@ -33,6 +40,12 @@ public sealed class GetCurrentTenantAvailablePermissionsQueryHandler
         _mapper = mapper;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetCurrentTenantAvailablePermissionsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<List<PermissionResponse>>> Handle(
         GetCurrentTenantAvailablePermissionsQuery request,
         CancellationToken ct

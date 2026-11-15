@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Core.Application.Abstractions;
 using Core.Application.DataExchange;
 using Microsoft.EntityFrameworkCore;
 using PartyKernel.Domain.Entities;
@@ -53,7 +54,7 @@ public sealed class PartyPersonDataExchangeProvider(PartyKernelDbContext db) : I
                 RequiredCreatePermission: "party-people.create",
                 RequiredUpdatePermission: "party-people.update",
                 RequiredViewPermission: "party-people.view",
-                QuotaResourceType: null,
+                QuotaResourceType: QuotaResourceTypes.Party,
                 SupportsBulkAutoCreateLookup: false,
                 SupportsIdentityOnboardingModes: false,
                 SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
@@ -65,7 +66,11 @@ public sealed class PartyPersonDataExchangeProvider(PartyKernelDbContext db) : I
     }
 
     public ValueTask<int> GetCurrentUsageCountAsync(Guid tenantId, CancellationToken ct = default) =>
-        new(db.Parties.AsNoTracking().CountAsync(x => !x.IsDeleted && x.TenantId == tenantId, ct));
+        new(
+            db.Parties.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(x => !x.IsDeleted && x.TenantId == tenantId, ct)
+        );
 
     public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
         DataExchangeRowPayload row,

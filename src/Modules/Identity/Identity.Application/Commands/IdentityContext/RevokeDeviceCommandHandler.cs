@@ -21,6 +21,9 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeDeviceCommandHandler"/> class.
+    /// </summary>
     public RevokeDeviceCommandHandler(
         IDeviceRegistrationRepository devices,
         IIdentityUnitOfWork unitOfWork,
@@ -38,6 +41,9 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
         _l = l;
     }
 
+    /// <summary>
+    /// Handles the revoke device operation.
+    /// </summary>
     public async Task<Result> Handle(RevokeDeviceCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)

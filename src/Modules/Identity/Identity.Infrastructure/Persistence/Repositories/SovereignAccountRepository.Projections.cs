@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public sealed partial class SovereignAccountRepository
 {
+    /// <inheritdoc />
     public async Task<IReadOnlyList<AdminClubMembershipReadModel>> GetClubMembershipsAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -23,6 +24,14 @@ public sealed partial class SovereignAccountRepository
             )
             .OrderBy(m => m.GrantedAt)
             .Take(20)
+            .Select(m => new
+            {
+                m.Id,
+                m.MemberTenantId,
+                m.EffectiveRoleCode,
+                m.GrantedAt,
+                m.CreatedAt,
+            })
             .ToListAsync(ct);
 
         var tenantIds = memberships.Select(m => m.MemberTenantId).Distinct().ToList();
@@ -30,6 +39,13 @@ public sealed partial class SovereignAccountRepository
             .Tenants.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(t => tenantIds.Contains(t.Id) && !t.IsDeleted)
+            .Select(t => new
+            {
+                t.Id,
+                t.Name,
+                t.Code,
+                t.EditionName,
+            })
             .ToDictionaryAsync(t => t.Id, ct);
 
         var result = new List<AdminClubMembershipReadModel>();
@@ -58,8 +74,19 @@ public sealed partial class SovereignAccountRepository
             var admin = await _db
                 .Admins.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Include(a => a.Tenant)
-                .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
+                .Where(a => a.Id == adminId && !a.IsDeleted)
+                .Select(a => new
+                {
+                    a.Id,
+                    a.TenantId,
+                    a.ClubAffiliation,
+                    a.IsSuperAdmin,
+                    a.CreatedAt,
+                    TenantName = a.Tenant != null ? a.Tenant.Name : null,
+                    TenantCode = a.Tenant != null ? a.Tenant.Code : null,
+                    TenantEdition = a.Tenant != null ? a.Tenant.EditionName : null,
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (admin?.TenantId is Guid tid)
             {
@@ -67,9 +94,9 @@ public sealed partial class SovereignAccountRepository
                     new AdminClubMembershipReadModel(
                         admin.Id,
                         tid,
-                        admin.Tenant?.Name ?? admin.ClubAffiliation ?? "Enterprise Organization",
-                        admin.Tenant?.Code ?? "enterprise",
-                        admin.Tenant?.EditionName ?? "sports-ultra",
+                        admin.TenantName ?? admin.ClubAffiliation ?? "Enterprise Organization",
+                        admin.TenantCode ?? "enterprise",
+                        admin.TenantEdition ?? "sports-ultra",
                         admin.IsSuperAdmin
                             ? "Tenant Owner / Super Admin"
                             : "Operations Administrator",
@@ -83,6 +110,7 @@ public sealed partial class SovereignAccountRepository
         return result;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TenantRolePersonaReadModel>> GetTenantRolePersonasAsync(
         Guid? tenantId,
         CancellationToken ct = default
@@ -91,12 +119,19 @@ public sealed partial class SovereignAccountRepository
         var roles = await _db
             .Roles.IgnoreQueryFilters()
             .AsNoTracking()
-            .Include(r => r.RolePermissions)
-                .ThenInclude(rp => rp.Permission)
             .Where(r => !r.IsDeleted && (r.TenantId == tenantId || r.TenantId == null))
             .OrderBy(r => r.Priority)
             .ThenBy(r => r.NameEn)
             .Take(20)
+            .Select(r => new
+            {
+                r.Id,
+                r.NameEn,
+                r.DescriptionEn,
+                r.IsSystem,
+                PermissionCodes = r.RolePermissions.Where(rp => !rp.IsDeleted && rp.Permission != null)
+                    .Select(rp => rp.Permission.PermissionCode),
+            })
             .ToListAsync(ct);
 
         return roles
@@ -105,14 +140,12 @@ public sealed partial class SovereignAccountRepository
                 r.NameEn,
                 r.DescriptionEn,
                 r.IsSystem,
-                r.RolePermissions.Where(rp => !rp.IsDeleted && rp.Permission != null)
-                    .Select(rp => rp.Permission.PermissionCode)
-                    .Take(50)
-                    .ToList()
+                r.PermissionCodes.Take(50).ToList()
             ))
             .ToList();
     }
 
+    /// <inheritdoc />
     public async Task<
         IReadOnlyList<AdminIdentityProviderLinkReadModel>
     > GetIdentityProvidersWithLinksAsync(
@@ -161,6 +194,7 @@ public sealed partial class SovereignAccountRepository
             .ToList();
     }
 
+    /// <inheritdoc />
     public async Task<TenantResourceUsageCounts> GetResourceUsageCountsAsync(
         Guid adminId,
         Guid? tenantId,
@@ -201,6 +235,7 @@ public sealed partial class SovereignAccountRepository
         );
     }
 
+    /// <inheritdoc />
     public async Task<string?> ResolveAdminDisplayNameAsync(
         Guid adminId,
         CancellationToken ct = default

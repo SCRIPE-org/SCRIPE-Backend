@@ -8,6 +8,9 @@ namespace Venue.Application.Commands;
 public sealed class PublishSchedulableResourceCommandValidator
     : AbstractValidator<PublishSchedulableResourceCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="PublishSchedulableResourceCommand"/>.
+    /// </summary>
     public PublishSchedulableResourceCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

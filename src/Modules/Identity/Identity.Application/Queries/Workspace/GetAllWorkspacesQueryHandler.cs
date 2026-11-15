@@ -7,7 +7,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Workspace;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetAllWorkspaces"/> query.
+/// Executes read operations to resolve the <see cref="GetAllWorkspacesQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetAllWorkspacesQueryHandler
@@ -18,6 +18,13 @@ public sealed class GetAllWorkspacesQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAllWorkspacesQueryHandler"/>.
+    /// </summary>
+    /// <param name="workspaceRepository">Repository for retrieving enabled platform and module workspaces.</param>
+    /// <param name="menuItemRepository">Repository for retrieving menu item definitions.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     public GetAllWorkspacesQueryHandler(
         IWorkspaceRepository workspaceRepository,
         IMenuItemRepository menuItemRepository,
@@ -31,6 +38,12 @@ public sealed class GetAllWorkspacesQueryHandler
         _idEncryption = idEncryption;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetAllWorkspacesQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<IReadOnlyList<WorkspaceResponse>>> Handle(
         GetAllWorkspacesQuery request,
         CancellationToken ct

@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.Persistence;
@@ -14,9 +14,11 @@ public class ResourceCapacityBucketRepository
     : Repository<Entity, Guid>,
         IResourceCapacityBucketRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="ResourceCapacityBucketRepository"/> class.</summary>
     public ResourceCapacityBucketRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<Entity?> GetExistingAsync(
         Guid tenantId,
         Guid resourceId,
@@ -32,6 +34,7 @@ public class ResourceCapacityBucketRepository
                 ct
             );
 
+    /// <inheritdoc />
     public async Task<Entity> GetOrCreateAsync(
         Guid tenantId,
         Guid resourceId,
@@ -114,6 +117,7 @@ public class ResourceCapacityBucketRepository
         return created;
     }
 
+    /// <inheritdoc />
     public async Task<int> TryApplyDeltaAsync(
         Guid tenantId,
         Guid resourceId,
@@ -142,6 +146,7 @@ public class ResourceCapacityBucketRepository
     // ordinary ambient-filtered accessors above would silently see nothing for a real tenant — R-04
     // / SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4 (WebhookRetryJob precedent).
 
+    /// <inheritdoc />
     public async Task<Entity?> GetExistingIgnoreFiltersAsync(
         Guid tenantId,
         Guid resourceId,
@@ -157,6 +162,7 @@ public class ResourceCapacityBucketRepository
                 ct
             );
 
+    /// <inheritdoc />
     public async Task<int> TryApplyDeltaIgnoreFiltersAsync(
         Guid tenantId,
         Guid resourceId,

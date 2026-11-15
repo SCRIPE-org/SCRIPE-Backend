@@ -47,5 +47,6 @@ public class WebAuthnChallenge : AuditableEntity<Guid>
     public string? Origin { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the administrator associated with this ceremony, if known.</summary>
     public virtual Admin? Admin { get; set; }
 }

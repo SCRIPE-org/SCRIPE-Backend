@@ -23,6 +23,9 @@ public sealed class VerifySignupOtpCommandHandler
     private readonly IConfiguration _configuration;
     private readonly ILogger<VerifySignupOtpCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifySignupOtpCommandHandler"/> class.
+    /// </summary>
     public VerifySignupOtpCommandHandler(
         IOtpService otpService,
         IConfiguration configuration,
@@ -34,6 +37,9 @@ public sealed class VerifySignupOtpCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the verify signup otp operation.
+    /// </summary>
     public async Task<Result<SignupOtpVerificationResult>> Handle(
         VerifySignupOtpCommand request,
         CancellationToken ct

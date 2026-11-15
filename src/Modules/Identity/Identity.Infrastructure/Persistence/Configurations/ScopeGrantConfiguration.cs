@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ScopeGrant> builder)
     {
         builder.HasKey(g => g.Id);

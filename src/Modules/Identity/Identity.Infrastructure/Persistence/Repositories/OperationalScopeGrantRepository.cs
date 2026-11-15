@@ -12,9 +12,13 @@ public sealed class OperationalScopeGrantRepository
     : Repository<OperationalScopeGrant, Guid>,
         IOperationalScopeGrantRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="OperationalScopeGrantRepository"/>.
+    /// </summary>
     public OperationalScopeGrantRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<OperationalScopeGrant>> GetActiveForAdminAndTenantAsync(
         Guid adminId,
         Guid tenantId,
@@ -29,6 +33,7 @@ public sealed class OperationalScopeGrantRepository
             )
             .ToListAsync(ct);
 
+    /// <inheritdoc />
     public Task<bool> HasActiveTenantContextGrantAsync(
         Guid adminId,
         Guid tenantId,

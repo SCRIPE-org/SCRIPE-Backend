@@ -22,6 +22,9 @@ public sealed class UpdateOAuthApplicationCommandHandler
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateOAuthApplicationCommandHandler"/>.
+    /// </summary>
     public UpdateOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
@@ -37,6 +40,9 @@ public sealed class UpdateOAuthApplicationCommandHandler
         _unitOfWork = unitOfWork;
     }
 
+    /// <summary>
+    /// Partially updates an OpenIddict OAuth application and its synchronized tenant mirror record.
+    /// </summary>
     public async Task<Result> Handle(UpdateOAuthApplicationCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -53,6 +59,21 @@ public sealed class UpdateOAuthApplicationCommandHandler
         var customApp = await _repository.GetByIdAsync(id, ct);
         if (customApp == null)
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("oauthApplication")));
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && customApp.RowVersion is { Length: > 0 }
+            && !customApp.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The OAuth application record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         // Find the application in OpenIddict
         var application = await _applicationManager.FindByIdAsync(id.ToString(), ct);
@@ -233,8 +254,21 @@ public sealed class UpdateOAuthApplicationCommandHandler
             customApp.SamlSpCertificate = request.SamlSpCertificate;
 
         _repository.Update(customApp);
-
-        await _unitOfWork.SaveChangesAsync(ct);
+        customApp.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The OAuth application record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

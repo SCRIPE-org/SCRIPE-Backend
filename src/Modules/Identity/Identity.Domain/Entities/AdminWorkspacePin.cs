@@ -51,11 +51,15 @@ public class AdminWorkspacePin : AuditableEntity<Guid>
     public DateTime PinnedAt { get; private set; }
 
     // Navigation properties
+    /// <summary>Navigation property to the administrator who created this pin.</summary>
     public virtual Admin Admin { get; private set; } = default!;
+
+    /// <summary>Navigation property to the pinned workspace.</summary>
     public virtual Workspace Workspace { get; private set; } = default!;
 
     // ── Factory ──────────────────────────────────────────────────────────
 
+    /// <summary>Creates a new pinned workspace entry for an administrator in a tenant context.</summary>
     public static AdminWorkspacePin Create(
         Guid adminId,
         Guid? tenantId,
@@ -74,5 +78,6 @@ public class AdminWorkspacePin : AuditableEntity<Guid>
 
     // ── Mutators ─────────────────────────────────────────────────────────
 
+    /// <summary>Updates the display sort order for this workspace pin.</summary>
     public void SetSortOrder(int sortOrder) => SortOrder = sortOrder;
 }

@@ -4,34 +4,41 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Venue.Application.Authorization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
 /// <summary>
-/// Handler for GetFacilitiesQuery
+/// Handler for GetFacilitiesQuery.
 /// </summary>
 public sealed class GetFacilitiesQueryHandler
     : IRequestHandler<GetFacilitiesQuery, Result<PagedResult<FacilityListResponse>>>
 {
     private readonly IFacilityRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly IOperationalScopeAccessResolver _scope;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetFacilitiesQueryHandler"/> class.
+    /// </summary>
     public GetFacilitiesQueryHandler(
         IFacilityRepository repository,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         IOperationalScopeAccessResolver scope,
         ICurrentUser currentUser
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _scope = scope;
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetFacilitiesQuery"/> request.
+    /// </summary>
     public async Task<Result<PagedResult<FacilityListResponse>>> Handle(
         GetFacilitiesQuery request,
         CancellationToken ct
@@ -60,7 +67,7 @@ public sealed class GetFacilitiesQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<FacilityListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_secureIds)).ToList();
         return new PagedResult<FacilityListResponse>(dtos, totalCount, page, pageSize);
     }
 }

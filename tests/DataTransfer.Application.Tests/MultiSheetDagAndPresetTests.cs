@@ -65,10 +65,8 @@ public sealed class MultiSheetDagAndPresetTests
             "party.person",
             "party.contact-point"
         );
-        byKey["identity.user"].RelatedMultiSheetEntityKeys.Should().Equal(
-            "identity.admin",
-            "identity.user"
-        );
+        byKey["identity.user"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
+        byKey["identity.admin"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
         byKey["standalone.badge"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
 
         var crmDesc = await orchestrator.GetEntityDescriptorAsync("crm.activity");
@@ -94,6 +92,91 @@ public sealed class MultiSheetDagAndPresetTests
         badgeDesc.Value.RelatedMultiSheetEntityKeys.Should().BeEmpty();
     }
 
+    private sealed class QuotaPoolDagStubProvider(
+        string entityKey,
+        string owningModule,
+        IReadOnlyList<string> parentKeys,
+        string permissionPrefix,
+        string? quotaResourceType,
+        string? quotaFeatureKey
+    ) : IEntityDataExchangeProvider
+    {
+        public string EntityKey => entityKey;
+
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+            ValueTask.FromResult(
+                new DataExchangeEntityDescriptor(
+                    EntityKey: entityKey,
+                    OwningModule: owningModule,
+                    DisplayNameEn: entityKey,
+                    DisplayNameAr: entityKey,
+                    DescriptionEn: entityKey,
+                    DescriptionAr: entityKey,
+                    RequiredFeatureKey: "DataTransfer.Enabled",
+                    ModuleImportFeatureKey: $"{owningModule}.Import",
+                    RequiredImportPermission: $"{permissionPrefix}.Import",
+                    RequiredExportPermission: $"{permissionPrefix}.Export",
+                    RequiredCreatePermission: $"{permissionPrefix}.Create",
+                    RequiredUpdatePermission: $"{permissionPrefix}.Update",
+                    RequiredViewPermission: $"{permissionPrefix}.View",
+                    QuotaResourceType: quotaResourceType,
+                    SupportsBulkAutoCreateLookup: false,
+                    SupportsIdentityOnboardingModes: false,
+                    SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Upsert],
+                    ParentEntityKeys: parentKeys,
+                    Columns: [new("Name", "Name", "الاسم", DataExchangeColumnType.String, IsRequired: true)],
+                    QuotaFeatureKey: quotaFeatureKey
+                )
+            );
+
+        public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
+            DataExchangeRowPayload row,
+            DataExchangeExecutionContext context
+        ) => ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
+
+        public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
+            IReadOnlyList<DataExchangeRowPayload> rows,
+            DataExchangeExecutionContext context
+        ) => ValueTask.FromResult(new DataExchangeChunkResult([], 0));
+
+        public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
+            DataExchangeExportQuery query,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default
+        )
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
+
+    [Fact]
+    public async Task RelatedMultiSheetKeys_ClustersByGraphEdgesAndSharedQuotaPool_NotSameModuleOnly()
+    {
+        var tenantId = Guid.NewGuid();
+        var clusterProviders = new IEntityDataExchangeProvider[]
+        {
+            new QuotaPoolDagStubProvider("modx.same-module-isolated", "ModX", [], "modx", null, null),
+            new QuotaPoolDagStubProvider("modx.pool-alpha", "ModX", [], "modx", "pool.shared", null),
+            new QuotaPoolDagStubProvider("mody.pool-beta", "ModY", [], "mody", "pool.shared", null),
+            new QuotaPoolDagStubProvider("modz.feature-gamma", "ModZ", [], "modz", null, "feature.shared"),
+            new QuotaPoolDagStubProvider("modw.feature-delta", "ModW", [], "modw", null, "feature.shared"),
+            new QuotaPoolDagStubProvider("modp.parent", "ModP", [], "modp", null, null),
+            new QuotaPoolDagStubProvider("modq.child", "ModQ", ["modp.parent"], "modq", null, null),
+        };
+
+        var fullUser = new StubUser(tenantId, null);
+        var (orch, _, _) = BuildOrchestrator(tenantId, fullUser, clusterProviders);
+
+        var catalogResult = await orch.ListEntitiesAsync();
+        catalogResult.IsSuccess.Should().BeTrue();
+        var byKey = catalogResult.Value.ToDictionary(x => x.EntityKey, StringComparer.OrdinalIgnoreCase);
+
+        byKey["modx.same-module-isolated"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
+        byKey["modx.pool-alpha"].RelatedMultiSheetEntityKeys.Should().Equal("modx.pool-alpha", "mody.pool-beta");
+        byKey["modz.feature-gamma"].RelatedMultiSheetEntityKeys.Should().Equal("modw.feature-delta", "modz.feature-gamma");
+        byKey["modp.parent"].RelatedMultiSheetEntityKeys.Should().Equal("modp.parent", "modq.child");
+    }
+
     [Fact]
     public async Task RelatedMultiSheetKeys_IncludesTransitiveCrossModuleEdges_AndFiltersByCallerPermissions()
     {
@@ -109,7 +192,8 @@ public sealed class MultiSheetDagAndPresetTests
         var (fullOrch, _, _) = BuildOrchestrator(tenantId, fullUser, crossModuleProviders);
         var rootDesc = await fullOrch.GetEntityDescriptorAsync("moda.root");
         rootDesc.IsSuccess.Should().BeTrue();
-        rootDesc.Value.RelatedMultiSheetEntityKeys.Should().Equal("moda.root", "modb.child", "modb.sibling");
+        rootDesc.Value.RelatedMultiSheetEntityKeys.Should().Equal("moda.root", "modb.child");
+        rootDesc.Value.RelatedMultiSheetEntityKeys.Should().NotContain("modb.sibling");
 
         // Caller permitted only for crm.account and crm.lead (not crm.contact)
         var crmProviders = new IEntityDataExchangeProvider[]
@@ -135,9 +219,31 @@ public sealed class MultiSheetDagAndPresetTests
         var leadList = await restrictedOrch.ListEntitiesAsync();
         leadList.IsSuccess.Should().BeTrue();
         leadList.Value.Select(e => e.EntityKey).Should().BeEquivalentTo(["crm.account", "crm.lead"]);
-        leadList.Value.First(e => e.EntityKey == "crm.lead").RelatedMultiSheetEntityKeys.Should().Equal(
+        leadList.Value.First(e => e.EntityKey == "crm.lead").RelatedMultiSheetEntityKeys.Should().BeEmpty();
+        leadList.Value.First(e => e.EntityKey == "crm.account").RelatedMultiSheetEntityKeys.Should().BeEmpty();
+
+        var connectedUser = new StubUser(
+            tenantId,
+            [
+                "datatransfer.jobs.view",
+                "crm.accounts.view",
+                "crm.accounts.export",
+                "crm.contacts.import",
+                "crm.contacts.create",
+                "crm.contacts.view",
+            ]
+        );
+        var (connectedOrch, _, _) = BuildOrchestrator(tenantId, connectedUser, crmProviders);
+        var connectedList = await connectedOrch.ListEntitiesAsync();
+        connectedList.IsSuccess.Should().BeTrue();
+        connectedList.Value.Select(e => e.EntityKey).Should().BeEquivalentTo(["crm.account", "crm.contact"]);
+        connectedList.Value.First(e => e.EntityKey == "crm.account").RelatedMultiSheetEntityKeys.Should().Equal(
             "crm.account",
-            "crm.lead"
+            "crm.contact"
+        );
+        connectedList.Value.First(e => e.EntityKey == "crm.contact").RelatedMultiSheetEntityKeys.Should().Equal(
+            "crm.account",
+            "crm.contact"
         );
 
         // Caller permitted only on 1 CRM entity receives empty multi-sheet list

@@ -3,7 +3,6 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using global::Identity.Application.Queries.Dashboard;
@@ -14,8 +13,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Dashboard endpoints for system overview, login activity, and KPIs.
-/// All endpoints are tenant-scoped via IDataScopeService.
+/// Tenant-scoped dashboard endpoints for system overview KPIs, login activity, security summaries, and exports.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -23,18 +21,24 @@ namespace API.Controllers;
 [Authorize]
 [BelongsToModule("System")]
 [EnableRateLimiting("per-user")]
-public class DashboardController : ControllerBase
+public sealed class DashboardController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DashboardController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
     public DashboardController(ISender mediator)
     {
         _mediator = mediator;
     }
 
     /// <summary>
-    /// Get dashboard KPI summary (total admins, users, tenants, roles, login counts)
+    /// Gets dashboard KPI summary counts for admins, users, tenants, roles, and logins.
     /// </summary>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The dashboard summary KPIs.</returns>
     [HttpGet("summary")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(DashboardSummaryResponse), StatusCodes.Status200OK)]
@@ -46,8 +50,11 @@ public class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Get login activity chart data (success/failed logins per day)
+    /// Gets daily login activity chart points for successful and failed attempts.
     /// </summary>
+    /// <param name="days">Lookback window in days, clamped to 1..365.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>A time-series list of daily login activity points.</returns>
     [HttpGet("login-activity")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(IReadOnlyList<LoginActivityPoint>), StatusCodes.Status200OK)]
@@ -67,8 +74,11 @@ public class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Get recent entity changes (creates, updates, deletes)
+    /// Gets recent entity changes (creates, updates, and deletes).
     /// </summary>
+    /// <param name="limit">Maximum number of items to return, clamped to 1..100.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>A list of recent audit log summaries.</returns>
     [HttpGet("recent-changes")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(IReadOnlyList<AuditLogListResponse>), StatusCodes.Status200OK)]
@@ -83,8 +93,11 @@ public class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Get event type distribution for pie charts
+    /// Gets event type distribution counts for dashboard charts.
     /// </summary>
+    /// <param name="days">Lookback window in days, clamped to 1..365.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>Event type distribution counts.</returns>
     [HttpGet("event-distribution")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(IReadOnlyList<EventTypeCount>), StatusCodes.Status200OK)]
@@ -104,8 +117,11 @@ public class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Get security events summary (failed logins, lockouts, access denied)
+    /// Gets security events summary covering failed logins, lockouts, and access denials.
     /// </summary>
+    /// <param name="days">Lookback window in days, clamped to 1..90.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>A list of security event summaries.</returns>
     [HttpGet("security-events")]
     [PermissionRequired("security.view")]
     [ProducesResponseType(typeof(IReadOnlyList<SecurityEventSummary>), StatusCodes.Status200OK)]
@@ -125,8 +141,12 @@ public class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Get top blocked IPs (most failed login attempts)
+    /// Gets top blocked IP addresses ordered by failed login attempts.
     /// </summary>
+    /// <param name="days">Lookback window in days, clamped to 1..365.</param>
+    /// <param name="limit">Maximum number of IP entries to return, clamped to 1..50.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>A list of top blocked IP summaries.</returns>
     [HttpGet("top-blocked-ips")]
     [PermissionRequired("security.view")]
     [ProducesResponseType(typeof(IReadOnlyList<BlockedIPSummary>), StatusCodes.Status200OK)]
@@ -152,8 +172,13 @@ public class DashboardController : ControllerBase
     // ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Export overview dashboard data (KPIs + recent changes) as CSV/Excel/PDF.
+    /// Exports overview dashboard data (KPIs and recent changes) as CSV, Excel, or PDF.
     /// </summary>
+    /// <param name="format">Export format (csv, excel, or pdf).</param>
+    /// <param name="dateFrom">Optional UTC start date filter.</param>
+    /// <param name="dateTo">Optional UTC end date filter.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The generated overview export file.</returns>
     [HttpGet("export/overview")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
@@ -176,8 +201,13 @@ public class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Export analytics data (tenant metrics, login trends, distributions) as CSV/Excel/PDF.
+    /// Exports analytics data (tenant metrics, login trends, and distributions) as CSV, Excel, or PDF.
     /// </summary>
+    /// <param name="format">Export format (csv, excel, or pdf).</param>
+    /// <param name="dateFrom">Optional UTC start date filter.</param>
+    /// <param name="dateTo">Optional UTC end date filter.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The generated analytics export file.</returns>
     [HttpGet("export/analytics")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
@@ -200,8 +230,13 @@ public class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Export security data (threats, failed logins, blocked IPs) as CSV/Excel/PDF.
+    /// Exports security telemetry (threats, failed logins, and blocked IPs) as CSV, Excel, or PDF.
     /// </summary>
+    /// <param name="format">Export format (csv, excel, or pdf).</param>
+    /// <param name="dateFrom">Optional UTC start date filter.</param>
+    /// <param name="dateTo">Optional UTC end date filter.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The generated security export file.</returns>
     [HttpGet("export/security")]
     [PermissionRequired("security.view")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
@@ -228,9 +263,10 @@ public class DashboardController : ControllerBase
     // ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Get full subscription analytics dashboard (MRR, ARR, revenue breakdowns, churn).
-    /// Requires Entitlements module to be deployed (returns empty data if not).
+    /// Gets full subscription analytics including MRR, ARR, revenue breakdowns, and churn.
     /// </summary>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The subscription analytics dashboard summary.</returns>
     [HttpGet("subscriptions")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(

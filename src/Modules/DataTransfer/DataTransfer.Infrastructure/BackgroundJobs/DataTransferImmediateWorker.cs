@@ -83,6 +83,9 @@ public sealed class DataTransferImmediateWorker(
     }
 
     /// <inheritdoc />
+    public bool IsJobActive(Guid jobId) => _activeTokens.ContainsKey(jobId);
+
+    /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await foreach (var jobId in _channel.Reader.ReadAllAsync(stoppingToken))

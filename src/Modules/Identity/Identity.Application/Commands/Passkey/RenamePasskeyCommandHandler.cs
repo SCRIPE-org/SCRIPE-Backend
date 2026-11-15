@@ -19,6 +19,9 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
     private readonly ILocalizer _l;
     private readonly ILogger<RenamePasskeyHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RenamePasskeyHandler"/>.
+    /// </summary>
     public RenamePasskeyHandler(
         ICurrentUser currentUser,
         IAdminPasskeyRepository passkeyRepository,
@@ -34,6 +37,9 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
         _logger = logger;
     }
 
+    /// <summary>
+    /// Updates the friendly device name of a passkey owned by the current administrator.
+    /// </summary>
     public async Task<Result> Handle(RenamePasskeyCommand request, CancellationToken ct)
     {
         var adminId = _currentUser.Id;
@@ -47,9 +53,38 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
         if (passkey.AdminId != adminId.Value)
             return Error.Forbidden(ErrorCodes.Forbidden, "You can only rename your own passkeys.");
 
+        if (
+            request.RowVersion is { Length: > 0 }
+            && passkey.RowVersion is { Length: > 0 }
+            && !passkey.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The passkey record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
+
         var oldName = passkey.DeviceName;
         passkey.DeviceName = request.NewName.Trim();
-        await _unitOfWork.SaveChangesAsync(ct);
+        passkey.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                    ? "The passkey record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         _logger.LogInformation(
             "Passkey {PasskeyId} renamed from '{OldName}' to '{NewName}' by admin {AdminId}",

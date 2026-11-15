@@ -9,8 +9,10 @@ namespace Venue.Infrastructure.Providers;
 /// </summary>
 public sealed class VenueFeatureProvider : IModuleFeatureProvider
 {
+    /// <inheritdoc />
     public string ModuleName => "Venue";
 
+    /// <inheritdoc />
     public IReadOnlyList<FeatureDefinition> GetFeatures() =>
         [
             // ── Features (Capability Gates - Boolean) ──

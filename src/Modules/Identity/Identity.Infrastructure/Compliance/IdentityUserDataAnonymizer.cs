@@ -15,8 +15,10 @@ public class IdentityUserDataAnonymizer(
     ILogger<IdentityUserDataAnonymizer> logger
 ) : IUserDataAnonymizer
 {
+    /// <inheritdoc />
     public string ModuleName => "Identity";
 
+    /// <inheritdoc />
     public async Task<AnonymizationResult> AnonymizeUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
@@ -184,21 +186,4 @@ public class IdentityUserDataAnonymizer(
 
         return RetentionEnforcementOutcome.Processed(recordsProcessed);
     }
-}
-
-/// <summary>
-/// The <c>RetentionCategory</c> member names Identity recognises, as strings.
-///
-/// <para>
-/// Identity cannot reference <c>Compliance.Domain</c>, so the vocabulary genuinely cannot be
-/// compiler-checked here — which is exactly how the previous code came to test for a name that was
-/// never a member. Naming them in one place at least makes the coupling visible and greppable, and
-/// <c>RetentionCategoryNameDriftTests</c> pins them against the real enum from a test project that
-/// can see both.
-/// </para>
-/// </summary>
-internal static class RetentionCategoryNames
-{
-    internal const string UserProfile = "UserProfile";
-    internal const string LoginHistory = "LoginHistory";
 }

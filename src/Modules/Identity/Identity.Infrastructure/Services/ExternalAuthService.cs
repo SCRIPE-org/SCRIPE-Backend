@@ -17,6 +17,9 @@ public sealed class ExternalAuthService : IExternalAuthService
     private readonly ExternalAuthSettings _settings;
     private readonly ILogger<ExternalAuthService> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ExternalAuthService"/>.
+    /// </summary>
     public ExternalAuthService(
         HttpClient httpClient,
         IOptions<ExternalAuthSettings> settings,
@@ -28,6 +31,7 @@ public sealed class ExternalAuthService : IExternalAuthService
         _logger = logger;
     }
 
+    /// <inheritdoc />
     public async Task<ExternalUserInfo?> ValidateTokenAsync(
         string provider,
         string token,

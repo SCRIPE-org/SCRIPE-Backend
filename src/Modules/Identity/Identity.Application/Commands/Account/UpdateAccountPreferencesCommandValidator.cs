@@ -25,6 +25,9 @@ public sealed class UpdateAccountPreferencesCommandValidator
         "bottom-start",
     };
 
+    /// <summary>
+    /// Initializes validation rules for <see cref="UpdateAccountPreferencesCommand"/>.
+    /// </summary>
     public UpdateAccountPreferencesCommandValidator()
     {
         RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);

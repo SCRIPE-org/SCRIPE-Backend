@@ -26,6 +26,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandler
     private readonly IIdentityProviderRepository _idpRepository;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AuthenticateExternalSamlUserCommandHandler"/> class.
+    /// </summary>
     public AuthenticateExternalSamlUserCommandHandler(
         IExternalLoginRepository externalLoginRepository,
         IAdminRepository adminRepository,
@@ -53,6 +56,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the authenticate external saml user operation.
+    /// </summary>
     public async Task<Result<SamlAuthResult>> Handle(
         AuthenticateExternalSamlUserCommand request,
         CancellationToken ct

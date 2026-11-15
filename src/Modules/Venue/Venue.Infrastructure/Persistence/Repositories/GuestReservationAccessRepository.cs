@@ -12,6 +12,7 @@ public class GuestReservationAccessRepository
     : Repository<GuestReservationAccess, Guid>,
         IGuestReservationAccessRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="GuestReservationAccessRepository"/> class.</summary>
     public GuestReservationAccessRepository(VenueDbContext context)
         : base(context) { }
 

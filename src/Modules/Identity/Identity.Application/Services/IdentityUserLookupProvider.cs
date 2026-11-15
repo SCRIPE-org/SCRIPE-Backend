@@ -67,12 +67,19 @@ public sealed class IdentityUserLookupProvider(
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {
+    /// <summary>Entity type key handled by this lookup provider.</summary>
     public const string UserKey = "identity.user";
 
+    /// <summary>Gets the entity type keys handled by this lookup provider.</summary>
     public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
+
+    /// <summary>Gets whether scope filtering is pushed into search queries.</summary>
     public bool EnforcesScopeInSearchQuery => true;
+
+    /// <summary>Gets whether field-level visibility is enforced during resolution.</summary>
     public bool EnforcesFieldVisibilityForResolution => true;
 
+    /// <summary>Searches identity users visible within the supplied tenant lookup scope.</summary>
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request,
         EntityLookupScope scope,
@@ -165,6 +172,7 @@ public sealed class IdentityUserLookupProvider(
         return user is null ? null : Project(user);
     }
 
+    /// <summary>Resolves identity users by email or username natural keys within the tenant lookup scope.</summary>
     public async Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
         string entityTypeKey,
         IReadOnlyList<string> naturalKeys,

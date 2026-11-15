@@ -12,9 +12,13 @@ public class WebAuthnChallengeRepository
     : Repository<WebAuthnChallenge, Guid>,
         IWebAuthnChallengeRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="WebAuthnChallengeRepository"/>.
+    /// </summary>
     public WebAuthnChallengeRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<WebAuthnChallenge?> GetValidChallengeAsync(
         Guid? adminId,
         string ceremonyType,
@@ -32,6 +36,7 @@ public class WebAuthnChallengeRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<WebAuthnChallenge?> GetByChallengeAsync(
         string challengeBase64,
         string ceremonyType,
@@ -49,6 +54,7 @@ public class WebAuthnChallengeRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task MarkAsUsedAsync(Guid challengeId, CancellationToken ct = default)
     {
         var challenge = await GetByIdAsync(challengeId, ct);
@@ -58,6 +64,7 @@ public class WebAuthnChallengeRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task<int> DeleteExpiredAsync(CancellationToken ct = default)
     {
         var expired = await AsQueryable()

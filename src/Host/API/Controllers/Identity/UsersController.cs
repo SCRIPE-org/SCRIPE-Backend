@@ -24,11 +24,12 @@ namespace API.Controllers;
 [Authorize]
 [BelongsToModule("Identity")]
 [EnableRateLimiting("per-user")]
-public class UsersController : ControllerBase
+public sealed class UsersController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>Initializes a new instance of <see cref="UsersController"/>.</summary>
     public UsersController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
@@ -39,7 +40,6 @@ public class UsersController : ControllerBase
     /// Get current user's profile
     /// </summary>
     [HttpGet("current")]
-    [DisableRateLimiting]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
@@ -65,7 +65,8 @@ public class UsersController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var query = new GetUsersQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
@@ -176,7 +177,7 @@ public class UsersController : ControllerBase
         var decryptedIds = DecryptIds(ids);
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -191,7 +192,7 @@ public class UsersController : ControllerBase
         var decryptedIds = DecryptIds(ids);
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -206,7 +207,7 @@ public class UsersController : ControllerBase
         var decryptedIds = DecryptIds(ids);
         var command = new BulkDeleteUsersCommand(decryptedIds);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     private List<Guid> DecryptIds(IEnumerable<string> ids)
@@ -228,7 +229,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(null, true, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -242,7 +243,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(null, false, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -256,6 +257,6 @@ public class UsersController : ControllerBase
     {
         var command = new BulkDeleteUsersCommand(null, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

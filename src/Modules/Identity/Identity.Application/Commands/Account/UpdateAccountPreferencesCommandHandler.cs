@@ -22,6 +22,9 @@ public sealed class UpdateAccountPreferencesCommandHandler
     private readonly ISender _sender;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateAccountPreferencesCommandHandler"/>.
+    /// </summary>
     public UpdateAccountPreferencesCommandHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
@@ -37,6 +40,9 @@ public sealed class UpdateAccountPreferencesCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Updates workstation and regional formatting preferences after verifying optimistic concurrency.
+    /// </summary>
     public async Task<Result<AccountPreferencesDto>> Handle(
         UpdateAccountPreferencesCommand request,
         CancellationToken ct
@@ -51,6 +57,18 @@ public sealed class UpdateAccountPreferencesCommandHandler
             ct
         );
         var p = request.Payload;
+        var expectedRowVersion = p.RowVersion ?? request.RowVersion;
+
+        if (
+            expectedRowVersion is { Length: > 0 }
+            && !AccountConcurrencyHelper.MatchesVersion(pref.RowVersion, expectedRowVersion)
+        )
+        {
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "CONFLICT: Your workstation preferences were modified by another session. Please refresh and retry."
+            );
+        }
 
         if (!string.IsNullOrWhiteSpace(p.ThemeMode))
             pref.ThemeMode = p.ThemeMode.Trim().ToLowerInvariant();
@@ -80,7 +98,7 @@ public sealed class UpdateAccountPreferencesCommandHandler
         if (p.Hotkeys is not null)
         {
             pref.LaunchpadHotkeysJson = JsonSerializer.Serialize(
-                p.Hotkeys.Select(h => new
+                p.Hotkeys.Select(static h => new
                 {
                     actionId = h.ActionId,
                     label = h.Label,
@@ -92,7 +110,7 @@ public sealed class UpdateAccountPreferencesCommandHandler
         if (p.SavedPresets is not null)
         {
             pref.SavedPresetsJson = JsonSerializer.Serialize(
-                p.SavedPresets.Select(s => new
+                p.SavedPresets.Select(static s => new
                 {
                     id = s.Id,
                     name = s.Name,
@@ -102,7 +120,15 @@ public sealed class UpdateAccountPreferencesCommandHandler
             );
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        pref.AdvanceRowVersion();
+
+        var conflict = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
+            _unitOfWork,
+            "Your workstation preferences were modified by another session. Please refresh and retry.",
+            ct
+        );
+        if (conflict is not null)
+            return conflict;
 
         return await _sender.Send(new GetAccountPreferencesQuery(), ct);
     }

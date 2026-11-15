@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class SignupSessionConfiguration : IEntityTypeConfiguration<SignupSession>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<SignupSession> builder)
     {
         builder.HasKey(s => s.Id);

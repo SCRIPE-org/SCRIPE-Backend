@@ -13,6 +13,7 @@ namespace Venue.Application.Services;
 public sealed class SchedulableResourceReader(ISchedulableResourceRepository resources)
     : ISchedulableResourceReader
 {
+    /// <inheritdoc />
     public async Task<Result<SchedulableResourceSummary>> GetByIdAsync(
         Guid tenantId,
         Guid schedulableResourceId,

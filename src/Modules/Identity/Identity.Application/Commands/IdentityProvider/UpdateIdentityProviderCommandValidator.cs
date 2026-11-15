@@ -9,6 +9,9 @@ namespace Identity.Application.Commands.IdentityProvider;
 public sealed class UpdateIdentityProviderCommandValidator
     : AbstractValidator<UpdateIdentityProviderCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateIdentityProviderCommandValidator"/> class.
+    /// </summary>
     public UpdateIdentityProviderCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

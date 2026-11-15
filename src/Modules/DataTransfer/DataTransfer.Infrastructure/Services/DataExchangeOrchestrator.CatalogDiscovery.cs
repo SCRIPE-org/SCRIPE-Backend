@@ -82,9 +82,14 @@ public sealed partial class DataExchangeOrchestrator
         while (changed)
         {
             changed = false;
-            var activeModules = clusterKeys
-                .Select(k => descriptorsByKey.TryGetValue(k, out var d) ? d.OwningModule : string.Empty)
-                .Where(m => !string.IsNullOrWhiteSpace(m))
+            var activeQuotaResources = clusterKeys
+                .Select(k => descriptorsByKey.TryGetValue(k, out var d) ? d.QuotaResourceType : null)
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var activeQuotaFeatures = clusterKeys
+                .Select(k => descriptorsByKey.TryGetValue(k, out var d) ? d.QuotaFeatureKey : null)
+                .Where(f => !string.IsNullOrWhiteSpace(f))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var referencedParents = clusterKeys
@@ -96,11 +101,16 @@ public sealed partial class DataExchangeOrchestrator
                 if (clusterKeys.Contains(key))
                     continue;
 
-                var sameModule = !string.IsNullOrWhiteSpace(desc.OwningModule) && activeModules.Contains(desc.OwningModule);
                 var isChildOfCluster = desc.ParentEntityKeys.Any(p => clusterKeys.Contains(p));
                 var isParentOfCluster = referencedParents.Contains(key);
+                var sharesQuotaResource =
+                    !string.IsNullOrWhiteSpace(desc.QuotaResourceType)
+                    && activeQuotaResources.Contains(desc.QuotaResourceType!);
+                var sharesQuotaFeature =
+                    !string.IsNullOrWhiteSpace(desc.QuotaFeatureKey)
+                    && activeQuotaFeatures.Contains(desc.QuotaFeatureKey!);
 
-                if (sameModule || isChildOfCluster || isParentOfCluster)
+                if (isChildOfCluster || isParentOfCluster || sharesQuotaResource || sharesQuotaFeature)
                 {
                     clusterKeys.Add(key);
                     changed = true;
@@ -113,8 +123,10 @@ public sealed partial class DataExchangeOrchestrator
             .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return accessibleCluster.Count <= 1
-            ? []
-            : DataExchangeMappingHelper.TopologicalSortSheets(accessibleCluster, k => k, descriptorsByKey);
+        if (accessibleCluster.Count <= 1)
+            return [];
+
+        var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(accessibleCluster, k => k, descriptorsByKey);
+        return sortResult.IsSuccess ? sortResult.Value : accessibleCluster;
     }
 }

@@ -8,6 +8,12 @@ namespace Venue.Application.Abstractions;
 /// </summary>
 public interface IVenueUnitOfWork : IUnitOfWork
 {
+    /// <summary>
+    /// Attaches an explicit original optimistic concurrency <paramref name="rowVersion"/> to <paramref name="entity"/>.
+    /// </summary>
+    /// <typeparam name="TEntity">Tracked entity type.</typeparam>
+    /// <param name="entity">Entity instance whose original row version should be configured.</param>
+    /// <param name="rowVersion">Concurrency token supplied by the caller.</param>
     void SetOriginalRowVersion<TEntity>(TEntity entity, byte[] rowVersion)
         where TEntity : class;
 

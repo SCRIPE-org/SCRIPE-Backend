@@ -30,6 +30,9 @@ public sealed class ManualSetupAdminCommandHandler
     private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ManualSetupAdminCommandHandler"/> class.
+    /// </summary>
     public ManualSetupAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -57,6 +60,9 @@ public sealed class ManualSetupAdminCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the manual setup admin operation.
+    /// </summary>
     public async Task<Result> Handle(ManualSetupAdminCommand request, CancellationToken ct)
     {
         if (request.NewPassword != request.ConfirmPassword)

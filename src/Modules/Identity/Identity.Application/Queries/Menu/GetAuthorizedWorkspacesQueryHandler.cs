@@ -21,7 +21,7 @@ namespace Identity.Application.Queries.Menu;
 /// tenant-context licensing) apply to every admin — a platform admin only sees
 /// tenant-only/Module workspaces by actually drilling into a tenant.
 /// </summary>
-public sealed class GetAuthorizedWorkspacesQueryHandler
+public sealed partial class GetAuthorizedWorkspacesQueryHandler
     : IRequestHandler<GetAuthorizedWorkspacesQuery, Result<IReadOnlyList<WorkspaceStub>>>
 {
     private readonly IWorkspaceRepository _workspaceRepository;
@@ -43,6 +43,15 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         "billing.manage",
     };
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAuthorizedWorkspacesQueryHandler"/>.
+    /// </summary>
+    /// <param name="workspaceRepository">Repository for retrieving enabled platform and module workspaces.</param>
+    /// <param name="menuItemRepository">Repository for retrieving menu item definitions.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="featureChecker">Service for evaluating tenant feature flag enablement.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="pinRepository">Repository for managing pinned workspaces per administrator.</param>
     public GetAuthorizedWorkspacesQueryHandler(
         IWorkspaceRepository workspaceRepository,
         IMenuItemRepository menuItemRepository,
@@ -60,6 +69,12 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         _pinRepository = pinRepository;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetAuthorizedWorkspacesQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<IReadOnlyList<WorkspaceStub>>> Handle(
         GetAuthorizedWorkspacesQuery request,
         CancellationToken ct
@@ -97,28 +112,13 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             )
             .ToList();
 
-        // ── Gate 3 prep: Pre-compute module unlock status ──────────────────────────────
-        var moduleWorkspaces = contextFiltered
-            .Where(w =>
-                w.Type == Identity.Domain.Entities.WorkspaceType.Module
-                && !string.IsNullOrEmpty(w.FeatureFlag)
-            )
-            .ToList();
-
-        var unlockedFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (isSuperAdmin)
-        {
-            unlockedFlags.UnionWith(moduleWorkspaces.Select(w => w.FeatureFlag!));
-        }
-        else if (hasTenantContext)
-        {
-            foreach (var mw in moduleWorkspaces)
-            {
-                var flag = mw.FeatureFlag!;
-                if (await _featureChecker.IsEnabledAsync(adminTenantId!.Value, flag, ct))
-                    unlockedFlags.Add(flag);
-            }
-        }
+        var unlockedFlags = await ResolveUnlockedFlagsAsync(
+            contextFiltered,
+            isSuperAdmin,
+            hasTenantContext,
+            adminTenantId,
+            ct
+        );
 
         // ── Gate 5 prep: Load all active menu items for auto-compute ───────────────────
         // Loaded for ALL admins: SuperAdmin needs it for accurate item counts,
@@ -139,98 +139,18 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
 
         foreach (var w in contextFiltered.OrderBy(w => w.SortOrder).ThenBy(w => w.Key))
         {
-            var isModuleWs = w.Type == Identity.Domain.Entities.WorkspaceType.Module;
-
-            // ── Gate 3: FeatureFlag (licensing) ─────────────────────────────────────
-            bool isLocked;
-            string lockReason = "None";
-            if (!isModuleWs)
-            {
-                isLocked = false;
-            }
-            else if (!hasTenantContext)
-            {
-                isLocked = true;
-                lockReason = "TenantContextRequired";
-            }
-            else if (string.IsNullOrEmpty(w.FeatureFlag))
-            {
-                isLocked = false;
-            }
-            else
-            {
-                isLocked = !unlockedFlags.Contains(w.FeatureFlag);
-                if (isLocked)
-                {
-                    lockReason = "SubscriptionRequired";
-                }
-            }
-
-            // Gate 3 visibility: locked workspaces only shown to billing-capable admins
-            if (isLocked && !canManageSubscriptions)
-                continue; // Hide locked workspaces from operators — they can't upgrade
-
-            // ── Gate 4: Explicit RequiredPermission ─────────────────────────────────
-            if (!isSuperAdmin && !string.IsNullOrEmpty(w.RequiredPermission))
-            {
-                if (!adminPermissions.Contains(w.RequiredPermission))
-                    continue; // Skip — admin lacks explicit workspace permission
-            }
-
-            // ── Gate 5: Auto-Compute (menu item access) ────────────────────────────
-            // For unlocked workspaces, check that the admin has ≥ 1 permission for any
-            // menu item inside the workspace. Locked workspaces skip this (no menu items).
-            var accessibleItemCount = 0;
-            if (!isLocked)
-            {
-                var wsMenuItems = allMenuItems.Where(m => m.WorkspaceId == w.Id).ToList();
-
-                // Only count LEAF items (those with a navigable Href) to match
-                // the JIT path's CountAllMenuItems(pruned) which excludes structural
-                // group headers. This prevents visible count flicker on Hub cards.
-                var leafItems = wsMenuItems.Where(m => !string.IsNullOrEmpty(m.Href)).ToList();
-
-                if (isSuperAdmin)
-                {
-                    // SuperAdmin has access to everything — count leaf items
-                    accessibleItemCount = leafItems.Count;
-                }
-                else
-                {
-                    accessibleItemCount = leafItems.Count(m =>
-                        string.IsNullOrEmpty(m.Resource)
-                        || // No resource = always visible
-                        MenuPermissionEvaluator.HasResourceViewPermission(
-                            m.Resource,
-                            adminPermissions
-                        )
-                    );
-                    if (accessibleItemCount == 0)
-                        continue; // Skip — zero accessible menu items in this workspace
-                }
-            }
-
-            stubs.Add(
-                new WorkspaceStub(
-                    WorkspaceId: _idEncryption.Encrypt(w.Id),
-                    WorkspaceKey: w.Key,
-                    WorkspaceNameEn: w.NameEn,
-                    WorkspaceNameAr: w.NameAr,
-                    WorkspaceIcon: w.Icon,
-                    WorkspaceSortOrder: w.SortOrder,
-                    ColorHue: w.ColorHue,
-                    ColorChroma: w.ColorChroma,
-                    WorkspaceType: w.Type.ToString(),
-                    IsLocked: isLocked,
-                    ContextScope: w.ContextScope.ToString(),
-                    HomeRoute: w.HomeRoute,
-                    PlatformHomeRoute: w.PlatformHomeRoute,
-                    IsPinned: pinDict.ContainsKey(w.Id),
-                    PinSortOrder: pinDict.TryGetValue(w.Id, out var order) ? order : null,
-                    AccessibleItemCount: accessibleItemCount,
-                    LockReason: lockReason
-                )
+            var stub = BuildWorkspaceStub(
+                w,
+                hasTenantContext,
+                isSuperAdmin,
+                canManageSubscriptions,
+                unlockedFlags,
+                adminPermissions,
+                allMenuItems,
+                pinDict
             );
+            if (stub is not null)
+                stubs.Add(stub);
         }
 
         return Result<IReadOnlyList<WorkspaceStub>>.Success((IReadOnlyList<WorkspaceStub>)stubs);

@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.UserGroup;
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetUserGroups"/> query.
+/// Executes read operations to resolve the <see cref="GetUserGroupsQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetUserGroupsQueryHandler
@@ -23,6 +23,13 @@ public sealed class GetUserGroupsQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetUserGroupsQueryHandler"/>.
+    /// </summary>
+    /// <param name="repo">Repository for querying user group entities.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     public GetUserGroupsQueryHandler(
         IUserGroupRepository repo,
         IIdEncryptionService idEncryption,
@@ -36,6 +43,12 @@ public sealed class GetUserGroupsQueryHandler
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetUserGroupsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PagedResult<UserGroupListItemResponse>>> Handle(
         GetUserGroupsQuery request,
         CancellationToken ct

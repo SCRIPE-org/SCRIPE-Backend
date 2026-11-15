@@ -13,9 +13,11 @@ public sealed class IdentityEntityExistenceChecker(
     IAdminRepository admins
 ) : IEntityExistenceChecker
 {
+    /// <summary>Gets the entity type keys handled by this existence checker.</summary>
     public IReadOnlyList<string> HandledKeys { get; } =
     ["identity.user", "identity.user-group", "identity.theme", "identity.admin"];
 
+    /// <summary>Checks whether the specified identity entity exists within the tenant context.</summary>
     public async Task<bool> ExistsAsync(
         string entityTypeKey,
         Guid entityId,
@@ -45,6 +47,7 @@ public sealed class IdentityEntityExistenceChecker(
         };
     }
 
+    /// <summary>Returns the subset of requested entity identifiers that exist within the tenant context.</summary>
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> entityIds,

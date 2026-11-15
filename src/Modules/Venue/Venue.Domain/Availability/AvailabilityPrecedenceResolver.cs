@@ -22,6 +22,21 @@ namespace Venue.Domain.Availability;
 /// </summary>
 public static class AvailabilityPrecedenceResolver
 {
+    /// <summary>
+    /// Resolves whether a resource is open over <paramref name="requestedUtc"/> by matching the
+    /// local day/time span against base <paramref name="windows"/> and applying exceptions,
+    /// blackouts, and maintenance blocks in precedence order.
+    /// </summary>
+    /// <param name="requestedUtc">The requested UTC half-open interval.</param>
+    /// <param name="requestedLocalDayOfWeek">The local day of week corresponding to the request.</param>
+    /// <param name="requestedLocalStart">The local start time of the request.</param>
+    /// <param name="requestedLocalEnd">The local end time of the request.</param>
+    /// <param name="windows">The recurring weekly availability windows for the resource.</param>
+    /// <param name="exceptions">Dated availability exceptions overlapping or adjacent to the interval.</param>
+    /// <param name="blackouts">Blackout intervals affecting the resource.</param>
+    /// <param name="maintenanceBlocks">Maintenance block intervals affecting the resource.</param>
+    /// <param name="privilegedOverride">Whether a privileged caller may bypass hard safety blocks.</param>
+    /// <returns>The resolved <see cref="AvailabilityResolution"/> across the requested interval.</returns>
     public static AvailabilityResolution Resolve(
         TimeInterval requestedUtc,
         DayOfWeek requestedLocalDayOfWeek,

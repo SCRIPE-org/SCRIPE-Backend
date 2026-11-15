@@ -8,6 +8,7 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IRefreshTokenRepository : IRepository<RefreshToken, Guid>
 {
+    /// <summary>Gets a refresh token record by its hashed or opaque token value.</summary>
     Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken ct = default);
 
     /// <summary>
@@ -20,12 +21,18 @@ public interface IRefreshTokenRepository : IRepository<RefreshToken, Guid>
         string? replacedByToken = null,
         CancellationToken ct = default
     );
+
+    /// <summary>Revokes all active refresh tokens belonging to a user.</summary>
     Task RevokeAllForUserAsync(Guid userId, string? reason = null, CancellationToken ct = default);
+
+    /// <summary>Revokes all active refresh tokens belonging to an administrator.</summary>
     Task RevokeAllForAdminAsync(
         Guid adminId,
         string? reason = null,
         CancellationToken ct = default
     );
+
+    /// <summary>Removes expired refresh token records.</summary>
     Task CleanupExpiredAsync(CancellationToken ct = default);
 
     /// <summary>

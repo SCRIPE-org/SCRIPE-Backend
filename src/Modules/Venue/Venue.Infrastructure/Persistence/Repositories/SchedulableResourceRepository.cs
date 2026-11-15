@@ -1,4 +1,4 @@
-﻿using Core.Domain.Specifications;
+using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
@@ -11,16 +11,15 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.SchedulableResource;
 
 /// <summary>SchedulableResource repository implementation.</summary>
-/// <summary>
-/// Represents the SchedulableResourceRepository type.
-/// </summary>
 public class SchedulableResourceRepository
     : Repository<Entity, Guid>,
         ISchedulableResourceRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="SchedulableResourceRepository"/> class.</summary>
     public SchedulableResourceRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -30,6 +29,9 @@ public class SchedulableResourceRepository
         CancellationToken ct = default
     )
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
 
         if (!string.IsNullOrEmpty(search))
@@ -55,6 +57,7 @@ public class SchedulableResourceRepository
         return (items, totalCount);
     }
 
+    /// <inheritdoc />
     public async Task<
         IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>
     > GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default)
@@ -72,6 +75,7 @@ public class SchedulableResourceRepository
         ).ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<bool> NameExistsAsync(
         string name,
         Guid? excludeId = null,
@@ -80,9 +84,11 @@ public class SchedulableResourceRepository
         await AsNoTracking()
             .AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
 
+    /// <inheritdoc />
     public async Task<int> CountForTenantAsync(CancellationToken ct = default) =>
         await CountAsync((System.Linq.Expressions.Expression<Func<Entity, bool>>?)null, ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetFacilityResourceProfileIdsAsync(
         CancellationToken ct = default
     ) =>
@@ -92,6 +98,7 @@ public class SchedulableResourceRepository
             .Distinct()
             .ToListAsync(ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetAncestorIdsAsync(
         Guid startId,
         CancellationToken ct = default
@@ -120,6 +127,7 @@ public class SchedulableResourceRepository
         return ancestors;
     }
 
+    /// <inheritdoc />
     public async Task<bool> HasChildrenAsync(
         Guid schedulableResourceId,
         CancellationToken ct = default
@@ -127,6 +135,7 @@ public class SchedulableResourceRepository
         await AsNoTracking()
             .AnyAsync(e => e.ParentSchedulableResourceId == schedulableResourceId, ct);
 
+    /// <inheritdoc />
     public async Task<bool> HasReservationsAsync(
         Guid schedulableResourceId,
         CancellationToken ct = default
@@ -137,6 +146,7 @@ public class SchedulableResourceRepository
             .AsNoTracking()
             .AnyAsync(r => r.ResourceId == schedulableResourceId, ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<SchedulableResource>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default

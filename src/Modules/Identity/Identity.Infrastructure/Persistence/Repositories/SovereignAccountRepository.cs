@@ -13,11 +13,15 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 {
     private readonly IdentityDbContext _db;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SovereignAccountRepository"/>.
+    /// </summary>
     public SovereignAccountRepository(IdentityDbContext db)
     {
         _db = db;
     }
 
+    /// <inheritdoc />
     public async Task<AdminSecurityProfile> GetOrCreateSecurityProfileAsync(
         Guid adminId,
         Guid? tenantId,
@@ -55,6 +59,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return created;
     }
 
+    /// <inheritdoc />
     public async Task<AdminSecurityProfile?> GetSecurityProfileReadOnlyAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -66,6 +71,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
     }
 
+    /// <inheritdoc />
     public async Task<AdminPreference> GetOrCreatePreferenceAsync(
         Guid adminId,
         Guid? tenantId,
@@ -109,6 +115,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return created;
     }
 
+    /// <inheritdoc />
     public async Task<AdminPreference?> GetPreferenceReadOnlyAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -120,6 +127,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<AdminDelegation>> GetDelegationsAsync(
         Guid adminId,
         Guid? tenantId,
@@ -137,6 +145,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public Task<AdminDelegation> AddDelegationAsync(
         AdminDelegation delegation,
         CancellationToken ct = default
@@ -146,6 +155,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return Task.FromResult(delegation);
     }
 
+    /// <inheritdoc />
     public async Task<bool> RevokeDelegationAsync(
         Guid adminId,
         Guid delegationId,
@@ -165,6 +175,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return true;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<PersonalAccessToken>> GetPersonalAccessTokensAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -179,6 +190,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public Task<PersonalAccessToken> AddPersonalAccessTokenAsync(
         PersonalAccessToken pat,
         CancellationToken ct = default
@@ -188,6 +200,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return Task.FromResult(pat);
     }
 
+    /// <inheritdoc />
     public async Task<bool> RevokePersonalAccessTokenAsync(
         Guid adminId,
         Guid patId,

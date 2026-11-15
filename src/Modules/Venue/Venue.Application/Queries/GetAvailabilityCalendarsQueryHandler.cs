@@ -5,13 +5,13 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Handler for GetAvailabilityCalendarsQuery.</summary>
 /// <summary>
-/// Represents the GetAvailabilityCalendarsQueryHandler type.
+/// Handles paginated retrieval of availability calendars.
 /// </summary>
 public sealed class GetAvailabilityCalendarsQueryHandler
     : IRequestHandler<
@@ -21,16 +21,19 @@ public sealed class GetAvailabilityCalendarsQueryHandler
 {
     private readonly IAvailabilityCalendarRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l;
     private readonly ISchedulableResourceRepository _resources;
     private readonly IOperationalScopeAccessResolver _scopeGuard;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetAvailabilityCalendarsQueryHandler"/> class.
+    /// </summary>
     public GetAvailabilityCalendarsQueryHandler(
         IAvailabilityCalendarRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
         IOperationalScopeAccessResolver scopeGuard,
@@ -39,13 +42,16 @@ public sealed class GetAvailabilityCalendarsQueryHandler
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _l = localizer;
         _resources = resources;
         _scopeGuard = scopeGuard;
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetAvailabilityCalendarsQuery"/> request.
+    /// </summary>
     public async Task<Result<PagedResult<AvailabilityCalendarListResponse>>> Handle(
         GetAvailabilityCalendarsQuery request,
         CancellationToken ct
@@ -91,7 +97,7 @@ public sealed class GetAvailabilityCalendarsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<AvailabilityCalendarListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_secureIds)).ToList();
         return new PagedResult<AvailabilityCalendarListResponse>(dtos, totalCount, page, pageSize);
     }
 }

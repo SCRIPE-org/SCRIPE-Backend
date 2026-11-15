@@ -11,11 +11,15 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
 {
     private readonly IdentityDbContext _dbContext;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AdminSovereignContextContractService"/>.
+    /// </summary>
     public AdminSovereignContextContractService(IdentityDbContext dbContext)
     {
         _dbContext = dbContext;
     }
 
+    /// <inheritdoc />
     public async Task<AdminSovereignContextDto?> GetAdminContextAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -24,7 +28,20 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
         var admin = await _dbContext
             .Admins.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
+            .Where(a => a.Id == adminId && !a.IsDeleted)
+            .Select(a => new
+            {
+                a.Id,
+                a.TenantId,
+                a.FirstName,
+                a.LastName,
+                a.Username,
+                a.Email,
+                a.StaffCode,
+                a.ActiveBranchName,
+                a.IsAvailableForOperations,
+            })
+            .FirstOrDefaultAsync(ct);
 
         if (admin is null)
             return null;
@@ -32,7 +49,9 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
         var pref = await _dbContext
             .AdminPreferences.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
+            .Where(p => p.AdminId == adminId && !p.IsDeleted)
+            .Select(p => new { p.OperatingTimezone, p.LanguageCode })
+            .FirstOrDefaultAsync(ct);
 
         var fullName = $"{admin.FirstName} {admin.LastName}".Trim();
         if (string.IsNullOrWhiteSpace(fullName))

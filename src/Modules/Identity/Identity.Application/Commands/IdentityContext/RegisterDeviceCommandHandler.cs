@@ -18,6 +18,9 @@ public sealed class RegisterDeviceCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RegisterDeviceCommandHandler"/> class.
+    /// </summary>
     public RegisterDeviceCommandHandler(
         IDeviceRegistrationRepository devices,
         IIdentityUnitOfWork unitOfWork,
@@ -31,6 +34,9 @@ public sealed class RegisterDeviceCommandHandler
         _idEncryption = idEncryption;
     }
 
+    /// <summary>
+    /// Handles the register device operation.
+    /// </summary>
     public async Task<Result<string>> Handle(RegisterDeviceCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)

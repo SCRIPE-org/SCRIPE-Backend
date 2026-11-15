@@ -12,6 +12,9 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDomainRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantDomainRepository"/>.
+    /// </summary>
     public TenantDomainRepository(IdentityDbContext context)
         : base(context) { }
 

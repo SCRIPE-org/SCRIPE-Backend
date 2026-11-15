@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Core.Application.Abstractions;
 using Core.Application.DataExchange;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -62,7 +63,7 @@ public sealed class CrmLeadDataExchangeProvider(CRMDbContext db) : IEntityDataEx
                 RequiredCreatePermission: "crm.leads.create",
                 RequiredUpdatePermission: "crm.leads.update",
                 RequiredViewPermission: "crm.leads.read",
-                QuotaResourceType: null,
+                QuotaResourceType: QuotaResourceTypes.CrmLead,
                 SupportsBulkAutoCreateLookup: false,
                 SupportsIdentityOnboardingModes: false,
                 SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
@@ -75,7 +76,9 @@ public sealed class CrmLeadDataExchangeProvider(CRMDbContext db) : IEntityDataEx
 
     public ValueTask<int> GetCurrentUsageCountAsync(Guid tenantId, CancellationToken ct = default) =>
         new(
-            db.Leads.AsNoTracking().CountAsync(x => !x.IsDeleted && x.TenantId == tenantId, ct)
+            db.Leads.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(x => !x.IsDeleted && x.TenantId == tenantId, ct)
         );
 
     public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(

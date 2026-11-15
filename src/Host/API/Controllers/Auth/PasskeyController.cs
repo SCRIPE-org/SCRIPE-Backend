@@ -32,10 +32,13 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/passkeys")]
 [BelongsToModule("Auth")]
-public class PasskeyController : ControllerBase
+public sealed class PasskeyController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="PasskeyController"/>.
+    /// </summary>
     public PasskeyController(ISender mediator) => _mediator = mediator;
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -58,10 +61,7 @@ public class PasskeyController : ControllerBase
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -87,10 +87,7 @@ public class PasskeyController : ControllerBase
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -114,10 +111,7 @@ public class PasskeyController : ControllerBase
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -152,10 +146,7 @@ public class PasskeyController : ControllerBase
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -187,10 +178,7 @@ public class PasskeyController : ControllerBase
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -224,10 +212,7 @@ public class PasskeyController : ControllerBase
     {
         var result = await _mediator.Send(new RemovePasskeyCommand(id), ct);
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok();
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -245,9 +230,6 @@ public class PasskeyController : ControllerBase
     {
         var result = await _mediator.Send(new RenamePasskeyCommand(id, body.NewName), ct);
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok();
+        return this.ToIdempotentOkResult(result);
     }
 }

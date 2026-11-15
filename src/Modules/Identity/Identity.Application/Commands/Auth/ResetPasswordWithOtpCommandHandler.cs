@@ -26,6 +26,9 @@ public sealed class ResetPasswordWithOtpCommandHandler
     private readonly ILogger<ResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResetPasswordWithOtpCommandHandler"/> class.
+    /// </summary>
     public ResetPasswordWithOtpCommandHandler(
         IOtpService otpService,
         IUserRepository userRepository,
@@ -49,6 +52,9 @@ public sealed class ResetPasswordWithOtpCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the reset password with otp operation.
+    /// </summary>
     public async Task<Result> Handle(ResetPasswordWithOtpCommand request, CancellationToken ct)
     {
         // Verify OTP

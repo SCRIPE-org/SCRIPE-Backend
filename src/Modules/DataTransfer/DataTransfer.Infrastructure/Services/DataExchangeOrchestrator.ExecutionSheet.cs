@@ -16,9 +16,14 @@ public sealed partial class DataExchangeOrchestrator
             new(SessionEntityKeyComparer.Instance);
         public Dictionary<string, HashSet<string>> FailedKeysByEntity { get; } =
             new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, HashSet<string>> SeenExternalKeysBySheet { get; } =
+            new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, HashSet<string>> SeenNaturalKeysBySheet { get; } =
+            new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> QuotaResourceCreatedByType { get; } =
+            new(StringComparer.OrdinalIgnoreCase);
         public List<RejectedWorkbookSheetSpec> RejectedSheets { get; } = [];
         public List<DataExchangeGeneratedCredential> AllCredentials { get; } = [];
-        public List<ExternalLegacyKeyMap> NewLegacyMaps { get; } = [];
 
         public int TotalCreated { get; set; }
         public int QuotaResourceCreated { get; set; }
@@ -53,7 +58,27 @@ public sealed partial class DataExchangeOrchestrator
         var mappedCfKeys = mappedFieldKeys
             .Where(k => k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var naturalKeyCol = desc.Columns.FirstOrDefault(c => c.IsNaturalKey);
+        var sensitiveMappedHeaders = spec.Mappings
+            .Where(m =>
+                !string.IsNullOrWhiteSpace(m.TargetFieldKey)
+                && m.TargetFieldKey.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(m.SourceColumnHeader)
+            )
+            .Select(m => m.SourceColumnHeader.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var naturalKeyCols = desc.Columns.Where(c => c.IsNaturalKey).ToList();
+        var naturalKeyCol = naturalKeyCols.FirstOrDefault();
+        var sheetTrackingKey = $"{desc.EntityKey}\u001F{spec.SheetName}";
+        if (!state.SeenExternalKeysBySheet.TryGetValue(sheetTrackingKey, out var seenExternalKeys))
+        {
+            seenExternalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            state.SeenExternalKeysBySheet[sheetTrackingKey] = seenExternalKeys;
+        }
+        if (!state.SeenNaturalKeysBySheet.TryGetValue(sheetTrackingKey, out var seenNaturalKeys))
+        {
+            seenNaturalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            state.SeenNaturalKeysBySheet[sheetTrackingKey] = seenNaturalKeys;
+        }
         var parentLookupCols = desc.Columns
             .Where(c =>
                 c.DataType == DataExchangeColumnType.Lookup
@@ -105,10 +130,14 @@ public sealed partial class DataExchangeOrchestrator
             PermissionResource: permissionResource,
             MappedFieldKeys: mappedFieldKeys,
             MappedCustomFieldKeys: mappedCfKeys,
+            SensitiveMappedHeaders: sensitiveMappedHeaders,
             NaturalKeyColumn: naturalKeyCol,
+            NaturalKeyColumns: naturalKeyCols,
             ParentLookupColumns: parentLookupCols,
             SelfFkColumns: selfFkCols,
             InSheetSelfKeys: inSheetSelfKeys,
+            SeenExternalKeys: seenExternalKeys,
+            SeenNaturalKeys: seenNaturalKeys,
             OnboardingMode: onboardingMode,
             ExecutionContext: execContext,
             SheetRejectedRows: [],

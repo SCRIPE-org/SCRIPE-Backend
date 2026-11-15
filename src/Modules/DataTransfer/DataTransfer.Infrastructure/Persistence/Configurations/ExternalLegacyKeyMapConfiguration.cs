@@ -19,7 +19,7 @@ public sealed class ExternalLegacyKeyMapConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.EntityKey).HasMaxLength(120).IsRequired();
         builder.Property(x => x.ExternalKey).HasMaxLength(200).IsRequired();
 
-        builder.HasIndex(x => new { x.TenantId, x.EntityKey, x.ExternalKey });
+        builder.HasIndex(x => new { x.TenantId, x.EntityKey, x.ExternalKey }).IsUnique();
         builder.HasIndex(x => new { x.TenantId, x.EntityKey, x.InternalEntityId });
     }
 }

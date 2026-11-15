@@ -8,7 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Role;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="CloneRole"/> command.
+/// Executes the business operations for processing the <see cref="CloneRoleCommand"/> command.
 /// Integrates with localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, Result<Guid>>
@@ -17,6 +17,9 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CloneRoleCommandHandler"/> class.
+    /// </summary>
     public CloneRoleCommandHandler(
         IRoleRepository roleRepository,
         ICurrentUser currentUser,
@@ -28,6 +31,9 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the clone role operation.
+    /// </summary>
     public async Task<Result<Guid>> Handle(CloneRoleCommand request, CancellationToken ct)
     {
         // 1. Load source role with permissions

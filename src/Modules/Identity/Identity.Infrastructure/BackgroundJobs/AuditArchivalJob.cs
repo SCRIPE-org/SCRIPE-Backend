@@ -43,6 +43,7 @@ public class AuditArchivalJob(
     ILogger<AuditArchivalJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <inheritdoc />
     public string JobId => "identity-audit-archival";
 
     /// <summary>03:00 daily — after the outbox cleanup (00:05) and the retention job (02:00), so a
@@ -55,6 +56,7 @@ public class AuditArchivalJob(
     private const int DefaultArchiveAfterDays = 90;
     private const int DefaultPurgeAfterDays = 730;
 
+    /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var archiveAfterDays = configuration.GetValue(

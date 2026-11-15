@@ -23,6 +23,9 @@ public sealed class RevokeScopedAccessCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeScopedAccessCommandHandler"/> class.
+    /// </summary>
     public RevokeScopedAccessCommandHandler(
         IScopeGrantRepository scopeGrants,
         IIdentityUnitOfWork unitOfWork,
@@ -42,6 +45,9 @@ public sealed class RevokeScopedAccessCommandHandler
         _l = l;
     }
 
+    /// <summary>
+    /// Handles the revoke scoped access operation.
+    /// </summary>
     public async Task<Result> Handle(RevokeScopedAccessCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)

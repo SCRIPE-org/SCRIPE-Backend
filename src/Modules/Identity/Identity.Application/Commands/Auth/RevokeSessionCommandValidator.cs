@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class RevokeSessionCommandValidator : AbstractValidator<RevokeSessionCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeSessionCommandValidator"/> class.
+    /// </summary>
     public RevokeSessionCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

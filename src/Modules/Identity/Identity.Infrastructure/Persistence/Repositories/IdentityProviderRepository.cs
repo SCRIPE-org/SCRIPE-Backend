@@ -15,12 +15,16 @@ public class IdentityProviderRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="IdentityProviderRepository"/>.
+    /// </summary>
     public IdentityProviderRepository(IdentityDbContext context)
         : base(context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<IdentityProvider?> GetBySlugAsync(
         string slug,
         Guid? tenantId,
@@ -31,6 +35,7 @@ public class IdentityProviderRepository
             .FirstOrDefaultAsync(ip => ip.Slug == slug && ip.TenantId == tenantId, ct);
     }
 
+    /// <inheritdoc />
     public async Task<bool> SlugExistsAsync(
         string slug,
         Guid? tenantId,
@@ -48,6 +53,7 @@ public class IdentityProviderRepository
         return await query.AnyAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForAdminsAsync(
         Guid? tenantId,
         string mode = "inherit",
@@ -57,6 +63,7 @@ public class IdentityProviderRepository
         return await GetEnabledProvidersAsync(ip => ip.EnabledForAdmins, tenantId, mode, ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForUsersAsync(
         Guid? tenantId,
         string mode = "inherit",
@@ -111,6 +118,7 @@ public class IdentityProviderRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task<(IReadOnlyList<IdentityProvider> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -147,6 +155,7 @@ public class IdentityProviderRepository
         return (items, totalCount);
     }
 
+    /// <inheritdoc />
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
         return await AsNoTracking()

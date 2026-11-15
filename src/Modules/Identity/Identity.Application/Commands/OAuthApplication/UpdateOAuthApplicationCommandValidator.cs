@@ -9,6 +9,9 @@ namespace Identity.Application.Commands.OAuthApplication;
 public sealed class UpdateOAuthApplicationCommandValidator
     : AbstractValidator<UpdateOAuthApplicationCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateOAuthApplicationCommandValidator"/> class.
+    /// </summary>
     public UpdateOAuthApplicationCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

@@ -1,0 +1,25 @@
+using System.Linq.Expressions;
+using Core.Domain.Abstractions;
+using Identity.Domain.Entities;
+
+namespace Identity.Domain.Specifications;
+
+/// <summary>
+/// Filters <see cref="User"/> entities by active/blocked status.
+/// </summary>
+public sealed class UserStatusSpec : Specification<User>
+{
+    private readonly bool _isActive;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="UserStatusSpec"/>.
+    /// </summary>
+    /// <param name="isActive">Whether to match active (<c>true</c>) or inactive (<c>false</c>) users.</param>
+    public UserStatusSpec(bool isActive) => _isActive = isActive;
+
+    /// <summary>
+    /// Builds the predicate expression matching users by active status.
+    /// </summary>
+    /// <returns>An expression matching <see cref="User"/> entities with the requested active state.</returns>
+    public override Expression<Func<User, bool>> ToExpression() => u => u.IsActive == _isActive;
+}

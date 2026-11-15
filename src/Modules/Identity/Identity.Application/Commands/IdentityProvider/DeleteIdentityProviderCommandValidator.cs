@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.IdentityProvider;
 public sealed class DeleteIdentityProviderCommandValidator
     : AbstractValidator<DeleteIdentityProviderCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteIdentityProviderCommandValidator"/> class.
+    /// </summary>
     public DeleteIdentityProviderCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

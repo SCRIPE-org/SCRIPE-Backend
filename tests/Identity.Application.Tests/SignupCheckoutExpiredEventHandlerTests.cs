@@ -37,13 +37,11 @@ public class SignupCheckoutExpiredEventHandlerTests
         // Arrange
         var checkoutSessionId = "cs_test_123";
         var tenantId = Guid.NewGuid();
-        var session = new SignupSession
-        {
-            Id = Guid.NewGuid(),
-            ActiveCheckoutSessionId = checkoutSessionId,
-            TenantId = tenantId,
-            Status = SignupSessionStatus.AwaitingPayment,
-        };
+        var session = SignupSession.Create(
+            tenantId: tenantId,
+            status: SignupSessionStatus.AwaitingPayment,
+            activeCheckoutSessionId: checkoutSessionId
+        );
         var tenant = new Tenant
         {
             Id = tenantId,

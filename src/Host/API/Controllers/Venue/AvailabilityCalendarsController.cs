@@ -25,10 +25,11 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class AvailabilityCalendarsController : ControllerBase
+public sealed class AvailabilityCalendarsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="AvailabilityCalendarsController"/>.</summary>
     public AvailabilityCalendarsController(ISender mediator)
     {
         _mediator = mediator;
@@ -50,8 +51,8 @@ public class AvailabilityCalendarsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = new GetAvailabilityCalendarsQuery(page, pageSize, resourceId);
         var result = await _mediator.Send(query, ct);
@@ -107,13 +108,17 @@ public class AvailabilityCalendarsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Created($"/api/v1/availability-calendars/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            $"/api/v1/availability-calendars/{result.Value}",
+            new { id = result.Value }
+        );
     }
 
     /// <summary>Replace an availability calendar's complete recurring pattern.</summary>
     [HttpPut("{id}")]
     [PermissionRequired("availability-calendars.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -129,9 +134,10 @@ public class AvailabilityCalendarsController : ControllerBase
             request.EffectiveFrom,
             request.EffectiveTo,
             request.Windows,
-            request.ExpectedVersion
+            request.ExpectedVersion,
+            request.RowVersion
         );
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

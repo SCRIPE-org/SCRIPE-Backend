@@ -18,6 +18,9 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
     private readonly ICurrentUser _currentUser;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SovereignAccountSecurityBehavior{TRequest, TResponse}"/>.
+    /// </summary>
     public SovereignAccountSecurityBehavior(
         ICurrentUser currentUser,
         ISovereignAccountSecurityEvaluator securityEvaluator
@@ -27,6 +30,9 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
         _securityEvaluator = securityEvaluator;
     }
 
+    /// <summary>
+    /// Evaluates IP allowlist and Sudo step-up security policies before invoking the next pipeline delegate.
+    /// </summary>
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,

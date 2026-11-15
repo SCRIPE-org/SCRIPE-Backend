@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 public sealed class RemovePasskeyCommandValidator : AbstractValidator<RemovePasskeyCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemovePasskeyCommandValidator"/> class.
+    /// </summary>
     public RemovePasskeyCommandValidator()
     {
         RuleFor(v => v.PasskeyId).NotEmpty();

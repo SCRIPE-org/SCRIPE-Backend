@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using FluentValidation;
 
 namespace Venue.Application.Commands;
@@ -8,10 +9,15 @@ namespace Venue.Application.Commands;
 public sealed class ChangeReservationResourceCommandValidator
     : AbstractValidator<ChangeReservationResourceCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ChangeReservationResourceCommandValidator"/> class.
+    /// </summary>
     public ChangeReservationResourceCommandValidator()
     {
         RuleFor(v => v.ReservationId).NotEmpty();
         RuleFor(v => v.TargetResourceId).NotEmpty();
-        RuleFor(v => v.IdempotencyKey).NotEmpty();
+        RuleFor(v => v.IdempotencyKey)
+            .NotEmpty()
+            .MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }

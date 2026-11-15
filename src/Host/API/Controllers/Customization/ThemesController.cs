@@ -4,9 +4,9 @@ using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
+using global::Identity.Application.Commands.Theme;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Theme;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -21,23 +21,39 @@ namespace API.Controllers;
 [BelongsToModule("Customization")]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ThemesController : ControllerBase
+public sealed partial class ThemesController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ThemesController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
     public ThemesController(ISender mediator)
     {
         _mediator = mediator;
     }
 
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════════
     //  MARKETPLACE QUERIES (any authenticated admin)
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Browse the theme marketplace with filtering, search, and pagination.
-    /// All filtering, sorting, and per-admin enrichment computed server-side.
+    /// Browses the theme marketplace with filtering, search, sorting, and pagination.
     /// </summary>
+    /// <param name="page">The 1-based page number.</param>
+    /// <param name="pageSize">The number of items per page, clamped to 1..100.</param>
+    /// <param name="search">Optional search term.</param>
+    /// <param name="category">Optional theme category filter.</param>
+    /// <param name="targetIndustry">Optional target industry filter.</param>
+    /// <param name="tags">Optional comma-separated tag filter.</param>
+    /// <param name="isFree">Optional filter for free vs. paid themes.</param>
+    /// <param name="hasDarkMode">Optional filter for dark-mode support.</param>
+    /// <param name="hasAccessibility">Optional filter for accessibility preset support.</param>
+    /// <param name="isFeatured">Optional filter for featured themes.</param>
+    /// <param name="compatibleLayout">Optional compatible login layout filter.</param>
+    /// <param name="sortBy">Sort criterion (default: popular).</param>
+    /// <returns>A paginated list of marketplace theme cards.</returns>
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<ThemeCardDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetThemes(
@@ -55,7 +71,8 @@ public class ThemesController : ControllerBase
         [FromQuery] string sortBy = "popular"
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var tagArray = string.IsNullOrWhiteSpace(tags)
             ? null
             : tags.Split(',', StringSplitOptions.RemoveEmptyEntries);
@@ -80,21 +97,24 @@ public class ThemesController : ControllerBase
     }
 
     /// <summary>
-    /// Get featured themes for the hero carousel.
-    /// Returns up to 6 curated themes.
+    /// Gets featured themes for the hero carousel.
     /// </summary>
+    /// <param name="limit">Maximum number of featured themes to return, clamped to 1..100.</param>
+    /// <returns>A curated list of featured theme cards.</returns>
     [HttpGet("featured")]
     [ProducesResponseType(typeof(IReadOnlyList<ThemeCardDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetFeaturedThemes([FromQuery] int limit = 6)
     {
+        limit = Math.Clamp(limit, 1, 100);
         var result = await _mediator.Send(new GetFeaturedThemesQuery(limit));
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Get full theme detail by slug for preview modal.
-    /// Includes ThemeDataJson for live preview rendering.
+    /// Gets full theme details by slug including ThemeDataJson for live preview rendering.
     /// </summary>
+    /// <param name="slug">The unique theme slug.</param>
+    /// <returns>The full theme detail payload.</returns>
     [HttpGet("{slug}")]
     [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -105,8 +125,11 @@ public class ThemesController : ControllerBase
     }
 
     /// <summary>
-    /// Get current admin's favorited themes.
+    /// Gets the current admin's favorited themes.
     /// </summary>
+    /// <param name="page">The 1-based page number.</param>
+    /// <param name="pageSize">The number of items per page, clamped to 1..100.</param>
+    /// <returns>A paginated list of favorited theme cards.</returns>
     [HttpGet("favorites")]
     [ProducesResponseType(typeof(PagedResult<ThemeCardDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetFavoriteThemes(
@@ -114,20 +137,22 @@ public class ThemesController : ControllerBase
         [FromQuery] int pageSize = 12
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await _mediator.Send(new GetFavoriteThemesQuery(page, pageSize));
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════════
     //  THEME APPLICATION (branding.manage or tenant_settings.update)
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Apply a theme to the current tenant's draft branding.
-    /// Does NOT auto-publish — the tenant must publish via the customization studio.
-    /// All business logic (edition check, merge, usage tracking) is server-side.
+    /// Applies a theme to the current tenant's draft branding without auto-publishing.
     /// </summary>
+    /// <param name="slug">The unique theme slug.</param>
+    /// <param name="request">Optional apply options specifying whether to merge with current branding.</param>
+    /// <returns>No content when the theme is applied to draft branding.</returns>
     [HttpPost("{slug}/apply")]
     [PermissionRequired("tenant_settings.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -146,9 +171,10 @@ public class ThemesController : ControllerBase
     }
 
     /// <summary>
-    /// Toggle favorite on a theme for the current admin.
-    /// Atomically updates the favorite count.
+    /// Toggles favorite status on a theme for the current admin and updates its favorite count atomically.
     /// </summary>
+    /// <param name="slug">The unique theme slug.</param>
+    /// <returns>No content when the favorite state is toggled.</returns>
     [HttpPost("{slug}/favorite")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -157,213 +183,4 @@ public class ThemesController : ControllerBase
         var result = await _mediator.Send(new ToggleThemeFavoriteCommand(slug));
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
-
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-    //  THEME MANAGEMENT (system admin only)
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-
-    /// <summary>
-    /// Create a new theme in the marketplace.
-    /// System admin only.
-    /// </summary>
-    [HttpPost]
-    [PermissionRequired("themes.create")]
-    [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateTheme([FromBody] UpsertThemeRequest request)
-    {
-        var command = new CreateThemeCommand(
-            request.Name,
-            request.Slug,
-            request.Description,
-            request.LongDescription,
-            request.AuthorName,
-            request.Version,
-            request.Category,
-            request.TargetIndustry,
-            request.Tags,
-            request.PreviewImageUrl,
-            request.PreviewDarkImageUrl,
-            request.ThumbnailImageUrl,
-            request.Screenshots,
-            request.AccentColor,
-            request.ThemeDataJson,
-            request.ThemeSchemaVersion,
-            request.IsFree,
-            request.PricingType,
-            request.MinTierLevel,
-            request.IsAlsoBuyable,
-            request.Price,
-            request.PriceCurrency,
-            request.DisplayOrder,
-            request.IsFeatured,
-            request.FeaturedUntil,
-            request.IsNew,
-            request.CompatibleLayouts,
-            request.HasDarkMode,
-            request.HasAccessibilityPreset,
-            request.HasContentBlocks,
-            request.IsSystem
-        );
-
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess
-            ? CreatedAtAction(
-                nameof(GetThemeBySlug),
-                new { slug = result.Value.Slug },
-                result.Value
-            )
-            : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Update an existing theme. Partial update — only non-null fields are changed.
-    /// System admin only.
-    /// </summary>
-    [HttpPut("{slug}")]
-    [PermissionRequired("themes.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> UpdateTheme(string slug, [FromBody] UpsertThemeRequest request)
-    {
-        var command = new UpdateThemeCommand(
-            slug,
-            request.Name,
-            request.Description,
-            request.LongDescription,
-            request.AuthorName,
-            request.Version,
-            request.Category,
-            request.TargetIndustry,
-            request.Tags,
-            request.PreviewImageUrl,
-            request.PreviewDarkImageUrl,
-            request.ThumbnailImageUrl,
-            request.Screenshots,
-            request.AccentColor,
-            request.ThemeDataJson,
-            request.ThemeSchemaVersion,
-            request.IsFree,
-            request.PricingType,
-            request.MinTierLevel,
-            request.IsAlsoBuyable,
-            request.Price,
-            request.PriceCurrency,
-            request.DisplayOrder,
-            request.IsFeatured,
-            request.FeaturedUntil,
-            request.IsNew,
-            request.CompatibleLayouts,
-            request.HasDarkMode,
-            request.HasAccessibilityPreset,
-            request.HasContentBlocks,
-            request.IsSystem
-        );
-
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Soft-delete a theme (set IsActive = false).
-    /// System themes cannot be deleted.
-    /// System admin only.
-    /// </summary>
-    [HttpDelete("{slug}")]
-    [PermissionRequired("themes.delete")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> DeleteTheme(string slug)
-    {
-        var result = await _mediator.Send(new DeleteThemeCommand(slug));
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Deprecate a theme with a notice and optional replacement slug.
-    /// Deprecated themes remain visible but cannot be newly applied.
-    /// System admin only.
-    /// </summary>
-    [HttpPost("{slug}/deprecate")]
-    [PermissionRequired("themes.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> DeprecateTheme(
-        string slug,
-        [FromBody] DeprecateThemeRequest request
-    )
-    {
-        var command = new DeprecateThemeCommand(
-            slug,
-            request.DeprecationNotice,
-            request.ReplacedBySlug
-        );
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Duplicate a theme with a new slug (for creating variants).
-    /// System admin only.
-    /// </summary>
-    [HttpPost("{slug}/duplicate")]
-    [PermissionRequired("themes.create")]
-    [ProducesResponseType(typeof(ThemeDetailDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> DuplicateTheme(
-        string slug,
-        [FromBody] DuplicateThemeRequest request
-    )
-    {
-        var command = new DuplicateThemeCommand(slug, request.NewSlug, request.NewName);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess
-            ? CreatedAtAction(
-                nameof(GetThemeBySlug),
-                new { slug = result.Value.Slug },
-                result.Value
-            )
-            : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Bulk reorder themes in the marketplace gallery.
-    /// System admin only.
-    /// </summary>
-    [HttpPut("reorder")]
-    [PermissionRequired("themes.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> ReorderThemes([FromBody] ReorderThemesRequest request)
-    {
-        var command = new ReorderThemesCommand(request.SlugToDisplayOrder);
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-}
-
-// â”€â”€â”€ Request DTOs (API layer only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>
-/// Represents the DuplicateThemeRequest type.
-/// </summary>
-public record DuplicateThemeRequest
-{
-    public string NewSlug { get; init; } = null!;
-    public string NewName { get; init; } = null!;
-}
-
-/// <summary>
-/// Represents the ReorderThemesRequest type.
-/// </summary>
-public record ReorderThemesRequest
-{
-    public Dictionary<string, int> SlugToDisplayOrder { get; init; } = new();
 }

@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 public sealed class UpdateAccountDossierCommandValidator
     : AbstractValidator<UpdateAccountDossierCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateAccountDossierCommandValidator"/> class.
+    /// </summary>
     public UpdateAccountDossierCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

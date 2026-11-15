@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class ResourceCapacityBucketConfiguration : IEntityTypeConfiguration<ResourceCapacityBucket>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="ResourceCapacityBucket"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="ResourceCapacityBucket"/>.</param>
     public void Configure(EntityTypeBuilder<ResourceCapacityBucket> builder)
     {
         builder.ToTable("ResourceCapacityBuckets");

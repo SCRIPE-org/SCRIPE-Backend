@@ -18,6 +18,7 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class ResourceCapacityBucket : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Same-module reference to the resource this bucket tracks (ordinary FK, no navigation back).</summary>
@@ -32,8 +33,10 @@ public class ResourceCapacityBucket : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Optimistic concurrency token — the CAS target. Incremented on every successful write.</summary>
     public int Version { get; set; }
 
+    /// <summary>UTC timestamp when this bucket was last updated.</summary>
     public DateTime UpdatedAtUtc { get; set; }
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

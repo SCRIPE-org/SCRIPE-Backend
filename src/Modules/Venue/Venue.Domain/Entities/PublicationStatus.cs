@@ -8,6 +8,9 @@
 /// </summary>
 public enum PublicationStatus
 {
+    /// <summary>Not yet published for operational scheduling.</summary>
     Draft = 0,
+
+    /// <summary>Published and active for operational scheduling.</summary>
     Published = 1,
 }

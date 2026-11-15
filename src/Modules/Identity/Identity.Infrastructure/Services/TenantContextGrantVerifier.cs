@@ -11,6 +11,9 @@ public sealed class TenantContextGrantVerifier : ITenantContextGrantVerifier
     private readonly IAdminRepository _admins;
     private readonly IOperationalScopeGrantRepository _grants;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantContextGrantVerifier"/>.
+    /// </summary>
     public TenantContextGrantVerifier(
         IAdminRepository admins,
         IOperationalScopeGrantRepository grants
@@ -20,6 +23,7 @@ public sealed class TenantContextGrantVerifier : ITenantContextGrantVerifier
         _grants = grants;
     }
 
+    /// <inheritdoc />
     public async Task<bool> HasActiveGrantAsync(
         Guid adminId,
         Guid targetTenantId,

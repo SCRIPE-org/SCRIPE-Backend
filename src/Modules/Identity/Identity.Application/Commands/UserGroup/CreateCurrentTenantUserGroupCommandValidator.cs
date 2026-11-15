@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class CreateCurrentTenantUserGroupCommandValidator
     : AbstractValidator<CreateCurrentTenantUserGroupCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateCurrentTenantUserGroupCommandValidator"/> class.
+    /// </summary>
     public CreateCurrentTenantUserGroupCommandValidator()
     {
         RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);

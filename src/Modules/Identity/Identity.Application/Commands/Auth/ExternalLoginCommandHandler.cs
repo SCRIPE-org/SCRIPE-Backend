@@ -23,6 +23,9 @@ public sealed class ExternalLoginCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ExternalLoginCommandHandler"/> class.
+    /// </summary>
     public ExternalLoginCommandHandler(
         IExternalAuthService externalAuthService,
         IUserRepository userRepository,
@@ -40,6 +43,9 @@ public sealed class ExternalLoginCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the external login operation.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         ExternalLoginCommand request,
         CancellationToken ct

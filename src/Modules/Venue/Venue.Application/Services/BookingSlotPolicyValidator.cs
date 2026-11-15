@@ -18,6 +18,9 @@ public sealed class BookingSlotPolicyValidator : IBookingSlotPolicyValidator
     private readonly IFacilityResourceProfileRepository? _profiles;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="BookingSlotPolicyValidator"/>.
+    /// </summary>
     public BookingSlotPolicyValidator(
         IAvailabilityCalendarRepository calendars,
         ILocalizer localizer,
@@ -29,6 +32,9 @@ public sealed class BookingSlotPolicyValidator : IBookingSlotPolicyValidator
         _profiles = profiles;
     }
 
+    /// <summary>
+    /// Validates a requested booking interval against the resource's slot policy and resolved time zone.
+    /// </summary>
     public async Task<Result> ValidateSlotAsync(
         SchedulableResource resource,
         DateTime startUtc,
@@ -62,6 +68,9 @@ public sealed class BookingSlotPolicyValidator : IBookingSlotPolicyValidator
         return ValidateSlot(resource.SlotPolicy, effectiveTz, startUtc, endUtc);
     }
 
+    /// <summary>
+    /// Validates a requested booking interval against a booking slot policy in the specified time zone.
+    /// </summary>
     public Result ValidateSlot(
         BookingSlotPolicy? policy,
         string? effectiveTimeZoneId,

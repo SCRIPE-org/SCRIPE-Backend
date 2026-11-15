@@ -10,9 +10,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLoginSessionRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="QrLoginSessionRepository"/>.
+    /// </summary>
     public QrLoginSessionRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<QrLoginSession?> GetBySessionTokenAsync(
         string sessionToken,
         CancellationToken ct = default
@@ -21,6 +25,7 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         return await AsQueryable().FirstOrDefaultAsync(s => s.SessionToken == sessionToken, ct);
     }
 
+    /// <inheritdoc />
     public async Task<bool> TryUpdateStatusAsync(
         Guid sessionId,
         QrSessionStatus expectedCurrentStatus,
@@ -36,6 +41,7 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         return true;
     }
 
+    /// <inheritdoc />
     public async Task<int> DeleteExpiredSessionsAsync(CancellationToken ct = default)
     {
         // IgnoreQueryFilters: runs from a background job with no HttpContext, so the tenant
@@ -49,11 +55,12 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         return expired.Count;
     }
 
+    /// <inheritdoc />
     public async Task<QrLoginSession?> GetByIdWithStatusAsync(
         Guid sessionId,
         CancellationToken ct = default
     )
     {
-        return await AsQueryable().FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+        return await AsNoTracking().FirstOrDefaultAsync(s => s.Id == sessionId, ct);
     }
 }

@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.RecycleBin;
 public sealed class RestoreDeletedItemCommandValidator
     : AbstractValidator<RestoreDeletedItemCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RestoreDeletedItemCommandValidator"/> class.
+    /// </summary>
     public RestoreDeletedItemCommandValidator()
     {
         RuleFor(v => v.EntityType).NotEmpty().MaximumLength(200);

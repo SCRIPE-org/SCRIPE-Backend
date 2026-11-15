@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class Verify2FACommandValidator : AbstractValidator<Verify2FACommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Verify2FACommandValidator"/> class.
+    /// </summary>
     public Verify2FACommandValidator()
     {
         RuleFor(v => v.Identifier).NotEmpty();

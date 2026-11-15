@@ -1,10 +1,8 @@
-using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Tenant;
-using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -16,7 +14,7 @@ namespace Identity.Application.Queries.Tenant;
 ///   2. ?code=ACME               — dev/testing code-based lookup (localhost fallback)
 /// Anonymous — no authentication required.
 /// </summary>
-public sealed class ResolveTenantByDomainQueryHandler
+public sealed partial class ResolveTenantByDomainQueryHandler
     : IRequestHandler<ResolveTenantByDomainQuery, Result<PublicTenantBrandingDto>>
 {
     private readonly ITenantRepository _tenantRepository;
@@ -25,6 +23,14 @@ public sealed class ResolveTenantByDomainQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ResolveTenantByDomainQueryHandler"/>.
+    /// </summary>
+    /// <param name="tenantRepository">Repository for retrieving tenant aggregates and settings.</param>
+    /// <param name="domainRepository">Repository for resolving verified custom tenant domains.</param>
+    /// <param name="customizationRepo">Repository for loading platform-wide system branding defaults.</param>
+    /// <param name="idEncryption">Service for encrypting internal tenant identifiers.</param>
+    /// <param name="localizer">Service for localized error messages.</param>
     public ResolveTenantByDomainQueryHandler(
         ITenantRepository tenantRepository,
         ITenantDomainRepository domainRepository,
@@ -40,6 +46,12 @@ public sealed class ResolveTenantByDomainQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="ResolveTenantByDomainQuery"/> by resolving public tenant branding or falling back to system defaults.
+    /// </summary>
+    /// <param name="request">The tenant domain/code resolution query.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the resolved public branding DTO.</returns>
     public async Task<Result<PublicTenantBrandingDto>> Handle(
         ResolveTenantByDomainQuery request,
         CancellationToken ct
@@ -151,117 +163,5 @@ public sealed class ResolveTenantByDomainQueryHandler
             Status: status,
             StatusReason: statusReason
         );
-    }
-
-    /// <summary>
-    /// Returns system-level branding defaults when no tenant is resolved.
-    /// Used on base domain / localhost where no tenant context exists.
-    /// </summary>
-    private async Task<Result<PublicTenantBrandingDto>> ReturnSystemDefaults(CancellationToken ct)
-    {
-        var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
-
-        return new PublicTenantBrandingDto(
-            TenantId: null!,
-            Name: sys?.DefaultCompanyName ?? "SCRIPE",
-            CompanyName: sys?.DefaultCompanyName,
-            LogoUrl: sys?.DefaultLogoUrl,
-            FaviconUrl: sys?.DefaultFaviconUrl,
-            PrimaryColor: sys?.DefaultPrimaryColor,
-            SecondaryColor: sys?.DefaultSecondaryColor,
-            LoginHeadline: sys?.DefaultLoginHeadline,
-            LoginSubtitle: sys?.DefaultLoginSubtitle,
-            IdentityProviderMode: "inherit",
-            LoginBrandingJson: sys?.LoginBrandingJson,
-            LoginTextOverridesJson: null,
-            CustomFeaturesJson: null,
-            SlotConfigJson: sys?.SlotConfigJson,
-            DashboardThemeJson: sys?.DashboardThemeJson,
-            AuthPagesBrandingJson: null,
-            TermsOfServiceUrl: sys?.DefaultTermsOfServiceUrl,
-            PrivacyPolicyUrl: sys?.DefaultPrivacyPolicyUrl,
-            IsSafeMode: false,
-            Status: null,
-            StatusReason: null
-        );
-    }
-
-    /// <summary>
-    /// Deep-merge page-specific overrides into the base login branding.
-    /// Server-side resolution: login tokens + page overrides → merged branding for that page.
-    /// </summary>
-    private static string MergePageBranding(
-        string loginBrandingJson,
-        string authPagesJson,
-        string page
-    )
-    {
-        try
-        {
-            using var authPagesDoc = JsonDocument.Parse(authPagesJson);
-            var root = authPagesDoc.RootElement;
-
-            // Navigate to pages.{page}
-            if (
-                !root.TryGetProperty("pages", out var pagesEl)
-                || !pagesEl.TryGetProperty(page, out var pageEl)
-            )
-                return loginBrandingJson;
-
-            // If page inherits login, return login branding as-is
-            if (pageEl.TryGetProperty("inherit", out var inheritEl) && inheritEl.GetBoolean())
-            {
-                // Even with inherit=true, merge any overrides if present
-                if (
-                    !pageEl.TryGetProperty("overrides", out var overridesEl)
-                    || overridesEl.ValueKind == JsonValueKind.Null
-                    || overridesEl.EnumerateObject().Count() == 0
-                )
-                    return loginBrandingJson;
-
-                return DeepMerge(loginBrandingJson, overridesEl.GetRawText());
-            }
-
-            // inherit=false: use overrides as standalone if present, else return login
-            if (
-                pageEl.TryGetProperty("overrides", out var standaloneEl)
-                && standaloneEl.ValueKind != JsonValueKind.Null
-            )
-            {
-                return DeepMerge(loginBrandingJson, standaloneEl.GetRawText());
-            }
-
-            return loginBrandingJson;
-        }
-        catch
-        {
-            return loginBrandingJson;
-        }
-    }
-
-    /// <summary>
-    /// Merge source JSON properties over target JSON. Source keys override target.
-    /// </summary>
-    private static string DeepMerge(string targetJson, string sourceJson)
-    {
-        try
-        {
-            using var targetDoc = JsonDocument.Parse(targetJson);
-            using var sourceDoc = JsonDocument.Parse(sourceJson);
-
-            var merged = new Dictionary<string, JsonElement>();
-
-            foreach (var prop in targetDoc.RootElement.EnumerateObject())
-                merged[prop.Name] = prop.Value.Clone();
-
-            foreach (var prop in sourceDoc.RootElement.EnumerateObject())
-                merged[prop.Name] = prop.Value.Clone();
-
-            return JsonSerializer.Serialize(merged);
-        }
-        catch
-        {
-            return targetJson;
-        }
     }
 }

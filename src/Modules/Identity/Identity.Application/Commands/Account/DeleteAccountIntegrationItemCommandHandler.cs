@@ -22,6 +22,9 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteAccountIntegrationItemCommandHandler"/>.
+    /// </summary>
     public DeleteAccountIntegrationItemCommandHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
@@ -39,6 +42,9 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Revokes an integration item owned by the current administrator.
+    /// </summary>
     public async Task<Result> Handle(
         DeleteAccountIntegrationItemCommand request,
         CancellationToken ct

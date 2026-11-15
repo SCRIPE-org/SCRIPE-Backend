@@ -45,6 +45,7 @@ public class BookingQuotaReconciliationJob(
 
     private const string QuotaResourceType = QuotaResourceTypes.Reservation;
 
+    /// <inheritdoc />
     public string JobId => "resource-scheduling-booking-quota-reconciliation";
 
     /// <summary>
@@ -60,6 +61,10 @@ public class BookingQuotaReconciliationJob(
     /// </summary>
     public string CronExpression => "0 * * * *";
 
+    /// <summary>
+    /// Recomputes monthly used and active reserved reservation counts per tenant and reconciles Entitlements counters.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var (periodStartUtc, periodEndUtc) = CurrentUtcCalendarMonth(clock.UtcNow);

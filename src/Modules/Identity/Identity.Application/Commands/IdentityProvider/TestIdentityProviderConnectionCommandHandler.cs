@@ -19,6 +19,9 @@ public sealed class TestIdentityProviderConnectionCommandHandler
     private readonly ILocalizer _l;
     private readonly IHttpClientFactory _httpClientFactory;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TestIdentityProviderConnectionCommandHandler"/> class.
+    /// </summary>
     public TestIdentityProviderConnectionCommandHandler(
         IIdentityProviderRepository repository,
         IIdEncryptionService idEncryption,
@@ -32,6 +35,9 @@ public sealed class TestIdentityProviderConnectionCommandHandler
         _httpClientFactory = httpClientFactory;
     }
 
+    /// <summary>
+    /// Handles the test identity provider connection operation.
+    /// </summary>
     public async Task<Result<TestConnectionResult>> Handle(
         TestIdentityProviderConnectionCommand request,
         CancellationToken ct

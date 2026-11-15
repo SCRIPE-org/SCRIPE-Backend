@@ -9,7 +9,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="ToggleWorkspacePin"/> command.
+/// Executes the business operations for processing the <see cref="ToggleWorkspacePinCommand"/>.
 /// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class ToggleWorkspacePinCommandHandler
@@ -22,6 +22,9 @@ public sealed class ToggleWorkspacePinCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ToggleWorkspacePinCommandHandler"/>.
+    /// </summary>
     public ToggleWorkspacePinCommandHandler(
         ICurrentUser currentUser,
         IWorkspaceRepository workspaceRepository,
@@ -39,6 +42,9 @@ public sealed class ToggleWorkspacePinCommandHandler
         _featureChecker = featureChecker;
     }
 
+    /// <summary>
+    /// Toggles whether a workspace is pinned for the currently authenticated administrator.
+    /// </summary>
     public async Task<Result<TogglePinResponse>> Handle(
         ToggleWorkspacePinCommand request,
         CancellationToken ct

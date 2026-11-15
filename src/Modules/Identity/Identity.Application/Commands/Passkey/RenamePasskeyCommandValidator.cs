@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 public sealed class RenamePasskeyCommandValidator : AbstractValidator<RenamePasskeyCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RenamePasskeyCommandValidator"/> class.
+    /// </summary>
     public RenamePasskeyCommandValidator()
     {
         RuleFor(v => v.PasskeyId).NotEmpty();

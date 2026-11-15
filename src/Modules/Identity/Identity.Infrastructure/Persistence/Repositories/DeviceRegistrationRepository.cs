@@ -13,14 +13,19 @@ public class DeviceRegistrationRepository
     : Repository<DeviceRegistration, Guid>,
         IDeviceRegistrationRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeviceRegistrationRepository"/>.
+    /// </summary>
     public DeviceRegistrationRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<DeviceRegistration?> GetByDeviceIdentifierAsync(
         string deviceIdentifier,
         CancellationToken ct = default
     ) => await AsQueryable().FirstOrDefaultAsync(d => d.DeviceIdentifier == deviceIdentifier, ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DeviceRegistration>> GetActiveForAdminAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -30,6 +35,7 @@ public class DeviceRegistrationRepository
             .OrderByDescending(d => d.LastSeenAt)
             .ToListAsync(ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DeviceRegistration>> GetActiveForUserAsync(
         Guid userId,
         CancellationToken ct = default

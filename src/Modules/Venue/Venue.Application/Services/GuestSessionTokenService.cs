@@ -3,16 +3,6 @@ using Core.Application.Abstractions;
 namespace Venue.Application.Services;
 
 /// <summary>
-/// Parsed session claims extracted from an authenticated guest session token.
-/// </summary>
-public sealed record GuestSessionData(
-    Guid GuestAccessId,
-    Guid TenantId,
-    Guid ReservationId,
-    DateTime ExpiresAtUtc
-);
-
-/// <summary>
 /// Sovereign service for generating and validating cryptographically authenticated,
 /// tamper-proof short-lived guest sessions using AES-GCM encryption.
 /// </summary>
@@ -21,6 +11,10 @@ public sealed class GuestSessionTokenService
     private const string PayloadPrefix = "SCR_GUEST_V1|";
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GuestSessionTokenService"/> class.
+    /// </summary>
+    /// <param name="idEncryption">Service used to encrypt and decrypt serialized session payloads.</param>
     public GuestSessionTokenService(IIdEncryptionService idEncryption)
     {
         _idEncryption = idEncryption;
