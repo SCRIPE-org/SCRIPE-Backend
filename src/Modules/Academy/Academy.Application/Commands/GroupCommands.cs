@@ -479,8 +479,8 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
         if (group.Status != TrainingGroupStatus.Active)
             return Result.Failure<GroupMembershipDto>(Error.Validation("Cannot assign athletes to an inactive or archived training group."));
 
-        if (group.ActiveMemberCount >= group.MaxCapacity)
-            return Result.Failure<GroupMembershipDto>(Error.Conflict($"Training group has reached maximum capacity ({group.MaxCapacity})."));
+        if (GroupCapacityPolicy.IsFull(group.ActiveMemberCount, group.MaxCapacity))
+            return Result.Failure<GroupMembershipDto>(Error.Conflict("CapacityExceeded", $"Training group has reached maximum capacity ({group.MaxCapacity}). Please join the waitlist."));
 
         var enrollment = await _enrollmentRepository.GetByIdAsync(request.EnrollmentId, ct);
         if (enrollment == null || enrollment.TenantId != tenantId)
@@ -783,8 +783,8 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
         if (targetGroup.Status != TrainingGroupStatus.Active)
             return Result.Failure<GroupMembershipDto>(Error.Validation("Target training group is not active."));
 
-        if (targetGroup.ActiveMemberCount >= targetGroup.MaxCapacity)
-            return Result.Failure<GroupMembershipDto>(Error.Conflict($"Target group has reached maximum capacity ({targetGroup.MaxCapacity})."));
+        if (GroupCapacityPolicy.IsFull(targetGroup.ActiveMemberCount, targetGroup.MaxCapacity))
+            return Result.Failure<GroupMembershipDto>(Error.Conflict("CapacityExceeded", $"Target group has reached maximum capacity ({targetGroup.MaxCapacity}). Please join the waitlist."));
 
         var athlete = await _athleteRepository.GetByIdAsync(currentMembership.AthleteId, ct);
         if (athlete == null || athlete.TenantId != tenantId)

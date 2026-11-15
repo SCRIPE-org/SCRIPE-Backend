@@ -144,7 +144,8 @@ public sealed class GetTrainingGroupsQueryHandler : IRequestHandler<GetTrainingG
                 group.ScheduleTimeZoneId,
                 program?.MinAge,
                 program?.MaxAge,
-                season != null ? AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate) : null
+                season != null ? AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate) : null,
+                GroupCapacityPolicy.GetCapacityStatus(group.ActiveMemberCount, group.MaxCapacity).ToString()
             ));
         }
 
@@ -254,7 +255,8 @@ public sealed class GetTrainingGroupByIdQueryHandler : IRequestHandler<GetTraini
             group.ScheduleTimeZoneId,
             program?.MinAge,
             program?.MaxAge,
-            season != null ? AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate) : null
+            season != null ? AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate) : null,
+            GroupCapacityPolicy.GetCapacityStatus(group.ActiveMemberCount, group.MaxCapacity).ToString()
         );
     }
 }

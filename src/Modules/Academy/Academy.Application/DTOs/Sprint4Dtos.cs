@@ -24,7 +24,8 @@ public sealed record TrainingGroupDto(
     string? ScheduleTimeZoneId = null,
     int? MinAge = null,
     int? MaxAge = null,
-    int? SeasonReferenceYear = null
+    int? SeasonReferenceYear = null,
+    string? CapacityStatus = null
 );
 
 public sealed record GroupMembershipDto(

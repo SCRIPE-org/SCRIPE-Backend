@@ -185,7 +185,8 @@ public class TrainingGroupTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("Error.Conflict");
+        result.Error.Code.Should().Be("CapacityExceeded");
+        result.Error.Message.Should().Contain("Please join the waitlist");
         group.ActiveMemberCount.Should().Be(5);
     }
 
@@ -388,7 +389,8 @@ public class TrainingGroupTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("Error.Conflict");
+        result.Error.Code.Should().Be("CapacityExceeded");
+        result.Error.Message.Should().Contain("Please join the waitlist");
     }
 
     [Fact]
