@@ -53,9 +53,14 @@ public sealed class GetAcademyOverviewQueryHandler
         var activeOfferingsCount = await _offeringRepository.CountAsync(
             o => o.Status == OfferingStatus.OpenForEnrollment || o.Status == OfferingStatus.InProgress || o.Status == OfferingStatus.Draft, ct);
 
-        var activeEnrollmentsCount = _enrollmentRepository != null
-            ? await _enrollmentRepository.CountAsync(e => e.Status == EnrollmentStatus.Active, ct)
-            : 0;
+        var activeEnrollments = _enrollmentRepository != null
+            ? await _enrollmentRepository.FindAsync(e => e.Status == EnrollmentStatus.Active, ct)
+            : Array.Empty<AcademyEnrollment>();
+
+        var activeEnrolledAthletesCount = activeEnrollments
+            .Select(e => e.AthleteId)
+            .Distinct()
+            .Count();
 
         var pendingTrialsCount = _trialRepository != null
             ? await _trialRepository.CountAsync(t => t.Status == TrialStatus.Requested || t.Status == TrialStatus.Scheduled, ct)
@@ -81,7 +86,7 @@ public sealed class GetAcademyOverviewQueryHandler
             MaxTrainingGroups: null,
             ActiveProgramsCount: activeProgramsCount,
             ActiveOfferingsCount: activeOfferingsCount,
-            ActiveEnrollmentsCount: activeEnrollmentsCount,
+            ActiveEnrollmentsCount: activeEnrolledAthletesCount,
             PendingTrialsCount: pendingTrialsCount,
             ConfiguredFeatures: new[]
             {
@@ -94,7 +99,8 @@ public sealed class GetAcademyOverviewQueryHandler
             },
             StatusMessage: statusMessage,
             SetupStatus: setupStatus,
-            IsConfigured: isConfigured
+            IsConfigured: isConfigured,
+            ActiveEnrolledAthletesCount: activeEnrolledAthletesCount
         );
 
         return Result<AcademyOverviewResponse>.Success(response);

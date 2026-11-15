@@ -17,11 +17,12 @@ public class AcademyOverviewTests
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
     private readonly GetAcademyOverviewQueryHandler _handler;
 
     public AcademyOverviewTests()
     {
-        _handler = new GetAcademyOverviewQueryHandler(_programRepository, _offeringRepository, _currentUser, _localizer);
+        _handler = new GetAcademyOverviewQueryHandler(_programRepository, _offeringRepository, _currentUser, _localizer, _enrollmentRepository);
     }
 
     [Fact]
@@ -78,6 +79,36 @@ public class AcademyOverviewTests
         result.Value.IsConfigured.Should().BeTrue();
         result.Value.ActiveProgramsCount.Should().Be(3);
         result.Value.ActiveOfferingsCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Handle_WithMultipleActiveEnrollmentsForSameAthlete_CountsDistinctActiveEnrolledAthletes()
+    {
+        // Arrange (DEF-008: 1 athlete with 2 active enrollments must count as 1 distinct athlete)
+        var tenantId = Guid.NewGuid();
+        var athlete1Id = Guid.NewGuid();
+        var athlete2Id = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+
+        var enrollments = new List<AcademyEnrollment>
+        {
+            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = Guid.NewGuid(), AthleteId = athlete1Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
+            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = Guid.NewGuid(), AthleteId = athlete1Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
+            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = Guid.NewGuid(), AthleteId = athlete2Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
+        };
+
+        _enrollmentRepository.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(enrollments);
+
+        var query = new GetAcademyOverviewQuery();
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ActiveEnrollmentsCount.Should().Be(2, "Athlete 1 has 2 enrollments and Athlete 2 has 1, yielding 2 distinct active enrolled athletes.");
+        result.Value.ActiveEnrolledAthletesCount.Should().Be(2);
     }
 
     [Fact]

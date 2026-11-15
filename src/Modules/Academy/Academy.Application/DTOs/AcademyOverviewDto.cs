@@ -17,5 +17,6 @@ public sealed record AcademyOverviewResponse(
     IReadOnlyList<string> ConfiguredFeatures,
     string StatusMessage,
     string SetupStatus = "NotConfigured",
-    bool IsConfigured = false
+    bool IsConfigured = false,
+    int? ActiveEnrolledAthletesCount = null
 );
