@@ -25,7 +25,8 @@ public sealed record ProgramDto(
     string Level,
     string GenderCriteria,
     string Status,
-    int Version
+    int Version,
+    int GroupsCount = 0
 );
 
 public sealed record ProgramOfferingDto(

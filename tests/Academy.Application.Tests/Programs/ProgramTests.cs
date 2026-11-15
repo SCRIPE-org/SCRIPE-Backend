@@ -174,4 +174,69 @@ public class ProgramTests
         _programRepository.Received(1).Update(Arg.Is<AcademyProgram>(p => p.Status == ProgramStatus.Published));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task GetProgramsQuery_ReconcilesDistinctGroupCounts_AcrossMultiTermOfferings()
+    {
+        // Arrange (DEF-004)
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+
+        var program1 = new AcademyProgram
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            SportId = Guid.NewGuid(),
+            Code = "PROG-01",
+            NameEn = "Youth Football Academy",
+            Status = ProgramStatus.Published
+        };
+        var program2 = new AcademyProgram
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            SportId = Guid.NewGuid(),
+            Code = "PROG-02",
+            NameEn = "Junior Swimming Academy",
+            Status = ProgramStatus.Published
+        };
+
+        _programRepository.GetAllAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyProgram> { program1, program2 });
+
+        var offering1 = new ProgramOffering { Id = Guid.NewGuid(), TenantId = tenantId, ProgramId = program1.Id, NameEn = "Fall Term" };
+        var offering2 = new ProgramOffering { Id = Guid.NewGuid(), TenantId = tenantId, ProgramId = program1.Id, NameEn = "Spring Term" };
+        var offering3 = new ProgramOffering { Id = Guid.NewGuid(), TenantId = tenantId, ProgramId = program2.Id, NameEn = "Annual Term" };
+
+        var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
+        offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ProgramOffering> { offering1, offering2, offering3 });
+
+        var group1 = new TrainingGroup { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offering1.Id, NameEn = "U10 Squad A" };
+        var group2 = new TrainingGroup { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offering2.Id, NameEn = "U12 Squad B" };
+        var group3 = new TrainingGroup { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offering3.Id, NameEn = "Swim Starters" };
+
+        var groupRepo = Substitute.For<IAcademyRepository<TrainingGroup>>();
+        groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<TrainingGroup> { group1, group2, group3 });
+
+        var handler = new GetProgramsQueryHandler(_programRepository, _currentUser, offeringRepo, groupRepo);
+
+        // Act
+        var result = await handler.Handle(new GetProgramsQuery(), CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().HaveCount(2);
+
+        var p1Dto = result.Value.Single(p => p.Id == program1.Id);
+        var p2Dto = result.Value.Single(p => p.Id == program2.Id);
+
+        p1Dto.GroupsCount.Should().Be(2);
+        p2Dto.GroupsCount.Should().Be(1);
+
+        // Cross-module reconciliation invariant: sum across programs matches total distinct training groups
+        var totalProgramGroupsSum = result.Value.Sum(p => p.GroupsCount);
+        totalProgramGroupsSum.Should().Be(3);
+    }
 }
