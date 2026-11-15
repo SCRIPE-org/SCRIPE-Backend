@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
@@ -434,19 +435,25 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
+    private readonly IAcademySportsContract? _sportsContract;
 
     public ActivateEnrollmentCommandHandler(
         IAcademyRepository<AcademyEnrollment> enrollmentRepository,
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyProgram>? programRepository = null,
+        IAcademySportsContract? sportsContract = null)
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _programRepository = programRepository;
+        _sportsContract = sportsContract;
     }
 
     public async Task<Result<EnrollmentDto>> Handle(ActivateEnrollmentCommand request, CancellationToken ct)
@@ -521,9 +528,28 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
         }
 
         _enrollmentRepository.Update(enrollment);
-        await _unitOfWork.SaveChangesAsync(ct);
 
         var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
+
+        // Idempotent upsert of Sport Participation for program sport (DEF-002)
+        if (_programRepository != null && _sportsContract != null && athlete != null)
+        {
+            var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
+            if (program != null && program.SportId != Guid.Empty)
+            {
+                await _sportsContract.AddSportParticipationAsync(
+                    tenantId,
+                    athlete.AthleteProfileId,
+                    program.SportId,
+                    program.DisciplineId,
+                    "Beginner",
+                    enrollment.EnrollmentDate,
+                    ct
+                );
+            }
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
 
         var dto = new EnrollmentDto(
             enrollment.Id,
@@ -543,12 +569,147 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
             enrollment.Notes,
             enrollment.PayerPartyId,
             enrollment.TrialId,
-            athlete.DateOfBirth,
-            AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)),
+            athlete?.DateOfBirth,
+            athlete != null ? AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) : null,
             null,
             enrollment.IsAgeOverride
         );
 
         return Result<EnrollmentDto>.Success(dto);
+    }
+}
+
+// ==========================================
+// 4. Withdraw Governed Enrollment (DEF-002)
+// ==========================================
+public sealed record WithdrawEnrollmentCommand(
+    Guid EnrollmentId,
+    string? Reason = null
+) : IRequest<Result<EnrollmentDto>>;
+
+public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawEnrollmentCommand, Result<EnrollmentDto>>
+{
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
+    private readonly IAcademySportsContract? _sportsContract;
+    private readonly IAcademyUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+
+    public WithdrawEnrollmentCommandHandler(
+        IAcademyRepository<AcademyEnrollment> enrollmentRepository,
+        IAcademyRepository<AcademyAthlete> athleteRepository,
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyRepository<AcademyProgram>? programRepository = null,
+        IAcademySportsContract? sportsContract = null,
+        IAcademyUnitOfWork? unitOfWork = null,
+        ICurrentUser? currentUser = null)
+    {
+        _enrollmentRepository = enrollmentRepository;
+        _athleteRepository = athleteRepository;
+        _offeringRepository = offeringRepository;
+        _programRepository = programRepository;
+        _sportsContract = sportsContract;
+        _unitOfWork = unitOfWork!;
+        _currentUser = currentUser!;
+    }
+
+    public async Task<Result<EnrollmentDto>> Handle(WithdrawEnrollmentCommand request, CancellationToken ct)
+    {
+        if (_currentUser.TenantId == null)
+            return Result.Failure<EnrollmentDto>(Error.Unauthorized("A valid tenant context is required."));
+
+        var tenantId = _currentUser.TenantId.Value;
+        var enrollment = await _enrollmentRepository.GetByIdAsync(request.EnrollmentId, ct);
+        if (enrollment == null || enrollment.TenantId != tenantId)
+            return Result.Failure<EnrollmentDto>(Error.NotFound("Enrollment not found."));
+
+        if (enrollment.Status == EnrollmentStatus.Withdrawn || enrollment.Status == EnrollmentStatus.Cancelled)
+            return Result.Failure<EnrollmentDto>(Error.Validation("Enrollment is already inactive or withdrawn."));
+
+        var offering = await _offeringRepository.GetByIdAsync(enrollment.OfferingId, ct);
+        if (offering == null || offering.TenantId != tenantId)
+            return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
+
+        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+            return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to enrollments in this branch is not authorized."));
+
+        // Release reserved seat on offering
+        offering.EnrolledCount = Math.Max(0, offering.EnrolledCount - 1);
+        _offeringRepository.Update(offering);
+
+        enrollment.Status = EnrollmentStatus.Withdrawn;
+        if (!string.IsNullOrWhiteSpace(request.Reason))
+        {
+            var auditNote = $"[WITHDRAWN by {_currentUser.Id} on {DateTime.UtcNow:O}]: {request.Reason.Trim()}";
+            enrollment.Notes = string.IsNullOrWhiteSpace(enrollment.Notes)
+                ? auditNote
+                : $"{enrollment.Notes} | {auditNote}";
+        }
+
+        _enrollmentRepository.Update(enrollment);
+
+        var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
+
+        // End sport participation if no other active enrollments exist for this sport (DEF-002)
+        if (_programRepository != null && _sportsContract != null && athlete != null)
+        {
+            var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
+            if (program != null && program.SportId != Guid.Empty)
+            {
+                var otherActiveEnrollments = await _enrollmentRepository.FindAsync(
+                    e => e.TenantId == tenantId && e.AthleteId == athlete.Id && e.Id != enrollment.Id && e.Status == EnrollmentStatus.Active,
+                    ct
+                );
+
+                bool hasOtherActiveForSport = false;
+                foreach (var other in otherActiveEnrollments)
+                {
+                    var otherOffering = await _offeringRepository.GetByIdAsync(other.OfferingId, ct);
+                    if (otherOffering != null)
+                    {
+                        var otherProgram = await _programRepository.GetByIdAsync(otherOffering.ProgramId, ct);
+                        if (otherProgram != null && otherProgram.SportId == program.SportId)
+                        {
+                            hasOtherActiveForSport = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!hasOtherActiveForSport)
+                {
+                    await _sportsContract.EndSportParticipationAsync(tenantId, athlete.AthleteProfileId, program.SportId, ct);
+                }
+            }
+        }
+
+        if (_unitOfWork != null)
+            await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result<EnrollmentDto>.Success(new EnrollmentDto(
+            enrollment.Id,
+            enrollment.AthleteId,
+            athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
+            athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
+            enrollment.OfferingId,
+            offering.NameEn,
+            offering.NameAr,
+            enrollment.EnrollmentDate,
+            enrollment.Status.ToString(),
+            enrollment.CatalogPriceId,
+            enrollment.PriceAmount,
+            enrollment.PriceCurrency,
+            enrollment.BillingStatus.ToString(),
+            enrollment.FinanceInvoiceReference,
+            enrollment.Notes,
+            enrollment.PayerPartyId,
+            enrollment.TrialId,
+            athlete?.DateOfBirth,
+            athlete != null ? AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) : null,
+            null,
+            enrollment.IsAgeOverride
+        ));
     }
 }

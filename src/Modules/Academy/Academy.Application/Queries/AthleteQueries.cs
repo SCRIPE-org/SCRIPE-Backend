@@ -7,6 +7,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
+using Academy.Domain.Enums;
 
 namespace Academy.Application.Queries;
 
@@ -21,15 +22,24 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
+    private readonly IAcademyRepository<AcademyEnrollment>? _enrollmentRepository;
+    private readonly IAcademyRepository<ProgramOffering>? _offeringRepository;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
 
     public GetAthletesQueryHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademySportsContract sportsContract,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyEnrollment>? enrollmentRepository = null,
+        IAcademyRepository<ProgramOffering>? offeringRepository = null,
+        IAcademyRepository<AcademyProgram>? programRepository = null)
     {
         _athleteRepository = athleteRepository;
         _sportsContract = sportsContract;
         _currentUser = currentUser;
+        _enrollmentRepository = enrollmentRepository;
+        _offeringRepository = offeringRepository;
+        _programRepository = programRepository;
     }
 
     public async Task<Result<IReadOnlyList<AthleteDto>>> Handle(GetAthletesQuery request, CancellationToken ct)
@@ -72,6 +82,48 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
         foreach (var athlete in athletes)
         {
             var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
+
+            // Self-healing fallback: if 0 participations, check active enrollments and sync sport (DEF-002)
+            if (!participations.Any() && _enrollmentRepository != null && _offeringRepository != null && _programRepository != null)
+            {
+                var activeEnrollments = await _enrollmentRepository.FindAsync(
+                    e => e.TenantId == tenantId && e.AthleteId == athlete.Id && e.Status == EnrollmentStatus.Active, ct);
+                if (activeEnrollments.Any())
+                {
+                    var synthesized = new List<AthleteSportParticipationDto>();
+                    foreach (var en in activeEnrollments)
+                    {
+                        var off = await _offeringRepository.GetByIdAsync(en.OfferingId, ct);
+                        if (off != null)
+                        {
+                            var prg = await _programRepository.GetByIdAsync(off.ProgramId, ct);
+                            if (prg != null && prg.SportId != Guid.Empty && !synthesized.Any(s => s.SportId == prg.SportId))
+                            {
+                                try
+                                {
+                                    var created = await _sportsContract.AddSportParticipationAsync(
+                                        tenantId, athlete.AthleteProfileId, prg.SportId, null, "Active Enrolled", en.EnrollmentDate, ct);
+                                    synthesized.Add(created);
+                                }
+                                catch
+                                {
+                                    // non-blocking
+                                }
+                            }
+                        }
+                    }
+                    if (synthesized.Any())
+                    {
+                        participations = synthesized;
+                    }
+                }
+            }
+
+            // Read-time deduplication by SportId (highest level) (DEF-002)
+            participations = participations
+                .GroupBy(p => p.SportId)
+                .Select(g => g.First())
+                .ToList();
 
             if (request.SportId.HasValue && !participations.Any(p => p.SportId == request.SportId.Value))
             {
@@ -154,15 +206,24 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
+    private readonly IAcademyRepository<AcademyEnrollment>? _enrollmentRepository;
+    private readonly IAcademyRepository<ProgramOffering>? _offeringRepository;
+    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
 
     public GetAthleteByIdQueryHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademySportsContract sportsContract,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAcademyRepository<AcademyEnrollment>? enrollmentRepository = null,
+        IAcademyRepository<ProgramOffering>? offeringRepository = null,
+        IAcademyRepository<AcademyProgram>? programRepository = null)
     {
         _athleteRepository = athleteRepository;
         _sportsContract = sportsContract;
         _currentUser = currentUser;
+        _enrollmentRepository = enrollmentRepository;
+        _offeringRepository = offeringRepository;
+        _programRepository = programRepository;
     }
 
     public async Task<Result<AthleteDto>> Handle(GetAthleteByIdQuery request, CancellationToken ct)
@@ -186,6 +247,48 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
         }
 
         var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
+
+        // Self-healing fallback: if 0 participations, check active enrollments and sync sport (DEF-002)
+        if (!participations.Any() && _enrollmentRepository != null && _offeringRepository != null && _programRepository != null)
+        {
+            var activeEnrollments = await _enrollmentRepository.FindAsync(
+                e => e.TenantId == tenantId && e.AthleteId == athlete.Id && e.Status == EnrollmentStatus.Active, ct);
+            if (activeEnrollments.Any())
+            {
+                var synthesized = new List<AthleteSportParticipationDto>();
+                foreach (var en in activeEnrollments)
+                {
+                    var off = await _offeringRepository.GetByIdAsync(en.OfferingId, ct);
+                    if (off != null)
+                    {
+                        var prg = await _programRepository.GetByIdAsync(off.ProgramId, ct);
+                        if (prg != null && prg.SportId != Guid.Empty && !synthesized.Any(s => s.SportId == prg.SportId))
+                        {
+                            try
+                            {
+                                var created = await _sportsContract.AddSportParticipationAsync(
+                                    tenantId, athlete.AthleteProfileId, prg.SportId, null, "Active Enrolled", en.EnrollmentDate, ct);
+                                synthesized.Add(created);
+                            }
+                            catch
+                            {
+                                // non-blocking
+                            }
+                        }
+                    }
+                }
+                if (synthesized.Any())
+                {
+                    participations = synthesized;
+                }
+            }
+        }
+
+        // Read-time deduplication by SportId (highest level) (DEF-002)
+        participations = participations
+            .GroupBy(p => p.SportId)
+            .Select(g => g.First())
+            .ToList();
 
         // Authoritative minor calculation: safeguarding cannot be bypassed if IsMinor is false or corrupted in DB
         var isMinor = athlete.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(athlete.DateOfBirth);
@@ -288,6 +391,7 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
         var sports = participations
             .Where(p => p.IsActive)
             .Select(p => p.DisciplineNameEn != null ? $"{p.SportNameEn} ({p.DisciplineNameEn})" : p.SportNameEn)
+            .Distinct()
             .ToList();
 
         var cardDto = new AthleteCardDto(

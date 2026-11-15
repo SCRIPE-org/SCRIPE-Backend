@@ -140,20 +140,47 @@ public sealed class SportsCoreContract : ISportsCoreContract
             throw new InvalidOperationException($"Athlete profile '{athleteProfileId}' was not found for tenant '{tenantId}'.");
         }
 
-        var participation = new AthleteSportParticipation
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            AthleteProfileId = athleteProfileId,
-            SportId = sportId,
-            DisciplineId = disciplineId,
-            SkillLevel = skillLevel,
-            JoinedDate = joinedDate,
-            IsActive = true
-        };
+        // Idempotent upsert on (tenantId, athleteProfileId, sportId) (DEF-002)
+        var existing = await _context.AthleteSportParticipations
+            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.AthleteProfileId == athleteProfileId && p.SportId == sportId && !p.IsDeleted, ct);
 
-        await _context.AthleteSportParticipations.AddAsync(participation, ct);
-        await _context.SaveChangesAsync(ct);
+        AthleteSportParticipation participation;
+        if (existing != null)
+        {
+            participation = existing;
+            if (!existing.IsActive)
+            {
+                existing.IsActive = true;
+                existing.JoinedDate = joinedDate;
+            }
+            if (!string.IsNullOrWhiteSpace(skillLevel))
+            {
+                existing.SkillLevel = skillLevel;
+            }
+            if (disciplineId.HasValue)
+            {
+                existing.DisciplineId = disciplineId.Value;
+            }
+            _context.AthleteSportParticipations.Update(existing);
+            await _context.SaveChangesAsync(ct);
+        }
+        else
+        {
+            participation = new AthleteSportParticipation
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                AthleteProfileId = athleteProfileId,
+                SportId = sportId,
+                DisciplineId = disciplineId,
+                SkillLevel = skillLevel,
+                JoinedDate = joinedDate,
+                IsActive = true
+            };
+
+            await _context.AthleteSportParticipations.AddAsync(participation, ct);
+            await _context.SaveChangesAsync(ct);
+        }
 
         var sport = await _context.Sports.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sportId, ct);
         var discipline = disciplineId.HasValue
@@ -202,7 +229,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
             query = query.Where(p => p.TenantId == effectiveTenantId.Value);
         }
 
-        return await query
+        var list = await query
             .OrderByDescending(p => p.JoinedDate)
             .Select(part => new AthleteSportParticipationDto(
                 part.Id,
@@ -218,10 +245,41 @@ public sealed class SportsCoreContract : ISportsCoreContract
                 part.IsActive
             ))
             .ToListAsync(ct);
+
+        // Read-time deduplication by SportId (highest level) (DEF-002)
+        return list
+            .GroupBy(p => p.SportId)
+            .Select(g => g.First())
+            .ToList();
     }
 
     public Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, CancellationToken ct = default)
         => GetAthleteParticipationsAsync(athleteProfileId, _currentUser?.TenantId, ct);
+
+    public async Task<bool> EndSportParticipationAsync(
+        Guid tenantId,
+        Guid athleteProfileId,
+        Guid sportId,
+        CancellationToken ct = default)
+    {
+        var participations = await _context.AthleteSportParticipations
+            .Where(p => p.TenantId == tenantId && p.AthleteProfileId == athleteProfileId && p.SportId == sportId && !p.IsDeleted && p.IsActive)
+            .ToListAsync(ct);
+
+        if (!participations.Any())
+        {
+            return false;
+        }
+
+        foreach (var p in participations)
+        {
+            p.IsActive = false;
+            _context.AthleteSportParticipations.Update(p);
+        }
+
+        await _context.SaveChangesAsync(ct);
+        return true;
+    }
 
     public async Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(Guid staffMemberId, Guid? tenantId, CancellationToken ct = default)
     {

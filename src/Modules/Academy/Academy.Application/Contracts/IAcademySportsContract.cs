@@ -26,6 +26,7 @@ public interface IAcademySportsContract
         CancellationToken ct = default);
     Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, CancellationToken ct = default);
     Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, Guid? tenantId, CancellationToken ct = default);
+    Task<bool> EndSportParticipationAsync(Guid tenantId, Guid athleteProfileId, Guid sportId, CancellationToken ct = default);
 
     // Coach Sport Suitability
     Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(Guid staffMemberId, CancellationToken ct = default);

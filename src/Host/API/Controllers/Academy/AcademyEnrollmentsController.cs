@@ -111,7 +111,30 @@ public sealed class AcademyEnrollmentsController : ControllerBase
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+
+    [HttpPost("{id:guid}/withdraw")]
+    [PermissionRequired("academy-enrollments.update")]
+    [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> WithdrawEnrollment(
+        Guid id,
+        [FromBody] WithdrawEnrollmentRequest? request = null,
+        CancellationToken ct = default)
+    {
+        var command = new WithdrawEnrollmentCommand(
+            id,
+            request?.Reason
+        );
+
+        var result = await _mediator.Send(command, ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }
+
+public sealed record WithdrawEnrollmentRequest(
+    string? Reason = null
+);
 
 public sealed record CreateEnrollmentRequest(
     Guid AthleteId,

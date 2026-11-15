@@ -104,6 +104,15 @@ public sealed class AcademySportsAdapter : IAcademySportsContract
         return GetAthleteParticipationsAsync(athleteProfileId, _currentUser?.TenantId, ct);
     }
 
+    public Task<bool> EndSportParticipationAsync(
+        Guid tenantId,
+        Guid athleteProfileId,
+        Guid sportId,
+        CancellationToken ct = default)
+    {
+        return _sportsCoreContract.EndSportParticipationAsync(tenantId, athleteProfileId, sportId, ct);
+    }
+
     public async Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(
         Guid staffMemberId,
         Guid? tenantId,
