@@ -6,6 +6,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Domain.Policies;
 
 namespace Academy.Application.Queries;
 
@@ -90,7 +91,7 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
             }
 
             int? calculatedAge = athlete != null
-                ? (int?)((DateTime.UtcNow.Year - athlete.DateOfBirth.Year) - (DateTime.UtcNow.DayOfYear < athlete.DateOfBirth.DayOfYear ? 1 : 0))
+                ? AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow))
                 : null;
 
             list.Add(new TrialDto(
@@ -175,7 +176,7 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
         var athlete = await _athleteRepository.GetByIdAsync(trial.AthleteId, ct);
 
         int? calculatedAge = athlete != null
-            ? (int?)((DateTime.UtcNow.Year - athlete.DateOfBirth.Year) - (DateTime.UtcNow.DayOfYear < athlete.DateOfBirth.DayOfYear ? 1 : 0))
+            ? AcademyAgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow))
             : null;
 
         var dto = new TrialDto(

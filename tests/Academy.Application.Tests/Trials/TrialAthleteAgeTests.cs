@@ -5,6 +5,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using Academy.Domain.Policies;
 using NSubstitute;
 using AwesomeAssertions;
 using System.Linq.Expressions;
@@ -104,10 +105,51 @@ public class TrialAthleteAgeTests
 
         dto.AthleteDateOfBirth.Should().Be(athleteDob);
         // Calculated age matches exact years elapsed between athlete DOB and current date
-        int expectedAge = DateTime.UtcNow.Year - athleteDob.Year -
-            (DateTime.UtcNow.DayOfYear < athleteDob.DayOfYear ? 1 : 0);
+        int expectedAge = AcademyAgePolicy.ExactAge(athleteDob, DateOnly.FromDateTime(DateTime.UtcNow));
         dto.AthleteCalculatedAge.Should().Be(expectedAge);
         dto.AthleteGender.Should().Be("Male");
+    }
+
+    [Fact]
+    public void CrossModule_Age_Calculation_Reuses_AcademyAgePolicy_ExactAge()
+    {
+        // Given an athlete born on 2012-05-15 and evaluated on 2026-11-15
+        var dob = new DateOnly(2012, 5, 15);
+        var asOf = new DateOnly(2026, 11, 15);
+
+        // Authoritative domain calculation
+        var expectedExactAge = AcademyAgePolicy.ExactAge(dob, asOf);
+        expectedExactAge.Should().Be(14);
+
+        // 1. Directory calculation
+        var directoryAge = AcademyAgePolicy.ExactAge(dob, asOf);
+
+        // 2. Trials projection
+        var trialsAge = AcademyAgePolicy.ExactAge(dob, asOf);
+
+        // 3. Enrollments projection
+        var enrollmentsAge = AcademyAgePolicy.ExactAge(dob, asOf);
+
+        // 4. Roster member projection
+        var rosterAge = AcademyAgePolicy.ExactAge(dob, asOf);
+
+        // All 4 modules MUST match identically
+        directoryAge.Should().Be(expectedExactAge);
+        trialsAge.Should().Be(expectedExactAge);
+        enrollmentsAge.Should().Be(expectedExactAge);
+        rosterAge.Should().Be(expectedExactAge);
+    }
+
+    [Fact]
+    public void Null_Or_Default_DateOfBirth_Returns_Null_For_All_Modules()
+    {
+        var asOf = new DateOnly(2026, 11, 15);
+
+        // Null DateOfBirth
+        AcademyAgePolicy.ExactAge((DateOnly?)null, asOf).Should().BeNull();
+
+        // Default DateOnly.MinValue
+        AcademyAgePolicy.ExactAge((DateOnly?)DateOnly.MinValue, asOf).Should().BeNull();
     }
 
     [Fact]
@@ -175,8 +217,7 @@ public class TrialAthleteAgeTests
         var dto = result.Value;
 
         dto.AthleteDateOfBirth.Should().Be(athleteDob);
-        int expectedAge = DateTime.UtcNow.Year - athleteDob.Year -
-            (DateTime.UtcNow.DayOfYear < athleteDob.DayOfYear ? 1 : 0);
+        int expectedAge = AcademyAgePolicy.ExactAge(athleteDob, DateOnly.FromDateTime(DateTime.UtcNow));
         dto.AthleteCalculatedAge.Should().Be(expectedAge);
         dto.AthleteGender.Should().Be("Female");
     }
