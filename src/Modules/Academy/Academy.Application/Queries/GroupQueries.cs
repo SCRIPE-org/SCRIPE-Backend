@@ -2,11 +2,11 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using SportsCore.Application.Contracts;
 
 namespace Academy.Application.Queries;
 
@@ -324,12 +324,12 @@ public sealed record GetAvailableCoachesQuery(Guid? SportId = null) : IRequest<R
 
 public sealed class GetAvailableCoachesQueryHandler : IRequestHandler<GetAvailableCoachesQuery, Result<IReadOnlyList<AvailableCoachDto>>>
 {
-    private readonly ISportsCoreContract _sportsCoreContract;
+    private readonly IAcademySportsContract _sportsCoreContract;
     private readonly IStaffReader _staffReader;
     private readonly ICurrentUser _currentUser;
 
     public GetAvailableCoachesQueryHandler(
-        ISportsCoreContract sportsCoreContract,
+        IAcademySportsContract sportsCoreContract,
         IStaffReader staffReader,
         ICurrentUser currentUser)
     {

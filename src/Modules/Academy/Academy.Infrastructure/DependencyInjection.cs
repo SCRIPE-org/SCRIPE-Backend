@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddSingleton<IQrCodeGenerator, QrCodeGenerator>();
         services.AddScoped<Academy.Application.Contracts.IAcademyCodexSessionContract, Academy.Infrastructure.Adapters.AcademyCodexSessionAdapter>();
         services.AddScoped<Academy.Application.Contracts.IAcademyCodexAttendanceContract, Academy.Infrastructure.Adapters.AcademyCodexAttendanceAdapter>();
+        services.AddScoped<Academy.Application.Contracts.IAcademySportsContract, Academy.Infrastructure.Adapters.AcademySportsAdapter>();
 
         services.AddScoped<ISessionLifecycleNotificationService, SessionLifecycleNotificationService>();
 

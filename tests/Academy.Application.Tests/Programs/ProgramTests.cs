@@ -4,10 +4,9 @@ using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
+using Academy.Application.Contracts;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using SportsCore.Application.Contracts;
-using SportsCore.Application.DTOs;
 using NSubstitute;
 using AwesomeAssertions;
 using System.Linq.Expressions;
@@ -18,7 +17,7 @@ public class ProgramTests
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
-    private readonly ISportsCoreContract _sportsContract = Substitute.For<ISportsCoreContract>();
+    private readonly IAcademySportsContract _sportsContract = Substitute.For<IAcademySportsContract>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 

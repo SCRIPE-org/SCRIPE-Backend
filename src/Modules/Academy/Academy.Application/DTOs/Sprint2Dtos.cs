@@ -1,4 +1,4 @@
-using SportsCore.Application.DTOs;
+using Academy.Application.Contracts;
 
 namespace Academy.Application.DTOs;
 

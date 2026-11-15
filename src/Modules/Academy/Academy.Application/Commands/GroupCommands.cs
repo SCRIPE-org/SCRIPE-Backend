@@ -3,11 +3,11 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using SportsCore.Application.Contracts;
 
 namespace Academy.Application.Commands;
 
@@ -745,7 +745,7 @@ public sealed class AssignGroupCoachCommandHandler : IRequestHandler<AssignGroup
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IStaffReader _staffReader;
-    private readonly ISportsCoreContract _sportsCoreContract;
+    private readonly IAcademySportsContract _sportsCoreContract;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
 
@@ -755,7 +755,7 @@ public sealed class AssignGroupCoachCommandHandler : IRequestHandler<AssignGroup
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<AcademyProgram> programRepository,
         IStaffReader staffReader,
-        ISportsCoreContract sportsCoreContract,
+        IAcademySportsContract sportsCoreContract,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser)
     {

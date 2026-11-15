@@ -6,7 +6,7 @@ using Academy.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Microsoft.Extensions.Localization;
-using SportsCore.Application.Contracts;
+using Academy.Application.Contracts;
 
 namespace Academy.Application.Services;
 
@@ -19,7 +19,7 @@ public sealed partial class TrainingSessionService(
     IAcademyRepository<ExternalLocation> locations,
     IBranchOperationsReader branches,
     IStaffReader staff,
-    ISportsCoreContract sports,
+    IAcademySportsContract sports,
     IStringLocalizer<TrainingSessionService> messages,
     ISessionLifecycleNotificationService? notifications = null)
 {
@@ -257,7 +257,7 @@ public sealed partial class TrainingSessionService(
             var staffResult = await staff.GetByIdAsync(tenant, id, ct);
             if (staffResult.IsFailure || staffResult.Value.TenantId != tenant || !staffResult.Value.IsActive)
                 return Missing();
-            var profiles = await sports.GetCoachProfilesAsync(id, ct);
+            var profiles = await sports.GetCoachProfilesAsync(id, tenant, ct);
             if (!profiles.Any(p => p.TenantId == tenant && p.StaffMemberId == id
                 && p.SportId == program.SportId && p.IsActive
                 && (!program.DisciplineId.HasValue || !p.DisciplineId.HasValue || p.DisciplineId == program.DisciplineId)

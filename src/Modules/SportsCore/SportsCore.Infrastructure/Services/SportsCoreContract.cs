@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using SportsCore.Application.Contracts;
 using SportsCore.Application.DTOs;
@@ -9,10 +10,12 @@ namespace SportsCore.Infrastructure.Services;
 public sealed class SportsCoreContract : ISportsCoreContract
 {
     private readonly SportsCoreDbContext _context;
+    private readonly ICurrentUser? _currentUser;
 
-    public SportsCoreContract(SportsCoreDbContext context)
+    public SportsCoreContract(SportsCoreDbContext context, ICurrentUser? currentUser = null)
     {
         _context = context;
+        _currentUser = currentUser;
     }
 
     public async Task<IReadOnlyList<SportDto>> GetActiveSportsAsync(CancellationToken ct = default)
@@ -129,6 +132,14 @@ public sealed class SportsCoreContract : ISportsCoreContract
         DateOnly joinedDate,
         CancellationToken ct = default)
     {
+        // Strict tenant isolation: verify athlete profile belongs to this tenant
+        var profile = await _context.AthleteProfiles.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == athleteProfileId && p.TenantId == tenantId, ct);
+        if (profile == null)
+        {
+            throw new InvalidOperationException($"Athlete profile '{athleteProfileId}' was not found for tenant '{tenantId}'.");
+        }
+
         var participation = new AthleteSportParticipation
         {
             Id = Guid.NewGuid(),
@@ -164,14 +175,34 @@ public sealed class SportsCoreContract : ISportsCoreContract
         );
     }
 
-    public async Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, Guid? tenantId, CancellationToken ct = default)
     {
-        return await _context.AthleteSportParticipations
-            .IgnoreQueryFilters()
+        var effectiveTenantId = tenantId ?? _currentUser?.TenantId;
+
+        // If tenant context is present, ensure athlete profile belongs to this tenant
+        if (effectiveTenantId.HasValue)
+        {
+            var profileExists = await _context.AthleteProfiles.AsNoTracking()
+                .AnyAsync(p => p.Id == athleteProfileId && p.TenantId == effectiveTenantId.Value, ct);
+            if (!profileExists)
+            {
+                // Strict isolation: do not return records for an athlete belonging to a different tenant
+                return Array.Empty<AthleteSportParticipationDto>();
+            }
+        }
+
+        var query = _context.AthleteSportParticipations
             .AsNoTracking()
             .Include(p => p.Sport)
             .Include(p => p.Discipline)
-            .Where(p => p.AthleteProfileId == athleteProfileId && p.IsActive)
+            .Where(p => p.AthleteProfileId == athleteProfileId && p.IsActive);
+
+        if (effectiveTenantId.HasValue)
+        {
+            query = query.Where(p => p.TenantId == effectiveTenantId.Value);
+        }
+
+        return await query
             .OrderByDescending(p => p.JoinedDate)
             .Select(part => new AthleteSportParticipationDto(
                 part.Id,
@@ -189,30 +220,43 @@ public sealed class SportsCoreContract : ISportsCoreContract
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(Guid staffMemberId, CancellationToken ct = default)
+    public Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, CancellationToken ct = default)
+        => GetAthleteParticipationsAsync(athleteProfileId, _currentUser?.TenantId, ct);
+
+    public async Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(Guid staffMemberId, Guid? tenantId, CancellationToken ct = default)
     {
-        return await _context.CoachSportProfiles
+        var effectiveTenantId = tenantId ?? _currentUser?.TenantId;
+
+        var query = _context.CoachSportProfiles
             .AsNoTracking()
             .Include(c => c.Sport)
             .Include(c => c.Discipline)
-            .Where(c => c.StaffMemberId == staffMemberId && c.IsActive)
-            .Select(c => new CoachSportProfileDto(
-                c.Id,
-                c.StaffMemberId,
-                c.TenantId,
-                c.SportId,
-                c.Sport != null ? c.Sport.NameEn : "Sport",
-                c.Sport != null ? c.Sport.NameAr : "رياضة",
-                c.DisciplineId,
-                c.Discipline != null ? c.Discipline.NameEn : null,
-                c.Discipline != null ? c.Discipline.NameAr : null,
-                c.QualificationLevel,
-                c.LicenseNumber,
-                c.LicenseExpiryDate,
-                c.IsActive
-            ))
-            .ToListAsync(ct);
+            .Where(c => c.StaffMemberId == staffMemberId && c.IsActive);
+
+        if (effectiveTenantId.HasValue)
+        {
+            query = query.Where(c => c.TenantId == effectiveTenantId.Value);
+        }
+
+        return await query.Select(c => new CoachSportProfileDto(
+            c.Id,
+            c.StaffMemberId,
+            c.TenantId,
+            c.SportId,
+            c.Sport != null ? c.Sport.NameEn : "Sport",
+            c.Sport != null ? c.Sport.NameAr : "رياضة",
+            c.DisciplineId,
+            c.Discipline != null ? c.Discipline.NameEn : null,
+            c.Discipline != null ? c.Discipline.NameAr : null,
+            c.QualificationLevel,
+            c.LicenseNumber,
+            c.LicenseExpiryDate,
+            c.IsActive
+        )).ToListAsync(ct);
     }
+
+    public Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(Guid staffMemberId, CancellationToken ct = default)
+        => GetCoachProfilesAsync(staffMemberId, _currentUser?.TenantId, ct);
 
     public async Task<IReadOnlyList<CoachSportProfileDto>> GetActiveCoachesBySportAsync(Guid tenantId, Guid? sportId = null, CancellationToken ct = default)
     {

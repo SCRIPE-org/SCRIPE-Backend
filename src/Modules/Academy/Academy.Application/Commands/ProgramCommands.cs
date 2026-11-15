@@ -3,10 +3,10 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using SportsCore.Application.Contracts;
 
 namespace Academy.Application.Commands;
 
@@ -28,14 +28,14 @@ public sealed class CreateProgramCommandHandler : IRequestHandler<CreateProgramC
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public CreateProgramCommandHandler(
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyUnitOfWork unitOfWork,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         ICurrentUser currentUser,
         ILocalizer localizer)
     {

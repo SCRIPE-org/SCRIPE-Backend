@@ -2,12 +2,11 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
-using SportsCore.Application.Contracts;
-using SportsCore.Application.DTOs;
 
 namespace Academy.Application.Queries;
 
@@ -20,12 +19,12 @@ public sealed record GetAthletesQuery(
 public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, Result<IReadOnlyList<AthleteDto>>>
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public GetAthletesQueryHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         ICurrentUser currentUser)
     {
         _athleteRepository = athleteRepository;
@@ -72,7 +71,7 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
 
         foreach (var athlete in athletes)
         {
-            var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, ct);
+            var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
 
             if (request.SportId.HasValue && !participations.Any(p => p.SportId == request.SportId.Value))
             {
@@ -153,12 +152,12 @@ public sealed record GetAthleteByIdQuery(Guid AthleteId) : IRequest<Result<Athle
 public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQuery, Result<AthleteDto>>
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public GetAthleteByIdQueryHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         ICurrentUser currentUser)
     {
         _athleteRepository = athleteRepository;
@@ -186,7 +185,7 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
             return Result.Failure<AthleteDto>(Error.Forbidden("Access to this athlete's branch is not authorized."));
         }
 
-        var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, ct);
+        var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
 
         // Authoritative minor calculation: safeguarding cannot be bypassed if IsMinor is false or corrupted in DB
         var isMinor = athlete.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(athlete.DateOfBirth);
@@ -259,11 +258,11 @@ public sealed record GetAthleteCardQuery(string CardToken) : IRequest<Result<Ath
 public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQuery, Result<AthleteCardDto>>
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
 
     public GetAthleteCardQueryHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
-        ISportsCoreContract sportsContract)
+        IAcademySportsContract sportsContract)
     {
         _athleteRepository = athleteRepository;
         _sportsContract = sportsContract;
@@ -285,7 +284,7 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
             return Result.Failure<AthleteCardDto>(Error.NotFound("Digital athlete card not found or invalid token."));
         }
 
-        var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, ct);
+        var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
         var sports = participations
             .Where(p => p.IsActive)
             .Select(p => p.DisciplineNameEn != null ? $"{p.SportNameEn} ({p.DisciplineNameEn})" : p.SportNameEn)

@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Academy.Application\Academy.Application.csproj" />
     <ProjectReference Include="..\..\..\Core\Core.Infrastructure\Core.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\SportsCore\SportsCore.Application\SportsCore.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>

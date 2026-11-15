@@ -2,11 +2,11 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using SportsCore.Application.Contracts;
 using NSubstitute;
 using AwesomeAssertions;
 
@@ -22,7 +22,7 @@ public class TrainingGroupTests
     private readonly IAcademyRepository<TrainingGroupCoach> _coachRepository = Substitute.For<IAcademyRepository<TrainingGroupCoach>>();
     private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
-    private readonly ISportsCoreContract _sportsCoreContract = Substitute.For<ISportsCoreContract>();
+    private readonly IAcademySportsContract _sportsCoreContract = Substitute.For<IAcademySportsContract>();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 

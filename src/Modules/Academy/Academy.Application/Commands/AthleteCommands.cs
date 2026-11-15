@@ -3,11 +3,10 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Domain.Entities;
-using SportsCore.Application.Contracts;
-using SportsCore.Application.DTOs;
 
 namespace Academy.Application.Commands;
 
@@ -37,7 +36,7 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly IPartyKernelContract _partyContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
@@ -46,7 +45,7 @@ public sealed class RegisterChildAthleteCommandHandler : IRequestHandler<Registe
     public RegisterChildAthleteCommandHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         IPartyKernelContract partyContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser,
@@ -272,7 +271,7 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly IPartyKernelContract _partyContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
@@ -280,7 +279,7 @@ public sealed class RegisterAdultAthleteCommandHandler : IRequestHandler<Registe
     public RegisterAdultAthleteCommandHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         IPartyKernelContract partyContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser)
@@ -443,12 +442,12 @@ public sealed record AddAthleteSportParticipationCommand(
 public sealed class AddAthleteSportParticipationCommandHandler : IRequestHandler<AddAthleteSportParticipationCommand, Result<AthleteSportParticipationDto>>
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public AddAthleteSportParticipationCommandHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         ICurrentUser currentUser)
     {
         _athleteRepository = athleteRepository;
@@ -470,7 +469,7 @@ public sealed class AddAthleteSportParticipationCommandHandler : IRequestHandler
         }
 
         // Prevent duplicate active sport participation
-        var existingParticipations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, ct);
+        var existingParticipations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
         if (existingParticipations.Any(p => p.SportId == request.SportId && p.IsActive))
         {
             return Result.Failure<AthleteSportParticipationDto>(Error.Conflict("Athlete is already actively participating in this sport."));
@@ -517,7 +516,7 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly IPartyKernelContract _partyContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
@@ -525,7 +524,7 @@ public sealed class LinkSiblingAthleteCommandHandler : IRequestHandler<LinkSibli
     public LinkSiblingAthleteCommandHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         IPartyKernelContract partyContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser)

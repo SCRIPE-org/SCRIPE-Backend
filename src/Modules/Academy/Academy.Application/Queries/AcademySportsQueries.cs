@@ -2,10 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Domain.Entities;
-using SportsCore.Application.Contracts;
-using SportsCore.Application.DTOs;
 
 namespace Academy.Application.Queries;
 
@@ -15,13 +14,13 @@ public sealed class GetAcademySetupSportsQueryHandler : IRequestHandler<GetAcade
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public GetAcademySetupSportsQueryHandler(
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         IAcademyRepository<AcademyProgram> programRepository,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         ICurrentUser currentUser)
     {
         _tenantSportRepository = tenantSportRepository;
@@ -73,12 +72,12 @@ public sealed record GetAcademyTenantSportsQuery : IRequest<Result<IReadOnlyList
 public sealed class GetAcademyTenantSportsQueryHandler : IRequestHandler<GetAcademyTenantSportsQuery, Result<IReadOnlyList<SportDto>>>
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public GetAcademyTenantSportsQueryHandler(
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         ICurrentUser currentUser)
     {
         _tenantSportRepository = tenantSportRepository;

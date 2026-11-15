@@ -2,8 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
+using Academy.Application.Contracts;
 using Academy.Domain.Entities;
-using SportsCore.Application.Contracts;
 
 namespace Academy.Application.Commands;
 
@@ -13,13 +13,13 @@ public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAca
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public EnableAcademySportCommandHandler(
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         IAcademyUnitOfWork unitOfWork,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         ICurrentUser currentUser)
     {
         _tenantSportRepository = tenantSportRepository;
@@ -79,14 +79,14 @@ public sealed class DisableAcademySportCommandHandler : IRequestHandler<DisableA
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
-    private readonly ISportsCoreContract _sportsContract;
+    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public DisableAcademySportCommandHandler(
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyUnitOfWork unitOfWork,
-        ISportsCoreContract sportsContract,
+        IAcademySportsContract sportsContract,
         ICurrentUser currentUser)
     {
         _tenantSportRepository = tenantSportRepository;
