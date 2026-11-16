@@ -10,5 +10,8 @@ public sealed record PasskeyListResponse(
     string? Transports,
     bool IsDiscoverable,
     string? Aaguid = null,
-    string? ModelName = null
+    string? ModelName = null,
+    string? AttachmentMode = null,
+    string? DeviceType = null,
+    bool IsBackedUp = false
 );

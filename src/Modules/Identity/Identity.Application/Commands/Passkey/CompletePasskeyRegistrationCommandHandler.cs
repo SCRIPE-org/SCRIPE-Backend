@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -8,14 +9,15 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Complete passkey registration — verifies the attestation response
-/// and stores the credential (public key + metadata).
+/// Complete passkey registration — atomically consumes the stored challenge, verifies
+/// the attestation via <c>Fido2NetLib</c>, and persists the credential with AAGUID and backup metadata.
 /// </summary>
 public sealed class CompletePasskeyRegistrationHandler
     : IRequestHandler<CompletePasskeyRegistrationCommand, Result<PasskeyRegistrationResult>>
@@ -30,6 +32,7 @@ public sealed class CompletePasskeyRegistrationHandler
     private readonly ILogger<CompletePasskeyRegistrationHandler> _logger;
     private readonly IMemoryCache? _cache;
     private readonly INotificationService? _notificationService;
+    private readonly IDistributedCache? _distributedCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationHandler"/> class.
@@ -44,7 +47,8 @@ public sealed class CompletePasskeyRegistrationHandler
         IIdEncryptionService idEncryptionService,
         ILogger<CompletePasskeyRegistrationHandler> logger,
         IMemoryCache? cache = null,
-        INotificationService? notificationService = null
+        INotificationService? notificationService = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _currentUser = currentUser;
@@ -57,6 +61,7 @@ public sealed class CompletePasskeyRegistrationHandler
         _logger = logger;
         _cache = cache;
         _notificationService = notificationService;
+        _distributedCache = distributedCache;
     }
 
     /// <summary>
@@ -71,141 +76,97 @@ public sealed class CompletePasskeyRegistrationHandler
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
-        var rawChallenge =
-            WebAuthnChallengeHelper.GetRawChallengeFromClientDataJson(
-                request.ClientDataJsonBase64,
-                _logger
-            )
-            ?? WebAuthnChallengeHelper.GetChallengeFromClientDataJson(
-                request.ClientDataJsonBase64,
-                _logger
-            );
-        if (string.IsNullOrEmpty(rawChallenge))
-        {
-            return Result.Failure<PasskeyRegistrationResult>(
-                Error.Validation(ErrorCodes.ValidationFailed, "Invalid ClientDataJson format.")
-            );
-        }
-
-        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(
-            rawChallenge
+        // Atomically consume the challenge on the first verification attempt to block replay races.
+        var consumedChallenge = await PasskeyChallengeStore.ConsumeAtomicallyAsync(
+            _challengeRepository,
+            request.ClientDataJsonBase64,
+            "registration",
+            adminId.Value,
+            request.ChallengeToken,
+            _distributedCache,
+            _cache,
+            ct
         );
 
-        CachedWebAuthnChallenge? cachedChallenge = null;
-        if (_cache != null)
+        if (consumedChallenge is null || string.IsNullOrWhiteSpace(consumedChallenge.OptionsJson))
         {
-            if (
-                !_cache.TryGetValue($"passkey_challenge:{b64Url}", out cachedChallenge)
-                && !_cache.TryGetValue($"passkey_challenge:{padded}", out cachedChallenge)
-                && !_cache.TryGetValue($"passkey_challenge:{raw}", out cachedChallenge)
-                && !_cache.TryGetValue(
-                    $"passkey_registration_challenge:{b64Url}",
-                    out cachedChallenge
-                )
-                && !_cache.TryGetValue(
-                    $"passkey_registration_challenge:{padded}",
-                    out cachedChallenge
-                )
-            )
-            {
-                cachedChallenge = null;
-            }
-        }
-
-        WebAuthnChallenge? challenge = null;
-        byte[]? challengeBytes = null;
-
-        if (cachedChallenge != null && cachedChallenge.AdminId == adminId.Value)
-        {
-            challengeBytes = cachedChallenge.ChallengeBytes;
-        }
-        else
-        {
-            challenge =
-                await _challengeRepository.GetByChallengeAsync(padded, "registration", ct)
-                ?? await _challengeRepository.GetByChallengeAsync(b64Url, "registration", ct)
-                ?? await _challengeRepository.GetByChallengeAsync(raw, "registration", ct);
-
-            if (challenge != null && challenge.AdminId == adminId.Value)
-            {
-                challengeBytes = WebAuthnChallengeHelper.FromBase64Url(challenge.Challenge);
-            }
-        }
-
-        if (challengeBytes is null || challengeBytes.Length == 0)
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,
                     "No valid registration challenge found. Please restart registration."
                 )
             );
+        }
+
+        // Derive authoritative attachment mode from the server-stored CredentialCreateOptions JSON,
+        // ignoring client attestationMode tampering if it conflicts.
+        var serverAttachmentMode = ResolveAttachmentModeFromOptionsJson(
+            consumedChallenge.OptionsJson
+        );
+
+        byte[]? clientCredentialId = string.IsNullOrWhiteSpace(request.CredentialIdBase64)
+            ? null
+            : WebAuthnChallengeHelper.FromBase64Url(request.CredentialIdBase64);
 
         try
         {
-            var (credentialId, publicKey, signCount, isDiscoverable) =
-                await _webAuthnService.CompleteRegistrationAsync(
-                    challengeBytes,
-                    request.AttestationObjectBase64,
-                    request.ClientDataJsonBase64
-                );
+            var verified = await _webAuthnService.CompleteRegistrationWithOptionsAsync(
+                consumedChallenge.OptionsJson,
+                clientCredentialId,
+                request.AttestationObjectBase64,
+                request.ClientDataJsonBase64,
+                request.Transports,
+                isCredentialUnique: async (credId, token) =>
+                    !await CredentialExistsAnyEncodingAsync(credId, token),
+                expectedOrigin: consumedChallenge.Origin,
+                ct: ct
+            );
 
-            var credentialIdBase64 = Convert.ToBase64String(credentialId);
-
-            if (await _passkeyRepository.CredentialExistsAsync(credentialIdBase64, ct))
+            if (await CredentialExistsAnyEncodingAsync(verified.CredentialId, ct))
+            {
                 return Result.Failure<PasskeyRegistrationResult>(
                     Error.Conflict(ErrorCodes.AlreadyExists, "This passkey is already registered.")
                 );
+            }
+
+            var credentialIdB64Url = WebAuthnChallengeHelper.ToBase64Url(verified.CredentialId);
+            var publicKeyB64Url = WebAuthnChallengeHelper.ToBase64Url(verified.PublicKey);
+            var aaguidString = verified.AaGuid.ToString("D");
 
             var passkey = new AdminPasskey
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId.Value,
-                CredentialId = credentialIdBase64,
-                PublicKey = Convert.ToBase64String(publicKey),
-                SignatureCounter = signCount,
-                DeviceName = request.DeviceName,
-                AttestationType = "none",
-                Transports = request.Transports,
-                IsDiscoverable = isDiscoverable,
+                CredentialId = credentialIdB64Url,
+                PublicKey = publicKeyB64Url,
+                SignatureCounter = verified.SignCount,
+                Aaguid = aaguidString,
+                DeviceName = request.DeviceName.Trim(),
+                AttestationType = verified.AttestationType,
+                Transports = WebAuthnChallengeHelper.SerializeTransports(verified.Transports),
+                IsDiscoverable = verified.IsDiscoverable,
+                AttachmentMode = serverAttachmentMode,
+                DeviceType = verified.DeviceType,
+                IsBackedUp = verified.IsBackedUp,
+                UserHandle = adminId.Value.ToByteArray(),
                 LastUsedAt = null,
             };
 
             await _passkeyRepository.AddAsync(passkey, ct);
-
-            if (_cache != null)
-            {
-                _cache.Remove($"passkey_challenge:{b64Url}");
-                _cache.Remove($"passkey_challenge:{padded}");
-                _cache.Remove($"passkey_challenge:{raw}");
-                _cache.Remove($"passkey_registration_challenge:{b64Url}");
-                _cache.Remove($"passkey_registration_challenge:{padded}");
-            }
-
-            var challengeIdToMark = challenge?.Id ?? cachedChallenge?.ChallengeId;
-            if (challengeIdToMark.HasValue)
-            {
-                await _challengeRepository.MarkAsUsedAsync(challengeIdToMark.Value, ct);
-            }
-            else
-            {
-                var dbChallenge = await _challengeRepository.GetByChallengeAsync(padded, "registration", ct)
-                    ?? await _challengeRepository.GetByChallengeAsync(b64Url, "registration", ct)
-                    ?? await _challengeRepository.GetByChallengeAsync(raw, "registration", ct);
-                if (dbChallenge != null && !dbChallenge.IsUsed)
-                {
-                    await _challengeRepository.MarkAsUsedAsync(dbChallenge.Id, ct);
-                }
-            }
             await _unitOfWork.SaveChangesAsync(ct);
 
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasskeyRegistered,
-                System.Text.Json.JsonSerializer.Serialize(
+                JsonSerializer.Serialize(
                     new
                     {
                         AdminId = adminId.Value,
-                        DeviceName = request.DeviceName,
-                        IsDiscoverable = isDiscoverable,
+                        DeviceName = passkey.DeviceName,
+                        IsDiscoverable = passkey.IsDiscoverable,
+                        AttachmentMode = passkey.AttachmentMode,
+                        DeviceType = passkey.DeviceType,
+                        IsBackedUp = passkey.IsBackedUp,
+                        Aaguid = passkey.Aaguid,
                     }
                 ),
                 ct
@@ -215,7 +176,7 @@ public sealed class CompletePasskeyRegistrationHandler
             {
                 await _notificationService.SendAsync(
                     "New WebAuthn Passkey Enrolled",
-                    $"Hardware passkey '{request.DeviceName}' was enrolled on your enterprise account.",
+                    $"Hardware passkey '{passkey.DeviceName}' was enrolled on your enterprise account.",
                     NotificationType.Info,
                     NotificationTarget.User,
                     userId: adminId.Value,
@@ -227,15 +188,19 @@ public sealed class CompletePasskeyRegistrationHandler
             }
 
             _logger.LogInformation(
-                "Passkey registered for admin {AdminId}, device: {DeviceName}",
+                "Passkey registered for admin {AdminId}, device: {DeviceName}, mode: {Mode}, deviceType: {DeviceType}",
                 adminId.Value,
-                request.DeviceName
+                passkey.DeviceName,
+                passkey.AttachmentMode,
+                passkey.DeviceType
             );
 
             return new PasskeyRegistrationResult(
                 PasskeyId: _idEncryptionService.Encrypt(passkey.Id),
                 DeviceName: passkey.DeviceName,
-                CredentialIdMasked: MaskCredentialId(credentialIdBase64),
+                CredentialIdMasked: Services.PasskeyAaguidCatalog.MaskCredentialId(
+                    credentialIdB64Url
+                ),
                 CreatedAt: DateTime.UtcNow
             );
         }
@@ -251,6 +216,43 @@ public sealed class CompletePasskeyRegistrationHandler
         }
     }
 
-    private static string MaskCredentialId(string credentialId) =>
-        credentialId.Length > 8 ? credentialId[..8] + "..." : credentialId;
+    private async Task<bool> CredentialExistsAnyEncodingAsync(
+        byte[] credentialId,
+        CancellationToken ct
+    )
+    {
+        var b64Url = WebAuthnChallengeHelper.ToBase64Url(credentialId);
+        var stdBase64 = Convert.ToBase64String(credentialId);
+        if (await _passkeyRepository.CredentialExistsAsync(b64Url, ct))
+            return true;
+
+        return !string.Equals(b64Url, stdBase64, StringComparison.Ordinal)
+            && await _passkeyRepository.CredentialExistsAsync(stdBase64, ct);
+    }
+
+    private static string ResolveAttachmentModeFromOptionsJson(string optionsJson)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(optionsJson);
+            if (
+                doc.RootElement.TryGetProperty("authenticatorSelection", out var sel)
+                && sel.TryGetProperty("authenticatorAttachment", out var attachment)
+                && attachment.ValueKind == JsonValueKind.String
+            )
+            {
+                var value = attachment.GetString()?.Trim().ToLowerInvariant();
+                if (value == "platform")
+                    return "platform";
+                if (value == "cross-platform")
+                    return "cross-platform";
+            }
+        }
+        catch (JsonException)
+        {
+            // Fall back safely to hybrid when JSON cannot be parsed.
+        }
+
+        return "hybrid";
+    }
 }

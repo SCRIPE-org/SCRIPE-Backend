@@ -5,11 +5,13 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Account;
 using global::Identity.Application.Queries.Account;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace API.Controllers;
 
@@ -28,14 +30,23 @@ public sealed partial class AccountController : ControllerBase
 {
     private readonly ISender _sender;
     private readonly ICurrentUser _currentUser;
+    private readonly IOptions<BrandingSettings>? _brandingOptions;
+    private readonly IWebHostEnvironment? _hostEnvironment;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AccountController"/>.
     /// </summary>
-    public AccountController(ISender sender, ICurrentUser currentUser)
+    public AccountController(
+        ISender sender,
+        ICurrentUser currentUser,
+        IOptions<BrandingSettings>? brandingOptions = null,
+        IWebHostEnvironment? hostEnvironment = null
+    )
     {
         _sender = sender;
         _currentUser = currentUser;
+        _brandingOptions = brandingOptions;
+        _hostEnvironment = hostEnvironment;
     }
 
     private bool TryGetAdminId(out Guid adminId)

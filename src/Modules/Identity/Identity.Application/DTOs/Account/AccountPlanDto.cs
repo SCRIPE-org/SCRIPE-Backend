@@ -26,8 +26,9 @@ public sealed record AccountPlanDto(
     int DaysRemainingInTerm,
     string AssignedSeatType,
     string SlaTierLabel,
-    string SupportVerificationPin,
-    DateTime SupportPinExpiresAtUtc,
+    string? SupportVerificationPin,
+    DateTime? SupportPinExpiresAtUtc,
     IReadOnlyList<AccountModuleCapabilityDto> Capabilities,
-    IReadOnlyList<AccountQuotaUtilizationDto> Quotas
+    IReadOnlyList<AccountQuotaUtilizationDto> Quotas,
+    AccountPrincipalContextDto? PrincipalContext = null
 );

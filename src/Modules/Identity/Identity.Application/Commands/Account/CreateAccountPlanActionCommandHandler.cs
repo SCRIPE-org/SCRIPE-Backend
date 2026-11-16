@@ -55,6 +55,14 @@ public sealed class CreateAccountPlanActionCommandHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
+        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Platform Sovereign administrators do not hold a commercial SaaS tenant plan or tenant support escalation PIN."
+            );
+        }
+
         var p = request.Payload;
         if (string.Equals(p.ActionType, "RotateSupportPin", StringComparison.OrdinalIgnoreCase))
         {
@@ -64,7 +72,7 @@ public sealed class CreateAccountPlanActionCommandHandler
                 ct
             );
 
-            var pin = RandomNumberGenerator.GetInt32(100000, 999999);
+            var pin = RandomNumberGenerator.GetInt32(100000, 1000000);
             secProfile.SupportVerificationPin = $"{pin / 1000:000}-{pin % 1000:000}";
             secProfile.SupportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15);
             secProfile.AdvanceRowVersion();

@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Identity.Application.Commands.Auth;
+using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Account;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -212,7 +213,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         };
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
-        var updateHandler = new UpdateAccountDossierCommandHandler(
+        var unElevatedHandler = new UpdateAccountDossierCommandHandler(
             _ctx.AdminRepo,
             _ctx.UnitOfWork,
             _ctx.AuditService,
@@ -220,6 +221,44 @@ public sealed class SovereignAccountDossierAndPlanTests
             _ctx.Cache,
             customFieldService: null,
             notificationService: _ctx.NotificationService
+        );
+
+        var blockedResult = await unElevatedHandler.Handle(
+            new UpdateAccountDossierCommand(
+                adminId,
+                FirstName: "Alex",
+                LastName: "Morgan",
+                PhoneNumber: "+20 100 555 0199",
+                Email: "alex.executive@al-ahly.org",
+                Username: "alex.executive"
+            ),
+            CancellationToken.None
+        );
+
+        Assert.True(blockedResult.IsFailure);
+        Assert.Equal("Identity.SudoRequired", blockedResult.Error.Code);
+
+        _ctx.SudoService
+            .ValidateCurrentSessionElevationAsync(adminId, null, Arg.Any<CancellationToken>())
+            .Returns(
+                new SudoValidationOutcome(
+                    IsValid: true,
+                    FailureCode: null,
+                    FailureMessage: null,
+                    MethodUsed: "totp",
+                    ExpiresAtUtc: DateTime.UtcNow.AddMinutes(15)
+                )
+            );
+
+        var updateHandler = new UpdateAccountDossierCommandHandler(
+            _ctx.AdminRepo,
+            _ctx.UnitOfWork,
+            _ctx.AuditService,
+            _ctx.Localizer,
+            _ctx.Cache,
+            customFieldService: null,
+            notificationService: _ctx.NotificationService,
+            sudoService: _ctx.SudoService
         );
 
         var result = await updateHandler.Handle(

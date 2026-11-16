@@ -17,5 +17,7 @@ public sealed record PasskeyRegistrationOptions(
     string Attestation,
     AuthenticatorSelection AuthenticatorSelection,
     PasskeyRpEntity? Rp = null,
-    PasskeyUserEntity? User = null
+    PasskeyUserEntity? User = null,
+    string? ChallengeToken = null,
+    string? Mode = null
 );

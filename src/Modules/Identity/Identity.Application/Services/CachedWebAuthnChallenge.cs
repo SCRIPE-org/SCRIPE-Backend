@@ -10,5 +10,9 @@ public sealed record CachedWebAuthnChallenge(
     [property: AstraSensitive] byte[] ChallengeBytes,
     string CeremonyType,
     DateTime ExpiresAt,
-    Guid? ChallengeId = null
+    Guid? ChallengeId = null,
+    string? OptionsJson = null,
+    string? Origin = null,
+    string? AttachmentMode = null,
+    string? ChallengeToken = null
 );

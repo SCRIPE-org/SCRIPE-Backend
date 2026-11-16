@@ -25,5 +25,5 @@ public sealed record AccountTelemetryHudDto(
     string? ActiveEditionName,
     string? ActiveBranchName,
     bool IsAvailableForOperations,
-    string SupportVerificationPin
+    string? SupportVerificationPin
 );

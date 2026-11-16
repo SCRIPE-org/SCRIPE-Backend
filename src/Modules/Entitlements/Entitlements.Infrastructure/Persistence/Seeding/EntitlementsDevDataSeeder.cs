@@ -11,7 +11,7 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 /// Development data seeder for Entitlements module.
 /// Seeds tenant edition subscriptions, feature overrides, and CRM platform leads.
 /// </summary>
-public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
+public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
 {
     public string ModuleName => "Entitlements";
     public int Order => 20;
@@ -29,6 +29,9 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
 
         // ── 2. Tenant Feature Overrides ───────────────────────────────────────
         await SeedTenantFeatureOverridesAsync(context, logger, ct);
+
+        // ── 3. Dev Quota Counters (Edition + Overrides) ───────────────────────
+        await SeedDevQuotaCountersAsync(context, scope.ServiceProvider, logger, ct);
 
         // ── 3. Tier 2 Tenant Plans & Feature Definitions ──────────────────────
         await SeedTier2PlansAndFeaturesAsync(context, logger, ct);
@@ -48,7 +51,18 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        var editions = await context.Editions.AsNoTracking().ToListAsync(ct);
+        var editions = await context
+            .Editions.Where(e => !e.IsDeleted && !e.IsRetired)
+            .AsNoTracking()
+            .ToListAsync(ct);
+        if (editions.Count == 0)
+        {
+            editions = await context
+                .Editions.Where(e => !e.IsDeleted)
+                .AsNoTracking()
+                .ToListAsync(ct);
+        }
+
         if (editions.Count == 0)
         {
             logger.LogWarning(
@@ -59,20 +73,37 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
 
         var enterpriseEdition =
             editions.FirstOrDefault(e =>
+                e.Name.Equals("sports-enterprise", StringComparison.OrdinalIgnoreCase)
+            )
+            ?? editions.FirstOrDefault(e =>
                 e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
-            ) ?? editions.First();
+            )
+            ?? editions.First();
         var ultraEdition =
             editions.FirstOrDefault(e =>
+                e.Name.Equals("sports-ultra", StringComparison.OrdinalIgnoreCase)
+            )
+            ?? editions.FirstOrDefault(e =>
                 e.Name.Contains("ultra", StringComparison.OrdinalIgnoreCase)
-            ) ?? editions.First();
+            )
+            ?? editions.First();
         var proEdition =
-            editions.FirstOrDefault(e => e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase))
+            editions.FirstOrDefault(e =>
+                e.Name.Equals("sports-pro", StringComparison.OrdinalIgnoreCase)
+            )
+            ?? editions.FirstOrDefault(e =>
+                e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase)
+            )
             ?? editions.First();
         var freeEdition =
             editions.FirstOrDefault(e =>
+                e.Name.Equals("sports-starter", StringComparison.OrdinalIgnoreCase)
+            )
+            ?? editions.FirstOrDefault(e =>
                 e.Name.Contains("starter", StringComparison.OrdinalIgnoreCase)
                 || e.Name.Contains("free", StringComparison.OrdinalIgnoreCase)
-            ) ?? editions.First();
+            )
+            ?? editions.First();
 
         var subscriptions = new[]
         {
@@ -151,11 +182,13 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                     sub.Status
                 );
             }
-            else if (existing.EditionId != sub.EditionId)
+            else if (existing.EditionId != sub.EditionId || existing.IsDeleted)
             {
                 existing.EditionId = sub.EditionId;
                 existing.Type = sub.Type;
                 existing.Status = sub.Status;
+                existing.IsDeleted = false;
+                existing.DeletedAt = null;
                 logger.LogInformation(
                     "Updated Subscription: Tenant {TenantId} -> Edition {EditionId} ({Status})",
                     sub.TenantId,
@@ -174,9 +207,15 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         CancellationToken ct
     )
     {
-        var features = await context.Features.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
+        var features = await context
+            .Features.IgnoreQueryFilters()
+            .Where(f => !f.IsDeleted)
+            .AsNoTracking()
+            .ToListAsync(ct);
         if (features.Count == 0)
             return;
+
+        var hasChanges = false;
 
         var maxResourceFeature = features.FirstOrDefault(f =>
             f.ValueType == FeatureValueType.Numeric
@@ -189,40 +228,126 @@ public class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         if (maxResourceFeature == null)
         {
             logger.LogWarning(
-                "No numeric resource or facility feature exists; tenant feature override was not seeded."
+                "No numeric resource or facility feature exists; Venue resource override was not seeded."
             );
-            return;
         }
-
-        var existingOverride = await context
-            .TenantFeatureOverrides.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(
-                o =>
-                    o.TenantId == DevSeedConstants.AhlyTenantId
-                    && o.FeatureId == maxResourceFeature.Id,
-                ct
-            );
-
-        if (existingOverride == null)
+        else
         {
-            await context.TenantFeatureOverrides.AddAsync(
-                new TenantFeatureOverride
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = DevSeedConstants.AhlyTenantId,
-                    FeatureId = maxResourceFeature.Id,
-                    Value = "50",
-                    Reason = "Enterprise VIP campus multi-pitch expansion quota",
-                    CreatedAt = DateTime.UtcNow.AddMonths(-2),
-                },
-                ct
-            );
-            await context.SaveChangesAsync(ct);
-            logger.LogInformation(
-                "Seeded Feature Override for Ahly Tenant on feature {FeatureName}",
-                maxResourceFeature.Name
-            );
+            var existingOverride = await context
+                .TenantFeatureOverrides.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    o =>
+                        o.TenantId == DevSeedConstants.AhlyTenantId
+                        && o.FeatureId == maxResourceFeature.Id,
+                    ct
+                );
+
+            if (existingOverride == null)
+            {
+                await context.TenantFeatureOverrides.AddAsync(
+                    new TenantFeatureOverride
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.AhlyTenantId,
+                        FeatureId = maxResourceFeature.Id,
+                        Value = "50",
+                        Reason = "Enterprise VIP campus multi-pitch expansion quota",
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-2),
+                    },
+                    ct
+                );
+                hasChanges = true;
+                logger.LogInformation(
+                    "Seeded Feature Override for Ahly Tenant on feature {FeatureName}",
+                    maxResourceFeature.Name
+                );
+            }
+            else if (existingOverride.IsDeleted)
+            {
+                existingOverride.IsDeleted = false;
+                existingOverride.DeletedAt = null;
+                existingOverride.IsActive = true;
+                hasChanges = true;
+            }
         }
+
+        var maxApiKeysFeature = features.FirstOrDefault(f =>
+            f.Name.Equals("Integrations.ApiKeys.MaxPerTenant", StringComparison.OrdinalIgnoreCase)
+        );
+
+        if (maxApiKeysFeature != null)
+        {
+            var existingApiKeysOverride = await context
+                .TenantFeatureOverrides.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    o =>
+                        o.TenantId == DevSeedConstants.AhlyTenantId
+                        && o.FeatureId == maxApiKeysFeature.Id,
+                    ct
+                );
+
+            if (existingApiKeysOverride == null)
+            {
+                await context.TenantFeatureOverrides.AddAsync(
+                    new TenantFeatureOverride
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.AhlyTenantId,
+                        FeatureId = maxApiKeysFeature.Id,
+                        Value = "10",
+                        Reason =
+                            "Dev enterprise PAT quota override for /account/integrations and /account/plan verification",
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-1),
+                    },
+                    ct
+                );
+                hasChanges = true;
+                logger.LogInformation(
+                    "Seeded PAT Feature Override for Ahly Tenant on {FeatureName} = 10",
+                    maxApiKeysFeature.Name
+                );
+            }
+            else if (existingApiKeysOverride.IsDeleted)
+            {
+                existingApiKeysOverride.IsDeleted = false;
+                existingApiKeysOverride.DeletedAt = null;
+                existingApiKeysOverride.IsActive = true;
+                hasChanges = true;
+            }
+        }
+
+        // Soft-delete any leftover diagnostic or interrupted QA E2E overrides on CityTenantId so
+        // dev seeding restores City cleanly to sports-pro edition defaults (QuotaCounter.Max = 5).
+        var staleCityOverrides = await context
+            .TenantFeatureOverrides.IgnoreQueryFilters()
+            .Where(o => o.TenantId == DevSeedConstants.CityTenantId && !o.IsDeleted)
+            .ToListAsync(ct);
+
+        foreach (var stale in staleCityOverrides)
+        {
+            if (
+                stale.Reason is not null
+                && (
+                    stale.Reason.Contains("diag", StringComparison.OrdinalIgnoreCase)
+                    || stale.Reason.Contains("QA Milestone", StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            {
+                stale.IsDeleted = true;
+                stale.DeletedAt = DateTime.UtcNow;
+                hasChanges = true;
+                logger.LogInformation(
+                    "Soft-deleted leftover diagnostic/E2E Feature Override {OverrideId} on City Tenant (Reason={Reason})",
+                    stale.Id,
+                    stale.Reason
+                );
+            }
+        }
+
+        if (hasChanges)
+            await context.SaveChangesAsync(ct);
     }
 
     private static async Task SeedTier2PlansAndFeaturesAsync(

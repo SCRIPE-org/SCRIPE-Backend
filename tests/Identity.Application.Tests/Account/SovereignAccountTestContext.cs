@@ -3,10 +3,14 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 
 namespace Identity.Application.Tests.Account;
@@ -22,6 +26,25 @@ public sealed class SovereignAccountTestContext
 
     /// <summary>Gets the substituted admin repository.</summary>
     public IAdminRepository AdminRepo { get; } = Substitute.For<IAdminRepository>();
+
+    /// <summary>Gets the substituted passkey repository.</summary>
+    public IAdminPasskeyRepository PasskeyRepo { get; } =
+        Substitute.For<IAdminPasskeyRepository>();
+
+    /// <summary>Gets the substituted WebAuthn challenge repository.</summary>
+    public IWebAuthnChallengeRepository ChallengeRepo { get; } =
+        Substitute.For<IWebAuthnChallengeRepository>();
+
+    /// <summary>Gets the substituted tenant repository.</summary>
+    public ITenantRepository TenantRepo { get; } = Substitute.For<ITenantRepository>();
+
+    /// <summary>Gets the substituted permission repository.</summary>
+    public IPermissionRepository PermissionRepo { get; } =
+        Substitute.For<IPermissionRepository>();
+
+    /// <summary>Gets the substituted tenant permission repository.</summary>
+    public ITenantPermissionRepository TenantPermissionRepo { get; } =
+        Substitute.For<ITenantPermissionRepository>();
 
     /// <summary>Gets the substituted refresh token repository.</summary>
     public IRefreshTokenRepository RefreshTokenRepo { get; } =
@@ -52,14 +75,46 @@ public sealed class SovereignAccountTestContext
     /// <summary>Gets the substituted mapper.</summary>
     public IMapper Mapper { get; } = Substitute.For<IMapper>();
 
+    /// <summary>Gets the substituted Sudo elevation service.</summary>
+    public ISudoService SudoService { get; } = Substitute.For<ISudoService>();
+
     /// <summary>Gets an in-memory cache instance isolated to the test instance.</summary>
     public IMemoryCache Cache { get; } = new MemoryCache(new MemoryCacheOptions());
+
+    /// <summary>Gets an isolated distributed cache instance for cryptographic Sudo ticket tests.</summary>
+    public IDistributedCache DistributedCache { get; } =
+        new MemoryDistributedCache(
+            Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
+        );
 
     /// <summary>
     /// Initializes deterministic encryption and <see cref="AdminResponse"/> mapping defaults.
     /// </summary>
     public SovereignAccountTestContext()
     {
+        CurrentUser.GetClaim("jti").Returns("session-jti-default");
+        SudoService
+            .GetStatusAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new SudoStatusDto(
+                    false,
+                    null,
+                    null,
+                    ["password"],
+                    "StandardPasswordOrMfa",
+                    null,
+                    AllowsPasswordFallback: true
+                )
+            );
+        PermissionRepo
+            .GetFilteredAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Permission>());
+        PermissionRepo
+            .GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<string>());
+        TenantPermissionRepo
+            .GetPermissionIdsForTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Guid>());
         IdEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc_{ci.Arg<Guid>():N}");
         IdEncryption
             .TryDecrypt(Arg.Any<string>())

@@ -39,6 +39,7 @@ public class CookieAuthOptions
             "/impersonate",
             "/stop-impersonation",
             "/authentication/verify", // passkeys/authentication/verify
+            "/force-change-password", // rotates refresh cookie seamlessly in-session after mcp resolution
             "/register", // self-service signup — issues access + refresh tokens
         };
 
@@ -47,7 +48,13 @@ public class CookieAuthOptions
     /// and injected into the request body.
     /// </summary>
     public string[] CookieReadSuffixes { get; set; } =
-        { "/refresh", "/logout", "/sessions/revoke-all", "/stop-impersonation" };
+        {
+            "/refresh",
+            "/logout",
+            "/sessions/revoke-all",
+            "/stop-impersonation",
+            "/force-change-password",
+        };
 
     /// <summary>
     /// Route suffixes that trigger cookie deletion on response.

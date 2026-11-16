@@ -115,9 +115,11 @@ public sealed partial class AdminAuthController
     [HttpPost("2fa/backup-codes/regenerate")]
     [AdminOnly]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> RegenerateBackupCodes([FromBody] Verify2FARequest request)
+    public async Task<IActionResult> RegenerateBackupCodes([FromBody] Confirm2FARequest request)
     {
         var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))

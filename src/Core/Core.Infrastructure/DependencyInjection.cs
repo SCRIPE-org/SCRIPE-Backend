@@ -332,6 +332,7 @@ public static class DependencyInjection
         {
             // Default: In-memory cache (no Redis required)
             services.AddMemoryCache();
+            services.AddDistributedMemoryCache();
             services.AddSingleton<ICacheService, MemoryCacheService>();
         }
 

@@ -99,4 +99,36 @@ public interface ISovereignAccountRepository
 
     /// <summary>Resolves an administrator's display name by identifier.</summary>
     Task<string?> ResolveAdminDisplayNameAsync(Guid adminId, CancellationToken ct = default);
+
+    /// <summary>Retrieves a tracked Personal Access Token by identifier.</summary>
+    Task<PersonalAccessToken?> GetPersonalAccessTokenByIdAsync(
+        Guid patId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Counts active, non-deleted Platform Sovereign super administrators.</summary>
+    Task<int> CountActivePlatformSuperAdminsAsync(CancellationToken ct = default);
+
+    /// <summary>Counts active, non-deleted super administrators belonging to a tenant.</summary>
+    Task<int> CountActiveTenantSuperAdminsAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>Searches active colleagues strictly scoped to caller's tenancy or platform control plane.</summary>
+    Task<IReadOnlyList<Admin>> SearchColleaguesAsync(
+        Guid? tenantId,
+        bool platformScope,
+        Guid excludeAdminId,
+        string? search,
+        int limit,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Resolves a delegation target colleague inside the caller's authorized boundary.</summary>
+    Task<Admin?> ResolveDelegationTargetAsync(
+        Guid? tenantId,
+        bool platformScope,
+        Guid callerAdminId,
+        Guid? targetAdminId,
+        string? identifier,
+        CancellationToken ct = default
+    );
 }

@@ -98,10 +98,10 @@ public partial class IdentityDevDataSeeder
                         Id = Guid.NewGuid(),
                         UserId = adminId,
                         TenantId = tenantId,
-                        Title = "WebAuthn Hardware Passkey Verified",
+                        Title = "Zero-Trust Security Profile Initialized",
                         Body =
-                            "Executive MacBook Pro M4 (Touch ID) authenticated your enterprise session.",
-                        Type = NotificationType.Success,
+                            "Cryptographic Sudo protection, IP allowlist evaluation, and active session telemetry are configured for your administrator account.",
+                        Type = NotificationType.Info,
                         Category = NotificationCategory.Security,
                         ActionUrl = "/account/security",
                         IsRead = false,
@@ -112,12 +112,15 @@ public partial class IdentityDevDataSeeder
                         Id = Guid.NewGuid(),
                         UserId = adminId,
                         TenantId = tenantId,
-                        Title = "Enterprise Edition Entitlements Active",
-                        Body =
-                            "Multi-branch B2B entitlements and quota monitors are synchronized for the current billing cycle.",
+                        Title = tenantId.HasValue
+                            ? "Enterprise Edition Entitlements Active"
+                            : "Platform Sovereign Control Plane Active",
+                        Body = tenantId.HasValue
+                            ? "Multi-branch B2B entitlements and quota monitors are synchronized for your organization."
+                            : "Platform Sovereign boundaries, tenant oversight controls, and audit stream protections are synchronized.",
                         Type = NotificationType.Info,
                         Category = NotificationCategory.System,
-                        ActionUrl = "/account/plan",
+                        ActionUrl = tenantId.HasValue ? "/account/plan" : "/account/security",
                         IsRead = true,
                         ReadAt = DateTime.UtcNow.AddHours(-2),
                         CreatedAt = DateTime.UtcNow.AddHours(-4),

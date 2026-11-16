@@ -16,6 +16,11 @@ public sealed class WebAuthnOptions
     public string RpId { get; set; } = "localhost";
 
     /// <summary>
+    /// Optional list of explicitly permitted Relying Party identifiers.
+    /// </summary>
+    public List<string> AllowedRpIds { get; set; } = new();
+
+    /// <summary>
     /// Human-readable Relying Party display name.
     /// </summary>
     public string RpName { get; set; } = "SCRIPE";
@@ -26,9 +31,24 @@ public sealed class WebAuthnOptions
     public string Origin { get; set; } = "https://localhost:3000";
 
     /// <summary>
+    /// Explicit WebAuthn origin allowlist (scheme + host + optional port).
+    /// </summary>
+    public List<string> AllowedOrigins { get; set; } = new();
+
+    /// <summary>
+    /// Additional configured WebAuthn origin URLs bound from configuration.
+    /// </summary>
+    public List<string> Origins { get; set; } = new();
+
+    /// <summary>
     /// Ceremony timeout in milliseconds.
     /// </summary>
     public int Timeout { get; set; } = 60000;
+
+    /// <summary>
+    /// Server-side WebAuthn challenge lifetime in seconds (default 5 minutes / 300s).
+    /// </summary>
+    public int ChallengeTtlSeconds { get; set; } = 300;
 
     /// <summary>
     /// WebAuthn attestation conveyance preference.

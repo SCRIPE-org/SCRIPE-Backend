@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Mapping;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Passkey;
@@ -55,19 +56,7 @@ public sealed class ListPasskeysQueryHandler
         var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
 
         IReadOnlyList<PasskeyListResponse> list = passkeys
-            .Select(p => new PasskeyListResponse(
-                Id: _idEncryptionService.Encrypt(p.Id),
-                DeviceName: p.DeviceName,
-                CredentialIdMasked: !string.IsNullOrEmpty(p.CredentialId) && p.CredentialId.Length > 8
-                    ? p.CredentialId[..8] + "..."
-                    : p.CredentialId ?? string.Empty,
-                CreatedAt: p.CreatedAt,
-                LastUsedAt: p.LastUsedAt,
-                Transports: p.Transports,
-                IsDiscoverable: p.IsDiscoverable,
-                Aaguid: p.Aaguid,
-                ModelName: WebAuthnChallengeHelper.DetectModelName(p.Aaguid, p.DeviceName)
-            ))
+            .Select(p => p.ToResponse(_idEncryptionService))
             .ToList();
 
         return Result<IReadOnlyList<PasskeyListResponse>>.Success(list);

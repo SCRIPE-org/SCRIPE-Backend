@@ -57,14 +57,14 @@ public class AdminPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// Attestation type used during registration (none, indirect, direct, enterprise).
     /// "none" is the default privacy-preserving option.
     /// </summary>
-    [MaxLength(20)]
+    [MaxLength(64)]
     public string AttestationType { get; set; } = "none";
 
     /// <summary>
-    /// Transport hints from the authenticator (comma-separated: usb, nfc, ble, internal).
+    /// Transport hints from the authenticator (comma-separated: usb, nfc, ble, internal, hybrid).
     /// Used to filter allowCredentials by available transports during authentication.
     /// </summary>
-    [MaxLength(100)]
+    [MaxLength(200)]
     public string? Transports { get; set; }
 
     /// <summary>When this passkey was last successfully used for authentication</summary>
@@ -75,6 +75,21 @@ public class AdminPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// Discoverable credentials enable true passwordless login (no username required).
     /// </summary>
     public bool IsDiscoverable { get; set; }
+
+    /// <summary>WebAuthn attachment ceremony mode ("platform", "hybrid", or "cross-platform").</summary>
+    [MaxLength(32)]
+    public string? AttachmentMode { get; set; }
+
+    /// <summary>WebAuthn credential backup eligibility classification ("SingleDevice" or "MultiDevice").</summary>
+    [MaxLength(32)]
+    public string? DeviceType { get; set; }
+
+    /// <summary>Whether the authenticator reported that the credential is currently backed up.</summary>
+    public bool IsBackedUp { get; set; }
+
+    /// <summary>WebAuthn user handle bytes (<c>Fido2User.Id</c>) bound at credential creation.</summary>
+    [MaxLength(256)]
+    public byte[]? UserHandle { get; set; }
 
     // Navigation
     /// <summary>Navigation property to the administrator who owns this passkey.</summary>

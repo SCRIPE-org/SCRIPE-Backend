@@ -1,8 +1,10 @@
 using Core.Application.Common;
 using Core.Domain.Enums;
+using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
 using Identity.Application.DTOs.Account;
+using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Account;
 using Identity.Domain.Entities;
 using NSubstitute;
@@ -42,7 +44,7 @@ public sealed class SovereignAccountWorldTests
                 }
             );
 
-        var evaluator = new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo, _ctx.Cache);
+        var evaluator = new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo);
         var (allowed, reason) = await evaluator.EvaluateIpAllowlistAsync(
             adminId,
             clientIp,
@@ -58,7 +60,8 @@ public sealed class SovereignAccountWorldTests
     }
 
     /// <summary>
-    /// Verifies Sudo-protected commands are rejected prior to elevation and succeed afterward.
+    /// Verifies Sudo-protected commands fail closed without real session-bound elevation (even when
+    /// an arbitrary StepUpToken string is passed) and succeed once <see cref="ISudoService"/> validates.
     /// </summary>
     [Fact]
     public async Task SovereignAccountSecurityBehavior_ShouldBlockSudoProtectedCommand_WhenNotElevated()
@@ -67,13 +70,26 @@ public sealed class SovereignAccountWorldTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.IpAddress.Returns("127.0.0.1");
 
-        var evaluator = new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo, _ctx.Cache);
+        _ctx.SudoService
+            .ValidateCurrentSessionElevationAsync(adminId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new SudoValidationOutcome(
+                    IsValid: false,
+                    FailureCode: "Identity.SudoRequired",
+                    FailureMessage: "Biometric/TOTP or cryptographic Sudo elevation is required.",
+                    MethodUsed: null,
+                    ExpiresAtUtc: null
+                )
+            );
+
+        var evaluator = new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo);
         var behavior = new SovereignAccountSecurityBehavior<StrictSudoTestCommand, Result>(
             _ctx.CurrentUser,
-            evaluator
+            evaluator,
+            _ctx.SudoService
         );
 
-        var cmd = new StrictSudoTestCommand(StepUpToken: null);
+        var cmd = new StrictSudoTestCommand(StepUpToken: "forged-or-non-empty-string");
         var blockedResult = await behavior.Handle(
             cmd,
             () => Task.FromResult(Result.Success()),
@@ -83,9 +99,20 @@ public sealed class SovereignAccountWorldTests
         Assert.True(blockedResult.IsFailure);
         Assert.Equal("Identity.SudoRequired", blockedResult.Error.Code);
 
-        evaluator.GrantSudoElevation(adminId);
+        _ctx.SudoService
+            .ValidateCurrentSessionElevationAsync(adminId, "valid-hmac-ticket", Arg.Any<CancellationToken>())
+            .Returns(
+                new SudoValidationOutcome(
+                    IsValid: true,
+                    FailureCode: null,
+                    FailureMessage: null,
+                    MethodUsed: "totp",
+                    ExpiresAtUtc: DateTime.UtcNow.AddMinutes(15)
+                )
+            );
+
         var allowedResult = await behavior.Handle(
-            cmd,
+            new StrictSudoTestCommand(StepUpToken: "valid-hmac-ticket"),
             () => Task.FromResult(Result.Success()),
             CancellationToken.None
         );
@@ -94,7 +121,7 @@ public sealed class SovereignAccountWorldTests
     }
 
     /// <summary>
-    /// Verifies Emergency Account Lockdown requires exact confirmation and revokes all active sessions.
+    /// Verifies legacy ElevateSudo flag on UpdateAccountSecurity is rejected and Emergency Lockdown revokes sessions.
     /// </summary>
     [Fact]
     public async Task UpdateAccountSecurity_EmergencyLockdown_ShouldRequireMatchingConfirmationPhrase_AndRevokeAllSessions()
@@ -121,19 +148,25 @@ public sealed class SovereignAccountWorldTests
             )
             .Returns(new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId });
 
-        var evaluator = new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo, _ctx.Cache);
         var handler = new UpdateAccountSecurityCommandHandler(
             _ctx.CurrentUser,
             _ctx.AdminRepo,
             _ctx.RefreshTokenRepo,
             _ctx.SovereignRepo,
-            evaluator,
             _ctx.UnitOfWork,
             _ctx.AuditService,
             _ctx.Sender,
             _ctx.Localizer,
             _ctx.NotificationService
         );
+
+        var downgradeAttempt = await handler.Handle(
+            new UpdateAccountSecurityCommand(new UpdateAccountSecurityRequest(ElevateSudo: true)),
+            CancellationToken.None
+        );
+
+        Assert.True(downgradeAttempt.IsFailure);
+        Assert.Equal("Identity.SudoEndpointRequired", downgradeAttempt.Error.Code);
 
         var badResult = await handler.Handle(
             new UpdateAccountSecurityCommand(
@@ -220,6 +253,37 @@ public sealed class SovereignAccountWorldTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
+        var permAdminsView = new Permission { Id = Guid.NewGuid(), Resource = "admins", Action = "view" };
+        var permCrmRead = new Permission { Id = Guid.NewGuid(), Resource = "crm", Action = "read" };
+        var role = new Role
+        {
+            Id = Guid.NewGuid(),
+            NameEn = "Operator",
+            NameAr = "مشغل",
+            Code = "OPERATOR",
+            RolePermissions =
+            [
+                new RolePermission { Id = Guid.NewGuid(), PermissionId = permAdminsView.Id, Permission = permAdminsView },
+                new RolePermission { Id = Guid.NewGuid(), PermissionId = permCrmRead.Id, Permission = permCrmRead },
+            ],
+        };
+        var admin = new Admin
+        {
+            Id = adminId,
+            TenantId = tenantId,
+            Username = "pat.operator",
+            Email = "pat@scripe.org",
+            PasswordHash = "hash",
+            AdminRoles = [new AdminRole { AdminId = adminId, RoleId = role.Id, Role = role, IsActive = true }],
+        };
+        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ctx.PermissionRepo
+            .GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
+            .Returns([permAdminsView, permCrmRead]);
+        _ctx.TenantPermissionRepo
+            .GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns([permAdminsView.Id, permCrmRead.Id]);
+
         PersonalAccessToken? capturedPat = null;
         _ctx.SovereignRepo
             .AddPersonalAccessTokenAsync(
@@ -235,15 +299,19 @@ public sealed class SovereignAccountWorldTests
             _ctx.IdEncryption,
             _ctx.AuditService,
             _ctx.Localizer,
-            _ctx.NotificationService
+            _ctx.NotificationService,
+            _ctx.AdminRepo,
+            _ctx.PermissionRepo,
+            _ctx.TenantPermissionRepo
         );
 
         var cmd = new CreateAccountIntegrationItemCommand(
             new CreateAccountIntegrationItemRequest(
                 ItemType: "PAT",
                 Name: "Enterprise BI Sync CLI",
-                Scopes: ["identity:read", "crm:read"],
-                ExpiresInDays: 90
+                Scopes: ["admins.view", "crm.read"],
+                ExpiresInDays: 90,
+                AllowedCidrs: ["10.10.0.0/16"]
             )
         );
 
@@ -254,6 +322,7 @@ public sealed class SovereignAccountWorldTests
         Assert.StartsWith("scr_pat_", result.Value.OneTimePlaintextSecret);
         Assert.NotNull(capturedPat);
         Assert.NotEqual(result.Value.OneTimePlaintextSecret, capturedPat!.TokenHash);
+        Assert.Equal("[\"10.10.0.0/16\"]", capturedPat.AllowedCidrsJson);
         Assert.Equal(
             SovereignAccountSecurityEvaluator.HashSha256(result.Value.OneTimePlaintextSecret!),
             capturedPat.TokenHash

@@ -35,4 +35,17 @@ public interface IWebAuthnChallengeRepository : IRepository<WebAuthnChallenge, G
     /// Delete all expired challenges (cleanup).
     /// </summary>
     Task<int> DeleteExpiredAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically claims and returns a valid, unused, unexpired challenge matching the supplied
+    /// ceremony context, preventing concurrent replay attacks.
+    /// </summary>
+    Task<WebAuthnChallenge?> ConsumeAtomicallyAsync(
+        string challengeBase64,
+        string ceremonyType,
+        Guid? adminId,
+        string? origin,
+        string? challengeToken = null,
+        CancellationToken ct = default
+    );
 }

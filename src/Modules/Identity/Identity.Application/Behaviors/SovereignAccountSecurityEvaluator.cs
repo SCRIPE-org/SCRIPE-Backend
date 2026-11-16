@@ -2,9 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Core.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace Identity.Application.Behaviors;
 
@@ -14,18 +12,13 @@ namespace Identity.Application.Behaviors;
 public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurityEvaluator
 {
     private readonly ISovereignAccountRepository _repository;
-    private readonly IMemoryCache? _cache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SovereignAccountSecurityEvaluator"/>.
     /// </summary>
-    public SovereignAccountSecurityEvaluator(
-        ISovereignAccountRepository repository,
-        IMemoryCache? cache = null
-    )
+    public SovereignAccountSecurityEvaluator(ISovereignAccountRepository repository)
     {
         _repository = repository;
-        _cache = cache;
     }
 
     /// <summary>
@@ -84,39 +77,39 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
     }
 
     /// <summary>
-    /// Grants a 15-minute Sudo elevation window for the specified administrator.
-    /// </summary>
-    public DateTime GrantSudoElevation(Guid adminId)
-    {
-        var expiresAt = DateTime.UtcNow.AddMinutes(15);
-        _cache?.Set($"sovereign:sudo:{adminId}", expiresAt, TimeSpan.FromMinutes(15));
-        return expiresAt;
-    }
-
-    /// <summary>
-    /// Gets the current Sudo elevation status and UTC expiration timestamp for the specified administrator.
-    /// </summary>
-    public (bool IsActive, DateTime? ExpiresAtUtc) GetSudoElevationStatus(Guid adminId)
-    {
-        if (
-            _cache is not null
-            && _cache.TryGetValue<DateTime>($"sovereign:sudo:{adminId}", out var expiresAt)
-        )
-        {
-            if (expiresAt > DateTime.UtcNow)
-                return (true, expiresAt);
-        }
-
-        return (false, null);
-    }
-
-    /// <summary>
     /// Computes the lowercase hexadecimal SHA-256 hash of the supplied input string.
     /// </summary>
     public static string HashSha256(string input)
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
         return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Validates whether a CIDR or bare IP entry is syntactically well-formed.
+    /// Supports optional friendly labels appended with '#'.
+    /// </summary>
+    public static bool IsValidCidrEntry(string? cidr)
+    {
+        if (string.IsNullOrWhiteSpace(cidr))
+            return false;
+
+        var cleanCidr = cidr.Trim();
+        var hashIndex = cleanCidr.IndexOf('#');
+        if (hashIndex >= 0)
+        {
+            cleanCidr = cleanCidr[..hashIndex].Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(cleanCidr))
+            return false;
+
+        if (!cleanCidr.Contains('/'))
+        {
+            return IPAddress.TryParse(cleanCidr, out _);
+        }
+
+        return IPNetwork.TryParse(cleanCidr, out _);
     }
 
     private static bool IsIpInCidr(IPAddress ip, string cidr)

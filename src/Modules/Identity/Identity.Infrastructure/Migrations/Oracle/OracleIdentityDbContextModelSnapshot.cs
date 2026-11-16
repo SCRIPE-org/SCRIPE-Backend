@@ -820,10 +820,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ADMIN_ID");
 
+                    b.Property<string>("AttachmentMode")
+                        .HasMaxLength(32)
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("ATTACHMENT_MODE");
+
                     b.Property<string>("AttestationType")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("VARCHAR2(20)")
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
                         .HasColumnName("ATTESTATION_TYPE");
 
                     b.Property<DateTime>("CreatedAt")
@@ -850,13 +855,24 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.Property<string>("DeviceName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("DEVICE_NAME");
+
+                    b.Property<string>("DeviceType")
+                        .HasMaxLength(32)
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("DEVICE_TYPE");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsBackedUp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IS_BACKED_UP");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
@@ -900,9 +916,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnName("SIGNATURE_COUNTER");
 
                     b.Property<string>("Transports")
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("TRANSPORTS");
+
+                    b.Property<byte[]>("UserHandle")
+                        .HasMaxLength(256)
+                        .HasColumnType("RAW(256)")
+                        .HasColumnName("USER_HANDLE");
 
                     b.HasKey("Id");
 
@@ -2863,6 +2884,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ADMIN_ID");
 
+                    b.Property<string>("AllowedCidrsJson")
+                        .HasMaxLength(2048)
+                        .HasColumnType("VARCHAR2(2048)")
+                        .HasColumnName("ALLOWED_CIDRS_JSON");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -2878,6 +2904,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("DESCRIPTION");
 
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("TIMESTAMP")
@@ -2927,6 +2958,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(250)
                         .HasColumnType("VARCHAR2(250)")
                         .HasColumnName("REVOKED_REASON");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<string>("ScopesJson")
                         .IsRequired()
@@ -5274,6 +5311,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("CHALLENGE");
 
+                    b.Property<string>("ChallengeToken")
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("CHALLENGE_TOKEN");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -5319,16 +5361,25 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<string>("OptionsJson")
+                        .HasMaxLength(50000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("OPTIONS_JSON");
+
                     b.Property<string>("Origin")
-                        .HasMaxLength(200)
-                        .HasColumnType("VARCHAR2(200)")
+                        .HasMaxLength(300)
+                        .HasColumnType("VARCHAR2(300)")
                         .HasColumnName("ORIGIN");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ChallengeToken");
+
                     b.HasIndex("ExpiresAt");
 
                     b.HasIndex("AdminId", "CeremonyType");
+
+                    b.HasIndex("Challenge", "CeremonyType");
 
                     b.ToTable("WEB_AUTHN_CHALLENGES", "IDENTITY");
                 });

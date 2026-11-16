@@ -1,18 +1,18 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Begin passkey authentication — generates a challenge and returns
-/// PublicKeyCredentialRequestOptions for navigator.credentials.get().
+/// Begin passkey authentication — generates an assertion challenge via <c>Fido2NetLib</c>
+/// and persists serialized <c>AssertionOptions</c> JSON for atomic replay-safe consumption.
 /// </summary>
 public sealed class BeginPasskeyAuthenticationHandler
     : IRequestHandler<BeginPasskeyAuthenticationCommand, Result<PasskeyAuthenticationOptions>>
@@ -24,6 +24,8 @@ public sealed class BeginPasskeyAuthenticationHandler
     private readonly IWebAuthnService _webAuthnService;
     private readonly ILogger<BeginPasskeyAuthenticationHandler> _logger;
     private readonly IMemoryCache? _cache;
+    private readonly IDistributedCache? _distributedCache;
+    private readonly IIdEncryptionService? _idEncryption;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BeginPasskeyAuthenticationHandler"/> class.
@@ -35,7 +37,9 @@ public sealed class BeginPasskeyAuthenticationHandler
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,
         ILogger<BeginPasskeyAuthenticationHandler> logger,
-        IMemoryCache? cache = null
+        IMemoryCache? cache = null,
+        IDistributedCache? distributedCache = null,
+        IIdEncryptionService? idEncryption = null
     )
     {
         _adminRepository = adminRepository;
@@ -45,6 +49,8 @@ public sealed class BeginPasskeyAuthenticationHandler
         _webAuthnService = webAuthnService;
         _logger = logger;
         _cache = cache;
+        _distributedCache = distributedCache;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -58,99 +64,141 @@ public sealed class BeginPasskeyAuthenticationHandler
         IReadOnlyList<(byte[] credentialId, string? transports)>? allowedCredentials = null;
         Guid? adminId = null;
 
-        // If an identifier is provided, resolve to a specific admin (non-discoverable flow)
         if (!string.IsNullOrWhiteSpace(request.Identifier))
         {
             Guid? tenantId = null;
-            if (
-                !string.IsNullOrEmpty(request.TenantId)
-                && Guid.TryParse(request.TenantId, out var parsed)
-            )
-                tenantId = parsed;
-
-            var admin = await _adminRepository.GetByIdentifierForLoginAsync(
-                request.Identifier,
-                tenantId,
-                ct
-            );
-
-            if (admin is not null)
+            if (!string.IsNullOrWhiteSpace(request.TenantId))
             {
-                adminId = admin.Id;
-                var passkeys = await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct);
-                if (passkeys.Count > 0)
+                if (Guid.TryParse(request.TenantId, out var parsed))
                 {
-                    allowedCredentials = passkeys
-                        .Select(p => (WebAuthnChallengeHelper.FromBase64Url(p.CredentialId), p.Transports))
-                        .Where(x => x.Item1.Length > 0)
-                        .ToList();
+                    tenantId = parsed;
+                }
+                else if (_idEncryption is not null)
+                {
+                    tenantId = _idEncryption.TryDecrypt(request.TenantId);
                 }
             }
-            // Don't reveal that admin wasn't found — continue with empty allow list
-        }
-        // If no identifier, this is a discoverable credential flow (truly passwordless)
 
-        // Generate assertion options
-        var (options, challengeBytes) = await _webAuthnService.BeginAuthenticationAsync(
-            allowedCredentials
+            if (tenantId.HasValue)
+            {
+                var admin = await _adminRepository.GetByIdentifierForLoginAsync(
+                    request.Identifier,
+                    tenantId,
+                    ct
+                );
+
+                if (admin is not null)
+                {
+                    adminId = admin.Id;
+                    var passkeys = await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct);
+                    if (passkeys.Count > 0)
+                    {
+                        allowedCredentials = passkeys
+                            .Select(p =>
+                                (WebAuthnChallengeHelper.FromBase64Url(p.CredentialId), p.Transports)
+                            )
+                            .Where(x => x.Item1.Length > 0)
+                            .ToList();
+                    }
+                }
+            }
+            else
+            {
+                var matches = await _adminRepository.FindByIdentifierAcrossTenantsAsync(
+                    request.Identifier,
+                    ct
+                );
+                var activeMatches = (matches ?? [])
+                    .Where(a =>
+                        !a.IsDeleted
+                        && a.IsActive
+                        && a.IsAccountActivated
+                        && (a.Tenant == null || (a.Tenant.IsActive && !a.Tenant.IsSuspended))
+                    )
+                    .ToList();
+
+                if (activeMatches.Count == 0)
+                {
+                    var fallback = await _adminRepository.GetByIdentifierForLoginAsync(
+                        request.Identifier,
+                        null,
+                        ct
+                    );
+                    if (
+                        fallback is not null
+                        && !fallback.IsDeleted
+                        && fallback.IsActive
+                        && fallback.IsAccountActivated
+                    )
+                    {
+                        activeMatches.Add(fallback);
+                    }
+                }
+
+                if (activeMatches.Count == 1)
+                {
+                    adminId = activeMatches[0].Id;
+                    var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
+                    if (passkeys.Count > 0)
+                    {
+                        allowedCredentials = passkeys
+                            .Select(p =>
+                                (WebAuthnChallengeHelper.FromBase64Url(p.CredentialId), p.Transports)
+                            )
+                            .Where(x => x.Item1.Length > 0)
+                            .ToList();
+                    }
+                }
+                else if (activeMatches.Count > 1)
+                {
+                    // Multi-workspace ambiguity: stay discoverable (allowedCredentials = null)
+                    // rather than enumerating credential IDs across workspaces to unauthenticated callers.
+                    _logger.LogDebug(
+                        "Multiple active workspace admins matched identifier without TenantId; issuing discoverable WebAuthn challenge."
+                    );
+                }
+            }
+        }
+
+        var beginResult = await _webAuthnService.BeginAuthenticationWithOptionsAsync(
+            allowedCredentials,
+            ct: ct
         );
 
-        var stdBase64 = Convert.ToBase64String(challengeBytes);
-        var b64Url = stdBase64.TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        var challengeId = Guid.NewGuid();
-
-        if (_cache != null)
-        {
-            var cached = new CachedWebAuthnChallenge(
-                adminId,
-                challengeBytes,
-                "authentication",
-                DateTime.UtcNow.AddMinutes(5),
-                challengeId
-            );
-            _cache.Set($"passkey_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
-            _cache.Set($"passkey_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
-            _cache.Set($"passkey_assertion_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
-            _cache.Set($"passkey_assertion_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
-        }
-
-        // Store challenge for verification in DB
-        var challenge = new WebAuthnChallenge
-        {
-            Id = challengeId,
-            Challenge = stdBase64,
-            AdminId = adminId,
-            CeremonyType = "authentication",
-            ExpiresAt = DateTime.UtcNow.AddMinutes(5),
-            IsUsed = false,
-        };
-        await _challengeRepository.AddAsync(challenge, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        var challengeToken = await PasskeyChallengeStore.StoreAsync(
+            _challengeRepository,
+            _unitOfWork,
+            adminId,
+            beginResult.Challenge,
+            "authentication",
+            beginResult.ResolvedOrigin,
+            beginResult.OptionsJson,
+            attachmentMode: null,
+            _distributedCache,
+            _cache,
+            ct
+        );
 
         _logger.LogInformation(
             "Passkey authentication begun, discoverable: {IsDiscoverable}",
             string.IsNullOrWhiteSpace(request.Identifier)
         );
 
-        // Map to DTO
         var allowCreds = allowedCredentials
             ?.Select(ac => new AllowCredential(
                 WebAuthnChallengeHelper.ToBase64Url(ac.credentialId),
                 "public-key",
-                ac.transports?.Split(
-                        ',',
-                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                    )
-                    .ToList()
+                WebAuthnChallengeHelper.ParseTransportsCsv(ac.transports)?.ToList()
             ))
             .ToList();
 
         return new PasskeyAuthenticationOptions(
-            Challenge: b64Url,
-            RpId: options.RpId,
-            Timeout: options.Timeout,
+            Challenge: WebAuthnChallengeHelper.ToBase64Url(beginResult.Challenge),
+            RpId: beginResult.Options.RpId,
+            Timeout: beginResult.Options.Timeout,
             AllowCredentials: allowCreds,
-            UserVerification: options.UserVerification
+            UserVerification: beginResult.Options.UserVerification,
+            ChallengeToken: challengeToken
         );
     }
 }

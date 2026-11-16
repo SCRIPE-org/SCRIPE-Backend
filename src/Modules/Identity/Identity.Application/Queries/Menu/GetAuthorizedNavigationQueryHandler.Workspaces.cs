@@ -3,6 +3,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Partial implementation of <see cref="GetAuthorizedNavigationQueryHandler"/> building bootstrap workspace groups.
+/// </summary>
 public sealed partial class GetAuthorizedNavigationQueryHandler
 {
     private AuthorizedNavigationResponse BuildBootstrapResponse(

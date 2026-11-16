@@ -71,7 +71,13 @@ public partial class IdentityDevDataSeeder
                     FaviconUrl = def.FaviconUrl,
                     TermsOfServiceUrl = def.TermsOfServiceUrl,
                     PrivacyPolicyUrl = def.PrivacyPolicyUrl,
-                    MaxAdmins = 50,
+                    MaxAdmins = string.Equals(
+                        def.EditionName,
+                        "Enterprise",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                        ? -1
+                        : 50,
                     MaxRoles = 20,
                     PasswordMinLength = 8,
                     PasswordRequireUppercase = true,
@@ -91,6 +97,13 @@ public partial class IdentityDevDataSeeder
                 settings.FaviconUrl = def.FaviconUrl;
                 settings.TermsOfServiceUrl = def.TermsOfServiceUrl;
                 settings.PrivacyPolicyUrl = def.PrivacyPolicyUrl;
+                if (
+                    string.Equals(def.EditionName, "Enterprise", StringComparison.OrdinalIgnoreCase)
+                    && settings.MaxAdmins == 50
+                )
+                {
+                    settings.MaxAdmins = -1;
+                }
             }
 
             // ── Single Real Subdomain Mandate: {tenant_code}.admin.scripe.org ──

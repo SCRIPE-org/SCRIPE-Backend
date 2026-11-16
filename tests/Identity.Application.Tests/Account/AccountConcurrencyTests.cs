@@ -3,9 +3,11 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
 using Identity.Application.DTOs.Account;
+using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Account;
 using Identity.Domain.Entities;
 using NSubstitute;
@@ -113,13 +115,11 @@ public sealed class AccountConcurrencyTests
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.SovereignRepo.GetOrCreateSecurityProfileAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(secProfile);
 
-        var evaluator = new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo, _ctx.Cache);
         var handler = new UpdateAccountSecurityCommandHandler(
             _ctx.CurrentUser,
             _ctx.AdminRepo,
             _ctx.RefreshTokenRepo,
             _ctx.SovereignRepo,
-            evaluator,
             _ctx.UnitOfWork,
             _ctx.AuditService,
             _ctx.Sender,
@@ -131,8 +131,7 @@ public sealed class AccountConcurrencyTests
             new UpdateAccountSecurityCommand(
                 new UpdateAccountSecurityRequest(
                     TriggerEmergencyLockdown: true,
-                    LockdownConfirmationPhrase: "LOCKDOWN",
-                    ElevateSudo: true
+                    LockdownConfirmationPhrase: "LOCKDOWN"
                 )
                 {
                     RowVersion = staleVersion,
@@ -144,7 +143,6 @@ public sealed class AccountConcurrencyTests
         Assert.True(conflictResult.IsFailure);
         Assert.Equal(ErrorType.Conflict, conflictResult.Error.Type);
         Assert.Equal(ErrorCodes.ConcurrencyConflict, conflictResult.Error.Code);
-        Assert.False(evaluator.GetSudoElevationStatus(adminId).IsActive);
         await _ctx.RefreshTokenRepo
             .DidNotReceive()
             .RevokeAllForAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());

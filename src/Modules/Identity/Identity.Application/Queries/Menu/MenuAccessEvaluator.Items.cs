@@ -3,6 +3,9 @@ using WorkspaceEntity = Identity.Domain.Entities.Workspace;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Partial implementation of <see cref="MenuAccessEvaluator"/> evaluating individual menu item eligibility and visibility.
+/// </summary>
 public sealed partial class MenuAccessEvaluator
 {
     private static readonly string[] StandardActionSuffixes =

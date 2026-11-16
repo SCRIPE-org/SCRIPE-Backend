@@ -13,7 +13,7 @@ public sealed class RemovePasskeyCommandValidator : AbstractValidator<RemovePass
     /// </summary>
     public RemovePasskeyCommandValidator()
     {
-        RuleFor(v => v.PasskeyId).NotEmpty();
+        RuleFor(v => v.PasskeyId).NotEmpty().MaximumLength(256);
         RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }

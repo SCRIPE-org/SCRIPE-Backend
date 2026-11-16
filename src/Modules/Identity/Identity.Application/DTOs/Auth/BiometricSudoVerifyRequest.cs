@@ -6,5 +6,7 @@ public sealed record BiometricSudoVerifyRequest(
     string AuthenticatorDataBase64,
     string ClientDataJsonBase64,
     string SignatureBase64,
-    object? ClientExtensionResults = null
+    object? ClientExtensionResults = null,
+    string? ChallengeToken = null,
+    string? UserHandleBase64 = null
 );

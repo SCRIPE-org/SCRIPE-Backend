@@ -3,13 +3,16 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Behaviors;
 
 /// <summary>
 /// AstraFlow pipeline behavior that enforces:
 /// 1. Administrator IP CIDR allowlist policy
-/// 2. 15-minute Biometric Sudo elevation checks for <see cref="ISovereignSudoProtectedCommand"/> requests
+/// 2. 15-minute cryptographic session-bound Sudo elevation checks for <see cref="ISovereignSudoProtectedCommand"/>
+/// requests (strictly prioritizing explicit <c>X-Sudo-Token</c> headers before session-bound
+/// <c>scripe_sudo_token</c> HttpOnly cookie fallback).
 /// </summary>
 public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
@@ -17,17 +20,20 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
 {
     private readonly ICurrentUser _currentUser;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
+    private readonly ISudoService _sudoService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SovereignAccountSecurityBehavior{TRequest, TResponse}"/>.
     /// </summary>
     public SovereignAccountSecurityBehavior(
         ICurrentUser currentUser,
-        ISovereignAccountSecurityEvaluator securityEvaluator
+        ISovereignAccountSecurityEvaluator securityEvaluator,
+        ISudoService sudoService
     )
     {
         _currentUser = currentUser;
         _securityEvaluator = securityEvaluator;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -64,19 +70,19 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
 
         if (request is ISovereignSudoProtectedCommand sudoCmd && sudoCmd.EnforceStrictStepUp)
         {
-            var (sudoActive, _) = _securityEvaluator.GetSudoElevationStatus(adminId);
-            if (!sudoActive && !string.IsNullOrWhiteSpace(sudoCmd.StepUpToken))
-            {
-                _securityEvaluator.GrantSudoElevation(adminId);
-                sudoActive = true;
-            }
+            var outcome = await _sudoService.ValidateCurrentSessionElevationAsync(
+                adminId,
+                sudoCmd.StepUpToken,
+                ct
+            );
 
-            if (!sudoActive)
+            if (!outcome.IsValid)
             {
                 return CreateFailureResponse(
                     Error.Forbidden(
-                        "Identity.SudoRequired",
-                        "Biometric or 2FA Sudo elevation is required for this security operation."
+                        outcome.FailureCode ?? "Identity.SudoRequired",
+                        outcome.FailureMessage
+                            ?? "Cryptographic Sudo elevation is required for this security operation."
                     )
                 );
             }

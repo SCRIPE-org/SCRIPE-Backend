@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,7 @@ public sealed class ResyncTenantPermissionsCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<ResyncTenantPermissionsCommandHandler> _logger;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
 
     public ResyncTenantPermissionsCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -37,7 +39,8 @@ public sealed class ResyncTenantPermissionsCommandHandler
         IPublisher publisher,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        ILogger<ResyncTenantPermissionsCommandHandler> logger
+        ILogger<ResyncTenantPermissionsCommandHandler> logger,
+        IFeatureOverrideRepository? overrideRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -48,6 +51,7 @@ public sealed class ResyncTenantPermissionsCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _logger = logger;
+        _overrideRepo = overrideRepo;
     }
 
     public async Task<Result> Handle(ResyncTenantPermissionsCommand request, CancellationToken ct)
@@ -67,13 +71,11 @@ public sealed class ResyncTenantPermissionsCommandHandler
         if (edition == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
-        // Build effective features map
-        var effectiveFeatures = new Dictionary<string, string>();
-        foreach (var ef in edition.Features)
-        {
-            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                effectiveFeatures[ef.Feature.Name] = ef.Value;
-        }
+        // Build effective features map (edition features merged with active non-deleted overrides)
+        var overrides = _overrideRepo is not null
+            ? await _overrideRepo.GetByTenantAsync(tenantId, ct)
+            : null;
+        var effectiveFeatures = EffectiveFeatureMapBuilder.Build(edition, overrides);
 
         // Re-publish SubscriptionChangedEvent — Identity module will resync everything
         await _publisher.Publish(

@@ -7,6 +7,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Account;
@@ -23,8 +24,10 @@ public sealed class GetAccountSecurityQueryHandler
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
+    private readonly ISudoService _sudoService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountSecurityQueryHandler"/>.
@@ -35,8 +38,10 @@ public sealed class GetAccountSecurityQueryHandler
         IAdminPasskeyRepository passkeyRepository,
         ISovereignAccountRepository sovereignRepository,
         ISovereignAccountSecurityEvaluator securityEvaluator,
+        ISudoService sudoService,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
     )
     {
         _currentUser = currentUser;
@@ -44,8 +49,10 @@ public sealed class GetAccountSecurityQueryHandler
         _passkeyRepository = passkeyRepository;
         _sovereignRepository = sovereignRepository;
         _securityEvaluator = securityEvaluator;
+        _sudoService = sudoService;
         _idEncryption = idEncryption;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -98,7 +105,7 @@ public sealed class GetAccountSecurityQueryHandler
             catch (JsonException) { }
         }
 
-        var (sudoActive, sudoExpiresAt) = _securityEvaluator.GetSudoElevationStatus(adminId);
+        var sudoStatus = await _sudoService.GetStatusAsync(adminId, ct);
         var (ipAllowed, _) = await _securityEvaluator.EvaluateIpAllowlistAsync(
             adminId,
             _currentUser.IpAddress,
@@ -114,6 +121,27 @@ public sealed class GetAccountSecurityQueryHandler
             ? Math.Max(0, 90 - (int)(DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays)
             : null;
 
+        var isPlatformAdmin = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
+        var configuredExternalIdpCount = 0;
+        if (isPlatformAdmin)
+        {
+            var idps = await _sovereignRepository.GetIdentityProvidersWithLinksAsync(
+                adminId,
+                null,
+                ct
+            );
+            configuredExternalIdpCount = idps?.Count ?? 0;
+        }
+
+        var (isTwoFactorFeatureEnabled, isSsoFeatureEnabled, isSecurityPageEnabled) =
+            await AccountFeatureGateEvaluator.ResolveSecurityFeatureFlagsAsync(
+                isPlatformAdmin,
+                configuredExternalIdpCount,
+                admin.TenantId,
+                _featureChecker,
+                ct
+            );
+
         return new AccountSecurityDto(
             score,
             admin.IsTwoFactorEnabled,
@@ -122,12 +150,18 @@ public sealed class GetAccountSecurityQueryHandler
             daysUntilExpiry == 0,
             daysUntilExpiry,
             passkeyDtos,
-            sudoActive,
-            sudoExpiresAt,
+            sudoStatus.IsActive,
+            sudoStatus.ExpiresAtUtc,
             cidrs,
-            _currentUser.IpAddress ?? "127.0.0.1",
+            _currentUser.IpAddress ?? "unknown",
             ipAllowed,
-            secProfile?.RowVersion
+            secProfile?.RowVersion,
+            sudoStatus.MethodUsed,
+            sudoStatus.MandatoryFactorPolicy,
+            sudoStatus.AvailableMethods,
+            isTwoFactorFeatureEnabled,
+            isSsoFeatureEnabled,
+            isSecurityPageEnabled
         );
     }
 }

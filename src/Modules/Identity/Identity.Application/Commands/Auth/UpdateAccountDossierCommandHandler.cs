@@ -26,6 +26,7 @@ public sealed class UpdateAccountDossierCommandHandler
     private readonly ISetupAccountCustomFieldService? _customFieldService;
     private readonly INotificationService? _notificationService;
     private readonly ISender? _sender;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateAccountDossierCommandHandler"/> class.
@@ -38,7 +39,8 @@ public sealed class UpdateAccountDossierCommandHandler
         IMemoryCache? cache = null,
         ISetupAccountCustomFieldService? customFieldService = null,
         INotificationService? notificationService = null,
-        ISender? sender = null
+        ISender? sender = null,
+        ISudoService? sudoService = null
     )
     {
         _adminRepository = adminRepository;
@@ -49,6 +51,7 @@ public sealed class UpdateAccountDossierCommandHandler
         _customFieldService = customFieldService;
         _notificationService = notificationService;
         _sender = sender;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -78,27 +81,46 @@ public sealed class UpdateAccountDossierCommandHandler
         }
 
         var changes = new List<string>();
-        var identityChanged = false;
+        var incomingEmail = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
+        var emailChanged =
+            incomingEmail is not null
+            && !string.Equals(incomingEmail, admin.Email, StringComparison.OrdinalIgnoreCase);
 
-        if (
-            !string.IsNullOrWhiteSpace(request.Email)
-            && !string.Equals(request.Email, admin.Email, StringComparison.OrdinalIgnoreCase)
-        )
+        var incomingUsername = string.IsNullOrWhiteSpace(request.Username)
+            ? null
+            : request.Username.Trim();
+        var usernameChanged =
+            incomingUsername is not null
+            && !string.Equals(incomingUsername, admin.Username, StringComparison.OrdinalIgnoreCase);
+
+        var identityChanged = emailChanged || usernameChanged;
+
+        if (identityChanged)
         {
-            changes.Add($"Email: '{admin.Email}' → '{request.Email.Trim()}'");
-            admin.Email = request.Email.Trim();
-            admin.IsAccountActivated = true;
-            identityChanged = true;
+            if (_sudoService is null)
+                return Error.Forbidden("Identity.SudoRequired", "Cryptographic Sudo elevation is required before changing primary email or username.");
+
+            var sudoOutcome = await _sudoService.ValidateCurrentSessionElevationAsync(admin.Id, explicitToken: null, ct);
+            if (!sudoOutcome.IsValid)
+            {
+                return Error.Forbidden(
+                    sudoOutcome.FailureCode ?? "Identity.SudoRequired",
+                    sudoOutcome.FailureMessage ?? "Cryptographic Sudo elevation is required before changing primary email or username."
+                );
+            }
         }
 
-        if (
-            !string.IsNullOrWhiteSpace(request.Username)
-            && !string.Equals(request.Username, admin.Username, StringComparison.OrdinalIgnoreCase)
-        )
+        if (emailChanged)
         {
-            changes.Add($"Username: '{admin.Username}' → '{request.Username.Trim()}'");
-            admin.Username = request.Username.Trim();
-            identityChanged = true;
+            changes.Add($"Email: '{admin.Email}' → '{incomingEmail}'");
+            admin.Email = incomingEmail!;
+            admin.IsAccountActivated = true;
+        }
+
+        if (usernameChanged)
+        {
+            changes.Add($"Username: '{admin.Username}' → '{incomingUsername}'");
+            admin.Username = incomingUsername!;
         }
 
         if (request.FirstName != null && request.FirstName != admin.FirstName)

@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
@@ -21,6 +22,7 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
     private static readonly ObjectMappingPair[] MappingPairs =
     [
         ObjectMappingPair.Create<AdminRole, AdminRoleResponse>(),
+        ObjectMappingPair.Create<AdminPasskey, PasskeyListResponse>(),
         ObjectMappingPair.Create<Admin, AdminResponse>(),
         ObjectMappingPair.Create<Admin, AdminListResponse>(),
         ObjectMappingPair.Create<Permission, PermissionResponse>(),
@@ -68,6 +70,8 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
         {
             AdminRole adminRole when destinationType == typeof(AdminRoleResponse) =>
                 adminRole.ToResponse(_ids),
+            AdminPasskey adminPasskey when destinationType == typeof(PasskeyListResponse) =>
+                adminPasskey.ToResponse(_ids),
             Admin admin when destinationType == typeof(AdminResponse) =>
                 admin.ToResponse(_ids, mapper),
             Admin admin when destinationType == typeof(AdminListResponse) =>

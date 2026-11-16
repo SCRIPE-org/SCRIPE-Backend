@@ -1,0 +1,223 @@
+using Core.Application.Abstractions;
+using Identity.Application.DTOs.Account;
+using Identity.Application.Services;
+using Identity.Domain.Interfaces;
+
+namespace Identity.Application.Queries.Account;
+
+/// <summary>
+/// Live edition quota utilization resolution for <see cref="GetAccountPlanQueryHandler"/>.
+/// </summary>
+public sealed partial class GetAccountPlanQueryHandler
+{
+    private async Task<IReadOnlyList<AccountQuotaUtilizationDto>> BuildQuotasAsync(
+        Guid adminId,
+        Guid? tenantId,
+        bool isPlatformSovereign,
+        TenantResourceUsageCounts usage,
+        CancellationToken ct
+    )
+    {
+        var source = isPlatformSovereign ? "platform" : "edition";
+
+        async Task<(int Limit, int CounterUsed)> ResolveAsync(
+            string quotaCode,
+            string? resourceType
+        )
+        {
+            if (isPlatformSovereign)
+                return (-1, 0);
+
+            if (tenantId is not Guid tid || tid == Guid.Empty)
+                return (-1, 0);
+
+            var limit = _featureChecker is not null
+                ? await _featureChecker.GetLimitAsync(tid, quotaCode, ct)
+                : -1;
+
+            var counterUsed = 0;
+            if (resourceType is not null && _quotaCounterService is not null)
+            {
+                var snapshot = await _quotaCounterService.GetQuotaStatusAsync(
+                    tid,
+                    resourceType,
+                    ct
+                );
+                if (snapshot is not null && snapshot.IsEnforced)
+                {
+                    counterUsed = snapshot.Used + snapshot.Reserved;
+                    if (limit < 0 && snapshot.MaxLimit >= 0)
+                        limit = snapshot.MaxLimit;
+                }
+            }
+
+            return (limit, counterUsed);
+        }
+
+        AccountQuotaUtilizationDto CreateQuotaDto(
+            string code,
+            string displayName,
+            int currentUsage,
+            int limit,
+            string unitLabel
+        ) =>
+            new(
+                code,
+                displayName,
+                currentUsage,
+                limit,
+                limit < 0,
+                unitLabel,
+                source
+            );
+
+        var (maxAdmins, adminsCounter) = await ResolveAsync(
+            "Identity.Admins.MaxPerTenant",
+            QuotaResourceTypes.Admin
+        );
+        var (maxUsers, usersCounter) = await ResolveAsync(
+            "Identity.Users.MaxPerTenant",
+            QuotaResourceTypes.User
+        );
+        var (maxRoles, rolesCounter) = await ResolveAsync(
+            "Identity.Roles.MaxPerTenant",
+            QuotaResourceTypes.Role
+        );
+        var (maxBranches, _) = await ResolveAsync("OrganizationCore.Branches.MaxPerTenant", null);
+
+        var quotas = new List<AccountQuotaUtilizationDto>
+        {
+            CreateQuotaDto(
+                "Identity.Admins.MaxPerTenant",
+                "Active Administrative Seats",
+                Math.Max(usage.ActiveAdminsCount, adminsCounter),
+                maxAdmins,
+                "Seats"
+            ),
+            CreateQuotaDto(
+                "Identity.Users.MaxPerTenant",
+                "End-User Member Seats",
+                usersCounter,
+                maxUsers,
+                "Users"
+            ),
+            CreateQuotaDto(
+                "Identity.Roles.MaxPerTenant",
+                "Custom RBAC Governance Roles",
+                Math.Max(usage.ActiveRolesCount, rolesCounter),
+                maxRoles,
+                "Roles"
+            ),
+            CreateQuotaDto(
+                "OrganizationCore.Branches.MaxPerTenant",
+                "Operational Branches & Campuses",
+                usage.ActiveBranchesCount,
+                maxBranches,
+                "Branches"
+            ),
+        };
+
+        var apiKeysEnabled =
+            isPlatformSovereign
+            || await AccountFeatureGateEvaluator.IsIntegrationsApiKeysEnabledAsync(
+                _featureChecker,
+                tenantId,
+                ct
+            );
+        if (apiKeysEnabled)
+        {
+            var (maxApiKeys, apiKeysCounter) = await ResolveAsync(
+                "Integrations.ApiKeys.MaxPerTenant",
+                QuotaResourceTypes.ApiKey
+            );
+            var pats =
+                (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
+            var nowUtc = DateTime.UtcNow;
+            var activePatCount = pats.Count(p =>
+                !p.IsDeleted && p.RevokedAtUtc is null && p.ExpiresAtUtc > nowUtc
+            );
+            quotas.Add(
+                CreateQuotaDto(
+                    "Integrations.ApiKeys.MaxPerTenant",
+                    "API Keys & Personal Access Tokens",
+                    Math.Max(activePatCount, apiKeysCounter),
+                    maxApiKeys,
+                    "Keys"
+                )
+            );
+        }
+
+        if (
+            await IsModuleFeatureEnabledAsync(
+                tenantId,
+                isPlatformSovereign,
+                "Venue.Enabled",
+                ct
+            )
+        )
+        {
+            var (maxFacilities, _) = await ResolveAsync("Venue.MaxFacilities", null);
+            var (maxResources, _) = await ResolveAsync("Venue.MaxBookableResources", null);
+            var (maxReservations, reservationsCounter) = await ResolveAsync(
+                "Venue.MaxReservationsPerMonth",
+                QuotaResourceTypes.Reservation
+            );
+            quotas.Add(
+                CreateQuotaDto(
+                    "Venue.MaxFacilities",
+                    "Managed Venues & Facilities",
+                    0,
+                    maxFacilities,
+                    "Facilities"
+                )
+            );
+            quotas.Add(
+                CreateQuotaDto(
+                    "Venue.MaxBookableResources",
+                    "Bookable Courts & Resources",
+                    0,
+                    maxResources,
+                    "Resources"
+                )
+            );
+            quotas.Add(
+                CreateQuotaDto(
+                    "Venue.MaxReservationsPerMonth",
+                    "Monthly Facility Reservations",
+                    reservationsCounter,
+                    maxReservations,
+                    "Bookings/Mo"
+                )
+            );
+        }
+
+        if (await IsModuleFeatureEnabledAsync(tenantId, isPlatformSovereign, "CRM.Enabled", ct))
+        {
+            var (maxPipelines, _) = await ResolveAsync("CRM.MaxPipelines", null);
+            var (maxLeads, leadsCounter) = await ResolveAsync(
+                "CRM.MaxLeads",
+                QuotaResourceTypes.CrmLead
+            );
+            quotas.Add(
+                CreateQuotaDto(
+                    "CRM.MaxPipelines",
+                    "Commercial Sales Pipelines",
+                    0,
+                    maxPipelines,
+                    "Pipelines"
+                )
+            );
+            quotas.Add(
+                CreateQuotaDto(
+                    "CRM.MaxLeads",
+                    "Commercial CRM Leads",
+                    leadsCounter,
+                    maxLeads,
+                    "Leads"
+                )
+            );
+        }
+
+        return quotas;
+    }
+}

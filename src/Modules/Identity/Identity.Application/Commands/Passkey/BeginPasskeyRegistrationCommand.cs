@@ -10,10 +10,12 @@ namespace Identity.Application.Commands.Passkey;
 /// PublicKeyCredentialCreationOptions for navigator.credentials.create().
 /// Requires authenticated admin (existing JWT).
 /// </summary>
-public sealed record BeginPasskeyRegistrationCommand(string? DeviceName = null)
-    : ICommand<PasskeyRegistrationOptions>,
-        IInvalidatesCache,
-        IIdempotentCommand
+public sealed record BeginPasskeyRegistrationCommand(
+    string? DeviceName = null,
+    string? Mode = null
+) : ICommand<PasskeyRegistrationOptions>,
+    IInvalidatesCache,
+    IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

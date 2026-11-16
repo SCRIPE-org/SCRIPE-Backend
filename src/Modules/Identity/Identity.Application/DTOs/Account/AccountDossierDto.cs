@@ -43,5 +43,6 @@ public sealed record AccountDossierDto(
     DateTime? LastLoginAtUtc,
     IReadOnlyList<AccountClubMembershipDto> ClubMemberships,
     IReadOnlyList<SetupCustomFieldDto> CustomFields,
-    byte[]? RowVersion = null
+    byte[]? RowVersion = null,
+    AccountPrincipalContextDto? PrincipalContext = null
 );

@@ -20,6 +20,19 @@ public sealed partial class AccountController
         SendResult(new GetAccountGovernanceQuery(), ct);
 
     /// <summary>
+    /// Searches administrator colleagues strictly within the caller's tenancy boundary
+    /// (or platform scope for Platform Sovereign administrators) for authority delegation.
+    /// </summary>
+    [HttpGet("colleagues")]
+    [ProducesResponseType(typeof(IReadOnlyList<AccountColleagueOptionDto>), StatusCodes.Status200OK)]
+    public Task<IActionResult> SearchColleagues(
+        [FromQuery(Name = "q")] string? q = null,
+        [FromQuery] string? search = null,
+        [FromQuery] int limit = 25,
+        CancellationToken ct = default
+    ) => SendResult(new GetAccountColleaguesQuery(q ?? search, Math.Clamp(limit, 1, 50)), ct);
+
+    /// <summary>
     /// Executes a governance action such as creating a timed authority delegation.
     /// </summary>
     [HttpPost("governance")]

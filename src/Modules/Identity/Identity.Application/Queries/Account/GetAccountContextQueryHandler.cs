@@ -1,12 +1,14 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Identity.Application.Behaviors;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Account;
@@ -22,9 +24,13 @@ public sealed class GetAccountContextQueryHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
-    private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
+    private readonly ISudoService _sudoService;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly IAccountPrincipalContextResolver? _principalResolver;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountContextQueryHandler"/>.
@@ -35,9 +41,13 @@ public sealed class GetAccountContextQueryHandler
         IRefreshTokenRepository refreshTokenRepository,
         IAdminPasskeyRepository passkeyRepository,
         ISovereignAccountRepository sovereignRepository,
-        ISovereignAccountSecurityEvaluator securityEvaluator,
+        ISudoService sudoService,
         IMapper mapper,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAccountPrincipalContextResolver? principalResolver = null,
+        IIdEncryptionService? idEncryption = null,
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null,
+        IFeatureChecker? featureChecker = null
     )
     {
         _currentUser = currentUser;
@@ -45,9 +55,13 @@ public sealed class GetAccountContextQueryHandler
         _refreshTokenRepository = refreshTokenRepository;
         _passkeyRepository = passkeyRepository;
         _sovereignRepository = sovereignRepository;
-        _securityEvaluator = securityEvaluator;
+        _sudoService = sudoService;
         _mapper = mapper;
         _l = localizer;
+        _principalResolver = principalResolver;
+        _idEncryption = idEncryption;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -83,27 +97,112 @@ public sealed class GetAccountContextQueryHandler
             score >= 90 ? "Zero-Trust Sovereign"
             : score >= 75 ? "Hardened Enterprise"
             : "Standard Protected";
-        var (sudoActive, sudoExpiresAt) = _securityEvaluator.GetSudoElevationStatus(adminId);
+        var sudoStatus = await _sudoService.GetStatusAsync(adminId, ct);
+
+        AccountPrincipalContextDto principalContext;
+        if (_principalResolver is not null)
+        {
+            principalContext = await _principalResolver.ResolveAsync(admin, ct);
+        }
+        else if (_idEncryption is not null)
+        {
+            principalContext = await new AccountPrincipalContextResolver(
+                _sovereignRepository,
+                _idEncryption,
+                _currentUser
+            ).ResolveAsync(admin, ct);
+        }
+        else
+        {
+            var isPlatform = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
+            principalContext = new AccountPrincipalContextDto(
+                PrincipalKind: isPlatform ? "PlatformAdmin" : "TenantUser",
+                IsSuperAdmin: admin.IsSuperAdmin || admin.IsProtected,
+                ControlPlaneLabel: isPlatform
+                    ? "Platform Sovereign"
+                    : (admin.Tenant?.Name ?? admin.ClubAffiliation ?? "Tenant Workspace"),
+                ActiveTenantId: null,
+                ActiveTenantName: isPlatform ? null : admin.Tenant?.Name,
+                ActiveBranchId: null,
+                ActiveBranchName: isPlatform ? null : admin.ActiveBranchName,
+                IsSolePrimaryOwner: false,
+                HasStandingRootAuthority: isPlatform && (admin.IsSuperAdmin || admin.IsProtected),
+                AvailableBranches: Array.Empty<AccountBranchOptionDto>()
+            );
+        }
+
+        var isPlatformAdmin = string.Equals(
+            principalContext.PrincipalKind,
+            "PlatformAdmin",
+            StringComparison.Ordinal
+        );
+
+        string? supportPin = null;
+        if (!isPlatformAdmin)
+        {
+            var rawPin = secProfile?.SupportVerificationPin;
+            if (!string.IsNullOrWhiteSpace(rawPin) && !string.Equals(rawPin, "842-910", StringComparison.Ordinal))
+            {
+                supportPin = rawPin;
+            }
+            else
+            {
+                var pin = RandomNumberGenerator.GetInt32(100000, 1000000);
+                supportPin = $"{pin / 1000:000}-{pin % 1000:000}";
+            }
+        }
+
+        string? editionName = null;
+        if (!isPlatformAdmin && admin.TenantId.HasValue && _subscriptionStatusProvider is not null)
+        {
+            var subStatus = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                admin.TenantId.Value,
+                ct
+            );
+            editionName = subStatus?.EditionName;
+        }
 
         var hud = new AccountTelemetryHudDto(
             score,
             tierLabel,
-            sudoActive,
-            sudoExpiresAt,
-            Math.Max(1, sessions.Count),
+            sudoStatus.IsActive,
+            sudoStatus.ExpiresAtUtc,
+            sessions.Count,
             passkeys.Count,
             admin.IsTwoFactorEnabled,
-            mapped.EditionName,
-            mapped.ActiveBranchName,
+            editionName,
+            principalContext.ActiveBranchName,
             admin.IsAvailableForOperations,
-            secProfile?.SupportVerificationPin ?? "842-910"
+            supportPin
         );
 
         var enrichedAdmin = mapped with
         {
             BackupCodesRemaining = backupCodesRemaining,
             SecurityScore = score,
+            EditionName = editionName,
+            ActiveBranchName = principalContext.ActiveBranchName,
+            ClubAffiliation = isPlatformAdmin ? null : principalContext.ActiveTenantName,
         };
+
+        var configuredExternalIdpCount = 0;
+        if (isPlatformAdmin)
+        {
+            var idps = await _sovereignRepository.GetIdentityProvidersWithLinksAsync(
+                adminId,
+                null,
+                ct
+            );
+            configuredExternalIdpCount = idps?.Count ?? 0;
+        }
+
+        var featureFlags = await AccountFeatureGateEvaluator.ResolveAccountFeatureFlagsAsync(
+            isPlatformAdmin,
+            configuredExternalIdpCount,
+            admin.TenantId,
+            _featureChecker,
+            ct
+        );
 
         return new AccountContextDto(
             enrichedAdmin,
@@ -114,7 +213,9 @@ public sealed class GetAccountContextQueryHandler
             pref?.PrivacyBlurEnabled ?? false,
             pref?.LanguageCode ?? "en",
             pref?.OperatingTimezone ?? "Africa/Cairo",
-            pref?.NumeralSystem ?? "latn"
+            pref?.NumeralSystem ?? "latn",
+            principalContext,
+            featureFlags
         );
     }
 

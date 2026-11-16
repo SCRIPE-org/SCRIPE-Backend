@@ -115,6 +115,11 @@ public static class FeatureGatePolicyRegistry
         "CreateAccountBillingItemCommand",
         "CreateAccountIntegrationItemCommand",
         "DeleteAccountIntegrationItemCommand",
+        "BeginSudoPasskeyCommand",
+        "VerifySudoCommand",
+        "LockSudoCommand",
+        "RollPersonalAccessTokenCommand",
+        "ForceChangePasswordCommand",
     };
 
     // Category D: Provider Webhook / Internal / Subcommands / Queries (Safe & Non-billable)

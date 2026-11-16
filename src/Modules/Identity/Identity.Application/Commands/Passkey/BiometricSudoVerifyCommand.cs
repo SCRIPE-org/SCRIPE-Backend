@@ -14,7 +14,9 @@ public sealed record BiometricSudoVerifyCommand(
     string AuthenticatorDataBase64,
     string ClientDataJsonBase64,
     string SignatureBase64,
-    object? ClientExtensionResults = null
+    object? ClientExtensionResults = null,
+    string? ChallengeToken = null,
+    string? UserHandleBase64 = null
 ) : ICommand<SudoVerifyResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

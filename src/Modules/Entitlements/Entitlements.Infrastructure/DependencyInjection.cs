@@ -147,6 +147,9 @@ public static class DependencyInjection
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
         services.AddSingleton<FeatureCache>();
         services.AddSingleton<IFeatureCache>(sp => sp.GetRequiredService<FeatureCache>());
+        services.AddSingleton<Core.Application.Caching.ITenantFeatureCacheInvalidator>(sp =>
+            sp.GetRequiredService<FeatureCache>()
+        );
 
         // FeatureChecker: Singleton — REPLACES the Core NoOpFeatureChecker
         // This is the key registration: when the Entitlements module is loaded,

@@ -819,10 +819,15 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("admin_id");
 
+                    b.Property<string>("AttachmentMode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("attachment_mode");
+
                     b.Property<string>("AttestationType")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("attestation_type");
 
                     b.Property<DateTime>("CreatedAt")
@@ -849,13 +854,24 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.Property<string>("DeviceName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("device_name");
+
+                    b.Property<string>("DeviceType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("device_type");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("IsBackedUp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_backed_up");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
@@ -899,9 +915,14 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("signature_counter");
 
                     b.Property<string>("Transports")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("transports");
+
+                    b.Property<byte[]>("UserHandle")
+                        .HasMaxLength(256)
+                        .HasColumnType("bytea")
+                        .HasColumnName("user_handle");
 
                     b.HasKey("Id");
 
@@ -2859,6 +2880,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("admin_id");
 
+                    b.Property<string>("AllowedCidrsJson")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("allowed_cidrs_json");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2874,6 +2900,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
 
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -2923,6 +2954,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)")
                         .HasColumnName("revoked_reason");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("ScopesJson")
                         .IsRequired()
@@ -5267,6 +5304,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(200)")
                         .HasColumnName("challenge");
 
+                    b.Property<string>("ChallengeToken")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("challenge_token");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -5312,16 +5354,25 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<string>("OptionsJson")
+                        .HasMaxLength(50000)
+                        .HasColumnType("character varying(50000)")
+                        .HasColumnName("options_json");
+
                     b.Property<string>("Origin")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
                         .HasColumnName("origin");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ChallengeToken");
+
                     b.HasIndex("ExpiresAt");
 
                     b.HasIndex("AdminId", "CeremonyType");
+
+                    b.HasIndex("Challenge", "CeremonyType");
 
                     b.ToTable("web_authn_challenges", "identity");
                 });

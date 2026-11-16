@@ -37,12 +37,19 @@ public sealed class MustChangePasswordMiddleware
             @"^/api/v\d+/admins/[^/]+/change-password$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled
         ),
+        // Force password change on first login (MMC-parity flow)
+        new(
+            @"^/api/v\d+/auth/admin/force-change-password$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled
+        ),
         // Get current principal profile
         new(@"^/api/v\d+/auth/admin/principal$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        // Refresh token
+        // Refresh token (admin + user active routes)
         new(@"^/api/v\d+/auth/admin/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^/api/v\d+/auth/user/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // Logout
         new(@"^/api/v\d+/auth/admin/logout$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^/api/v\d+/auth/user/logout$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // Revoke tokens
         new(@"^/api/v\d+/auth/admin/revoke$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // Also allow the non-versioned paths (when API versioning maps them)
@@ -50,9 +57,15 @@ public sealed class MustChangePasswordMiddleware
             @"^/api/admins/[^/]+/change-password$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled
         ),
+        new(
+            @"^/api/auth/admin/force-change-password$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled
+        ),
         new(@"^/api/auth/admin/principal$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^/api/auth/admin/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^/api/auth/user/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^/api/auth/admin/logout$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^/api/auth/user/logout$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^/api/auth/admin/revoke$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         // Health checks are always allowed
         new(@"^/health", RegexOptions.IgnoreCase | RegexOptions.Compiled),

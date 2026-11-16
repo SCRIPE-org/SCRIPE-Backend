@@ -34,12 +34,24 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
         if (existing is not null)
         {
+            if (!tenantId.HasValue)
+            {
+                if (existing.SupportVerificationPin == "842-910")
+                {
+                    existing.SupportVerificationPin = null;
+                    existing.SupportPinExpiresAtUtc = null;
+                }
+                return existing;
+            }
+
             if (
-                existing.SupportPinExpiresAtUtc is null
+                string.IsNullOrWhiteSpace(existing.SupportVerificationPin)
+                || existing.SupportVerificationPin == "842-910"
+                || existing.SupportPinExpiresAtUtc is null
                 || existing.SupportPinExpiresAtUtc <= DateTime.UtcNow
             )
             {
-                existing.SupportVerificationPin = GenerateSupportPin(adminId);
+                existing.SupportVerificationPin = GenerateSupportPin();
                 existing.SupportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15);
             }
             return existing;
@@ -51,8 +63,8 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             AdminId = adminId,
             TenantId = tenantId,
             AllowedCidrsJson = "[\"0.0.0.0/0\"]",
-            SupportVerificationPin = GenerateSupportPin(adminId),
-            SupportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
+            SupportVerificationPin = tenantId.HasValue ? GenerateSupportPin() : null,
+            SupportPinExpiresAtUtc = tenantId.HasValue ? DateTime.UtcNow.AddMinutes(15) : null,
         };
 
         _db.AdminSecurityProfiles.Add(created);

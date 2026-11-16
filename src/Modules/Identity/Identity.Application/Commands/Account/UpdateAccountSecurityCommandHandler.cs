@@ -23,12 +23,14 @@ public sealed class UpdateAccountSecurityCommandHandler
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
-    private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ISender _sender;
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
+    private readonly IAccountRevocationCache? _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateAccountSecurityCommandHandler"/>.
@@ -38,24 +40,28 @@ public sealed class UpdateAccountSecurityCommandHandler
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         ISovereignAccountRepository sovereignRepository,
-        ISovereignAccountSecurityEvaluator securityEvaluator,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ISender sender,
         ILocalizer localizer,
-        INotificationService? notificationService = null
+        INotificationService? notificationService = null,
+        IAccountRevocationCache? revocationCache = null,
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
+        ISudoService? sudoService = null
     )
     {
         _currentUser = currentUser;
         _adminRepository = adminRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _sovereignRepository = sovereignRepository;
-        _securityEvaluator = securityEvaluator;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _sender = sender;
         _l = localizer;
         _notificationService = notificationService;
+        _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -89,6 +95,19 @@ public sealed class UpdateAccountSecurityCommandHandler
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
                 "CONFLICT: Your security profile was modified by another session. Please refresh and retry."
+            );
+        }
+
+        if (p.ElevateSudo)
+        {
+            await _auditService.LogSecurityEventAsync(
+                "Account.SudoDirectElevationBlocked",
+                JsonSerializer.Serialize(new { AdminId = adminId }),
+                ct
+            );
+            return Error.Forbidden(
+                "Identity.SudoEndpointRequired",
+                "Direct Sudo elevation via PUT /api/v1/account/security is disabled. Verify via POST /api/v1/auth/sudo/verify."
             );
         }
 
@@ -134,16 +153,6 @@ public sealed class UpdateAccountSecurityCommandHandler
             }
         }
 
-        if (p.ElevateSudo)
-        {
-            _securityEvaluator.GrantSudoElevation(adminId);
-            await _auditService.LogSecurityEventAsync(
-                "Account.SudoElevated",
-                JsonSerializer.Serialize(new { AdminId = adminId, WindowMinutes = 15 }),
-                ct
-            );
-        }
-
         if (p.AllowedCidrs is not null)
         {
             secProfile.AllowedCidrsJson = JsonSerializer.Serialize(p.AllowedCidrs);
@@ -163,6 +172,17 @@ public sealed class UpdateAccountSecurityCommandHandler
         );
         if (conflict is not null)
             return conflict;
+
+        if (p.TriggerEmergencyLockdown)
+        {
+            // Immediately invalidate all issued access tokens across all devices, drop live
+            // audit stream subscriptions, and lock any active Sudo elevation on this session.
+            _auditHubSubscriptions?.RequestAdminRevocation(adminId);
+            if (_revocationCache is not null)
+                await _revocationCache.MarkRevokedAsync(adminId, ct);
+            if (_sudoService is not null)
+                await _sudoService.LockAsync(adminId, ct);
+        }
 
         return await _sender.Send(new GetAccountSecurityQuery(), ct);
     }

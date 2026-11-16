@@ -13,8 +13,11 @@ public sealed record CompletePasskeyRegistrationCommand(
     string AttestationObjectBase64,
     string ClientDataJsonBase64,
     string DeviceName,
-    string? Transports,
-    object? ClientExtensionResults = null
+    IReadOnlyList<string>? Transports = null,
+    object? ClientExtensionResults = null,
+    string? ChallengeToken = null,
+    string? AttestationMode = null,
+    string? CredentialIdBase64 = null
 ) : ICommand<PasskeyRegistrationResult>, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>

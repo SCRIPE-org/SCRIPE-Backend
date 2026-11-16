@@ -113,4 +113,8 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
     {
         return await AsQueryable().Where(p => p.AdminId == adminId && !p.IsDeleted).ToListAsync(ct);
     }
+
+    /// <inheritdoc />
+    public Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default) =>
+        AsNoTracking().CountAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
 }

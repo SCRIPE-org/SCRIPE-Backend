@@ -820,10 +820,15 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("AdminId");
 
+                    b.Property<string>("AttachmentMode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("AttachmentMode");
+
                     b.Property<string>("AttestationType")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
                         .HasColumnName("AttestationType");
 
                     b.Property<DateTime>("CreatedAt")
@@ -850,13 +855,24 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.Property<string>("DeviceName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("DeviceName");
+
+                    b.Property<string>("DeviceType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("DeviceType");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsBackedUp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsBackedUp");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
@@ -900,9 +916,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnName("SignatureCounter");
 
                     b.Property<string>("Transports")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("Transports");
+
+                    b.Property<byte[]>("UserHandle")
+                        .HasMaxLength(256)
+                        .HasColumnType("varbinary(256)")
+                        .HasColumnName("UserHandle");
 
                     b.HasKey("Id");
 
@@ -2863,6 +2884,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("AdminId");
 
+                    b.Property<string>("AllowedCidrsJson")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)")
+                        .HasColumnName("AllowedCidrsJson");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -2878,6 +2904,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Description");
 
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("datetime2")
@@ -2927,6 +2958,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)")
                         .HasColumnName("RevokedReason");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("varbinary(16)")
+                        .HasColumnName("RowVersion");
 
                     b.Property<string>("ScopesJson")
                         .IsRequired()
@@ -5275,6 +5312,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("Challenge");
 
+                    b.Property<string>("ChallengeToken")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("ChallengeToken");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -5320,16 +5362,25 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<string>("OptionsJson")
+                        .HasMaxLength(50000)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("OptionsJson");
+
                     b.Property<string>("Origin")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
                         .HasColumnName("Origin");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ChallengeToken");
+
                     b.HasIndex("ExpiresAt");
 
                     b.HasIndex("AdminId", "CeremonyType");
+
+                    b.HasIndex("Challenge", "CeremonyType");
 
                     b.ToTable("WebAuthnChallenges", "identity");
                 });

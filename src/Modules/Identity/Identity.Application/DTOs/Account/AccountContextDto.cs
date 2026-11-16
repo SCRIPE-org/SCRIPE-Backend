@@ -23,5 +23,7 @@ public sealed record AccountContextDto(
     bool PrivacyBlurEnabled,
     string LanguageCode,
     string OperatingTimezone,
-    string NumeralSystem
+    string NumeralSystem,
+    AccountPrincipalContextDto? PrincipalContext = null,
+    AccountFeatureFlagsDto? FeatureFlags = null
 );

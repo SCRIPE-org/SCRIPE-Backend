@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Identity.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -201,15 +202,34 @@ public sealed partial class SovereignAccountRepository
         CancellationToken ct = default
     )
     {
-        var activeAdmins = await _db
-            .Admins.IgnoreQueryFilters()
-            .AsNoTracking()
-            .CountAsync(a => a.TenantId == tenantId && !a.IsDeleted && a.IsActive, ct);
+        var activeAdmins =
+            tenantId is null
+                ? await _db
+                    .Admins.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .CountAsync(a => a.TenantId == null && !a.IsDeleted && a.IsActive, ct)
+                : await _db
+                    .Admins.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .CountAsync(a => a.TenantId == tenantId && !a.IsDeleted && a.IsActive, ct);
 
-        var activeRoles = await _db
-            .Roles.IgnoreQueryFilters()
-            .AsNoTracking()
-            .CountAsync(r => (r.TenantId == tenantId || r.TenantId == null) && !r.IsDeleted, ct);
+        var activeRoles =
+            tenantId is null
+                ? await _db
+                    .Roles.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .CountAsync(r => r.TenantId == null && !r.IsDeleted && r.IsActive, ct)
+                : await _db
+                    .Roles.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .CountAsync(
+                        r =>
+                            r.TenantId == tenantId
+                            && !r.IsSystem
+                            && !r.IsDeleted
+                            && r.IsActive,
+                        ct
+                    );
 
         var activePasskeys = await _db
             .AdminPasskeys.IgnoreQueryFilters()
@@ -217,20 +237,23 @@ public sealed partial class SovereignAccountRepository
             .CountAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
 
         var activeBranches =
-            tenantId == null
+            tenantId is null
                 ? 1
                 : await _db
                     .Tenants.IgnoreQueryFilters()
                     .AsNoTracking()
                     .CountAsync(
-                        t => (t.Id == tenantId || t.ParentTenantId == tenantId) && !t.IsDeleted,
+                        t =>
+                            (t.Id == tenantId || t.ParentTenantId == tenantId)
+                            && !t.IsDeleted
+                            && t.IsActive,
                         ct
                     );
 
         return new TenantResourceUsageCounts(
-            Math.Max(1, activeAdmins),
-            Math.Max(1, activeRoles),
-            Math.Max(1, activeBranches),
+            activeAdmins,
+            activeRoles,
+            activeBranches,
             activePasskeys
         );
     }
@@ -260,10 +283,9 @@ public sealed partial class SovereignAccountRepository
         return string.IsNullOrWhiteSpace(full) ? admin.Username : full;
     }
 
-    private static string GenerateSupportPin(Guid adminId)
+    private static string GenerateSupportPin()
     {
-        var seed = Math.Abs(HashCode.Combine(adminId, DateTime.UtcNow.Date, DateTime.UtcNow.Hour));
-        var pin = (seed % 900000) + 100000;
+        var pin = RandomNumberGenerator.GetInt32(100000, 1000000);
         return $"{pin / 1000:000}-{pin % 1000:000}";
     }
 }

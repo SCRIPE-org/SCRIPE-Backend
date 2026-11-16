@@ -63,8 +63,9 @@ public sealed class SovereignAccountPlanAndPurityTests
 
         Assert.True(result.IsSuccess);
         Assert.True(result.Value.IsPlatformSovereign);
-        Assert.Equal("Platform Sovereign Tier — Unrestricted System Access", result.Value.EditionDisplayName);
-        Assert.Contains(result.Value.Quotas, q => q.QuotaCode == "Identity.MaxAdmins" && q.IsUnlimited);
+        Assert.Equal("Platform Sovereign Control Plane", result.Value.EditionDisplayName);
+        Assert.Null(result.Value.SupportVerificationPin);
+        Assert.Contains(result.Value.Quotas, q => q.QuotaCode == "Identity.Admins.MaxPerTenant" && q.IsUnlimited);
         await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -86,9 +87,10 @@ public sealed class SovereignAccountPlanAndPurityTests
         var secHandler = new GetAccountSecurityQueryHandler(
             _ctx.CurrentUser,
             _ctx.AdminRepo,
-            Substitute.For<IAdminPasskeyRepository>(),
+            _ctx.PasskeyRepo,
             _ctx.SovereignRepo,
-            new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo, _ctx.Cache),
+            new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo),
+            _ctx.SudoService,
             _ctx.IdEncryption,
             _ctx.Localizer
         );

@@ -8,6 +8,7 @@ using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Account;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -30,6 +31,11 @@ public sealed class CreateAccountIntegrationItemCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
+    private readonly IAdminRepository? _adminRepository;
+    private readonly IPermissionRepository? _permissionRepository;
+    private readonly ITenantPermissionRepository? _tenantPermissionRepository;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateAccountIntegrationItemCommandHandler"/>.
@@ -41,7 +47,12 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ILocalizer localizer,
-        INotificationService? notificationService = null
+        INotificationService? notificationService = null,
+        IAdminRepository? adminRepository = null,
+        IPermissionRepository? permissionRepository = null,
+        ITenantPermissionRepository? tenantPermissionRepository = null,
+        IFeatureChecker? featureChecker = null,
+        IQuotaCounterService? quotaCounterService = null
     )
     {
         _currentUser = currentUser;
@@ -51,6 +62,11 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         _auditService = auditService;
         _l = localizer;
         _notificationService = notificationService;
+        _adminRepository = adminRepository;
+        _permissionRepository = permissionRepository;
+        _tenantPermissionRepository = tenantPermissionRepository;
+        _featureChecker = featureChecker;
+        _quotaCounterService = quotaCounterService;
     }
 
     /// <summary>
@@ -65,25 +81,165 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         var p = request.Payload;
+        if (!string.Equals(p.ItemType, "PAT", StringComparison.OrdinalIgnoreCase))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Only Personal Access Tokens (PAT) are supported."
+            );
+        }
+
+        if (
+            !AccountScopePolicyHelper.TryValidateCidrs(
+                p.AllowedCidrs,
+                out var allowedCidrs,
+                out var cidrError
+            )
+        )
+        {
+            return cidrError!;
+        }
+
+        var admin = _adminRepository is not null
+            ? await _adminRepository.GetWithRolesAsync(adminId, ct)
+            : null;
+        if (_adminRepository is not null && admin is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        var tenantId = admin?.TenantId ?? _currentUser.TenantId;
+        if (tenantId is Guid tid && tid != Guid.Empty)
+        {
+            if (
+                _featureChecker is not null
+                && !await AccountFeatureGateEvaluator.IsIntegrationsApiKeysEnabledAsync(
+                    _featureChecker,
+                    tid,
+                    ct
+                )
+            )
+            {
+                return Error.Forbidden(
+                    "Entitlements.FeatureDisabled",
+                    "Personal Access Tokens are not enabled for your organization's subscription tier."
+                );
+            }
+
+            var maxLimit = _featureChecker is not null
+                ? await _featureChecker.GetLimitAsync(
+                    tid,
+                    "Integrations.ApiKeys.MaxPerTenant",
+                    ct
+                )
+                : -1;
+            QuotaStatusSnapshot? snapshot = null;
+            if (_quotaCounterService is not null)
+            {
+                snapshot = await _quotaCounterService.GetQuotaStatusAsync(
+                    tid,
+                    QuotaResourceTypes.ApiKey,
+                    ct
+                );
+                if (
+                    snapshot is not null
+                    && snapshot.IsEnforced
+                    && maxLimit < 0
+                    && snapshot.MaxLimit >= 0
+                )
+                {
+                    maxLimit = snapshot.MaxLimit;
+                }
+            }
+
+            if (maxLimit >= 0)
+            {
+                var nowUtc = DateTime.UtcNow;
+                var existingPats =
+                    (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
+                var activePatCount = existingPats.Count(patItem =>
+                    !patItem.IsDeleted
+                    && patItem.RevokedAtUtc is null
+                    && patItem.ExpiresAtUtc > nowUtc
+                );
+                var effectiveCount =
+                    snapshot is not null && snapshot.IsEnforced
+                        ? Math.Max(activePatCount, snapshot.Used + snapshot.Reserved)
+                        : activePatCount;
+
+                if (
+                    effectiveCount >= maxLimit
+                    || (
+                        snapshot is not null
+                        && snapshot.IsEnforced
+                        && snapshot.MaxLimit >= 0
+                        && snapshot.RemainingSlots <= 0
+                    )
+                )
+                {
+                    return Error.Validation(
+                        ErrorCodes.QuotaExceeded,
+                        $"Personal Access Token quota reached ({effectiveCount}/{maxLimit}). Revoke an existing token or upgrade your subscription tier."
+                    );
+                }
+            }
+        }
+
+        var capability = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
+            admin,
+            _currentUser,
+            _permissionRepository,
+            _tenantPermissionRepository,
+            ct
+        );
+
+        capability = await AccountFeatureGateEvaluator.FilterCapabilitiesByFeaturesAsync(
+            capability,
+            tenantId,
+            _featureChecker,
+            ct
+        );
+
+        if (
+            !AccountScopePolicyHelper.TryValidateRequestedPermissions(
+                p.Scopes,
+                capability,
+                defaultToReadOnlyWhenNull: true,
+                out var scopes,
+                out var scopeError
+            )
+        )
+        {
+            return scopeError!;
+        }
+
         var rawPat =
             $"scr_pat_{Convert.ToHexString(RandomNumberGenerator.GetBytes(20)).ToLowerInvariant()}";
         var prefix = $"{rawPat[..14]}...";
-        var scopes = p.Scopes?.ToList() ?? ["identity:read"];
 
         var pat = new PersonalAccessToken
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId,
             Name = p.Name.Trim(),
+            Description = string.IsNullOrWhiteSpace(p.Description) ? null : p.Description.Trim(),
             TokenPrefix = prefix,
             TokenHash = SovereignAccountSecurityEvaluator.HashSha256(rawPat),
             ScopesJson = JsonSerializer.Serialize(scopes),
+            AllowedCidrsJson = allowedCidrs.Count > 0 ? JsonSerializer.Serialize(allowedCidrs) : null,
             ExpiresAtUtc = DateTime.UtcNow.AddDays(Math.Clamp(p.ExpiresInDays, 1, 365)),
         };
 
         await _sovereignRepository.AddPersonalAccessTokenAsync(pat, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (tenantId is Guid savedTid && savedTid != Guid.Empty && _quotaCounterService is not null)
+        {
+            await _quotaCounterService.IncrementUsedAsync(
+                savedTid,
+                QuotaResourceTypes.ApiKey,
+                ct
+            );
+        }
 
         await _auditService.LogSecurityEventAsync(
             "Account.PersonalAccessTokenCreated",
@@ -94,6 +250,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
                     PatId = pat.Id,
                     pat.Name,
                     Scopes = scopes,
+                    AllowedCidrsCount = allowedCidrs.Count,
                 }
             ),
             ct

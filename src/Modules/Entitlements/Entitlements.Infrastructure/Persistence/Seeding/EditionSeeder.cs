@@ -832,6 +832,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "0",
             ["Identity.Session.MaxConcurrent"] = "0",
             ["Identity.SecurityPage.Enabled"] = "false",
+            ["Identity.VacationDelegation"] = "false",
             ["Identity.2FA.Enabled"] = "false",
             ["Identity.ExternalLogin.Enabled"] = "false",
             // ── Identity: External Providers & OAuth Apps ──
@@ -1085,6 +1086,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "60",
             ["Identity.Session.MaxConcurrent"] = "5",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.VacationDelegation"] = "false",
             ["Identity.2FA.Enabled"] = "true",
             ["Identity.ExternalLogin.Enabled"] = "true",
             // ── Identity: External Providers & OAuth Apps ──
@@ -1363,6 +1365,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "120",
             ["Identity.Session.MaxConcurrent"] = "-1",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.VacationDelegation"] = "true",
             ["Identity.2FA.Enabled"] = "true",
             ["Identity.ExternalLogin.Enabled"] = "true",
             // ── Identity: External Providers & OAuth Apps ──
@@ -1597,6 +1600,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "0",
             ["Identity.Session.MaxConcurrent"] = "0",
             ["Identity.SecurityPage.Enabled"] = "false",
+            ["Identity.VacationDelegation"] = "false",
             ["Identity.2FA.Enabled"] = "false",
             ["Identity.ExternalLogin.Enabled"] = "false",
             ["Identity.IdentityProviders.Enabled"] = "false",
@@ -1798,6 +1802,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "60",
             ["Identity.Session.MaxConcurrent"] = "5",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.VacationDelegation"] = "false",
             ["Identity.2FA.Enabled"] = "true",
             ["Identity.ExternalLogin.Enabled"] = "true",
             ["Identity.IdentityProviders.Enabled"] = "true",

@@ -30,6 +30,27 @@ public sealed partial class AccountController
     ) => SendIdempotentResult(new CreateAccountIntegrationItemCommand(request), ct);
 
     /// <summary>
+    /// Updates metadata, least-privilege scopes, CIDR restrictions, or expiration of an active Personal Access Token.
+    /// </summary>
+    [HttpPut("integrations/pats/{patId}")]
+    [ProducesResponseType(typeof(AccountPersonalAccessTokenDto), StatusCodes.Status200OK)]
+    public Task<IActionResult> UpdatePersonalAccessToken(
+        string patId,
+        [FromBody] UpdatePersonalAccessTokenRequest request,
+        CancellationToken ct
+    ) => SendIdempotentResult(new UpdatePersonalAccessTokenCommand(patId, request), ct);
+
+    /// <summary>
+    /// Rotates the secret hash of an active Personal Access Token while preserving metadata and CIDR rules.
+    /// </summary>
+    [HttpPost("integrations/pats/{patId}/roll")]
+    [ProducesResponseType(typeof(CreatedAccountIntegrationItemResultDto), StatusCodes.Status200OK)]
+    public Task<IActionResult> RollPersonalAccessToken(
+        string patId,
+        CancellationToken ct
+    ) => SendIdempotentResult(new RollPersonalAccessTokenCommand(patId), ct);
+
+    /// <summary>
     /// Revokes or deletes an integration item owned by the current administrator.
     /// </summary>
     [HttpDelete("integrations/{itemType}/{itemId}")]

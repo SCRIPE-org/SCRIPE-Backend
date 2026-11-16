@@ -22,6 +22,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Confirm2FACommandHandler"/> class.
@@ -32,7 +33,8 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
-        INotificationService? notificationService = null
+        INotificationService? notificationService = null,
+        IFeatureChecker? featureChecker = null
     )
     {
         _adminRepository = adminRepository;
@@ -41,6 +43,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         _auditService = auditService;
         _l = localizer;
         _notificationService = notificationService;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -52,6 +55,16 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (
+            admin.TenantId is Guid tid
+            && tid != Guid.Empty
+            && _featureChecker is not null
+            && !await _featureChecker.IsEnabledAsync(tid, "Identity.2FA.Enabled", ct)
+        )
+        {
+            return Error.Forbidden("Entitlements.FeatureDisabled", _l["feature.notAvailable"]);
         }
 
         if (admin.IsTwoFactorEnabled)

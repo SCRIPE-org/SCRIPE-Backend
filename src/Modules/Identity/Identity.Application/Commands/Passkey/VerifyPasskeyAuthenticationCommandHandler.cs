@@ -8,6 +8,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -15,8 +16,9 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Verify passkey authentication — validates the assertion response,
-/// performs all standard login checks, and issues JWT tokens.
+/// Verify passkey authentication — consumes the challenge atomically on first attempt,
+/// validates credential ownership, executes <c>Fido2NetLib</c> assertion verification,
+/// performs standard account health checks, and issues JWT tokens.
 /// </summary>
 public sealed partial class VerifyPasskeyAuthenticationHandler
     : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
@@ -37,6 +39,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     private readonly ILogger<VerifyPasskeyAuthenticationHandler> _logger;
     private readonly IOptions<SecurityOptions> _securityOptions;
     private readonly IMemoryCache? _cache;
+    private readonly IDistributedCache? _distributedCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyPasskeyAuthenticationHandler"/> class.
@@ -57,7 +60,8 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         ILocalizer l,
         ILogger<VerifyPasskeyAuthenticationHandler> logger,
         IOptions<SecurityOptions> securityOptions,
-        IMemoryCache? cache = null
+        IMemoryCache? cache = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _adminRepository = adminRepository;
@@ -76,6 +80,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         _logger = logger;
         _securityOptions = securityOptions;
         _cache = cache;
+        _distributedCache = distributedCache;
     }
 
     /// <summary>
@@ -86,12 +91,37 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         CancellationToken ct
     )
     {
-        var passkey = await _passkeyRepository.GetByCredentialIdAsync(
-            request.CredentialIdBase64,
+        // Consume the challenge atomically FIRST to prevent concurrent replay races.
+        var consumedChallenge = await PasskeyChallengeStore.ConsumeAtomicallyAsync(
+            _challengeRepository,
+            request.ClientDataJsonBase64,
+            "authentication",
+            expectedAdminId: null,
+            challengeToken: request.ChallengeToken,
+            _distributedCache,
+            _cache,
             ct
         );
+
+        if (consumedChallenge is null)
+        {
+            _logger.LogWarning(
+                "Passkey authentication rejected: no valid authentication challenge found (hasChallengeToken: {HasChallengeToken}).",
+                !string.IsNullOrWhiteSpace(request.ChallengeToken)
+            );
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                "No valid authentication challenge found. Please restart login."
+            );
+        }
+
+        var passkey = await FindPasskeyByAnyEncodingAsync(request.CredentialIdBase64, ct);
         if (passkey is null)
         {
+            _logger.LogWarning(
+                "Passkey authentication rejected: unknown credential ID (length {Length}).",
+                request.CredentialIdBase64.Length
+            );
             await _auditService.LogLoginAttemptAsync(
                 "passkey",
                 false,
@@ -102,39 +132,55 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-        Guid adminId;
-        if (!string.IsNullOrEmpty(request.UserHandleBase64))
+        byte[]? userHandleBytes = null;
+        if (!string.IsNullOrWhiteSpace(request.UserHandleBase64))
         {
-            try
+            userHandleBytes = WebAuthnChallengeHelper.FromBase64Url(request.UserHandleBase64);
+            if (userHandleBytes.Length != 16)
             {
-                var userHandleBytes = Convert.FromBase64String(request.UserHandleBase64);
-                adminId = new Guid(userHandleBytes);
-            }
-            catch
-            {
+                _logger.LogWarning(
+                    "Passkey authentication rejected for passkey {PasskeyId} (admin {AdminId}): unexpected userHandle byte length {Length}.",
+                    passkey.Id,
+                    passkey.AdminId,
+                    userHandleBytes.Length
+                );
                 return Error.Unauthorized(
                     ErrorCodes.InvalidCredentials,
                     _l["auth.invalidCredentials"]
                 );
             }
 
-            if (passkey.AdminId != adminId)
+            var claimedAdminId = new Guid(userHandleBytes);
+            if (passkey.AdminId != claimedAdminId)
             {
+                _logger.LogWarning(
+                    "Passkey authentication rejected for passkey {PasskeyId}: claimed userHandle admin {ClaimedAdminId} does not match passkey owner {OwnerAdminId}.",
+                    passkey.Id,
+                    claimedAdminId,
+                    passkey.AdminId
+                );
                 return Error.Unauthorized(
                     ErrorCodes.InvalidCredentials,
                     _l["auth.invalidCredentials"]
                 );
             }
         }
-        else
+
+        if (consumedChallenge.AdminId.HasValue && consumedChallenge.AdminId.Value != passkey.AdminId)
         {
-            adminId = passkey.AdminId;
+            _logger.LogWarning(
+                "Passkey authentication rejected for passkey {PasskeyId}: challenge bound to admin {ChallengeAdminId} does not match passkey owner {OwnerAdminId}.",
+                passkey.Id,
+                consumedChallenge.AdminId.Value,
+                passkey.AdminId
+            );
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-
-        var verificationResult = await VerifyChallengeAndAssertionAsync(
+        var verificationResult = await VerifyAssertionAndAccountHealthAsync(
             passkey,
-            adminId,
+            consumedChallenge,
+            userHandleBytes,
             request,
             ct
         );
@@ -142,5 +188,30 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             return verificationResult.Error;
 
         return await IssuePasskeyTokenResponseAsync(verificationResult.Value, request, ct);
+    }
+
+    private async Task<AdminPasskey?> FindPasskeyByAnyEncodingAsync(
+        string credentialIdInput,
+        CancellationToken ct
+    )
+    {
+        var rawBytes = WebAuthnChallengeHelper.FromBase64Url(credentialIdInput);
+        if (rawBytes.Length > 0)
+        {
+            var b64Url = WebAuthnChallengeHelper.ToBase64Url(rawBytes);
+            var std = Convert.ToBase64String(rawBytes);
+            var byB64Url = await _passkeyRepository.GetByCredentialIdAsync(b64Url, ct);
+            if (byB64Url is not null)
+                return byB64Url;
+
+            if (!string.Equals(b64Url, std, StringComparison.Ordinal))
+            {
+                var byStd = await _passkeyRepository.GetByCredentialIdAsync(std, ct);
+                if (byStd is not null)
+                    return byStd;
+            }
+        }
+
+        return await _passkeyRepository.GetByCredentialIdAsync(credentialIdInput.Trim(), ct);
     }
 }

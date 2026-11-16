@@ -41,7 +41,13 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
+        {
+            _logger.LogWarning(
+                "Passkey authentication token issuance failed: admin {AdminId} with roles not found.",
+                admin.Id
+            );
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
 
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
 

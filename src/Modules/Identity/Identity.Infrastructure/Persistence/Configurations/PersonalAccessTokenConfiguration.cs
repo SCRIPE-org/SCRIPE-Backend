@@ -16,11 +16,14 @@ public class PersonalAccessTokenConfiguration : IEntityTypeConfiguration<Persona
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Name).IsRequired().HasMaxLength(100);
+        builder.Property(p => p.Description).HasMaxLength(500);
         builder.Property(p => p.TokenHash).IsRequired().HasMaxLength(128);
         builder.Property(p => p.TokenPrefix).IsRequired().HasMaxLength(32);
         builder.Property(p => p.ScopesJson).HasMaxLength(2000);
+        builder.Property(p => p.AllowedCidrsJson).HasMaxLength(2048);
         builder.Property(p => p.RevokedReason).HasMaxLength(250);
         builder.Property(p => p.LastUsedIp).HasMaxLength(50);
+        builder.Property(p => p.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasIndex(p => p.TokenHash).IsUnique();
         builder.HasIndex(p => p.AdminId);

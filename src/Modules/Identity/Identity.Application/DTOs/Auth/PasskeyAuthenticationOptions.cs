@@ -8,5 +8,6 @@ public sealed record PasskeyAuthenticationOptions(
     string RpId,
     int Timeout,
     IReadOnlyList<AllowCredential>? AllowCredentials,
-    string UserVerification
+    string UserVerification,
+    string? ChallengeToken = null
 );

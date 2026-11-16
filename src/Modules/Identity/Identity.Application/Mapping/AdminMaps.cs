@@ -101,13 +101,13 @@ public static partial class AdminMaps
                         .Deserialize<List<string?>>(entity.BackupCodesJson)
                         ?.Count(c => c != null),
             RestrictedFields = null,
-            StaffCode = entity.StaffCode ?? "#SCR-ADM-001",
+            StaffCode = entity.StaffCode,
             Bio = entity.Bio,
-            ClubAffiliation = entity.ClubAffiliation ?? entity.Tenant?.Name ?? "Al-Ahly SC",
-            ActiveBranchName = entity.ActiveBranchName ?? "Gezira Central Campus (HQ)",
-            EditionName = "Enterprise Ultra",
+            ClubAffiliation = entity.ClubAffiliation ?? entity.Tenant?.Name,
+            ActiveBranchName = entity.ActiveBranchName,
+            EditionName = null,
             IsAvailableForOperations = entity.IsAvailableForOperations,
-            SecurityScore = 85,
+            SecurityScore = 0,
             AdminSettingsJson = entity.AdminSettingsJson,
         };
     }

@@ -10,7 +10,7 @@ namespace Identity.Domain.Entities;
 /// Operates under the personal identity and PBAC permissions of an administrator.
 /// Plaintext tokens are never persisted — only the SHA-256 hash is stored.
 /// </summary>
-public class PersonalAccessToken : AuditableEntity<Guid>
+public class PersonalAccessToken : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
     /// Admin who owns this personal access token.
@@ -35,6 +35,12 @@ public class PersonalAccessToken : AuditableEntity<Guid>
     public string Name { get; set; } = null!;
 
     /// <summary>
+    /// Optional operational description explaining what automation or integration uses this token.
+    /// </summary>
+    [MaxLength(500)]
+    public string? Description { get; set; }
+
+    /// <summary>
     /// SHA-256 hash of the plaintext token secret (hex-encoded, 64 characters).
     /// </summary>
     [Required]
@@ -54,6 +60,10 @@ public class PersonalAccessToken : AuditableEntity<Guid>
     /// </summary>
     [MaxLength(2000)]
     public string ScopesJson { get; set; } = "[]";
+
+    /// <summary>Optional JSON array of IP/CIDR allowlist entries binding this token's network usage.</summary>
+    [MaxLength(2048)]
+    public string? AllowedCidrsJson { get; set; }
 
     /// <summary>
     /// UTC expiration timestamp.
@@ -96,4 +106,14 @@ public class PersonalAccessToken : AuditableEntity<Guid>
     /// Whether this token is currently active and usable.
     /// </summary>
     public new bool IsActive => !IsRevoked && !IsExpired && !IsDeleted;
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

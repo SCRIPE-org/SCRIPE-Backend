@@ -25,14 +25,54 @@ public sealed partial class AccountController
     /// </summary>
     [HttpPut("security")]
     [ProducesResponseType(typeof(AccountSecurityDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> UpdateSecurity(
+    public async Task<IActionResult> UpdateSecurity(
         [FromBody] UpdateAccountSecurityRequest request,
         CancellationToken ct
-    ) =>
-        SendIdempotentResult(
+    )
+    {
+        var result = await _sender.Send(
             new UpdateAccountSecurityCommand(request) { RowVersion = request.RowVersion },
             ct
         );
+
+        if (result.IsSuccess && request.TriggerEmergencyLockdown)
+        {
+            ClearLockdownSessionCookies();
+        }
+
+        return this.ToIdempotentOkResult(result);
+    }
+
+    private void ClearLockdownSessionCookies()
+    {
+        if (Response.HasStarted)
+            return;
+
+        var isDevelopment = _hostEnvironment?.IsDevelopment() ?? false;
+        var cookieOptions = new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !isDevelopment,
+            SameSite = isDevelopment ? SameSiteMode.Lax : SameSiteMode.None,
+            Path = "/",
+        };
+
+        var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        foreach (
+            var cookieName in new[]
+            {
+                refreshCookieName,
+                "scr_refresh_token",
+                "scr.admin.access",
+                "scr.admin.refresh",
+            }.Distinct(StringComparer.Ordinal)
+        )
+        {
+            Response.Cookies.Delete(cookieName, cookieOptions);
+        }
+
+        Response.ClearSudoCookie(HttpContext);
+    }
 
     /// <summary>
     /// Lists active sessions and connected workstation nodes for the current administrator.
@@ -82,11 +122,18 @@ public sealed partial class AccountController
         [FromQuery] string? search = null,
         [FromQuery] string? category = null,
         [FromQuery] int pageSize = 50,
+        [FromQuery] int page = 1,
+        [FromQuery] DateTime? fromUtc = null,
+        [FromQuery] DateTime? toUtc = null,
+        [FromQuery] string? outcome = null,
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
-        pageSize = Math.Max(pageSize, 1);
-        return SendResult(new GetAccountActivityQuery(search, category, pageSize), ct);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        page = Math.Max(page, 1);
+        return SendResult(
+            new GetAccountActivityQuery(search, category, pageSize, page, fromUtc, toUtc, outcome),
+            ct
+        );
     }
 }

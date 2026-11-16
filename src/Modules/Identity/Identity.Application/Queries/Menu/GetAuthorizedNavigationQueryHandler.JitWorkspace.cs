@@ -2,6 +2,9 @@ using Identity.Application.DTOs.Menu;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Partial implementation of <see cref="GetAuthorizedNavigationQueryHandler"/> for just-in-time workspace navigation builds.
+/// </summary>
 public sealed partial class GetAuthorizedNavigationQueryHandler
 {
     private AuthorizedNavigationResponse BuildJitWorkspaceResponse(

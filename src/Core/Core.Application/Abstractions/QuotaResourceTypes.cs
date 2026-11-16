@@ -46,4 +46,7 @@ public static class QuotaResourceTypes
 
     /// <summary>Canonical PartyKernel parties (Person and Organization shared pool) — the <c>PartyKernel.Parties.MaxPerTenant</c> entitlement.</summary>
     public const string Party = "party";
+
+    /// <summary>Tenant API keys and personal access tokens — the <c>Integrations.ApiKeys.MaxPerTenant</c> entitlement.</summary>
+    public const string ApiKey = "api_key";
 }

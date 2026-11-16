@@ -32,4 +32,7 @@ public interface IAdminPasskeyRepository : IRepository<AdminPasskey, Guid>
         Guid adminId,
         CancellationToken ct = default
     );
+
+    /// <summary>Counts registered passkeys for an administrator.</summary>
+    Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default);
 }

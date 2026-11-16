@@ -2,6 +2,9 @@ using Identity.Domain.Entities;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Partial implementation of <see cref="GetAuthorizedNavigationQueryHandler"/> applying tenant menu overrides and visibility rules.
+/// </summary>
 public sealed partial class GetAuthorizedNavigationQueryHandler
 {
     private static List<MenuItem> ApplyOverrides(

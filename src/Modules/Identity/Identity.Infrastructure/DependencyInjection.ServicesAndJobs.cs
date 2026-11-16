@@ -42,7 +42,8 @@ public static partial class DependencyInjection
         services.AddScoped<IOtpService, OtpService>();
         services.AddSingleton<ITfaService, TfaService>();
         services.Configure<WebAuthnOptions>(configuration.GetSection(WebAuthnOptions.SectionName));
-        services.AddScoped<IWebAuthnService, Fido2WebAuthnService>();
+        services.AddScoped<IWebAuthnService, Fido2PasskeyService>();
+        services.AddScoped<ISudoService, SudoService>();
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
 
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();

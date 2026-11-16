@@ -13,7 +13,7 @@ public sealed class RenamePasskeyCommandValidator : AbstractValidator<RenamePass
     /// </summary>
     public RenamePasskeyCommandValidator()
     {
-        RuleFor(v => v.PasskeyId).NotEmpty();
+        RuleFor(v => v.PasskeyId).NotEmpty().MaximumLength(256);
         RuleFor(v => v.NewName).NotEmpty().MaximumLength(200);
         RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);
     }

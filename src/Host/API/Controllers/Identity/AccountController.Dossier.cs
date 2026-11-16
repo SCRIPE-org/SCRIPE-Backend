@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using API.Extensions;
+using global::Identity.Application.Commands.Account;
 using global::Identity.Application.Commands.Admin;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Account;
@@ -146,44 +147,21 @@ public sealed partial class AccountController
     /// </summary>
     [HttpPost("dossier/deactivate")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DeactivateAccount(CancellationToken ct)
     {
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
 
-        var dossier = await _sender.Send(new GetAccountDossierQuery(), ct);
-        if (dossier.IsFailure)
-            return this.ErrorResult(dossier.Error);
-
-        if (dossier.Value.ClubMemberships.Any(static m => m.IsPrimary))
+        var result = await _sender.Send(new DeactivateAccountCommand(userId), ct);
+        if (result.IsSuccess)
         {
-            return this.BadRequestError(
-                "Sole Organization Owner Guardrail: Primary organization ownership must be transferred to another Super Admin before deactivating this executive account."
-            );
+            ClearLockdownSessionCookies();
         }
 
-        var updateResult = await _sender.Send(
-            new UpdateAccountDossierCommand(
-                userId,
-                null,
-                null,
-                null,
-                IsAvailableForOperations: false
-            )
-            {
-                RowVersion = dossier.Value.RowVersion,
-            },
-            ct
-        );
-        if (updateResult.IsFailure)
-            return this.ErrorResult(updateResult.Error);
-
-        var revokeResult = await _sender.Send(new RevokeAllSessionsCommand(userId, null), ct);
-        if (revokeResult.IsFailure)
-            return this.ErrorResult(revokeResult.Error);
-
         return this.ToIdempotentOkResult(
-            updateResult,
+            result,
             new
             {
                 deactivated = true,

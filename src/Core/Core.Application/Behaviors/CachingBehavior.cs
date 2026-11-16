@@ -157,6 +157,18 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
                 // scope after it, so prefix invalidation clears all tenant/user-scoped
                 // variants affected by a mutation.
                 await _cache.RemoveByPrefixAsync(prefix, cancellationToken);
+
+                if (
+                    prefix.StartsWith("Features:", StringComparison.OrdinalIgnoreCase)
+                    && _serviceProvider?.GetService<ITenantFeatureCacheInvalidator>()
+                        is { } featureCacheInvalidator
+                )
+                {
+                    // Runs after IdempotencyBehavior commits so FeatureChecker never re-caches
+                    // pre-commit rows from concurrent or post-handler READ COMMITTED scopes.
+                    featureCacheInvalidator.InvalidateAll();
+                }
+
                 _logger.LogDebug("Invalidated cache prefix: {Prefix}*", prefix);
             }
         }

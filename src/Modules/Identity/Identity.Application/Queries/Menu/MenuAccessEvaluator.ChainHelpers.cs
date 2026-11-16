@@ -4,6 +4,9 @@ using WorkspaceEntity = Identity.Domain.Entities.Workspace;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Partial implementation of <see cref="MenuAccessEvaluator"/> evaluating PBAC permission chains and workspace inheritance.
+/// </summary>
 public sealed partial class MenuAccessEvaluator
 {
     private static bool EvaluateChainPbac(

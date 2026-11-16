@@ -31,5 +31,11 @@ public sealed record AccountSecurityDto(
     IReadOnlyList<string> AllowedCidrs,
     string? ClientIpAddress,
     bool IsClientIpAllowed,
-    byte[]? RowVersion = null
+    byte[]? RowVersion = null,
+    string? SudoMethodUsed = null,
+    string? MandatoryFactorPolicy = null,
+    IReadOnlyList<string>? AvailableSudoMethods = null,
+    bool IsTwoFactorFeatureEnabled = true,
+    bool IsSsoFeatureEnabled = true,
+    bool IsSecurityPageEnabled = true
 );

@@ -5,5 +5,7 @@ public sealed record SudoVerifyResult(
     string SudoToken,
     DateTime ExpiresAt,
     bool Verified = true,
-    int ExpiresInSeconds = 300
+    int ExpiresInSeconds = 900,
+    string MethodUsed = "passkey",
+    string? MandatoryFactorPolicy = null
 );

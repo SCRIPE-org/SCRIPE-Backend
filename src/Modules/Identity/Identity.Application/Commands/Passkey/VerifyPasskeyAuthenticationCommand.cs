@@ -29,7 +29,8 @@ public sealed record VerifyPasskeyAuthenticationCommand(
     string? TenantId,
     string? DeviceInfo,
     string? IpAddress,
-    object? ClientExtensionResults = null
+    object? ClientExtensionResults = null,
+    string? ChallengeToken = null
 ) : ICommand<TokenResponse>, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>

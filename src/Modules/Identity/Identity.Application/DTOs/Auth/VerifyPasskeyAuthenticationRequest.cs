@@ -9,5 +9,6 @@ public sealed record VerifyPasskeyAuthenticationRequest(
     string? UserHandleBase64,
     string? TenantId,
     string? DeviceInfo,
-    object? ClientExtensionResults = null
+    object? ClientExtensionResults = null,
+    string? ChallengeToken = null
 );

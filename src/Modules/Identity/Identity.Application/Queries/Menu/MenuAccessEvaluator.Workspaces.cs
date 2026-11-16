@@ -3,6 +3,9 @@ using WorkspaceEntity = Identity.Domain.Entities.Workspace;
 
 namespace Identity.Application.Queries.Menu;
 
+/// <summary>
+/// Partial implementation of <see cref="MenuAccessEvaluator"/> resolving unlocked feature flags and workspace entitlements.
+/// </summary>
 public sealed partial class MenuAccessEvaluator
 {
     private static async Task<HashSet<string>> ResolveUnlockedFeatureFlagsAsync(

@@ -5,6 +5,9 @@ public sealed record CompletePasskeyRegistrationRequest(
     string AttestationObjectBase64,
     string ClientDataJsonBase64,
     string DeviceName,
-    string? Transports,
-    object? ClientExtensionResults = null
+    IReadOnlyList<string>? Transports = null,
+    object? ClientExtensionResults = null,
+    string? ChallengeToken = null,
+    string? AttestationMode = null,
+    string? CredentialIdBase64 = null
 );

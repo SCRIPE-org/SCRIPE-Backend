@@ -1,17 +1,22 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Behaviors;
 
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Remove a passkey. Requires step-up authentication (recent JWT or 2FA).
+/// Remove a passkey. Protected by strict Sudo step-up elevation (<see cref="ISovereignSudoProtectedCommand"/>).
 /// </summary>
-public sealed record RemovePasskeyCommand(Guid PasskeyId)
+public sealed record RemovePasskeyCommand(string PasskeyId, string? StepUpToken = null)
     : ICommand,
         IInvalidatesCache,
-        IIdempotentCommand
+        IIdempotentCommand,
+        ISovereignSudoProtectedCommand
 {
+    /// <summary>Gets a value indicating whether strict Sudo elevation is mandatory.</summary>
+    public bool EnforceStrictStepUp => true;
+
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

@@ -26,6 +26,10 @@ public static class DependencyInjection
             Identity.Application.Behaviors.ISovereignAccountSecurityEvaluator,
             Identity.Application.Behaviors.SovereignAccountSecurityEvaluator
         >();
+        services.AddScoped<
+            Identity.Application.Abstractions.IAccountPrincipalContextResolver,
+            Identity.Application.Services.AccountPrincipalContextResolver
+        >();
         services.AddTransient(
             typeof(AstraFlow.Mediator.IPipelineBehavior<,>),
             typeof(Identity.Application.Behaviors.SovereignAccountSecurityBehavior<,>)
