@@ -11,7 +11,7 @@
     <PackageVersion Include="AstraFlow.Analyzers" Version="2.3.0" />
     <PackageVersion Include="AstraFlow.AspNetCore" Version="2.3.0" />
     <PackageVersion Include="AstraFlow.Cli" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Contracts" Version="2.3.0" />
+    <PackageVersion Include="AstraFlow.Contracts" Version="2.4.1" />
     <PackageVersion Include="AstraFlow.Diagnostics" Version="2.3.0" />
     <PackageVersion Include="AstraFlow.FluentValidation" Version="2.3.0" />
     <PackageVersion Include="AstraFlow.Generators" Version="2.3.0" />
