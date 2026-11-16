@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <!-- AstraFlow 2.3.0 Package Family -->
-    <PackageVersion Include="AstraFlow" Version="2.3.0" />
+    <PackageVersion Include="AstraFlow" Version="2.4.1" />
     <PackageVersion Include="AstraFlow.Analyzers" Version="2.3.0" />
     <PackageVersion Include="AstraFlow.AspNetCore" Version="2.3.0" />
     <PackageVersion Include="AstraFlow.Cli" Version="2.3.0" />
