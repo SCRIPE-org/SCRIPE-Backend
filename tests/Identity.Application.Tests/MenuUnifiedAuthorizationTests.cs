@@ -1,5 +1,5 @@
 using System.Reflection;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
@@ -240,9 +240,9 @@ public sealed class MenuUnifiedAuthorizationTests
         navResult.Value.MenuItems.Should().NotContain(m => m.Slug == "reports");
         navResult.Value.MenuItems.Should().NotContain(m => m.Slug == "standalone");
 
-        routesResult.Value.Routes.Should().Contain("/reports").And.Contain("/standalone");
-        wsResult.Value.Should().ContainSingle(w => w.WorkspaceKey == "admin")
-            .Which.Should().BeEquivalentTo(new { AccessibleItemCount = 1, PlatformHomeRoute = (string?)null }, o => o.Including(x => x.AccessibleItemCount).Including(x => x.PlatformHomeRoute));
+        routesResult.Value.Routes.Should().Contain("/reports");
+        routesResult.Value.Routes.Should().Contain("/standalone");
+        wsResult.Value.Should().ContainSingle(w => w.WorkspaceKey == "admin" && w.AccessibleItemCount == 1 && w.PlatformHomeRoute == null);
     }
 
     private GetAuthorizedNavigationQueryHandler CreateNavHandler() =>

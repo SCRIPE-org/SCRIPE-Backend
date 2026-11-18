@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.ReferenceData;
 
 namespace Core.Domain.Tests.ReferenceData;
@@ -36,7 +36,7 @@ public class Iso4217CatalogTests
     {
         foreach (var c in Iso4217.All)
         {
-            Iso4217.CodeShape().IsMatch(c.Code).Should().BeTrue($"{c.Code} is an ISO 4217 code");
+            Iso4217.CodeShape().IsMatch(c.Code).Should().BeTrue();
             c.Code.Should().Be(c.Code.ToUpperInvariant());
         }
     }
@@ -180,7 +180,7 @@ public class Iso4217CatalogTests
     {
         foreach (var name in Enum.GetNames<Core.Domain.Enums.Currency>())
         {
-            Iso4217.IsActive(name).Should().BeTrue($"{name} is a billing currency");
+            Iso4217.IsActive(name).Should().BeTrue();
         }
     }
 

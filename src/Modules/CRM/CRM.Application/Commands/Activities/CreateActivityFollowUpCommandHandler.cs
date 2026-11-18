@@ -33,6 +33,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateActivityFollowUpCommandHandler"/> class.
@@ -47,7 +48,8 @@ public sealed partial class CreateActivityFollowUpCommandHandler
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmIdempotencyStore? idempotencyStore = null
+        ICrmIdempotencyStore? idempotencyStore = null,
+        Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null
     )
     {
         _activityRepository = activityRepository;
@@ -60,6 +62,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _idempotencyStore = idempotencyStore;
+        _tenantUserLookupReader = tenantUserLookupReader;
     }
 
     /// <summary>
@@ -85,6 +88,17 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.activities.followup")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.activities.followup."
             );
         }
 
@@ -125,10 +139,33 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             return accessError;
         }
 
-        var decAssigneeId = !string.IsNullOrWhiteSpace(request.AssigneeUserId)
-            ? _idEncryption.TryDecrypt(request.AssigneeUserId)
-            : null;
-        var assigneeUserId = decAssigneeId ?? callerUserId.Value;
+        var assigneeUserId = callerUserId.Value;
+        if (!string.IsNullOrWhiteSpace(request.AssigneeUserId))
+        {
+            var decAssigneeId = _idEncryption.TryDecrypt(request.AssigneeUserId);
+            if (!decAssigneeId.HasValue || decAssigneeId.Value == Guid.Empty)
+            {
+                return Error.Validation(
+                    "CRM_INVALID_USER_ID",
+                    "The specified follow-up assignee ID is invalid."
+                );
+            }
+
+            var assigneeErr =
+                await CRM.Application.Common.CrmReferenceValidationHelper.ValidateActiveUserAsync(
+                    _tenantUserLookupReader,
+                    tenantId.Value,
+                    decAssigneeId.Value,
+                    "CRM_INVALID_USER_ID",
+                    "The specified follow-up assignee does not belong to the active workspace or is inactive.",
+                    ct
+                );
+            if (assigneeErr != null)
+            {
+                return assigneeErr;
+            }
+            assigneeUserId = decAssigneeId.Value;
+        }
 
         string keyHash;
         string payloadHash = IdempotencyFingerprint.ComputeFromFields(

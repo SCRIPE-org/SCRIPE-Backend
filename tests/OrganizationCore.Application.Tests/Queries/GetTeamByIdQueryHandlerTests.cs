@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -17,13 +18,15 @@ public sealed class GetTeamByIdQueryHandlerTests
 {
     private readonly ITeamRepository _repository = Substitute.For<ITeamRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetTeamByIdQueryHandler _handler;
 
     public GetTeamByIdQueryHandlerTests()
     {
-        _handler = new GetTeamByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetTeamByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -32,12 +35,20 @@ public sealed class GetTeamByIdQueryHandlerTests
         // Arrange
         var query = new GetTeamByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var departmentId = Guid.NewGuid();
+        var createdAt = DateTime.UtcNow;
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Name = "Test Team",
+            DepartmentId = departmentId,
+            CreatedAt = createdAt,
+        };
         var expectedResponse = new TeamResponse(
-            query.Id,
+            _ids.Encrypt(decryptedGuid),
             "Test Team",
-            "encrypted-department-id",
-            DateTime.UtcNow,
+            _ids.Encrypt(departmentId),
+            createdAt,
             null
         );
 
@@ -45,14 +56,13 @@ public sealed class GetTeamByIdQueryHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<TeamResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedResponse);
+        result.Value.Should().BeEquivalentTo(expectedResponse);
     }
 
     [Fact]

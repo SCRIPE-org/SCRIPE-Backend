@@ -1,5 +1,7 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
+using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
@@ -83,7 +85,7 @@ public sealed class MediaMalformedIdTests
         var handler = new GetMediasByIdQueryHandler(
             Substitute.For<IMediasRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -153,7 +155,7 @@ public sealed class MediaMalformedIdTests
         var handler = new GetMediasByIdQueryHandler(
             Substitute.For<IMediasRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -176,7 +178,7 @@ public sealed class MediaMalformedIdTests
         var handler = new GetMediasByIdQueryHandler(
             Substitute.For<IMediasRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 

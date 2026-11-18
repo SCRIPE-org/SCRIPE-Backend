@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Media.Application.DTOs;
+using Media.Application.Mapping;
 using Media.Domain.Interfaces;
 
 namespace Media.Application.Queries;
@@ -14,12 +15,12 @@ public sealed class GetMediasQueryHandler
     : IRequestHandler<GetMediasQuery, Result<PagedResult<MediasListResponse>>>
 {
     private readonly IMediasRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetMediasQueryHandler(IMediasRepository repository, IMapper mapper)
+    public GetMediasQueryHandler(IMediasRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<MediasListResponse>>> Handle(
@@ -34,7 +35,7 @@ public sealed class GetMediasQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<MediasListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<MediasListResponse>(
             dtos,
             totalCount,

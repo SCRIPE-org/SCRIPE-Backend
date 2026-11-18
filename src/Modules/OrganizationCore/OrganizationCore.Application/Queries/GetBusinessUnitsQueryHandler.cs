@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using OrganizationCore.Application.DTOs;
+using OrganizationCore.Application.Mapping;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Queries;
@@ -14,12 +15,12 @@ public sealed class GetBusinessUnitsQueryHandler
     : IRequestHandler<GetBusinessUnitsQuery, Result<PagedResult<BusinessUnitListResponse>>>
 {
     private readonly IBusinessUnitRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetBusinessUnitsQueryHandler(IBusinessUnitRepository repository, IMapper mapper)
+    public GetBusinessUnitsQueryHandler(IBusinessUnitRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<BusinessUnitListResponse>>> Handle(
@@ -34,7 +35,7 @@ public sealed class GetBusinessUnitsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<BusinessUnitListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<BusinessUnitListResponse>(
             dtos,
             totalCount,

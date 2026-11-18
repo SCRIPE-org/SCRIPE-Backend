@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
-using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +14,8 @@ namespace CRM.Infrastructure.DataExchange;
 /// </summary>
 public sealed class CrmActivityDataExchangeProvider(
     CRMDbContext db,
-    ICrmPartyReadService? partyReadService = null
+    ICrmPartyReadService? partyReadService = null,
+    IFeatureChecker? featureChecker = null
 ) : IEntityDataExchangeProvider
 {
     private static readonly HashSet<SalesActivityKind> AllowedImportKinds =
@@ -56,7 +57,7 @@ public sealed class CrmActivityDataExchangeProvider(
                 DisplayNameAr: "الأنشطة التجارية",
                 DescriptionEn: "Append historical notes, calls, and meetings linked to CRM accounts, leads, or deals.",
                 DescriptionAr: "استيراد وتصدير سجل المكالمات والاجتماعات والملاحظات المرتبطة بالسجلات التجارية.",
-                RequiredFeatureKey: "CRM.Enabled",
+                RequiredFeatureKey: "CRM.Activities.Enabled",
                 ModuleImportFeatureKey: "CRM.DataImport",
                 RequiredImportPermission: "crm.activities.import",
                 RequiredExportPermission: "crm.activities.export",
@@ -73,12 +74,18 @@ public sealed class CrmActivityDataExchangeProvider(
         );
     }
 
-    public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
+    public async ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context
     )
     {
         var errs = new List<DataExchangeRowValidationError>();
+        if (featureChecker is not null && !await featureChecker.IsEnabledAsync(context.TenantId, "CRM.Activities.Enabled", context.CancellationToken))
+        {
+            errs.Add(CrmDataExchangeHelpers.Error(row, "ActivityKind", "CRM_ACTIVITIES_DISABLED", "CRM Activities feature (CRM.Activities.Enabled) is disabled for this tenant."));
+            return errs;
+        }
+
         if (string.IsNullOrWhiteSpace(CrmDataExchangeHelpers.GetValue(row.Values, "Account"))
             && string.IsNullOrWhiteSpace(CrmDataExchangeHelpers.GetValue(row.Values, "Lead"))
             && string.IsNullOrWhiteSpace(CrmDataExchangeHelpers.GetValue(row.Values, "Opportunity")))
@@ -104,186 +111,98 @@ public sealed class CrmActivityDataExchangeProvider(
             errs.Add(CrmDataExchangeHelpers.Error(row, "ContainsPii", "INVALID_BOOLEAN", "ContainsPii must be true or false."));
         }
 
-        return ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>(errs);
+        return errs;
     }
 
-    public async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
+    public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
-    )
-    {
-        var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
-        var createdCount = 0;
-
-        var resolvedAccountIds = rows
-            .Select(r => r.ResolvedLookups.TryGetValue("Account", out var aid) ? aid : Guid.Empty)
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .ToList();
-
-        var accountPartyMap = resolvedAccountIds.Count > 0
-            ? await db.AccountPartyRefs
-                .AsNoTracking()
-                .Where(a => a.TenantId == context.TenantId && !a.IsDeleted && resolvedAccountIds.Contains(a.Id))
-                .ToDictionaryAsync(a => a.Id, a => a.PartyId, context.CancellationToken)
-            : new Dictionary<Guid, Guid>();
-
-        foreach (var row in rows)
-        {
-            var summary = CrmDataExchangeHelpers.GetValue(row.Values, "Summary");
-            var kindStr = CrmDataExchangeHelpers.GetValue(row.Values, "ActivityKind");
-            if (string.IsNullOrWhiteSpace(summary)
-                || !CrmDataExchangeHelpers.TryResolveEnum<SalesActivityKind>(kindStr, out var kind)
-                || !AllowedImportKinds.Contains(kind))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "VALIDATION_FAILED", "Summary", "Valid Summary and ActivityKind are required."));
-                continue;
-            }
-
-            Guid? accountId = row.ResolvedLookups.TryGetValue("Account", out var aid) && aid != Guid.Empty ? aid : null;
-            Guid? leadId = row.ResolvedLookups.TryGetValue("Lead", out var lid) && lid != Guid.Empty ? lid : null;
-            Guid? oppId = row.ResolvedLookups.TryGetValue("Opportunity", out var oid) && oid != Guid.Empty ? oid : null;
-
-            if (!accountId.HasValue && !leadId.HasValue && !oppId.HasValue)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "LOOKUP_NOT_FOUND", "Account", "At least one referenced parent (Account, Lead, or Opportunity) could not be resolved."));
-                continue;
-            }
-
-            var occurredAt = DateTime.UtcNow;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "OccurredAtUtc") is { } dtRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryParseUtcDateTime(dtRaw, context.TimeZoneId, out var parsedDt))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_DATETIME", "OccurredAtUtc", $"OccurredAtUtc '{dtRaw}' is not a valid date/time."));
-                    continue;
-                }
-
-                occurredAt = parsedDt;
-            }
-
-            var containsPii = false;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "ContainsPii") is { } piiRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryParseBool(piiRaw, out var piiVal))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_BOOLEAN", "ContainsPii", "ContainsPii must be true or false."));
-                    continue;
-                }
-
-                containsPii = piiVal;
-            }
-            Guid? partyId = accountId.HasValue && accountPartyMap.TryGetValue(accountId.Value, out var pid) ? pid : null;
-
-            var activity = new CrmSalesActivity
-            {
-                Id = Guid.NewGuid(),
-                TenantId = context.TenantId,
-                LeadId = leadId,
-                AccountId = accountId,
-                PartyId = partyId,
-                OpportunityId = oppId,
-                ActivityKind = kind,
-                Summary = summary,
-                BodyText = CrmDataExchangeHelpers.GetValue(row.Values, "BodyText"),
-                ContainsPii = containsPii,
-                ActorUserId = context.ActorUserId,
-                ActorDisplaySnapshot = "Data Exchange Studio",
-                OccurredAtUtc = occurredAt,
-                IsActive = true,
-                IsDeleted = false,
-            };
-
-            await db.SalesActivities.AddAsync(activity, context.CancellationToken);
-            createdCount++;
-            outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, activity.Id, true, row.ExternalKey, null, null, null));
-        }
-
-        await db.SaveChangesAsync(context.CancellationToken);
-        return new DataExchangeChunkResult(outcomes, createdCount);
-    }
+    ) => CrmActivityImportChunkExecutor.ExecuteChunkAsync(db, featureChecker, AllowedImportKinds, rows, context);
 
     public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         DataExchangeExportQuery query,
         [EnumeratorCancellation] CancellationToken ct = default
     )
     {
+        if (featureChecker is not null && !await featureChecker.IsEnabledAsync(query.TenantId, "CRM.Activities.Enabled", ct))
+            yield break;
+
         var selected = CrmDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
         var q = db.SalesActivities.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId == query.TenantId);
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var s = query.Search.Trim();
-            q = q.Where(x => x.Summary.Contains(s) || (x.BodyText != null && x.BodyText.Contains(s)));
+            var canSearchSummary = !query.RestrictedFields.Contains("Summary");
+            var canSearchBody = !query.RestrictedFields.Contains("BodyText");
+            if (!canSearchSummary && !canSearchBody)
+                yield break;
+
+            q = q.Where(x => (canSearchSummary && x.Summary.Contains(s)) || (canSearchBody && x.BodyText != null && x.BodyText.Contains(s)));
         }
-
-        var items = await q
-            .OrderByDescending(x => x.OccurredAtUtc)
-            .Take(Math.Clamp(query.MaxRows, 1, 50_000))
-            .ToListAsync(ct);
-
-        if (items.Count == 0)
-            yield break;
 
         var needAccount = selected is null || selected.Contains("Account");
         var needLead = selected is null || selected.Contains("Lead");
         var needOpp = selected is null || selected.Contains("Opportunity");
 
-        var accountNames = needAccount
-            ? await CrmDataExchangeHelpers.BatchResolveAccountNamesAsync(
-                db,
-                partyReadService,
-                query.TenantId,
-                items.Where(x => x.AccountId.HasValue).Select(x => x.AccountId!.Value),
-                ct
-            )
-            : new Dictionary<Guid, string>();
+        var remaining = Math.Max(1, query.MaxRows);
+        const int pageSize = 1000;
+        DateTime? lastOccurredAt = null;
+        Guid? lastId = null;
 
-        var leadTitles = needLead
-            ? await CrmDataExchangeHelpers.BatchResolveLeadDisplayNamesAsync(
-                db,
-                query.TenantId,
-                items.Where(x => x.LeadId.HasValue).Select(x => x.LeadId!.Value),
-                ct
-            )
-            : new Dictionary<Guid, string>();
-
-        var oppIds = needOpp
-            ? items.Where(x => x.OpportunityId.HasValue).Select(x => x.OpportunityId!.Value).Distinct().ToList()
-            : [];
-        var oppTitles = oppIds.Count > 0
-            ? await db.Opportunities
-                .AsNoTracking()
-                .Where(o => o.TenantId == query.TenantId && !o.IsDeleted && oppIds.Contains(o.Id))
-                .Select(o => new { o.Id, o.Title })
-                .ToDictionaryAsync(o => o.Id, o => o.Title, ct)
-            : new Dictionary<Guid, string>();
-
-        foreach (var x in items)
+        while (remaining > 0)
         {
-            var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            var accountDisplay = x.AccountId.HasValue && accountNames.TryGetValue(x.AccountId.Value, out var accName)
-                ? accName
-                : null;
-            var leadDisplay = x.LeadId.HasValue && leadTitles.TryGetValue(x.LeadId.Value, out var leadTitle)
-                ? leadTitle
-                : null;
-            var oppDisplay = x.OpportunityId.HasValue && oppTitles.TryGetValue(x.OpportunityId.Value, out var oppTitle)
-                ? oppTitle
-                : null;
-            var occurredAtFormatted = CrmDataExchangeHelpers.FormatUtcTimestamp(x.OccurredAtUtc);
+            var take = Math.Min(pageSize, remaining);
+            var pageQuery = q;
+            if (lastOccurredAt.HasValue && lastId.HasValue)
+            {
+                var cursorDate = lastOccurredAt.Value;
+                var cursorId = lastId.Value;
+                pageQuery = pageQuery.Where(x => x.OccurredAtUtc < cursorDate || (x.OccurredAtUtc == cursorDate && x.Id.CompareTo(cursorId) > 0));
+            }
 
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", x.Id.ToString());
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ActivityKind", x.ActivityKind.ToString());
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Summary", x.Summary);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "BodyText", x.BodyText);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Account", accountDisplay);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Lead", leadDisplay);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Opportunity", oppDisplay);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "OccurredAtUtc", occurredAtFormatted);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ContainsPii", x.ContainsPii ? "true" : "false");
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ActorDisplaySnapshot", x.ActorDisplaySnapshot);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CreatedAt", occurredAtFormatted);
-            yield return row;
+            var page = await pageQuery.OrderByDescending(x => x.OccurredAtUtc).ThenBy(x => x.Id).Take(take).ToListAsync(ct);
+            if (page.Count == 0) yield break;
+
+            var accountNames = needAccount
+                ? await CrmDataExchangeHelpers.BatchResolveAccountNamesAsync(db, partyReadService, query.TenantId, page.Where(x => x.AccountId.HasValue).Select(x => x.AccountId!.Value), ct)
+                : new Dictionary<Guid, string>();
+            var leadTitles = needLead
+                ? await CrmDataExchangeHelpers.BatchResolveLeadDisplayNamesAsync(db, query.TenantId, page.Where(x => x.LeadId.HasValue).Select(x => x.LeadId!.Value), ct)
+                : new Dictionary<Guid, string>();
+
+            var oppIds = needOpp ? page.Where(x => x.OpportunityId.HasValue).Select(x => x.OpportunityId!.Value).Distinct().ToList() : [];
+            var oppTitles = new Dictionary<Guid, string>();
+            foreach (var chunk in oppIds.Chunk(200))
+            {
+                var found = await db.Opportunities.AsNoTracking().Where(o => o.TenantId == query.TenantId && !o.IsDeleted && chunk.Contains(o.Id))
+                    .Select(o => new { o.Id, o.Title }).ToListAsync(ct);
+                foreach (var o in found) oppTitles[o.Id] = o.Title;
+            }
+
+            foreach (var x in page)
+            {
+                var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+                var occurredAtFormatted = CrmDataExchangeHelpers.FormatUtcTimestamp(x.OccurredAtUtc);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", x.Id.ToString());
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ActivityKind", x.ActivityKind.ToString());
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Summary", x.Summary);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "BodyText", x.BodyText);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Account", x.AccountId.HasValue && accountNames.TryGetValue(x.AccountId.Value, out var accName) ? accName : null);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Lead", x.LeadId.HasValue && leadTitles.TryGetValue(x.LeadId.Value, out var leadTitle) ? leadTitle : null);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Opportunity", x.OpportunityId.HasValue && oppTitles.TryGetValue(x.OpportunityId.Value, out var oppTitle) ? oppTitle : null);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "OccurredAtUtc", occurredAtFormatted);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ContainsPii", x.ContainsPii ? "true" : "false");
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ActorDisplaySnapshot", x.ActorDisplaySnapshot);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CreatedAt", occurredAtFormatted);
+                yield return row;
+            }
+
+            remaining -= page.Count;
+            if (page.Count < take) yield break;
+
+            var last = page[^1];
+            lastOccurredAt = last.OccurredAtUtc;
+            lastId = last.Id;
         }
     }
 }

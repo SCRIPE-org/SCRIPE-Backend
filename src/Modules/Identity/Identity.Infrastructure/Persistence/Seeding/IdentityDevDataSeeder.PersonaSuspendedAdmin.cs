@@ -43,6 +43,13 @@ public partial class IdentityDevDataSeeder
                 "+971501112233",
                 DevSeedConstants.FalconBookingCoordinatorRoleId
             ),
+            "ACFC" => (
+                DevSeedConstants.ArabContractorsSuspendedAdminId,
+                "Hatem",
+                "Soliman",
+                "+201188887771",
+                DevSeedConstants.ArabContractorsBookingCoordinatorRoleId
+            ),
             _ => default,
         };
 

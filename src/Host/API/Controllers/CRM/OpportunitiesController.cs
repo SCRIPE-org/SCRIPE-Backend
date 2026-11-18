@@ -191,7 +191,11 @@ public class OpportunitiesController : ControllerBase
             CompetitorName: request.CompetitorName,
             ActualAmount: request.ActualAmount,
             WinReasonCode: request.WinReasonCode,
-            TransitionId: request.TransitionId
+            TransitionId: request.TransitionId,
+            ContactId: request.ContactId,
+            OwnerUserId: request.OwnerUserId,
+            DiscountPercent: request.DiscountPercent,
+            NextStepSummary: request.NextStepSummary
         );
 
         var result = await _mediator.Send(command, ct);

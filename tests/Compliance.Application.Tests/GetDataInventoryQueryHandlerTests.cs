@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.DTOs;
 using Compliance.Application.Queries.DataInventory;
 using Compliance.Domain.Entities;
@@ -88,11 +88,11 @@ public sealed class GetDataInventoryQueryHandlerTests
         var tenantOwnedResponse = items.Single(i => i.FieldName == "Email");
         tenantOwnedResponse
             .IsGlobal.Should()
-            .BeFalse("the row has a concrete TenantId and belongs to the caller's tenant");
+            .BeFalse();
 
         var globalResponse = items.Single(i => i.FieldName == "PhoneNumber");
         globalResponse
             .IsGlobal.Should()
-            .BeTrue("the row has TenantId == null and is platform-shared reference data");
+            .BeTrue();
     }
 }

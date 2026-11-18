@@ -11,7 +11,8 @@ public sealed partial class UserDataExchangeProvider
     private async Task<DataExchangeRowOutcome> ProcessImportRowAsync(
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,
-        IReadOnlyCollection<CollidingUserProjection> collidingUsers,
+        ICollection<CollidingUserProjection> collidingUsers,
+        IReadOnlyDictionary<Guid, User> byId,
         IDictionary<string, User> byUsername,
         IDictionary<string, User> byEmail,
         ICollection<DataExchangeGeneratedCredential> credentials,
@@ -23,6 +24,9 @@ public sealed partial class UserDataExchangeProvider
             return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "SENSITIVE_COLUMN_FORBIDDEN", sensitiveHit, $"Forbidden sensitive column '{sensitiveHit}'.");
 
         var username = IdentityDataExchangeHelpers.GetValue(row.Values, "Username");
+        if (!string.IsNullOrWhiteSpace(username) && username.Length > 100)
+            return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "MAX_LENGTH_EXCEEDED", "Username", "Username exceeds maximum length of 100 characters.");
+
         var rawEmail = IdentityDataExchangeHelpers.GetValue(row.Values, "Email");
         if (!string.IsNullOrWhiteSpace(rawEmail) && !IdentityDataExchangeHelpers.IsValidEmail(rawEmail, 100))
             return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_EMAIL", "Email", $"Email '{rawEmail}' is invalid or exceeds 100 characters.");
@@ -34,7 +38,9 @@ public sealed partial class UserDataExchangeProvider
         var phoneNumber = IdentityDataExchangeHelpers.NormalizePhone(rawPhone);
 
         User? existing = null;
-        if (username is not null && byUsername.TryGetValue(username.ToLowerInvariant(), out var foundByUser))
+        if (IdentityDataExchangeHelpers.TryResolveTargetId(row) is { } targetId && byId.TryGetValue(targetId, out var foundById))
+            existing = foundById;
+        else if (username is not null && byUsername.TryGetValue(username.ToLowerInvariant(), out var foundByUser))
             existing = foundByUser;
         else if (email is not null && byEmail.TryGetValue(email, out var foundByEmail))
             existing = foundByEmail;
@@ -97,7 +103,7 @@ public sealed partial class UserDataExchangeProvider
         DateTime? birthDate,
         int? parsedGender,
         bool? parsedActive,
-        IReadOnlyCollection<CollidingUserProjection> collidingUsers,
+        ICollection<CollidingUserProjection> collidingUsers,
         IDictionary<string, User> byUsername,
         IDictionary<string, User> byEmail,
         ICollection<DataExchangeGeneratedCredential> credentials,
@@ -106,6 +112,12 @@ public sealed partial class UserDataExchangeProvider
     {
         if (string.IsNullOrWhiteSpace(username))
             return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "REQUIRED_FIELD", "Username", "Username is required for user creation.");
+
+        if (context.OnboardingMode == DataExchangeIdentityOnboardingMode.ThrottledActivationEmails
+            && string.IsNullOrWhiteSpace(email))
+        {
+            return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "REQUIRED_FIELD", "Email", "Email is required when OnboardingMode is ThrottledActivationEmails.");
+        }
 
         // Enforce global index uniqueness cleanly without leaking cross-tenant identity details
         if (collidingUsers.Any(c =>
@@ -176,6 +188,7 @@ public sealed partial class UserDataExchangeProvider
         byUsername[username.ToLowerInvariant()] = user;
         if (email is not null)
             byEmail[email] = user;
+        collidingUsers.Add(new CollidingUserProjection(user.Id, context.TenantId, false, username.ToLowerInvariant(), email));
 
         if (context.OnboardingMode == DataExchangeIdentityOnboardingMode.ThrottledActivationEmails
             && rawSetupToken is not null

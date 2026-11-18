@@ -1,10 +1,6 @@
-using System.Runtime.CompilerServices;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
-using CRM.Domain.Entities;
-using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.DataExchange;
 
@@ -73,17 +69,23 @@ public sealed class CrmAccountDataExchangeProvider(
     )
     {
         var errs = new List<DataExchangeRowValidationError>();
-        if (string.IsNullOrWhiteSpace(CrmDataExchangeHelpers.GetValue(row.Values, "OrganizationNameEn"))
-            && context.Mode != DataExchangeImportMode.Update)
+        var orgName = CrmDataExchangeHelpers.GetValue(row.Values, "OrganizationNameEn");
+        var hasUpdateKey = context.Mode == DataExchangeImportMode.Update
+            && (row.ResolvedLookups.ContainsKey("ExternalKey")
+                || !string.IsNullOrWhiteSpace(row.ExternalKey)
+                || (CrmDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr && Guid.TryParse(idStr, out _)));
+
+        if (string.IsNullOrWhiteSpace(orgName) && !hasUpdateKey)
         {
-            errs.Add(CrmDataExchangeHelpers.Error(row, "OrganizationNameEn", "REQUIRED_FIELD", "OrganizationNameEn is required."));
+            errs.Add(CrmDataExchangeHelpers.Error(
+                row, "OrganizationNameEn",
+                context.Mode == DataExchangeImportMode.Update ? "MISSING_MATCH_KEY" : "REQUIRED_FIELD",
+                context.Mode == DataExchangeImportMode.Update ? "Update mode requires OrganizationNameEn, Id, or ExternalKey." : "OrganizationNameEn is required."
+            ));
         }
 
-        if (CrmDataExchangeHelpers.GetValue(row.Values, "Email") is { } emailRaw
-            && !CrmDataExchangeHelpers.IsValidEmailAddress(emailRaw, 256))
-        {
+        if (CrmDataExchangeHelpers.GetValue(row.Values, "Email") is { } emailRaw && !CrmDataExchangeHelpers.IsValidEmailAddress(emailRaw, 256))
             errs.Add(CrmDataExchangeHelpers.Error(row, "Email", "INVALID_EMAIL", $"Email '{emailRaw}' is invalid."));
-        }
 
         if (CrmDataExchangeHelpers.GetValue(row.Values, "Phone") is { } phoneRaw
             && !CrmDataExchangeHelpers.TryValidatePhoneNumber(phoneRaw, 40, out var phoneErrCode, out var phoneErrMsg))
@@ -91,277 +93,25 @@ public sealed class CrmAccountDataExchangeProvider(
             errs.Add(CrmDataExchangeHelpers.Error(row, "Phone", phoneErrCode, phoneErrMsg));
         }
 
-        if (CrmDataExchangeHelpers.GetValue(row.Values, "CommercialTierCode") is { } tierRaw
-            && !TryResolveCommercialTier(tierRaw, out _))
-        {
+        if (CrmDataExchangeHelpers.GetValue(row.Values, "CommercialTierCode") is { } tierRaw && !CrmAccountImportPreValidator.TryResolveCommercialTier(tierRaw, out _))
             errs.Add(CrmDataExchangeHelpers.Error(row, "CommercialTierCode", "INVALID_ENUM_VALUE", $"CommercialTierCode '{tierRaw}' must be one of: Standard, Silver, Gold, Platinum, Enterprise."));
-        }
 
         if (CrmDataExchangeHelpers.GetValue(row.Values, "PreferredCurrencyCode") is { Length: > 3 } currencyRaw)
-        {
             errs.Add(CrmDataExchangeHelpers.Error(row, "PreferredCurrencyCode", "MAX_LENGTH_EXCEEDED", $"PreferredCurrencyCode '{currencyRaw}' must be a 3-letter ISO code."));
-        }
 
-        if (CrmDataExchangeHelpers.GetValue(row.Values, "IsActive") is { } activeRaw
-            && !CrmDataExchangeHelpers.TryParseBool(activeRaw, out _))
-        {
+        if (CrmDataExchangeHelpers.GetValue(row.Values, "IsActive") is { } activeRaw && !CrmDataExchangeHelpers.TryParseBool(activeRaw, out _))
             errs.Add(CrmDataExchangeHelpers.Error(row, "IsActive", "INVALID_BOOLEAN", "IsActive must be true or false."));
-        }
 
         return ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>(errs);
     }
 
-    private static readonly string[] AllowedCommercialTiers = ["Standard", "Silver", "Gold", "Platinum", "Enterprise"];
-
-    private static bool TryResolveCommercialTier(string? raw, out string canonical)
-    {
-        canonical = string.Empty;
-        if (string.IsNullOrWhiteSpace(raw) || SpreadsheetValueNormalizer.IsNullPlaceholder(raw))
-            return false;
-
-        var key = SpreadsheetValueNormalizer.NormalizeTokenKey(raw);
-        foreach (var tier in AllowedCommercialTiers)
-        {
-            if (string.Equals(SpreadsheetValueNormalizer.NormalizeTokenKey(tier), key, StringComparison.Ordinal))
-            {
-                canonical = tier;
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
+    public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
-    )
-    {
-        var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
-        if (partyWriteFacade is null)
-        {
-            foreach (var r in rows)
-                outcomes.Add(new DataExchangeRowOutcome(r.RowNumber, false, null, false, r.ExternalKey, "PARTY_FACADE_UNAVAILABLE", "OrganizationNameEn", "PartyKernel write facade is unavailable."));
-            return new DataExchangeChunkResult(outcomes, 0);
-        }
+    ) => CrmAccountImportChunkExecutor.ExecuteChunkAsync(db, partyReadService, partyWriteFacade, EntityKey, rows, context);
 
-        var batchItems = new List<BatchPartyEnsureRequestItem>(rows.Count);
-        foreach (var row in rows)
-        {
-            var orgNameEn = CrmDataExchangeHelpers.GetValue(row.Values, "OrganizationNameEn");
-            if (string.IsNullOrWhiteSpace(orgNameEn))
-                continue;
-
-            if ((CrmDataExchangeHelpers.GetValue(row.Values, "Email") is { } emailCheck && !CrmDataExchangeHelpers.IsValidEmailAddress(emailCheck, 256))
-                || (CrmDataExchangeHelpers.GetValue(row.Values, "Phone") is { } phoneCheck && !CrmDataExchangeHelpers.TryValidatePhoneNumber(phoneCheck, 40, out _, out _))
-                || (CrmDataExchangeHelpers.GetValue(row.Values, "CommercialTierCode") is { } tierCheck && !TryResolveCommercialTier(tierCheck, out _))
-                || CrmDataExchangeHelpers.GetValue(row.Values, "PreferredCurrencyCode") is { Length: > 3 })
-            {
-                continue;
-            }
-
-            batchItems.Add(
-                new BatchPartyEnsureRequestItem(
-                    RowNumber: row.RowNumber,
-                    Kind: "Organization",
-                    LegalNameEn: orgNameEn,
-                    LegalNameAr: CrmDataExchangeHelpers.GetValue(row.Values, "OrganizationNameAr"),
-                    PrimaryEmail: CrmDataExchangeHelpers.NormalizeEmail(CrmDataExchangeHelpers.GetValue(row.Values, "Email")),
-                    PrimaryPhone: CrmDataExchangeHelpers.NormalizePhone(CrmDataExchangeHelpers.GetValue(row.Values, "Phone")),
-                    ExternalKey: row.ExternalKey,
-                    ReceiptCorrelationKey: CrmDataExchangeHelpers.ComputeStableCorrelationKey(context.TenantId, context.JobId, EntityKey, row.RowNumber, orgNameEn)
-                )
-            );
-        }
-
-        var ensured = await partyWriteFacade.EnsurePartiesBatchAsync(batchItems, context.CancellationToken);
-        var partyIds = ensured.Values.Select(v => v.PartyId).Distinct().ToList();
-        var existingByPartyId = partyIds.Count > 0
-            ? (await db.AccountPartyRefs
-                .Where(x => !x.IsDeleted && x.TenantId == context.TenantId && partyIds.Contains(x.PartyId))
-                .ToListAsync(context.CancellationToken))
-                .ToDictionary(x => x.PartyId)
-            : new Dictionary<Guid, CrmAccountPartyRef>();
-
-        var createdCount = 0;
-        foreach (var row in rows)
-        {
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "Email") is { } rawEmail
-                && !CrmDataExchangeHelpers.IsValidEmailAddress(rawEmail, 256))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_EMAIL", "Email", $"Email '{rawEmail}' is invalid."));
-                continue;
-            }
-
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "Phone") is { } rawPhone
-                && !CrmDataExchangeHelpers.TryValidatePhoneNumber(rawPhone, 40, out var phoneErrCode, out var phoneErrMsg))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, phoneErrCode, "Phone", phoneErrMsg));
-                continue;
-            }
-
-            string? canonicalTier = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "CommercialTierCode") is { } rawTier)
-            {
-                if (!TryResolveCommercialTier(rawTier, out var resolvedTier))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_ENUM_VALUE", "CommercialTierCode", $"CommercialTierCode '{rawTier}' must be one of: Standard, Silver, Gold, Platinum, Enterprise."));
-                    continue;
-                }
-
-                canonicalTier = resolvedTier;
-            }
-
-            var preferredCurrency = CrmDataExchangeHelpers.GetValue(row.Values, "PreferredCurrencyCode")?.ToUpperInvariant();
-            if (preferredCurrency is { Length: > 3 })
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "MAX_LENGTH_EXCEEDED", "PreferredCurrencyCode", $"PreferredCurrencyCode '{preferredCurrency}' must be a 3-letter ISO code."));
-                continue;
-            }
-
-            if (!ensured.TryGetValue(row.RowNumber, out var partyRes))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "PARTY_RESOLUTION_FAILED", "OrganizationNameEn", "Unable to ensure PartyKernel organization."));
-                continue;
-            }
-
-            existingByPartyId.TryGetValue(partyRes.PartyId, out var existing);
-
-            if (context.Mode == DataExchangeImportMode.Insert && existing is not null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "DUPLICATE_ACCOUNT", "OrganizationNameEn", "Commercial account already exists for this organization."));
-                continue;
-            }
-
-            if (context.Mode == DataExchangeImportMode.Update && existing is null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "RECORD_NOT_FOUND", "OrganizationNameEn", "Matching commercial account was not found."));
-                continue;
-            }
-
-            bool? parsedIsActive = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "IsActive") is { } activeRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryParseBool(activeRaw, out var activeVal))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_BOOLEAN", "IsActive", "IsActive must be true or false."));
-                    continue;
-                }
-
-                parsedIsActive = activeVal;
-            }
-
-            if (existing is null)
-            {
-                var acc = new CrmAccountPartyRef
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = context.TenantId,
-                    PartyId = partyRes.PartyId,
-                    PartyTypeSnapshot = PartyTypeSnapshot.Organization,
-                    CommercialTierCode = canonicalTier ?? "Standard",
-                    PreferredCurrencyCode = preferredCurrency ?? "SAR",
-                    CommercialNotes = CrmDataExchangeHelpers.GetValue(row.Values, "CommercialNotes"),
-                    OwnerUserId = context.ActorUserId,
-                    IsActive = parsedIsActive ?? true,
-                    CreatedAt = DateTime.UtcNow,
-                    CreatedBy = context.ActorUserId,
-                    RowVersion = Guid.NewGuid().ToByteArray(),
-                };
-                await db.AccountPartyRefs.AddAsync(acc, context.CancellationToken);
-                existingByPartyId[partyRes.PartyId] = acc;
-                createdCount++;
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, acc.Id, true, row.ExternalKey, null, null, null));
-            }
-            else
-            {
-                if (CrmDataExchangeHelpers.HasMappedField(context, "CommercialTierCode") && canonicalTier is not null)
-                    existing.CommercialTierCode = canonicalTier;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "PreferredCurrencyCode") && preferredCurrency is not null)
-                    existing.PreferredCurrencyCode = preferredCurrency;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "CommercialNotes"))
-                    existing.CommercialNotes = CrmDataExchangeHelpers.GetValue(row.Values, "CommercialNotes");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "IsActive") && parsedIsActive.HasValue)
-                    existing.IsActive = parsedIsActive.Value;
-
-                await CrmDataExchangeHelpers.EnsurePartyContactPointsAsync(
-                    partyWriteFacade,
-                    existing.PartyId,
-                    context,
-                    row.Values,
-                    context.CancellationToken
-                );
-
-                existing.ModifiedAt = DateTime.UtcNow;
-                existing.ModifiedBy = context.ActorUserId;
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, existing.Id, false, row.ExternalKey, null, null, null));
-            }
-        }
-
-        await db.SaveChangesAsync(context.CancellationToken);
-        return new DataExchangeChunkResult(outcomes, createdCount);
-    }
-
-    public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
+    public IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         DataExchangeExportQuery query,
-        [EnumeratorCancellation] CancellationToken ct = default
-    )
-    {
-        var selected = CrmDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
-        var items = await db.AccountPartyRefs
-            .AsNoTracking()
-            .Where(x => !x.IsDeleted && x.TenantId == query.TenantId)
-            .OrderByDescending(x => x.CreatedAt)
-            .Take(Math.Clamp(query.MaxRows, 1, 50_000))
-            .ToListAsync(ct);
-
-        if (items.Count == 0)
-            yield break;
-
-        var needle = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
-        var needSummary = needle is not null || selected is null || selected.Contains("OrganizationNameEn") || selected.Contains("OrganizationNameAr");
-        var needContacts = needle is not null || selected is null || selected.Contains("Email") || selected.Contains("Phone");
-
-        var partyIds = items.Select(x => x.PartyId).Distinct().ToList();
-        var summaries = needSummary
-            ? await CrmDataExchangeHelpers.BatchResolvePartySummariesAsync(partyReadService, partyIds, ct)
-            : new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
-        var contacts = needContacts
-            ? await CrmDataExchangeHelpers.BatchResolvePartyPrimaryContactsAsync(partyReadService, partyIds, ct)
-            : new Dictionary<Guid, (string? Email, string? Phone)>();
-
-        foreach (var x in items)
-        {
-            summaries.TryGetValue(x.PartyId, out var summary);
-            contacts.TryGetValue(x.PartyId, out var contact);
-            var email = contact.Email;
-            var phone = contact.Phone;
-
-            if (needle is not null)
-            {
-                var matched =
-                    (summary?.LegalNameEn?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (summary?.LegalNameAr?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (x.CommercialTierCode?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (email?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false)
-                    || (phone?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false);
-                if (!matched)
-                    continue;
-            }
-
-            var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", x.Id.ToString());
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "OrganizationNameEn", summary?.LegalNameEn);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "OrganizationNameAr", summary?.LegalNameAr);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Email", email);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Phone", phone);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CommercialTierCode", x.CommercialTierCode);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "PreferredCurrencyCode", x.PreferredCurrencyCode);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CommercialNotes", x.CommercialNotes);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "IsActive", x.IsActive ? "true" : "false");
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "PartyTypeSnapshot", x.PartyTypeSnapshot.ToString());
-            CrmDataExchangeHelpers.AddAuditTimestampColumns(row, selected, query.RestrictedFields, x.CreatedAt, x.ModifiedAt);
-            yield return row;
-        }
-    }
+        CancellationToken ct = default
+    ) => CrmAccountExportHelper.ExportRowsAsync(db, partyReadService, query, ct);
 }

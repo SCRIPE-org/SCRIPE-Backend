@@ -22,7 +22,8 @@ public sealed record UpdateAccountDossierCommand(
     string? AdminSettingsJson = null,
     IReadOnlyDictionary<string, object?>? CustomFields = null,
     string? Email = null,
-    string? Username = null
+    string? Username = null,
+    string? VerificationOtpCode = null
 ) : ICommand<AccountDossierDto>, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>

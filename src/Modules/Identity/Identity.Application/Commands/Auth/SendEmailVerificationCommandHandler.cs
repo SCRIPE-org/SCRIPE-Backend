@@ -1,11 +1,13 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -19,6 +21,7 @@ public sealed class SendEmailVerificationCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly IUserRepository _userRepository;
     private readonly ILocalizer _l;
+    private readonly ILogger<SendEmailVerificationCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SendEmailVerificationCommandHandler"/> class.
@@ -27,13 +30,15 @@ public sealed class SendEmailVerificationCommandHandler
         IOtpService otpService,
         IEmailSender emailSender,
         IUserRepository userRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ILogger<SendEmailVerificationCommandHandler>? logger = null
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _userRepository = userRepository;
         _l = localizer;
+        _logger = logger;
     }
 
     /// <summary>
@@ -81,18 +86,34 @@ public sealed class SendEmailVerificationCommandHandler
         );
 
         // Send email
-        await _emailSender
-            .ForRole(EmailSenderRole.Auth)
-            .SendTemplatedEmailAsync(
-                request.Email,
-                "EmailVerification",
-                new Dictionary<string, string>
-                {
-                    { "Code", code },
-                    { "UserName", user.FirstName ?? user.Username },
-                },
-                ct
+        try
+        {
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    request.Email,
+                    "EmailVerification",
+                    new Dictionary<string, string>
+                    {
+                        { "Code", code },
+                        { "UserName", user.FirstName ?? user.Username },
+                    },
+                    ct
+                );
+        }
+        catch (EmailDeliveryException ex)
+        {
+            _logger?.LogError(
+                ex,
+                "Failed to dispatch verification email via {Provider} (Status: {StatusCode})",
+                ex.Provider,
+                ex.StatusCode
             );
+            return Error.Problem(
+                "Email.DeliveryFailed",
+                "Verification email could not be delivered right now. Please try again later."
+            );
+        }
 
         return new OtpSendResponse(true, null, null);
     }

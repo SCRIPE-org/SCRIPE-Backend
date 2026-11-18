@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AstraFlow.Testing;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -1518,14 +1518,10 @@ public sealed class GuestExperienceCommandHandlerTests
         var newProfile = new VenueProfile();
         newProfile
             .EnableGuestExperience.Should()
-            .BeFalse(
-                "Guest Experience is an optional capability that must require explicit operator activation"
-            );
+            .BeFalse();
         newProfile
             .ExposeCancellationToGuests.Should()
-            .BeFalse(
-                "Self-service cancellation must default to disabled until explicitly configured"
-            );
+            .BeFalse();
     }
 
     [Fact]

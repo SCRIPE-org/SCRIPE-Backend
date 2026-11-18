@@ -26,6 +26,11 @@ public partial class IdentityDevDataSeeder
             (DevSeedConstants.PlatformSuperAdminId, null, "#SCR-SOV-001"),
             (DevSeedConstants.AhlySuperAdminId, DevSeedConstants.AhlyTenantId, "#SCR-AHLY-01"),
             (DevSeedConstants.CitySuperAdminId, DevSeedConstants.CityTenantId, "#SCR-CITY-01"),
+            (
+                DevSeedConstants.ArabContractorsSuperAdminId,
+                DevSeedConstants.ArabContractorsTenantId,
+                "#SCR-ACFC-01"
+            ),
         };
 
         foreach (var target in targetAdmins)

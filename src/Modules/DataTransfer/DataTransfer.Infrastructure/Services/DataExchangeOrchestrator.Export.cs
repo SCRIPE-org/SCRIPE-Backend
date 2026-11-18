@@ -66,7 +66,9 @@ public sealed partial class DataExchangeOrchestrator
         var fmt = ParseFormat(request.Format);
         var ext = FormatToExtension(fmt);
         var contentType = FormatToContentType(fmt);
-        var (artifactBytes, rowCount) = await GenerateExportArtifactAsync(
+        using var ms = new MemoryStream();
+        var rowCount = await WriteExportArtifactAsync(
+            ms,
             tenantId,
             provider,
             effectiveDesc,
@@ -75,6 +77,7 @@ public sealed partial class DataExchangeOrchestrator
             fmt,
             ct
         );
+        var artifactBytes = ms.ToArray();
 
         var job = new DataTransferJob
         {

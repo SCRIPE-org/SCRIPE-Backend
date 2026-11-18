@@ -79,7 +79,7 @@ public sealed partial class GetAccountPlanQueryHandler
             mapped?.Permissions
             ?? admin.AdminRoles
                 .Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted)
-                .SelectMany(ar => ar.Role!.RolePermissions)
+                .SelectMany(ar => ar.Role?.RolePermissions ?? [])
                 .Select(rp => rp.Permission?.PermissionCode)
                 .Where(static code => !string.IsNullOrWhiteSpace(code))
                 .Select(static code => code!)

@@ -72,8 +72,8 @@ public sealed partial class DataExchangeOrchestrator
                 return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("FeatureDisabled", $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant."));
             }
 
-            if (!HasPerm(desc.RequiredImportPermission) && !HasPerm(desc.RequiredViewPermission))
-                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("DataTransfer.Forbidden", $"Missing permissions for '{key}'."));
+            if (!HasPerm(desc.RequiredImportPermission))
+                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("DataTransfer.Forbidden", $"Missing required import permission '{desc.RequiredImportPermission}' for '{key}'."));
 
             descriptors[key] = desc;
             var tabName = MakeSafeSheetName(desc.DisplayNameEn);

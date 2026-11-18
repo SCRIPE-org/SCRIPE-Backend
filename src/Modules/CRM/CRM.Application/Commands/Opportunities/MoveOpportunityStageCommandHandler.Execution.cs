@@ -38,6 +38,17 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
         if (opportunity.IsClosed)
         {
+            if (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("crm.opportunities.reopen")
+            )
+            {
+                return Error.Forbidden(
+                    "CRM_REOPEN_FORBIDDEN",
+                    "You do not have permission to reopen a closed opportunity."
+                );
+            }
+
             opportunity.Reopen(
                 targetStage.Id,
                 targetStage.StageKey,
@@ -201,11 +212,22 @@ public sealed partial class MoveOpportunityStageCommandHandler
             "crm.opportunities",
             ct
         );
+        var displayNames = await CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
+            tenantId,
+            [opportunity],
+            _partyReadService,
+            _accountPartyRefRepository,
+            _opportunityRepository,
+            _tenantUserLookupReader,
+            null,
+            ct
+        );
         var dto = CrmOpportunityDtoMapper.MapToDto(
             opportunity,
             restrictedFields,
             _idEncryption,
-            isReplay: false
+            isReplay: false,
+            displayNames.GetValueOrDefault(opportunity.Id)
         );
 
         var receipt = new CrmIdempotencyReceipt

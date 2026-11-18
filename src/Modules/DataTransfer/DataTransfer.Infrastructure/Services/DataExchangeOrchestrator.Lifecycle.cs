@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Core.Application.DataExchange;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Domain.Entities;
 using DataTransfer.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -227,7 +228,8 @@ public sealed partial class DataExchangeOrchestrator
             }
 
             _logger.LogError(ex, "Queued DataTransfer job {JobId} failed.", job.Id);
-            await SaveFailedJobSafeAsync(job, "Unexpected processing failure. Quota hold has been released.", CancellationToken.None);
+            if (job.Status != DataTransferJobStatus.Failed)
+                await SaveFailedJobSafeAsync(job, "Unexpected processing failure. Quota hold has been released.", CancellationToken.None);
 
             if (!leaseTracker.Reconciled)
             {
@@ -248,6 +250,15 @@ public sealed partial class DataExchangeOrchestrator
             ambientScope?.Dispose();
         }
     }
+
+    private static string FormatSanitizedFailureSummary(Exception ex, string defaultGenericMessage) =>
+        ex switch
+        {
+            _ when OwaspSpreadsheetSecurityValidator.IsFileParseException(ex) => ex.Message,
+            _ when OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex) =>
+                "Temporary file storage outage. Please retry.",
+            _ => defaultGenericMessage,
+        };
 
     private static DataTransferActorSnapshot? ResolveWorkerActorSnapshot(DataTransferJob job)
     {

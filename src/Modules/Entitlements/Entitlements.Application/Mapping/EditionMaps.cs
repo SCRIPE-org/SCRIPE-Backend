@@ -97,7 +97,7 @@ public sealed class EditionMapDto
 }
 
 /// <summary>
-/// Compile-time source-generated detail mapper for <see cref="Edition"/> using AstraFlow 2.3.0 Roslyn generator.
+/// Compile-time source-generated detail mapper for <see cref="Edition"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
 public static partial class EditionMaps
 {

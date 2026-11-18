@@ -1,4 +1,5 @@
 using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -46,7 +47,7 @@ public sealed class OrganizationCoreMalformedIdTests
         var handler = new GetBranchByIdQueryHandler(
             Substitute.For<IBranchRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -113,7 +114,7 @@ public sealed class OrganizationCoreMalformedIdTests
         var handler = new GetBusinessUnitByIdQueryHandler(
             Substitute.For<IBusinessUnitRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -190,7 +191,7 @@ public sealed class OrganizationCoreMalformedIdTests
         var handler = new GetDepartmentByIdQueryHandler(
             Substitute.For<IDepartmentRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -262,7 +263,7 @@ public sealed class OrganizationCoreMalformedIdTests
         var handler = new GetLegalEntityByIdQueryHandler(
             Substitute.For<ILegalEntityRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -333,7 +334,7 @@ public sealed class OrganizationCoreMalformedIdTests
         var handler = new GetSiteByIdQueryHandler(
             Substitute.For<ISiteRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -399,7 +400,7 @@ public sealed class OrganizationCoreMalformedIdTests
         var handler = new GetTeamByIdQueryHandler(
             Substitute.For<ITeamRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 

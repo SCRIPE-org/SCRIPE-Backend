@@ -7,6 +7,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -23,6 +24,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly ILogger<Confirm2FACommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Confirm2FACommandHandler"/> class.
@@ -34,7 +36,8 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         IAuditService auditService,
         ILocalizer localizer,
         INotificationService? notificationService = null,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        ILogger<Confirm2FACommandHandler>? logger = null
     )
     {
         _adminRepository = adminRepository;
@@ -44,6 +47,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         _l = localizer;
         _notificationService = notificationService;
         _featureChecker = featureChecker;
+        _logger = logger;
     }
 
     /// <summary>
@@ -107,17 +111,28 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "Two-Factor Authentication (2FA) Enabled",
-                "TOTP Multi-Factor Authentication is now active on your enterprise account.",
-                Core.Domain.Enums.NotificationType.Info,
-                Core.Domain.Enums.NotificationTarget.User,
-                userId: admin.Id,
-                tenantId: admin.TenantId,
-                category: Core.Domain.Enums.NotificationCategory.Security,
-                actionUrl: "/account/security",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Two-Factor Authentication (2FA) Enabled",
+                    "TOTP Multi-Factor Authentication is now active on your enterprise account.",
+                    Core.Domain.Enums.NotificationType.Info,
+                    Core.Domain.Enums.NotificationTarget.User,
+                    userId: admin.Id,
+                    tenantId: admin.TenantId,
+                    category: Core.Domain.Enums.NotificationCategory.Security,
+                    actionUrl: "/account/security",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit 2FA enablement notification failed for admin {AdminId}.",
+                    admin.Id
+                );
+            }
         }
 
         return true;

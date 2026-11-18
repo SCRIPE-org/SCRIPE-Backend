@@ -337,4 +337,187 @@ internal static class PartyDataExchangeHelpers
             ct
         );
     }
+
+    public static List<string> BuildCaseVariants(IReadOnlyCollection<string> inputs)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        var textInfo = CultureInfo.InvariantCulture.TextInfo;
+        foreach (var raw in inputs)
+        {
+            var s = raw.Trim();
+            if (s.Length == 0)
+                continue;
+            set.Add(s);
+            var lower = s.ToLowerInvariant();
+            set.Add(lower);
+            set.Add(s.ToUpperInvariant());
+            set.Add(textInfo.ToTitleCase(lower));
+        }
+
+        return set.ToList();
+    }
+
+    public static async Task<HashSet<Guid>> FindCandidatePartyIdsBySearchTermsAsync(
+        PartyKernelDbContext db,
+        Guid tenantId,
+        PartyType? partyType,
+        IReadOnlyCollection<string> names,
+        CancellationToken ct
+    )
+    {
+        var candidateIds = new HashSet<Guid>();
+        if (names.Count == 0)
+            return candidateIds;
+
+        var searchTerms = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            foreach (var (_, tokenTerms) in PartyLookupSearchCandidateTerms.BuildVersionedQueryTokenTerms(name))
+            {
+                if (tokenTerms.Count == 0)
+                    continue;
+                foreach (var term in tokenTerms[0])
+                    searchTerms.Add(term);
+            }
+        }
+
+        if (searchTerms.Count == 0)
+            return candidateIds;
+
+        foreach (var chunk in searchTerms.Chunk(200))
+        {
+            var query = db.PartyLookupSearchTerms
+                .AsNoTracking()
+                .Where(t => t.TenantId == tenantId && chunk.Contains(t.Term));
+            if (partyType.HasValue)
+                query = query.Where(t => t.PartyType == partyType.Value);
+
+            foreach (var pid in await query.Select(t => t.PartyId).Distinct().ToListAsync(ct))
+                candidateIds.Add(pid);
+        }
+
+        return candidateIds;
+    }
+
+    public static async Task<Dictionary<Guid, List<ContactPoint>>> PreloadExistingContactPointsAsync(
+        PartyKernelDbContext db,
+        Guid tenantId,
+        IReadOnlyCollection<Guid> partyIds,
+        CancellationToken ct
+    )
+    {
+        var result = new Dictionary<Guid, List<ContactPoint>>();
+        if (partyIds.Count == 0)
+            return result;
+
+        foreach (var chunk in partyIds.Where(id => id != Guid.Empty).Distinct().Chunk(200))
+        {
+            var contacts = await db.ContactPoints
+                .Where(c => !c.IsDeleted && c.TenantId == tenantId && chunk.Contains(c.PartyId)
+                    && (c.Type == ContactPointType.Email || c.Type == ContactPointType.Phone))
+                .ToListAsync(ct);
+
+            foreach (var c in contacts)
+            {
+                if (!result.TryGetValue(c.PartyId, out var list))
+                {
+                    list = [];
+                    result[c.PartyId] = list;
+                }
+                list.Add(c);
+            }
+        }
+
+        return result;
+    }
+
+    public static void UpsertPrimaryContactPointWithCache(
+        PartyKernelDbContext db,
+        Dictionary<Guid, List<ContactPoint>> cache,
+        Guid tenantId,
+        Guid partyId,
+        ContactPointType type,
+        string? rawValue,
+        Guid actorUserId
+    )
+    {
+        var normalized = NormalizeContactValue(type, rawValue);
+        if (normalized is null)
+            return;
+
+        if (!cache.TryGetValue(partyId, out var partyContacts))
+        {
+            partyContacts = [];
+            cache[partyId] = partyContacts;
+        }
+
+        var utcNow = DateTime.UtcNow;
+        var comparer = type == ContactPointType.Email
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        var ofType = partyContacts.Where(c => c.Type == type && !c.IsDeleted).ToList();
+
+        var matchingValue = ofType.FirstOrDefault(c =>
+            string.Equals(NormalizeContactValue(type, c.Value) ?? c.Value, normalized, comparer));
+        if (matchingValue is not null)
+        {
+            foreach (var otherPrimary in ofType.Where(c => c.IsPrimary && c.Id != matchingValue.Id))
+            {
+                otherPrimary.IsPrimary = false;
+                otherPrimary.ModifiedAt = utcNow;
+                otherPrimary.ModifiedBy = actorUserId;
+            }
+
+            if (!matchingValue.IsPrimary || !string.Equals(matchingValue.Value, normalized, StringComparison.Ordinal))
+            {
+                matchingValue.Value = normalized;
+                matchingValue.IsPrimary = true;
+                matchingValue.ModifiedAt = utcNow;
+                matchingValue.ModifiedBy = actorUserId;
+            }
+
+            return;
+        }
+
+        var existingPrimary = ofType.FirstOrDefault(c => c.IsPrimary);
+        if (existingPrimary is not null)
+        {
+            existingPrimary.Value = normalized;
+            existingPrimary.ModifiedAt = utcNow;
+            existingPrimary.ModifiedBy = actorUserId;
+            return;
+        }
+
+        var created = new ContactPoint
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PartyId = partyId,
+            Type = type,
+            Value = normalized,
+            IsPrimary = true,
+            CreatedAt = utcNow,
+            CreatedBy = actorUserId,
+        };
+        db.ContactPoints.Add(created);
+        partyContacts.Add(created);
+    }
+
+    public static async Task SyncPartyTenantUsageIfInitializedAsync(
+        PartyKernelDbContext db,
+        Guid tenantId,
+        int createdCount,
+        CancellationToken ct
+    )
+    {
+        if (createdCount <= 0)
+            return;
+
+        var usage = await db.PartyTenantUsages.FirstOrDefaultAsync(x => x.TenantId == tenantId, ct);
+        if (usage is null)
+            return;
+
+        for (var i = 0; i < createdCount; i++)
+            usage.TryReserve(-1);
+    }
 }

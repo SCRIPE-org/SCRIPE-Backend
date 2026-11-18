@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -18,13 +19,15 @@ public sealed class GetBusinessUnitByIdQueryHandlerTests
     private readonly IBusinessUnitRepository _repository =
         Substitute.For<IBusinessUnitRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetBusinessUnitByIdQueryHandler _handler;
 
     public GetBusinessUnitByIdQueryHandlerTests()
     {
-        _handler = new GetBusinessUnitByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetBusinessUnitByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -33,13 +36,21 @@ public sealed class GetBusinessUnitByIdQueryHandlerTests
         // Arrange
         var query = new GetBusinessUnitByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var legalEntityId = Guid.NewGuid();
+        var createdAt = DateTime.UtcNow;
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Name = "Test Business Unit",
+            LegalEntityId = legalEntityId,
+            CreatedAt = createdAt,
+        };
         var expectedResponse = new BusinessUnitResponse(
-            query.Id,
+            _ids.Encrypt(decryptedGuid),
             "Test Business Unit",
-            "encrypted-legal-entity-id",
+            _ids.Encrypt(legalEntityId),
             null,
-            DateTime.UtcNow,
+            createdAt,
             null
         );
 
@@ -47,14 +58,13 @@ public sealed class GetBusinessUnitByIdQueryHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<BusinessUnitResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedResponse);
+        result.Value.Should().BeEquivalentTo(expectedResponse);
     }
 
     [Fact]

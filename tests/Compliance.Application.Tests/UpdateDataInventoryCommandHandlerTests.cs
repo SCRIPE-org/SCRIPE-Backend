@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
 using Compliance.Domain.Entities;
@@ -69,9 +69,7 @@ public sealed class UpdateDataInventoryCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse(
-                "a tenant-scoped caller must not silently overwrite shared/global reference data"
-            );
+            .BeFalse();
         item.ModuleName.Should().Be("Shared");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -93,7 +91,7 @@ public sealed class UpdateDataInventoryCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeTrue("a platform-level caller with no ambient tenant retains unrestricted access");
+            .BeTrue();
         item.ModuleName.Should().Be("Identity");
     }
 

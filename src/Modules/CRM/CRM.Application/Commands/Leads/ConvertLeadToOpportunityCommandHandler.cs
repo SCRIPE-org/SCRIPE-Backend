@@ -206,6 +206,10 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             "crm.leads",
             ct
         );
+        var oppRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
         var resultLeadDto = CrmLeadDtoMapper.MapToDto(
             lead,
             restrictedFields,
@@ -214,7 +218,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         );
         var resultOppDto = CrmOpportunityDtoMapper.MapToDto(
             opportunity,
-            restrictedFields,
+            oppRestrictedFields,
             _idEncryption,
             isReplay: false
         );

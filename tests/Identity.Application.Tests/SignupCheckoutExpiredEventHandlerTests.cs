@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
 using Identity.Application.EventHandlers;

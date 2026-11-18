@@ -128,6 +128,21 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
                 };
                 await context.AppReviews.AddAsync(review, ct);
                 await context.SaveChangesAsync(ct);
+
+                var acfcReview = new AppReview
+                {
+                    Id = Guid.NewGuid(),
+                    AppListingId = listing.Id,
+                    TenantId = DevSeedConstants.ArabContractorsTenantId,
+                    UserId = DevSeedConstants.ArabContractorsSuperAdminId,
+                    Rating = 5,
+                    Title = "Essential for Othman Stadium match preparation",
+                    Content =
+                        "Coach Ahmed Hassan and our technical staff rely on this daily for U-21 and first-team tactical prep.",
+                    CreatedAt = DateTime.UtcNow.AddMonths(-1),
+                };
+                await context.AppReviews.AddAsync(acfcReview, ct);
+                await context.SaveChangesAsync(ct);
             }
         }
 

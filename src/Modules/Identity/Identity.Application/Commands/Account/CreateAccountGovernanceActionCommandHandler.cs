@@ -6,6 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Account;
@@ -32,6 +33,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly INotificationService? _notificationService;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly ILogger<CreateAccountGovernanceActionCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateAccountGovernanceActionCommandHandler"/>.
@@ -47,7 +49,8 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         INotificationService? notificationService = null,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        ILogger<CreateAccountGovernanceActionCommandHandler>? logger = null
     )
     {
         _currentUser = currentUser;
@@ -61,6 +64,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         _tenantPermissionRepository = tenantPermissionRepository;
         _notificationService = notificationService;
         _featureChecker = featureChecker;
+        _logger = logger;
     }
 
     /// <summary>

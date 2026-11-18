@@ -5,6 +5,7 @@ using Core.Domain.Enums;
 using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
+using Microsoft.Extensions.Logging;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Account;
@@ -233,17 +234,28 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "CRITICAL: Break-Glass Emergency Elevation Activated",
-                $"{grantorName} activated Break-Glass elevation for incident {ticket} covering {requested.Count} scope(s) until {ends:u}.",
-                NotificationType.Error,
-                NotificationTarget.Tenant,
-                userId: caller.Id,
-                tenantId: caller.TenantId,
-                category: NotificationCategory.Security,
-                actionUrl: "/account/governance",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "CRITICAL: Break-Glass Emergency Elevation Activated",
+                    $"{grantorName} activated Break-Glass elevation for incident {ticket} covering {requested.Count} scope(s) until {ends:u}.",
+                    NotificationType.Error,
+                    NotificationTarget.Tenant,
+                    userId: caller.Id,
+                    tenantId: caller.TenantId,
+                    category: NotificationCategory.Security,
+                    actionUrl: "/account/governance",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit break-glass notification failed for admin {AdminId}.",
+                    caller.Id
+                );
+            }
         }
 
         return new AccountDelegationItemDto(

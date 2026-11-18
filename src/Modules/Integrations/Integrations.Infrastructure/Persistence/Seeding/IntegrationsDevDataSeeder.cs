@@ -123,6 +123,27 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 LastUsedAt = (DateTime?)DateTime.UtcNow.AddDays(-31),
                 LastUsedFromIp = "41.233.102.5",
             },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                Name = "ACFC Stadium Turnstile & Academy Partner Key",
+                Description = "API key for Arab Contractors FC pitch turnstiles and mobile academy portal",
+                Prefix = "scr_live",
+                KeyHash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                Scopes = "venue.read,facility.read,booking.create",
+                ExpiresAt = (DateTime?)DateTime.UtcNow.AddMonths(12),
+                RevokedAt = (DateTime?)null,
+                RateLimitPerMinute = (int?)120,
+                BurstAllowancePercent = (int?)25,
+                MonthlyQuota = (int?)50000,
+                QuotaResetDay = 1,
+                AlertThresholdPercent = 80,
+                TotalHits = 820L,
+                TotalSuccessHits = 815L,
+                TotalFailureHits = 5L,
+                LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-10),
+                LastUsedFromIp = "197.45.22.18",
+            },
         };
 
         foreach (var ak in apiKeyConfigs)

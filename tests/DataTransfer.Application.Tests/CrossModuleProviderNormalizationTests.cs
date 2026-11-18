@@ -137,14 +137,46 @@ public sealed class CrossModuleProviderNormalizationTests
         var tenantId = Guid.NewGuid();
         using var crmDb = CreateCrmDb(tenantId);
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead.FindCandidatePartiesAsync(Arg.Any<string>(), Arg.Any<CrmPartyReadPurpose>(), Arg.Any<CancellationToken>())
-            .Returns([]);
-
         var orgPartyId = Guid.NewGuid();
         var personPartyId = Guid.NewGuid();
         IReadOnlyList<BatchPartyEnsureRequestItem>? capturedOrgBatch = null;
         IReadOnlyList<BatchPartyEnsureRequestItem>? capturedPersonBatch = null;
+
+        var partyRead = Substitute.For<ICrmPartyReadService>();
+        partyRead.FindCandidatePartiesAsync(Arg.Any<string>(), Arg.Any<CrmPartyReadPurpose>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+        partyRead
+            .ResolvePartyIdsBatchAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+            {
+                var kind = ci.ArgAt<string>(0);
+                var names = ci.ArgAt<IReadOnlyCollection<string>>(1);
+                var emails = ci.ArgAt<IReadOnlyCollection<string>>(2);
+                var byName = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+                var byEmail = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+
+                if (string.Equals(kind, "Organization", StringComparison.OrdinalIgnoreCase) && capturedOrgBatch is not null)
+                {
+                    if (names.Contains("Pyramids Sports Co", StringComparer.OrdinalIgnoreCase))
+                        byName["Pyramids Sports Co"] = orgPartyId;
+                    if (emails.Contains("sales@pyramids.test", StringComparer.OrdinalIgnoreCase))
+                        byEmail["sales@pyramids.test"] = orgPartyId;
+                }
+                else if (string.Equals(kind, "Person", StringComparison.OrdinalIgnoreCase) && capturedPersonBatch is not null)
+                {
+                    if (names.Contains("Hossam Adel", StringComparer.OrdinalIgnoreCase))
+                        byName["Hossam Adel"] = personPartyId;
+                    if (emails.Contains("hossam@pyramids.test", StringComparer.OrdinalIgnoreCase))
+                        byEmail["hossam@pyramids.test"] = personPartyId;
+                }
+
+                return Task.FromResult<CrmPartyBatchMatchResult?>(new CrmPartyBatchMatchResult(byName, byEmail));
+            });
 
         var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
         partyWrite.EnsurePartiesBatchAsync(Arg.Any<IReadOnlyList<BatchPartyEnsureRequestItem>>(), Arg.Any<CancellationToken>())

@@ -1,5 +1,5 @@
 using API.Security;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace API.IntegrationTests.Security;
 

@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Core.Application.Tests;
 
@@ -97,8 +97,8 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
         var controllersRoot = Path.Combine(repoRoot, "src", "Host", "API", "Controllers");
         var modulesRoot = Path.Combine(repoRoot, "src", "Modules");
 
-        Directory.Exists(controllersRoot).Should().BeTrue($"expected {controllersRoot} to exist");
-        Directory.Exists(modulesRoot).Should().BeTrue($"expected {modulesRoot} to exist");
+        Directory.Exists(controllersRoot).Should().BeTrue();
+        Directory.Exists(modulesRoot).Should().BeTrue();
 
         var declared = new HashSet<string>();
         foreach (var file in Directory.GetFiles(modulesRoot, "*.cs", SearchOption.AllDirectories))

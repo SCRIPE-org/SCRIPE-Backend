@@ -74,6 +74,17 @@ public sealed partial class GetSalesActivitiesQueryHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.activities.read")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.activities.read."
+            );
+        }
+
         // At least one parent filter is strictly required per §9.1 unless IncludeAllVisible is requested
         if (
             !request.IncludeAllVisible
@@ -127,15 +138,122 @@ public sealed partial class GetSalesActivitiesQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (activities, totalCount) = await _activityRepository.GetPagedActivitiesAsync(
-            page,
-            pageSize,
-            leadId: parentLeadId,
-            accountId: parentAccountId,
-            opportunityId: parentOpportunityId,
-            activityKind: request.ActivityKind,
-            ct: ct
-        );
+        IReadOnlyList<CrmSalesActivity> activities;
+        int totalCount;
+
+        if (
+            request.IncludeAllVisible
+            && !parentLeadId.HasValue
+            && !parentAccountId.HasValue
+            && !parentOpportunityId.HasValue
+        )
+        {
+            var leadGrants =
+                await _visibilityPolicy.ResolveActiveGrantsAsync(
+                    tenantId.Value,
+                    callerUserId.Value,
+                    DateTime.UtcNow,
+                    CrmGrantEntityType.Lead,
+                    ct
+                ) ?? activeGrants;
+            var accountGrants =
+                await _visibilityPolicy.ResolveActiveGrantsAsync(
+                    tenantId.Value,
+                    callerUserId.Value,
+                    DateTime.UtcNow,
+                    CrmGrantEntityType.Account,
+                    ct
+                ) ?? activeGrants;
+            var oppGrants =
+                await _visibilityPolicy.ResolveActiveGrantsAsync(
+                    tenantId.Value,
+                    callerUserId.Value,
+                    DateTime.UtcNow,
+                    CrmGrantEntityType.Opportunity,
+                    ct
+                ) ?? activeGrants;
+
+            var leadVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
+                tenantId.Value,
+                callerUserId.Value,
+                callerTeamIds,
+                leadGrants
+            );
+            var accountVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
+                tenantId.Value,
+                callerUserId.Value,
+                callerTeamIds,
+                accountGrants
+            );
+            var oppVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
+                tenantId.Value,
+                callerUserId.Value,
+                callerTeamIds,
+                oppGrants
+            );
+
+            (activities, totalCount) =
+                leadVisibility != null && accountVisibility != null && oppVisibility != null
+                    ? await _activityRepository.GetPagedVisibleActivitiesAsync(
+                        page,
+                        pageSize,
+                        tenantId.Value,
+                        callerUserId.Value,
+                        leadVisibility,
+                        accountVisibility,
+                        oppVisibility,
+                        request.ActivityKind,
+                        ct
+                    )
+                    : await _activityRepository.GetPagedActivitiesAsync(
+                        page,
+                        pageSize,
+                        null,
+                        null,
+                        null,
+                        request.ActivityKind,
+                        ct
+                    );
+
+            var filtered = activities
+                .Where(a =>
+                    !a.IsDeleted
+                    && a.TenantId == tenantId.Value
+                    && (
+                        a.LeadId.HasValue
+                        || a.AccountId.HasValue
+                        || a.OpportunityId.HasValue
+                        || a.ActorUserId == callerUserId.Value
+                    )
+                )
+                .ToList();
+            if (filtered.Count != activities.Count)
+            {
+                totalCount = Math.Max(0, totalCount - (activities.Count - filtered.Count));
+                activities = filtered;
+            }
+        }
+        else
+        {
+            (activities, totalCount) = await _activityRepository.GetPagedActivitiesAsync(
+                page,
+                pageSize,
+                leadId: parentLeadId,
+                accountId: parentAccountId,
+                opportunityId: parentOpportunityId,
+                activityKind: request.ActivityKind,
+                ct: ct
+            );
+
+            var tenantScoped = activities
+                .Where(a => !a.IsDeleted && a.TenantId == tenantId.Value)
+                .ToList();
+            if (tenantScoped.Count != activities.Count)
+            {
+                totalCount = Math.Max(0, totalCount - (activities.Count - tenantScoped.Count));
+                activities = tenantScoped;
+            }
+        }
 
         // Fetch live WorkItem statuses for follow-up activities
         var workItemIds = activities

@@ -1,5 +1,5 @@
 using System.Linq;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Identity.Application.Commands.Signup;
 
 namespace Identity.Application.Tests;

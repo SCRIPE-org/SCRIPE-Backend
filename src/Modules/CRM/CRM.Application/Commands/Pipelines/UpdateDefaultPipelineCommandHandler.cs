@@ -121,6 +121,11 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
             ?? await _pipelineRepository.GetDefaultPipelineAsync(ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
+        if (pipeline.IsDeleted || pipeline.TenantId != tenantId.Value)
+        {
+            return Error.NotFound("CRM_PIPELINE_NOT_FOUND", "Active pipeline was not found.");
+        }
+
         if (
             !string.IsNullOrWhiteSpace(request.ExpectedRowVersion)
             && !string.Equals(

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Entitlements.Infrastructure.Services;
 
@@ -116,7 +116,7 @@ public sealed class VenueQuotaRegistrationTests
         }
 
         var counter = await harness.ReadAsync(tenantId, QuotaResourceTypes.Reservation);
-        counter.Should().NotBeNull("the counter must be retained, never deleted");
+        counter.Should().NotBeNull();
         counter!.Max.Should().Be(0);
         counter.Used.Should().Be(17, "confirmed reservations remain part of the record");
         counter.Reserved.Should().Be(2);
@@ -192,7 +192,7 @@ public sealed class VenueQuotaRegistrationTests
                 .CreateRepository(ctx)
                 .TryReserveSlotAsync(tenantId, QuotaResourceTypes.Reservation);
 
-            granted.Should().BeFalse("a revoked subscription may not create new bookings");
+            granted.Should().BeFalse();
         }
     }
 }

@@ -65,6 +65,13 @@ public sealed class CreatePipelineCommandHandler
                 request.CloneFromIdOrCode,
                 ct
             );
+            if (template is null || template.IsDeleted || template.TenantId != tenantId)
+            {
+                return Error.NotFound(
+                    "CRM_PIPELINE_NOT_FOUND",
+                    $"Template pipeline '{request.CloneFromIdOrCode}' was not found."
+                );
+            }
         }
 
         var pipelineId = Guid.NewGuid();

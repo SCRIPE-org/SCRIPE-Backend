@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions.Seeding;
 using CRM.Infrastructure.Providers;
 using Xunit;
@@ -105,10 +105,7 @@ public sealed class CRMMenuProviderTests
         {
             item.Resource.Should().NotBeNullOrWhiteSpace();
             item.Resource.Should()
-                .NotEndWith(
-                    ".view",
-                    "menu items must map to HTTP route .read actions, never polymorphic bridge .view actions"
-                );
+                .NotEndWith(".view");
         }
     }
 }

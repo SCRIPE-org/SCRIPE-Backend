@@ -483,6 +483,38 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
             }
         }
 
+        if (!_db.Database.IsRelational())
+        {
+            var tracked = await _db
+                .QuotaCounters.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    q => q.Id == existing.Id && q.TenantId == tenantId && !q.IsDeleted,
+                    ct
+                );
+            if (tracked is not null)
+            {
+                var changed = false;
+                if (tracked.Max != maxLimit)
+                {
+                    tracked.Max = maxLimit;
+                    changed = true;
+                }
+
+                if (tracked.Reserved == 0 && tracked.Used != normalizedUsed)
+                {
+                    tracked.Used = normalizedUsed;
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    await _db.SaveChangesAsync(ct);
+                }
+            }
+
+            return;
+        }
+
         if (existing.Max != maxLimit)
         {
             await _db
@@ -491,7 +523,7 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
                 .ExecuteUpdateAsync(s => s.SetProperty(q => q.Max, maxLimit), ct);
         }
 
-        if (existing.Used == 0 && normalizedUsed > 0)
+        if (existing.Reserved == 0 && existing.Used != normalizedUsed)
         {
             await _db
                 .QuotaCounters.IgnoreQueryFilters()
@@ -499,7 +531,8 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
                     q =>
                         q.Id == existing.Id
                         && q.TenantId == tenantId
-                        && q.Used == 0
+                        && q.Reserved == 0
+                        && q.Used == existing.Used
                         && !q.IsDeleted
                 )
                 .ExecuteUpdateAsync(s => s.SetProperty(q => q.Used, normalizedUsed), ct);

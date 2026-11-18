@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
 using AstraFlow.Testing;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -59,7 +59,7 @@ public sealed class AstraFlowMilestone3ChallengerTests
         var act = () => fakeSender.AssertSingleRequest<SampleCommand>();
 
         act.Should()
-            .Throw<AstraFlowAssertionException>()
+            .Throw<AstraFlow.Assertions.AstraFlowAssertionException>()
             .WithMessage("*Expected exactly one sent request of type*but found 0.*");
     }
 
@@ -281,7 +281,7 @@ public sealed class AstraFlowMilestone3ChallengerTests
         // AssertSingleRequest MUST throw because 0 requests were sent
         var act = () => fakeSender.AssertSingleRequest<GenerateGuestAccessCommand>();
         act.Should()
-            .Throw<AstraFlowAssertionException>()
+            .Throw<AstraFlow.Assertions.AstraFlowAssertionException>()
             .WithMessage("*Expected exactly one sent request of type*but found 0.*");
 
         fakeSender.AssertNoRequest<GenerateGuestAccessCommand>();

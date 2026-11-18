@@ -28,6 +28,8 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? _tenantTeamLookupReader;
 
     public AssignOpportunityOwnerCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
@@ -36,7 +38,9 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null,
+        Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? tenantTeamLookupReader = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -46,6 +50,8 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _tenantUserLookupReader = tenantUserLookupReader;
+        _tenantTeamLookupReader = tenantTeamLookupReader;
     }
 
     public async Task<Result<CrmOpportunityDto>> Handle(
@@ -173,14 +179,46 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
             );
         }
 
+        var ownerErr = await CRM.Application.Common.CrmReferenceValidationHelper.ValidateActiveUserAsync(
+            _tenantUserLookupReader,
+            tenantId.Value,
+            decryptedOwner.Value,
+            "CRM_INVALID_USER_ID",
+            "The specified owner user does not belong to the active workspace or is inactive.",
+            ct
+        );
+        if (ownerErr != null)
+        {
+            return ownerErr;
+        }
+
         Guid? ownerTeamId = null;
         if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
         {
             var decryptedTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
-            if (decryptedTeam.HasValue && decryptedTeam.Value != Guid.Empty)
+            if (!decryptedTeam.HasValue || decryptedTeam.Value == Guid.Empty)
             {
-                ownerTeamId = decryptedTeam.Value;
+                return Error.Validation(
+                    "CRM_INVALID_TEAM_ID",
+                    "The specified owner team ID is invalid."
+                );
             }
+
+            var teamErr =
+                await CRM.Application.Common.CrmReferenceValidationHelper.ValidateActiveTeamAsync(
+                    _tenantTeamLookupReader,
+                    tenantId.Value,
+                    decryptedTeam.Value,
+                    "CRM_INVALID_TEAM_ID",
+                    "The specified owner team does not belong to the active workspace or is inactive.",
+                    ct
+                );
+            if (teamErr != null)
+            {
+                return teamErr;
+            }
+
+            ownerTeamId = decryptedTeam.Value;
         }
 
         opportunity.OwnerUserId = decryptedOwner.Value;
@@ -191,11 +229,22 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
             "crm.opportunities",
             ct
         );
+        var displayNames = await CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
+            tenantId.Value,
+            [opportunity],
+            null,
+            null,
+            null,
+            _tenantUserLookupReader,
+            _tenantTeamLookupReader,
+            ct
+        );
         var dto = CrmOpportunityDtoMapper.MapToDto(
             opportunity,
             restrictedFields,
             _idEncryption,
-            isReplay: false
+            isReplay: false,
+            displayNames.GetValueOrDefault(opportunity.Id)
         );
 
         var receipt = new CrmIdempotencyReceipt

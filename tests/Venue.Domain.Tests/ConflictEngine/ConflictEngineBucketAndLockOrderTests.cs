@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.Primitives;
 using Venue.Domain.ConflictEngine;
 using static Venue.Domain.Tests.ConflictEngine.ConflictEngineTestFixtures;
@@ -103,7 +103,7 @@ public sealed class ConflictEngineBucketAndLockOrderTests
         foreach (var permutation in permutations)
         {
             var result = ConflictEvaluator.DeriveLockOrder(permutation, interval);
-            result.Should().Equal(baseline);
+            result.Should().Equal(baseline.ToArray());
         }
     }
 

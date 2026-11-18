@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Integrations.Application.DTOs;
+using Integrations.Application.Mapping;
 using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
@@ -14,12 +15,12 @@ public sealed class GetIntegrationsQueryHandler
     : IRequestHandler<GetIntegrationsQuery, Result<PagedResult<IntegrationListResponse>>>
 {
     private readonly IIntegrationRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetIntegrationsQueryHandler(IIntegrationRepository repository, IMapper mapper)
+    public GetIntegrationsQueryHandler(IIntegrationRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<IntegrationListResponse>>> Handle(
@@ -34,7 +35,7 @@ public sealed class GetIntegrationsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<IntegrationListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<IntegrationListResponse>(
             dtos,
             totalCount,

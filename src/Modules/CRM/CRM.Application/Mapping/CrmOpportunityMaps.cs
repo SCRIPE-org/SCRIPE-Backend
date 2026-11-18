@@ -6,7 +6,7 @@ using CRM.Domain.Entities;
 namespace CRM.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated mapping definitions for CRM Opportunity models using AstraFlow 2.3.0 Roslyn generator.
+/// Compile-time source-generated mapping definitions for CRM Opportunity models using AstraFlow 2.4.7 Roslyn generator.
 /// Emits zero-reflection direct scalar property assignments with zero runtime allocation overhead.
 /// </summary>
 public static partial class CrmOpportunityMaps

@@ -17,8 +17,8 @@ using DataTransfer.Infrastructure.Persistence;
 using DataTransfer.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using PartyKernel.Infrastructure.CrossModule;
 using PartyKernel.Infrastructure.Persistence;
+using PartyKernel.Infrastructure.Services;
 
 namespace DataTransfer.Application.Tests;
 
@@ -81,9 +81,9 @@ public sealed class CrmMultiSheetEndToEndTests
         dryRun.IsSuccess.Should().BeTrue(dryRun.Error?.Message);
         dryRun.Value.QuotaPassed.Should().BeTrue();
         var dryOrder = dryRun.Value.SheetSummaries.Select(s => s.EntityKey).ToList();
-        dryOrder.Should().BeEquivalentTo(
-            ["crm.account", "crm.contact", "crm.lead", "crm.opportunity", "crm.activity"]
-        );
+        dryOrder.OrderBy(x => x, StringComparer.Ordinal).ToArray()
+            .Should()
+            .Equal(["crm.account", "crm.activity", "crm.contact", "crm.lead", "crm.opportunity"]);
         dryOrder.IndexOf("crm.account").Should().BeLessThan(dryOrder.IndexOf("crm.contact"));
         dryOrder.IndexOf("crm.account").Should().BeLessThan(dryOrder.IndexOf("crm.opportunity"));
         dryOrder.IndexOf("crm.lead").Should().BeLessThan(dryOrder.IndexOf("crm.opportunity"));
@@ -163,7 +163,9 @@ public sealed class CrmMultiSheetEndToEndTests
 
         var contacts = await harness.CrmDb.ContactPartyRefs.AsNoTracking().ToListAsync();
         contacts.Should().HaveCount(2);
-        contacts.Select(c => c.PrimaryAccountId).Should().BeEquivalentTo(new Guid?[] { acc1.Id, acc2.Id });
+        contacts.Select(c => c.PrimaryAccountId.GetValueOrDefault()).OrderBy(id => id).ToArray()
+            .Should()
+            .Equal([.. new[] { acc1.Id, acc2.Id }.OrderBy(id => id)]);
 
         // 4. Download and inspect the rejected.xlsx artifact for cascade diagnostics
         var rejectedArtifact = await harness.Orchestrator.DownloadArtifactAsync(execute.Value.JobId, "rejected");
@@ -318,18 +320,47 @@ public sealed class CrmMultiSheetEndToEndTests
         crmDb.ContactPartyRefs.AddRange(contact1, contact2);
         await crmDb.SaveChangesAsync();
 
+        var summariesMap = new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+        {
+            [accPartyId] = new(accPartyId, "Jeddah Sports Holdings", "شركة جدة القابضة", "Organization", true),
+            [contactParty1] = new(contactParty1, "Fahad Al-Dosari", "فهد الدوسري", "Person", true),
+            [contactParty2] = new(contactParty2, "fahad@club.sa", "سارة علي", "Person", true),
+        };
+        var contactsMap = new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+        {
+            [contactParty1] = [new(Guid.NewGuid(), contactParty1, "Email", "fahad@club.sa", true, true)],
+            [contactParty2] = [new(Guid.NewGuid(), contactParty2, "Email", "sara@club.sa", true, true)],
+        };
+
         var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead.GetPartySummaryAsync(accPartyId, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(accPartyId, "Jeddah Sports Holdings", "شركة جدة القابضة", "Organization", true));
-        partyRead.GetPartySummaryAsync(contactParty1, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(contactParty1, "Fahad Al-Dosari", "فهد الدوسري", "Person", true));
-        partyRead.GetPartyContactPointsAsync(contactParty1, Arg.Any<CancellationToken>())
-            .Returns<IReadOnlyList<CrmPartyContactPointDto>>([new(Guid.NewGuid(), contactParty1, "Email", "fahad@club.sa", true, true)]);
+        partyRead.GetPartySummaryAsync(accPartyId, Arg.Any<CancellationToken>()).Returns(summariesMap[accPartyId]);
+        partyRead.GetPartySummaryAsync(contactParty1, Arg.Any<CancellationToken>()).Returns(summariesMap[contactParty1]);
+        partyRead.GetPartyContactPointsAsync(contactParty1, Arg.Any<CancellationToken>()).Returns(contactsMap[contactParty1]);
         // Deliberately give newer contact2 a LegalNameEn matching contact1's Email to confirm exact Email wins over name match
-        partyRead.GetPartySummaryAsync(contactParty2, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(contactParty2, "fahad@club.sa", "سارة علي", "Person", true));
-        partyRead.GetPartyContactPointsAsync(contactParty2, Arg.Any<CancellationToken>())
-            .Returns<IReadOnlyList<CrmPartyContactPointDto>>([new(Guid.NewGuid(), contactParty2, "Email", "sara@club.sa", true, true)]);
+        partyRead.GetPartySummaryAsync(contactParty2, Arg.Any<CancellationToken>()).Returns(summariesMap[contactParty2]);
+        partyRead.GetPartyContactPointsAsync(contactParty2, Arg.Any<CancellationToken>()).Returns(contactsMap[contactParty2]);
+        partyRead
+            .GetPartySummariesBatchAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var ids = ci.ArgAt<IReadOnlyCollection<Guid>>(0);
+                IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> res = ids
+                    .Where(summariesMap.ContainsKey)
+                    .ToDictionary(id => id, id => summariesMap[id]);
+                return Task.FromResult(res);
+            });
+        partyRead
+            .GetPartyContactPointsBatchAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var ids = ci.ArgAt<IReadOnlyCollection<Guid>>(0);
+                IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> res = ids
+                    .ToDictionary(
+                        id => id,
+                        id => contactsMap.TryGetValue(id, out var pts) ? pts : (IReadOnlyList<CrmPartyContactPointDto>)[]
+                    );
+                return Task.FromResult(res);
+            });
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
         flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())

@@ -25,7 +25,10 @@ public sealed record MoveLeadStageCommand(
     string? Currency = null,
     string? ConvertDealTitle = null,
     string? TargetDealPipelineId = null,
-    string? TransitionId = null
+    string? TransitionId = null,
+    string? ContactId = null,
+    string? OwnerUserId = null,
+    string? NextStepSummary = null
 ) : ICommand<CrmLeadDto>, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =

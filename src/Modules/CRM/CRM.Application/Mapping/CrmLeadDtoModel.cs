@@ -56,4 +56,8 @@ public sealed class CrmLeadDtoModel
     public string StageLabelEnSnapshot { get; set; } = string.Empty;
     public string? StageLabelArSnapshot { get; set; }
     public DateTime? EnteredStageAtUtc { get; set; }
+    public string? PartyDisplayName { get; set; }
+    public string? AccountDisplayName { get; set; }
+    public string? PrimaryContactName { get; set; }
+    public string? OwnerDisplayName { get; set; }
 }

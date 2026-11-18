@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -268,9 +268,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
 
         result
             .IsFailure.Should()
-            .BeTrue(
-                "assigning a role of the caller's own priority tier must be rejected, even before checking permissions"
-            );
+            .BeTrue();
         await _adminRepository
             .DidNotReceive()
             .RemoveRolesByScopeAsync(

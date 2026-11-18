@@ -91,6 +91,19 @@ public partial class IdentityDevDataSeeder
                 PendingFirst = "Mona",
                 PendingLast = "Ibrahim",
             },
+            new TenantContentConfig
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                Code = "ACFC",
+                SuperAdminId = DevSeedConstants.ArabContractorsSuperAdminId,
+                PendingAdminId = DevSeedConstants.ArabContractorsPendingAdminId,
+                AdminEmail = "acfc.admin@scripe-dev.local",
+                PendingEmail = "acfc.assistant@scripe-dev.local",
+                AdminFirst = "Mohsen",
+                AdminLast = "Salah",
+                PendingFirst = "Sherif",
+                PendingLast = "El-Khashab",
+            },
         ];
 
     private static async Task SeedTenantContentAsync(

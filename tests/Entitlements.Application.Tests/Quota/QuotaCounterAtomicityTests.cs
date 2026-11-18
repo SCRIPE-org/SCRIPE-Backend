@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 
 namespace Entitlements.Application.Tests.Quota;
@@ -93,7 +93,7 @@ public sealed class QuotaCounterAtomicityTests
             await using var ctx = harness.CreateContext(tenantId);
             (await harness.CreateRepository(ctx).TryReserveSlotAsync(tenantId, ResourceType))
                 .Should()
-                .BeTrue("Max = -1 means unlimited");
+                .BeTrue();
         }
 
         (await harness.ReadAsync(tenantId, ResourceType))!.Reserved.Should().Be(12);

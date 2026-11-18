@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Identity.Application.Events;
@@ -31,7 +31,7 @@ public sealed class DeviceRevokedEventHandlerTests
             CancellationToken.None
         );
 
-        _revocationCache.Received(1).MarkRevokedAsync(adminId);
+        await _revocationCache.Received(1).MarkRevokedAsync(adminId);
         _auditHubSubscriptions.Received(1).RequestAdminRevocation(adminId);
     }
 
@@ -65,7 +65,7 @@ public sealed class DeviceRevokedEventHandlerTests
             CancellationToken.None
         );
 
-        _revocationCache.Received(1).MarkRevokedAsync(userId);
+        await _revocationCache.Received(1).MarkRevokedAsync(userId);
         _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
     }
 
@@ -81,7 +81,7 @@ public sealed class DeviceRevokedEventHandlerTests
             );
 
         await act.Should().NotThrowAsync();
-        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
+        await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
         _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
     }
 }

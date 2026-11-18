@@ -4,7 +4,7 @@ namespace Identity.Application.DTOs.User;
 
 /// <summary>
 /// Flat User DTO designed for zero-allocation compile-time mapping via [AstraGenerateMapping].
-/// Adheres strictly to AstraFlow 2.3.0 Roslyn source generator requirements:
+/// Adheres strictly to AstraFlow 2.4.7 Roslyn source generator requirements:
 /// public parameterless constructor, public { get; set; } properties, identical supported scalar types,
 /// and strictly omits all sensitive security members (AFM001 compliance).
 /// PII fields are decorated with [AstraSensitive] for AstraFlow.Security governance.

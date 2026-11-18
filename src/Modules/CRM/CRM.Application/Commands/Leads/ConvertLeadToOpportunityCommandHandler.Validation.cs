@@ -82,26 +82,47 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             );
         }
 
+        if (request.TargetCloseDate.HasValue && request.TargetCloseDate.Value.Year <= 1900)
+        {
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "Target close date must be a valid calendar date."
+            );
+        }
+
         var pipeline = await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
         var hasExplicitTargetStage = !string.IsNullOrWhiteSpace(request.TargetStageKey);
         var targetStageKey = hasExplicitTargetStage
             ? request.TargetStageKey!.Trim()
             : "default.discovery";
 
-        if (targetStageKey is "default.closed_won" or "default.closed_lost")
+        var stage = hasExplicitTargetStage
+            ? pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
+            : pipeline.Stages.OrderBy(s => s.SortOrder).FirstOrDefault(s =>
+                !string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+            );
+
+        if (
+            targetStageKey is "default.closed_won" or "default.closed_lost"
+            || (
+                stage != null
+                && (
+                    string.Equals(stage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(
+                        stage.StatusCategory,
+                        "lost",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+            )
+        )
         {
             return Error.Validation(
                 "CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT",
                 "Closed Won and Closed Lost are terminal outcomes, not active stages."
             );
         }
-
-        var stage = hasExplicitTargetStage
-            ? pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
-            : (
-                pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
-                ?? pipeline.Stages.OrderBy(s => s.SortOrder).FirstOrDefault()
-            );
 
         if (stage == null)
         {

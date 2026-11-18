@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using API.Extensions;
 using global::Identity.Application.Commands.Account;
 using global::Identity.Application.Commands.Admin;
@@ -7,6 +6,7 @@ using global::Identity.Application.DTOs.Account;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Account;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace API.Controllers;
 
@@ -50,7 +50,8 @@ public sealed partial class AccountController
             request.AdminSettingsJson,
             request.CustomFields,
             request.Email,
-            request.Username
+            request.Username,
+            request.VerificationOtpCode
         )
         {
             RowVersion = request.RowVersion,
@@ -102,17 +103,31 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Sends an email verification message to the current administrator's email address.
+    /// Sends an email verification OTP to the current administrator's email address
+    /// or to a specified target email during identity-change verification.
     /// </summary>
     [HttpPost("dossier/send-verification")]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status200OK)]
-    public Task<IActionResult> SendEmailVerification(CancellationToken ct) =>
-        SendIdempotentResult(
-            new SendEmailVerificationCommand(
-                User.FindFirst(ClaimTypes.Email)?.Value ?? "admin@scripe.org"
-            ),
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> SendEmailVerification(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)]
+        SendAccountDossierVerificationRequest? request = null,
+        CancellationToken ct = default
+    )
+    {
+        if (!TryGetAdminId(out var adminId))
+            return Task.FromResult<IActionResult>(Unauthorized());
+
+        var targetEmail = string.IsNullOrWhiteSpace(request?.TargetEmail)
+            ? request?.Email
+            : request.TargetEmail;
+
+        return SendIdempotentResult(
+            new SendAccountDossierVerificationCommand(adminId, targetEmail, request?.Mode),
             ct
         );
+    }
 
     /// <summary>
     /// Exports personal dossier, governance, sessions, activity, and preferences snapshots as JSON.

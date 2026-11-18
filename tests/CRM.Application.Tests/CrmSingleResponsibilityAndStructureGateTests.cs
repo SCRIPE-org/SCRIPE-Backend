@@ -310,29 +310,28 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
-    // Non-Failing Diagnostic Line Length Warnings (Per User Directive)
+    // Hard-Failing File Line-Length Governance (CRM + Integration Service Seams)
     // ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Crm_Source_Files_Line_Length_Diagnostic_Warning()
     {
+        var backendRoot = ResolveBackendRoot();
         var crmRoot = ResolveCrmModuleRoot();
-        var warnings = new List<string>();
+        var violations = new List<string>();
 
         foreach (var file in EnumerateSourceFiles(crmRoot))
         {
             var lineCount = File.ReadAllLines(file).Length;
-            if (lineCount > 400)
+            if (lineCount > 350)
             {
                 var rel = Path.GetRelativePath(crmRoot, file).Replace('\\', '/');
-                warnings.Add(
-                    $"[DIAGNOSTIC WARNING] {rel} has {lineCount} lines (recommended <= 400 under CSharpier multi-line wrapping)"
-                );
+                violations.Add($"{rel} has {lineCount} lines (exceeds hard limit of 350)");
             }
         }
 
         var controllersDir = Path.Combine(
-            ResolveBackendRoot(),
+            backendRoot,
             "src",
             "Host",
             "API",
@@ -353,20 +352,80 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
                 if (lineCount > 300)
                 {
                     var name = Path.GetFileName(file);
-                    warnings.Add(
-                        $"[DIAGNOSTIC WARNING] Controllers/CRM/{name} has {lineCount} lines (recommended <= 300 under CSharpier multi-line wrapping)"
-                    );
+                    violations.Add($"Controllers/CRM/{name} has {lineCount} lines (exceeds hard limit of 300)");
                 }
             }
         }
 
-        foreach (var warning in warnings)
+        var integrationServiceDirs = new[]
         {
-            _output.WriteLine(warning);
+            Path.Combine(backendRoot, "src", "Modules", "PartyKernel", "PartyKernel.Infrastructure", "Services"),
+            Path.Combine(backendRoot, "src", "Modules", "Identity", "Identity.Infrastructure", "Services"),
+        };
+        foreach (var svcDir in integrationServiceDirs.Where(Directory.Exists))
+        {
+            foreach (var file in EnumerateSourceFiles(svcDir))
+            {
+                var lineCount = File.ReadAllLines(file).Length;
+                if (lineCount > 350)
+                {
+                    var rel = Path.GetRelativePath(backendRoot, file).Replace('\\', '/');
+                    violations.Add($"{rel} has {lineCount} lines (exceeds hard limit of 350)");
+                }
+            }
         }
 
-        // Diagnostic verification: line count is strictly non-failing per User Directive
-        Assert.True(true);
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Backend_Must_Have_Zero_CrossModule_Directories_Or_Namespaces()
+    {
+        var backendRoot = ResolveBackendRoot();
+        var bannedSegment = "Cross" + "Module";
+        var bannedNsToken = "." + bannedSegment;
+        var dirViolations = new List<string>();
+        var nsViolations = new List<string>();
+
+        foreach (var rootName in new[] { "src", "tests" })
+        {
+            var rootPath = Path.Combine(backendRoot, rootName);
+            if (!Directory.Exists(rootPath)) continue;
+
+            var stack = new Stack<string>();
+            stack.Push(rootPath);
+            while (stack.Count > 0)
+            {
+                var current = stack.Pop();
+                foreach (var subDir in Directory.EnumerateDirectories(current))
+                {
+                    var folderName = Path.GetFileName(subDir);
+                    if (folderName is "obj" or "bin" or "Migrations") continue;
+                    if (string.Equals(folderName, bannedSegment, StringComparison.OrdinalIgnoreCase))
+                    {
+                        dirViolations.Add(Path.GetRelativePath(backendRoot, subDir).Replace('\\', '/'));
+                    }
+                    stack.Push(subDir);
+                }
+
+                foreach (var file in Directory.EnumerateFiles(current, "*.cs"))
+                {
+                    foreach (var line in File.ReadLines(file))
+                    {
+                        var trimmed = line.TrimStart();
+                        if ((trimmed.StartsWith("namespace ", StringComparison.Ordinal) ||
+                             trimmed.StartsWith("using ", StringComparison.Ordinal)) &&
+                            trimmed.Contains(bannedNsToken, StringComparison.Ordinal))
+                        {
+                            nsViolations.Add($"{Path.GetRelativePath(backendRoot, file).Replace('\\', '/')}: {trimmed}");
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(dirViolations);
+        Assert.Empty(nsViolations);
     }
 
     // ─────────────────────────────────────────────────────────────────────────────

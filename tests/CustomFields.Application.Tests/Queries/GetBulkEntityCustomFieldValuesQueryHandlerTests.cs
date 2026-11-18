@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
@@ -1423,7 +1423,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
 
         var result = await _handler.Handle(TwoOwnerQuery(), CancellationToken.None);
 
-        result.Value.HiddenKeysByOwnerId.Should().NotBeNull();
+        (result.Value.HiddenKeysByOwnerId is not null).Should().BeTrue();
         result.Value.HiddenKeysByOwnerId!.Should().NotContainKey("owner-a");
         result.Value.HiddenKeysByOwnerId["owner-b"].Should().BeEquivalentTo(new[] { "reason" });
     }
@@ -1436,7 +1436,7 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
 
         var result = await _handler.Handle(TwoOwnerQuery(), CancellationToken.None);
 
-        result.Value.HiddenKeysByOwnerId.Should().BeNull();
+        (result.Value.HiddenKeysByOwnerId is null).Should().BeTrue();
         result.Value.ValuesByOwnerId["owner-b"]["reason"].Should().Be("resigned");
     }
 

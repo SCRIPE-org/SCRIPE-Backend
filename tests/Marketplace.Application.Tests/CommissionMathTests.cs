@@ -1,5 +1,5 @@
 using System;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Marketplace.Domain.Services;
 using Xunit;
 

@@ -32,6 +32,7 @@ public static partial class DependencyInjection
         services.AddIdentityServicesAndJobs(configuration);
         services.AddIdentityAuthentication(configuration, environment);
         services.AddIdentityProvidersAndSeeders();
+        AddIdentityCrmIntegrations(services);
 
         return services;
     }

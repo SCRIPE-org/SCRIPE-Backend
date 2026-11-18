@@ -24,7 +24,8 @@ public sealed partial class AdminDataExchangeProvider(
     IEmailSender emailSender,
     ITenantUrlResolver urlResolver,
     ILocalizer localizer,
-    ILogger<AdminDataExchangeProvider> logger
+    ILogger<AdminDataExchangeProvider> logger,
+    IEmailQueue? emailQueue = null
 ) : IEntityDataExchangeProvider
 {
     /// <inheritdoc />
@@ -108,6 +109,10 @@ public sealed partial class AdminDataExchangeProvider(
 
         var username = IdentityDataExchangeHelpers.GetValue(row.Values, "Username");
         var email = IdentityDataExchangeHelpers.GetValue(row.Values, "Email");
+        var idStr = IdentityDataExchangeHelpers.GetValue(row.Values, "Id");
+
+        if (!string.IsNullOrWhiteSpace(username) && username.Length > 100)
+            errs.Add(IdentityDataExchangeHelpers.Error(row, "Username", "MAX_LENGTH_EXCEEDED", "Username exceeds maximum length of 100 characters."));
 
         if (context.Mode == DataExchangeImportMode.Insert)
         {
@@ -116,9 +121,13 @@ public sealed partial class AdminDataExchangeProvider(
             if (string.IsNullOrWhiteSpace(email))
                 errs.Add(IdentityDataExchangeHelpers.Error(row, "Email", "REQUIRED_FIELD", "Email is required when creating an administrator."));
         }
-        else if (context.Mode == DataExchangeImportMode.Update && string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(email))
+        else if (context.Mode == DataExchangeImportMode.Update
+            && string.IsNullOrWhiteSpace(username)
+            && string.IsNullOrWhiteSpace(email)
+            && string.IsNullOrWhiteSpace(row.ExternalKey)
+            && string.IsNullOrWhiteSpace(idStr))
         {
-            errs.Add(IdentityDataExchangeHelpers.Error(row, "Email", "MISSING_MATCH_KEY", "Update mode requires Email or Username."));
+            errs.Add(IdentityDataExchangeHelpers.Error(row, "Email", "MISSING_MATCH_KEY", "Update mode requires Email, Username, ExternalKey, or Id."));
         }
 
         if (!string.IsNullOrWhiteSpace(email) && !IdentityDataExchangeHelpers.IsValidEmail(email, 200))

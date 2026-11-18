@@ -308,17 +308,17 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
         };
 
         var nullResult = await controller.InspectUpload("crm.lead", multiSheet: false, file: null);
-        var badReqNull = nullResult.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var badReqNull = nullResult.Should().BeOfTypeAndWhich<BadRequestObjectResult>().Subject;
         badReqNull.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
-        var errNull = badReqNull.Value.Should().BeOfType<ErrorResponse>().Subject;
+        var errNull = badReqNull.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
         errNull.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
         errNull.ErrorCode.Should().Be(ErrorCodes.ValidationFailed);
         errNull.Message.Should().Be("A non-empty .xlsx, .csv, or .tsv file is required.");
 
         var emptyFile = new FormFile(Stream.Null, 0, 0, "file", "empty.xlsx");
         var emptyResult = await controller.InspectUpload("crm.lead", multiSheet: false, file: emptyFile);
-        var badReqEmpty = emptyResult.Should().BeOfType<BadRequestObjectResult>().Subject;
-        var errEmpty = badReqEmpty.Value.Should().BeOfType<ErrorResponse>().Subject;
+        var badReqEmpty = emptyResult.Should().BeOfTypeAndWhich<BadRequestObjectResult>().Subject;
+        var errEmpty = badReqEmpty.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
         errEmpty.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
         errEmpty.ErrorCode.Should().Be(ErrorCodes.ValidationFailed);
         errEmpty.Message.Should().Be("A non-empty .xlsx, .csv, or .tsv file is required.");
@@ -359,10 +359,12 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
         using var verifyScope = provider.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<DataTransferDbContext>();
 
-        var presets = await db.MappingPresets.IgnoreQueryFilters().OrderBy(p => p.EntityKey).ToListAsync();
-        presets.Should().HaveCount(2);
-        presets.Select(p => p.EntityKey).Should().Equal("crm.contact", "crm.lead");
-        presets.Should().OnlyContain(p => p.TenantId == DevSeedConstants.AhlyTenantId && p.IsDefault);
+        var presets = await db.MappingPresets.IgnoreQueryFilters().OrderBy(p => p.TenantId).ThenBy(p => p.EntityKey).ToListAsync();
+        presets.Should().HaveCount(3);
+        presets.Where(p => p.TenantId == DevSeedConstants.AhlyTenantId).Select(p => p.EntityKey).Should().Equal("crm.contact", "crm.lead");
+        presets.Should().OnlyContain(p => p.IsDefault);
+        presets.Should().Contain(p => p.TenantId == DevSeedConstants.ArabContractorsTenantId && p.EntityKey == "crm.lead");
+        presets.Single(p => p.EntityKey == "crm.contact").MappingJson.Should().Contain("FullNameEn");
 
         var jobs = await db.Jobs.IgnoreQueryFilters().ToListAsync();
         jobs.Should().ContainSingle();

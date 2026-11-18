@@ -3,6 +3,7 @@ using Core.Application.DataExchange;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Domain.Entities;
 using DataTransfer.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace DataTransfer.Infrastructure.Services;
 
@@ -62,7 +63,9 @@ public sealed partial class DataExchangeOrchestrator
             var ext = FormatToExtension(fmt);
             var contentType = FormatToContentType(fmt);
 
-            var (artifactBytes, rowCount) = await GenerateExportArtifactAsync(
+            await using var uploadMs = new MemoryStream();
+            var rowCount = await WriteExportArtifactAsync(
+                uploadMs,
                 tenantId,
                 provider,
                 effectiveDesc,
@@ -79,7 +82,7 @@ public sealed partial class DataExchangeOrchestrator
             }
 
             var exportBlobKey = $"export/{tenantId:N}/{job.Id:N}.{ext}";
-            using var uploadMs = new MemoryStream(artifactBytes);
+            uploadMs.Position = 0;
             await _blobStorage.UploadAsync(BlobContainer, exportBlobKey, uploadMs, contentType, CancellationToken.None);
 
             if (
@@ -141,6 +144,15 @@ public sealed partial class DataExchangeOrchestrator
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             await SaveCancelledJobSafeAsync(job, "Export job cancelled by user.", CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "DataTransfer export execution failed for job {JobId}.", job.Id);
+            await SaveFailedJobSafeAsync(
+                job,
+                FormatSanitizedFailureSummary(ex, "Export failed due to an internal processing error."),
+                CancellationToken.None
+            );
         }
         finally
         {

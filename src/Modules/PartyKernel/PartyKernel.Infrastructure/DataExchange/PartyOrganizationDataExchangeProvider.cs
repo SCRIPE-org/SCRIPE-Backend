@@ -81,11 +81,19 @@ public sealed class PartyOrganizationDataExchangeProvider(PartyKernelDbContext d
             errs.Add(PartyDataExchangeHelpers.Error(row, "LegalName", "REQUIRED_FIELD", "LegalName is required when creating an organization party."));
         }
 
+        var hasUpdateKey =
+            context.Mode == DataExchangeImportMode.Update
+            && (
+                row.ResolvedLookups.ContainsKey("ExternalKey")
+                || !string.IsNullOrWhiteSpace(row.ExternalKey)
+                || (PartyDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr && Guid.TryParse(idStr, out _))
+            );
+
         if (context.Mode == DataExchangeImportMode.Update
             && string.IsNullOrWhiteSpace(legalName)
-            && string.IsNullOrWhiteSpace(row.ExternalKey))
+            && !hasUpdateKey)
         {
-            errs.Add(PartyDataExchangeHelpers.Error(row, "LegalName", "MISSING_MATCH_KEY", "Update mode requires LegalName or ExternalKey."));
+            errs.Add(PartyDataExchangeHelpers.Error(row, "LegalName", "MISSING_MATCH_KEY", "Update mode requires LegalName, Id, or ExternalKey."));
         }
 
         if (PartyDataExchangeHelpers.GetValue(row.Values, "Email") is { } emailStr
@@ -111,27 +119,98 @@ public sealed class PartyOrganizationDataExchangeProvider(PartyKernelDbContext d
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var createdCount = 0;
 
-        var loweredNames = rows
-            .Select(r => PartyDataExchangeHelpers.GetValue(r.Values, "LegalName")?.ToLowerInvariant())
+        var lookupEntityIds = new HashSet<Guid>();
+        foreach (var r in rows)
+        {
+            if (r.ResolvedLookups.TryGetValue("ExternalKey", out var extEntityId) && extEntityId != Guid.Empty)
+                lookupEntityIds.Add(extEntityId);
+            if (PartyDataExchangeHelpers.GetValue(r.Values, "Id") is { } idStr && Guid.TryParse(idStr, out var explicitId) && explicitId != Guid.Empty)
+                lookupEntityIds.Add(explicitId);
+        }
+
+        var existingById = new Dictionary<Guid, PartyOrganization>();
+        foreach (var chunk in lookupEntityIds.Chunk(200))
+        {
+            var foundByIds = await db.PartyOrganizations
+                .Include(o => o.PartyNavigation)
+                .Where(o => !o.IsDeleted && o.TenantId == context.TenantId && (chunk.Contains(o.Id) || chunk.Contains(o.PartyId)))
+                .ToListAsync(context.CancellationToken);
+            foreach (var o in foundByIds)
+            {
+                existingById[o.Id] = o;
+                existingById.TryAdd(o.PartyId, o);
+            }
+        }
+
+        var cleanNames = rows
+            .Select(r => PartyDataExchangeHelpers.GetValue(r.Values, "LegalName"))
             .Where(n => !string.IsNullOrWhiteSpace(n))
-            .Distinct()
+            .Select(n => n!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var existingOrgs = loweredNames.Count > 0
-            ? (await db.PartyOrganizations
-                .Include(o => o.PartyNavigation)
-                .Where(o =>
-                    !o.IsDeleted
-                    && o.TenantId == context.TenantId
-                    && (
-                        loweredNames.Contains(o.LegalName.ToLower())
-                        || (o.PartyNavigation != null && loweredNames.Contains(o.PartyNavigation.DisplayName.ToLower()))
+        var existingOrgs = new Dictionary<string, PartyOrganization>(StringComparer.OrdinalIgnoreCase);
+        if (cleanNames.Count > 0)
+        {
+            var variants = PartyDataExchangeHelpers.BuildCaseVariants(cleanNames);
+            var matchedOrgs = new List<PartyOrganization>();
+            foreach (var chunk in variants.Chunk(200))
+            {
+                var found = await db.PartyOrganizations
+                    .Include(o => o.PartyNavigation)
+                    .Where(o =>
+                        !o.IsDeleted
+                        && o.TenantId == context.TenantId
+                        && (chunk.Contains(o.LegalName)
+                            || (o.PartyNavigation != null && chunk.Contains(o.PartyNavigation.DisplayName)))
                     )
-                )
-                .ToListAsync(context.CancellationToken))
-                .GroupBy(o => o.LegalName.Trim(), StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, PartyOrganization>(StringComparer.OrdinalIgnoreCase);
+                    .ToListAsync(context.CancellationToken);
+                matchedOrgs.AddRange(found);
+            }
+
+            var matchedKeys = matchedOrgs.Select(o => o.LegalName.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var unresolved = cleanNames.Where(n => !matchedKeys.Contains(n)).ToList();
+            if (unresolved.Count > 0)
+            {
+                var candidatePartyIds = await PartyDataExchangeHelpers.FindCandidatePartyIdsBySearchTermsAsync(
+                    db,
+                    context.TenantId,
+                    PartyType.Organization,
+                    unresolved,
+                    context.CancellationToken
+                );
+                foreach (var chunk in candidatePartyIds.Chunk(200))
+                {
+                    var found = await db.PartyOrganizations
+                        .Include(o => o.PartyNavigation)
+                        .Where(o => !o.IsDeleted && o.TenantId == context.TenantId && chunk.Contains(o.PartyId))
+                        .ToListAsync(context.CancellationToken);
+                    matchedOrgs.AddRange(found);
+                }
+            }
+
+            foreach (var o in matchedOrgs)
+            {
+                existingById.TryAdd(o.Id, o);
+                if (!string.IsNullOrWhiteSpace(o.LegalName))
+                    existingOrgs.TryAdd(o.LegalName.Trim(), o);
+                if (!string.IsNullOrWhiteSpace(o.PartyNavigation?.DisplayName))
+                    existingOrgs.TryAdd(o.PartyNavigation.DisplayName.Trim(), o);
+            }
+        }
+
+        // Preload ContactPoints for all matched existing parties in chunked queries (zero 2N queries)
+        var existingPartyIds = existingById.Values
+            .Select(o => o.PartyId)
+            .Concat(existingOrgs.Values.Select(o => o.PartyId))
+            .Distinct()
+            .ToList();
+        var contactCache = await PartyDataExchangeHelpers.PreloadExistingContactPointsAsync(
+            db,
+            context.TenantId,
+            existingPartyIds,
+            context.CancellationToken
+        );
 
         foreach (var row in rows)
         {
@@ -154,7 +233,17 @@ public sealed class PartyOrganizationDataExchangeProvider(PartyKernelDbContext d
             }
             var phone = PartyDataExchangeHelpers.NormalizeContactValue(ContactPointType.Phone, rawPhone);
 
-            var existing = legalName is not null && existingOrgs.TryGetValue(legalName, out var found) ? found : null;
+            PartyOrganization? existing = null;
+            if (context.Mode != DataExchangeImportMode.Insert)
+            {
+                if (row.ResolvedLookups.TryGetValue("ExternalKey", out var extEntityId) && existingById.TryGetValue(extEntityId, out var byExt))
+                    existing = byExt;
+                else if (PartyDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr && Guid.TryParse(idStr, out var rawId) && existingById.TryGetValue(rawId, out var byId))
+                    existing = byId;
+            }
+
+            if (existing is null && legalName is not null && existingOrgs.TryGetValue(legalName, out var foundByName))
+                existing = foundByName;
 
             if (context.Mode == DataExchangeImportMode.Insert && existing is not null)
             {
@@ -198,33 +287,34 @@ public sealed class PartyOrganizationDataExchangeProvider(PartyKernelDbContext d
 
                 if (!string.IsNullOrWhiteSpace(email))
                 {
-                    await PartyDataExchangeHelpers.UpsertPrimaryContactPointAsync(
+                    PartyDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
                         db,
+                        contactCache,
                         context.TenantId,
                         partyId,
                         ContactPointType.Email,
                         email,
-                        context.ActorUserId,
-                        isNewParty: true,
-                        context.CancellationToken
+                        context.ActorUserId
                     );
                 }
 
                 if (!string.IsNullOrWhiteSpace(phone))
                 {
-                    await PartyDataExchangeHelpers.UpsertPrimaryContactPointAsync(
+                    PartyDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
                         db,
+                        contactCache,
                         context.TenantId,
                         partyId,
                         ContactPointType.Phone,
                         phone,
-                        context.ActorUserId,
-                        isNewParty: true,
-                        context.CancellationToken
+                        context.ActorUserId
                     );
                 }
 
+                existingById[org.Id] = org;
                 existingOrgs[effectiveLegal] = org;
+                if (!string.IsNullOrWhiteSpace(effectiveDisplay))
+                    existingOrgs.TryAdd(effectiveDisplay, org);
                 createdCount++;
                 outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, org.Id, true, row.ExternalKey, null, null, null));
             }
@@ -239,29 +329,27 @@ public sealed class PartyOrganizationDataExchangeProvider(PartyKernelDbContext d
 
                 if (PartyDataExchangeHelpers.HasMappedField(context, "Email") && !string.IsNullOrWhiteSpace(email))
                 {
-                    await PartyDataExchangeHelpers.UpsertPrimaryContactPointAsync(
+                    PartyDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
                         db,
+                        contactCache,
                         context.TenantId,
                         existing.PartyId,
                         ContactPointType.Email,
                         email,
-                        context.ActorUserId,
-                        isNewParty: false,
-                        context.CancellationToken
+                        context.ActorUserId
                     );
                 }
 
                 if (PartyDataExchangeHelpers.HasMappedField(context, "Phone") && !string.IsNullOrWhiteSpace(phone))
                 {
-                    await PartyDataExchangeHelpers.UpsertPrimaryContactPointAsync(
+                    PartyDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
                         db,
+                        contactCache,
                         context.TenantId,
                         existing.PartyId,
                         ContactPointType.Phone,
                         phone,
-                        context.ActorUserId,
-                        isNewParty: false,
-                        context.CancellationToken
+                        context.ActorUserId
                     );
                 }
 
@@ -274,6 +362,12 @@ public sealed class PartyOrganizationDataExchangeProvider(PartyKernelDbContext d
             }
         }
 
+        await PartyDataExchangeHelpers.SyncPartyTenantUsageIfInitializedAsync(
+            db,
+            context.TenantId,
+            createdCount,
+            context.CancellationToken
+        );
         await db.SaveChangesAsync(context.CancellationToken);
         return new DataExchangeChunkResult(outcomes, createdCount);
     }
@@ -291,44 +385,90 @@ public sealed class PartyOrganizationDataExchangeProvider(PartyKernelDbContext d
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var s = query.Search.Trim();
+            var canSearchLegalName = !query.RestrictedFields.Contains("LegalName");
+            var canSearchDisplayName = !query.RestrictedFields.Contains("DisplayName");
+            if (!canSearchLegalName && !canSearchDisplayName)
+                yield break;
+
             q = q.Where(o =>
-                o.LegalName.Contains(s)
-                || (o.PartyNavigation != null && o.PartyNavigation.DisplayName.Contains(s))
+                (canSearchLegalName && o.LegalName.Contains(s))
+                || (canSearchDisplayName && o.PartyNavigation != null && o.PartyNavigation.DisplayName.Contains(s))
             );
         }
 
-        var items = await q
-            .OrderByDescending(o => o.CreatedAt)
-            .Take(Math.Clamp(query.MaxRows, 1, 50_000))
-            .ToListAsync(ct);
+        var remaining = Math.Max(1, query.MaxRows);
+        const int pageSize = 1000;
+        DateTime? lastCreatedAt = null;
+        Guid? lastId = null;
 
-        var partyIds = items.Select(i => i.PartyId).Distinct().ToList();
-        var contacts = partyIds.Count > 0
-            ? await db.ContactPoints.AsNoTracking()
-                .Where(c => !c.IsDeleted && c.TenantId == query.TenantId && partyIds.Contains(c.PartyId) && (c.Type == ContactPointType.Email || c.Type == ContactPointType.Phone))
-                .OrderByDescending(c => c.IsPrimary)
-                .ToListAsync(ct)
-            : [];
-
-        var contactsByParty = contacts.GroupBy(c => c.PartyId).ToDictionary(g => g.Key, g => g.ToList());
-
-        foreach (var o in items)
+        while (remaining > 0)
         {
-            contactsByParty.TryGetValue(o.PartyId, out var partyContacts);
-            var primaryEmail = partyContacts?.FirstOrDefault(c => c.Type == ContactPointType.Email)?.Value;
-            var primaryPhone = partyContacts?.FirstOrDefault(c => c.Type == ContactPointType.Phone)?.Value;
+            var take = Math.Min(pageSize, remaining);
+            var pageQuery = q;
+            if (lastCreatedAt.HasValue && lastId.HasValue)
+            {
+                var cursorDate = lastCreatedAt.Value;
+                var cursorId = lastId.Value;
+                pageQuery = pageQuery.Where(o =>
+                    o.CreatedAt < cursorDate || (o.CreatedAt == cursorDate && o.Id.CompareTo(cursorId) > 0)
+                );
+            }
 
-            var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", o.Id.ToString());
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "PartyId", o.PartyId.ToString());
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "LegalName", o.LegalName);
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DisplayName", o.PartyNavigation?.DisplayName);
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "TaxId", o.TaxId);
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Email", primaryEmail);
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Phone", primaryPhone);
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CreatedAt", PartyDataExchangeHelpers.FormatUtcTimestamp(o.CreatedAt));
-            PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "UpdatedAt", PartyDataExchangeHelpers.FormatUtcTimestamp(o.ModifiedAt ?? o.CreatedAt));
-            yield return row;
+            var page = await pageQuery
+                .OrderByDescending(o => o.CreatedAt)
+                .ThenBy(o => o.Id)
+                .Take(take)
+                .ToListAsync(ct);
+
+            if (page.Count == 0)
+                yield break;
+
+            var pagePartyIds = page.Select(i => i.PartyId).Distinct().ToList();
+            var contactsByParty = new Dictionary<Guid, List<ContactPoint>>();
+            foreach (var chunk in pagePartyIds.Chunk(200))
+            {
+                var contacts = await db.ContactPoints.AsNoTracking()
+                    .Where(c => !c.IsDeleted && c.TenantId == query.TenantId && chunk.Contains(c.PartyId) && (c.Type == ContactPointType.Email || c.Type == ContactPointType.Phone))
+                    .OrderByDescending(c => c.IsPrimary)
+                    .ToListAsync(ct);
+
+                foreach (var c in contacts)
+                {
+                    if (!contactsByParty.TryGetValue(c.PartyId, out var list))
+                    {
+                        list = [];
+                        contactsByParty[c.PartyId] = list;
+                    }
+                    list.Add(c);
+                }
+            }
+
+            foreach (var o in page)
+            {
+                contactsByParty.TryGetValue(o.PartyId, out var partyContacts);
+                var primaryEmail = partyContacts?.FirstOrDefault(c => c.Type == ContactPointType.Email)?.Value;
+                var primaryPhone = partyContacts?.FirstOrDefault(c => c.Type == ContactPointType.Phone)?.Value;
+
+                var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", o.Id.ToString());
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "PartyId", o.PartyId.ToString());
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "LegalName", o.LegalName);
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DisplayName", o.PartyNavigation?.DisplayName);
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "TaxId", o.TaxId);
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Email", primaryEmail);
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Phone", primaryPhone);
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CreatedAt", PartyDataExchangeHelpers.FormatUtcTimestamp(o.CreatedAt));
+                PartyDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "UpdatedAt", PartyDataExchangeHelpers.FormatUtcTimestamp(o.ModifiedAt ?? o.CreatedAt));
+                yield return row;
+            }
+
+            remaining -= page.Count;
+            if (page.Count < take)
+                yield break;
+
+            var last = page[^1];
+            lastCreatedAt = last.CreatedAt;
+            lastId = last.Id;
         }
     }
 }

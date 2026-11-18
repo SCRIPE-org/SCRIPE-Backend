@@ -231,7 +231,7 @@ public sealed class OptionSetBindingTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Unique);
-        result.Error.Message.Should().Contain("red", "the refusal has to name the offending key");
+        result.Error.Message.Should().Contain("red");
         fv.OptionSetVersionId.Should().BeNull("the binding must not be applied");
         await AssertNothingWasWritten();
     }

@@ -47,6 +47,22 @@ public sealed class GetCrmGovernanceCatalogQueryHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.overview.read")
+            && !_currentUser.HasPermission("crm.settings.manage")
+        )
+        {
+            return Task.FromResult(
+                Result.Failure<CrmGovernanceCatalogDto>(
+                    Error.Forbidden(
+                        "CRM_FORBIDDEN",
+                        "Missing required permission: crm.overview.read."
+                    )
+                )
+            );
+        }
+
         return Task.FromResult(Result<CrmGovernanceCatalogDto>.Success(CrmGovernanceCatalog.GetCatalog()));
     }
 }

@@ -74,6 +74,17 @@ public sealed partial class QualifyLeadCommandHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.leads.qualify")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.leads.qualify."
+            );
+        }
+
         var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
         if (!decryptedLeadId.HasValue || decryptedLeadId.Value == Guid.Empty)
         {

@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
@@ -144,9 +144,7 @@ public sealed class UpdateTenantPlanCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeTrue(
-                "a foreign-tenant feature reference must not fail the whole update, just be excluded"
-            );
+            .BeTrue();
         await _plans
             .DidNotReceive()
             .AddFeatureAsync(Arg.Any<TenantPlanFeature>(), Arg.Any<CancellationToken>());

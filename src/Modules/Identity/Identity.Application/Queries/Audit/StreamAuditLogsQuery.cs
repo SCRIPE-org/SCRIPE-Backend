@@ -5,7 +5,7 @@ using Core.Application.DTOs;
 namespace Identity.Application.Queries.Audit;
 
 /// <summary>
-/// Streams audit log list items matching the filter criteria using AstraFlow v1.6.0
+/// Streams audit log list items matching the filter criteria using AstraFlow.Mediator.
 /// <see cref="IStreamRequest{TResponse}"/>.
 ///
 /// <para>

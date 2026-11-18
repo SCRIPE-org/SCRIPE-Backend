@@ -2,6 +2,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using OrganizationCore.Application.Mapping;
 using OrganizationCore.Application.DTOs;
 using OrganizationCore.Domain.Interfaces;
 
@@ -14,12 +15,12 @@ public sealed class GetTeamsQueryHandler
     : IRequestHandler<GetTeamsQuery, Result<PagedResult<TeamListResponse>>>
 {
     private readonly ITeamRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetTeamsQueryHandler(ITeamRepository repository, IMapper mapper)
+    public GetTeamsQueryHandler(ITeamRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<TeamListResponse>>> Handle(
@@ -34,7 +35,7 @@ public sealed class GetTeamsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<TeamListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<TeamListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }

@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Dsr;
 using Compliance.Domain.Entities;

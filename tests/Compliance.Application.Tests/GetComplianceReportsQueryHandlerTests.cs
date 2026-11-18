@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.DTOs;
 using Compliance.Application.Queries.Reports;
 using Compliance.Domain.Entities;
@@ -100,6 +100,6 @@ public sealed class GetComplianceReportsQueryHandlerTests
         var globalResponse = items.Single(i => i.ReportType == "GDPR_Overview");
         globalResponse
             .TenantName.Should()
-            .BeNull("the row has TenantId == null and is a platform-level/global report");
+            .BeNull();
     }
 }

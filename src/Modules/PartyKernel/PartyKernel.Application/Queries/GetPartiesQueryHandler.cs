@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
 
@@ -15,19 +16,19 @@ public sealed class GetPartiesQueryHandler
     : IRequestHandler<GetPartiesQuery, Result<PagedResult<PartyListResponse>>>
 {
     private readonly IPartyRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser? _currentUser;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetPartiesQueryHandler(
         IPartyRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser? currentUser = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
@@ -97,7 +98,7 @@ public sealed class GetPartiesQueryHandler
                 )
             : await _repository.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
 
-        var dtos = _mapper.Map<List<PartyListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         if (items.Count > 0 && dtos.Count == items.Count)
         {
             var summaries = await _repository.GetDirectorySummariesAsync(

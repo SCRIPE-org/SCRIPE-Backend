@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;

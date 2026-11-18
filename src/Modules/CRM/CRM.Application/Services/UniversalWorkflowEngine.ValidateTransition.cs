@@ -96,7 +96,11 @@ public sealed partial class UniversalWorkflowEngine
                     );
                     if (
                         !context.EstimatedAmount.HasValue
-                        || context.EstimatedAmount.Value <= minThreshold
+                        || (
+                            minThreshold > 0m
+                                ? context.EstimatedAmount.Value < minThreshold
+                                : context.EstimatedAmount.Value <= 0m
+                        )
                     )
                     {
                         return Blocked(

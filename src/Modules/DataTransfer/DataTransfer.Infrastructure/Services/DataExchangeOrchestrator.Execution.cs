@@ -3,6 +3,7 @@ using Core.Application.DataExchange;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Domain.Entities;
 using DataTransfer.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace DataTransfer.Infrastructure.Services;
 
@@ -272,6 +273,62 @@ public sealed partial class DataExchangeOrchestrator
                 BuildJobResult(job, state.TotalCascadeDeferred),
                 state.AllCredentials.Count > 0 ? state.AllCredentials : null
             );
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            await SaveCancelledJobSafeAsync(job, "Job cancelled by user.", CancellationToken.None);
+            if (!leasesReconciled && leaseSpecs.Count > 0)
+            {
+                await ReconcileJobLeasesAsync(leaseSpecs, job, state, useZeroConfirmedCount: state is null, CancellationToken.None);
+                leasesReconciled = true;
+                if (leaseTracker is not null)
+                    leaseTracker.Reconciled = true;
+            }
+            throw;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "DataTransfer import execution failed for job {JobId}.", job.Id);
+            var safeSummary = FormatSanitizedFailureSummary(
+                ex,
+                "Unexpected processing failure. Quota hold has been released."
+            );
+
+            if (state is not null)
+            {
+                await TrySaveJobMutationAsync(
+                    job,
+                    j =>
+                    {
+                        j.TotalRows = Math.Max(j.TotalRows, state.TotalRowsProcessed);
+                        j.ProcessedRows = state.TotalProcessedRows;
+                        j.CommittedRows = state.TotalCommitted;
+                        j.CreatedRows = state.TotalCreated;
+                        j.UpdatedRows = state.TotalUpdated;
+                        j.RejectedRows = state.TotalRejected;
+                        j.CompletedAtUtc ??= DateTime.UtcNow;
+                        j.ModifiedAt = DateTime.UtcNow;
+                        j.Status = DataTransferJobStatus.Failed;
+                        j.ErrorSummary = safeSummary;
+                    },
+                    applyOnConcurrentCancel: null,
+                    CancellationToken.None
+                );
+            }
+            else
+            {
+                await SaveFailedJobSafeAsync(job, safeSummary, CancellationToken.None);
+            }
+
+            if (!leasesReconciled && leaseSpecs.Count > 0)
+            {
+                await ReconcileJobLeasesAsync(leaseSpecs, job, state, useZeroConfirmedCount: state is null, CancellationToken.None);
+                leasesReconciled = true;
+                if (leaseTracker is not null)
+                    leaseTracker.Reconciled = true;
+            }
+
+            throw;
         }
         finally
         {

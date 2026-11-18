@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -16,19 +17,19 @@ public sealed class GetQualificationByIdQueryHandler
 {
     private readonly IQualificationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetQualificationByIdQueryHandler(
         IQualificationRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
@@ -53,6 +54,6 @@ public sealed class GetQualificationByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("qualification"));
         }
 
-        return _mapper.Map<QualificationResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

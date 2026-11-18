@@ -27,6 +27,7 @@ public sealed partial class UpdateAccountCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmPartyReadService _partyReadService;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
+    private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
 
     public UpdateAccountCommandHandler(
         ICrmAccountPartyRefRepository accountRepository,
@@ -35,7 +36,8 @@ public sealed partial class UpdateAccountCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICrmPartyReadService partyReadService,
-        ICrmIdempotencyStore? idempotencyStore = null
+        ICrmIdempotencyStore? idempotencyStore = null,
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
     )
     {
         _accountRepository = accountRepository;
@@ -45,6 +47,7 @@ public sealed partial class UpdateAccountCommandHandler
         _idEncryption = idEncryption;
         _partyReadService = partyReadService;
         _idempotencyStore = idempotencyStore;
+        _referenceGuard = referenceGuard;
     }
 
     public async Task<Result<CrmAccountDto>> Handle(
@@ -67,6 +70,17 @@ public sealed partial class UpdateAccountCommandHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.accounts.update")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.accounts.update."
             );
         }
 
@@ -184,19 +198,53 @@ public sealed partial class UpdateAccountCommandHandler
         if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
         {
             var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
-            if (decOwner.HasValue && decOwner.Value != Guid.Empty)
+            if (!decOwner.HasValue || decOwner.Value == Guid.Empty)
             {
-                account.OwnerUserId = decOwner.Value;
+                return Error.Validation(
+                    "CRM_ACCOUNT_INVALID_OWNER",
+                    "Invalid owner user identifier."
+                );
             }
+
+            if (_referenceGuard != null)
+            {
+                var ownerErr = await _referenceGuard.VerifyActiveUserAsync(
+                    tenantId.Value,
+                    decOwner.Value,
+                    ct
+                );
+                if (ownerErr != null)
+                {
+                    return ownerErr;
+                }
+            }
+            account.OwnerUserId = decOwner.Value;
         }
 
         if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
         {
             var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
-            if (decTeam.HasValue && decTeam.Value != Guid.Empty)
+            if (!decTeam.HasValue || decTeam.Value == Guid.Empty)
             {
-                account.OwnerTeamId = decTeam.Value;
+                return Error.Validation(
+                    "CRM_ACCOUNT_INVALID_TEAM",
+                    "Invalid owner team identifier."
+                );
             }
+
+            if (_referenceGuard != null)
+            {
+                var teamErr = await _referenceGuard.VerifyActiveTeamAsync(
+                    tenantId.Value,
+                    decTeam.Value,
+                    ct
+                );
+                if (teamErr != null)
+                {
+                    return teamErr;
+                }
+            }
+            account.OwnerTeamId = decTeam.Value;
         }
 
         account.AdvanceRowVersion();

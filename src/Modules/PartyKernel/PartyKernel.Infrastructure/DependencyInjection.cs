@@ -12,10 +12,10 @@ using PartyKernel.Application;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
 using PartyKernel.Infrastructure.BackgroundJobs;
-using PartyKernel.Infrastructure.CrossModule;
 using PartyKernel.Infrastructure.Persistence;
 using PartyKernel.Infrastructure.Persistence.Repositories;
 using PartyKernel.Infrastructure.Providers;
+using PartyKernel.Infrastructure.Services;
 
 namespace PartyKernel.Infrastructure;
 

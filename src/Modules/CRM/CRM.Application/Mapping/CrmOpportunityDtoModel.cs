@@ -45,4 +45,11 @@ public sealed class CrmOpportunityDtoModel
     public bool IsReplay { get; set; }
     public string? PrimaryContactRole { get; set; }
     public bool SolutionFitConfirmed { get; set; }
+    public string? PartyDisplayName { get; set; }
+    public string? AccountDisplayName { get; set; }
+    public string? PrimaryContactName { get; set; }
+    public string? OwnerDisplayName { get; set; }
+    public DateTime? EnteredStageAtUtc { get; set; }
+    public decimal? DiscountPercent { get; set; }
+    public string? NextStepSummary { get; set; }
 }

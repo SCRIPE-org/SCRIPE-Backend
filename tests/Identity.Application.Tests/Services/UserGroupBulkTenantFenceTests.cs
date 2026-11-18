@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Identity.Application.Tests.TestSupport;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence.Repositories;
@@ -152,9 +152,7 @@ public class UserGroupBulkTenantFenceTests
         updated.Should().Be(0);
         (await ForeignJunctionSurvives(foreignJunctionId))
             .Should()
-            .BeTrue(
-                "deactivating another tenant's admins is the same boundary crossing as deleting them"
-            );
+            .BeTrue();
     }
 
     [Fact]

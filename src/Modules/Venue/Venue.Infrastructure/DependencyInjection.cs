@@ -12,11 +12,11 @@ using Venue.Application;
 using Venue.Application.Abstractions;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.BackgroundJobs;
-using Venue.Infrastructure.CrossModule;
 using Venue.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence.Repositories;
 using Venue.Infrastructure.Persistence.Seeding;
 using Venue.Infrastructure.Providers;
+using Venue.Infrastructure.Services;
 
 namespace Venue.Infrastructure
 {

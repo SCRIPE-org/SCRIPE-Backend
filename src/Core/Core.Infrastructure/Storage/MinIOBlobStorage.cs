@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Minio;
 using Minio.DataModel.Args;
+using Minio.Exceptions;
 
 namespace Core.Infrastructure.Storage;
 
@@ -11,11 +13,14 @@ namespace Core.Infrastructure.Storage;
 /// MinIO blob storage provider — S3-compatible, self-hosted.
 /// Good for on-premises deployments. Uses Minio SDK.
 /// </summary>
-public sealed class MinIOBlobStorage : IBlobStorage
+public sealed class MinIOBlobStorage : IBlobStorage, IDisposable
 {
-    private readonly IMinioClient _client;
+    private readonly Lazy<IMinioClient> _client;
     private readonly BlobStorageSettings _settings;
     private readonly ILogger<MinIOBlobStorage> _logger;
+    private readonly ConcurrentDictionary<string, bool> _ensuredBuckets = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     public MinIOBlobStorage(
         IOptions<BlobStorageSettings> settings,
@@ -23,6 +28,14 @@ public sealed class MinIOBlobStorage : IBlobStorage
     )
     {
         _settings = settings.Value;
+        _logger = logger;
+        _client = new Lazy<IMinioClient>(CreateClient);
+    }
+
+    private IMinioClient CreateClient()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ConnectionString))
+            throw new InvalidOperationException("MinIO endpoint ConnectionString is not configured.");
 
         var builder = new MinioClient()
             .WithEndpoint(_settings.ConnectionString)
@@ -31,8 +44,7 @@ public sealed class MinIOBlobStorage : IBlobStorage
         if (_settings.MinIOUseSsl)
             builder = builder.WithSSL();
 
-        _client = builder.Build();
-        _logger = logger;
+        return builder.Build();
     }
 
     public async Task<string> UploadAsync(
@@ -46,15 +58,34 @@ public sealed class MinIOBlobStorage : IBlobStorage
         var (bucket, key) = ResolveBucketAndKey(container, fileName);
         await EnsureBucketAsync(bucket, ct);
 
-        await _client.PutObjectAsync(
-            new PutObjectArgs()
-                .WithBucket(bucket)
-                .WithObject(key)
-                .WithStreamData(data)
-                .WithObjectSize(data.Length)
-                .WithContentType(contentType ?? "application/octet-stream"),
-            ct
-        );
+        MemoryStream? buffered = null;
+        try
+        {
+            var uploadStream = data;
+            if (!data.CanSeek)
+            {
+                buffered = new MemoryStream();
+                await data.CopyToAsync(buffered, ct);
+                buffered.Position = 0;
+                uploadStream = buffered;
+            }
+
+            var objectSize = uploadStream.Length - uploadStream.Position;
+            await _client.Value.PutObjectAsync(
+                new PutObjectArgs()
+                    .WithBucket(bucket)
+                    .WithObject(key)
+                    .WithStreamData(uploadStream)
+                    .WithObjectSize(objectSize)
+                    .WithContentType(contentType ?? "application/octet-stream"),
+                ct
+            );
+        }
+        finally
+        {
+            if (buffered is not null)
+                await buffered.DisposeAsync();
+        }
 
         _logger.LogDebug("Uploaded blob to MinIO: {Bucket}/{Key}", bucket, key);
 
@@ -73,7 +104,7 @@ public sealed class MinIOBlobStorage : IBlobStorage
 
         try
         {
-            await _client.GetObjectAsync(
+            await _client.Value.GetObjectAsync(
                 new GetObjectArgs()
                     .WithBucket(bucket)
                     .WithObject(key)
@@ -84,10 +115,15 @@ public sealed class MinIOBlobStorage : IBlobStorage
             ms.Position = 0;
             return ms;
         }
-        catch
+        catch (Exception ex) when (ex is ObjectNotFoundException or BucketNotFoundException)
         {
             await ms.DisposeAsync();
             return null;
+        }
+        catch
+        {
+            await ms.DisposeAsync();
+            throw;
         }
     }
 
@@ -101,7 +137,7 @@ public sealed class MinIOBlobStorage : IBlobStorage
 
         try
         {
-            await _client.RemoveObjectAsync(
+            await _client.Value.RemoveObjectAsync(
                 new RemoveObjectArgs().WithBucket(bucket).WithObject(key),
                 ct
             );
@@ -109,7 +145,7 @@ public sealed class MinIOBlobStorage : IBlobStorage
             _logger.LogDebug("Deleted MinIO object: {Bucket}/{Key}", bucket, key);
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is ObjectNotFoundException or BucketNotFoundException)
         {
             return false;
         }
@@ -125,7 +161,7 @@ public sealed class MinIOBlobStorage : IBlobStorage
         var (bucket, key) = ResolveBucketAndKey(container, fileName);
         var expirySeconds = (int)(expiry?.TotalSeconds ?? 3600);
 
-        var url = await _client.PresignedGetObjectAsync(
+        var url = await _client.Value.PresignedGetObjectAsync(
             new PresignedGetObjectArgs()
                 .WithBucket(bucket)
                 .WithObject(key)
@@ -145,13 +181,13 @@ public sealed class MinIOBlobStorage : IBlobStorage
 
         try
         {
-            await _client.StatObjectAsync(
+            await _client.Value.StatObjectAsync(
                 new StatObjectArgs().WithBucket(bucket).WithObject(key),
                 ct
             );
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is ObjectNotFoundException or BucketNotFoundException)
         {
             return false;
         }
@@ -159,27 +195,27 @@ public sealed class MinIOBlobStorage : IBlobStorage
 
     private async Task EnsureBucketAsync(string bucket, CancellationToken ct)
     {
-        try
-        {
-            var exists = await _client.BucketExistsAsync(
-                new BucketExistsArgs().WithBucket(bucket),
-                ct
-            );
+        if (_ensuredBuckets.ContainsKey(bucket))
+            return;
 
-            if (!exists)
-            {
-                await _client.MakeBucketAsync(new MakeBucketArgs().WithBucket(bucket), ct);
-                _logger.LogInformation("Created MinIO bucket: {Bucket}", bucket);
-            }
-        }
-        catch (Exception ex)
+        var exists = await _client.Value.BucketExistsAsync(
+            new BucketExistsArgs().WithBucket(bucket),
+            ct
+        );
+
+        if (!exists)
         {
-            _logger.LogWarning(
-                ex,
-                "Could not verify or create MinIO bucket {Bucket}. Operation will proceed assuming it exists.",
-                bucket
-            );
+            await _client.Value.MakeBucketAsync(new MakeBucketArgs().WithBucket(bucket), ct);
+            _logger.LogInformation("Created MinIO bucket: {Bucket}", bucket);
         }
+
+        _ensuredBuckets.TryAdd(bucket, true);
+    }
+
+    public void Dispose()
+    {
+        if (_client.IsValueCreated)
+            _client.Value.Dispose();
     }
 
     private (string BucketName, string Key) ResolveBucketAndKey(string container, string fileName)

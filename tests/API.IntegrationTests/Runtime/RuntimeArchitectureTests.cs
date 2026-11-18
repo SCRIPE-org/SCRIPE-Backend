@@ -1,7 +1,7 @@
 using System.Reflection;
 using API.Extensions;
 using API.Filters;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Settings;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -117,7 +117,7 @@ public sealed class RuntimeArchitectureTests
         labels.Should().BeEquivalentTo(expectedLabels);
         if (forbiddenLabels.Length > 0)
         {
-            labels.Should().NotContain(forbiddenLabels);
+            labels.Should().NotContain(label => forbiddenLabels.Contains(label));
         }
     }
 
@@ -281,7 +281,7 @@ public sealed class RuntimeArchitectureTests
                 .GetSection("FeatureFlags")
                 .Exists()
                 .Should()
-                .BeFalse($"{fileName} must not use appsettings feature flags");
+                .BeFalse();
         }
 
         var envExample = File.ReadAllText(Path.Combine(apiRoot, ".env.example"));
@@ -326,14 +326,11 @@ public sealed class RuntimeArchitectureTests
 
         foreach (var file in requiredBoundaryFiles)
         {
-            File.ReadAllText(file)
+            var contents = File.ReadAllText(file);
+            (contents.Contains("Boundary note")
+                || contents.Contains("This is not a tenant-customer business invoice"))
                 .Should()
-                .Match(
-                    s =>
-                        s.Contains("Boundary note")
-                        || s.Contains("This is not a tenant-customer business invoice"),
-                    file
-                );
+                .BeTrue();
         }
     }
 
@@ -606,7 +603,7 @@ public sealed class RuntimeArchitectureTests
 
         var authService =
             sp.GetService<Microsoft.AspNetCore.Authentication.IAuthenticationService>();
-        authService.Should().NotBeNull("JWT Authentication should be registered at Core level");
+        authService.Should().NotBeNull();
     }
 
     [JobOwnership("Identity")]

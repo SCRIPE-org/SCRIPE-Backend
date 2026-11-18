@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Application.Localization;

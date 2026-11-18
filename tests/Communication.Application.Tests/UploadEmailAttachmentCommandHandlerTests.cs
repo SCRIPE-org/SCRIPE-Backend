@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Communication.Application.Commands;
 using Core.Application.Abstractions;
 using NSubstitute;
@@ -76,7 +76,7 @@ public sealed class UploadEmailAttachmentCommandHandlerTests
 
         captured
             .Should()
-            .NotBeNull("the saved attachment must be registered so CanAccessFileQuery can find it");
+            .NotBeNull();
         captured!.PublicUrl.Should().Be(url);
         captured.ContentType.Should().Be("application/pdf");
         captured.Size.Should().Be(4096);

@@ -1,5 +1,5 @@
 using System.Reflection;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Mvc;
 using TestCommon.Authorization;
 
@@ -894,7 +894,7 @@ public sealed class AuthorizationRefusalCoverageTests
 
         directory
             .Should()
-            .NotBeNull("the test binaries must sit under the backend solution directory");
+            .NotBeNull();
         return directory!.FullName;
     }
 }

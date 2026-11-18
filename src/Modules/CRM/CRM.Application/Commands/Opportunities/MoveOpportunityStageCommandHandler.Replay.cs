@@ -124,11 +124,23 @@ public sealed partial class MoveOpportunityStageCommandHandler
             "crm.opportunities",
             ct
         );
+        var replayDisplayNames =
+            await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
+                tenantId,
+                [cached],
+                _partyReadService,
+                _accountPartyRefRepository,
+                _opportunityRepository,
+                _tenantUserLookupReader,
+                null,
+                ct
+            );
         return CrmOpportunityDtoMapper.MapToDto(
             cached,
             replayRestricted,
             _idEncryption,
-            isReplay: true
+            isReplay: true,
+            replayDisplayNames.GetValueOrDefault(cached.Id)
         );
     }
 
@@ -145,6 +157,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
             request.TargetCloseDate,
             PrimaryContactRole = request.PrimaryContactRole?.Trim(),
             request.SolutionFitConfirmed,
+            ContactId = request.ContactId?.Trim(),
+            OwnerUserId = request.OwnerUserId?.Trim(),
+            request.DiscountPercent,
+            NextStepSummary = request.NextStepSummary?.Trim(),
             CloseNotes = request.CloseNotes?.Trim(),
             LossReasonCode = request.LossReasonCode?.Trim(),
             CompetitorName = request.CompetitorName?.Trim(),

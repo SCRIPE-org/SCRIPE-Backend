@@ -51,9 +51,14 @@ public sealed partial class DataExchangeOrchestrator
         foreach (var outcome in chunkResult.Outcomes)
         {
             payloadByRow.TryGetValue(outcome.RowNumber, out var p);
-            var nk = p is not null && sheetCtx.NaturalKeyColumn is not null && p.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
-                ? nkv
-                : null;
+            var nk = p is null
+                ? null
+                : sheetCtx.NaturalKeyColumns.Count > 1
+                    ? BuildCompositeNaturalKey(sheetCtx.NaturalKeyColumns, p)
+                    : sheetCtx.NaturalKeyColumn is not null
+                      && p.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
+                        ? nkv
+                        : null;
 
             if (!outcome.Success || !outcome.EntityId.HasValue)
             {
@@ -146,11 +151,14 @@ public sealed partial class DataExchangeOrchestrator
                     );
 
                     payloadByRow.TryGetValue(grp.Key, out var failedPayload);
-                    var failedNk = failedPayload is not null
-                        && sheetCtx.NaturalKeyColumn is not null
-                        && failedPayload.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
-                        ? nkv
-                        : null;
+                    var failedNk = failedPayload is null
+                        ? null
+                        : sheetCtx.NaturalKeyColumns.Count > 1
+                            ? BuildCompositeNaturalKey(sheetCtx.NaturalKeyColumns, failedPayload)
+                            : sheetCtx.NaturalKeyColumn is not null
+                              && failedPayload.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
+                                ? nkv
+                                : null;
                     var failedSecs = failedPayload is not null
                         ? ExtractSecondaryLookupKeys(desc, failedPayload.Values, failedNk)
                         : [];
@@ -187,13 +195,10 @@ public sealed partial class DataExchangeOrchestrator
 
         foreach (var committed in pendingCommits)
         {
-            if (chunkRejectedRows.Contains(committed.Outcome.RowNumber))
-                continue;
-
-            state.TotalCommitted++;
+            // Account physically created entity rows toward quota confirmation even if post-commit
+            // custom-field patching or legacy-key staging rejected the row afterward.
             if (committed.Outcome.WasCreated)
             {
-                state.TotalCreated++;
                 if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType))
                 {
                     state.QuotaResourceCreatedByType[desc.QuotaResourceType] =
@@ -207,6 +212,15 @@ public sealed partial class DataExchangeOrchestrator
                 {
                     state.QuotaResourceCreated++;
                 }
+            }
+
+            if (chunkRejectedRows.Contains(committed.Outcome.RowNumber))
+                continue;
+
+            state.TotalCommitted++;
+            if (committed.Outcome.WasCreated)
+            {
+                state.TotalCreated++;
             }
             else
             {
@@ -257,9 +271,12 @@ public sealed partial class DataExchangeOrchestrator
                         RedactSensitiveRawCells(rawByRowNumber[p.RowNumber], sheetCtx)
                     )
                 );
-                var nk = sheetCtx.NaturalKeyColumn is not null && p.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
-                    ? nkv
-                    : null;
+                var nk = sheetCtx.NaturalKeyColumns.Count > 1
+                    ? BuildCompositeNaturalKey(sheetCtx.NaturalKeyColumns, p)
+                    : sheetCtx.NaturalKeyColumn is not null
+                      && p.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
+                        ? nkv
+                        : null;
                 var secs = ExtractSecondaryLookupKeys(desc, p.Values, nk);
                 RecordFailedKeys(state.FailedKeysByEntity, desc.EntityKey, p.ExternalKey, nk, secs);
             }
@@ -279,20 +296,20 @@ public sealed partial class DataExchangeOrchestrator
         if (rawCells.Count == 0)
             return rawCells;
 
-        var requiresRedaction = rawCells.Keys.Any(k =>
-            sheetCtx.SensitiveMappedHeaders.Contains(k)
-            || k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
-        );
+        static bool IsSensitiveHeader(string headerKey, ImportSheetExecutionContext ctx) =>
+            ctx.SensitiveMappedHeaders.Contains(headerKey)
+            || ctx.RestrictedFieldKeys.Contains(headerKey)
+            || headerKey.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+            || DataExchangeSecurityPolicy.IsHardDeniedField(headerKey);
+
+        var requiresRedaction = rawCells.Keys.Any(k => IsSensitiveHeader(k, sheetCtx));
         if (!requiresRedaction)
             return rawCells;
 
         var sanitized = new Dictionary<string, string?>(rawCells.Count, StringComparer.OrdinalIgnoreCase);
         foreach (var (key, val) in rawCells)
         {
-            if (
-                (sheetCtx.SensitiveMappedHeaders.Contains(key) || key.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
-                && !string.IsNullOrWhiteSpace(val)
-            )
+            if (IsSensitiveHeader(key, sheetCtx) && !string.IsNullOrWhiteSpace(val))
             {
                 sanitized[key] = "[REDACTED]";
             }

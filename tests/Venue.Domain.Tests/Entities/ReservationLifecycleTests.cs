@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Tests.Entities;
@@ -116,7 +116,7 @@ public sealed class ReservationLifecycleTests
         // must fail here rather than silently behaving as a terminal state.
         foreach (var status in AllStatuses)
         {
-            ReservationLifecycle.AllowedFrom(status).Should().NotBeNull($"{status} must be mapped");
+            ReservationLifecycle.AllowedFrom(status).Should().NotBeNull();
         }
     }
 
@@ -140,7 +140,7 @@ public sealed class ReservationLifecycleTests
             ReservationLifecycle
                 .IsTerminal(status)
                 .Should()
-                .BeFalse($"{status} is not terminal per D-01");
+                .BeFalse();
         }
     }
 
@@ -154,7 +154,7 @@ public sealed class ReservationLifecycleTests
             ReservationLifecycle
                 .IsAllowed(status, status)
                 .Should()
-                .BeFalse($"{status} must not self-loop");
+                .BeFalse();
         }
     }
 

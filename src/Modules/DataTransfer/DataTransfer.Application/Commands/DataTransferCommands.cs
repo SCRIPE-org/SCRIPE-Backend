@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -18,14 +19,39 @@ public sealed record InspectDataExchangeUploadCommand(
     string FileName,
     bool MultiSheet = false,
     string? IdempotencyKey = null
-) : ICommand<DataExchangeInspectResponseDto>, IIdempotentCommand, IRequireFeature
+) : ICommand<DataExchangeInspectResponseDto>, IIdempotentCommand, ICustomIdempotencyFingerprint, IRequireFeature
 {
     public string RequiredFeatureName => "DataTransfer.Import";
 
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 
-    bool IIdempotentCommand.IsResponseCacheable => false;
+    bool IIdempotentCommand.BypassBusinessTransaction => true;
+
+    public string ComputePayloadHash()
+    {
+        string fileSha256;
+        if (FileStream is { CanSeek: true })
+        {
+            var originalPosition = FileStream.Position;
+            FileStream.Position = 0;
+            using var sha = SHA256.Create();
+            var hashBytes = sha.ComputeHash(FileStream);
+            FileStream.Position = originalPosition;
+            fileSha256 = Convert.ToHexString(hashBytes).ToLowerInvariant();
+        }
+        else
+        {
+            fileSha256 = "unseekable";
+        }
+
+        return IdempotencyFingerprint.ComputeFromFields(
+            EntityKey.Trim().ToLowerInvariant(),
+            FileName.Trim(),
+            MultiSheet,
+            fileSha256
+        );
+    }
 }
 
 /// <summary>
@@ -88,7 +114,7 @@ public sealed record ExecuteDataExchangeExportCommand(
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 
-    bool IIdempotentCommand.IsResponseCacheable => false;
+    bool IIdempotentCommand.BypassBusinessTransaction => true;
 }
 
 /// <summary>
@@ -115,8 +141,6 @@ public sealed record EnqueueDataExchangeExportCommand(
 
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
-
-    bool IIdempotentCommand.IsResponseCacheable => false;
 }
 
 /// <summary>
@@ -143,8 +167,6 @@ public sealed record CancelDataTransferJobCommand(
 
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
-
-    bool IIdempotentCommand.IsResponseCacheable => false;
 }
 
 /// <summary>
@@ -197,8 +219,6 @@ public sealed record SetDefaultDataExchangePresetCommand(
 
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
-
-    bool IIdempotentCommand.IsResponseCacheable => false;
 }
 
 /// <summary>

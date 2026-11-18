@@ -40,4 +40,7 @@ internal sealed record SeedResourceConfig
 
     /// <summary>Gets the representative image URL for the resource.</summary>
     public required string ImageUrl { get; init; }
+
+    /// <summary>Optional deterministic identifier for the schedulable resource.</summary>
+    public Guid? ResourceId { get; init; }
 }

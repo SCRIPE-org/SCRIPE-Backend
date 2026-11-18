@@ -1,5 +1,5 @@
 using API.Controllers.Plugins;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Plugins;
 using Microsoft.AspNetCore.Http;
@@ -66,7 +66,7 @@ public sealed class PluginGatewayControllerTests
             CancellationToken.None
         );
 
-        var objectResult = result.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = result.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await gateway.DidNotReceiveWithAnyArgs().ForwardAsync(default!, default);
     }

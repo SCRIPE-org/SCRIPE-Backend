@@ -51,6 +51,7 @@ public class CurrentUserService : ICurrentUser
     private HashSet<string>? _cachedPermissions;
     private IReadOnlyDictionary<string, List<string>>? _cachedRestrictedFields;
     private IReadOnlyDictionary<string, string>? _cachedPermissionScopes;
+    private DataTransferActorSnapshot? _cachedAmbientSnapshot;
     private bool? _cachedIsSystemProtected;
     private bool _isResolvingPermissions;
 
@@ -134,7 +135,9 @@ public class CurrentUserService : ICurrentUser
         get
         {
             if (Ambient is { } ambient)
-                return ambient.IncludeChildTenants && !string.IsNullOrEmpty(ambient.TenantHierarchyPath);
+                return !ambient.IsMembershipContext
+                    && ambient.IncludeChildTenants
+                    && !string.IsNullOrEmpty(ambient.TenantHierarchyPath);
 
             // Standing TenantMembership grants access solely to the explicit MemberTenantId, never descendants.
             if (IsMembershipContext)
@@ -154,14 +157,17 @@ public class CurrentUserService : ICurrentUser
         !IsMembershipContext && (HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN"));
 
     public bool IsMembershipContext =>
-        _httpContextAccessor.HttpContext?.Items.TryGetValue(
-            TenantContextRequestItemKeys.ValidatedContextMode,
-            out var modeObj
-        ) == true
-        && string.Equals(
-            modeObj as string,
-            TenantContextRequestItemKeys.MembershipMode,
-            StringComparison.Ordinal
+        Ambient?.IsMembershipContext
+        ?? (
+            _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                TenantContextRequestItemKeys.ValidatedContextMode,
+                out var modeObj
+            ) == true
+            && string.Equals(
+                modeObj as string,
+                TenantContextRequestItemKeys.MembershipMode,
+                StringComparison.Ordinal
+            )
         );
 
     /// <summary>
@@ -173,6 +179,9 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (Ambient is { } ambient)
+                return ambient.IsSystemProtectedAdmin;
+
             if (!Id.HasValue)
                 return false;
             if (_cachedIsSystemProtected.HasValue)
@@ -184,9 +193,6 @@ public class CurrentUserService : ICurrentUser
                 return isProtected;
             }
 
-            if (Ambient is { } ambient)
-                return ambient.IsSystemProtectedAdmin;
-
             return false;
         }
     }
@@ -197,9 +203,12 @@ public class CurrentUserService : ICurrentUser
         {
             if (Ambient is { } ambient)
             {
-                return IsSystemProtectedAdmin
-                    || HasHomePermissionInternal("tenants.drill_down")
-                    || HasHomePermissionInternal("identity_context.switch")
+                var ambientPermissions = GetAmbientPermissions(ambient);
+                return ambient.IsSystemProtectedAdmin
+                    || ambient.IsMembershipContext
+                    || (ambient.ContextTenantId.HasValue && ambient.ContextTenantId == ambient.ClaimTenantId)
+                    || ambientPermissions.Contains("tenants.drill_down")
+                    || ambientPermissions.Contains("identity_context.switch")
                     ? ambient.ContextTenantId
                     : null;
             }
@@ -257,6 +266,13 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (Ambient is { } ambient)
+            {
+                SyncAmbientCache(ambient);
+                _cachedRoles ??= ambient.Roles;
+                return _cachedRoles;
+            }
+
             if (!Id.HasValue)
                 return [];
 
@@ -265,7 +281,7 @@ public class CurrentUserService : ICurrentUser
                     TenantContextRequestItemKeys.EffectiveRoles,
                     out var effectiveRolesObj
                 ) == true
-                && effectiveRolesObj is IReadOnlyList<string> effectiveRoles
+                && effectiveRolesObj is IEnumerable<string> effectiveRoles
             )
             {
                 return effectiveRoles;
@@ -280,12 +296,6 @@ public class CurrentUserService : ICurrentUser
                 return _cachedRoles;
             }
 
-            if (Ambient is { } ambient && ambient.Roles.Count > 0)
-            {
-                _cachedRoles = ambient.Roles;
-                return _cachedRoles;
-            }
-
             return [];
         }
     }
@@ -294,6 +304,9 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (Ambient is { } ambient)
+                return GetAmbientPermissions(ambient);
+
             if (!Id.HasValue)
                 return [];
 
@@ -320,12 +333,6 @@ public class CurrentUserService : ICurrentUser
                 return _cachedPermissions;
             }
 
-            if (Ambient is { } ambient && ambient.Permissions.Count > 0)
-            {
-                _cachedPermissions = [.. ambient.Permissions];
-                return _cachedPermissions;
-            }
-
             return [];
         }
     }
@@ -335,6 +342,9 @@ public class CurrentUserService : ICurrentUser
 
     private bool HasPermissionInternal(string permission)
     {
+        if (Ambient is { } ambient)
+            return GetAmbientPermissions(ambient).Contains(permission);
+
         if (!Id.HasValue)
             return false;
 
@@ -354,6 +364,9 @@ public class CurrentUserService : ICurrentUser
 
     private bool HasHomePermissionInternal(string permission)
     {
+        if (Ambient is { } ambient)
+            return GetAmbientPermissions(ambient).Contains(permission);
+
         if (!Id.HasValue)
             return false;
         if (_cachedPermissions != null)
@@ -368,13 +381,28 @@ public class CurrentUserService : ICurrentUser
             return _cachedPermissions.Contains(permission);
         }
 
-        if (Ambient is { } ambient && ambient.Permissions.Count > 0)
-        {
-            _cachedPermissions = [.. ambient.Permissions];
-            return _cachedPermissions.Contains(permission);
-        }
-
         return false;
+    }
+
+    private HashSet<string> GetAmbientPermissions(DataTransferActorSnapshot ambient)
+    {
+        SyncAmbientCache(ambient);
+
+        return _cachedPermissions ??= (ambient.EffectivePermissions ?? ambient.Permissions).ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        );
+    }
+
+    private void SyncAmbientCache(DataTransferActorSnapshot ambient)
+    {
+        if (!ReferenceEquals(_cachedAmbientSnapshot, ambient))
+        {
+            _cachedAmbientSnapshot = ambient;
+            _cachedRoles = null;
+            _cachedPermissions = null;
+            _cachedRestrictedFields = null;
+            _cachedPermissionScopes = null;
+        }
     }
 
     public bool HasPermissionForTenant(string permission, Guid? targetTenantId)
@@ -468,7 +496,18 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (!Id.HasValue)
+            if (Ambient is { } ambient && ambient.RestrictedFields is not null)
+            {
+                SyncAmbientCache(ambient);
+                _cachedRestrictedFields ??= ambient.RestrictedFields.ToDictionary(
+                    kv => kv.Key,
+                    kv => kv.Value.ToList(),
+                    StringComparer.OrdinalIgnoreCase
+                );
+                return _cachedRestrictedFields;
+            }
+
+            if (!Id.HasValue || Id.Value == Guid.Empty)
                 return new Dictionary<string, List<string>>();
             if (_isResolvingPermissions)
                 return new Dictionary<string, List<string>>();
@@ -496,7 +535,18 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (!Id.HasValue)
+            if (Ambient is { } ambient && ambient.PermissionScopes is not null)
+            {
+                SyncAmbientCache(ambient);
+                _cachedPermissionScopes ??= ambient.PermissionScopes.ToDictionary(
+                    kv => kv.Key,
+                    kv => kv.Value,
+                    StringComparer.OrdinalIgnoreCase
+                );
+                return _cachedPermissionScopes;
+            }
+
+            if (!Id.HasValue || Id.Value == Guid.Empty)
                 return new Dictionary<string, string>();
             if (_isResolvingPermissions)
                 return new Dictionary<string, string>();

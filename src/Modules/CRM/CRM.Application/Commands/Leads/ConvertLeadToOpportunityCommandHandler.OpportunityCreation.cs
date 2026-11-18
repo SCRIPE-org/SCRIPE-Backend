@@ -98,6 +98,23 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         await _opportunityRepository.AddAsync(opportunity, ct);
         _opportunityRepository.AddStageHistory(history);
+
+        if (lead.PersonPartyId.HasValue && lead.PersonPartyId.Value != Guid.Empty)
+        {
+            opportunity.PrimaryContactRole = "DecisionMaker";
+            var primaryRole = new CrmDealContactRole
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                OpportunityId = opportunityId,
+                ContactPartyId = lead.PersonPartyId.Value,
+                StakeholderRole = "DecisionMaker",
+                IsPrimary = true,
+                Notes = "Auto-linked from lead conversion.",
+            };
+            await _opportunityRepository.AddContactRoleAsync(primaryRole, ct);
+        }
+
         return opportunity;
     }
 }

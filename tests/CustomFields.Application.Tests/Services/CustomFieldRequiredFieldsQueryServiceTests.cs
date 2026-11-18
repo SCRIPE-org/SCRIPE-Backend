@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Domain.Enums;

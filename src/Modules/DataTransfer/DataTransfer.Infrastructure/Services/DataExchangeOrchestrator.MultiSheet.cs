@@ -17,16 +17,28 @@ public sealed partial class DataExchangeOrchestrator
         DataExchangeEntityDescriptor desc,
         IReadOnlyList<DataExchangeRowPayload> payloads,
         Dictionary<(string EntityKey, string Key), Guid> sessionResolvedKeys,
-        CancellationToken ct
+        CancellationToken ct,
+        DataExchangeImportMode mode = DataExchangeImportMode.Insert
     )
     {
+        if (payloads.Count == 0)
+            return;
+
+        if (mode != DataExchangeImportMode.Insert)
+        {
+            await ResolveExternalKeysForUpdateAsync(tenantId, desc.EntityKey, payloads, sessionResolvedKeys, ct);
+        }
+
         var lookupCols = desc.Columns
             .Where(c => c.DataType == DataExchangeColumnType.Lookup && !string.IsNullOrWhiteSpace(c.LookupEntityKey))
             .ToList();
 
         foreach (var col in lookupCols)
         {
-            var targetKey = col.LookupEntityKey!;
+            var targetKeys = SplitLookupEntityKeys(col.LookupEntityKey);
+            if (targetKeys.Length == 0)
+                continue;
+
             var unresolved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var p in payloads)
@@ -35,9 +47,18 @@ public sealed partial class DataExchangeOrchestrator
                     continue;
 
                 var trimmedLookup = rawLookup.Trim();
-                if (sessionResolvedKeys.TryGetValue((targetKey, trimmedLookup), out var hit))
-                    p.ResolvedLookups[col.Key] = hit;
-                else
+                var resolvedInSession = false;
+                foreach (var targetKey in targetKeys)
+                {
+                    if (sessionResolvedKeys.TryGetValue((targetKey, trimmedLookup), out var hit))
+                    {
+                        p.ResolvedLookups[col.Key] = hit;
+                        resolvedInSession = true;
+                        break;
+                    }
+                }
+
+                if (!resolvedInSession)
                     unresolved.Add(trimmedLookup);
             }
 
@@ -46,35 +67,55 @@ public sealed partial class DataExchangeOrchestrator
 
             // Check persistent ExternalLegacyKeyMaps first (case-insensitive across SQL Server, PostgreSQL, Oracle, and InMemory)
             var unresolvedLower = unresolved.Select(k => k.ToLowerInvariant()).Distinct().ToList();
+            var targetKeySet = targetKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var extRows = await _db.ExternalLegacyKeyMaps
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(m => !m.IsDeleted && m.TenantId == tenantId && m.EntityKey == targetKey && unresolvedLower.Contains(m.ExternalKey.ToLower()))
-                .Select(m => new { m.ExternalKey, m.InternalEntityId })
+                .Where(m =>
+                    !m.IsDeleted
+                    && m.TenantId == tenantId
+                    && targetKeySet.Contains(m.EntityKey)
+                    && unresolvedLower.Contains(m.ExternalKey.ToLower())
+                )
+                .Select(m => new { m.EntityKey, m.ExternalKey, m.InternalEntityId })
                 .ToListAsync(ct);
 
-            var extHits = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            var extHits = new Dictionary<(string TargetKey, string Key), Guid>(SessionEntityKeyComparer.Instance);
             foreach (var m in extRows)
             {
                 if (!string.IsNullOrWhiteSpace(m.ExternalKey))
-                    extHits.TryAdd(m.ExternalKey.Trim(), m.InternalEntityId);
+                    extHits.TryAdd((m.EntityKey, m.ExternalKey.Trim()), m.InternalEntityId);
             }
 
-            // Resolve remaining keys through IEntityLookupRegistry in <= 200-key sub-batches
-            var remainingForRegistry = unresolved.Where(k => !extHits.ContainsKey(k)).ToList();
-            var regHits = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            // Resolve remaining keys through IEntityLookupRegistry in <= 200-key sub-batches across split target keys
+            var remainingForRegistry = unresolved
+                .Where(k => !targetKeys.Any(tk => extHits.ContainsKey((tk, k))))
+                .ToList();
+            var regHits = new Dictionary<(string TargetKey, string Key), Guid>(SessionEntityKeyComparer.Instance);
 
-            if (remainingForRegistry.Count > 0 && _entityTypeRegistry.IsRegistered(targetKey))
+            if (remainingForRegistry.Count > 0)
             {
-                foreach (var batch in remainingForRegistry.Chunk(200))
+                foreach (var targetKey in targetKeys)
                 {
-                    var res = await _entityLookupRegistry.ResolveByNaturalKeysBatchAsync(targetKey, batch, ct);
-                    if (res.IsSuccess)
+                    if (!_entityTypeRegistry.IsRegistered(targetKey))
+                        continue;
+
+                    var unmatchedForTarget = remainingForRegistry
+                        .Where(k => !targetKeys.Any(tk => regHits.ContainsKey((tk, k))))
+                        .ToList();
+                    if (unmatchedForTarget.Count == 0)
+                        break;
+
+                    foreach (var batch in unmatchedForTarget.Chunk(200))
                     {
-                        foreach (var kv in res.Value)
+                        var res = await _entityLookupRegistry.ResolveByNaturalKeysBatchAsync(targetKey, batch, ct);
+                        if (res.IsSuccess)
                         {
-                            if (!string.IsNullOrWhiteSpace(kv.Key))
-                                regHits[kv.Key.Trim()] = kv.Value.Id;
+                            foreach (var kv in res.Value)
+                            {
+                                if (!string.IsNullOrWhiteSpace(kv.Key))
+                                    regHits[(targetKey, kv.Key.Trim())] = kv.Value.Id;
+                            }
                         }
                     }
                 }
@@ -88,16 +129,99 @@ public sealed partial class DataExchangeOrchestrator
                     continue;
 
                 var trimmedLookup = rawLookup.Trim();
-                if (extHits.TryGetValue(trimmedLookup, out var extId))
+                foreach (var targetKey in targetKeys)
                 {
-                    p.ResolvedLookups[col.Key] = extId;
-                    sessionResolvedKeys[(targetKey, trimmedLookup)] = extId;
+                    if (extHits.TryGetValue((targetKey, trimmedLookup), out var extId))
+                    {
+                        p.ResolvedLookups[col.Key] = extId;
+                        sessionResolvedKeys[(targetKey, trimmedLookup)] = extId;
+                        break;
+                    }
+
+                    if (regHits.TryGetValue((targetKey, trimmedLookup), out var regId))
+                    {
+                        p.ResolvedLookups[col.Key] = regId;
+                        sessionResolvedKeys[(targetKey, trimmedLookup)] = regId;
+                        break;
+                    }
                 }
-                else if (regHits.TryGetValue(trimmedLookup, out var regId))
-                {
-                    p.ResolvedLookups[col.Key] = regId;
-                    sessionResolvedKeys[(targetKey, trimmedLookup)] = regId;
-                }
+            }
+        }
+    }
+
+    private async Task ResolveExternalKeysForUpdateAsync(
+        Guid tenantId,
+        string entityKey,
+        IReadOnlyList<DataExchangeRowPayload> payloads,
+        Dictionary<(string EntityKey, string Key), Guid> sessionResolvedKeys,
+        CancellationToken ct
+    )
+    {
+        var unresolved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in payloads)
+        {
+            if (p.ResolvedLookups.ContainsKey("ExternalKey"))
+                continue;
+
+            var cleanExt = ResolveTrimmedExternalKey(p);
+            if (cleanExt is null)
+                continue;
+
+            if (sessionResolvedKeys.TryGetValue((entityKey, cleanExt), out var hit))
+                p.ResolvedLookups["ExternalKey"] = hit;
+            else
+                unresolved.Add(cleanExt);
+        }
+
+        if (unresolved.Count == 0)
+            return;
+
+        var extHits = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        foreach (
+            var local in _db.ExternalLegacyKeyMaps.Local.Where(m =>
+                !m.IsDeleted
+                && m.TenantId == tenantId
+                && string.Equals(m.EntityKey, entityKey, StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            if (!string.IsNullOrWhiteSpace(local.ExternalKey))
+                extHits.TryAdd(local.ExternalKey.Trim(), local.InternalEntityId);
+        }
+
+        var remaining = unresolved.Where(k => !extHits.ContainsKey(k)).ToList();
+        if (remaining.Count > 0)
+        {
+            var lowerKeys = remaining.Select(k => k.ToLowerInvariant()).Distinct().ToList();
+            var dbRows = await _db.ExternalLegacyKeyMaps
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(m =>
+                    !m.IsDeleted
+                    && m.TenantId == tenantId
+                    && m.EntityKey == entityKey
+                    && lowerKeys.Contains(m.ExternalKey.ToLower())
+                )
+                .Select(m => new { m.ExternalKey, m.InternalEntityId })
+                .ToListAsync(ct);
+
+            foreach (var m in dbRows)
+            {
+                if (!string.IsNullOrWhiteSpace(m.ExternalKey))
+                    extHits.TryAdd(m.ExternalKey.Trim(), m.InternalEntityId);
+            }
+        }
+
+        foreach (var p in payloads)
+        {
+            if (p.ResolvedLookups.ContainsKey("ExternalKey"))
+                continue;
+
+            var cleanExt = ResolveTrimmedExternalKey(p);
+            if (cleanExt is not null && extHits.TryGetValue(cleanExt, out var entityId))
+            {
+                p.ResolvedLookups["ExternalKey"] = entityId;
+                sessionResolvedKeys[(entityKey, cleanExt)] = entityId;
             }
         }
     }

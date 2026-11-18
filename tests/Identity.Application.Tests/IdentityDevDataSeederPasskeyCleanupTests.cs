@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Application.Tests.TestSupport;

@@ -29,4 +29,9 @@
       PrivateAssets="all"
     />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AstraFlow.Mediator" />
+    <PackageReference Include="AstraFlow.Mapper" />
+    <PackageReference Include="AstraFlow.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

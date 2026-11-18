@@ -15,7 +15,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         List<CrmPipelineStage> stages,
         CrmPipelineStage? currentStage,
         CrmPipelineStage targetStage,
-        bool hasConfiguredTransitions = false
+        bool hasConfiguredTransitions = false,
+        bool hasDealContactRole = false
     )
     {
         var isTargetLost = string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase);
@@ -101,16 +102,120 @@ public sealed partial class MoveOpportunityStageCommandHandler
                             }
 
                             if (
-                                string.Equals(
-                                    field,
-                                    "targetCloseDate",
-                                    StringComparison.OrdinalIgnoreCase
+                                (
+                                    string.Equals(
+                                        field,
+                                        "targetCloseDate",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                    || string.Equals(
+                                        field,
+                                        "expectedCloseDate",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
                                 ) && !opportunity.TargetCloseDate.HasValue
                             )
                             {
                                 return Error.Validation(
                                     "CRM_STAGE_EXIT_FIELD_REQUIRED",
                                     $"Target Close Date is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
+                            }
+
+                            if (
+                                string.Equals(
+                                    field,
+                                    "accountId",
+                                    StringComparison.OrdinalIgnoreCase
+                                ) && !opportunity.AccountId.HasValue
+                            )
+                            {
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Customer Account is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
+                            }
+
+                            if (
+                                string.Equals(
+                                    field,
+                                    "contactId",
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                                && !IsCustomExitFieldPopulated(
+                                    opportunity.ExitChecklistJson,
+                                    "contactId"
+                                )
+                                && !hasDealContactRole
+                            )
+                            {
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Primary Contact is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
+                            }
+
+                            if (
+                                string.Equals(
+                                    field,
+                                    "ownerUserId",
+                                    StringComparison.OrdinalIgnoreCase
+                                ) && (!opportunity.OwnerUserId.HasValue || opportunity.OwnerUserId.Value == Guid.Empty)
+                            )
+                            {
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Assigned Owner is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
+                            }
+
+                            if (
+                                string.Equals(
+                                    field,
+                                    "discountPercent",
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                                && !IsCustomExitFieldPopulated(
+                                    opportunity.ExitChecklistJson,
+                                    "discountPercent"
+                                )
+                            )
+                            {
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Discount Percent is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
+                            }
+
+                            if (
+                                string.Equals(
+                                    field,
+                                    "nextStepSummary",
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                                && !IsCustomExitFieldPopulated(
+                                    opportunity.ExitChecklistJson,
+                                    "nextStepSummary"
+                                )
+                            )
+                            {
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Next Step Summary is required before exiting stage '{traversedStage.LabelEn}'."
+                                );
+                            }
+
+                            if (
+                                string.Equals(
+                                    field,
+                                    "lossReason",
+                                    StringComparison.OrdinalIgnoreCase
+                                ) && string.IsNullOrWhiteSpace(opportunity.LossReasonCode)
+                            )
+                            {
+                                return Error.Validation(
+                                    "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                                    $"Loss Reason is required before exiting stage '{traversedStage.LabelEn}'."
                                 );
                             }
 

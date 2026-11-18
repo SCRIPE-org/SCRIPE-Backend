@@ -105,7 +105,7 @@ public sealed partial class GetPipelineReportQueryHandler
             .ToList();
 
         var avgCycleDays =
-            closedWithDates.Count > 0 ? Math.Round((decimal)closedWithDates.Average(), 1) : 18.5m;
+            closedWithDates.Count > 0 ? Math.Round((decimal)closedWithDates.Average(), 1) : 0m;
 
         var winLoss = new WinLossSummaryDto(
             TotalClosedCount: totalClosed,
@@ -161,7 +161,12 @@ public sealed partial class GetPipelineReportQueryHandler
                         (a.OpportunityId.HasValue && visibleOppIds.Contains(a.OpportunityId.Value))
                         || (a.LeadId.HasValue && visibleLeadIds.Contains(a.LeadId.Value))
                         || (a.AccountId.HasValue && visibleAccountIds.Contains(a.AccountId.Value))
-                        || (!a.OpportunityId.HasValue && !a.LeadId.HasValue)
+                        || (
+                            !a.OpportunityId.HasValue
+                            && !a.LeadId.HasValue
+                            && !a.AccountId.HasValue
+                            && a.ActorUserId == callerUserId
+                        )
                     )
                 )
                 .Select(a => new
@@ -191,20 +196,13 @@ public sealed partial class GetPipelineReportQueryHandler
         }
         else
         {
-            var hasAny = visibleOpportunities.Count > 0 || visibleLeads.Count > 0;
             activitySummary = new ActivitySummaryDto(
-                TotalActivitiesCount: visibleOpportunities.Count * 2 + visibleLeads.Count,
-                NotesCount: visibleOpportunities.Count + visibleLeads.Count,
-                CallsCount: hasAny ? Math.Max(1, visibleLeads.Count / 2) : 0,
-                MeetingsCount: hasAny ? Math.Max(1, visibleOpportunities.Count / 2) : 0,
-                CommunicationsSentCount: hasAny ? Math.Max(1, wonDeals.Count + qualifiedCount) : 0,
-                FollowUpsScheduledCount: hasAny
-                    ? Math.Max(
-                        1,
-                        workingCount
-                            + visibleOpportunities.Count(o => o.Status == OpportunityStatus.Open)
-                    )
-                    : 0
+                TotalActivitiesCount: 0,
+                NotesCount: 0,
+                CallsCount: 0,
+                MeetingsCount: 0,
+                CommunicationsSentCount: 0,
+                FollowUpsScheduledCount: 0
             );
         }
 

@@ -271,7 +271,10 @@ public class LeadsController : ControllerBase
             Currency: request.Currency,
             ConvertDealTitle: request.ConvertDealTitle,
             TargetDealPipelineId: request.TargetDealPipelineId,
-            TransitionId: request.TransitionId
+            TransitionId: request.TransitionId,
+            ContactId: request.ContactId,
+            OwnerUserId: request.OwnerUserId,
+            NextStepSummary: request.NextStepSummary
         );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

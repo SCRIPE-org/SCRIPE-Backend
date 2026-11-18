@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Core.Application.DataExchange;
@@ -10,7 +11,7 @@ public static class CsvFormulaGuard
     private static readonly char[] FormulaTriggerChars = ['=', '+', '-', '@', '\t', '\r', '\n'];
 
     /// <summary>
-    /// Prefixes values starting with formula trigger characters (including after leading whitespace)
+    /// Prefixes values starting with formula trigger characters (including after leading whitespace or Unicode Format invisibles)
     /// with a single apostrophe so Excel, LibreOffice, and Google Sheets treat them strictly as text.
     /// </summary>
     public static string Neutralize(string? value)
@@ -18,12 +19,17 @@ public static class CsvFormulaGuard
         if (string.IsNullOrEmpty(value))
             return string.Empty;
 
-        var span = value.AsSpan().TrimStart();
-        if (span.Length > 0 && Array.IndexOf(FormulaTriggerChars, span[0]) >= 0)
-            return "'" + value;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var ch = value[i];
+            if (Array.IndexOf(FormulaTriggerChars, ch) >= 0)
+                return "'" + value;
 
-        if (Array.IndexOf(FormulaTriggerChars, value[0]) >= 0)
-            return "'" + value;
+            if (char.IsWhiteSpace(ch) || CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.Format)
+                continue;
+
+            break;
+        }
 
         return value;
     }

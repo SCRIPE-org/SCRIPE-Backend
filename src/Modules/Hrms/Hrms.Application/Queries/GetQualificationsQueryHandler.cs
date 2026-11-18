@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -14,12 +15,12 @@ public sealed class GetQualificationsQueryHandler
     : IRequestHandler<GetQualificationsQuery, Result<PagedResult<QualificationListResponse>>>
 {
     private readonly IQualificationRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetQualificationsQueryHandler(IQualificationRepository repository, IMapper mapper)
+    public GetQualificationsQueryHandler(IQualificationRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<QualificationListResponse>>> Handle(
@@ -36,7 +37,7 @@ public sealed class GetQualificationsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<QualificationListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<QualificationListResponse>(
             dtos,
             totalCount,

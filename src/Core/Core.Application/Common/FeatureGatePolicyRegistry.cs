@@ -63,6 +63,7 @@ public static class FeatureGatePolicyRegistry
         "RevokeDeviceCommand",
         "RevokeRefreshTokenCommand",
         "RevokeSessionCommand",
+        "SendAccountDossierVerificationCommand",
         "SendEmailVerificationCommand",
         "SendPhoneVerificationCommand",
         "SendSignupOtpCommand",

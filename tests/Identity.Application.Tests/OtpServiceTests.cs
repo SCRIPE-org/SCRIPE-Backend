@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -85,7 +85,7 @@ public sealed class OtpServiceTests
                 OtpPurpose.PasswordReset
             );
 
-        rawCode.Should().MatchRegex("^[0-9]{6}$");
+        rawCode.Should().MatchRegex("^[0-9]{6}$", TimeSpan.FromSeconds(1));
         persisted.Should().NotBeNull();
         persisted!.Code.Should().StartWith("A");
         persisted.Code.Should().HaveLength(10);

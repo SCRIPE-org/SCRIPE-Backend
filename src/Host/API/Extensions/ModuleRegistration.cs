@@ -59,7 +59,9 @@ public static class ModuleRegistration
         var moduleName = new DynamicModuleName(rawModuleName, builder.Configuration);
         var isMonolith = string.IsNullOrEmpty(rawModuleName);
 
-        // Collect mediator assembly markers for active modules
+        // Collect active application assembly markers for generated mediator
+        // registration, mapper catalogs, validators, and diagnostics coverage.
+        // Keep this list in step with the conditional module registrations below.
         var mediatorAssemblies = new List<Type> { typeof(ModuleRegistration) };
 
         // Cross-module DI guard inputs. A handler with a REQUIRED constructor dependency on
@@ -202,7 +204,7 @@ public static class ModuleRegistration
         if (isMonolith || moduleName.Equals("Communication", StringComparison.OrdinalIgnoreCase))
         {
             mediatorAssemblies.Add(typeof(Communication.Application.DependencyInjection));
-            builder.Services.AddCommunicationModule(builder.Configuration);
+            builder.Services.AddCommunicationModule(builder.Configuration, builder.Environment);
         }
 
         if (isMonolith || moduleName.Equals("Integrations", StringComparison.OrdinalIgnoreCase))
@@ -283,7 +285,9 @@ public static class ModuleRegistration
             builder.Services.AddDataTransferModule(builder.Configuration);
         }
 
-        // Register Core Application (mediator, behaviors, Domain Events, Caching)
+        // Register Core Application after all active module services. Its generated
+        // registrations consume mediatorAssemblies, and its diagnostics snapshot must
+        // observe those handlers and generated mapper metadata.
         builder.Services.AddCoreApplication(builder.Configuration, mediatorAssemblies.ToArray());
         builder.Services.AddScoped<
             AstraFlow.Mediator.IPublisher,

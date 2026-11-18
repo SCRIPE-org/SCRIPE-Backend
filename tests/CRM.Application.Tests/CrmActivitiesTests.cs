@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
@@ -43,6 +43,9 @@ public class CrmActivitiesTests
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("test.manager@scripe-dev.local");
         _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.HasPermission("crm.activities.read").Returns(true);
+        _currentUser.HasPermission("crm.activities.create").Returns(true);
+        _currentUser.HasPermission("crm.activities.followup").Returns(true);
 
         _idEncryption = Substitute.For<IIdEncryptionService>();
         _idEncryption

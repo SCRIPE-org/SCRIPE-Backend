@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -17,13 +18,15 @@ public sealed class GetBranchByIdQueryHandlerTests
 {
     private readonly IBranchRepository _repository = Substitute.For<IBranchRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetBranchByIdQueryHandler _handler;
 
     public GetBranchByIdQueryHandlerTests()
     {
-        _handler = new GetBranchByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetBranchByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -32,13 +35,22 @@ public sealed class GetBranchByIdQueryHandlerTests
         // Arrange
         var query = new GetBranchByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var businessUnitId = Guid.NewGuid();
+        var createdAt = DateTime.UtcNow;
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Name = "Test Branch",
+            BusinessUnitId = businessUnitId,
+            TimeZone = "America/New_York",
+            CreatedAt = createdAt,
+        };
         var expectedResponse = new BranchResponse(
-            query.Id,
+            _ids.Encrypt(decryptedGuid),
             "Test Branch",
-            "encrypted-business-unit-id",
+            _ids.Encrypt(businessUnitId),
             "America/New_York",
-            DateTime.UtcNow,
+            createdAt,
             null
         );
 
@@ -46,14 +58,13 @@ public sealed class GetBranchByIdQueryHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<BranchResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedResponse);
+        result.Value.Should().BeEquivalentTo(expectedResponse);
     }
 
     [Fact]

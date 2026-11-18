@@ -36,6 +36,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
     private readonly IWorkflowEngine _workflowEngine;
     private readonly ICrmAccountPartyRefRepository? _accountPartyRefRepository;
     private readonly ICrmPartyReadService? _partyReadService;
+    private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
+    private readonly ICrmTenantUserLookupReader? _tenantUserLookupReader;
+    private readonly ICrmFollowUpTaskService? _followUpTaskService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MoveOpportunityStageCommandHandler"/> class.
@@ -52,7 +55,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
         ICrmSalesActivityRepository? activityRepository = null,
         IWorkflowEngine? workflowEngine = null,
         ICrmAccountPartyRefRepository? accountPartyRefRepository = null,
-        ICrmPartyReadService? partyReadService = null
+        ICrmPartyReadService? partyReadService = null,
+        ICrmContactPartyRefRepository? contactPartyRefRepository = null,
+        ICrmTenantUserLookupReader? tenantUserLookupReader = null,
+        ICrmFollowUpTaskService? followUpTaskService = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -67,6 +73,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
         _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
         _accountPartyRefRepository = accountPartyRefRepository;
         _partyReadService = partyReadService;
+        _contactPartyRefRepository = contactPartyRefRepository;
+        _tenantUserLookupReader = tenantUserLookupReader;
+        _followUpTaskService = followUpTaskService;
     }
 
     /// <summary>
@@ -211,7 +220,18 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         var hasConfiguredTransitions = WorkflowPipelineMapper.HasConfiguredTransitions(pipeline);
-        var gateError = ValidateStageExitGates(opportunity, stages, currentStage, targetStage, hasConfiguredTransitions);
+        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(
+            opportunity.Id,
+            ct
+        );
+        var gateError = ValidateStageExitGates(
+            opportunity,
+            stages,
+            currentStage,
+            targetStage,
+            hasConfiguredTransitions,
+            hasDealContactRole: dealContactRoles.Count > 0
+        );
         if (gateError is not null)
         {
             return gateError;

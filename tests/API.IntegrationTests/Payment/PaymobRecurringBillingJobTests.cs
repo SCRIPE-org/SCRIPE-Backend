@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Entitlements.Application.Abstractions;

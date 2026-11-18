@@ -4,7 +4,7 @@ using Venue.Application.Mapping;
 namespace Venue.Application.DTOs;
 
 /// <summary>
-/// Read-model DTO for Facility showcase entities with collection mapping projections via AstraFlow 2.3.0.
+/// Read-model DTO for Facility showcase entities with collection mapping projections via AstraFlow 2.4.7.
 /// </summary>
 public class FacilityDto
 {

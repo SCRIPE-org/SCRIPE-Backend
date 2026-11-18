@@ -6,7 +6,7 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Application.Mapping;
 
 /// <summary>
-/// AstraFlow v1.6.0 convention mapping profile for the Entitlements module.
+/// AstraFlow.Mapper.Conventions profile for the Entitlements module.
 ///
 /// <para>
 /// Handles simple Entitlements entity → DTO mappings with the fluent convention API.

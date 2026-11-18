@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Security.Claims;
 using API.Controllers;
 using API.Middleware;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;

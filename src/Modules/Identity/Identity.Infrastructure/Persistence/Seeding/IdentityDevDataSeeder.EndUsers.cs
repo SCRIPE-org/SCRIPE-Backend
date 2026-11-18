@@ -88,6 +88,30 @@ public partial class IdentityDevDataSeeder
                 PhoneNumber = "+971502223344",
                 TenantId = DevSeedConstants.FalconTenantId,
             },
+            new
+            {
+                Id = DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                Username = "ahmed.hassan.acfc",
+                Email = "ahmed.hassan@acfc-dev.local",
+                FirstName = "Ahmed",
+                LastName = "Hassan",
+                MiddleName = (string?)null,
+                BirthDate = (DateTime?)DateTime.UtcNow.AddYears(-44),
+                PhoneNumber = "+201100000001",
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+            },
+            new
+            {
+                Id = DevSeedConstants.AcfcCoachOmarPartyId,
+                Username = "omar.coach.acfc",
+                Email = "omar.coach@acfc-dev.local",
+                FirstName = "Omar",
+                LastName = "Gamal",
+                MiddleName = (string?)null,
+                BirthDate = (DateTime?)DateTime.UtcNow.AddYears(-36),
+                PhoneNumber = "+201100000002",
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+            },
         };
 
         foreach (var u in wellKnownUsers)
@@ -127,6 +151,7 @@ public partial class IdentityDevDataSeeder
             (DevSeedConstants.FalconTenantId, "FALCON", "+97150", "falconsports.example"),
             (DevSeedConstants.ApexTenantId, "APEX", "+1512", "apexchampions.example"),
             (DevSeedConstants.CommunityTenantId, "COMMUNITY", "+2012", "alexsports.example"),
+            (DevSeedConstants.ArabContractorsTenantId, "ACFC", "+2011", "arabcontractors.example"),
         };
 
         var newUsers = new List<User>();

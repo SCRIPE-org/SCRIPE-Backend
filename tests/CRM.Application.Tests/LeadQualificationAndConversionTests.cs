@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
@@ -48,6 +48,9 @@ public class LeadQualificationAndConversionTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.IsAuthenticated.Returns(true);
         _currentUser.HasPermission("crm.opportunities.create").Returns(true);
+        _currentUser.HasPermission("crm.leads.read").Returns(true);
+        _currentUser.HasPermission("crm.leads.update").Returns(true);
+        _currentUser.HasPermission("crm.leads.qualify").Returns(true);
 
         _leadRepository = Substitute.For<ICrmLeadRepository>();
         _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
@@ -677,7 +680,7 @@ public class LeadQualificationAndConversionTests
         await _partyWriteFacade
             .Received(1)
             .EnsureContactPointAsync(
-                generatedOrgId,
+                generatedPersonId,
                 "Email",
                 "tariq@rtc.example",
                 true,
@@ -686,7 +689,7 @@ public class LeadQualificationAndConversionTests
         await _partyWriteFacade
             .Received(1)
             .EnsureContactPointAsync(
-                generatedOrgId,
+                generatedPersonId,
                 "Phone",
                 "+966555123456",
                 false,

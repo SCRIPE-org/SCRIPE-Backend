@@ -1,6 +1,6 @@
 using API.Controllers;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -247,7 +247,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             CancellationToken.None
         );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -280,7 +280,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             CancellationToken.None
         );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -481,7 +481,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             CancellationToken.None
         );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -556,7 +556,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             CancellationToken.None
         );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.Range);
     }
@@ -660,7 +660,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             CancellationToken.None
         );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }

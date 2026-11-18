@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
@@ -80,13 +80,11 @@ public sealed class MediaFileRegistrarTests
         await _registrar.RegisterAsync(registration, CancellationToken.None);
 
         // Assert
-        captured.Should().NotBeNull("RegisterAsync must persist a MediaFile row");
+        captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
         MatchesCanAccessFileQuery(captured, publicUrl)
             .Should()
-            .BeTrue(
-                "a caller passing back the exact URL that SaveFileAsync returned must be found by CanAccessFileQuery"
-            );
+            .BeTrue();
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

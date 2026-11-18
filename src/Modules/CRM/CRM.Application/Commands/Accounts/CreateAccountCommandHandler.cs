@@ -30,6 +30,7 @@ public sealed partial class CreateAccountCommandHandler
     private readonly ICrmPartyWriteFacade? _partyWriteFacade;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
+    private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
 
     public CreateAccountCommandHandler(
         ICrmAccountPartyRefRepository accountRepository,
@@ -39,7 +40,8 @@ public sealed partial class CreateAccountCommandHandler
         ICrmPartyReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null
+        ICrmPartyWriteFacade? partyWriteFacade = null,
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
     )
     {
         _accountRepository = accountRepository;
@@ -50,6 +52,7 @@ public sealed partial class CreateAccountCommandHandler
         _idempotencyStore = idempotencyStore;
         _visibilityPolicy = visibilityPolicy;
         _partyWriteFacade = partyWriteFacade;
+        _referenceGuard = referenceGuard;
     }
 
     public async Task<Result<CrmAccountDto>> Handle(
@@ -72,6 +75,17 @@ public sealed partial class CreateAccountCommandHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.accounts.create")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.accounts.create."
             );
         }
 
@@ -147,6 +161,20 @@ public sealed partial class CreateAccountCommandHandler
             );
         }
 
+        if (!string.IsNullOrWhiteSpace(request.PartyId) && _referenceGuard != null)
+        {
+            var partyCheck = await _referenceGuard.VerifyPartyAsync(
+                tenantId.Value,
+                decryptedPartyId.Value,
+                ct
+            );
+            if (partyCheck.IsFailure)
+            {
+                return partyCheck.Error;
+            }
+            decryptedPartyId = partyCheck.Value;
+        }
+
         var ownerUserId = callerUserId.Value;
         if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
         {
@@ -157,6 +185,19 @@ public sealed partial class CreateAccountCommandHandler
                     "CRM_ACCOUNT_INVALID_OWNER",
                     "Invalid owner user identifier."
                 );
+            }
+
+            if (_referenceGuard != null)
+            {
+                var ownerErr = await _referenceGuard.VerifyActiveUserAsync(
+                    tenantId.Value,
+                    decOwner.Value,
+                    ct
+                );
+                if (ownerErr != null)
+                {
+                    return ownerErr;
+                }
             }
             ownerUserId = decOwner.Value;
         }
@@ -171,6 +212,19 @@ public sealed partial class CreateAccountCommandHandler
                     "CRM_ACCOUNT_INVALID_TEAM",
                     "Invalid owner team identifier."
                 );
+            }
+
+            if (_referenceGuard != null)
+            {
+                var teamErr = await _referenceGuard.VerifyActiveTeamAsync(
+                    tenantId.Value,
+                    decTeam.Value,
+                    ct
+                );
+                if (teamErr != null)
+                {
+                    return teamErr;
+                }
             }
             ownerTeamId = decTeam.Value;
         }

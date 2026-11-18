@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;

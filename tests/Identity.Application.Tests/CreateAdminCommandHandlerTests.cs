@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -203,7 +203,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse("SYSTEM_SUPER_ADMIN must never be assignable via admin creation");
+            .BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -259,9 +259,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse(
-                "a role belonging to a different tenant must not be assignable to this new admin"
-            );
+            .BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -352,9 +350,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse(
-                "a caller cannot grant a role whose priority is equal to their own best priority"
-            );
+            .BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -473,7 +469,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse("a caller cannot grant a role bearing a permission they do not already hold");
+            .BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -694,7 +690,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeTrue("System Protected Admin bypasses the priority/permission escalation checks");
+            .BeTrue();
         createdAdmin.Should().NotBeNull();
         await _roleRepository
             .DidNotReceive()
@@ -738,9 +734,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse(
-                "a scope-restricted caller must not create a global admin by omitting TenantId"
-            );
+            .BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -827,9 +821,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse(
-                "attaching a new admin to a group carrying a role the caller couldn't assign directly must be rejected"
-            );
+            .BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());

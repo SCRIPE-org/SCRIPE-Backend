@@ -1,6 +1,6 @@
 using System.Reflection;
 using API.Extensions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Infrastructure;
 using Compliance.Infrastructure.BackgroundJobs;
 using Core.Application.Abstractions;
@@ -88,15 +88,18 @@ public sealed class BackgroundJobRefactorTests
         using var coreProvider = BuildCoreServices("Native").BuildServiceProvider();
         using var coreScope = coreProvider.CreateScope();
 
+        var identityOnlyJobTypes = new[]
+        {
+            typeof(EmailProcessingJob),
+            typeof(WebhookRetryJob),
+            typeof(WebhookLogCleanupJob),
+        };
+
         coreScope
             .ServiceProvider.GetServices<IAutoRegisteredJob>()
             .Select(job => job.GetType())
             .Should()
-            .NotContain([
-                typeof(EmailProcessingJob),
-                typeof(WebhookRetryJob),
-                typeof(WebhookLogCleanupJob),
-            ]);
+            .NotContain(jobType => identityOnlyJobTypes.Contains(jobType));
 
         using var identityProvider = BuildIdentityServices("Native").BuildServiceProvider();
         using var identityScope = identityProvider.CreateScope();
@@ -164,7 +167,7 @@ public sealed class BackgroundJobRefactorTests
         services
             .Single(d => d.ServiceType == typeof(IEmailQueue))
             .ImplementationType.Should()
-            .Be<EmailQueue>();
+            .Be(typeof(EmailQueue));
     }
 
     [Fact]

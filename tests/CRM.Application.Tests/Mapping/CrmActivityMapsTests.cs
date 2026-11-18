@@ -1,6 +1,6 @@
 using System.Reflection;
 using AstraFlow.Security;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CRM.Application.DTOs.Activities;
 using CRM.Application.Mapping;
@@ -12,7 +12,7 @@ using Xunit;
 namespace CRM.Application.Tests.Mapping;
 
 /// <summary>
-/// Unit tests for AstraFlow 2.3.0 compile-time source-generated mapping
+/// Unit tests for AstraFlow 2.4.7 compile-time source-generated mapping
 /// and AstraFlow.Security sensitive data classification for CRM Sales Activities.
 /// </summary>
 public class CrmActivityMapsTests
@@ -206,20 +206,20 @@ public class CrmActivityMapsTests
             .GetProperty("BodyText")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("ActivityResponse.BodyText must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         // Assert - ActivityListResponse BodyText
         typeof(ActivityListResponse)
             .GetProperty("BodyText")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("ActivityListResponse.BodyText must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         // Assert - SalesActivityDto BodyText
         typeof(SalesActivityDto)
             .GetProperty("BodyText")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("SalesActivityDto.BodyText must be decorated with [property: AstraSensitive]");
+            .NotBeNull();
     }
 }

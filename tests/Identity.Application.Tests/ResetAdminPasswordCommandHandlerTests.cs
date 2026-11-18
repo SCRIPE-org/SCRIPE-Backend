@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -109,7 +109,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             .Received(1)
             .RevokeAllForAdminAsync(_adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        _revocationCache.Received(1).MarkRevokedAsync(_adminId);
+        await _revocationCache.Received(1).MarkRevokedAsync(_adminId);
         _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
         await _dataScopeService
             .Received(1)
@@ -208,6 +208,6 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         await _refreshTokenRepository
             .DidNotReceiveWithAnyArgs()
             .RevokeAllForAdminAsync(default, default, default);
-        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
+        await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
     }
 }

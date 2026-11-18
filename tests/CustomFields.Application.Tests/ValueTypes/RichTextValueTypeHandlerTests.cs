@@ -150,7 +150,7 @@ public sealed class RichTextValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(Json("""{"html":"<p>x</p>"}"""));
 
         wasExtractable.Should().BeTrue();
-        scalar.Should().BeOfType<RichTextInput>().Subject.Html.Should().Be("<p>x</p>");
+        scalar.Should().BeOfTypeAndWhich<RichTextInput>().Subject.Html.Should().Be("<p>x</p>");
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class RichTextValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(Json("{}"));
 
         wasExtractable.Should().BeTrue();
-        scalar.Should().BeOfType<RichTextInput>().Subject.Html.Should().BeNull();
+        scalar.Should().BeOfTypeAndWhich<RichTextInput>().Subject.Html.Should().BeNull();
         // ... and reads as empty from there, which is the half that makes it a CLEAR rather than a
         // stored blank envelope.
         CreateHandler().IsEmpty(scalar).Should().BeTrue();
@@ -288,7 +288,7 @@ public sealed class RichTextValueTypeHandlerTests
 
         var validated = handler.Validate(scalar, Definition());
         validated.IsSuccess.Should().BeTrue();
-        validated.Value.Should().BeOfType<string>().Subject.Should().BeEmpty();
+        validated.Value.Should().BeOfTypeAndWhich<string>().Subject.Should().BeEmpty();
 
         string? longText = "sentinel";
         handler.Write(validated.Value, Writer(v => longText = v));
@@ -542,7 +542,7 @@ public sealed class RichTextValueTypeHandlerTests
     {
         var projected = CreateHandler().Project(Reader("<p>x</p>"));
 
-        projected.Should().BeOfType<RichTextProjection>().Subject.Html.Should().Be("<p>x</p>");
+        projected.Should().BeOfTypeAndWhich<RichTextProjection>().Subject.Html.Should().Be("<p>x</p>");
     }
 
     [Theory]
@@ -573,7 +573,7 @@ public sealed class RichTextValueTypeHandlerTests
         handler
             .Project(Reader(longText))
             .Should()
-            .BeOfType<RichTextProjection>()
+            .BeOfTypeAndWhich<RichTextProjection>()
             .Subject.Html.Should()
             .Be(html);
     }
@@ -697,7 +697,7 @@ public sealed class RichTextValueTypeHandlerTests
         var result = CreateHandler().Validate(new RichTextInput(html), Definition());
 
         result.IsSuccess.Should().BeTrue();
-        return result.Value.Should().BeOfType<string>().Subject;
+        return result.Value.Should().BeOfTypeAndWhich<string>().Subject;
     }
 
     /// <summary>

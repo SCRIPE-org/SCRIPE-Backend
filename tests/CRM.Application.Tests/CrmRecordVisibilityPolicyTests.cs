@@ -6,7 +6,7 @@ using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Services;
 using Xunit;
-using FluentAssertions = AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace CRM.Application.Tests;
 

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// AstraFlow v1.6.0 <see cref="IStreamPipelineBehavior{TRequest,TResponse}"/> that
+/// AstraFlow <see cref="IStreamPipelineBehavior{TRequest,TResponse}"/> that
 /// logs stream request initiation and yields-to completion with item count tracking.
 ///
 /// <para>

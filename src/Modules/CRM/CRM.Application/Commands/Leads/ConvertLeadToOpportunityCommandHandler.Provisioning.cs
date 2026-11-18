@@ -171,10 +171,17 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                         }
 
                         if (
-                            string.Equals(
-                                field,
-                                "targetCloseDate",
-                                StringComparison.OrdinalIgnoreCase
+                            (
+                                string.Equals(
+                                    field,
+                                    "targetCloseDate",
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                                || string.Equals(
+                                    field,
+                                    "expectedCloseDate",
+                                    StringComparison.OrdinalIgnoreCase
+                                )
                             ) && !request.TargetCloseDate.HasValue
                         )
                         {
@@ -236,7 +243,11 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                 lead.OrganizationPartyId.Value,
                 ct
             );
-            if (existingAccount != null)
+            if (
+                existingAccount != null
+                && !existingAccount.IsDeleted
+                && existingAccount.TenantId == tenantId
+            )
             {
                 lead.AccountId = existingAccount.Id;
             }
@@ -262,7 +273,11 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                 lead.PersonPartyId.Value,
                 ct
             );
-            if (existingContact != null)
+            if (
+                existingContact != null
+                && !existingContact.IsDeleted
+                && existingContact.TenantId == tenantId
+            )
             {
                 lead.ConvertedContactId = existingContact.Id;
             }

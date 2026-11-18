@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CustomFields.Application.TypeChange;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
@@ -113,7 +113,7 @@ public class ValueTypeConversionTests
         ValueTypeConversion
             .RequiresConfirmation(from, to)
             .Should()
-            .BeFalse("an impossible conversion must never be offered behind a force flag");
+            .BeFalse();
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class ValueTypeConversionTests
 
         v.ValueLongText.Should().Be("hello");
         v.ValueText.Should()
-            .BeNull("leaving both populated would break the one-column-per-value rule");
+            .BeNull();
     }
 
     [Fact]

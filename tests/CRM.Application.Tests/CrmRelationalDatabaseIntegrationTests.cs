@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
@@ -195,8 +195,8 @@ public class CrmRelationalDatabaseIntegrationTests
                 .Pipelines.Include(p => p.Stages)
                 .FirstOrDefaultAsync(p => p.Key == "default");
 
-            pipeline.Should().NotBeNull("default commercial pipeline must be seeded");
-            pipeline!.Stages.Should().HaveCount(7, "must seed 7 canonical stages (5 active + 2 terminal)");
+            pipeline.Should().NotBeNull();
+            pipeline!.Stages.Should().HaveCount(7);
 
             var stageKeys = pipeline.Stages.Select(s => s.StageKey).OrderBy(s => s).ToList();
             stageKeys
@@ -325,11 +325,11 @@ public class CrmRelationalDatabaseIntegrationTests
             visibleLeads
                 .Any(l => l.Id == leadAId)
                 .Should()
-                .BeTrue("Tenant A should see its own lead");
+                .BeTrue();
             visibleLeads
                 .Any(l => l.Id == leadBId)
                 .Should()
-                .BeFalse("Tenant A must NEVER see Tenant B lead (Tenant Isolation violation)");
+                .BeFalse();
         }
     }
 
@@ -391,7 +391,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 "crm.leads.create",
                 expiredKeyHash
             );
-            expiredFetched.Should().BeNull("expired idempotency receipt must not be returned");
+            expiredFetched.Should().BeNull();
         }
     }
 
@@ -1205,7 +1205,7 @@ public class CrmRelationalDatabaseIntegrationTests
             var swapResult = await commandHandler.Handle(swapCommand, CancellationToken.None);
             swapResult
                 .IsSuccess.Should()
-                .BeTrue("swapping permissible stages 1 <-> 2 must succeed");
+                .BeTrue();
             swapResult.Value.Stages[0].StageKey.Should().Be("default.qualification");
             swapResult.Value.Stages[0].SortOrder.Should().Be(1);
             swapResult.Value.Stages[0].RequiresVerifiedParty.Should().BeFalse();

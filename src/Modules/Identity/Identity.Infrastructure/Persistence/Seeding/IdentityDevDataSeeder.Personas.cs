@@ -109,6 +109,11 @@ public partial class IdentityDevDataSeeder
                 adminId = DevSeedConstants.ApexBookingCoordinatorAdminId;
                 roleId = DevSeedConstants.ApexBookingCoordinatorRoleId;
             }
+            else if (suffix == "BOOKING" && tenantCode == "ACFC")
+            {
+                adminId = DevSeedConstants.ArabContractorsBookingCoordinatorAdminId;
+                roleId = DevSeedConstants.ArabContractorsBookingCoordinatorRoleId;
+            }
             else if (suffix == "FINANCE" && tenantCode == "AHLY")
             {
                 adminId = DevSeedConstants.AhlyFinanceOfficerAdminId;
@@ -129,6 +134,11 @@ public partial class IdentityDevDataSeeder
                 adminId = DevSeedConstants.ApexFinanceOfficerAdminId;
                 roleId = DevSeedConstants.ApexFinanceOfficerRoleId;
             }
+            else if (suffix == "FINANCE" && tenantCode == "ACFC")
+            {
+                adminId = DevSeedConstants.ArabContractorsFinanceOfficerAdminId;
+                roleId = DevSeedConstants.ArabContractorsFinanceOfficerRoleId;
+            }
             else if (suffix == "FRONT_DESK" && tenantCode == "AHLY")
             {
                 adminId = DevSeedConstants.AhlyFrontDeskAdminId;
@@ -138,6 +148,11 @@ public partial class IdentityDevDataSeeder
             {
                 adminId = DevSeedConstants.FalconFrontDeskAdminId;
                 roleId = DevSeedConstants.FalconFrontDeskRoleId;
+            }
+            else if (suffix == "FRONT_DESK" && tenantCode == "ACFC")
+            {
+                adminId = DevSeedConstants.ArabContractorsFrontDeskAdminId;
+                roleId = DevSeedConstants.ArabContractorsFrontDeskRoleId;
             }
             else if (suffix == "HEAD_COACH" && tenantCode == "AHLY")
             {
@@ -149,6 +164,11 @@ public partial class IdentityDevDataSeeder
                 adminId = DevSeedConstants.CityHeadCoachAdminId;
                 roleId = DevSeedConstants.CityHeadCoachRoleId;
             }
+            else if (suffix == "HEAD_COACH" && tenantCode == "ACFC")
+            {
+                adminId = DevSeedConstants.ArabContractorsHeadCoachAdminId;
+                roleId = DevSeedConstants.ArabContractorsHeadCoachRoleId;
+            }
             else if (suffix == "DPO" && tenantCode == "AHLY")
             {
                 adminId = DevSeedConstants.AhlyComplianceOfficerAdminId;
@@ -159,15 +179,30 @@ public partial class IdentityDevDataSeeder
                 adminId = DevSeedConstants.FalconComplianceOfficerAdminId;
                 roleId = DevSeedConstants.FalconComplianceOfficerRoleId;
             }
+            else if (suffix == "DPO" && tenantCode == "ACFC")
+            {
+                adminId = DevSeedConstants.ArabContractorsComplianceOfficerAdminId;
+                roleId = DevSeedConstants.ArabContractorsComplianceOfficerRoleId;
+            }
             else if (suffix == "CRM_MANAGER" && tenantCode == "AHLY")
             {
                 adminId = DevSeedConstants.AhlyCrmManagerAdminId;
                 roleId = DevSeedConstants.AhlyCrmManagerRoleId;
             }
+            else if (suffix == "CRM_MANAGER" && tenantCode == "ACFC")
+            {
+                adminId = DevSeedConstants.ArabContractorsCrmManagerAdminId;
+                roleId = DevSeedConstants.ArabContractorsCrmManagerRoleId;
+            }
             else if (suffix == "CRM_SALES_REP" && tenantCode == "AHLY")
             {
                 adminId = DevSeedConstants.AhlyCrmSalesRepAdminId;
                 roleId = DevSeedConstants.AhlyCrmSalesRepRoleId;
+            }
+            else if (suffix == "CRM_SALES_REP" && tenantCode == "ACFC")
+            {
+                adminId = DevSeedConstants.ArabContractorsCrmSalesRepAdminId;
+                roleId = DevSeedConstants.ArabContractorsCrmSalesRepRoleId;
             }
             else
             {

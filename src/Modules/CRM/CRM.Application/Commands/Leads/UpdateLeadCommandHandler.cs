@@ -83,6 +83,17 @@ public sealed partial class UpdateLeadCommandHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.leads.update")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.leads.update."
+            );
+        }
+
         var decryptedId = _idEncryption.TryDecrypt(request.LeadId);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
@@ -133,7 +144,7 @@ public sealed partial class UpdateLeadCommandHandler
         var lead =
             await _leadRepository.GetByIdWithTrackingAsync(decryptedId.Value, ct)
             ?? await _leadRepository.GetByIdAsync(decryptedId.Value, ct);
-        if (lead == null || lead.IsDeleted)
+        if (lead == null || lead.IsDeleted || lead.TenantId != tenantId.Value)
         {
             return Error.NotFound("NotFound", "Lead was not found.");
         }

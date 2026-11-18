@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Media.Application.Queries;

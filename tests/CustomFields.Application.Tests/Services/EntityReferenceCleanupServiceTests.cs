@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Persistence;
@@ -153,8 +153,8 @@ public class EntityReferenceCleanupServiceTests
         var survivingLegacy = await context.CustomFieldValues.SingleAsync(v => v.Id == legacy.Id);
         var survivingCurrent = await context.EntityFieldValues.SingleAsync(v => v.Id == current.Id);
 
-        survivingLegacy.IsDeleted.Should().BeFalse("clearing must not become a soft delete");
-        survivingCurrent.IsDeleted.Should().BeFalse("clearing must not become a soft delete");
+        survivingLegacy.IsDeleted.Should().BeFalse();
+        survivingCurrent.IsDeleted.Should().BeFalse();
         survivingLegacy.OwnerEntityId.Should().Be(legacyOwner);
         survivingCurrent.FieldDefinitionId.Should().Be(currentDefinitionId);
     }
@@ -177,7 +177,7 @@ public class EntityReferenceCleanupServiceTests
 
         value.ValueText.Should().Be("kept");
         value.ValueNumber.Should().Be(42m);
-        value.ValueBoolean.Should().BeTrue();
+        (value.ValueBoolean == true).Should().BeTrue();
         value.ValueTargetEntityTypeKey.Should().BeNull();
         value.ValueTargetEntityId.Should().BeNull();
     }
@@ -256,7 +256,7 @@ public class EntityReferenceCleanupServiceTests
         await context.SaveChangesAsync();
         value
             .IsDeleted.Should()
-            .BeTrue("BaseDbContext converts a tracked delete into a soft delete");
+            .BeTrue();
 
         var result = await Service(context).ClearReferencesToAsync(TargetKey, targetId, default);
 

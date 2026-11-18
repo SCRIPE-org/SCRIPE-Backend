@@ -20,6 +20,7 @@ public partial class VenueDevDataSeeder
         await SeedAhlyReservationsAsync(context, resources, now, today, ct);
         await SeedCityAndFalconReservationsAsync(context, resources, now, today, ct);
         await SeedApexAndCommunityReservationsAsync(context, resources, now, today, ct);
+        await SeedArabContractorsReservationsAsync(context, resources, now, today, ct);
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation("Seeded multi-state reservations across all operational tenants");

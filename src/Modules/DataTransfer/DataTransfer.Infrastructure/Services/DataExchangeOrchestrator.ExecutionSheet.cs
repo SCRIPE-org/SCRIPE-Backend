@@ -51,6 +51,9 @@ public sealed partial class DataExchangeOrchestrator
     {
         var colsByKey = desc.Columns.ToDictionary(c => c.Key, StringComparer.OrdinalIgnoreCase);
         var permissionResource = ResolvePermissionResource(desc);
+        var rawDesc = await provider.GetDescriptorAsync(tenantId, hostCt);
+        var flsRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(permissionResource, hostCt);
+
         var mappedFieldKeys = spec.Mappings
             .Where(m => !string.IsNullOrWhiteSpace(m.TargetFieldKey))
             .Select(m => m.TargetFieldKey)
@@ -58,14 +61,57 @@ public sealed partial class DataExchangeOrchestrator
         var mappedCfKeys = mappedFieldKeys
             .Where(k => k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var sensitiveMappedHeaders = spec.Mappings
-            .Where(m =>
-                !string.IsNullOrWhiteSpace(m.TargetFieldKey)
-                && m.TargetFieldKey.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(m.SourceColumnHeader)
-            )
-            .Select(m => m.SourceColumnHeader.Trim())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var restrictedFieldKeys = new HashSet<string>(flsRestricted, StringComparer.OrdinalIgnoreCase);
+        var sensitiveMappedHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var restricted in flsRestricted)
+            sensitiveMappedHeaders.Add(restricted);
+
+        foreach (var m in spec.Mappings)
+        {
+            if (string.IsNullOrWhiteSpace(m.TargetFieldKey))
+                continue;
+
+            var isSensitiveTarget =
+                m.TargetFieldKey.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+                || flsRestricted.Contains(m.TargetFieldKey)
+                || DataExchangeSecurityPolicy.IsHardDeniedField(m.TargetFieldKey);
+
+            if (isSensitiveTarget)
+            {
+                sensitiveMappedHeaders.Add(m.TargetFieldKey.Trim());
+                if (!string.IsNullOrWhiteSpace(m.SourceColumnHeader))
+                    sensitiveMappedHeaders.Add(m.SourceColumnHeader.Trim());
+            }
+        }
+
+        foreach (var rawCol in rawDesc.Columns)
+        {
+            var isSensitiveCol =
+                rawCol.Key.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+                || flsRestricted.Contains(rawCol.Key)
+                || DataExchangeSecurityPolicy.IsHardDeniedField(rawCol.Key);
+
+            if (!isSensitiveCol)
+                continue;
+
+            restrictedFieldKeys.Add(rawCol.Key);
+            sensitiveMappedHeaders.Add(rawCol.Key);
+            if (!string.IsNullOrWhiteSpace(rawCol.DisplayNameEn))
+                sensitiveMappedHeaders.Add(rawCol.DisplayNameEn.Trim());
+            if (!string.IsNullOrWhiteSpace(rawCol.DisplayNameAr))
+                sensitiveMappedHeaders.Add(rawCol.DisplayNameAr.Trim());
+            if (rawCol.Aliases is not null)
+            {
+                foreach (var alias in rawCol.Aliases)
+                {
+                    if (!string.IsNullOrWhiteSpace(alias))
+                        sensitiveMappedHeaders.Add(alias.Trim());
+                }
+            }
+        }
+
         var naturalKeyCols = desc.Columns.Where(c => c.IsNaturalKey).ToList();
         var naturalKeyCol = naturalKeyCols.FirstOrDefault();
         var sheetTrackingKey = $"{desc.EntityKey}\u001F{spec.SheetName}";
@@ -84,13 +130,15 @@ public sealed partial class DataExchangeOrchestrator
                 c.DataType == DataExchangeColumnType.Lookup
                 && !string.IsNullOrWhiteSpace(c.LookupEntityKey)
                 && mappedFieldKeys.Contains(c.Key)
-                && desc.ParentEntityKeys.Contains(c.LookupEntityKey, StringComparer.OrdinalIgnoreCase)
+                && SplitLookupEntityKeys(c.LookupEntityKey)
+                    .Any(k => desc.ParentEntityKeys.Contains(k, StringComparer.OrdinalIgnoreCase))
             )
             .ToList();
         var selfFkCols = desc.Columns
             .Where(c =>
                 c.DataType == DataExchangeColumnType.Lookup
-                && string.Equals(c.LookupEntityKey, desc.EntityKey, StringComparison.OrdinalIgnoreCase)
+                && SplitLookupEntityKeys(c.LookupEntityKey)
+                    .Any(k => string.Equals(k, desc.EntityKey, StringComparison.OrdinalIgnoreCase))
                 && mappedFieldKeys.Contains(c.Key)
             )
             .ToList();
@@ -131,6 +179,7 @@ public sealed partial class DataExchangeOrchestrator
             MappedFieldKeys: mappedFieldKeys,
             MappedCustomFieldKeys: mappedCfKeys,
             SensitiveMappedHeaders: sensitiveMappedHeaders,
+            RestrictedFieldKeys: restrictedFieldKeys,
             NaturalKeyColumn: naturalKeyCol,
             NaturalKeyColumns: naturalKeyCols,
             ParentLookupColumns: parentLookupCols,
@@ -169,23 +218,49 @@ public sealed partial class DataExchangeOrchestrator
         // Pass 2 Self-FK update pass writes self-parent references after all committed Pass 1 rows exist
         if (sheetCtx.Pass2SelfFkPayloads.Count > 0)
         {
-            var pass2Fields = selfFkCols.Select(c => c.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (naturalKeyCol is not null)
-                pass2Fields.Add(naturalKeyCol.Key);
-            pass2Fields.Add("ExternalKey");
-
-            var pass2Context = execContext with
+            if (!HasPerm(desc.RequiredUpdatePermission))
             {
-                Mode = DataExchangeImportMode.Update,
-                MappedFields = pass2Fields,
-                CancellationToken = hostCt,
-            };
-
-            foreach (var p2Chunk in sheetCtx.Pass2SelfFkPayloads.Chunk(ChunkSize))
+                foreach (var (payload, rawCells) in sheetCtx.Pass2SelfFkPayloads)
+                {
+                    sheetCtx.SheetRejectedRows.Add(
+                        new RejectedWorkbookRow(
+                            payload.RowNumber,
+                            "PERMISSION_DENIED",
+                            selfFkCols[0].Key,
+                            $"Missing required permission '{desc.RequiredUpdatePermission}' to resolve self-referencing fields in Pass 2.",
+                            null,
+                            RedactSensitiveRawCells(rawCells, sheetCtx)
+                        )
+                    );
+                }
+            }
+            else
             {
-                var payloads = p2Chunk.Select(x => x.Payload).ToList();
-                await ResolveChunkLookupsAsync(tenantId, desc, payloads, state.SessionResolvedKeys, hostCt);
-                await provider.ExecuteChunkAsync(payloads, pass2Context);
+                var pass2Fields = selfFkCols.Select(c => c.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var nkCol in naturalKeyCols)
+                    pass2Fields.Add(nkCol.Key);
+                pass2Fields.Add("ExternalKey");
+
+                var pass2Context = execContext with
+                {
+                    Mode = DataExchangeImportMode.Update,
+                    MappedFields = pass2Fields,
+                    CancellationToken = hostCt,
+                };
+
+                foreach (var p2Chunk in sheetCtx.Pass2SelfFkPayloads.Chunk(ChunkSize))
+                {
+                    var payloads = p2Chunk.Select(x => x.Payload).ToList();
+                    await ResolveChunkLookupsAsync(
+                        tenantId,
+                        desc,
+                        payloads,
+                        state.SessionResolvedKeys,
+                        hostCt,
+                        DataExchangeImportMode.Update
+                    );
+                    await provider.ExecuteChunkAsync(payloads, pass2Context);
+                }
             }
         }
 

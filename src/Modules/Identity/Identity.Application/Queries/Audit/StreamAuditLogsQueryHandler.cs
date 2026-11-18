@@ -7,7 +7,7 @@ namespace Identity.Application.Queries.Audit;
 
 /// <summary>
 /// Streams audit log entries matching the filter criteria.
-/// Uses AstraFlow v1.6.0 <see cref="IStreamRequestHandler{TRequest,TResponse}"/>.
+/// Uses AstraFlow.Mediator <see cref="IStreamRequestHandler{TRequest,TResponse}"/>.
 ///
 /// <para>
 /// Each yielded item is projected directly from the repository's async enumerable —

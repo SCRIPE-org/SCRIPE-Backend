@@ -1,11 +1,14 @@
+using System.Linq.Expressions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Contacts;
 using CRM.Domain.Entities;
+using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Queries.Contacts;
@@ -69,6 +72,17 @@ public sealed class GetContactByIdQueryHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.contacts.read")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.contacts.read."
+            );
+        }
+
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
@@ -112,6 +126,33 @@ public sealed class GetContactByIdQueryHandler
             );
         }
 
+        var contactRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.contacts",
+            ct
+        );
+        var isEmailRestricted = contactRestrictedFields.Contains(
+            "email",
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isPhoneRestricted = contactRestrictedFields.Contains(
+            "phone",
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isNotesRestricted = contactRestrictedFields.Contains(
+            "commercialNotes",
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isJobTitleRestricted =
+            contactRestrictedFields.Contains(
+                "jobTitleSnapshot",
+                StringComparer.OrdinalIgnoreCase
+            ) || contactRestrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
+        var isDeptRestricted =
+            contactRestrictedFields.Contains(
+                "departmentName",
+                StringComparer.OrdinalIgnoreCase
+            ) || contactRestrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+
         CrmPartyMaskedSummaryDto? personSummary = null;
         string? email = null;
         string? phone = null;
@@ -120,21 +161,34 @@ public sealed class GetContactByIdQueryHandler
         try
         {
             personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
-            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
-                contact.PersonPartyId,
-                ct
-            );
-            email = contactPoints
-                .FirstOrDefault(cp => cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase))
-                ?.Value;
-            phone = contactPoints
-                .FirstOrDefault(cp => cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase))
-                ?.Value;
+            if (!(isEmailRestricted && isPhoneRestricted))
+            {
+                var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
+                    contact.PersonPartyId,
+                    ct
+                );
+                if (!isEmailRestricted)
+                {
+                    email = contactPoints
+                        .FirstOrDefault(cp =>
+                            cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase)
+                        )
+                        ?.Value;
+                }
+                if (!isPhoneRestricted)
+                {
+                    phone = contactPoints
+                        .FirstOrDefault(cp =>
+                            cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase)
+                        )
+                        ?.Value;
+                }
+            }
 
             if (contact.PrimaryAccountId.HasValue)
             {
                 var acc = await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
-                if (acc != null)
+                if (acc != null && acc.TenantId == tenantId.Value && !acc.IsDeleted)
                 {
                     accountSummary = await _partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
                 }
@@ -155,12 +209,36 @@ public sealed class GetContactByIdQueryHandler
             StringComparer.OrdinalIgnoreCase
         );
 
+        var oppGrants =
+            await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Opportunity,
+                ct
+            ) ?? activeGrants;
+        var oppVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
+            tenantId.Value,
+            callerUserId.Value,
+            callerTeamIds,
+            oppGrants
+        );
+        Expression<Func<CrmOpportunity, bool>> baseOppPred = o =>
+            o.TenantId == tenantId.Value
+            && !o.IsDeleted
+            && (
+                (contact.PrimaryAccountId.HasValue && o.AccountId == contact.PrimaryAccountId.Value)
+                || o.PartyId == contact.PersonPartyId
+            );
+        var combinedOppPred = CrmDisplayNameResolutionHelper.CombineAnd(
+            baseOppPred,
+            oppVisibilityPred
+        );
+
         var (oppItems, _) = await _opportunityRepository.GetPagedAsync(
             1,
             50,
-            o =>
-                (contact.PrimaryAccountId.HasValue && o.AccountId == contact.PrimaryAccountId.Value)
-                || o.PartyId == contact.PersonPartyId,
+            combinedOppPred,
             ct: ct
         );
 
@@ -177,7 +255,9 @@ public sealed class GetContactByIdQueryHandler
                     Status: o.Status.ToString(),
                     EstimatedAmount: isFinancialsRestricted ? null : o.EstimatedAmount,
                     CurrencyCode: o.CurrencyCode,
-                    TargetCloseDate: o.TargetCloseDate
+                    TargetCloseDate: o.TargetCloseDate.HasValue && o.TargetCloseDate.Value.Year > 1900
+                        ? o.TargetCloseDate
+                        : null
                 )
             );
         }
@@ -193,15 +273,15 @@ public sealed class GetContactByIdQueryHandler
             PersonLegalNameEn: personSummary?.LegalNameEn
                 ?? $"Contact #{contact.Id.ToString()[..8]}",
             PersonLegalNameAr: personSummary?.LegalNameAr,
-            JobTitleSnapshot: contact.JobTitleSnapshot,
-            DepartmentName: contact.DepartmentName,
+            JobTitleSnapshot: isJobTitleRestricted ? null : contact.JobTitleSnapshot,
+            DepartmentName: isDeptRestricted ? null : contact.DepartmentName,
             OwnerUserId: contact.OwnerUserId.HasValue
                 ? _idEncryption.Encrypt(contact.OwnerUserId.Value)
                 : null,
             OwnerTeamId: contact.OwnerTeamId.HasValue
                 ? _idEncryption.Encrypt(contact.OwnerTeamId.Value)
                 : null,
-            CommercialNotes: contact.CommercialNotes,
+            CommercialNotes: isNotesRestricted ? null : contact.CommercialNotes,
             Email: email,
             Phone: phone,
             RowVersion: contact.RowVersion != null

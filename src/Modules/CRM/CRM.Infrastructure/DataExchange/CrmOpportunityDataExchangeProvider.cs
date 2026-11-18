@@ -18,7 +18,8 @@ namespace CRM.Infrastructure.DataExchange;
 public sealed class CrmOpportunityDataExchangeProvider(
     CRMDbContext db,
     ICrmPipelineRepository pipelineRepository,
-    ICrmPartyReadService partyReadService
+    ICrmPartyReadService partyReadService,
+    IFeatureChecker? featureChecker = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "crm.opportunity";
@@ -92,21 +93,25 @@ public sealed class CrmOpportunityDataExchangeProvider(
         var errs = new List<DataExchangeRowValidationError>();
         var stageKey = CrmDataExchangeHelpers.GetValue(row.Values, "StageKey");
         if (CrmPipelineStage.IsLegacyTerminalStageKey(stageKey))
-        {
             errs.Add(CrmDataExchangeHelpers.Error(row, "StageKey", "CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT", "Closed Won/Lost terminal stages cannot be set via bulk import."));
+
+        var hasUpdateKey = context.Mode == DataExchangeImportMode.Update
+            && (row.ResolvedLookups.ContainsKey("ExternalKey") || !string.IsNullOrWhiteSpace(row.ExternalKey)
+                || (CrmDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr && Guid.TryParse(idStr, out _)));
+
+        if (string.IsNullOrWhiteSpace(CrmDataExchangeHelpers.GetValue(row.Values, "Title")) && !hasUpdateKey)
+        {
+            errs.Add(CrmDataExchangeHelpers.Error(
+                row, "Title",
+                context.Mode == DataExchangeImportMode.Update ? "MISSING_MATCH_KEY" : "REQUIRED_FIELD",
+                context.Mode == DataExchangeImportMode.Update ? "Update mode requires Title, Id, or ExternalKey." : "Title is required."
+            ));
         }
 
-        if (context.Mode != DataExchangeImportMode.Update && string.IsNullOrWhiteSpace(CrmDataExchangeHelpers.GetValue(row.Values, "Title")))
+        if (CrmDataExchangeHelpers.GetValue(row.Values, "EstimatedAmount") is { } amtRaw
+            && (!CrmDataExchangeHelpers.TryParseDecimal(amtRaw, out var amtVal) || amtVal < 0m))
         {
-            errs.Add(CrmDataExchangeHelpers.Error(row, "Title", "REQUIRED_FIELD", "Title is required."));
-        }
-
-        if (CrmDataExchangeHelpers.GetValue(row.Values, "EstimatedAmount") is { } amtRaw)
-        {
-            if (!CrmDataExchangeHelpers.TryParseDecimal(amtRaw, out var amtVal) || amtVal < 0m)
-            {
-                errs.Add(CrmDataExchangeHelpers.Error(row, "EstimatedAmount", "INVALID_DECIMAL", "EstimatedAmount must be a valid non-negative decimal number."));
-            }
+            errs.Add(CrmDataExchangeHelpers.Error(row, "EstimatedAmount", "INVALID_DECIMAL", "EstimatedAmount must be a valid non-negative decimal number."));
         }
 
         if (CrmDataExchangeHelpers.GetValue(row.Values, "ExpectedCloseDate") is { } closeRaw
@@ -135,354 +140,10 @@ public sealed class CrmOpportunityDataExchangeProvider(
         return ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>(errs);
     }
 
-    public async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
+    public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
-    )
-    {
-        var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
-        var defaultPipeline = await pipelineRepository.EnsureDefaultPipelineAsync(context.CancellationToken);
-        var tenantPipelines = await db.Pipelines
-            .AsNoTracking()
-            .Include(p => p.Stages)
-            .Where(p => p.TenantId == context.TenantId && !p.IsDeleted)
-            .ToListAsync(context.CancellationToken);
-        var pipelinesById = tenantPipelines.ToDictionary(p => p.Id);
-        if (!pipelinesById.ContainsKey(defaultPipeline.Id))
-            pipelinesById[defaultPipeline.Id] = defaultPipeline;
-
-        var defaultProposalSort = defaultPipeline.Stages
-            .FirstOrDefault(s =>
-                s.StageKey.Equals("default.proposal", StringComparison.OrdinalIgnoreCase)
-                || s.StageKey.EndsWith(".proposal", StringComparison.OrdinalIgnoreCase))
-            ?.SortOrder;
-
-        var titles = rows
-            .Select(r => CrmDataExchangeHelpers.GetValue(r.Values, "Title")?.ToLowerInvariant())
-            .Where(t => !string.IsNullOrWhiteSpace(t))
-            .Distinct()
-            .ToList();
-
-        var existingByTitle = titles.Count > 0
-            ? (await db.Opportunities
-                .Where(x => !x.IsDeleted && x.TenantId == context.TenantId && titles.Contains(x.Title.ToLower()))
-                .ToListAsync(context.CancellationToken))
-                .GroupBy(x => x.Title.ToLowerInvariant())
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, CrmOpportunity>(StringComparer.OrdinalIgnoreCase);
-
-        var resolvedAccountIds = rows
-            .Select(r => r.ResolvedLookups.TryGetValue("Account", out var aid) ? aid : Guid.Empty)
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .ToList();
-
-        var accountPartyMap = resolvedAccountIds.Count > 0
-            ? await db.AccountPartyRefs
-                .AsNoTracking()
-                .Where(a => !a.IsDeleted && a.TenantId == context.TenantId && resolvedAccountIds.Contains(a.Id))
-                .ToDictionaryAsync(a => a.Id, a => a.PartyId, context.CancellationToken)
-            : new Dictionary<Guid, Guid>();
-
-        var createdCount = 0;
-        var utcNow = DateTime.UtcNow;
-
-        foreach (var row in rows)
-        {
-            var title = CrmDataExchangeHelpers.GetValue(row.Values, "Title");
-            if (title is null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "REQUIRED_FIELD", "Title", "Title is required."));
-                continue;
-            }
-
-            Guid? accountId = row.ResolvedLookups.TryGetValue("Account", out var aid) && aid != Guid.Empty ? aid : null;
-            if (!accountId.HasValue && CrmDataExchangeHelpers.GetValue(row.Values, "Account") is { } rawAcc)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "LOOKUP_NOT_FOUND", "Account", $"Account '{rawAcc}' was not found."));
-                continue;
-            }
-
-            Guid? leadId = row.ResolvedLookups.TryGetValue("Lead", out var lid) && lid != Guid.Empty ? lid : null;
-            if (!leadId.HasValue && CrmDataExchangeHelpers.GetValue(row.Values, "Lead") is { } rawLead)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "LOOKUP_NOT_FOUND", "Lead", $"Lead '{rawLead}' was not found."));
-                continue;
-            }
-
-            Guid? partyId = accountId.HasValue && accountPartyMap.TryGetValue(accountId.Value, out var pid) ? pid : null;
-
-            existingByTitle.TryGetValue(title.ToLowerInvariant(), out var existing);
-
-            if (context.Mode == DataExchangeImportMode.Insert && existing is not null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "DUPLICATE_NATURAL_KEY", "Title", $"Opportunity '{title}' already exists."));
-                continue;
-            }
-
-            if (context.Mode == DataExchangeImportMode.Update && existing is null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "RECORD_NOT_FOUND", "Title", "Matching opportunity was not found."));
-                continue;
-            }
-
-            decimal? parsedAmount = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "EstimatedAmount") is { } amtRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryParseDecimal(amtRaw, out var amtVal) || amtVal < 0m)
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_DECIMAL", "EstimatedAmount", "EstimatedAmount must be a non-negative decimal value."));
-                    continue;
-                }
-
-                parsedAmount = amtVal;
-            }
-
-            DateTime? parsedCloseDate = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "ExpectedCloseDate") is { } closeRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryParseUtcDateTime(closeRaw, context.TimeZoneId, out var dt))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_DATE", "ExpectedCloseDate", "ExpectedCloseDate is not a valid date."));
-                    continue;
-                }
-
-                parsedCloseDate = dt;
-            }
-
-            DealKind? parsedDealKind = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "DealKind") is { } dkRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryResolveEnum<DealKind>(dkRaw, out var dkVal))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_ENUM_VALUE", "DealKind", "DealKind must be NewBusiness, Expansion, Renewal, or Services."));
-                    continue;
-                }
-
-                parsedDealKind = dkVal;
-            }
-
-            bool? parsedSolutionFit = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "SolutionFitConfirmed") is { } fitRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryParseBool(fitRaw, out var fitVal))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_BOOLEAN", "SolutionFitConfirmed", "SolutionFitConfirmed must be true or false."));
-                    continue;
-                }
-
-                parsedSolutionFit = fitVal;
-            }
-
-            var currency = CrmDataExchangeHelpers.GetValue(row.Values, "CurrencyCode")?.ToUpperInvariant();
-            if (currency is { Length: > 3 })
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "MAX_LENGTH_EXCEEDED", "CurrencyCode", $"CurrencyCode '{currency}' must be a 3-letter ISO code."));
-                continue;
-            }
-
-            if (existing is null)
-            {
-                var requestedStageKey = CrmDataExchangeHelpers.GetValue(row.Values, "StageKey") ?? "default.discovery";
-                var stage = defaultPipeline.Stages.FirstOrDefault(s => string.Equals(s.StageKey, requestedStageKey, StringComparison.OrdinalIgnoreCase));
-                if (stage is null)
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_STAGE_KEY", "StageKey", $"Pipeline stage '{requestedStageKey}' was not found."));
-                    continue;
-                }
-
-                if (stage.IsTerminalOutcome())
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT", "StageKey", "Closed Won/Lost terminal stages cannot be set via bulk import."));
-                    continue;
-                }
-
-                if (stage.RequiresVerifiedParty(defaultProposalSort) && !partyId.HasValue)
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "CRM_OPPORTUNITY_PARTY_REQUIRED", "Account", "A verified Account must be linked before Proposal or later pipeline stages (PD-1 gate)."));
-                    continue;
-                }
-
-                var pipelineVersion = defaultPipeline.Version > 0 ? defaultPipeline.Version : 1;
-                var oppId = Guid.NewGuid();
-                var opp = new CrmOpportunity
-                {
-                    Id = oppId,
-                    TenantId = context.TenantId,
-                    Title = title,
-                    LeadId = leadId,
-                    AccountId = accountId,
-                    PartyId = partyId,
-                    PipelineId = defaultPipeline.Id,
-                    StageId = stage.Id,
-                    StageKey = stage.StageKey,
-                    StageLabelEnSnapshot = stage.LabelEn,
-                    StageLabelArSnapshot = stage.LabelAr,
-                    PipelineVersionSnapshot = pipelineVersion,
-                    OwnerUserId = context.ActorUserId,
-                    DealKind = parsedDealKind ?? DealKind.NewBusiness,
-                    EstimatedAmount = parsedAmount ?? 0m,
-                    CurrencyCode = string.IsNullOrWhiteSpace(currency) ? "SAR" : currency,
-                    TargetCloseDate = parsedCloseDate,
-                    Status = OpportunityStatus.Open,
-                    CompetitorName = CrmDataExchangeHelpers.GetValue(row.Values, "CompetitorName"),
-                    LossReasonCode = CrmDataExchangeHelpers.GetValue(row.Values, "LossReasonCode"),
-                    PrimaryContactRole = CrmDataExchangeHelpers.GetValue(row.Values, "PrimaryContactRole"),
-                    SolutionFitConfirmed = parsedSolutionFit ?? false,
-                    DirectCreateSource = CrmDataExchangeHelpers.GetValue(row.Values, "DirectCreateSource") ?? "DataExchange",
-                    DirectCreateRationale = CrmDataExchangeHelpers.GetValue(row.Values, "Rationale"),
-                    CreatedBy = context.ActorUserId,
-                    RowVersion = Guid.NewGuid().ToByteArray(),
-                };
-                var history = new CrmOpportunityStageHistory
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = context.TenantId,
-                    OpportunityId = oppId,
-                    PipelineId = defaultPipeline.Id,
-                    PipelineVersion = pipelineVersion,
-                    ToStageKey = stage.StageKey,
-                    ToStageLabelEnSnapshot = stage.LabelEn,
-                    ToStageLabelArSnapshot = stage.LabelAr,
-                    FromStatus = OpportunityStatus.Open,
-                    ToStatus = OpportunityStatus.Open,
-                    TransitionKind = OpportunityStageTransitionKind.Created,
-                    ActorUserId = context.ActorUserId,
-                    OccurredAtUtc = utcNow,
-                };
-
-                await db.Opportunities.AddAsync(opp, context.CancellationToken);
-                await db.OpportunityStageHistory.AddAsync(history, context.CancellationToken);
-                existingByTitle[title.ToLowerInvariant()] = opp;
-                createdCount++;
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, opp.Id, true, row.ExternalKey, null, null, null));
-            }
-            else
-            {
-                Guid? effectivePartyId = (CrmDataExchangeHelpers.HasMappedField(context, "Account") && accountId.HasValue)
-                    ? partyId
-                    : existing.PartyId;
-
-                if (CrmDataExchangeHelpers.HasMappedField(context, "StageKey")
-                    && CrmDataExchangeHelpers.GetValue(row.Values, "StageKey") is { } requestedStageKey)
-                {
-                    if (existing.IsClosed)
-                    {
-                        outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "CRM_OPPORTUNITY_CLOSED_LOCKED", "StageKey", "Closed opportunities cannot change stages via bulk import; reopen the opportunity first."));
-                        continue;
-                    }
-
-                    var oppPipeline = pipelinesById.GetValueOrDefault(existing.PipelineId, defaultPipeline);
-                    var targetStage = oppPipeline.Stages.FirstOrDefault(s => string.Equals(s.StageKey, requestedStageKey, StringComparison.OrdinalIgnoreCase));
-                    if (targetStage is null)
-                    {
-                        outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_STAGE_KEY", "StageKey", $"Pipeline stage '{requestedStageKey}' was not found."));
-                        continue;
-                    }
-
-                    if (targetStage.IsTerminalOutcome())
-                    {
-                        outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT", "StageKey", "Closed Won/Lost terminal stages cannot be set via bulk import."));
-                        continue;
-                    }
-
-                    var targetProposalSort = oppPipeline.Stages
-                        .FirstOrDefault(s =>
-                            s.StageKey.Equals("default.proposal", StringComparison.OrdinalIgnoreCase)
-                            || s.StageKey.EndsWith(".proposal", StringComparison.OrdinalIgnoreCase))
-                        ?.SortOrder;
-
-                    if (targetStage.RequiresVerifiedParty(targetProposalSort) && !effectivePartyId.HasValue)
-                    {
-                        outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "CRM_OPPORTUNITY_PARTY_REQUIRED", "Account", "A verified Account must be linked before Proposal or later pipeline stages (PD-1 gate)."));
-                        continue;
-                    }
-
-                    if (!string.Equals(existing.StageKey, targetStage.StageKey, StringComparison.OrdinalIgnoreCase))
-                    {
-                        var fromSort = oppPipeline.Stages.FirstOrDefault(s => s.Id == existing.StageId)?.SortOrder ?? 0;
-                        var transitionKind = targetStage.SortOrder < fromSort
-                            ? OpportunityStageTransitionKind.OverrideBackward
-                            : targetStage.SortOrder - fromSort > 1
-                                ? OpportunityStageTransitionKind.OverrideSkipForward
-                                : OpportunityStageTransitionKind.AdjacentForward;
-                        var usedOverride = transitionKind != OpportunityStageTransitionKind.AdjacentForward;
-                        var fromStageKey = existing.StageKey;
-                        var fromStageLabelEn = existing.StageLabelEnSnapshot;
-                        var fromStageLabelAr = existing.StageLabelArSnapshot;
-                        var fromStatus = existing.Status;
-                        var pipelineVersion = oppPipeline.Version > 0 ? oppPipeline.Version : 1;
-
-                        existing.MoveStage(
-                            targetStage.Id,
-                            targetStage.StageKey,
-                            targetStage.LabelEn,
-                            targetStage.LabelAr,
-                            pipelineVersion
-                        );
-
-                        var history = new CrmOpportunityStageHistory
-                        {
-                            Id = Guid.NewGuid(),
-                            TenantId = context.TenantId,
-                            OpportunityId = existing.Id,
-                            PipelineId = oppPipeline.Id,
-                            PipelineVersion = pipelineVersion,
-                            FromStageKey = fromStageKey,
-                            ToStageKey = targetStage.StageKey,
-                            FromStageLabelEnSnapshot = fromStageLabelEn,
-                            FromStageLabelArSnapshot = fromStageLabelAr,
-                            ToStageLabelEnSnapshot = targetStage.LabelEn,
-                            ToStageLabelArSnapshot = targetStage.LabelAr,
-                            FromStatus = fromStatus,
-                            ToStatus = existing.Status,
-                            TransitionKind = transitionKind,
-                            UsedStageOverride = usedOverride,
-                            Reason = "Updated via Data Exchange Studio",
-                            ActorUserId = context.ActorUserId,
-                            OccurredAtUtc = utcNow,
-                        };
-                        await db.OpportunityStageHistory.AddAsync(history, context.CancellationToken);
-                    }
-                }
-
-                if (CrmDataExchangeHelpers.HasMappedField(context, "EstimatedAmount") && parsedAmount.HasValue)
-                    existing.EstimatedAmount = parsedAmount.Value;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "CurrencyCode") && !string.IsNullOrWhiteSpace(currency))
-                    existing.CurrencyCode = currency;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "ExpectedCloseDate"))
-                    existing.TargetCloseDate = parsedCloseDate;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "DealKind") && parsedDealKind.HasValue)
-                    existing.DealKind = parsedDealKind.Value;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Account") && accountId.HasValue)
-                {
-                    existing.AccountId = accountId;
-                    existing.PartyId = partyId;
-                }
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Lead") && leadId.HasValue)
-                    existing.LeadId = leadId;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Rationale"))
-                    existing.DirectCreateRationale = CrmDataExchangeHelpers.GetValue(row.Values, "Rationale");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "CompetitorName"))
-                    existing.CompetitorName = CrmDataExchangeHelpers.GetValue(row.Values, "CompetitorName");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "LossReasonCode"))
-                    existing.LossReasonCode = CrmDataExchangeHelpers.GetValue(row.Values, "LossReasonCode");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "PrimaryContactRole"))
-                    existing.PrimaryContactRole = CrmDataExchangeHelpers.GetValue(row.Values, "PrimaryContactRole");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "SolutionFitConfirmed") && parsedSolutionFit.HasValue)
-                    existing.SolutionFitConfirmed = parsedSolutionFit.Value;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "DirectCreateSource"))
-                    existing.DirectCreateSource = CrmDataExchangeHelpers.GetValue(row.Values, "DirectCreateSource");
-
-                existing.ModifiedAt = utcNow;
-                existing.ModifiedBy = context.ActorUserId;
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, existing.Id, false, row.ExternalKey, null, null, null));
-            }
-        }
-
-        await db.SaveChangesAsync(context.CancellationToken);
-        return new DataExchangeChunkResult(outcomes, createdCount);
-    }
+    ) => CrmOpportunityImportChunkExecutor.ExecuteChunkAsync(db, pipelineRepository, featureChecker, rows, context);
 
     public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         DataExchangeExportQuery query,
@@ -494,57 +155,70 @@ public sealed class CrmOpportunityDataExchangeProvider(
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var s = query.Search.Trim();
-            q = q.Where(x => x.Title.Contains(s) || x.StageKey.Contains(s));
+            var canSearchTitle = !query.RestrictedFields.Contains("Title");
+            var canSearchStage = !query.RestrictedFields.Contains("StageKey");
+            if (!canSearchTitle && !canSearchStage) yield break;
+
+            q = q.Where(x => (canSearchTitle && x.Title.Contains(s)) || (canSearchStage && x.StageKey.Contains(s)));
         }
 
-        var items = await q
-            .OrderByDescending(x => x.CreatedAt)
-            .Take(Math.Clamp(query.MaxRows, 1, 50_000))
-            .ToListAsync(ct);
+        var needAccount = selected is null || selected.Contains("Account");
+        var needLead = selected is null || selected.Contains("Lead");
+        var remaining = Math.Max(1, query.MaxRows);
+        const int pageSize = 1000;
+        DateTime? lastCreatedAt = null;
+        Guid? lastId = null;
 
-        if (items.Count == 0)
-            yield break;
-
-        var partyNames = (selected is null || selected.Contains("Account"))
-            ? await CrmDataExchangeHelpers.BatchResolvePartyNamesAsync(
-                partyReadService,
-                items.Where(x => x.PartyId.HasValue).Select(x => x.PartyId!.Value),
-                ct
-            )
-            : new Dictionary<Guid, string>();
-
-        var leadTitles = (selected is null || selected.Contains("Lead"))
-            ? await CrmDataExchangeHelpers.BatchResolveLeadDisplayNamesAsync(
-                db,
-                query.TenantId,
-                items.Where(x => x.LeadId.HasValue).Select(x => x.LeadId!.Value),
-                ct
-            )
-            : new Dictionary<Guid, string>();
-
-        foreach (var x in items)
+        while (remaining > 0)
         {
-            var accName = x.PartyId.HasValue && partyNames.TryGetValue(x.PartyId.Value, out var n) ? n : null;
-            var leadTitle = x.LeadId.HasValue && leadTitles.TryGetValue(x.LeadId.Value, out var lt) ? lt : null;
-            var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", x.Id.ToString());
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Title", x.Title);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Account", accName);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Lead", leadTitle);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "StageKey", x.StageKey);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DealKind", x.DealKind.ToString());
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "EstimatedAmount", x.EstimatedAmount.ToString(CultureInfo.InvariantCulture));
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CurrencyCode", x.CurrencyCode);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ExpectedCloseDate", x.TargetCloseDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Rationale", x.DirectCreateRationale);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CompetitorName", x.CompetitorName);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "LossReasonCode", x.LossReasonCode);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "PrimaryContactRole", x.PrimaryContactRole);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "SolutionFitConfirmed", x.SolutionFitConfirmed ? "true" : "false");
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DirectCreateSource", x.DirectCreateSource);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ClosedAtUtc", CrmDataExchangeHelpers.FormatUtcTimestamp(x.ClosedAtUtc));
-            CrmDataExchangeHelpers.AddAuditTimestampColumns(row, selected, query.RestrictedFields, x.CreatedAt, x.ModifiedAt);
-            yield return row;
+            var take = Math.Min(pageSize, remaining);
+            var pageQuery = q;
+            if (lastCreatedAt.HasValue && lastId.HasValue)
+            {
+                var cursorDate = lastCreatedAt.Value;
+                var cursorId = lastId.Value;
+                pageQuery = pageQuery.Where(x => x.CreatedAt < cursorDate || (x.CreatedAt == cursorDate && x.Id.CompareTo(cursorId) > 0));
+            }
+
+            var page = await pageQuery.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).Take(take).ToListAsync(ct);
+            if (page.Count == 0) yield break;
+
+            var partyNames = needAccount
+                ? await CrmDataExchangeHelpers.BatchResolvePartyNamesAsync(partyReadService, page.Where(x => x.PartyId.HasValue).Select(x => x.PartyId!.Value), ct)
+                : new Dictionary<Guid, string>();
+            var leadTitles = needLead
+                ? await CrmDataExchangeHelpers.BatchResolveLeadDisplayNamesAsync(db, query.TenantId, page.Where(x => x.LeadId.HasValue).Select(x => x.LeadId!.Value), ct)
+                : new Dictionary<Guid, string>();
+
+            foreach (var x in page)
+            {
+                var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", x.Id.ToString());
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Title", x.Title);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Account", x.PartyId.HasValue && partyNames.TryGetValue(x.PartyId.Value, out var n) ? n : null);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Lead", x.LeadId.HasValue && leadTitles.TryGetValue(x.LeadId.Value, out var lt) ? lt : null);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "StageKey", x.StageKey);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DealKind", x.DealKind.ToString());
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "EstimatedAmount", x.EstimatedAmount.ToString(CultureInfo.InvariantCulture));
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CurrencyCode", x.CurrencyCode);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ExpectedCloseDate", x.TargetCloseDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Rationale", x.DirectCreateRationale);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CompetitorName", x.CompetitorName);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "LossReasonCode", x.LossReasonCode);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "PrimaryContactRole", x.PrimaryContactRole);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "SolutionFitConfirmed", x.SolutionFitConfirmed ? "true" : "false");
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DirectCreateSource", x.DirectCreateSource);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ClosedAtUtc", CrmDataExchangeHelpers.FormatUtcTimestamp(x.ClosedAtUtc));
+                CrmDataExchangeHelpers.AddAuditTimestampColumns(row, selected, query.RestrictedFields, x.CreatedAt, x.ModifiedAt);
+                yield return row;
+            }
+
+            remaining -= page.Count;
+            if (page.Count < take) yield break;
+
+            var last = page[^1];
+            lastCreatedAt = last.CreatedAt;
+            lastId = last.Id;
         }
     }
 }

@@ -433,8 +433,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "EntityKey", "ExternalKey")
-                        .IsUnique()
-                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "EntityKey", "InternalEntityId");
 

@@ -142,7 +142,7 @@ public sealed class CustomFieldsDsrParticipationTests
         section
             .Data["values"]
             .Should()
-            .BeAssignableTo<System.Collections.ICollection>()
+            .BeAssignableToAndWhich<System.Collections.ICollection>()
             .Which.Count.Should()
             .Be(1, "one live value belongs to this subject");
     }
@@ -217,7 +217,7 @@ public sealed class CustomFieldsDsrParticipationTests
         var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
 
         section.Data.Should().ContainKey("coverage");
-        section.Data["coverage"].Should().BeOfType<string>().Which.Should().NotBeNullOrWhiteSpace();
+        section.Data["coverage"].Should().BeOfTypeAndWhich<string>().Which.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public sealed class CustomFieldsDsrParticipationTests
         section
             .Data["values"]
             .Should()
-            .BeAssignableTo<System.Collections.ICollection>()
+            .BeAssignableToAndWhich<System.Collections.ICollection>()
             .Which.Count.Should()
             .Be(0);
     }

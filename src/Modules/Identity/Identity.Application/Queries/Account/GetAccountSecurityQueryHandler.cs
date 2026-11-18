@@ -89,8 +89,15 @@ public sealed class GetAccountSecurityQueryHandler
         var backupCodesRemaining = 0;
         if (admin.IsTwoFactorEnabled && !string.IsNullOrEmpty(admin.BackupCodesJson))
         {
-            var codes = JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson);
-            backupCodesRemaining = codes?.Count ?? 0;
+            try
+            {
+                var codes = JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson);
+                backupCodesRemaining = codes?.Count ?? 0;
+            }
+            catch (JsonException)
+            {
+                backupCodesRemaining = 0;
+            }
         }
 
         List<string> cidrs = ["0.0.0.0/0"];

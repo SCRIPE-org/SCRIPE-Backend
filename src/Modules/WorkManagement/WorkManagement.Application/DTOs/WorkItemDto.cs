@@ -3,7 +3,7 @@ using AstraFlow.Security;
 namespace WorkManagement.Application.DTOs;
 
 /// <summary>
-/// Source-generated DTO for WorkItem read models using AstraFlow 2.3.0 compile-time generator.
+/// Source-generated DTO for WorkItem read models using AstraFlow 2.4.7 compile-time generator.
 /// Structured with accessible parameterless constructor and scalar properties per AFM001 invariants.
 /// </summary>
 public class WorkItemDto

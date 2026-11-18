@@ -20,8 +20,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                 schema: "datatransfer",
                 table: "external_legacy_key_maps",
                 columns: new[] { "TENANT_ID", "ENTITY_KEY", "EXTERNAL_KEY" },
-                unique: true,
-                filter: "\"TENANT_ID\" IS NOT NULL");
+                unique: true);
         }
 
         /// <inheritdoc />

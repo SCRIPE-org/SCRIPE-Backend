@@ -1,6 +1,6 @@
 using System.Reflection;
 using AstraFlow.Security;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using CRM.Application.DTOs.Accounts;
@@ -13,7 +13,7 @@ using Xunit;
 namespace CRM.Application.Tests.Mapping;
 
 /// <summary>
-/// Unit tests for AstraFlow 2.3.0 compile-time source-generated mapping
+/// Unit tests for AstraFlow 2.4.7 compile-time source-generated mapping
 /// and AstraFlow.Security sensitive data classification for CRM Accounts.
 /// </summary>
 public class CrmAccountMapsTests
@@ -243,13 +243,13 @@ public class CrmAccountMapsTests
             .GetProperty("CommercialNotes")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("AccountResponse.CommercialNotes must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         // Assert - CrmAccountDto CommercialNotes
         typeof(CrmAccountDto)
             .GetProperty("CommercialNotes")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("CrmAccountDto.CommercialNotes must be decorated with [property: AstraSensitive]");
+            .NotBeNull();
     }
 }

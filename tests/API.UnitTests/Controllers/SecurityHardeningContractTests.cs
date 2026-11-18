@@ -2,7 +2,7 @@ using System.Reflection;
 using Analytics.Infrastructure.Providers;
 using API.Controllers;
 using API.Controllers.Marketplace;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using global::Identity.Application.Queries.Dashboard;

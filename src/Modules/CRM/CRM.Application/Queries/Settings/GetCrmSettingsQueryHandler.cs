@@ -66,6 +66,18 @@ public sealed class GetCrmSettingsQueryHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.overview.read")
+            && !_currentUser.HasPermission("crm.settings.manage")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.overview.read."
+            );
+        }
+
         var userId = _currentUser.Id ?? Guid.Empty;
 
         var tenantSettings = await _settingsRepository.GetOrCreateTenantSettingsAsync(

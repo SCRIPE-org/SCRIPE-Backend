@@ -19,5 +19,8 @@ public sealed record MoveLeadStageRequestDto(
     string? Currency = null,
     string? ConvertDealTitle = null,
     string? TargetDealPipelineId = null,
-    string? TransitionId = null
+    string? TransitionId = null,
+    string? ContactId = null,
+    string? OwnerUserId = null,
+    string? NextStepSummary = null
 );

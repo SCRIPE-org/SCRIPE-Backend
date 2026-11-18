@@ -14,7 +14,23 @@ public sealed record BatchPartyEnsureRequestItem(
 public sealed record BatchPartyEnsureResultItem(
     int RowNumber,
     Guid PartyId,
-    bool WasCreated
+    bool WasCreated,
+    string? ErrorCode = null,
+    string? ErrorMessage = null
+);
+
+public sealed record BatchPartyContactPointRequestItem(
+    Guid PartyId,
+    string Kind,
+    string Value,
+    bool IsPrimary = true
+);
+
+public sealed record BatchPartyUpdateRequestItem(
+    Guid PartyId,
+    string Kind, // "Person" | "Organization"
+    string? LegalNameEn,
+    string? LegalNameAr
 );
 
 /// <summary>
@@ -55,4 +71,36 @@ public interface ICrmPartyWriteFacade
         IReadOnlyList<BatchPartyEnsureRequestItem> items,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Batch-upserts primary/secondary contact points for multiple parties in one unit-of-work save.
+    /// </summary>
+    async Task EnsureContactPointsBatchAsync(
+        IReadOnlyList<BatchPartyContactPointRequestItem> items,
+        CancellationToken cancellationToken = default
+    )
+    {
+        foreach (var item in items)
+        {
+            await EnsureContactPointAsync(
+                item.PartyId,
+                item.Kind,
+                item.Value,
+                item.IsPrimary,
+                cancellationToken
+            );
+        }
+    }
+
+    /// <summary>
+    /// Batch-updates legal/display names on existing Person or Organization parties.
+    /// </summary>
+    async Task UpdatePartiesBatchAsync(
+        IReadOnlyList<BatchPartyUpdateRequestItem> items,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // Default no-op for legacy stubs that only support Ensure*.
+        await Task.CompletedTask;
+    }
 }

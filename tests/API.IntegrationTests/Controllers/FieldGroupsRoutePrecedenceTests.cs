@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
@@ -59,14 +59,10 @@ public class FieldGroupsRoutePrecedenceTests : BaseIntegrationTest
 
         reorderEndpoint
             .Should()
-            .NotBeNull(
-                "FieldGroupsController.ReorderFieldGroups must resolve to exactly one endpoint"
-            );
+            .NotBeNull();
         updateEndpoint
             .Should()
-            .NotBeNull(
-                "FieldGroupsController.UpdateFieldGroup must resolve to exactly one endpoint"
-            );
+            .NotBeNull();
 
         var reorderLastSegment = reorderEndpoint!.RoutePattern.PathSegments[^1];
         var updateLastSegment = updateEndpoint!.RoutePattern.PathSegments[^1];
@@ -75,7 +71,7 @@ public class FieldGroupsRoutePrecedenceTests : BaseIntegrationTest
         reorderLastSegment
             .Parts[0]
             .Should()
-            .BeOfType<RoutePatternLiteralPart>()
+            .BeOfTypeAndWhich<RoutePatternLiteralPart>()
             .Which.Content.Should()
             .Be("reorder");
 

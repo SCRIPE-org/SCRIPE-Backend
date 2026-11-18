@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Entitlements.Application.Tests;
 
@@ -48,7 +48,7 @@ public sealed class PluginsFeatureEnforcementCatalogParityTests
         var repoRoot = RepoSourceLocator.FindRepoRoot();
         var pluginsModuleDir = Path.Combine(repoRoot, "src", "Modules", "Plugins");
 
-        Directory.Exists(pluginsModuleDir).Should().BeTrue($"expected {pluginsModuleDir} to exist");
+        Directory.Exists(pluginsModuleDir).Should().BeTrue();
 
         var enforcedKeys = new Dictionary<string, string>(); // key -> "file:line" of first occurrence
 

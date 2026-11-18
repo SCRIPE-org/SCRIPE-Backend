@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -127,9 +127,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse(
-                "a foreign or nonexistent user must never be linked into this tenant's subscription data"
-            );
+            .BeFalse();
         await _subs
             .DidNotReceive()
             .AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());

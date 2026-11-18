@@ -168,4 +168,12 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
 
     private static string BuildStagingBlobKey(Guid tenantId, Guid uploadId, string ext) =>
         $"staging/{tenantId:N}/{uploadId:N}.{ext}";
+
+    private static string[] SplitLookupEntityKeys(string? lookupEntityKey) =>
+        string.IsNullOrWhiteSpace(lookupEntityKey)
+            ? []
+            : lookupEntityKey.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static string EscapeLikePattern(string term) =>
+        term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
 }

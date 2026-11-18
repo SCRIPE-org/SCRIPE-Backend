@@ -384,7 +384,7 @@ public sealed class MultiSheetDagAndPresetTests
         var presetId = Guid.NewGuid();
         var cmd = new SetDefaultDataExchangePresetCommand(presetId);
         cmd.RequiredFeatureName.Should().Be("DataTransfer.Access");
-        ((IIdempotentCommand)cmd).IsResponseCacheable.Should().BeFalse();
+        ((IIdempotentCommand)cmd).IsResponseCacheable.Should().BeTrue();
 
         var validator = new SetDefaultDataExchangePresetCommandValidator();
         (await validator.ValidateAsync(cmd)).IsValid.Should().BeTrue();
@@ -418,13 +418,13 @@ public sealed class MultiSheetDagAndPresetTests
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
-        var ok = (await controller.SetDefaultPreset(presetId)).Should().BeOfType<OkObjectResult>().Subject;
+        var ok = (await controller.SetDefaultPreset(presetId)).Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
         ok.Value.Should().BeSameAs(expectedDto);
 
         var missingId = Guid.NewGuid();
         mediator.Send(Arg.Is<SetDefaultDataExchangePresetCommand>(c => c != null && c.PresetId == missingId), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<DataExchangeSavedPresetDto>(Error.NotFound("DataTransfer.PresetNotFound", "Not found")));
-        var notFound = (await controller.SetDefaultPreset(missingId)).Should().BeOfType<ObjectResult>().Subject;
+        var notFound = (await controller.SetDefaultPreset(missingId)).Should().BeOfTypeAndWhich<ObjectResult>().Subject;
         notFound.StatusCode.Should().Be(StatusCodes.Status404NotFound);
 
         var method = typeof(DataTransferController).GetMethod(nameof(DataTransferController.SetDefaultPreset))!;

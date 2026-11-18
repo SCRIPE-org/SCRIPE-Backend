@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
@@ -161,7 +161,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         );
         var superSwitchable = await superHandler.Handle(new GetSwitchableTenantsQuery(), CancellationToken.None);
         superSwitchable.IsSuccess.Should().BeTrue();
-        superSwitchable.Value.Items.Select(t => t.Code).Should().BeEquivalentTo(["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY"]);
+        superSwitchable.Value.Items.Select(t => t.Code).Should().BeEquivalentTo(["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"]);
 
         var opsUser = Substitute.For<ICurrentUser>();
         opsUser.Id.Returns(opsAdmin!.Id);
@@ -179,7 +179,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         );
         var opsSwitchable = await opsHandler.Handle(new GetSwitchableTenantsQuery(), CancellationToken.None);
         opsSwitchable.IsSuccess.Should().BeTrue();
-        opsSwitchable.Value.Items.Select(t => t.Code).Should().BeEquivalentTo(["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY"]);
+        opsSwitchable.Value.Items.Select(t => t.Code).Should().BeEquivalentTo(["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"]);
 
         var adminRepo = new AdminRepository(verifyCtx, superAdminUser);
         var verifier = new TenantContextGrantVerifier(adminRepo, grantRepo);

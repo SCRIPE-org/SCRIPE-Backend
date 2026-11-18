@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Identity.Application.DTOs.User;
 using Identity.Application.Users.Maps;
 using Xunit;
@@ -100,19 +100,19 @@ public class UserMapsTests
         typeof(UserDto)
             .GetProperty("PasswordHash")
             .Should()
-            .BeNull("PasswordHash must not exist on UserDto");
+            .BeNull();
         typeof(UserDto)
             .GetProperty("TwoFactorSecret")
             .Should()
-            .BeNull("TwoFactorSecret must not exist on UserDto");
+            .BeNull();
         typeof(UserDto)
             .GetProperty("BackupCodesJson")
             .Should()
-            .BeNull("BackupCodesJson must not exist on UserDto");
+            .BeNull();
         typeof(UserDto)
             .GetProperty("LastTwoFactorCodeUsed")
             .Should()
-            .BeNull("LastTwoFactorCodeUsed must not exist on UserDto");
+            .BeNull();
     }
 
     [Fact]

@@ -100,6 +100,34 @@ public partial class VenueDevDataSeeder
             }
         }
 
+        // 4. Arab Contractors Main Stadium Pitch Irrigation & Turf Inspection
+        if (resources.TryGetValue("ACFC-PITCH-11V11", out var acfcPitch))
+        {
+            if (
+                !await context
+                    .MaintenanceBlocks.IgnoreQueryFilters()
+                    .AnyAsync(m => m.ResourceId == acfcPitch.Id, ct)
+            )
+            {
+                await context.MaintenanceBlocks.AddAsync(
+                    new MaintenanceBlock
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.ArabContractorsTenantId,
+                        ResourceId = acfcPitch.Id,
+                        StartUtc = DateTime.UtcNow.AddDays(4).Date.AddHours(5),
+                        EndUtc = DateTime.UtcNow.AddDays(4).Date.AddHours(8),
+                        TimeZoneId = "Africa/Cairo",
+                        HardBlock = true,
+                        Reason =
+                            "Othman Ahmed Othman Stadium FIFA turf aeration and floodlight calibration",
+                        CreatedAt = DateTime.UtcNow.AddDays(-1),
+                    },
+                    ct
+                );
+            }
+        }
+
         await context.SaveChangesAsync(ct);
         logger.LogInformation("Seeded venue maintenance blocks and operational blackouts");
     }

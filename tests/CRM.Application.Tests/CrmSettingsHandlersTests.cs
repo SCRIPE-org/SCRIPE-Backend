@@ -25,6 +25,7 @@ public class CrmSettingsHandlersTests
 
         currentUser.EffectiveTenantId.Returns(TestTenantId);
         currentUser.Id.Returns(TestUserId);
+        currentUser.HasPermission("crm.overview.read").Returns(true);
 
         repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
             .Returns(
@@ -84,6 +85,8 @@ public class CrmSettingsHandlersTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.EffectiveTenantId.Returns(TestTenantId);
         currentUser.Id.Returns(TestUserId);
+        currentUser.HasPermission("crm.overview.read").Returns(true);
+        currentUser.HasPermission("crm.settings.manage").Returns(true);
 
         var tenantRecord = new CrmTenantSettings
         {
@@ -149,6 +152,8 @@ public class CrmSettingsHandlersTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.EffectiveTenantId.Returns(TestTenantId);
         currentUser.Id.Returns(TestUserId);
+        currentUser.HasPermission("crm.overview.read").Returns(true);
+        currentUser.HasPermission("crm.settings.manage").Returns(true);
 
         repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
             .Returns(
@@ -201,6 +206,8 @@ public class CrmSettingsHandlersTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.EffectiveTenantId.Returns(TestTenantId);
         currentUser.Id.Returns(TestUserId);
+        currentUser.HasPermission("crm.overview.read").Returns(true);
+        currentUser.HasPermission("crm.settings.manage").Returns(true);
 
         repo.GetOrCreateTenantSettingsAsync(TestTenantId, Arg.Any<CancellationToken>())
             .Returns(
@@ -243,6 +250,8 @@ public class CrmSettingsHandlersTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.EffectiveTenantId.Returns(TestTenantId);
         currentUser.Id.Returns(TestUserId);
+        currentUser.HasPermission("crm.overview.read").Returns(true);
+        currentUser.HasPermission("crm.settings.manage").Returns(true);
 
         var tenantRecord = new CrmTenantSettings
         {

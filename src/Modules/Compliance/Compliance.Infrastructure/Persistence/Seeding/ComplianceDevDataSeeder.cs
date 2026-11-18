@@ -111,6 +111,17 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
                 Method = "medical_staff_contract",
                 Ip = "94.200.15.112",
             },
+            // Coach Ahmed Hassan consent at Arab Contractors FC
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                SubjectType = SubjectType.Admin,
+                SubjectId = DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                PurposeId = coachEvalPurpose.Id,
+                Action = ConsentAction.Granted,
+                Method = "staff_onboarding",
+                Ip = "197.45.22.18",
+            },
         };
 
         foreach (var c in consentEntries)

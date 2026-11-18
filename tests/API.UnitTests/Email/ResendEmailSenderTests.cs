@@ -1,14 +1,16 @@
 using System.Net;
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Communication.Infrastructure.Services;
 using Communication.Infrastructure.Settings;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Settings;
 using Core.Domain.Enums;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 using Xunit;
 
 namespace API.UnitTests.Email;
@@ -211,5 +213,47 @@ public sealed class ResendEmailSenderTests
         var (req, _) = handler.Captured[0];
         req.Headers.Authorization!.Scheme.Should().Be("Bearer");
         req.Headers.Authorization.Parameter.Should().Be("re_pass_fallback_test");
+    }
+
+    [Fact]
+    public async Task SendEmailAsync_On401Unauthorized_FallsBackInDevelopment_AndThrowsPermanentDeliveryExceptionInProduction()
+    {
+        var unauthorizedResponse = () => new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        {
+            Content = new StringContent("{\"message\":\"API key is invalid\",\"statusCode\":401}"),
+        };
+
+        var devHandler = new MockHttpMessageHandler(_ => unauthorizedResponse());
+        var devEnv = Substitute.For<IHostEnvironment>();
+        devEnv.EnvironmentName.Returns(Environments.Development);
+
+        var devSender = new ResendEmailSender(
+            new HttpClient(devHandler) { BaseAddress = new Uri("https://api.resend.com") },
+            Options.Create(
+                new EmailSettings
+                {
+                    Provider = "Resend",
+                    Mode = "Prod",
+                    FromEmail = "support@mail.scripe.org",
+                    FromName = "SCRIPE",
+                    Resend = new ResendSettings { ApiKey = "re_test_key_12345" },
+                }
+            ),
+            Options.Create(new TenancySettings { FrontendBaseUrl = "https://admin.scripe.org" }),
+            new ScripeEmailTemplateService(),
+            NullLogger<ResendEmailSender>.Instance,
+            devEnv
+        );
+
+        await devSender.SendEmailAsync("admin-seif@scripe.org", "Passkey Saved", "<p>Enrolled</p>");
+        Assert.Single(devHandler.Captured);
+
+        var (prodSender, _) = CreateSender(responseToReturn: unauthorizedResponse());
+        var ex = await Assert.ThrowsAsync<PermanentEmailDeliveryException>(() =>
+            prodSender.SendEmailAsync("admin-seif@scripe.org", "Passkey Saved", "<p>Enrolled</p>")
+        );
+        Assert.Equal(HttpStatusCode.Unauthorized, ex.StatusCode);
+        Assert.False(ex.IsTransient);
+        Assert.True(ex.IsConfigurationError);
     }
 }

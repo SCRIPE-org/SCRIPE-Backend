@@ -8,7 +8,7 @@ namespace CRM.Application.Mapping;
 
 /// <summary>
 /// Centralized mapper for Opportunity and StageHistory entities to DTOs
-/// via AstraFlow 2.3.0 compile-time <see cref="ToDtoProjection"/> and <see cref="ToStageHistoryProjection"/>.
+/// via AstraFlow 2.4.7 compile-time <see cref="ToDtoProjection"/> and <see cref="ToStageHistoryProjection"/>.
 /// </summary>
 public static partial class CrmOpportunityDtoMapper
 {
@@ -61,7 +61,8 @@ public static partial class CrmOpportunityDtoMapper
         CrmOpportunity opportunity,
         HashSet<string> restrictedFields,
         IIdEncryptionService idEncryption,
-        bool isReplay = false
+        bool isReplay = false,
+        CRM.Application.Common.CrmRecordDisplayNames? displayNames = null
     )
     {
         var maskedFieldKeys = new List<string>();
@@ -97,6 +98,18 @@ public static partial class CrmOpportunityDtoMapper
         }
 
         var baseModel = opportunity.ToModel(idEncryption);
+        var (discountPercent, nextStepSummary) =
+            CRM.Application.Common.CrmDisplayNameResolutionHelper.ExtractOpportunityChecklistFields(
+                opportunity.ExitChecklistJson
+            );
+        if (
+            restrictedFields.Contains("discountPercent", StringComparer.OrdinalIgnoreCase)
+            || restrictedFields.Contains("amount", StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            discountPercent = null;
+            maskedFieldKeys.Add("discountPercent");
+        }
 
         var dto = new CrmOpportunityDtoModel
         {
@@ -119,7 +132,10 @@ public static partial class CrmOpportunityDtoMapper
             TargetExistingTenantId = baseModel.TargetExistingTenantId,
             EstimatedAmount = estimatedAmount,
             CurrencyCode = baseModel.CurrencyCode,
-            TargetCloseDate = opportunity.TargetCloseDate,
+            TargetCloseDate =
+                opportunity.TargetCloseDate.HasValue && opportunity.TargetCloseDate.Value.Year > 1900
+                    ? opportunity.TargetCloseDate
+                    : null,
             Status = opportunity.Status,
             StatusName = baseModel.StatusName,
             LossReasonCode = baseModel.LossReasonCode,
@@ -137,6 +153,13 @@ public static partial class CrmOpportunityDtoMapper
             IsReplay = isReplay,
             PrimaryContactRole = baseModel.PrimaryContactRole,
             SolutionFitConfirmed = baseModel.SolutionFitConfirmed,
+            PartyDisplayName = displayNames?.PartyDisplayName,
+            AccountDisplayName = displayNames?.AccountDisplayName,
+            PrimaryContactName = displayNames?.PrimaryContactName,
+            OwnerDisplayName = displayNames?.OwnerDisplayName,
+            EnteredStageAtUtc = opportunity.ModifiedAt ?? opportunity.CreatedAt,
+            DiscountPercent = discountPercent,
+            NextStepSummary = nextStepSummary,
         }.ToDtoProjection();
 
         return new CrmOpportunityDto(
@@ -176,7 +199,14 @@ public static partial class CrmOpportunityDtoMapper
             MaskedFieldKeys: dto.MaskedFieldKeys,
             IsReplay: dto.IsReplay,
             PrimaryContactRole: dto.PrimaryContactRole,
-            SolutionFitConfirmed: dto.SolutionFitConfirmed
+            SolutionFitConfirmed: dto.SolutionFitConfirmed,
+            PartyDisplayName: dto.PartyDisplayName,
+            AccountDisplayName: dto.AccountDisplayName,
+            PrimaryContactName: dto.PrimaryContactName,
+            OwnerDisplayName: dto.OwnerDisplayName,
+            EnteredStageAtUtc: dto.EnteredStageAtUtc,
+            DiscountPercent: dto.DiscountPercent,
+            NextStepSummary: dto.NextStepSummary
         );
     }
 

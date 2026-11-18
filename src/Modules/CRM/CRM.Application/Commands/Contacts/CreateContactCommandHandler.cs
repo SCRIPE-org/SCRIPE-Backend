@@ -29,6 +29,7 @@ public sealed partial class CreateContactCommandHandler
     private readonly ICrmPartyWriteFacade? _partyWriteFacade;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
+    private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateContactCommandHandler"/> class.
@@ -42,7 +43,8 @@ public sealed partial class CreateContactCommandHandler
         ICrmPartyReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null
+        ICrmPartyWriteFacade? partyWriteFacade = null,
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
     )
     {
         _contactRepository = contactRepository;
@@ -54,6 +56,7 @@ public sealed partial class CreateContactCommandHandler
         _idempotencyStore = idempotencyStore;
         _visibilityPolicy = visibilityPolicy;
         _partyWriteFacade = partyWriteFacade;
+        _referenceGuard = referenceGuard;
     }
 
     /// <summary>
@@ -79,6 +82,17 @@ public sealed partial class CreateContactCommandHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.contacts.create")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.contacts.create."
             );
         }
 
@@ -167,7 +181,26 @@ public sealed partial class CreateContactCommandHandler
             );
         }
 
-        var ownerResult = ResolveOwnerContext(request, callerUserId.Value);
+        if (!string.IsNullOrWhiteSpace(request.PersonPartyId) && _referenceGuard != null)
+        {
+            var personCheck = await _referenceGuard.VerifyPartyAsync(
+                tenantId.Value,
+                decryptedPersonId,
+                ct
+            );
+            if (personCheck.IsFailure)
+            {
+                return personCheck.Error;
+            }
+            decryptedPersonId = personCheck.Value;
+        }
+
+        var ownerResult = await ResolveOwnerContextAsync(
+            request,
+            tenantId.Value,
+            callerUserId.Value,
+            ct
+        );
         if (!ownerResult.IsSuccess)
         {
             return ownerResult.Error;

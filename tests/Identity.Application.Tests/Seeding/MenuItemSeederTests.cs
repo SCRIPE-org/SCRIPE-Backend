@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions.Seeding;
 using Identity.Application.Tests.TestSupport;
 using Identity.Infrastructure.Persistence.Seeding;

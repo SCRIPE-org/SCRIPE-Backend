@@ -106,7 +106,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
                 );
             }
 
-            var targetPartyId = organizationPartyId ?? personPartyId;
+            var targetPartyId = personPartyId ?? organizationPartyId;
             if (targetPartyId.HasValue)
             {
                 if (!string.IsNullOrWhiteSpace(lead.Email))
@@ -157,7 +157,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
     {
         if (organizationPartyId.HasValue)
         {
-            if (!accountId.HasValue && !lead.AccountId.HasValue)
+            if (!accountId.HasValue)
             {
                 var existingAccount = await _accountPartyRefRepository.GetByPartyIdAsync(
                     organizationPartyId.Value,
@@ -209,31 +209,28 @@ public sealed partial class LinkPartyToLeadCommandHandler
 
         if (personPartyId.HasValue)
         {
-            if (!lead.ConvertedContactId.HasValue)
+            var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(
+                personPartyId.Value,
+                ct
+            );
+            if (existingContact != null)
             {
-                var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(
-                    personPartyId.Value,
-                    ct
-                );
-                if (existingContact != null)
+                lead.ConvertedContactId = existingContact.Id;
+            }
+            else
+            {
+                var newContact = new CrmContactPartyRef
                 {
-                    lead.ConvertedContactId = existingContact.Id;
-                }
-                else
-                {
-                    var newContact = new CrmContactPartyRef
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        PersonPartyId = personPartyId.Value,
-                        PrimaryAccountId = accountId ?? lead.AccountId,
-                        JobTitleSnapshot = null,
-                        OwnerUserId = lead.OwnerUserId ?? callerUserId,
-                        OwnerTeamId = lead.OwnerTeamId,
-                    };
-                    await _contactPartyRefRepository.AddAsync(newContact, ct);
-                    lead.ConvertedContactId = newContact.Id;
-                }
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PersonPartyId = personPartyId.Value,
+                    PrimaryAccountId = accountId ?? lead.AccountId,
+                    JobTitleSnapshot = null,
+                    OwnerUserId = lead.OwnerUserId ?? callerUserId,
+                    OwnerTeamId = lead.OwnerTeamId,
+                };
+                await _contactPartyRefRepository.AddAsync(newContact, ct);
+                lead.ConvertedContactId = newContact.Id;
             }
 
             var hasPersonCorrelation = await _correlationRepository.ExistsAsync(

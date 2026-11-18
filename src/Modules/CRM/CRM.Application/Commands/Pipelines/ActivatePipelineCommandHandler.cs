@@ -44,13 +44,16 @@ public sealed class ActivatePipelineCommandHandler
         if (tenantCheck.IsFailure)
             return tenantCheck.Error;
 
-        var allPipelines = await _pipelineRepository.GetAllPipelinesAsync(ct);
+        var tenantId = _currentUser.EffectiveTenantId!.Value;
+        var allPipelines = (await _pipelineRepository.GetAllPipelinesAsync(ct))
+            .Where(p => p.TenantId == tenantId && !p.IsDeleted)
+            .ToList();
         var target = await PipelineCommandResolutionHelper.ResolvePipelineFromListAsync(
             _idEncryption,
             allPipelines,
             request.PipelineIdOrCode
         );
-        if (target is null)
+        if (target is null || target.TenantId != tenantId)
         {
             return Error.NotFound(
                 "CRM_PIPELINE_NOT_FOUND",

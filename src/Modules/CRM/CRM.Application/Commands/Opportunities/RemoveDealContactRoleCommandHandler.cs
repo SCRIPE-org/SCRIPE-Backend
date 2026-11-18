@@ -52,6 +52,18 @@ public sealed class RemoveDealContactRoleCommandHandler
         }
 
         if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.opportunities.update")
+            && !_currentUser.HasPermission("crm.opportunities.stage")
+        )
+        {
+            return Error.Forbidden(
+                "Forbidden",
+                "You do not have permission to manage deal buying committee contacts."
+            );
+        }
+
+        if (
             !TryResolveGuid(request.OpportunityId, out var oppId)
             || !TryResolveGuid(request.RoleId, out var roleGuid)
         )
@@ -59,7 +71,9 @@ public sealed class RemoveDealContactRoleCommandHandler
             return Error.NotFound("NotFound", "Contact role was not found.");
         }
 
-        var opportunity = await _opportunityRepository.GetByIdAsync(oppId, ct);
+        var opportunity =
+            await _opportunityRepository.GetByIdWithTrackingAsync(oppId, ct)
+            ?? await _opportunityRepository.GetByIdAsync(oppId, ct);
         if (opportunity is null || opportunity.IsDeleted || opportunity.TenantId != tenantId.Value)
         {
             return Error.NotFound("NotFound", "Opportunity was not found.");
@@ -92,6 +106,14 @@ public sealed class RemoveDealContactRoleCommandHandler
             return Error.NotFound("NotFound", "Contact role was not found.");
         }
 
+        var remainingRoles = (await _opportunityRepository.GetContactRolesAsync(oppId, ct))
+            .Where(r => r.Id != roleGuid && !r.IsDeleted)
+            .OrderByDescending(r => r.IsPrimary)
+            .ThenBy(r => r.CreatedAt)
+            .ToList();
+        opportunity.PrimaryContactRole = remainingRoles.FirstOrDefault()?.StakeholderRole;
+        opportunity.AdvanceRowVersion();
+
         await _unitOfWork.SaveChangesAsync(ct);
         return Result<bool>.Success(true);
     }
@@ -104,6 +126,7 @@ public sealed class RemoveDealContactRoleCommandHandler
             guid = dec.Value;
             return true;
         }
-        return Guid.TryParse(encryptedOrRaw, out guid);
+        guid = Guid.Empty;
+        return false;
     }
 }

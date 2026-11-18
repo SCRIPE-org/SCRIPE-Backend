@@ -36,6 +36,10 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly ICrmAccountPartyRefRepository? _accountPartyRefRepository;
     private readonly ICrmPartyReadService? _partyReadService;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
+    private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
+    private readonly Core.Application.Abstractions.Crm.ICrmPartyWriteFacade? _partyWriteFacade;
+    private readonly ICrmSalesActivityRepository? _activityRepository;
 
     public MoveLeadStageCommandHandler(
         ICrmLeadRepository leadRepository,
@@ -48,7 +52,11 @@ public sealed partial class MoveLeadStageCommandHandler
         ICrmOpportunityRepository? opportunityRepository = null,
         ICrmAccountPartyRefRepository? accountPartyRefRepository = null,
         ICrmPartyReadService? partyReadService = null,
-        ICrmRecordVisibilityPolicy? visibilityPolicy = null
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null,
+        ICrmContactPartyRefRepository? contactPartyRefRepository = null,
+        Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null,
+        Core.Application.Abstractions.Crm.ICrmPartyWriteFacade? partyWriteFacade = null,
+        ICrmSalesActivityRepository? activityRepository = null
     )
     {
         _leadRepository = leadRepository;
@@ -62,6 +70,10 @@ public sealed partial class MoveLeadStageCommandHandler
         _accountPartyRefRepository = accountPartyRefRepository;
         _partyReadService = partyReadService;
         _visibilityPolicy = visibilityPolicy;
+        _contactPartyRefRepository = contactPartyRefRepository;
+        _tenantUserLookupReader = tenantUserLookupReader;
+        _partyWriteFacade = partyWriteFacade;
+        _activityRepository = activityRepository;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(MoveLeadStageCommand request, CancellationToken ct)
@@ -86,16 +98,17 @@ public sealed partial class MoveLeadStageCommandHandler
             );
         }
 
-        Guid leadGuid;
-        var decrypted = _idEncryption.TryDecrypt(request.LeadId);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+        var decryptedLead = CRM.Application.Common.CrmReferenceValidationHelper.DecryptRequiredId(
+            _idEncryption,
+            request.LeadId,
+            "CRM_INVALID_LEAD_ID",
+            "The specified lead ID is invalid."
+        );
+        if (decryptedLead.IsFailure)
         {
-            leadGuid = decrypted.Value;
+            return decryptedLead.Error;
         }
-        else if (!Guid.TryParse(request.LeadId, out leadGuid))
-        {
-            return Error.NotFound("NotFound", "Lead was not found.");
-        }
+        var leadGuid = decryptedLead.Value;
 
         var lead = await _leadRepository.GetByIdAsync(leadGuid, ct);
         if (lead is null || lead.IsDeleted || lead.TenantId != tenantId.Value)
@@ -197,43 +210,58 @@ public sealed partial class MoveLeadStageCommandHandler
             && targetStage.SortOrder > currentStage.SortOrder
         )
         {
-            var exitErr = ValidateLeadExitGates(lead, currentStage, request.CustomFields);
+            var exitErr = ValidateLeadExitGates(
+                lead,
+                currentStage,
+                request.CustomFields,
+                request.NextStepSummary
+            );
             if (exitErr is not null)
             {
                 return exitErr;
             }
         }
 
-        var effectiveReason = !string.IsNullOrWhiteSpace(request.Reason)
+        var userProvidedReason = !string.IsNullOrWhiteSpace(request.Reason)
             ? request.Reason.Trim()
-            : request.AuditNote?.Trim();
+            : (!string.IsNullOrWhiteSpace(request.AuditNote)
+                ? request.AuditNote.Trim()
+                : null);
 
-        if (string.IsNullOrWhiteSpace(effectiveReason)
-            && targetStage != null
-            && !string.Equals(targetStage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase))
-        {
-            effectiveReason = "Moved stage via Kanban drag-and-drop";
-        }
-
-        var evalResult = EvaluateLeadWorkflowTransition(
+        var evalResult = await EvaluateLeadWorkflowTransitionAsync(
             lead,
             pipeline,
             stages,
             currentStageKey,
             targetStage,
             request,
-            effectiveReason
+            userProvidedReason,
+            ct
         );
         if (!evalResult.IsSuccess)
         {
             return evalResult.Error;
         }
 
-        var triggersDealConversion = evalResult.Value;
+        var workflowEvaluation = evalResult.Value;
+        var triggersDealConversion =
+            (workflowEvaluation?.TriggersDealConversion ?? false)
+            || (targetStage?.TriggerDealConversion ?? false);
 
         if (triggersDealConversion && !lead.ConvertedOpportunityId.HasValue && _opportunityRepository != null)
         {
+            if (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("crm.opportunities.create")
+                && !_currentUser.HasPermission("crm.leads.qualify")
+            )
+            {
+                return Error.Forbidden(
+                    "CRM_DEAL_CONVERSION_FORBIDDEN",
+                    "You do not have permission to convert leads into deals."
+                );
+            }
+
             var dealError = await ExecuteAtomicDealConversionAsync(lead, request, tenantId.Value, ct);
             if (dealError != null)
             {
@@ -251,6 +279,15 @@ public sealed partial class MoveLeadStageCommandHandler
             triggersDealConversion: triggersDealConversion
         );
 
+        await ExecuteLeadPostActionsAsync(
+            lead,
+            targetStage,
+            workflowEvaluation,
+            tenantId.Value,
+            _currentUser.Id ?? Guid.Empty,
+            ct
+        );
+
         lead.ModifiedBy = _currentUser.Id;
         lead.ModifiedAt = DateTime.UtcNow;
 
@@ -260,7 +297,22 @@ public sealed partial class MoveLeadStageCommandHandler
             "crm.leads",
             ct
         );
-        var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
+        var displayNames = await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
+            tenantId.Value,
+            [lead],
+            _partyReadService,
+            _accountPartyRefRepository,
+            _tenantUserLookupReader,
+            null,
+            ct
+        );
+        var dto = CrmLeadDtoMapper.MapToDto(
+            lead,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false,
+            displayNames.GetValueOrDefault(lead.Id)
+        );
         return dto with
         {
             TriggerDealConversion = triggersDealConversion,

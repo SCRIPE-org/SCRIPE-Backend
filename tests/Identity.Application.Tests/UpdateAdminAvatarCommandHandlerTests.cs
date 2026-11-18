@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -96,7 +96,7 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
 
         captured
             .Should()
-            .NotBeNull("the saved avatar must be registered so CanAccessFileQuery can find it");
+            .NotBeNull();
         captured!
             .PublicUrl.Should()
             .Be(

@@ -1,6 +1,6 @@
 using API.Controllers.Venue;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Microsoft.AspNetCore.Hosting;
@@ -85,10 +85,10 @@ public sealed class GuestBookingsControllerTests
         );
 
         // Response must be 200 OK
-        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var okResult = result.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
         var responsePayload = okResult
             .Value.Should()
-            .BeOfType<ExchangeGuestSessionResponse>()
+            .BeOfTypeAndWhich<ExchangeGuestSessionResponse>()
             .Subject;
 
         // CRITICAL REQUIREMENT 3: Token must NOT be exposed in JSON to browser JavaScript
@@ -118,8 +118,8 @@ public sealed class GuestBookingsControllerTests
         );
 
         // Must reject with 401 Unauthorized
-        var unauthorizedResult = result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
-        var errorResponse = unauthorizedResult.Value.Should().BeOfType<ErrorResponse>().Subject;
+        var unauthorizedResult = result.Should().BeOfTypeAndWhich<UnauthorizedObjectResult>().Subject;
+        var errorResponse = unauthorizedResult.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
         errorResponse.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
 
         // Mediator should never be reached
@@ -157,10 +157,10 @@ public sealed class GuestBookingsControllerTests
             new GuestCancelBookingApiRequest("Customer request")
         );
 
-        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var okResult = result.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
         var responsePayload = okResult
             .Value.Should()
-            .BeOfType<CancelGuestReservationResponse>()
+            .BeOfTypeAndWhich<CancelGuestReservationResponse>()
             .Subject;
         responsePayload.Status.Should().Be("Cancelled");
 
@@ -209,7 +209,7 @@ public sealed class GuestBookingsControllerTests
             new GuestCancelBookingApiRequest("Customer request")
         );
 
-        var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+        var objectResult = result.Should().BeOfTypeAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         await _mediator
             .Received(1)
@@ -302,7 +302,7 @@ public sealed class GuestBookingsControllerTests
             new GuestCancelBookingApiRequest("Attempted cancel with view-only token")
         );
 
-        var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+        var objectResult = result.Should().BeOfTypeAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
     }
 }

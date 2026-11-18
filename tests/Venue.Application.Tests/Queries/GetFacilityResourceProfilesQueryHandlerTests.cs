@@ -1,5 +1,5 @@
-﻿using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Mapper;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Application.Security;

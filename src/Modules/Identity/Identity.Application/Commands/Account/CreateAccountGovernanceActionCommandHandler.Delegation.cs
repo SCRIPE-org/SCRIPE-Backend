@@ -5,6 +5,7 @@ using Core.Domain.Enums;
 using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
+using Microsoft.Extensions.Logging;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Account;
@@ -168,17 +169,28 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "Authority Delegation Granted",
-                $"{grantorName} delegated {perms.Count} permission scope(s) to {delegateName} until {ends:u}.",
-                NotificationType.Info,
-                NotificationTarget.User,
-                userId: targetAdmin.Id,
-                tenantId: caller.TenantId,
-                category: NotificationCategory.Security,
-                actionUrl: "/account/governance",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Authority Delegation Granted",
+                    $"{grantorName} delegated {perms.Count} permission scope(s) to {delegateName} until {ends:u}.",
+                    NotificationType.Info,
+                    NotificationTarget.User,
+                    userId: targetAdmin.Id,
+                    tenantId: caller.TenantId,
+                    category: NotificationCategory.Security,
+                    actionUrl: "/account/governance",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit delegation notification failed for target admin {TargetAdminId}.",
+                    targetAdmin.Id
+                );
+            }
         }
 
         return new AccountDelegationItemDto(

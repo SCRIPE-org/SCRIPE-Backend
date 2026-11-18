@@ -82,6 +82,17 @@ public sealed partial class CreateSalesActivityCommandHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.activities.create")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.activities.create."
+            );
+        }
+
         string keyHash = string.Empty;
         string payloadHash = string.Empty;
         if (_idempotencyStore is not null)

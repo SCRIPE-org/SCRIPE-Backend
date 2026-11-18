@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Xunit;
@@ -88,7 +88,7 @@ public sealed class LiveMigrationVerificationTests
                 colDefault
                     .ToLowerInvariant()
                     .Should()
-                    .Contain("false", "Operational default must be false in DB");
+                    .Contain("false");
             }
             foundColumns.Should().Contain("enable_guest_experience");
             foundColumns.Should().Contain("expose_cancellation_to_guests");
@@ -185,7 +185,7 @@ public sealed class LiveMigrationVerificationTests
 
             duplicateCaught
                 .Should()
-                .BeTrue("Unique constraint on TokenHash must reject duplicate hashes");
+                .BeTrue();
         }
         finally
         {

@@ -91,4 +91,22 @@ public class CrmOpportunityDtoProjection
     public bool IsReplay { get; set; }
     public string? PrimaryContactRole { get; set; }
     public bool SolutionFitConfirmed { get; set; }
+    public string? PartyDisplayName { get; set; }
+    public string? AccountDisplayName { get; set; }
+    public string? PrimaryContactName { get; set; }
+    public string? OwnerDisplayName { get; set; }
+
+    [AstraValueConverter(
+        typeof(CrmOpportunityDtoMapper),
+        nameof(CrmOpportunityDtoMapper.IdentityNullableDateTime)
+    )]
+    public DateTime? EnteredStageAtUtc { get; set; }
+
+    [AstraValueConverter(
+        typeof(CrmOpportunityDtoMapper),
+        nameof(CrmOpportunityDtoMapper.IdentityNullableDecimal)
+    )]
+    public decimal? DiscountPercent { get; set; }
+
+    public string? NextStepSummary { get; set; }
 }

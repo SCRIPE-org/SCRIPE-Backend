@@ -1,12 +1,10 @@
-using Core.Application.Abstractions;
 using Core.Application.DataExchange;
-using Identity.Application.Commands;
 using Identity.Domain.Entities;
 
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Row validation, role/group resolution, and per-row import processing for <see cref="AdminDataExchangeProvider"/>.
+/// Row validation, preloaded role/group resolution, and per-row import processing for <see cref="AdminDataExchangeProvider"/>.
 /// </summary>
 public sealed partial class AdminDataExchangeProvider
 {
@@ -14,7 +12,9 @@ public sealed partial class AdminDataExchangeProvider
         DataExchangeRowPayload row,
         string tenantCode,
         DataExchangeExecutionContext context,
-        ICurrentUser actorProxy,
+        PreloadedChunkAssignability assignability,
+        ICollection<CollidingAdminProjection> collidingAdmins,
+        IReadOnlyDictionary<Guid, Admin> byId,
         Dictionary<string, Admin> byEmail,
         Dictionary<string, Admin> byUsername,
         IReadOnlyDictionary<string, Role> rolesByCode,
@@ -28,6 +28,9 @@ public sealed partial class AdminDataExchangeProvider
             return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "SENSITIVE_COLUMN_FORBIDDEN", sensitiveHit, $"Forbidden sensitive column '{sensitiveHit}'.");
 
         var rawUsername = IdentityDataExchangeHelpers.GetValue(row.Values, "Username");
+        if (!string.IsNullOrWhiteSpace(rawUsername) && rawUsername.Length > 100)
+            return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "MAX_LENGTH_EXCEEDED", "Username", "Username exceeds maximum length of 100 characters.");
+
         var rawEmail = IdentityDataExchangeHelpers.GetValue(row.Values, "Email");
         if (!string.IsNullOrWhiteSpace(rawEmail) && !IdentityDataExchangeHelpers.IsValidEmail(rawEmail, 200))
             return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_EMAIL", "Email", $"Email '{rawEmail}' is invalid.");
@@ -41,9 +44,13 @@ public sealed partial class AdminDataExchangeProvider
         var fullUsername = rawUsername is not null
             ? IdentityDataExchangeHelpers.BuildPrefixedAdminUsername(tenantCode, rawUsername)
             : null;
+        if (fullUsername is not null && fullUsername.Length > 100)
+            return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "MAX_LENGTH_EXCEEDED", "Username", "Prefixed administrator username exceeds maximum length of 100 characters.");
 
         Admin? existing = null;
-        if (email is not null && byEmail.TryGetValue(email, out var foundByEmail))
+        if (IdentityDataExchangeHelpers.TryResolveTargetId(row) is { } targetId && byId.TryGetValue(targetId, out var foundById))
+            existing = foundById;
+        else if (email is not null && byEmail.TryGetValue(email, out var foundByEmail))
             existing = foundByEmail;
         else if (fullUsername is not null && byUsername.TryGetValue(fullUsername.ToLowerInvariant(), out var foundByUsername))
             existing = foundByUsername;
@@ -55,11 +62,11 @@ public sealed partial class AdminDataExchangeProvider
         if (existing is not null && (existing.IsProtected || existing.IsSuperAdmin || existing.TenantId != context.TenantId))
             return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "PROTECTED_ADMIN_IMMUTABLE", "Username", "Protected or cross-tenant administrator accounts cannot be modified via Data Exchange.");
 
-        var (roleError, resolvedRoleIds) = await ResolveValidatedRoleIdsAsync(row, context, actorProxy, rolesByCode);
+        var (roleError, resolvedRoleIds) = ResolveValidatedRoleIds(row, rolesByCode, assignability);
         if (roleError is not null)
             return roleError;
 
-        var (groupError, resolvedGroupIds) = await ResolveValidatedGroupIdsAsync(row, context, actorProxy, groupsByCode);
+        var (groupError, resolvedGroupIds) = ResolveValidatedGroupIds(row, groupsByCode, assignability);
         if (groupError is not null)
             return groupError;
 
@@ -80,6 +87,7 @@ public sealed partial class AdminDataExchangeProvider
                 parsedAvailable,
                 resolvedRoleIds,
                 resolvedGroupIds,
+                collidingAdmins,
                 byEmail,
                 byUsername,
                 credentials,
@@ -121,86 +129,47 @@ public sealed partial class AdminDataExchangeProvider
         return true;
     }
 
-    private async Task<(DataExchangeRowOutcome? Error, List<Guid> RoleIds)> ResolveValidatedRoleIdsAsync(
+    private static (DataExchangeRowOutcome? Error, List<Guid> RoleIds) ResolveValidatedRoleIds(
         DataExchangeRowPayload row,
-        DataExchangeExecutionContext context,
-        ICurrentUser actorProxy,
-        IReadOnlyDictionary<string, Role> rolesByCode
+        IReadOnlyDictionary<string, Role> rolesByCode,
+        PreloadedChunkAssignability assignability
     )
     {
         var rowRoleCodes = IdentityDataExchangeHelpers.ParseRoleCodes(IdentityDataExchangeHelpers.GetValue(row.Values, "RoleCodes"));
         var resolvedRoleIds = new List<Guid>(rowRoleCodes.Count);
         foreach (var code in rowRoleCodes)
         {
-            if (rolesByCode.TryGetValue(code.ToLowerInvariant(), out var roleEntity))
-                resolvedRoleIds.Add(roleEntity.Id);
-            else
+            if (!rolesByCode.TryGetValue(code.ToLowerInvariant(), out var roleEntity))
                 return (new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_ROLE_CODE", "RoleCodes", $"Role code '{code}' does not exist in tenant scope."), resolvedRoleIds);
-        }
 
-        if (resolvedRoleIds.Count > 0)
-        {
-            var roleCheck = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-                roleRepository,
-                adminRepository,
-                actorProxy,
-                resolvedRoleIds,
-                context.TenantId,
-                localizer,
-                context.CancellationToken
-            );
-            if (roleCheck.IsFailure)
-                return (new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "ROLE_FORBIDDEN", "RoleCodes", roleCheck.Error.Message), resolvedRoleIds);
+            if (assignability.RoleErrorsById.TryGetValue(roleEntity.Id, out var forbiddenMsg))
+                return (new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "ROLE_FORBIDDEN", "RoleCodes", forbiddenMsg), resolvedRoleIds);
+
+            resolvedRoleIds.Add(roleEntity.Id);
         }
 
         return (null, resolvedRoleIds);
     }
 
-    private async Task<(DataExchangeRowOutcome? Error, List<Guid> GroupIds)> ResolveValidatedGroupIdsAsync(
+    private static (DataExchangeRowOutcome? Error, List<Guid> GroupIds) ResolveValidatedGroupIds(
         DataExchangeRowPayload row,
-        DataExchangeExecutionContext context,
-        ICurrentUser actorProxy,
-        IReadOnlyDictionary<string, UserGroup> groupsByCode
+        IReadOnlyDictionary<string, UserGroup> groupsByCode,
+        PreloadedChunkAssignability assignability
     )
     {
         var rowGroupCodes = IdentityDataExchangeHelpers.ParseDelimitedCodes(IdentityDataExchangeHelpers.GetValue(row.Values, "UserGroupCodes"));
-        var resolvedGroups = new List<UserGroup>(rowGroupCodes.Count);
+        var resolvedGroupIds = new List<Guid>(rowGroupCodes.Count);
         foreach (var code in rowGroupCodes)
         {
-            if (groupsByCode.TryGetValue(code.ToLowerInvariant(), out var groupEntity))
-                resolvedGroups.Add(groupEntity);
-            else
+            if (!groupsByCode.TryGetValue(code.ToLowerInvariant(), out var groupEntity))
                 return (new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_USER_GROUP_CODE", "UserGroupCodes", $"User group code '{code}' does not exist or is inactive in tenant scope."), []);
+
+            if (assignability.GroupErrorsById.TryGetValue(groupEntity.Id, out var forbiddenMsg))
+                return (new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "USER_GROUP_FORBIDDEN", "UserGroupCodes", forbiddenMsg), resolvedGroupIds);
+
+            resolvedGroupIds.Add(groupEntity.Id);
         }
 
-        var resolvedGroupIds = resolvedGroups.Select(g => g.Id).Distinct().ToList();
-        if (resolvedGroups.Count == 0)
-            return (null, resolvedGroupIds);
-
-        var groupRoles = resolvedGroups
-            .SelectMany(g => g.UserGroupRoles)
-            .Where(ugr => !ugr.IsDeleted && ugr.IsActive && ugr.Role is not null && !ugr.Role.IsDeleted)
-            .Select(ugr => ugr.Role)
-            .DistinctBy(r => r.Id)
-            .ToList();
-
-        if (groupRoles.Any(r => string.Equals(r.Code, "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)))
-            return (new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "USER_GROUP_FORBIDDEN", "UserGroupCodes", "User groups linked to SYSTEM_SUPER_ADMIN cannot be assigned via Data Exchange."), resolvedGroupIds);
-
-        if (groupRoles.Count > 0)
-        {
-            var groupCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
-                roleRepository,
-                adminRepository,
-                actorProxy,
-                groupRoles,
-                localizer,
-                context.CancellationToken
-            );
-            if (groupCheck.IsFailure)
-                return (new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "USER_GROUP_FORBIDDEN", "UserGroupCodes", groupCheck.Error.Message), resolvedGroupIds);
-        }
-
-        return (null, resolvedGroupIds);
+        return (null, resolvedGroupIds.Distinct().ToList());
     }
 }

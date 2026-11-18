@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions.Seeding;
 using Venue.Infrastructure.Providers;
 

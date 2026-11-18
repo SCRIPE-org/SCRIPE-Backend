@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Infrastructure.Database;
 
 namespace Core.Application.Tests;

@@ -79,8 +79,8 @@ public sealed class MultiSelectValueTypeHandlerTests
         scalar
             .Should()
             .BeAssignableTo<IReadOnlyList<string>>()
-            .Which.Should()
-            .Equal("Blue", "Red", "Green");
+            .Should()
+            .BeEquivalentTo(["Blue", "Red", "Green"]);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class MultiSelectValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        scalar.Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().BeEmpty();
+        scalar.Should().BeAssignableTo<IReadOnlyList<string>>().Should().BeEmpty();
     }
 
     [Fact]
@@ -184,8 +184,8 @@ public sealed class MultiSelectValueTypeHandlerTests
         result
             .Value.Should()
             .BeAssignableTo<IReadOnlyList<string>>()
-            .Which.Should()
-            .Equal("Blue", "Red");
+            .Should()
+            .BeEquivalentTo(["Blue", "Red"]);
     }
 
     [Fact]
@@ -197,8 +197,8 @@ public sealed class MultiSelectValueTypeHandlerTests
         result
             .Value.Should()
             .BeAssignableTo<IReadOnlyList<string>>()
-            .Which.Should()
-            .Equal("Red", "Blue");
+            .Should()
+            .BeEquivalentTo(["Red", "Blue"]);
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public sealed class MultiSelectValueTypeHandlerTests
         var result = CreateHandler().Validate(new List<string>(), Definition());
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().BeEmpty();
+        result.Value.Should().BeAssignableTo<IReadOnlyList<string>>().Should().BeEmpty();
     }
 
     [Fact]
@@ -393,8 +393,8 @@ public sealed class MultiSelectValueTypeHandlerTests
             )
             .Should()
             .BeAssignableTo<IReadOnlyList<string>>()
-            .Which.Should()
-            .Equal("Red", "Green", "Blue");
+            .Should()
+            .BeEquivalentTo(["Red", "Green", "Blue"]);
 
     [Fact]
     public void Project_ShouldReturnNull_ForNullValueText() =>
@@ -451,6 +451,6 @@ public sealed class MultiSelectValueTypeHandlerTests
             new ValueColumnReader(text, null, null, null, null, null, null, null, null, null)
         );
 
-        projected.Should().BeAssignableTo<IReadOnlyList<string>>().Which.Should().Equal(labels);
+        projected.Should().BeAssignableTo<IReadOnlyList<string>>().Should().BeEquivalentTo(labels);
     }
 }

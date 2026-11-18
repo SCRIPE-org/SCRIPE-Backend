@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -80,7 +80,7 @@ public sealed class PluginSandboxRateLimitTests
 
         allowed
             .Should()
-            .BeTrue("a positive limit must still allow the first call of a fresh window");
+            .BeTrue();
     }
 
     [Fact]

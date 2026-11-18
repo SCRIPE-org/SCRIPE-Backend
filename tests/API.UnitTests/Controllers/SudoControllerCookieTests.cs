@@ -1,6 +1,6 @@
 using API.Controllers;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.Commands.Passkey;

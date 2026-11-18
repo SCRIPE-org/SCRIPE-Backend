@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using Entitlements.Application.Queries.Onboarding.GetOnboardingFlow;
 using Entitlements.Domain.Entities;

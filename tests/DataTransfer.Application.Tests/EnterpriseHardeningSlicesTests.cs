@@ -521,7 +521,7 @@ public sealed class EnterpriseHardeningSlicesTests
         var (orchestrator, _, _, _) = BuildOrchestrator(Guid.NewGuid().ToString("N"), new HardeningCurrentUser(tenantId), [provider]);
 
         var expectedFp = SpreadsheetStreamEngine.ComputeSchemaFingerprint(descriptor.Columns);
-        expectedFp.Should().MatchRegex("^[0-9a-f]{64}$");
+        expectedFp.Should().MatchRegex("^[0-9a-f]{64}$", TimeSpan.FromSeconds(1));
         SpreadsheetStreamEngine.ComputeSchemaFingerprint(descriptor.Columns).Should().Be(expectedFp);
 
         var modifiedColumns = descriptor.Columns
@@ -741,7 +741,7 @@ public sealed class EnterpriseHardeningSlicesTests
             exportedIds.Add(row["Id"]!);
         }
 
-        exportedIds.Should().Equal(expectedOrder);
+        exportedIds.Should().Equal(expectedOrder.ToArray());
         // 1,050 rows at 500/page requires exactly 3 paged queries (500 + 500 + 50)
         Volatile.Read(ref queryCount).Should().Be(3);
     }
@@ -822,7 +822,7 @@ public sealed class EnterpriseHardeningSlicesTests
     {
         var tenantId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
-        var currentUser = new MutableHardeningUser(tenantId, ["crm.leads.sensitive.view"]);
+        var currentUser = new MutableHardeningUser(tenantId, ["custom-fields.view-sensitive"]);
         var dbOpts = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;
@@ -837,21 +837,33 @@ public sealed class EnterpriseHardeningSlicesTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EntityTypeKey = "crm.lead",
-            Key = "passport_secret",
-            LabelEn = "Passport Secret",
-            LabelAr = "رقم الجواز السري",
+            Key = "passport_number",
+            LabelEn = "Passport Number",
+            LabelAr = "رقم جواز السفر",
             ValueType = CustomFieldValueType.Text,
             Sensitivity = FieldSensitivity.Confidential,
             IsActive = true,
             IsDeleted = false,
         };
         cfDb.CustomFields.Add(confidentialDef);
+        var realEncryption = CreateRealFieldEncryptionService();
+        const string rawTenantSecret = "hardening-tenant-secret-32-chars!!";
+        cfDb.Set<CustomFieldTenantEncryptionKey>().Add(
+            new CustomFieldTenantEncryptionKey
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                TenantCode = "TENANT_HARDENING",
+                Status = EncryptionKeyStatus.Active,
+                ActiveVersion = 1,
+                EncryptedTenantSecret = realEncryption.EncryptTenantSecret(rawTenantSecret),
+            }
+        );
         await cfDb.SaveChangesAsync();
 
+        var throwOnAttempt = false;
         var localizer = CreateStubLocalizer();
         var registry = new ValueTypeHandlerRegistry([new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance)]);
-        var realEncryption = CreateRealFieldEncryptionService();
-        var throwOnAttempt = false;
         var conditionalEncryption = new ConditionalThrowingFieldEncryptionService(
             realEncryption,
             plaintext => throwOnAttempt && string.Equals(plaintext, "UNSAFE-NEW-SECRET", StringComparison.Ordinal)
@@ -872,8 +884,8 @@ public sealed class EnterpriseHardeningSlicesTests
         var firstErrors = await bridge.ApplyBatchPatchAsync(
             "crm.lead",
             "crm.leads",
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_secret" },
-            [new CustomFieldBatchRowInput(2, ownerId, new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["cf:passport_secret"] = "INITIAL-SECRET" })]
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_number" },
+            [new CustomFieldBatchRowInput(2, ownerId, new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["cf:passport_number"] = "INITIAL-SECRET" })]
         );
         firstErrors.Should().BeEmpty();
 
@@ -887,18 +899,18 @@ public sealed class EnterpriseHardeningSlicesTests
         var secondErrors = await bridge.ApplyBatchPatchAsync(
             "crm.lead",
             "crm.leads",
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_secret" },
-            [new CustomFieldBatchRowInput(2, ownerId, new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["cf:passport_secret"] = "UNSAFE-NEW-SECRET" })]
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_number" },
+            [new CustomFieldBatchRowInput(2, ownerId, new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["cf:passport_number"] = "UNSAFE-NEW-SECRET" })]
         );
 
-        secondErrors.Should().ContainSingle(e => e.ErrorCode == "CUSTOM_FIELD_PERSISTENCE_FAILED" && e.ColumnKey == "cf:passport_secret");
+        secondErrors.Should().ContainSingle(e => e.ErrorCode == "CUSTOM_FIELD_PERSISTENCE_FAILED" && e.ColumnKey == "cf:passport_number");
         trackedRow.ValueText.Should().Be(originalCiphertext);
 
         cfDb.ChangeTracker.Clear();
         var persistedAfter = await cfDb.CustomFieldValues.AsNoTracking().SingleAsync(v => v.OwnerEntityId == ownerId && v.CustomFieldId == confidentialDef.Id);
         persistedAfter.ValueText.Should().Be(originalCiphertext);
         persistedAfter.ValueText.Should().NotContain("UNSAFE-NEW-SECRET");
-        realEncryption.Decrypt(persistedAfter.ValueText!, tenantId, "default", ownerId, confidentialDef.Id).Should().Be("INITIAL-SECRET");
+        realEncryption.Decrypt(persistedAfter.ValueText!, tenantId, "TENANT_HARDENING", ownerId, confidentialDef.Id, customTenantSecret: rawTenantSecret).Should().Be("INITIAL-SECRET");
     }
 
     [Fact]
@@ -907,7 +919,7 @@ public sealed class EnterpriseHardeningSlicesTests
         var tenantId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
         var targetEntityId = Guid.NewGuid();
-        var currentUser = new MutableHardeningUser(tenantId, ["crm.leads.sensitive.view"]);
+        var currentUser = new MutableHardeningUser(tenantId, ["custom-fields.view-sensitive"]);
         var dbOpts = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;

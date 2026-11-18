@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Dsr;
 using Compliance.Domain.Entities;
@@ -81,7 +81,7 @@ public sealed class SubmitDsrNoTenantTests
         saved.Should().NotBeNull();
         saved!
             .TenantId.Should()
-            .BeNull("a no-tenant caller submits a genuine global DSR, not a Guid.Empty-tenant row");
+            .BeNull();
 
         // The real bug: previously the controller coalesced the no-tenant case to Guid.Empty and
         // the handler DID call GetLimitAsync against that fake tenant, sharing one fake

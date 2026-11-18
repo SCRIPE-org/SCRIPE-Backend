@@ -17,7 +17,8 @@ public sealed partial class UserDataExchangeProvider(
     IPasswordHasher passwordHasher,
     IEmailSender emailSender,
     ITenantUrlResolver urlResolver,
-    ILogger<UserDataExchangeProvider> logger
+    ILogger<UserDataExchangeProvider> logger,
+    IEmailQueue? emailQueue = null
 ) : IEntityDataExchangeProvider
 {
     /// <inheritdoc />
@@ -104,11 +105,26 @@ public sealed partial class UserDataExchangeProvider(
 
         var username = IdentityDataExchangeHelpers.GetValue(row.Values, "Username");
         var email = IdentityDataExchangeHelpers.GetValue(row.Values, "Email");
+        var idStr = IdentityDataExchangeHelpers.GetValue(row.Values, "Id");
 
-        if (context.Mode == DataExchangeImportMode.Insert && string.IsNullOrWhiteSpace(username))
-            errs.Add(IdentityDataExchangeHelpers.Error(row, "Username", "REQUIRED_FIELD", "Username is required when creating a user."));
-        else if (context.Mode == DataExchangeImportMode.Update && string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(email))
-            errs.Add(IdentityDataExchangeHelpers.Error(row, "Username", "MISSING_MATCH_KEY", "Update mode requires Username or Email."));
+        if (!string.IsNullOrWhiteSpace(username) && username.Length > 100)
+            errs.Add(IdentityDataExchangeHelpers.Error(row, "Username", "MAX_LENGTH_EXCEEDED", "Username exceeds maximum length of 100 characters."));
+
+        if (context.Mode == DataExchangeImportMode.Insert)
+        {
+            if (string.IsNullOrWhiteSpace(username))
+                errs.Add(IdentityDataExchangeHelpers.Error(row, "Username", "REQUIRED_FIELD", "Username is required when creating a user."));
+            if (context.OnboardingMode == DataExchangeIdentityOnboardingMode.ThrottledActivationEmails && string.IsNullOrWhiteSpace(email))
+                errs.Add(IdentityDataExchangeHelpers.Error(row, "Email", "REQUIRED_FIELD", "Email is required when OnboardingMode is ThrottledActivationEmails."));
+        }
+        else if (context.Mode == DataExchangeImportMode.Update
+            && string.IsNullOrWhiteSpace(username)
+            && string.IsNullOrWhiteSpace(email)
+            && string.IsNullOrWhiteSpace(row.ExternalKey)
+            && string.IsNullOrWhiteSpace(idStr))
+        {
+            errs.Add(IdentityDataExchangeHelpers.Error(row, "Username", "MISSING_MATCH_KEY", "Update mode requires Username, Email, ExternalKey, or Id."));
+        }
 
         if (!string.IsNullOrWhiteSpace(email) && !IdentityDataExchangeHelpers.IsValidEmail(email, 100))
             errs.Add(IdentityDataExchangeHelpers.Error(row, "Email", "INVALID_EMAIL", $"Email '{email}' is invalid or exceeds 100 characters."));

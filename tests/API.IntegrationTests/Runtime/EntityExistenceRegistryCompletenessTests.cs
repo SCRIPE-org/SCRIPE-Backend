@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Communication.Application;
 using Communication.Application.Services;
 using Communication.Infrastructure.Providers;

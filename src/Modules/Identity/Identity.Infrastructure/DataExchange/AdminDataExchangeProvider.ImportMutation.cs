@@ -18,6 +18,7 @@ public sealed partial class AdminDataExchangeProvider
         bool? parsedAvailable,
         IReadOnlyCollection<Guid> resolvedRoleIds,
         IReadOnlyCollection<Guid> resolvedGroupIds,
+        ICollection<CollidingAdminProjection> collidingAdmins,
         IDictionary<string, Admin> byEmail,
         IDictionary<string, Admin> byUsername,
         ICollection<DataExchangeGeneratedCredential> credentials,
@@ -26,6 +27,14 @@ public sealed partial class AdminDataExchangeProvider
     {
         if (string.IsNullOrWhiteSpace(fullUsername) || string.IsNullOrWhiteSpace(email))
             return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "REQUIRED_FIELD", "Username", "Username and Email are required for admin creation.");
+
+        // Guard against soft-deleted or cross-tenant unique index collisions before SaveChangesAsync
+        if (collidingAdmins.Any(c =>
+            string.Equals(c.Username, fullUsername, StringComparison.OrdinalIgnoreCase)
+            || (c.TenantId == context.TenantId && string.Equals(c.Email, email, StringComparison.OrdinalIgnoreCase))))
+        {
+            return new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "UNIQUE_CONSTRAINT_UNAVAILABLE", "Username", "An administrator with this username or email already exists (including archived records).");
+        }
 
         string passwordHash;
         bool isAccountActivated;
@@ -116,6 +125,7 @@ public sealed partial class AdminDataExchangeProvider
         await db.Admins.AddAsync(admin, context.CancellationToken);
         byEmail[email] = admin;
         byUsername[fullUsername.ToLowerInvariant()] = admin;
+        collidingAdmins.Add(new CollidingAdminProjection(admin.Id, context.TenantId, false, fullUsername.ToLowerInvariant(), email));
 
         if (context.OnboardingMode == DataExchangeIdentityOnboardingMode.ThrottledActivationEmails
             && rawSetupToken is not null)
@@ -137,6 +147,8 @@ public sealed partial class AdminDataExchangeProvider
         IReadOnlyCollection<Guid> resolvedGroupIds
     )
     {
+        var now = DateTime.UtcNow;
+
         if (IdentityDataExchangeHelpers.HasMappedField(context, "FirstName"))
             existing.FirstName = IdentityDataExchangeHelpers.GetValue(row.Values, "FirstName");
         if (IdentityDataExchangeHelpers.HasMappedField(context, "LastName"))
@@ -158,10 +170,35 @@ public sealed partial class AdminDataExchangeProvider
         if (IdentityDataExchangeHelpers.HasMappedField(context, "IsActive") && parsedActive.HasValue)
             existing.IsActive = parsedActive.Value;
 
-        if (IdentityDataExchangeHelpers.HasMappedField(context, "RoleCodes") && resolvedRoleIds.Count > 0)
+        if (IdentityDataExchangeHelpers.HasMappedField(context, "RoleCodes"))
         {
-            var existingRoleIds = existing.AdminRoles.Where(ar => !ar.IsDeleted).Select(ar => ar.RoleId).ToHashSet();
-            foreach (var roleId in resolvedRoleIds.Where(rid => !existingRoleIds.Contains(rid)))
+            var desiredRoleIds = resolvedRoleIds.ToHashSet();
+            var seenRoleIds = new HashSet<Guid>();
+
+            foreach (var ar in existing.AdminRoles.Where(ar => ar.TenantId == context.TenantId))
+            {
+                seenRoleIds.Add(ar.RoleId);
+                if (desiredRoleIds.Contains(ar.RoleId))
+                {
+                    ar.IsDeleted = false;
+                    ar.DeletedAt = null;
+                    ar.DeletedBy = null;
+                    ar.IsActive = true;
+                    ar.ModifiedAt = now;
+                    ar.ModifiedBy = context.ActorUserId;
+                }
+                else if (!ar.IsDeleted || ar.IsActive)
+                {
+                    ar.IsActive = false;
+                    ar.IsDeleted = true;
+                    ar.DeletedAt = now;
+                    ar.DeletedBy = context.ActorUserId;
+                    ar.ModifiedAt = now;
+                    ar.ModifiedBy = context.ActorUserId;
+                }
+            }
+
+            foreach (var roleId in desiredRoleIds.Where(rid => !seenRoleIds.Contains(rid)))
             {
                 existing.AdminRoles.Add(new AdminRole
                 {
@@ -176,10 +213,35 @@ public sealed partial class AdminDataExchangeProvider
             }
         }
 
-        if (IdentityDataExchangeHelpers.HasMappedField(context, "UserGroupCodes") && resolvedGroupIds.Count > 0)
+        if (IdentityDataExchangeHelpers.HasMappedField(context, "UserGroupCodes"))
         {
-            var existingGroupIds = existing.AdminUserGroups.Where(aug => !aug.IsDeleted).Select(aug => aug.UserGroupId).ToHashSet();
-            foreach (var groupId in resolvedGroupIds.Where(gid => !existingGroupIds.Contains(gid)))
+            var desiredGroupIds = resolvedGroupIds.ToHashSet();
+            var seenGroupIds = new HashSet<Guid>();
+
+            foreach (var aug in existing.AdminUserGroups)
+            {
+                seenGroupIds.Add(aug.UserGroupId);
+                if (desiredGroupIds.Contains(aug.UserGroupId))
+                {
+                    aug.IsDeleted = false;
+                    aug.DeletedAt = null;
+                    aug.DeletedBy = null;
+                    aug.IsActive = true;
+                    aug.ModifiedAt = now;
+                    aug.ModifiedBy = context.ActorUserId;
+                }
+                else if (!aug.IsDeleted || aug.IsActive)
+                {
+                    aug.IsActive = false;
+                    aug.IsDeleted = true;
+                    aug.DeletedAt = now;
+                    aug.DeletedBy = context.ActorUserId;
+                    aug.ModifiedAt = now;
+                    aug.ModifiedBy = context.ActorUserId;
+                }
+            }
+
+            foreach (var groupId in desiredGroupIds.Where(gid => !seenGroupIds.Contains(gid)))
             {
                 existing.AdminUserGroups.Add(new AdminUserGroup
                 {
@@ -187,13 +249,13 @@ public sealed partial class AdminDataExchangeProvider
                     AdminId = existing.Id,
                     UserGroupId = groupId,
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = now,
                     CreatedBy = context.ActorUserId,
                 });
             }
         }
 
-        existing.ModifiedAt = DateTime.UtcNow;
+        existing.ModifiedAt = now;
         existing.ModifiedBy = context.ActorUserId;
         return new DataExchangeRowOutcome(row.RowNumber, true, existing.Id, false, row.ExternalKey, null, null, null);
     }

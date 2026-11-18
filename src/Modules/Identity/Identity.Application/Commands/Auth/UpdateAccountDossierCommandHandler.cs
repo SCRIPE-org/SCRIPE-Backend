@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -7,8 +8,10 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 using Identity.Application.Queries.Account;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -27,6 +30,8 @@ public sealed class UpdateAccountDossierCommandHandler
     private readonly INotificationService? _notificationService;
     private readonly ISender? _sender;
     private readonly ISudoService? _sudoService;
+    private readonly IOtpService? _otpService;
+    private readonly ILogger<UpdateAccountDossierCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateAccountDossierCommandHandler"/> class.
@@ -40,7 +45,9 @@ public sealed class UpdateAccountDossierCommandHandler
         ISetupAccountCustomFieldService? customFieldService = null,
         INotificationService? notificationService = null,
         ISender? sender = null,
-        ISudoService? sudoService = null
+        ISudoService? sudoService = null,
+        IOtpService? otpService = null,
+        ILogger<UpdateAccountDossierCommandHandler>? logger = null
     )
     {
         _adminRepository = adminRepository;
@@ -52,6 +59,8 @@ public sealed class UpdateAccountDossierCommandHandler
         _notificationService = notificationService;
         _sender = sender;
         _sudoService = sudoService;
+        _otpService = otpService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -107,6 +116,103 @@ public sealed class UpdateAccountDossierCommandHandler
                     sudoOutcome.FailureCode ?? "Identity.SudoRequired",
                     sudoOutcome.FailureMessage ?? "Cryptographic Sudo elevation is required before changing primary email or username."
                 );
+            }
+
+            if (emailChanged)
+            {
+                if (
+                    incomingEmail!.Length > 200
+                    || !MailAddress.TryCreate(incomingEmail, out var parsed)
+                    || !string.Equals(
+                        parsed.Address,
+                        incomingEmail,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Please enter a valid email address."
+                    );
+                }
+
+                var existingByEmail = await _adminRepository.GetByEmailAsync(
+                    incomingEmail,
+                    admin.TenantId,
+                    ct
+                );
+                if (
+                    existingByEmail is not null
+                    && existingByEmail.Id != admin.Id
+                    && existingByEmail.TenantId == admin.TenantId
+                )
+                {
+                    return Error.Conflict(
+                        "Identity.EmailAlreadyExists",
+                        "That email address is already registered to another administrator in this workspace."
+                    );
+                }
+            }
+
+            if (usernameChanged)
+            {
+                if (incomingUsername!.Length > 100)
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "Username must not exceed 100 characters."
+                    );
+                }
+
+                var usernameExists = await _adminRepository.UsernameExistsAsync(
+                    incomingUsername,
+                    excludeId: admin.Id,
+                    ct
+                );
+                if (usernameExists)
+                {
+                    return Error.Conflict(
+                        "Identity.UsernameAlreadyExists",
+                        "That username is already in use by another administrator."
+                    );
+                }
+            }
+
+            if (_otpService is not null)
+            {
+                var otpCode = request.VerificationOtpCode?.Trim();
+                if (string.IsNullOrWhiteSpace(otpCode))
+                {
+                    return Error.Validation(
+                        "Identity.VerificationOtpRequired",
+                        "A verification code is required before changing your primary email or username."
+                    );
+                }
+
+                var verificationEmail = (emailChanged ? incomingEmail! : admin.Email)
+                    .Trim()
+                    .ToLowerInvariant();
+                if (string.IsNullOrWhiteSpace(verificationEmail))
+                {
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "No email address is available to verify this identity change."
+                    );
+                }
+
+                var otpResult = await _otpService.VerifyOtpAsync(
+                    verificationEmail,
+                    otpCode,
+                    OtpPurpose.EmailVerification,
+                    ct
+                );
+                if (!otpResult.IsValid)
+                {
+                    return Error.Validation(
+                        "Identity.InvalidVerificationOtp",
+                        otpResult.ErrorMessage ?? "Invalid or expired verification code."
+                    );
+                }
             }
         }
 
@@ -222,6 +328,13 @@ public sealed class UpdateAccountDossierCommandHandler
                 "The account dossier was modified by another operation. Please refresh and retry."
             );
         }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateException")
+        {
+            return Error.Conflict(
+                "Identity.DuplicateIdentifier",
+                "The requested email or username is already claimed by another administrator."
+            );
+        }
 
         _cache?.Remove($"admin:principal:{request.AdminId}:{admin.TenantId?.ToString() ?? "platform"}");
         if (admin.TenantId.HasValue)
@@ -237,17 +350,28 @@ public sealed class UpdateAccountDossierCommandHandler
 
         if (identityChanged && _notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "Verified Account Identifier Updated",
-                $"Your primary account identifier was updated ({string.Join(", ", changes)}).",
-                Core.Domain.Enums.NotificationType.Warning,
-                Core.Domain.Enums.NotificationTarget.User,
-                userId: admin.Id,
-                tenantId: admin.TenantId,
-                category: Core.Domain.Enums.NotificationCategory.Security,
-                actionUrl: "/account/dossier",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Verified Account Identifier Updated",
+                    $"Your primary account identifier was updated ({string.Join(", ", changes)}).",
+                    Core.Domain.Enums.NotificationType.Warning,
+                    Core.Domain.Enums.NotificationTarget.User,
+                    userId: admin.Id,
+                    tenantId: admin.TenantId,
+                    category: Core.Domain.Enums.NotificationCategory.Security,
+                    actionUrl: "/account/dossier",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit dossier identity change notification failed for admin {AdminId}.",
+                    admin.Id
+                );
+            }
         }
 
         return await ResolveDossierAsync(admin, ct);

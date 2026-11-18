@@ -1,6 +1,8 @@
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Application.DTOs;
+using Microsoft.EntityFrameworkCore;
 
 namespace DataTransfer.Infrastructure.Services;
 
@@ -44,13 +46,32 @@ public sealed partial class DataExchangeOrchestrator
 
         var ext = FormatToExtension(ParseFormat(request.Format));
         var stagingKey = BuildStagingBlobKey(tenantId, request.UploadId, ext);
-        await using var sourceStream = await _blobStorage.DownloadAsync(BlobContainer, stagingKey, ct);
-        if (sourceStream is null)
-            return Result.Failure<DataExchangeDryRunResponseDto>(Error.NotFound("DataTransfer.StagingExpired", "Uploaded session expired or was not found. Re-upload the file."));
-
         using var ms = new MemoryStream();
-        await sourceStream.CopyToAsync(ms, ct);
-        ms.Position = 0;
+        try
+        {
+            var sourceStream = await _blobStorage.DownloadAsync(BlobContainer, stagingKey, ct);
+            if (sourceStream is null)
+                return Result.Failure<DataExchangeDryRunResponseDto>(Error.NotFound("DataTransfer.StagingExpired", "Uploaded session expired or was not found. Re-upload the file."));
+
+            await using var ownedSourceStream = sourceStream;
+            await ownedSourceStream.CopyToAsync(ms, ct);
+            ms.Position = 0;
+        }
+        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex))
+        {
+            return Result.Failure<DataExchangeDryRunResponseDto>(
+                Error.Validation("DataTransfer.InvalidFile", ex.Message)
+            );
+        }
+        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex) || ex is IOException)
+        {
+            return Result.Failure<DataExchangeDryRunResponseDto>(
+                Error.ServiceUnavailable(
+                    "DataTransfer.StorageUnavailable",
+                    "Temporary storage outage while loading staged upload. Please retry."
+                )
+            );
+        }
 
         var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase);
         var providers = new Dictionary<string, IEntityDataExchangeProvider>(StringComparer.OrdinalIgnoreCase);
@@ -90,19 +111,34 @@ public sealed partial class DataExchangeOrchestrator
         );
         var sampleErrors = new List<DataExchangeRowValidationError>();
 
+        var sessionResolvedKeys = new Dictionary<(string EntityKey, string Key), Guid>(SessionEntityKeyComparer.Instance);
+
         foreach (var spec in orderedSpecs)
         {
-            var (summary, quotaDenial, quotaSnapshot) = await EvaluateDryRunSheetAsync(
-                tenantId,
-                request,
-                spec,
-                providers[spec.EntityKey],
-                descriptors[spec.EntityKey],
-                ms,
-                ext,
-                sampleErrors,
-                ct
-            );
+            DataExchangeDryRunSheetSummaryDto summary;
+            string? quotaDenial;
+            (bool IsEnforced, int Used, int Reserved, int MaxLimit, int RemainingSlots) quotaSnapshot;
+            try
+            {
+                (summary, quotaDenial, quotaSnapshot) = await EvaluateDryRunSheetAsync(
+                    tenantId,
+                    request,
+                    spec,
+                    providers[spec.EntityKey],
+                    descriptors[spec.EntityKey],
+                    ms,
+                    ext,
+                    sessionResolvedKeys,
+                    sampleErrors,
+                    ct
+                );
+            }
+            catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex) || ex is IOException)
+            {
+                return Result.Failure<DataExchangeDryRunResponseDto>(
+                    Error.Validation("DataTransfer.InvalidFile", ex.Message)
+                );
+            }
 
             snapshotsByEntity[spec.EntityKey] = quotaSnapshot;
             if (!summary.QuotaPassed)
@@ -215,11 +251,14 @@ public sealed partial class DataExchangeOrchestrator
         DataExchangeEntityDescriptor desc,
         MemoryStream ms,
         string ext,
+        Dictionary<(string EntityKey, string Key), Guid> sessionResolvedKeys,
         List<DataExchangeRowValidationError> sampleErrors,
         CancellationToken ct
     )
     {
         var colsByKey = desc.Columns.ToDictionary(c => c.Key, StringComparer.OrdinalIgnoreCase);
+        var naturalKeyCols = desc.Columns.Where(c => c.IsNaturalKey).ToList();
+        var naturalKeyCol = naturalKeyCols.FirstOrDefault();
         var permissionResource = ResolvePermissionResource(desc);
         var mappedCfKeys = spec.Mappings
             .Where(m => m.TargetFieldKey.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
@@ -230,7 +269,9 @@ public sealed partial class DataExchangeOrchestrator
         var sTotal = 0;
         var sValid = 0;
         var sInvalid = 0;
-        var sheetValidPayloads = new List<DataExchangeRowPayload>();
+        var seenExternalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenNaturalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var syntaxValidPayloads = new List<DataExchangeRowPayload>();
 
         await foreach (var row in _streamEngine.ReadRowsAsync(ms, $"staging.{ext}", request.IsMultiSheet ? spec.SheetName : null, ct))
         {
@@ -254,39 +295,147 @@ public sealed partial class DataExchangeOrchestrator
             }
 
             normalizedValues.TryGetValue("ExternalKey", out var extKey);
-            var payload = new DataExchangeRowPayload(
-                row.SheetName,
-                row.RowNumber,
-                extKey,
-                normalizedValues,
-                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
-            );
-
-            var domainErrs = await provider.ValidateRowAsync(
-                payload,
-                new DataExchangeExecutionContext(
-                    tenantId,
-                    _currentUser.Id ?? Guid.Empty,
-                    request.UploadId,
-                    spec.Mode,
-                    spec.Mappings.Select(m => m.TargetFieldKey).ToHashSet(StringComparer.OrdinalIgnoreCase),
-                    request.OnboardingMode,
-                    request.AllowCreateMissingLookups,
-                    request.TimeZoneId,
-                    ct
+            syntaxValidPayloads.Add(
+                new DataExchangeRowPayload(
+                    row.SheetName,
+                    row.RowNumber,
+                    extKey,
+                    normalizedValues,
+                    new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                 )
             );
+        }
 
-            if (domainErrs.Count > 0)
+        // Check existing ExternalKey conflicts in Insert mode against DB & session
+        var existingExtKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (spec.Mode == DataExchangeImportMode.Insert && syntaxValidPayloads.Count > 0)
+        {
+            var extLowerKeys = syntaxValidPayloads
+                .Select(ResolveTrimmedExternalKey)
+                .Where(k => k is not null)
+                .Select(k => k!.ToLowerInvariant())
+                .Distinct()
+                .ToList();
+
+            if (extLowerKeys.Count > 0)
             {
-                sInvalid++;
-                if (sampleErrors.Count < 50)
-                    sampleErrors.AddRange(domainErrs.Take(50 - sampleErrors.Count));
-                continue;
-            }
+                var foundExt = await _db.ExternalLegacyKeyMaps
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(m =>
+                        !m.IsDeleted
+                        && m.TenantId == tenantId
+                        && m.EntityKey == desc.EntityKey
+                        && extLowerKeys.Contains(m.ExternalKey.ToLower())
+                    )
+                    .Select(m => m.ExternalKey)
+                    .ToListAsync(ct);
 
-            sValid++;
-            sheetValidPayloads.Add(payload);
+                foreach (var k in foundExt)
+                {
+                    if (!string.IsNullOrWhiteSpace(k))
+                        existingExtKeys.Add(k.Trim());
+                }
+            }
+        }
+
+        var execContext = new DataExchangeExecutionContext(
+            tenantId,
+            _currentUser.Id ?? Guid.Empty,
+            request.UploadId,
+            spec.Mode,
+            spec.Mappings.Select(m => m.TargetFieldKey).ToHashSet(StringComparer.OrdinalIgnoreCase),
+            request.OnboardingMode,
+            request.AllowCreateMissingLookups,
+            request.TimeZoneId,
+            ct
+        );
+
+        var sheetValidPayloads = new List<DataExchangeRowPayload>();
+        foreach (var chunk in syntaxValidPayloads.Chunk(ChunkSize))
+        {
+            var chunkList = chunk.ToList();
+            await ResolveChunkLookupsAsync(tenantId, desc, chunkList, sessionResolvedKeys, ct, spec.Mode);
+
+            foreach (var payload in chunkList)
+            {
+                var cleanExt = ResolveTrimmedExternalKey(payload);
+                if (cleanExt is not null)
+                {
+                    if (spec.Mode == DataExchangeImportMode.Insert && existingExtKeys.Contains(cleanExt))
+                    {
+                        sInvalid++;
+                        if (sampleErrors.Count < 50)
+                        {
+                            sampleErrors.Add(
+                                new DataExchangeRowValidationError(
+                                    payload.RowNumber,
+                                    spec.SheetName,
+                                    "ExternalKey",
+                                    "EXTERNAL_KEY_CONFLICT",
+                                    $"External key '{cleanExt}' is already mapped and cannot be reassigned in Insert mode."
+                                )
+                            );
+                        }
+                        continue;
+                    }
+
+                    if (!seenExternalKeys.Add(cleanExt))
+                    {
+                        sInvalid++;
+                        if (sampleErrors.Count < 50)
+                        {
+                            sampleErrors.Add(
+                                new DataExchangeRowValidationError(
+                                    payload.RowNumber,
+                                    spec.SheetName,
+                                    "ExternalKey",
+                                    "DUPLICATE_EXTERNAL_KEY_IN_WORKBOOK",
+                                    $"Duplicate ExternalKey '{cleanExt}' in worksheet '{spec.SheetName}'."
+                                )
+                            );
+                        }
+                        continue;
+                    }
+                }
+
+                if (
+                    spec.Mode is DataExchangeImportMode.Insert or DataExchangeImportMode.Upsert
+                    && naturalKeyCols.Count > 0
+                )
+                {
+                    var compositeNatKey = BuildCompositeNaturalKey(naturalKeyCols, payload);
+                    if (compositeNatKey is not null && !seenNaturalKeys.Add(compositeNatKey))
+                    {
+                        sInvalid++;
+                        if (sampleErrors.Count < 50)
+                        {
+                            sampleErrors.Add(
+                                new DataExchangeRowValidationError(
+                                    payload.RowNumber,
+                                    spec.SheetName,
+                                    naturalKeyCol?.Key ?? naturalKeyCols[0].Key,
+                                    "DUPLICATE_NATURAL_KEY_IN_WORKBOOK",
+                                    $"Duplicate natural key combination in worksheet '{spec.SheetName}'."
+                                )
+                            );
+                        }
+                        continue;
+                    }
+                }
+
+                var domainErrs = await provider.ValidateRowAsync(payload, execContext);
+                if (domainErrs.Count > 0)
+                {
+                    sInvalid++;
+                    if (sampleErrors.Count < 50)
+                        sampleErrors.AddRange(domainErrs.Take(50 - sampleErrors.Count));
+                    continue;
+                }
+
+                sValid++;
+                sheetValidPayloads.Add(payload);
+            }
         }
 
         if (mappedCfKeys.Count > 0 && sheetValidPayloads.Count > 0)

@@ -41,13 +41,14 @@ public sealed class DeletePipelineCommandHandler
         if (tenantCheck.IsFailure)
             return tenantCheck.Error;
 
+        var tenantId = _currentUser.EffectiveTenantId!.Value;
         var target = await PipelineCommandResolutionHelper.ResolvePipelineAsync(
             _pipelineRepository,
             _idEncryption,
             request.PipelineIdOrCode,
             ct
         );
-        if (target is null)
+        if (target is null || target.IsDeleted || target.TenantId != tenantId)
         {
             return Error.NotFound(
                 "CRM_PIPELINE_NOT_FOUND",

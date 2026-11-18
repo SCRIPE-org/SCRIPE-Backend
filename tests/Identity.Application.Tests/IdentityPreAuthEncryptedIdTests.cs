@@ -1,5 +1,5 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -126,7 +126,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
         await act.Should().NotThrowAsync();
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result.IsSuccess.Should().BeTrue("anti-enumeration: this endpoint always reports success");
+        result.IsSuccess.Should().BeTrue();
         result.Value.Sent.Should().BeTrue();
     }
 
@@ -190,7 +190,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
         var result = await handler.Handle(command, CancellationToken.None);
         result
             .IsSuccess.Should()
-            .BeTrue("the valid tenant id in the same list must still be processed");
+            .BeTrue();
     }
 
     /// <summary>
@@ -260,8 +260,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        revocationCache.Received(1).MarkRevokedAsync(adminA.Id);
-        revocationCache.Received(1).MarkRevokedAsync(adminB.Id);
+        await revocationCache.Received(1).MarkRevokedAsync(adminA.Id);
+        await revocationCache.Received(1).MarkRevokedAsync(adminB.Id);
         auditHubSubscriptions.Received(1).RequestAdminRevocation(adminA.Id);
         auditHubSubscriptions.Received(1).RequestAdminRevocation(adminB.Id);
     }
@@ -291,7 +291,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
         var result = await handler.Handle(command, CancellationToken.None);
         result
             .IsSuccess.Should()
-            .BeTrue("anti-enumeration: this endpoint always reports Sent = true");
+            .BeTrue();
         result.Value.Sent.Should().BeTrue();
     }
 

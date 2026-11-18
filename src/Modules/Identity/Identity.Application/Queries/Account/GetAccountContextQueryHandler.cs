@@ -88,8 +88,15 @@ public sealed class GetAccountContextQueryHandler
         int? backupCodesRemaining = null;
         if (admin.IsTwoFactorEnabled && !string.IsNullOrEmpty(admin.BackupCodesJson))
         {
-            var codes = JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson);
-            backupCodesRemaining = codes?.Count ?? 0;
+            try
+            {
+                var codes = JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson);
+                backupCodesRemaining = codes?.Count ?? 0;
+            }
+            catch (JsonException)
+            {
+                backupCodesRemaining = 0;
+            }
         }
 
         var score = ComputeSecurityScore(admin, passkeys.Count, backupCodesRemaining);

@@ -21,7 +21,7 @@ using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Persistence.Seeding;
 using Entitlements.Infrastructure.Services;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -796,8 +796,11 @@ public sealed class FeatureOverrideQuotaSyncTests
             .TenantSubscriptions.IgnoreQueryFilters()
             .Where(s => DevSeedConstants.AllTenantIds.Contains(s.TenantId) && !s.IsDeleted)
             .ToListAsync();
-        subs.Should().HaveCount(5);
+        subs.Should().HaveCount(DevSeedConstants.AllTenantIds.Count);
         subs.Single(s => s.TenantId == DevSeedConstants.AhlyTenantId)
+            .EditionId.Should()
+            .Be(sportsEnterprise.Id);
+        subs.Single(s => s.TenantId == DevSeedConstants.ArabContractorsTenantId)
             .EditionId.Should()
             .Be(sportsEnterprise.Id);
         subs.Single(s => s.TenantId == DevSeedConstants.CityTenantId)

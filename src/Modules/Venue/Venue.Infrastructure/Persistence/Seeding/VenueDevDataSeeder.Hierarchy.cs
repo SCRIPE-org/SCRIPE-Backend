@@ -16,6 +16,7 @@ public partial class VenueDevDataSeeder
             .. GetAhlyResourceConfigs(),
             .. GetCityAndFalconResourceConfigs(),
             .. GetApexAndCommunityResourceConfigs(),
+            .. GetArabContractorsResourceConfigs(),
             .. GetExpandedSportsResourceConfigs(),
         ];
 
@@ -103,7 +104,7 @@ public partial class VenueDevDataSeeder
             {
                 schedResource = new SchedulableResource
                 {
-                    Id = Guid.NewGuid(),
+                    Id = rc.ResourceId ?? Guid.NewGuid(),
                     TenantId = rc.TenantId,
                     FacilityResourceProfileId = resProfile.Id,
                     Name = rc.ResourceName,

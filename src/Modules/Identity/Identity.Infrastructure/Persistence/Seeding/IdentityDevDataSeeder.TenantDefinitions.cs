@@ -148,5 +148,28 @@ public partial class IdentityDevDataSeeder
                 TermsOfServiceUrl = "https://communitysports.org/terms",
                 PrivacyPolicyUrl = "https://communitysports.org/privacy",
             },
+            new TenantSeedDefinition
+            {
+                Id = DevSeedConstants.ArabContractorsTenantId,
+                Code = "ACFC",
+                Name = "Arab Contractors FC / نادي المقاولون العرب",
+                Description = "Arab Contractors Sporting Club (El-Mokawloon El-Arab) — Premier multi-sport club and football academy in Cairo, Egypt",
+                Address = "Othman Ahmed Othman Stadium, El-Gabal El-Akhdar, Nasr City, Cairo, Egypt",
+                CountryCode = "EG",
+                Timezone = "Africa/Cairo",
+                Currency = "EGP",
+                Language = "ar",
+                DateFormat = "yyyy-MM-dd",
+                EditionName = "Enterprise",
+                CompanyName = "Arab Contractors FC (نادي المقاولون العرب)",
+                PrimaryColor = "#FACC15",
+                SecondaryColor = "#111827",
+                LoginHeadline = "Arab Contractors FC Operations",
+                LoginSubtitle = "نادي المقاولون العرب • Football Academy & Stadium Operations OS",
+                LogoUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTKNO2YJAHPQRSoUjwD_gpvhZvFJ4FKF9YmVC480jvRuA&s=10",
+                FaviconUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTKNO2YJAHPQRSoUjwD_gpvhZvFJ4FKF9YmVC480jvRuA&s=10",
+                TermsOfServiceUrl = "https://arabcontractorsfc.com/terms",
+                PrivacyPolicyUrl = "https://arabcontractorsfc.com/privacy",
+            },
         ];
 }

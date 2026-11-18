@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Services;
 using Xunit;

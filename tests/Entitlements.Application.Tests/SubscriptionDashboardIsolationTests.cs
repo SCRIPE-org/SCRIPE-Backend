@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;

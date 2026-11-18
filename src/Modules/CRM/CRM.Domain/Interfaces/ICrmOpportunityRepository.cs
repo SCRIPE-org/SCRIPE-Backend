@@ -90,4 +90,65 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
         Guid roleId,
         CancellationToken ct = default
     ) => Task.FromResult(true);
+
+    /// <summary>
+    /// Batch-retrieves Buying Committee stakeholder contact roles for a page of opportunities.
+    /// </summary>
+    Task<IReadOnlyList<CrmDealContactRole>> GetContactRolesByOpportunityIdsAsync(
+        IReadOnlyCollection<Guid> opportunityIds,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyList<CrmDealContactRole>>(Array.Empty<CrmDealContactRole>());
+
+    /// <summary>
+    /// Finds a Buying Committee role for a given tenant, opportunity, and contact party including soft-deleted rows,
+    /// allowing safe reactivation instead of tripping unique index constraint violations.
+    /// </summary>
+    Task<CrmDealContactRole?> FindContactRoleIncludingDeletedAsync(
+        Guid tenantId,
+        Guid opportunityId,
+        Guid contactPartyId,
+        CancellationToken ct = default
+    ) => Task.FromResult<CrmDealContactRole?>(null);
+
+    /// <summary>
+    /// Clears <c>IsPrimary</c> from other buying committee members when designating a primary stakeholder.
+    /// </summary>
+    Task ClearPrimaryContactFlagAsync(
+        Guid opportunityId,
+        Guid excludeRoleId,
+        CancellationToken ct = default
+    ) => Task.CompletedTask;
+
+    /// <summary>
+    /// Batch-counts opportunities grouped by commercial account ID under an optional visibility predicate.
+    /// </summary>
+    async Task<IReadOnlyDictionary<Guid, int>> CountByAccountIdsAsync(
+        IReadOnlyCollection<Guid> accountIds,
+        Expression<Func<CrmOpportunity, bool>>? visibilityFilter = null,
+        CancellationToken ct = default
+    )
+    {
+        var counts = new Dictionary<Guid, int>();
+        foreach (var accountId in accountIds.Where(id => id != Guid.Empty).Distinct())
+        {
+            Expression<Func<CrmOpportunity, bool>> pred = o => o.AccountId == accountId;
+            if (visibilityFilter != null)
+            {
+                var param = visibilityFilter.Parameters[0];
+                var eq = Expression.Equal(
+                    Expression.Property(param, nameof(CrmOpportunity.AccountId)),
+                    Expression.Constant((Guid?)accountId, typeof(Guid?))
+                );
+                pred = Expression.Lambda<Func<CrmOpportunity, bool>>(
+                    Expression.AndAlso(eq, visibilityFilter.Body),
+                    param
+                );
+            }
+
+            var (_, total) = await GetPagedAsync(1, 1, pred, ct: ct);
+            counts[accountId] = total;
+        }
+
+        return counts;
+    }
 }

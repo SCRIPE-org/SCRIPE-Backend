@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Testing;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -18,13 +19,15 @@ public sealed class GetStaffAssignmentByIdQueryHandlerTests
     private readonly IStaffAssignmentRepository _repository =
         Substitute.For<IStaffAssignmentRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetStaffAssignmentByIdQueryHandler _handler;
 
     public GetStaffAssignmentByIdQueryHandlerTests()
     {
-        _handler = new GetStaffAssignmentByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetStaffAssignmentByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -32,6 +35,7 @@ public sealed class GetStaffAssignmentByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
+        var createdAt = new DateTime(2025, 2, 20, 0, 0, 0, DateTimeKind.Utc);
         var existing = new Entity
         {
             Id = id,
@@ -40,22 +44,21 @@ public sealed class GetStaffAssignmentByIdQueryHandlerTests
             AssignmentType = "Primary",
             ValidFrom = new DateTime(2025, 3, 1),
             ValidTo = null,
+            CreatedAt = createdAt,
         };
         var response = new StaffAssignmentResponse(
-            "enc-id",
+            _ids.Encrypt(id),
             "stf_1",
             "site_9",
             "Primary",
             new DateTime(2025, 3, 1),
             null,
-            new DateTime(2025, 2, 20),
+            createdAt,
             null
         );
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _mapper.Map<StaffAssignmentResponse>(existing).Returns(response);
-
         var query = new GetStaffAssignmentByIdQuery("enc-id");
 
         // Act

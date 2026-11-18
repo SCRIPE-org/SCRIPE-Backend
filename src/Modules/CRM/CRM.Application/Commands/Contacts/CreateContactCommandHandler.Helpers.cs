@@ -108,9 +108,11 @@ public sealed partial class CreateContactCommandHandler
         return (primaryAccountId, linkedAccountRef);
     }
 
-    private Result<(Guid OwnerUserId, Guid? OwnerTeamId)> ResolveOwnerContext(
+    private async Task<Result<(Guid OwnerUserId, Guid? OwnerTeamId)>> ResolveOwnerContextAsync(
         CreateContactCommand request,
-        Guid callerUserId
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct
     )
     {
         var ownerUserId = callerUserId;
@@ -123,6 +125,19 @@ public sealed partial class CreateContactCommandHandler
                     "CRM_CONTACT_INVALID_OWNER",
                     "Invalid owner user identifier."
                 );
+            }
+
+            if (_referenceGuard != null)
+            {
+                var ownerErr = await _referenceGuard.VerifyActiveUserAsync(
+                    tenantId,
+                    decOwner.Value,
+                    ct
+                );
+                if (ownerErr != null)
+                {
+                    return ownerErr;
+                }
             }
             ownerUserId = decOwner.Value;
         }
@@ -137,6 +152,19 @@ public sealed partial class CreateContactCommandHandler
                     "CRM_CONTACT_INVALID_TEAM",
                     "Invalid owner team identifier."
                 );
+            }
+
+            if (_referenceGuard != null)
+            {
+                var teamErr = await _referenceGuard.VerifyActiveTeamAsync(
+                    tenantId,
+                    decTeam.Value,
+                    ct
+                );
+                if (teamErr != null)
+                {
+                    return teamErr;
+                }
             }
             ownerTeamId = decTeam.Value;
         }

@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Testing;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -18,13 +19,15 @@ public sealed class GetStaffCompetencyByIdQueryHandlerTests
     private readonly IStaffCompetencyRepository _repository =
         Substitute.For<IStaffCompetencyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetStaffCompetencyByIdQueryHandler _handler;
 
     public GetStaffCompetencyByIdQueryHandlerTests()
     {
-        _handler = new GetStaffCompetencyByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetStaffCompetencyByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -32,26 +35,26 @@ public sealed class GetStaffCompetencyByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
+        var createdAt = new DateTime(2024, 2, 10, 0, 0, 0, DateTimeKind.Utc);
         var existing = new Entity
         {
             Id = id,
             StaffMemberId = "stf_1",
             CompetencyName = "Goalkeeper Coaching",
             Level = "Advanced",
+            CreatedAt = createdAt,
         };
         var response = new StaffCompetencyResponse(
-            "enc-id",
+            _ids.Encrypt(id),
             "stf_1",
             "Goalkeeper Coaching",
             "Advanced",
-            DateTime.UtcNow,
+            createdAt,
             null
         );
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _mapper.Map<StaffCompetencyResponse>(existing).Returns(response);
-
         var query = new GetStaffCompetencyByIdQuery("enc-id");
 
         // Act

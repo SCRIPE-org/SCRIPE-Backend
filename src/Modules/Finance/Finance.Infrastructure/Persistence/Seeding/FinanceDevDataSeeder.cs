@@ -537,6 +537,100 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
             );
         }
 
+        // ══════════════════════════════════════════════════════════════
+        // 5. Arab Contractors FC (نادي المقاولون العرب - EGP)
+        // ══════════════════════════════════════════════════════════════
+        if (!existingInvoices.Contains("INV-ACFC-2026-001"))
+        {
+            var invAcfc = new CustomerInvoice
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                InvoiceNumber = "INV-ACFC-2026-001",
+                Status = InvoiceStatus.Paid,
+                CustomerPartyId = DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                PayerPartyId = DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                CurrencyCode = "EGP",
+                SubtotalAmount = 5700m,
+                DiscountAmount = 0m,
+                TaxAmount = 0m,
+                TotalAmount = 5700m,
+                AdjustmentAmount = 0m,
+                PaidAmount = 5700m,
+                IssuedAtUtc = utcNow.AddDays(-8),
+                DueAtUtc = utcNow.AddDays(-1),
+                Source = "VenueReservation",
+                SourceReference = "RES-ACFC-1001",
+                CreatedAt = utcNow.AddDays(-8),
+            };
+            context.CustomerInvoices.Add(invAcfc);
+
+            context.CustomerInvoiceLines.Add(
+                new CustomerInvoiceLine
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.ArabContractorsTenantId,
+                    InvoiceId = invAcfc.Id,
+                    Description = "Othman Ahmed Othman Stadium 11v11 Match Pitch Package (6 Hours)",
+                    LineType = InvoiceLineType.Charge,
+                    Quantity = 6m,
+                    UnitAmount = 950m,
+                    TotalAmount = 5700m,
+                    SortOrder = 1,
+                    CreatedAt = utcNow.AddDays(-8),
+                }
+            );
+
+            var payAcfc = new RecordedPayment
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                PaymentNumber = "PAY-ACFC-2026-001",
+                Status = PaymentStatus.Allocated,
+                Method = PaymentMethod.Card,
+                CurrencyCode = "EGP",
+                Amount = 5700m,
+                AllocatedAmount = 5700m,
+                PayerPartyId = DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                RecordedAtUtc = utcNow.AddDays(-7),
+                RecordedByActorId = DevSeedConstants.ArabContractorsSuperAdminId,
+                IdempotencyKey = "seed-pay-acfc-001",
+                ExternalReference = "TXN_ACFC_991204",
+                Reason = "Arab Contractors Stadium Booking Settlement",
+                CreatedAt = utcNow.AddDays(-7),
+            };
+            context.RecordedPayments.Add(payAcfc);
+
+            context.PaymentAllocations.Add(
+                new PaymentAllocation
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.ArabContractorsTenantId,
+                    PaymentId = payAcfc.Id,
+                    InvoiceId = invAcfc.Id,
+                    Amount = 5700m,
+                    AllocatedAtUtc = utcNow.AddDays(-7),
+                    IdempotencyKey = "seed-alloc-acfc-001",
+                    CreatedAt = utcNow.AddDays(-7),
+                }
+            );
+
+            context.PaymentReceipts.Add(
+                new PaymentReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = DevSeedConstants.ArabContractorsTenantId,
+                    RecordedPaymentId = payAcfc.Id,
+                    ReceiptNumber = "REC-ACFC-2026-001",
+                    IdempotencyKey = "seed-rec-acfc-001",
+                    IssuedAtUtc = utcNow.AddDays(-7),
+                    IssuedByActorId = DevSeedConstants.ArabContractorsSuperAdminId,
+                    AcknowledgementNotes = "Settled in full via corporate card.",
+                    CreatedAt = utcNow.AddDays(-7),
+                }
+            );
+        }
+
         await SeedExpandedTenantInvoicesAsync(context, existingInvoices, utcNow, logger, ct);
 
         await context.SaveChangesAsync(ct);
@@ -594,6 +688,14 @@ public class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Currency = "EGP",
                 Rate = 600m,
                 AdminId = DevSeedConstants.CommunitySuperAdminId,
+            },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                Code = "ACFC",
+                Currency = "EGP",
+                Rate = 950m,
+                AdminId = DevSeedConstants.ArabContractorsSuperAdminId,
             },
         };
 

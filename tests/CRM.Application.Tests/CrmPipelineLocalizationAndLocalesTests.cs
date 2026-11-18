@@ -1,5 +1,5 @@
 using System.Linq;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CRM.Application.Abstractions;
 using CRM.Application.Commands.Pipelines;
@@ -31,6 +31,22 @@ public class CrmPipelineLocalizationAndLocalesTests
         _currentUser.IsSystemProtectedAdmin.Returns(true);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc_" + ci.Arg<Guid>().ToString("N"));
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(ci =>
+            {
+                var raw = ci.Arg<string>();
+                if (
+                    raw != null
+                    && raw.StartsWith("enc_", StringComparison.Ordinal)
+                    && Guid.TryParseExact(raw.Substring(4), "N", out var parsed)
+                )
+                {
+                    return parsed;
+                }
+
+                return (Guid?)null;
+            });
     }
 
     [Fact]
@@ -140,7 +156,7 @@ public class CrmPipelineLocalizationAndLocalesTests
         );
 
         var command = new UpdatePipelineCommand(
-            existingPipeline.Id.ToString(),
+            _idEncryption.Encrypt(existingPipeline.Id),
             "Leads",
             null,
             new List<UpdatePipelineStageItemDto>

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 
 namespace TestCommon.Helpers;
@@ -16,9 +16,7 @@ public static class ResultAssertions
     {
         result
             .IsSuccess.Should()
-            .BeTrue(
-                $"Expected Success but got Failure with Error: [{result.Error.Code}] {result.Error.Message}"
-            );
+            .BeTrue();
     }
 
     /// <summary>
@@ -28,9 +26,7 @@ public static class ResultAssertions
     {
         result
             .IsSuccess.Should()
-            .BeTrue(
-                $"Expected Success but got Failure with Error: [{result.Error.Code}] {result.Error.Message}"
-            );
+            .BeTrue();
         return result.Value;
     }
 
@@ -51,10 +47,7 @@ public static class ResultAssertions
         result.IsFailure.Should().BeTrue("Expected Failure but got Success");
         result
             .Error.Code.Should()
-            .Be(
-                expectedCode,
-                $"Expected error code '{expectedCode}' but got '{result.Error.Code}'"
-            );
+            .Be(expectedCode, $"Expected error code '{expectedCode}' but got '{result.Error.Code}'");
         return result.Error;
     }
 
@@ -66,10 +59,7 @@ public static class ResultAssertions
         result.IsFailure.Should().BeTrue("Expected Failure but got Success");
         result
             .Error.Type.Should()
-            .Be(
-                expectedType,
-                $"Expected error type '{expectedType}' but got '{result.Error.Type}'"
-            );
+            .Be(expectedType, $"Expected error type '{expectedType}' but got '{result.Error.Type}'");
         return result.Error;
     }
 
@@ -81,10 +71,7 @@ public static class ResultAssertions
         result.IsFailure.Should().BeTrue("Expected Failure but got Success");
         result
             .Error.Code.Should()
-            .Be(
-                expectedCode,
-                $"Expected error code '{expectedCode}' but got '{result.Error.Code}'"
-            );
+            .Be(expectedCode, $"Expected error code '{expectedCode}' but got '{result.Error.Code}'");
         return result.Error;
     }
 }

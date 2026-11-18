@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -101,7 +101,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var command = _factory
             .DispatchState.LastCommand.Should()
-            .BeOfType<CreatePersonCommand>()
+            .BeOfTypeAndWhich<CreatePersonCommand>()
             .Subject;
         command.IdempotencyKey.Should().BeNull();
         var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();

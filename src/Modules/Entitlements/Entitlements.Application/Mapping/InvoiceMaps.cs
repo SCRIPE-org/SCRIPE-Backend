@@ -79,7 +79,7 @@ public sealed class InvoiceMapDto
 }
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="Invoice"/> using AstraFlow 2.3.0 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="Invoice"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
 public static partial class InvoiceMaps
 {

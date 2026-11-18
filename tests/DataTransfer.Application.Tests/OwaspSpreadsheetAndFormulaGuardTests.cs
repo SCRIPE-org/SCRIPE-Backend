@@ -228,6 +228,124 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
         stripped.Should().Be("أحمد حسن");
     }
 
+    [Fact]
+    public void DetectFormatFromExtension_And_Ole2Magic_RejectLegacyXlsWithClearMessage()
+    {
+        var extAct = () => OwaspSpreadsheetSecurityValidator.DetectFormatFromExtension("old-export.xls");
+        extAct.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Legacy .xls binary format is not supported*");
+    }
+
+    [Theory]
+    [InlineData("spoofed.xlsx")]
+    [InlineData("spoofed.csv")]
+    public async Task ValidateStreamAsync_LegacyXlsOle2MagicBytes_ThrowsClear422Message(string fileName)
+    {
+        using var ms = new MemoryStream([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
+
+        var act = () => _validator.ValidateStreamAsync(ms, fileName);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Legacy .xls binary format is not supported*");
+    }
+
+    [Theory]
+    [InlineData("xl/macrosheets/sheet1.xml", "<worksheet/>")]
+    [InlineData("xl/activeX/activeX1.xml", "<ax/>")]
+    [InlineData("xl/embeddings/oleObject1.bin", "PAYLOAD")]
+    [InlineData("xl/externalLinks/externalLink1.xml", "<externalLink/>")]
+    public async Task ValidateStreamAsync_BlockedOpenXmlParts_RejectsArchive(string blockedPart, string content)
+    {
+        using var ms = new MemoryStream();
+        using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteZipEntry(archive, "[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>");
+            WriteZipEntry(archive, blockedPart, content);
+        }
+        ms.Position = 0;
+
+        var act = () => _validator.ValidateStreamAsync(ms, "malicious.xlsx");
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Theory]
+    [InlineData("""<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://evil.example/leak" TargetMode="External"/></Relationships>""")]
+    [InlineData("""<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="\\fileserver\share\payload.xlsx"/></Relationships>""")]
+    public async Task ValidateStreamAsync_RelsExternalOrUncTarget_RejectsArchive(string relsXml)
+    {
+        using var ms = new MemoryStream();
+        using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteZipEntry(archive, "[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>");
+            WriteZipEntry(archive, "_rels/.rels", relsXml);
+        }
+        ms.Position = 0;
+
+        var act = () => _validator.ValidateStreamAsync(ms, "external-rel.xlsx");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*External*");
+    }
+
+    [Fact]
+    public async Task ValidateStreamAsync_XmlExceeding512NodesBeforeLateXxeOrRatioBomb_ScansFullStreamAndRejects()
+    {
+        // Place valid compressed entry > 1 MB compressed ratio > 100x (~1.2 MB of zeros)
+        using var ms = new MemoryStream();
+        using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteZipEntry(archive, "[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>");
+            var bigEntry = archive.CreateEntry("xl/worksheets/sheet1.xml", CompressionLevel.SmallestSize);
+            using var writer = new StreamWriter(bigEntry.Open(), new UTF8Encoding(false));
+            writer.Write("<worksheet><sheetData>");
+            for (var i = 0; i < 600; i++)
+                writer.Write("<row r=\"1\"><c r=\"A1\"/></row>");
+            writer.Write(new string(' ', 2_000_000));
+            writer.Write("</sheetData></worksheet>");
+        }
+        ms.Position = 0;
+
+        var act = () => _validator.ValidateStreamAsync(ms, "ratio-bomb.xlsx");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*compression ratio*");
+    }
+
+    [Fact]
+    public async Task ValidateStreamAsync_DelimitedCsvWithNulBytePast4096_RejectsFullScan()
+    {
+        var bytes = new byte[10_000];
+        var prefix = Encoding.UTF8.GetBytes("Name,Email\n");
+        Array.Copy(prefix, bytes, prefix.Length);
+        Array.Fill(bytes, (byte)'a', prefix.Length, bytes.Length - prefix.Length);
+        bytes[7500] = 0x00;
+
+        using var ms = new MemoryStream(bytes);
+
+        var act = () => _validator.ValidateStreamAsync(ms, "late-nul.csv");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Binary NUL*");
+    }
+
+    [Theory]
+    [InlineData("\u200B=cmd()")]
+    [InlineData("\uFEFF  \u200D+20100123")]
+    [InlineData("\t\u200B@SUM(A1:A2)")]
+    public void CsvFormulaGuard_Neutralize_DetectsTriggersAfterUnicodeFormatChars(string malicious)
+    {
+        CsvFormulaGuard.Neutralize(malicious).Should().StartWith("'");
+    }
+
+    [Fact]
+    public void SanitizeCellText_PreservesPlainMathOperatorsAndAmpersands_WhileBlockingScriptsAndDangerousUris()
+    {
+        OwaspSpreadsheetSecurityValidator.SanitizeCellText("Tom & Jerry < 5 > 2").Should().Be("Tom & Jerry < 5 > 2");
+        OwaspSpreadsheetSecurityValidator.SanitizeCellText("A & B <script>alert(1)</script>").Should().Be("A & B ");
+        OwaspSpreadsheetSecurityValidator.SanitizeCellText("javascript:alert(1)").Should().NotContain("javascript:");
+    }
+
     private static void WriteZipEntry(ZipArchive archive, string entryName, string content)
     {
         var entry = archive.CreateEntry(entryName);

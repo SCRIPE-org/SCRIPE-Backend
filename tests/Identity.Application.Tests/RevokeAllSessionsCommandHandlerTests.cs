@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
@@ -72,7 +72,7 @@ public sealed class RevokeAllSessionsCommandHandlerTests
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
-        _revocationCache.Received(1).MarkRevokedAsync(_adminId);
+        await _revocationCache.Received(1).MarkRevokedAsync(_adminId);
         _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
     }
 
@@ -108,7 +108,7 @@ public sealed class RevokeAllSessionsCommandHandlerTests
         await _tokenRepository
             .DidNotReceiveWithAnyArgs()
             .RevokeAllExceptAsync(default, default!, default!, default);
-        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
+        await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
         _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
     }
 

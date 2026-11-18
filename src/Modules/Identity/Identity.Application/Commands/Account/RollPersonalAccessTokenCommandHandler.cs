@@ -9,6 +9,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Account;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Account;
 
@@ -27,6 +28,7 @@ public sealed class RollPersonalAccessTokenCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
+    private readonly ILogger<RollPersonalAccessTokenCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="RollPersonalAccessTokenCommandHandler"/>.
@@ -38,7 +40,8 @@ public sealed class RollPersonalAccessTokenCommandHandler
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ILocalizer localizer,
-        INotificationService? notificationService = null
+        INotificationService? notificationService = null,
+        ILogger<RollPersonalAccessTokenCommandHandler>? logger = null
     )
     {
         _currentUser = currentUser;
@@ -48,6 +51,7 @@ public sealed class RollPersonalAccessTokenCommandHandler
         _auditService = auditService;
         _l = localizer;
         _notificationService = notificationService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -106,17 +110,28 @@ public sealed class RollPersonalAccessTokenCommandHandler
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "Personal Access Token (PAT) Rotated",
-                $"Secret rotated for Personal Access Token '{pat.Name}' ({prefix}). Any integrations using the previous secret must update immediately.",
-                NotificationType.Warning,
-                NotificationTarget.User,
-                userId: adminId,
-                tenantId: _currentUser.TenantId,
-                category: NotificationCategory.Security,
-                actionUrl: "/account/integrations",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Personal Access Token (PAT) Rotated",
+                    $"Secret rotated for Personal Access Token '{pat.Name}' ({prefix}). Any integrations using the previous secret must update immediately.",
+                    NotificationType.Warning,
+                    NotificationTarget.User,
+                    userId: adminId,
+                    tenantId: _currentUser.TenantId,
+                    category: NotificationCategory.Security,
+                    actionUrl: "/account/integrations",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit PAT rotation notification failed for admin {AdminId}.",
+                    adminId
+                );
+            }
         }
 
         return new CreatedAccountIntegrationItemResultDto(

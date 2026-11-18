@@ -12,5 +12,8 @@ public sealed record CrmCandidatePartyLookupDto(
     string LegalNameEn,
     string? LegalNameAr,
     string PartyKind,
-    bool IsVerified
+    bool IsVerified,
+    string? Subtitle = null,
+    string? Email = null,
+    string? Phone = null
 );

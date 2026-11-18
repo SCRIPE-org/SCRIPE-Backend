@@ -43,5 +43,12 @@ public sealed record CrmOpportunityDto(
     IReadOnlyList<string> MaskedFieldKeys,
     bool IsReplay = false,
     string? PrimaryContactRole = null,
-    bool SolutionFitConfirmed = false
+    bool SolutionFitConfirmed = false,
+    string? PartyDisplayName = null,
+    string? AccountDisplayName = null,
+    string? PrimaryContactName = null,
+    string? OwnerDisplayName = null,
+    DateTime? EnteredStageAtUtc = null,
+    decimal? DiscountPercent = null,
+    string? NextStepSummary = null
 );

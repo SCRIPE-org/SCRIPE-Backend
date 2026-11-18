@@ -26,7 +26,11 @@ public sealed record MoveOpportunityStageCommand(
     string? CompetitorName = null,
     decimal? ActualAmount = null,
     string? WinReasonCode = null,
-    string? TransitionId = null
+    string? TransitionId = null,
+    string? ContactId = null,
+    string? OwnerUserId = null,
+    decimal? DiscountPercent = null,
+    string? NextStepSummary = null
 )
     : ICommand<CrmOpportunityDto>,
         IRequireFeature,

@@ -1,4 +1,5 @@
 ﻿using Analytics.Application.DTOs;
+using Analytics.Application.Mapping;
 using Analytics.Domain.Interfaces;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
@@ -14,12 +15,12 @@ public sealed class GetAnalyticsEventsQueryHandler
     : IRequestHandler<GetAnalyticsEventsQuery, Result<PagedResult<AnalyticsEventResponse>>>
 {
     private readonly IAnalyticsEventRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetAnalyticsEventsQueryHandler(IAnalyticsEventRepository repository, IMapper mapper)
+    public GetAnalyticsEventsQueryHandler(IAnalyticsEventRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<AnalyticsEventResponse>>> Handle(
@@ -34,7 +35,7 @@ public sealed class GetAnalyticsEventsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<AnalyticsEventResponse>>(items);
+        var dtos = items.Select(item => item.ToResponse(_ids)).ToList();
         return new PagedResult<AnalyticsEventResponse>(
             dtos,
             totalCount,

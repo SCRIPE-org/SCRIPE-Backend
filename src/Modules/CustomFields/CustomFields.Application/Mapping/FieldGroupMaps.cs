@@ -5,7 +5,7 @@ using CustomFields.Domain.Entities;
 namespace CustomFields.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="FieldGroup"/> using AstraFlow 2.3.0 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="FieldGroup"/> using AstraFlow 2.4.7 Roslyn generator.
 /// Emits zero-reflection direct property assignments at compile time.
 /// </summary>
 public static partial class FieldGroupMaps

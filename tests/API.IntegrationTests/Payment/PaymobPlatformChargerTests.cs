@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Infrastructure.Payment;
 using Microsoft.Extensions.Logging.Abstractions;

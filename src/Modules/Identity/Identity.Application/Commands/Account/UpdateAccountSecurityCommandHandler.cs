@@ -10,6 +10,7 @@ using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Account;
 using Identity.Application.Queries.Account;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Account;
 
@@ -31,6 +32,7 @@ public sealed class UpdateAccountSecurityCommandHandler
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly ISudoService? _sudoService;
+    private readonly ILogger<UpdateAccountSecurityCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateAccountSecurityCommandHandler"/>.
@@ -47,7 +49,8 @@ public sealed class UpdateAccountSecurityCommandHandler
         INotificationService? notificationService = null,
         IAccountRevocationCache? revocationCache = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
-        ISudoService? sudoService = null
+        ISudoService? sudoService = null,
+        ILogger<UpdateAccountSecurityCommandHandler>? logger = null
     )
     {
         _currentUser = currentUser;
@@ -62,6 +65,7 @@ public sealed class UpdateAccountSecurityCommandHandler
         _revocationCache = revocationCache;
         _auditHubSubscriptions = auditHubSubscriptions;
         _sudoService = sudoService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -136,21 +140,6 @@ public sealed class UpdateAccountSecurityCommandHandler
                 JsonSerializer.Serialize(new { AdminId = adminId, admin.Username, ConfirmedBy = phrase }),
                 ct
             );
-
-            if (_notificationService is not null)
-            {
-                await _notificationService.SendAsync(
-                    "Emergency Account Lockdown Executed",
-                    "All active sessions and refresh tokens for your administrative account were immediately revoked.",
-                    NotificationType.Error,
-                    NotificationTarget.User,
-                    userId: adminId,
-                    tenantId: admin.TenantId,
-                    category: NotificationCategory.Security,
-                    actionUrl: "/account/security",
-                    ct: ct
-                );
-            }
         }
 
         if (p.AllowedCidrs is not null)
@@ -182,6 +171,32 @@ public sealed class UpdateAccountSecurityCommandHandler
                 await _revocationCache.MarkRevokedAsync(adminId, ct);
             if (_sudoService is not null)
                 await _sudoService.LockAsync(adminId, ct);
+
+            if (_notificationService is not null)
+            {
+                try
+                {
+                    await _notificationService.SendAsync(
+                        "Emergency Account Lockdown Executed",
+                        "All active sessions and refresh tokens for your administrative account were immediately revoked.",
+                        NotificationType.Error,
+                        NotificationTarget.User,
+                        userId: adminId,
+                        tenantId: admin.TenantId,
+                        category: NotificationCategory.Security,
+                        actionUrl: "/account/security",
+                        ct: ct
+                    );
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger?.LogWarning(
+                        ex,
+                        "Post-commit emergency lockdown notification failed for admin {AdminId}.",
+                        adminId
+                    );
+                }
+            }
         }
 
         return await _sender.Send(new GetAccountSecurityQuery(), ct);

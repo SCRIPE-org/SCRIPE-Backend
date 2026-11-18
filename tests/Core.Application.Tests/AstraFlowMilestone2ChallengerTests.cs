@@ -1,6 +1,6 @@
 using AstraFlow.Mapper.Conventions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application;
 using Entitlements.Application.Mapping;
 using Identity.Application.Mapping;
@@ -128,9 +128,7 @@ public sealed partial class AstraFlowMilestone2ChallengerTests
         var type = typeof(EntitlementsConventionProfile);
         type.GetConstructor(Type.EmptyTypes)
             .Should()
-            .NotBeNull(
-                "EntitlementsConventionProfile must have a public parameterless constructor."
-            );
+            .NotBeNull();
 
         var instance = Activator.CreateInstance(type);
         instance.Should().NotBeNull();

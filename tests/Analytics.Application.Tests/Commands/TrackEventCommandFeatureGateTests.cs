@@ -1,5 +1,5 @@
 using Analytics.Application.Commands.Events;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 
 namespace Analytics.Application.Tests.Commands;

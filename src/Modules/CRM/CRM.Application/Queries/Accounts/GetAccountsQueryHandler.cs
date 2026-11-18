@@ -1,9 +1,11 @@
+using System.Linq.Expressions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Accounts;
 using CRM.Application.Mapping;
 using CRM.Domain.Entities;
@@ -68,6 +70,17 @@ public sealed class GetAccountsQueryHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.accounts.read")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.accounts.read."
+            );
+        }
+
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
 
         var activeGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
@@ -88,41 +101,137 @@ public sealed class GetAccountsQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (items, totalCount) = await _accountRepository.GetPagedAsync(
-            page,
-            pageSize,
-            visibilityPredicate,
-            request.Search,
-            request.TierCode,
-            ct
+        IReadOnlyCollection<Guid>? matchedPartyIds = null;
+        if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
+        {
+            try
+            {
+                matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
+                    request.Search.Trim(),
+                    "Organization",
+                    includeDisplayName: true,
+                    includeEmail: true,
+                    includePhone: true,
+                    maxResults: 500,
+                    ct
+                );
+            }
+            catch
+            {
+                // Graceful fallback to CRM attribute search if PartyKernel lookup fails
+            }
+        }
+
+        var (items, totalCount) = matchedPartyIds is { Count: > 0 }
+            ? await _accountRepository.GetPagedMatchingPartyIdsAsync(
+                page,
+                pageSize,
+                visibilityPredicate,
+                request.Search,
+                request.TierCode,
+                matchedPartyIds,
+                ct
+            )
+            : await _accountRepository.GetPagedAsync(
+                page,
+                pageSize,
+                visibilityPredicate,
+                request.Search,
+                request.TierCode,
+                ct
+            );
+
+        var partyIds = items
+            .Where(a => a.PartyId != Guid.Empty)
+            .Select(a => a.PartyId)
+            .Distinct()
+            .ToList();
+        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries =
+            new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        try
+        {
+            partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
+                _partyReadService,
+                partyIds,
+                ct
+            );
+        }
+        catch
+        {
+            // Graceful fallback if PartyKernel service is unavailable
+        }
+
+        var contactGrants =
+            await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Contact,
+                ct
+            ) ?? activeGrants;
+        var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
+            tenantId.Value,
+            callerUserId.Value,
+            callerTeamIds,
+            contactGrants
         );
+
+        var oppGrants =
+            await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Opportunity,
+                ct
+            ) ?? activeGrants;
+        var oppVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
+            tenantId.Value,
+            callerUserId.Value,
+            callerTeamIds,
+            oppGrants
+        );
+
+        var accountIds = items
+            .Select(a => a.Id)
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        IReadOnlyDictionary<Guid, int> contactCountsByAccount = new Dictionary<Guid, int>();
+        IReadOnlyDictionary<Guid, int> oppCountsByAccount = new Dictionary<Guid, int>();
+        if (accountIds.Count > 0)
+        {
+            Expression<Func<CrmContactPartyRef, bool>> baseContactFilter = c =>
+                c.TenantId == tenantId.Value && !c.IsDeleted;
+            var combinedContactFilter = CrmDisplayNameResolutionHelper.CombineAnd(
+                baseContactFilter,
+                contactVisibilityPred
+            );
+            contactCountsByAccount = await _contactRepository.CountByAccountIdsAsync(
+                accountIds,
+                combinedContactFilter,
+                ct
+            );
+
+            Expression<Func<CrmOpportunity, bool>> baseOppFilter = o =>
+                o.TenantId == tenantId.Value && !o.IsDeleted;
+            var combinedOppFilter = CrmDisplayNameResolutionHelper.CombineAnd(
+                baseOppFilter,
+                oppVisibilityPred
+            );
+            oppCountsByAccount = await _opportunityRepository.CountByAccountIdsAsync(
+                accountIds,
+                combinedOppFilter,
+                ct
+            );
+        }
 
         var dtos = new List<CrmAccountDto>(items.Count);
         foreach (var account in items)
         {
-            CrmPartyMaskedSummaryDto? partySummary = null;
-            try
-            {
-                partySummary = await _partyReadService.GetPartySummaryAsync(account.PartyId, ct);
-            }
-            catch
-            {
-                // Graceful fallback if PartyKernel service is unavailable
-            }
-
-            // Optional counts (safely handled)
-            var (contacts, contactCount) = await _contactRepository.GetPagedAsync(
-                1,
-                1,
-                c => c.PrimaryAccountId == account.Id,
-                ct: ct
-            );
-            var (opps, oppCount) = await _opportunityRepository.GetPagedAsync(
-                1,
-                1,
-                o => o.AccountId == account.Id,
-                ct: ct
-            );
+            partySummaries.TryGetValue(account.PartyId, out var partySummary);
+            var contactCount = contactCountsByAccount.GetValueOrDefault(account.Id);
+            var oppCount = oppCountsByAccount.GetValueOrDefault(account.Id);
 
             dtos.Add(
                 CrmAccountDtoMapper.MapToDto(

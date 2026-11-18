@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Application.Mapping;
 using Venue.Domain.Entities;
 using Xunit;
@@ -16,7 +16,7 @@ public class FacilityMapsTests
     [Fact]
     public void ToDto_ShouldMapFacilityWithNestedCourtsAndAmenities_Accurately()
     {
-        // Arrange - AstraFlow 2.3.0 collection mapping test
+        // Arrange - AstraFlow 2.4.7 collection mapping test
         var facilityId = Guid.NewGuid();
         var court1Id = Guid.NewGuid();
         var court2Id = Guid.NewGuid();

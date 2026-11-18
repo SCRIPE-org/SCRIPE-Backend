@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
-using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -78,7 +77,7 @@ public sealed class CrmLeadDataExchangeProvider(CRMDbContext db) : IEntityDataEx
         new(
             db.Leads.IgnoreQueryFilters()
                 .AsNoTracking()
-                .CountAsync(x => !x.IsDeleted && x.TenantId == tenantId, ct)
+                .CountAsync(x => !x.IsDeleted && x.TenantId == tenantId && x.Status != LeadStatus.Converted, ct)
         );
 
     public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
@@ -90,9 +89,7 @@ public sealed class CrmLeadDataExchangeProvider(CRMDbContext db) : IEntityDataEx
         var rawEmail = CrmDataExchangeHelpers.GetValue(row.Values, "Email");
         var email = CrmDataExchangeHelpers.NormalizeEmail(rawEmail);
         if (!string.IsNullOrWhiteSpace(rawEmail) && !CrmDataExchangeHelpers.IsValidEmailAddress(rawEmail, 256))
-        {
             errs.Add(CrmDataExchangeHelpers.Error(row, "Email", "INVALID_EMAIL", $"Email '{rawEmail}' is invalid."));
-        }
 
         if (CrmDataExchangeHelpers.GetValue(row.Values, "Phone") is { } phoneStr
             && !CrmDataExchangeHelpers.TryValidatePhoneNumber(phoneStr, 40, out var phoneErrCode, out var phoneErrMsg))
@@ -101,31 +98,42 @@ public sealed class CrmLeadDataExchangeProvider(CRMDbContext db) : IEntityDataEx
         }
 
         if (CrmDataExchangeHelpers.GetValue(row.Values, "Currency") is { Length: > 3 } currencyStr)
-        {
             errs.Add(CrmDataExchangeHelpers.Error(row, "Currency", "MAX_LENGTH_EXCEEDED", $"Currency '{currencyStr}' must be a 3-letter ISO code."));
-        }
 
-        if (context.Mode == DataExchangeImportMode.Update && string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(row.ExternalKey))
-        {
-            errs.Add(CrmDataExchangeHelpers.Error(row, "Email", "MISSING_MATCH_KEY", "Update mode requires Email or ExternalKey to match existing lead."));
-        }
+        var hasUpdateKey = context.Mode == DataExchangeImportMode.Update
+            && (!string.IsNullOrWhiteSpace(email) || row.ResolvedLookups.ContainsKey("ExternalKey")
+                || !string.IsNullOrWhiteSpace(row.ExternalKey)
+                || (CrmDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr && Guid.TryParse(idStr, out _)));
 
+        if (context.Mode == DataExchangeImportMode.Update && !hasUpdateKey)
+            errs.Add(CrmDataExchangeHelpers.Error(row, "Email", "MISSING_MATCH_KEY", "Update mode requires Email, Id, or ExternalKey to match existing lead."));
+
+        LeadStatus? parsedStatus = null;
         if (CrmDataExchangeHelpers.GetValue(row.Values, "Status") is { } statusStr)
         {
             if (CrmDataExchangeHelpers.TryResolveEnum<LeadStatus>(statusStr, out var statusVal) && statusVal == LeadStatus.Converted)
-            {
                 errs.Add(CrmDataExchangeHelpers.Error(row, "Status", "TERMINAL_STATUS_NOT_ALLOWED", "Converted status cannot be imported directly; use Convert Lead flow."));
-            }
-            else if (!CrmDataExchangeHelpers.TryResolveEnum<LeadStatus>(statusStr, out _))
-            {
+            else if (!CrmDataExchangeHelpers.TryResolveEnum<LeadStatus>(statusStr, out statusVal))
                 errs.Add(CrmDataExchangeHelpers.Error(row, "Status", "INVALID_ENUM_VALUE", "Status must be New, Working, Qualified, or Disqualified."));
-            }
+            else
+                parsedStatus = statusVal;
         }
 
-        if (CrmDataExchangeHelpers.GetValue(row.Values, "QualificationDecision") is { } decisionStr
-            && !CrmDataExchangeHelpers.TryResolveEnum<QualificationDecision>(decisionStr, out _))
+        QualificationDecision? parsedDecision = null;
+        if (CrmDataExchangeHelpers.GetValue(row.Values, "QualificationDecision") is { } decisionStr)
         {
-            errs.Add(CrmDataExchangeHelpers.Error(row, "QualificationDecision", "INVALID_ENUM_VALUE", "QualificationDecision must be Qualified or Disqualified."));
+            if (!CrmDataExchangeHelpers.TryResolveEnum<QualificationDecision>(decisionStr, out var decVal))
+                errs.Add(CrmDataExchangeHelpers.Error(row, "QualificationDecision", "INVALID_ENUM_VALUE", "QualificationDecision must be Qualified or Disqualified."));
+            else
+                parsedDecision = decVal;
+        }
+
+        if (parsedStatus.HasValue && parsedDecision.HasValue && (
+            (parsedStatus.Value == LeadStatus.Qualified && parsedDecision.Value == QualificationDecision.Disqualified)
+            || (parsedStatus.Value == LeadStatus.Disqualified && parsedDecision.Value == QualificationDecision.Qualified)
+            || (parsedStatus.Value is LeadStatus.New or LeadStatus.Working && parsedDecision.Value is QualificationDecision.Qualified or QualificationDecision.Disqualified)))
+        {
+            errs.Add(CrmDataExchangeHelpers.Error(row, "QualificationDecision", "CONFLICTING_QUALIFICATION_STATE", "Status and QualificationDecision are mutually inconsistent."));
         }
 
         if (CrmDataExchangeHelpers.GetValue(row.Values, "EstimatedValue") is { } evRaw
@@ -137,245 +145,10 @@ public sealed class CrmLeadDataExchangeProvider(CRMDbContext db) : IEntityDataEx
         return ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>(errs);
     }
 
-    public async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
+    public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
-    )
-    {
-        var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
-        var createdCount = 0;
-        var utcNow = DateTime.UtcNow;
-
-        var emails = rows
-            .Select(r => CrmDataExchangeHelpers.NormalizeEmail(CrmDataExchangeHelpers.GetValue(r.Values, "Email")))
-            .Where(e => !string.IsNullOrWhiteSpace(e))
-            .Distinct()
-            .ToList();
-
-        var existingByEmail = emails.Count > 0
-            ? (await db.Leads
-                .Where(x => !x.IsDeleted && x.TenantId == context.TenantId && x.Email != null && emails.Contains(x.Email.ToLower()))
-                .ToListAsync(context.CancellationToken))
-                .GroupBy(x => x.Email!.ToLowerInvariant())
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, CrmLead>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var row in rows)
-        {
-            var title = CrmDataExchangeHelpers.GetValue(row.Values, "Title");
-            var rawEmail = CrmDataExchangeHelpers.GetValue(row.Values, "Email");
-            if (!string.IsNullOrWhiteSpace(rawEmail) && !CrmDataExchangeHelpers.IsValidEmailAddress(rawEmail, 256))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_EMAIL", "Email", $"Email '{rawEmail}' is invalid."));
-                continue;
-            }
-            var email = CrmDataExchangeHelpers.NormalizeEmail(rawEmail);
-
-            var rawPhone = CrmDataExchangeHelpers.GetValue(row.Values, "Phone");
-            if (!CrmDataExchangeHelpers.TryValidatePhoneNumber(rawPhone, 40, out var phoneErrCode, out var phoneErrMsg))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, phoneErrCode, "Phone", phoneErrMsg));
-                continue;
-            }
-            var phone = CrmDataExchangeHelpers.NormalizePhone(rawPhone);
-
-            var currency = CrmDataExchangeHelpers.GetValue(row.Values, "Currency")?.ToUpperInvariant();
-            if (currency is { Length: > 3 })
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "MAX_LENGTH_EXCEEDED", "Currency", $"Currency '{currency}' must be a 3-letter ISO code."));
-                continue;
-            }
-
-            var existing = email is not null && existingByEmail.TryGetValue(email, out var found) ? found : null;
-
-            if (context.Mode == DataExchangeImportMode.Insert && existing is not null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "DUPLICATE_NATURAL_KEY", "Email", $"Lead with email '{email}' already exists."));
-                continue;
-            }
-
-            if (context.Mode == DataExchangeImportMode.Update && existing is null)
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "RECORD_NOT_FOUND", "Email", "Matching lead was not found for Update mode."));
-                continue;
-            }
-
-            decimal? parsedEstimatedValue = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "EstimatedValue") is { } evRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryParseDecimal(evRaw, out var evVal) || evVal < 0m)
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_DECIMAL", "EstimatedValue", "EstimatedValue must be a non-negative decimal value."));
-                    continue;
-                }
-
-                parsedEstimatedValue = evVal;
-            }
-
-            LeadStatus? parsedStatus = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "Status") is { } stRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryResolveEnum<LeadStatus>(stRaw, out var stVal) || stVal == LeadStatus.Converted)
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_ENUM_VALUE", "Status", "Status must be New, Working, Qualified, or Disqualified."));
-                    continue;
-                }
-
-                parsedStatus = stVal;
-            }
-
-            QualificationDecision? parsedDecision = null;
-            if (CrmDataExchangeHelpers.GetValue(row.Values, "QualificationDecision") is { } decRaw)
-            {
-                if (!CrmDataExchangeHelpers.TryResolveEnum<QualificationDecision>(decRaw, out var decVal))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "INVALID_ENUM_VALUE", "QualificationDecision", "QualificationDecision must be Qualified or Disqualified."));
-                    continue;
-                }
-
-                parsedDecision = decVal;
-            }
-
-            if (parsedStatus.HasValue && parsedDecision.HasValue && (
-                (parsedStatus.Value == LeadStatus.Qualified && parsedDecision.Value == QualificationDecision.Disqualified)
-                || (parsedStatus.Value == LeadStatus.Disqualified && parsedDecision.Value == QualificationDecision.Qualified)
-                || (parsedStatus.Value is LeadStatus.New or LeadStatus.Working && parsedDecision.Value is QualificationDecision.Qualified or QualificationDecision.Disqualified)))
-            {
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "CONFLICTING_QUALIFICATION_STATE", "QualificationDecision", "Status and QualificationDecision are mutually inconsistent."));
-                continue;
-            }
-
-            if (existing is null)
-            {
-                var effectiveStatus = parsedStatus
-                    ?? (parsedDecision == QualificationDecision.Qualified
-                        ? LeadStatus.Qualified
-                        : parsedDecision == QualificationDecision.Disqualified
-                            ? LeadStatus.Disqualified
-                            : LeadStatus.New);
-                var effectiveDecision = parsedDecision
-                    ?? (effectiveStatus == LeadStatus.Qualified
-                        ? QualificationDecision.Qualified
-                        : effectiveStatus == LeadStatus.Disqualified
-                            ? QualificationDecision.Disqualified
-                            : (QualificationDecision?)null);
-
-                var lead = new CrmLead
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = context.TenantId,
-                    OwnerUserId = context.ActorUserId,
-                    Title = title ?? "Imported Lead",
-                    FirstName = CrmDataExchangeHelpers.GetValue(row.Values, "FirstName"),
-                    LastName = CrmDataExchangeHelpers.GetValue(row.Values, "LastName"),
-                    CompanyName = CrmDataExchangeHelpers.GetValue(row.Values, "CompanyName"),
-                    Email = email,
-                    Phone = phone,
-                    Source = CrmDataExchangeHelpers.GetValue(row.Values, "Source") ?? "DataExchange",
-                    EstimatedValue = parsedEstimatedValue,
-                    Currency = currency ?? "SAR",
-                    Status = effectiveStatus,
-                    QualificationDecision = effectiveDecision,
-                    QualificationNotes = CrmDataExchangeHelpers.GetValue(row.Values, "QualificationNotes"),
-                    DisqualificationReasonCode = CrmDataExchangeHelpers.GetValue(row.Values, "DisqualificationReasonCode"),
-                    DisqualificationReason = CrmDataExchangeHelpers.GetValue(row.Values, "DisqualificationReason"),
-                    QualifiedAtUtc = effectiveStatus == LeadStatus.Qualified ? utcNow : null,
-                    QualifiedByUserId = effectiveStatus == LeadStatus.Qualified ? context.ActorUserId : null,
-                    DisqualifiedAtUtc = effectiveStatus == LeadStatus.Disqualified ? utcNow : null,
-                    Notes = CrmDataExchangeHelpers.GetValue(row.Values, "Notes"),
-                    SubmissionCompanyName = CrmDataExchangeHelpers.GetValue(row.Values, "CompanyName"),
-                    SubmissionEmail = email,
-                    SubmissionPhone = phone,
-                    SourceCode = CrmDataExchangeHelpers.GetValue(row.Values, "Source") ?? "DataExchange",
-                    CreatedBy = context.ActorUserId,
-                    RowVersion = Guid.NewGuid().ToByteArray(),
-                };
-
-                await db.Leads.AddAsync(lead, context.CancellationToken);
-                if (email is not null)
-                    existingByEmail[email] = lead;
-
-                createdCount++;
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, lead.Id, true, row.ExternalKey, null, null, null));
-            }
-            else
-            {
-                if (existing.Status == LeadStatus.Converted
-                    && (parsedStatus.HasValue || parsedDecision.HasValue))
-                {
-                    outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, false, null, false, row.ExternalKey, "TERMINAL_STATUS_NOT_ALLOWED", "Status", "Converted leads cannot change status or qualification decision via bulk import."));
-                    continue;
-                }
-
-                // Strict FieldMask PATCH semantics: only overwrite explicitly mapped columns
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Title") && title is not null)
-                    existing.Title = title;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "FirstName"))
-                    existing.FirstName = CrmDataExchangeHelpers.GetValue(row.Values, "FirstName");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "LastName"))
-                    existing.LastName = CrmDataExchangeHelpers.GetValue(row.Values, "LastName");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "CompanyName"))
-                    existing.CompanyName = CrmDataExchangeHelpers.GetValue(row.Values, "CompanyName");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Phone"))
-                    existing.Phone = phone;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Source"))
-                    existing.Source = CrmDataExchangeHelpers.GetValue(row.Values, "Source");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "EstimatedValue"))
-                    existing.EstimatedValue = parsedEstimatedValue;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Currency"))
-                    existing.Currency = currency ?? existing.Currency;
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Notes"))
-                    existing.Notes = CrmDataExchangeHelpers.GetValue(row.Values, "Notes");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "QualificationNotes"))
-                    existing.QualificationNotes = CrmDataExchangeHelpers.GetValue(row.Values, "QualificationNotes");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "DisqualificationReasonCode"))
-                    existing.DisqualificationReasonCode = CrmDataExchangeHelpers.GetValue(row.Values, "DisqualificationReasonCode");
-                if (CrmDataExchangeHelpers.HasMappedField(context, "DisqualificationReason"))
-                    existing.DisqualificationReason = CrmDataExchangeHelpers.GetValue(row.Values, "DisqualificationReason");
-
-                if (CrmDataExchangeHelpers.HasMappedField(context, "QualificationDecision") && parsedDecision.HasValue)
-                {
-                    existing.QualificationDecision = parsedDecision;
-                    if (parsedDecision == QualificationDecision.Qualified)
-                    {
-                        existing.Status = LeadStatus.Qualified;
-                        existing.QualifiedAtUtc ??= utcNow;
-                        existing.QualifiedByUserId ??= context.ActorUserId;
-                        existing.DisqualifiedAtUtc = null;
-                    }
-                    else if (parsedDecision == QualificationDecision.Disqualified)
-                    {
-                        existing.Status = LeadStatus.Disqualified;
-                        existing.DisqualifiedAtUtc ??= utcNow;
-                    }
-                }
-
-                if (CrmDataExchangeHelpers.HasMappedField(context, "Status") && parsedStatus.HasValue)
-                {
-                    existing.Status = parsedStatus.Value;
-                    if (parsedStatus.Value == LeadStatus.Qualified)
-                    {
-                        existing.QualificationDecision = QualificationDecision.Qualified;
-                        existing.QualifiedAtUtc ??= utcNow;
-                        existing.QualifiedByUserId ??= context.ActorUserId;
-                        existing.DisqualifiedAtUtc = null;
-                    }
-                    else if (parsedStatus.Value == LeadStatus.Disqualified)
-                    {
-                        existing.QualificationDecision = QualificationDecision.Disqualified;
-                        existing.DisqualifiedAtUtc ??= utcNow;
-                    }
-                }
-
-                existing.ModifiedAt = utcNow;
-                existing.ModifiedBy = context.ActorUserId;
-                outcomes.Add(new DataExchangeRowOutcome(row.RowNumber, true, existing.Id, false, row.ExternalKey, null, null, null));
-            }
-        }
-
-        await db.SaveChangesAsync(context.CancellationToken);
-        return new DataExchangeChunkResult(outcomes, createdCount);
-    }
+    ) => CrmLeadImportChunkExecutor.ExecuteChunkAsync(db, rows, context);
 
     public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         DataExchangeExportQuery query,
@@ -388,42 +161,67 @@ public sealed class CrmLeadDataExchangeProvider(CRMDbContext db) : IEntityDataEx
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var s = query.Search.Trim();
-            q = q.Where(x =>
-                (x.Title != null && x.Title.Contains(s))
-                || (x.CompanyName != null && x.CompanyName.Contains(s))
-                || (x.Email != null && x.Email.Contains(s))
-            );
+            var canSearchTitle = !query.RestrictedFields.Contains("Title");
+            var canSearchCompany = !query.RestrictedFields.Contains("CompanyName");
+            var canSearchEmail = !query.RestrictedFields.Contains("Email");
+            if (!canSearchTitle && !canSearchCompany && !canSearchEmail) yield break;
+
+            q = q.Where(x => (canSearchTitle && x.Title != null && x.Title.Contains(s))
+                          || (canSearchCompany && x.CompanyName != null && x.CompanyName.Contains(s))
+                          || (canSearchEmail && x.Email != null && x.Email.Contains(s)));
         }
 
-        var items = await q
-            .OrderByDescending(x => x.CreatedAt)
-            .Take(Math.Clamp(query.MaxRows, 1, 50_000))
-            .ToListAsync(ct);
+        var remaining = Math.Max(1, query.MaxRows);
+        const int pageSize = 1000;
+        DateTime? lastCreatedAt = null;
+        Guid? lastId = null;
 
-        foreach (var x in items)
+        while (remaining > 0)
         {
-            var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", x.Id.ToString());
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Title", x.Title);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "FirstName", x.FirstName);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "LastName", x.LastName);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CompanyName", x.CompanyName);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Email", x.Email);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Phone", x.Phone);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Source", x.Source);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "EstimatedValue", x.EstimatedValue?.ToString(CultureInfo.InvariantCulture));
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Currency", x.Currency);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Status", x.Status.ToString());
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Notes", x.Notes);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "QualificationDecision", x.QualificationDecision?.ToString());
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "QualificationNotes", x.QualificationNotes);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DisqualificationReasonCode", x.DisqualificationReasonCode);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DisqualificationReason", x.DisqualificationReason);
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "QualifiedAtUtc", CrmDataExchangeHelpers.FormatUtcTimestamp(x.QualifiedAtUtc));
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DisqualifiedAtUtc", CrmDataExchangeHelpers.FormatUtcTimestamp(x.DisqualifiedAtUtc));
-            CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ConvertedAtUtc", CrmDataExchangeHelpers.FormatUtcTimestamp(x.ConvertedAtUtc));
-            CrmDataExchangeHelpers.AddAuditTimestampColumns(row, selected, query.RestrictedFields, x.CreatedAt, x.ModifiedAt);
-            yield return row;
+            var take = Math.Min(pageSize, remaining);
+            var pageQuery = q;
+            if (lastCreatedAt.HasValue && lastId.HasValue)
+            {
+                var cursorDate = lastCreatedAt.Value;
+                var cursorId = lastId.Value;
+                pageQuery = pageQuery.Where(x => x.CreatedAt < cursorDate || (x.CreatedAt == cursorDate && x.Id.CompareTo(cursorId) > 0));
+            }
+
+            var page = await pageQuery.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).Take(take).ToListAsync(ct);
+            if (page.Count == 0) yield break;
+
+            foreach (var x in page)
+            {
+                var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Id", x.Id.ToString());
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Title", x.Title);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "FirstName", x.FirstName);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "LastName", x.LastName);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "CompanyName", x.CompanyName);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Email", x.Email);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Phone", x.Phone);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Source", x.Source);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "EstimatedValue", x.EstimatedValue?.ToString(CultureInfo.InvariantCulture));
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Currency", x.Currency);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Status", x.Status.ToString());
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "Notes", x.Notes);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "QualificationDecision", x.QualificationDecision?.ToString());
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "QualificationNotes", x.QualificationNotes);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DisqualificationReasonCode", x.DisqualificationReasonCode);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DisqualificationReason", x.DisqualificationReason);
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "QualifiedAtUtc", CrmDataExchangeHelpers.FormatUtcTimestamp(x.QualifiedAtUtc));
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "DisqualifiedAtUtc", CrmDataExchangeHelpers.FormatUtcTimestamp(x.DisqualifiedAtUtc));
+                CrmDataExchangeHelpers.TryAddColumn(row, selected, query.RestrictedFields, "ConvertedAtUtc", CrmDataExchangeHelpers.FormatUtcTimestamp(x.ConvertedAtUtc));
+                CrmDataExchangeHelpers.AddAuditTimestampColumns(row, selected, query.RestrictedFields, x.CreatedAt, x.ModifiedAt);
+                yield return row;
+            }
+
+            remaining -= page.Count;
+            if (page.Count < take) yield break;
+
+            var last = page[^1];
+            lastCreatedAt = last.CreatedAt;
+            lastId = last.Id;
         }
     }
 }

@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -119,7 +119,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse("SYSTEM_SUPER_ADMIN must never be linkable via group management");
+            .BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -191,7 +191,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse("a role belonging to a different tenant must not be linkable");
+            .BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -253,9 +253,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse(
-                "a caller cannot link a role whose priority is equal to their own best priority"
-            );
+            .BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -346,7 +344,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeFalse("a caller cannot link a role bearing a permission they do not already hold");
+            .BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -480,7 +478,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
 
         result
             .IsSuccess.Should()
-            .BeTrue("System Protected Admin bypasses the priority/permission escalation checks");
+            .BeTrue();
         await _repo.Received(1).AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
         await _roleRepository
             .DidNotReceive()

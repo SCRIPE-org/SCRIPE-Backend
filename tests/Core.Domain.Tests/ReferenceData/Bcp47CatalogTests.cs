@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.ReferenceData;
 
 namespace Core.Domain.Tests.ReferenceData;

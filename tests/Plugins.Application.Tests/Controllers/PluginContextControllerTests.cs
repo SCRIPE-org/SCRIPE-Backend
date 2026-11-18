@@ -1,6 +1,6 @@
 using System.Reflection;
 using API.Controllers.Plugins;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -23,9 +23,7 @@ public sealed class PluginContextControllerTests
         {
             var method = controllerType.GetMethod(methodName);
             method.Should().NotBeNull();
-            method!.GetCustomAttribute<UserOnlyAttribute>().Should().NotBeNull(
-                $"{methodName} must enforce [UserOnly]"
-            );
+            method!.GetCustomAttribute<UserOnlyAttribute>().Should().NotBeNull();
         }
     }
 

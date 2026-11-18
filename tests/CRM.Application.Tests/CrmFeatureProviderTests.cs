@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CRM.Infrastructure.Providers;
 using Xunit;
 

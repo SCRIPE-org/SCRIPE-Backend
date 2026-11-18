@@ -76,7 +76,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
             using var doc = SpreadsheetDocument.Open(stream, isEditable: false);
             var workbookPart =
                 doc.WorkbookPart
-                ?? throw new InvalidOperationException("Invalid workbook: missing WorkbookPart.");
+                ?? throw new SpreadsheetValidationException("Invalid workbook: missing WorkbookPart.");
 
             var sharedStrings = LoadSharedStrings(workbookPart);
             var sheetDefs = workbookPart.Workbook.Sheets?.Elements<Sheet>() ?? [];
@@ -160,7 +160,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                     ct.ThrowIfCancellationRequested();
                     rowCount++;
                     if (rowCount > MaxSupportedDataRows)
-                        throw new InvalidOperationException(
+                        throw new SpreadsheetValidationException(
                             $"Upload exceeds maximum supported limit of {MaxSupportedDataRows:N0} data rows."
                         );
 
@@ -207,7 +207,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
             using var doc = SpreadsheetDocument.Open(stream, isEditable: false);
             var workbookPart =
                 doc.WorkbookPart
-                ?? throw new InvalidOperationException("Invalid workbook: missing WorkbookPart.");
+                ?? throw new SpreadsheetValidationException("Invalid workbook: missing WorkbookPart.");
 
             var sharedStrings = LoadSharedStrings(workbookPart);
             var targetSheet = FindTargetSheet(workbookPart, sheetName);
@@ -230,7 +230,14 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                     continue;
 
                 var rowElement = (Row)reader.LoadCurrentElement()!;
-                var rowIndex = checked((int)(rowElement.RowIndex?.Value ?? 0));
+                var rawRowIndex = rowElement.RowIndex?.Value ?? 0;
+                if (rawRowIndex > int.MaxValue)
+                {
+                    throw new SpreadsheetValidationException(
+                        $"Workbook row index {rawRowIndex} exceeds supported bounds."
+                    );
+                }
+                var rowIndex = (int)rawRowIndex;
                 var cellsByColIndex = ExtractRowCellValues(rowElement, sharedStrings);
 
                 if (!headerParsed)
@@ -252,7 +259,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 dataRowCount++;
                 if (dataRowCount > MaxSupportedDataRows)
                 {
-                    throw new InvalidOperationException(
+                    throw new SpreadsheetValidationException(
                         $"Workbook sheet '{effectiveName}' exceeds the maximum limit of {MaxSupportedDataRows:N0} rows."
                     );
                 }
@@ -321,7 +328,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
 
                 dataRowCount++;
                 if (dataRowCount > MaxSupportedDataRows)
-                    throw new InvalidOperationException(
+                    throw new SpreadsheetValidationException(
                         $"Delimited file exceeds maximum limit of {MaxSupportedDataRows:N0} rows."
                     );
 
@@ -579,17 +586,18 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         {
             foreach (var col in GetImportableTemplateColumns(spec.Descriptor))
             {
-                guide.Cell(gRow, 1).Value = spec.SheetName;
-                guide.Cell(gRow, 2).Value = col.Key;
-                guide.Cell(gRow, 3).Value = col.DisplayNameEn;
-                guide.Cell(gRow, 4).Value = col.DisplayNameAr;
-                guide.Cell(gRow, 5).Value = col.DataType.ToString();
+                guide.Cell(gRow, 1).Value = CsvFormulaGuard.Neutralize(spec.SheetName);
+                guide.Cell(gRow, 2).Value = CsvFormulaGuard.Neutralize(col.Key);
+                guide.Cell(gRow, 3).Value = CsvFormulaGuard.Neutralize(col.DisplayNameEn);
+                guide.Cell(gRow, 4).Value = CsvFormulaGuard.Neutralize(col.DisplayNameAr);
+                guide.Cell(gRow, 5).Value = CsvFormulaGuard.Neutralize(col.DataType.ToString());
                 guide.Cell(gRow, 6).Value = col.IsRequired ? "REQUIRED" : "OPTIONAL";
-                guide.Cell(gRow, 7).Value = col.AllowedValues is { Count: > 0 }
+                var allowedOrLookup = col.AllowedValues is { Count: > 0 }
                     ? string.Join(" | ", col.AllowedValues)
                     : col.LookupEntityKey ?? string.Empty;
-                guide.Cell(gRow, 8).Value = col.DescriptionEn ?? string.Empty;
-                guide.Cell(gRow, 9).Value = col.DescriptionAr ?? string.Empty;
+                guide.Cell(gRow, 7).Value = CsvFormulaGuard.Neutralize(allowedOrLookup);
+                guide.Cell(gRow, 8).Value = CsvFormulaGuard.Neutralize(col.DescriptionEn);
+                guide.Cell(gRow, 9).Value = CsvFormulaGuard.Neutralize(col.DescriptionAr);
                 gRow++;
             }
         }
@@ -646,7 +654,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 ws.Column(excelCol).Width = c >= cleanOrigHeaders.Count ? 26 : 20;
 
                 var cell = ws.Cell(1, excelCol);
-                cell.Value = allHeaders[c];
+                cell.Value = CsvFormulaGuard.Neutralize(allHeaders[c]);
                 cell.Style.Font.Bold = true;
                 if (c >= cleanOrigHeaders.Count)
                 {
@@ -886,7 +894,7 @@ public sealed class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
 
             rowCount++;
             if (rowCount > MaxSupportedDataRows)
-                throw new InvalidOperationException(
+                throw new SpreadsheetValidationException(
                     $"Sheet '{sheetName}' exceeds maximum limit of {MaxSupportedDataRows:N0} rows."
                 );
 

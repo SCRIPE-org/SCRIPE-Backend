@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Domain.Entities;
 using DataTransfer.Domain.Enums;
@@ -28,6 +29,19 @@ public sealed partial class DataExchangeOrchestrator
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
             return Result.Failure<DataExchangeExecuteImportResponseDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+
+        if (
+            request.RunInBackground
+            && request.OnboardingMode == DataExchangeIdentityOnboardingMode.OneTimeAutoPassword
+        )
+        {
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                Error.Validation(
+                    "DataTransfer.BackgroundNotSupportedForOneTimePassword",
+                    "One-time auto-generated passwords must run synchronously and cannot run in background mode."
+                )
+            );
+        }
 
         var sheetSpecs = NormalizeSheetInputs(
             request.IsMultiSheet,
@@ -251,10 +265,28 @@ public sealed partial class DataExchangeOrchestrator
         // Synchronous path when <= 250 rows (or OneTimeAutoPassword <= 100) AND background mode was not explicitly requested
         if (dryRun.Value.ExecutedSyncEligible && !request.RunInBackground)
         {
-            var (executedResult, ephemeralCredentials) = await ExecuteJobCoreAsync(job, ct);
-            return Result.Success(
-                executedResult with { EphemeralCredentials = ephemeralCredentials }
-            );
+            try
+            {
+                var (executedResult, ephemeralCredentials) = await ExecuteJobCoreAsync(job, ct);
+                return Result.Success(
+                    executedResult with { EphemeralCredentials = ephemeralCredentials }
+                );
+            }
+            catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex))
+            {
+                return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                    Error.Validation("DataTransfer.InvalidFile", ex.Message)
+                );
+            }
+            catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
+            {
+                return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                    Error.ServiceUnavailable(
+                        "DataTransfer.StorageUnavailable",
+                        "Temporary storage outage while executing import. Please retry."
+                    )
+                );
+            }
         }
 
         // Asynchronous queued execution: signal immediate worker for <50ms pickup (1-min cron acts as durable safety net)

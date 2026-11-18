@@ -4,6 +4,7 @@ using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Contacts;
 using CRM.Application.Mapping;
 using CRM.Domain.Entities;
@@ -23,6 +24,7 @@ public sealed class GetContactsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmPartyReadService _partyReadService;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetContactsQueryHandler(
         ICrmContactPartyRefRepository contactRepository,
@@ -30,7 +32,8 @@ public sealed class GetContactsQueryHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService
+        ICrmPartyReadService partyReadService,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _contactRepository = contactRepository;
@@ -39,6 +42,7 @@ public sealed class GetContactsQueryHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _partyReadService = partyReadService;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<CrmContactDto>>> Handle(
@@ -64,10 +68,15 @@ public sealed class GetContactsQueryHandler
             );
         }
 
-        Guid? primaryAccountId = null;
-        if (!string.IsNullOrWhiteSpace(request.AccountId))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.contacts.read")
+        )
         {
-            primaryAccountId = _idEncryption.TryDecrypt(request.AccountId);
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.contacts.read."
+            );
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
@@ -80,6 +89,39 @@ public sealed class GetContactsQueryHandler
             ct
         );
 
+        Guid? primaryAccountId = null;
+        if (!string.IsNullOrWhiteSpace(request.AccountId))
+        {
+            primaryAccountId = _idEncryption.TryDecrypt(request.AccountId);
+            if (!primaryAccountId.HasValue || primaryAccountId.Value == Guid.Empty)
+            {
+                return Error.Validation(
+                    "CRM_INVALID_ACCOUNT_ID",
+                    "The provided account identifier is invalid."
+                );
+            }
+
+            var account = await _accountRepository.GetByIdAsync(primaryAccountId.Value, ct);
+            if (
+                account == null
+                || account.TenantId != tenantId.Value
+                || account.IsDeleted
+                || !_visibilityPolicy.IsVisible(
+                    account,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    callerTeamIds,
+                    activeGrants
+                )
+            )
+            {
+                return Error.NotFound(
+                    "CRM_ACCOUNT_NOT_FOUND",
+                    "The specified commercial account does not exist or is out of scope."
+                );
+            }
+        }
+
         var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
             tenantId.Value,
             callerUserId.Value,
@@ -90,74 +132,191 @@ public sealed class GetContactsQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (items, totalCount) = await _contactRepository.GetPagedAsync(
-            page,
-            pageSize,
-            visibilityPredicate,
-            request.Search,
-            primaryAccountId,
-            ct
+        IReadOnlyCollection<Guid>? matchedPartyIds = null;
+        if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
+        {
+            try
+            {
+                matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
+                    request.Search.Trim(),
+                    "Person",
+                    includeDisplayName: true,
+                    includeEmail: true,
+                    includePhone: true,
+                    maxResults: 500,
+                    ct
+                );
+            }
+            catch
+            {
+                // Graceful fallback to CRM attribute search if PartyKernel lookup fails
+            }
+        }
+
+        var (items, totalCount) = matchedPartyIds is { Count: > 0 }
+            ? await _contactRepository.GetPagedMatchingPartyIdsAsync(
+                page,
+                pageSize,
+                visibilityPredicate,
+                request.Search,
+                primaryAccountId,
+                matchedPartyIds,
+                ct
+            )
+            : await _contactRepository.GetPagedAsync(
+                page,
+                pageSize,
+                visibilityPredicate,
+                request.Search,
+                primaryAccountId,
+                ct
+            );
+
+        var restrictedFields = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.contacts", ct)
+            : (IReadOnlyCollection<string>)Array.Empty<string>();
+        var isEmailRestricted = restrictedFields.Contains("email", StringComparer.OrdinalIgnoreCase);
+        var isPhoneRestricted = restrictedFields.Contains("phone", StringComparer.OrdinalIgnoreCase);
+        var isNotesRestricted = restrictedFields.Contains(
+            "commercialNotes",
+            StringComparer.OrdinalIgnoreCase
         );
+        var isJobTitleRestricted = restrictedFields.Contains(
+            "jobTitleSnapshot",
+            StringComparer.OrdinalIgnoreCase
+        ) || restrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
+        var isDeptRestricted = restrictedFields.Contains(
+            "departmentName",
+            StringComparer.OrdinalIgnoreCase
+        ) || restrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+
+        var accountIds = items
+            .Where(c => c.PrimaryAccountId.HasValue && c.PrimaryAccountId.Value != Guid.Empty)
+            .Select(c => c.PrimaryAccountId!.Value)
+            .Distinct()
+            .ToList();
+
+        var accountsById = new Dictionary<Guid, CrmAccountPartyRef>();
+        if (accountIds.Count > 0)
+        {
+            var batchAccounts = await _accountRepository.GetByIdsAsync(accountIds, ct);
+            foreach (var kvp in batchAccounts)
+            {
+                if (kvp.Value.TenantId == tenantId.Value && !kvp.Value.IsDeleted)
+                {
+                    accountsById[kvp.Key] = kvp.Value;
+                }
+            }
+
+            foreach (var accId in accountIds)
+            {
+                if (!accountsById.ContainsKey(accId))
+                {
+                    var fallbackAcc = await _accountRepository.GetByIdAsync(accId, ct);
+                    if (
+                        fallbackAcc != null
+                        && fallbackAcc.TenantId == tenantId.Value
+                        && !fallbackAcc.IsDeleted
+                    )
+                    {
+                        accountsById[accId] = fallbackAcc;
+                    }
+                }
+            }
+        }
+
+        var personPartyIds = items
+            .Where(c => c.PersonPartyId != Guid.Empty)
+            .Select(c => c.PersonPartyId)
+            .Distinct()
+            .ToList();
+
+        var allPartyIds = new HashSet<Guid>(personPartyIds);
+        foreach (var acc in accountsById.Values)
+        {
+            if (acc.PartyId != Guid.Empty)
+            {
+                allPartyIds.Add(acc.PartyId);
+            }
+        }
+
+        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries =
+            new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> contactPointsByParty =
+            new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+        try
+        {
+            partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
+                _partyReadService,
+                allPartyIds,
+                ct
+            );
+            if (!(isEmailRestricted && isPhoneRestricted) && personPartyIds.Count > 0)
+            {
+                contactPointsByParty =
+                    await CrmDisplayNameResolutionHelper.BatchResolveContactPointsAsync(
+                        _partyReadService,
+                        personPartyIds,
+                        ct
+                    );
+            }
+        }
+        catch
+        {
+            // Graceful fallback if PartyKernel service is unavailable
+        }
 
         var dtos = new List<CrmContactDto>(items.Count);
         foreach (var contact in items)
         {
-            CrmPartyMaskedSummaryDto? personSummary = null;
+            partySummaries.TryGetValue(contact.PersonPartyId, out var personSummary);
             CrmPartyMaskedSummaryDto? accountSummary = null;
+            if (
+                contact.PrimaryAccountId.HasValue
+                && accountsById.TryGetValue(contact.PrimaryAccountId.Value, out var acc)
+            )
+            {
+                partySummaries.TryGetValue(acc.PartyId, out accountSummary);
+            }
+
             string? email = null;
             string? phone = null;
-
-            try
+            if (contactPointsByParty.TryGetValue(contact.PersonPartyId, out var cps))
             {
-                personSummary = await _partyReadService.GetPartySummaryAsync(
-                    contact.PersonPartyId,
-                    ct
-                );
-                var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
-                    contact.PersonPartyId,
-                    ct
-                );
-                email = contactPoints
-                    .FirstOrDefault(cp =>
-                        cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase)
-                    )
-                    ?.Value;
-                phone = contactPoints
-                    .FirstOrDefault(cp =>
-                        cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase)
-                    )
-                    ?.Value;
-
-                if (contact.PrimaryAccountId.HasValue)
+                if (!isEmailRestricted)
                 {
-                    var acc = await _accountRepository.GetByIdAsync(
-                        contact.PrimaryAccountId.Value,
-                        ct
-                    );
-                    if (acc != null)
-                    {
-                        accountSummary = await _partyReadService.GetPartySummaryAsync(
-                            acc.PartyId,
-                            ct
-                        );
-                    }
+                    email = cps.FirstOrDefault(cp =>
+                        cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase)
+                    )?.Value;
+                }
+                if (!isPhoneRestricted)
+                {
+                    phone = cps.FirstOrDefault(cp =>
+                        cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase)
+                    )?.Value;
                 }
             }
-            catch
+
+            var mapped = CrmContactDtoMapper.MapToDto(
+                contact,
+                _idEncryption,
+                personSummary,
+                accountSummary,
+                email,
+                phone
+            );
+
+            if (isJobTitleRestricted || isDeptRestricted || isNotesRestricted)
             {
-                // Graceful fallback
+                mapped = mapped with
+                {
+                    JobTitleSnapshot = isJobTitleRestricted ? null : mapped.JobTitleSnapshot,
+                    DepartmentName = isDeptRestricted ? null : mapped.DepartmentName,
+                    CommercialNotes = isNotesRestricted ? null : mapped.CommercialNotes,
+                };
             }
 
-            dtos.Add(
-                CrmContactDtoMapper.MapToDto(
-                    contact,
-                    _idEncryption,
-                    personSummary,
-                    accountSummary,
-                    email,
-                    phone
-                )
-            );
+            dtos.Add(mapped);
         }
 
         return new PagedResult<CrmContactDto>(dtos, totalCount, page, pageSize);

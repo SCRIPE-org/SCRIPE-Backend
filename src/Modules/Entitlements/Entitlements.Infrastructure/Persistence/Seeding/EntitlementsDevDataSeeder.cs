@@ -152,6 +152,15 @@ public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 StartDate = DateTime.UtcNow.AddMonths(-5),
                 EndDate = (DateTime?)null,
             },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                EditionId = enterpriseEdition.Id,
+                Type = SubscriptionType.Yearly,
+                Status = SubscriptionStatus.Active,
+                StartDate = DateTime.UtcNow.AddMonths(-6),
+                EndDate = (DateTime?)DateTime.UtcNow.AddMonths(6),
+            },
         };
 
         foreach (var sub in subscriptions)
@@ -668,6 +677,22 @@ public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
                 IsVerified = true,
                 LastVerifiedAt = DateTime.UtcNow.AddDays(-3),
                 CreatedAt = DateTime.UtcNow.AddMonths(-4),
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                Gateway = PaymentGatewayType.Paymob,
+                DisplayLabel = "Arab Contractors FC Paymob Gateway",
+                MerchantId = "MID_ACFC_PAYMOB_2026",
+                EncryptedApiKey = "dev_encrypted_paymob_acfc_key_dummy",
+                EncryptedSecretKey = "dev_encrypted_paymob_acfc_secret_dummy",
+                IsEnabled = true,
+                IsDefault = true,
+                IsTestMode = true,
+                IsVerified = true,
+                LastVerifiedAt = DateTime.UtcNow.AddDays(-1),
+                CreatedAt = DateTime.UtcNow.AddMonths(-6),
             },
         };
 

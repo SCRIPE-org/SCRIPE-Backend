@@ -21,6 +21,7 @@ public sealed partial class DataExchangeOrchestrator
         HashSet<string> MappedFieldKeys,
         HashSet<string> MappedCustomFieldKeys,
         HashSet<string> SensitiveMappedHeaders,
+        HashSet<string> RestrictedFieldKeys,
         DataExchangeColumnDescriptor? NaturalKeyColumn,
         List<DataExchangeColumnDescriptor> NaturalKeyColumns,
         List<DataExchangeColumnDescriptor> ParentLookupColumns,
@@ -42,6 +43,14 @@ public sealed partial class DataExchangeOrchestrator
     )
     {
         var desc = sheetCtx.Descriptor;
+        var candidateRows = new List<(
+            SpreadsheetRow Row,
+            DataExchangeRowPayload Payload,
+            Dictionary<string, string?> SelfDeferredCols,
+            string? ExtKey,
+            string? NatKey,
+            IReadOnlyList<string> SecondaryKeys
+        )>();
         var chunkPayloads = new List<DataExchangeRowPayload>();
         var rawByRowNumber = new Dictionary<int, IReadOnlyDictionary<string, string?>>();
         var parentRefByRowNumber = new Dictionary<int, string?>();
@@ -60,10 +69,12 @@ public sealed partial class DataExchangeOrchestrator
             );
 
             normalizedValues.TryGetValue("ExternalKey", out var extKey);
-            var natKey = sheetCtx.NaturalKeyColumn is not null
-                && normalizedValues.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nv)
-                ? nv
-                : null;
+            var natKey = sheetCtx.NaturalKeyColumns.Count > 1
+                ? BuildCompositeNaturalKey(sheetCtx.NaturalKeyColumns, normalizedValues)
+                : sheetCtx.NaturalKeyColumn is not null
+                  && normalizedValues.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nv)
+                    ? nv
+                    : null;
             var secKeys = ExtractSecondaryLookupKeys(desc, normalizedValues, natKey);
 
             if (rowErrs.Count > 0)
@@ -84,22 +95,35 @@ public sealed partial class DataExchangeOrchestrator
                 continue;
             }
 
-            // Multi-sheet topological cascade check: defer child cleanly if parent failed earlier
+            // Multi-sheet topological cascade check across split lookup entity keys
             string? failedParentRef = null;
             foreach (var pCol in sheetCtx.ParentLookupColumns)
             {
                 if (
-                    pCol.LookupEntityKey is not null
-                    && !string.Equals(pCol.LookupEntityKey, desc.EntityKey, StringComparison.OrdinalIgnoreCase)
-                    && normalizedValues.TryGetValue(pCol.Key, out var parentVal)
-                    && !string.IsNullOrWhiteSpace(parentVal)
-                    && state.FailedKeysByEntity.TryGetValue(pCol.LookupEntityKey, out var failedSet)
-                    && failedSet.Contains(parentVal.Trim())
+                    pCol.LookupEntityKey is null
+                    || !normalizedValues.TryGetValue(pCol.Key, out var parentVal)
+                    || string.IsNullOrWhiteSpace(parentVal)
                 )
                 {
-                    failedParentRef = $"{pCol.LookupEntityKey}:{parentVal.Trim()}";
-                    break;
+                    continue;
                 }
+
+                var trimmedParent = parentVal.Trim();
+                foreach (var targetKey in SplitLookupEntityKeys(pCol.LookupEntityKey))
+                {
+                    if (
+                        !string.Equals(targetKey, desc.EntityKey, StringComparison.OrdinalIgnoreCase)
+                        && state.FailedKeysByEntity.TryGetValue(targetKey, out var failedSet)
+                        && failedSet.Contains(trimmedParent)
+                    )
+                    {
+                        failedParentRef = $"{targetKey}:{trimmedParent}";
+                        break;
+                    }
+                }
+
+                if (failedParentRef is not null)
+                    break;
             }
 
             if (failedParentRef is not null)
@@ -143,23 +167,26 @@ public sealed partial class DataExchangeOrchestrator
                 new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
             );
 
-            var domainErrs = await sheetCtx.Provider.ValidateRowAsync(payload, sheetCtx.ExecutionContext);
-            if (domainErrs.Count > 0)
-            {
-                var firstErr = domainErrs[0];
-                sheetCtx.SheetRejectedRows.Add(
-                    new RejectedWorkbookRow(
-                        row.RowNumber,
-                        firstErr.ErrorCode,
-                        firstErr.ColumnKey,
-                        firstErr.ErrorMessage,
-                        null,
-                        RedactSensitiveRawCells(row.Cells, sheetCtx)
-                    )
-                );
-                RecordFailedKeys(state.FailedKeysByEntity, desc.EntityKey, extKey, natKey, secKeys);
-                continue;
-            }
+            candidateRows.Add((row, payload, selfDeferredCols, extKey, natKey, secKeys));
+        }
+
+        if (candidateRows.Count == 0)
+            return await SaveImportChunkProgressAsync(chunkRaw.Length, sheetCtx, state, hostCt);
+
+        // Resolve lookups & ExternalKey before domain validation and composite natural key deduplication
+        var candidatePayloads = candidateRows.Select(c => c.Payload).ToList();
+        await ResolveChunkLookupsAsync(
+            sheetCtx.TenantId,
+            desc,
+            candidatePayloads,
+            state.SessionResolvedKeys,
+            hostCt,
+            sheetCtx.Spec.Mode
+        );
+
+        foreach (var candidate in candidateRows)
+        {
+            var (row, payload, selfDeferredCols, extKey, natKey, secKeys) = candidate;
 
             // Intra-workbook uniqueness check across chunks BEFORE provider batch persistence
             var trimmedExtKey = !string.IsNullOrWhiteSpace(extKey) ? extKey.Trim() : null;
@@ -184,7 +211,7 @@ public sealed partial class DataExchangeOrchestrator
                 && sheetCtx.NaturalKeyColumns.Count > 0
             )
             {
-                compositeNatKey = BuildCompositeNaturalKey(sheetCtx.NaturalKeyColumns, normalizedValues);
+                compositeNatKey = BuildCompositeNaturalKey(sheetCtx.NaturalKeyColumns, payload);
                 if (compositeNatKey is not null && sheetCtx.SeenNaturalKeys.Contains(compositeNatKey))
                 {
                     var natColKey = sheetCtx.NaturalKeyColumn?.Key ?? sheetCtx.NaturalKeyColumns[0].Key;
@@ -202,6 +229,24 @@ public sealed partial class DataExchangeOrchestrator
                 }
             }
 
+            var domainErrs = await sheetCtx.Provider.ValidateRowAsync(payload, sheetCtx.ExecutionContext);
+            if (domainErrs.Count > 0)
+            {
+                var firstErr = domainErrs[0];
+                sheetCtx.SheetRejectedRows.Add(
+                    new RejectedWorkbookRow(
+                        row.RowNumber,
+                        firstErr.ErrorCode,
+                        firstErr.ColumnKey,
+                        firstErr.ErrorMessage,
+                        null,
+                        RedactSensitiveRawCells(row.Cells, sheetCtx)
+                    )
+                );
+                RecordFailedKeys(state.FailedKeysByEntity, desc.EntityKey, extKey, compositeNatKey ?? natKey, secKeys);
+                continue;
+            }
+
             if (trimmedExtKey is not null)
                 sheetCtx.SeenExternalKeys.Add(trimmedExtKey);
             if (compositeNatKey is not null)
@@ -212,8 +257,11 @@ public sealed partial class DataExchangeOrchestrator
                 var restoredValues = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
                 if (!string.IsNullOrWhiteSpace(extKey))
                     restoredValues["ExternalKey"] = extKey;
-                if (sheetCtx.NaturalKeyColumn is not null && !string.IsNullOrWhiteSpace(natKey))
-                    restoredValues[sheetCtx.NaturalKeyColumn.Key] = natKey;
+                foreach (var nkCol in sheetCtx.NaturalKeyColumns)
+                {
+                    if (payload.Values.TryGetValue(nkCol.Key, out var nkVal) && !string.IsNullOrWhiteSpace(nkVal))
+                        restoredValues[nkCol.Key] = nkVal;
+                }
                 foreach (var kv in selfDeferredCols)
                     restoredValues[kv.Key] = kv.Value;
 
@@ -230,8 +278,6 @@ public sealed partial class DataExchangeOrchestrator
         {
             return await SaveImportChunkProgressAsync(chunkRaw.Length, sheetCtx, state, hostCt);
         }
-
-        await ResolveChunkLookupsAsync(sheetCtx.TenantId, desc, chunkPayloads, state.SessionResolvedKeys, hostCt);
 
         if (sheetCtx.MappedCustomFieldKeys.Count > 0)
         {
@@ -253,6 +299,41 @@ public sealed partial class DataExchangeOrchestrator
 
     private static string? BuildCompositeNaturalKey(
         IReadOnlyList<DataExchangeColumnDescriptor> naturalKeyColumns,
+        DataExchangeRowPayload payload
+    )
+    {
+        if (naturalKeyColumns.Count == 0)
+            return null;
+
+        var parts = new string[naturalKeyColumns.Count];
+        var hasNonEmpty = false;
+        for (var i = 0; i < naturalKeyColumns.Count; i++)
+        {
+            var colKey = naturalKeyColumns[i].Key;
+            string val;
+            if (payload.ResolvedLookups.TryGetValue(colKey, out var resolvedId) && resolvedId != Guid.Empty)
+            {
+                val = resolvedId.ToString("N");
+                hasNonEmpty = true;
+            }
+            else if (payload.Values.TryGetValue(colKey, out var raw) && !string.IsNullOrWhiteSpace(raw))
+            {
+                val = raw.Trim().ToUpperInvariant();
+                hasNonEmpty = true;
+            }
+            else
+            {
+                val = string.Empty;
+            }
+
+            parts[i] = $"{colKey}={val}";
+        }
+
+        return hasNonEmpty ? string.Join('\u001F', parts) : null;
+    }
+
+    private static string? BuildCompositeNaturalKey(
+        IReadOnlyList<DataExchangeColumnDescriptor> naturalKeyColumns,
         IReadOnlyDictionary<string, string?> normalizedValues
     )
     {
@@ -265,7 +346,7 @@ public sealed partial class DataExchangeOrchestrator
         {
             var colKey = naturalKeyColumns[i].Key;
             var val = normalizedValues.TryGetValue(colKey, out var raw) && !string.IsNullOrWhiteSpace(raw)
-                ? raw.Trim()
+                ? raw.Trim().ToUpperInvariant()
                 : string.Empty;
             if (val.Length > 0)
                 hasNonEmpty = true;

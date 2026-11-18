@@ -8,7 +8,9 @@ public sealed record CrmPartyMaskedSummaryDto(
     string LegalNameEn,
     string? LegalNameAr,
     string PartyKind,
-    bool IsActive
+    bool IsActive,
+    string? PrimaryEmail = null,
+    string? PrimaryPhone = null
 );
 
 /// <summary>

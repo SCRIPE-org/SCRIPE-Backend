@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Communication.Application.Abstractions;
 using Communication.Application.Commands.Templates;
 using Communication.Domain.Interfaces;
@@ -444,7 +444,7 @@ public sealed class MessageTemplateOwnershipTests
 
             result.IsSuccess.Should().BeFalse();
             result.Error.Type.Should().Be(ErrorType.NotFound);
-            template.IsActive.Should().BeTrue("the global template must be left untouched");
+            template.IsActive.Should().BeTrue();
         }
 
         [Fact]

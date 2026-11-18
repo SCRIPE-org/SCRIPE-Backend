@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CustomFields.Application.Abstractions;
@@ -240,7 +240,7 @@ public sealed class CustomFieldScopeHttpPipelineTests
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         _factory.State.ByKey[key].Command.Scope.Should().BeNull();
-        _factory.State.ByKey[key].Command.IsGlobal.Should().BeTrue();
+        _factory.State.ByKey[key].Command.IsGlobal.Should().Be(true);
         _factory.State.ByKey[key].Decision.Scope.Should().Be(CustomFieldScope.Global);
     }
 

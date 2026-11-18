@@ -9,6 +9,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Account;
 
@@ -32,6 +33,7 @@ public sealed class DeactivateAccountCommandHandler
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly ISudoService? _sudoService;
+    private readonly ILogger<DeactivateAccountCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DeactivateAccountCommandHandler"/>.
@@ -49,7 +51,8 @@ public sealed class DeactivateAccountCommandHandler
         IMemoryCache? cache = null,
         IAccountRevocationCache? revocationCache = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
-        ISudoService? sudoService = null
+        ISudoService? sudoService = null,
+        ILogger<DeactivateAccountCommandHandler>? logger = null
     )
     {
         _currentUser = currentUser;
@@ -65,6 +68,7 @@ public sealed class DeactivateAccountCommandHandler
         _revocationCache = revocationCache;
         _auditHubSubscriptions = auditHubSubscriptions;
         _sudoService = sudoService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -143,17 +147,28 @@ public sealed class DeactivateAccountCommandHandler
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "Account Deactivated & Sessions Revoked",
-                "Your administrator account was marked unavailable for operations and all active sessions were revoked.",
-                NotificationType.Warning,
-                NotificationTarget.User,
-                userId: callerId,
-                tenantId: trackedAdmin.TenantId,
-                category: NotificationCategory.Security,
-                actionUrl: "/account/dossier",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Account Deactivated & Sessions Revoked",
+                    "Your administrator account was marked unavailable for operations and all active sessions were revoked.",
+                    NotificationType.Warning,
+                    NotificationTarget.User,
+                    userId: callerId,
+                    tenantId: trackedAdmin.TenantId,
+                    category: NotificationCategory.Security,
+                    actionUrl: "/account/dossier",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit account deactivation notification failed for admin {AdminId}.",
+                    callerId
+                );
+            }
         }
 
         return Result.Success();

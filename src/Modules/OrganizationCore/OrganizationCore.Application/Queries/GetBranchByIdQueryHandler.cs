@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using OrganizationCore.Application.DTOs;
+using OrganizationCore.Application.Mapping;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Queries;
@@ -16,19 +17,19 @@ public sealed class GetBranchByIdQueryHandler
 {
     private readonly IBranchRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetBranchByIdQueryHandler(
         IBranchRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
@@ -53,6 +54,6 @@ public sealed class GetBranchByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
         }
 
-        return _mapper.Map<BranchResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

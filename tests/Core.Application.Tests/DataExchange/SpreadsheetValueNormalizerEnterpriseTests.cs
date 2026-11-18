@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.DataExchange;
 
 namespace Core.Application.Tests.DataExchange;

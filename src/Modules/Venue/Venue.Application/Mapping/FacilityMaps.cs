@@ -5,7 +5,7 @@ using Venue.Domain.Entities;
 namespace Venue.Application.Mapping;
 
 /// <summary>
-/// Source-generated compile-time mapper for Venue Facility models using AstraFlow 2.3.0 Roslyn generator.
+/// Source-generated compile-time mapper for Venue Facility models using AstraFlow 2.4.7 Roslyn generator.
 /// Bridges domain entities via flat map models to support compile-time collection projections and SecureId encoding.
 /// </summary>
 public static partial class FacilityMaps

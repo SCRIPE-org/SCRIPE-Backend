@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -456,9 +456,7 @@ public class FieldVersionPublishTests
 
         result
             .IsSuccess.Should()
-            .BeFalse(
-                "the other tenant's enforcement must not be droppable by a publish they did not perform"
-            );
+            .BeFalse();
 
         using var verify = NewDb();
         (await verify.FieldVersions.FindAsync(v1.Id))!

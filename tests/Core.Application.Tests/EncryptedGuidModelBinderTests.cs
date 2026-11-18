@@ -1,5 +1,5 @@
 using API.Extensions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.Http;

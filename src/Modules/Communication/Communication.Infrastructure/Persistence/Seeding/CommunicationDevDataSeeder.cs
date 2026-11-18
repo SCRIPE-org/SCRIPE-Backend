@@ -77,6 +77,16 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 Msg = "Community Youth Sports: Grassroots pass reserved. Entry is free for youth under 16.",
                 CorrelationId = "RES-COMM-5001",
             },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                Channel = MessageChannel.SMS,
+                Provider = "Twilio",
+                ConfigJson = "{\"accountSid\":\"dev_twilio_acfc_mock_sid\",\"fromNumber\":\"+201100000000\"}",
+                Phone = "+201100000001",
+                Msg = "Arab Contractors FC: Stadium Pitch 1 slot confirmed at Othman Ahmed Othman Stadium!",
+                CorrelationId = "RES-ACFC-1001",
+            },
         };
 
         foreach (var cfg in channelConfigs)

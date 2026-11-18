@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CRM.Application.Queries.Settings;
 using TestCommon.Authorization;
@@ -38,7 +38,11 @@ public sealed class CrmSettingsAndCatalogSecurityTests
     [Fact]
     public async Task GetCrmGovernanceCatalog_ShouldSucceed_ForValidTenantContext()
     {
-        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("crm.overview.read");
         var handler = new GetCrmGovernanceCatalogQueryHandler(caller);
 
         var result = await handler.Handle(

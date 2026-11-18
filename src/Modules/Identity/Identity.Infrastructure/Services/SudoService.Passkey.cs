@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -48,10 +49,23 @@ public sealed partial class SudoService
             );
         }
 
-        var beginResult = await _webAuthnService.BeginAuthenticationWithOptionsAsync(
-            allowedCredentials,
-            ct: ct
-        );
+        PasskeyAuthenticationBeginResult beginResult;
+        try
+        {
+            beginResult = await _webAuthnService.BeginAuthenticationWithOptionsAsync(
+                allowedCredentials,
+                ct: ct
+            );
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            _logger.LogWarning(
+                ex,
+                "WebAuthn sudo challenge initiation failed for admin {AdminId}.",
+                adminId
+            );
+            return Error.Validation(ErrorCodes.ValidationFailed, ex.Message);
+        }
 
         var b64UrlChallenge = WebAuthnChallengeHelper.ToBase64Url(beginResult.Challenge);
         var challengeToken = WebAuthnChallengeHelper.ToBase64Url(RandomNumberGenerator.GetBytes(32));

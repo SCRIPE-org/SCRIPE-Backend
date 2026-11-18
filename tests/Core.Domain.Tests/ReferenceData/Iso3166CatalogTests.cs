@@ -1,5 +1,5 @@
 using System.Globalization;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.ReferenceData;
 
 namespace Core.Domain.Tests.ReferenceData;
@@ -46,17 +46,17 @@ public class Iso3166CatalogTests
                 .Alpha2Shape()
                 .IsMatch(c.Alpha2)
                 .Should()
-                .BeTrue($"{c.Alpha2} is an alpha-2 code");
+                .BeTrue();
             Iso3166
                 .Alpha3Shape()
                 .IsMatch(c.Alpha3)
                 .Should()
-                .BeTrue($"{c.Alpha3} is an alpha-3 code");
+                .BeTrue();
             Iso3166
                 .NumericShape()
                 .IsMatch(c.Numeric)
                 .Should()
-                .BeTrue($"{c.Numeric} is a numeric code");
+                .BeTrue();
         }
     }
 

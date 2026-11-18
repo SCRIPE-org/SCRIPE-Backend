@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -151,7 +151,7 @@ public sealed class RevokeSessionCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
+        await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
         _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
     }
 

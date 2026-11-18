@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using API.Middleware;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;

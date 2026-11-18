@@ -4,7 +4,6 @@ using System.Text;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
 using CRM.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.DataExchange;
 
@@ -121,10 +120,7 @@ internal static class CrmDataExchangeHelpers
 
         foreach (var candidate in Enum.GetValues<TEnum>())
         {
-            if (string.Equals(
-                    SpreadsheetValueNormalizer.NormalizeTokenKey(candidate.ToString()),
-                    normalizedKey,
-                    StringComparison.Ordinal))
+            if (string.Equals(SpreadsheetValueNormalizer.NormalizeTokenKey(candidate.ToString()), normalizedKey, StringComparison.Ordinal))
             {
                 value = candidate;
                 return true;
@@ -135,112 +131,54 @@ internal static class CrmDataExchangeHelpers
         return false;
     }
 
-    public static async Task<Dictionary<Guid, CrmPartyMaskedSummaryDto>> BatchResolvePartySummariesAsync(
+    public static Task<Dictionary<Guid, CrmPartyMaskedSummaryDto>> BatchResolvePartySummariesAsync(
         ICrmPartyReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
-    )
-    {
-        var result = new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
-        if (partyReadService is null)
-            return result;
+    ) => CrmDataExchangePartyBatchHelper.BatchResolvePartySummariesAsync(partyReadService, partyIds, ct);
 
-        var distinctIds = partyIds.Where(id => id != Guid.Empty).Distinct().ToList();
-        foreach (var pid in distinctIds)
-        {
-            var summary = await partyReadService.GetPartySummaryAsync(pid, ct);
-            if (summary is not null)
-                result[pid] = summary;
-        }
-
-        return result;
-    }
-
-    public static async Task<Dictionary<Guid, string>> BatchResolvePartyNamesAsync(
+    public static Task<Dictionary<Guid, string>> BatchResolvePartyNamesAsync(
         ICrmPartyReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
-    )
-    {
-        var summaries = await BatchResolvePartySummariesAsync(partyReadService, partyIds, ct);
-        var names = new Dictionary<Guid, string>(summaries.Count);
-        foreach (var (pid, summary) in summaries)
-        {
-            if (!string.IsNullOrWhiteSpace(summary.LegalNameEn))
-                names[pid] = summary.LegalNameEn;
-        }
+    ) => CrmDataExchangePartyBatchHelper.BatchResolvePartyNamesAsync(partyReadService, partyIds, ct);
 
-        return names;
-    }
-
-    public static async Task<Dictionary<Guid, string>> BatchResolveAccountNamesAsync(
+    public static Task<Dictionary<Guid, string>> BatchResolveAccountNamesAsync(
         CRMDbContext db,
         ICrmPartyReadService? partyReadService,
         Guid tenantId,
         IEnumerable<Guid> accountIds,
         CancellationToken ct
-    )
-    {
-        var result = new Dictionary<Guid, string>();
-        if (partyReadService is null)
-            return result;
+    ) => CrmDataExchangePartyBatchHelper.BatchResolveAccountNamesAsync(db, partyReadService, tenantId, accountIds, ct);
 
-        var distinctAccountIds = accountIds.Where(id => id != Guid.Empty).Distinct().ToList();
-        if (distinctAccountIds.Count == 0)
-            return result;
-
-        var accountParties = await db.AccountPartyRefs
-            .AsNoTracking()
-            .Where(a => a.TenantId == tenantId && !a.IsDeleted && distinctAccountIds.Contains(a.Id))
-            .Select(a => new { a.Id, a.PartyId })
-            .ToListAsync(ct);
-
-        if (accountParties.Count == 0)
-            return result;
-
-        var partyNames = await BatchResolvePartyNamesAsync(
-            partyReadService,
-            accountParties.Select(a => a.PartyId),
-            ct
-        );
-
-        foreach (var item in accountParties)
-        {
-            if (partyNames.TryGetValue(item.PartyId, out var name))
-                result[item.Id] = name;
-        }
-
-        return result;
-    }
-
-    public static async Task<Dictionary<Guid, (string? Email, string? Phone)>> BatchResolvePartyPrimaryContactsAsync(
+    public static Task<Dictionary<Guid, (string? Email, string? Phone)>> BatchResolvePartyPrimaryContactsAsync(
         ICrmPartyReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
+    ) => CrmDataExchangePartyBatchHelper.BatchResolvePartyPrimaryContactsAsync(partyReadService, partyIds, ct);
+
+    public static Task<Dictionary<Guid, string>> BatchResolveLeadDisplayNamesAsync(
+        CRMDbContext db,
+        Guid tenantId,
+        IEnumerable<Guid> leadIds,
+        CancellationToken ct
+    ) => CrmDataExchangePartyBatchHelper.BatchResolveLeadDisplayNamesAsync(db, tenantId, leadIds, ct);
+
+    public static void CollectContactPointUpdates(
+        List<BatchPartyContactPointRequestItem> target,
+        Guid partyId,
+        DataExchangeExecutionContext context,
+        IReadOnlyDictionary<string, string?> values
     )
     {
-        var result = new Dictionary<Guid, (string? Email, string? Phone)>();
-        if (partyReadService is null)
-            return result;
+        if (partyId == Guid.Empty)
+            return;
 
-        var distinctIds = partyIds.Where(id => id != Guid.Empty).Distinct().ToList();
-        foreach (var pid in distinctIds)
-        {
-            var cps = await partyReadService.GetPartyContactPointsAsync(pid, ct);
-            var email = cps
-                .Where(cp => string.Equals(cp.Kind, "Email", StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(cp => cp.IsPrimary)
-                .FirstOrDefault()
-                ?.Value;
-            var phone = cps
-                .Where(cp => string.Equals(cp.Kind, "Phone", StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(cp => cp.IsPrimary)
-                .FirstOrDefault()
-                ?.Value;
-            result[pid] = (email, phone);
-        }
+        if (HasMappedField(context, "Email") && NormalizeEmail(GetValue(values, "Email")) is { } email)
+            target.Add(new BatchPartyContactPointRequestItem(partyId, "Email", email, IsPrimary: true));
 
-        return result;
+        if (HasMappedField(context, "Phone") && NormalizePhone(GetValue(values, "Phone")) is { } phone)
+            target.Add(new BatchPartyContactPointRequestItem(partyId, "Phone", phone, IsPrimary: true));
     }
 
     public static async Task EnsurePartyContactPointsAsync(
@@ -258,42 +196,6 @@ internal static class CrmDataExchangeHelpers
             await partyWriteFacade.EnsureContactPointAsync(partyId, "Phone", phone, true, ct);
     }
 
-    public static async Task<Dictionary<Guid, string>> BatchResolveLeadDisplayNamesAsync(
-        CRMDbContext db,
-        Guid tenantId,
-        IEnumerable<Guid> leadIds,
-        CancellationToken ct
-    )
-    {
-        var distinctLeadIds = leadIds.Where(id => id != Guid.Empty).Distinct().ToList();
-        if (distinctLeadIds.Count == 0)
-            return new Dictionary<Guid, string>();
-
-        var rows = await db.Leads
-            .AsNoTracking()
-            .Where(l => l.TenantId == tenantId && !l.IsDeleted && distinctLeadIds.Contains(l.Id))
-            .Select(l => new { l.Id, l.Title, l.CompanyName, l.FirstName, l.LastName, l.Email })
-            .ToListAsync(ct);
-
-        var result = new Dictionary<Guid, string>(rows.Count);
-        foreach (var l in rows)
-        {
-            var fullName = string.Join(" ", new[] { l.FirstName, l.LastName }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            var display = !string.IsNullOrWhiteSpace(l.Title)
-                ? l.Title
-                : !string.IsNullOrWhiteSpace(l.CompanyName)
-                    ? l.CompanyName
-                    : !string.IsNullOrWhiteSpace(fullName)
-                        ? fullName
-                        : l.Email;
-
-            if (!string.IsNullOrWhiteSpace(display))
-                result[l.Id] = display;
-        }
-
-        return result;
-    }
-
     public static bool HasMappedField(DataExchangeExecutionContext context, string key) =>
         context.MappedFields.Contains(key);
 
@@ -309,9 +211,6 @@ internal static class CrmDataExchangeHelpers
         string code,
         string message
     ) => new(row.RowNumber, row.SheetName, columnKey, code, message);
-
-    public static string? MaskIfRestricted(IReadOnlySet<string> restricted, string fieldKey, string? value) =>
-        restricted.Contains(fieldKey) ? null : value;
 
     public static void TryAddColumn(
         IDictionary<string, string?> target,
@@ -355,12 +254,7 @@ internal static class CrmDataExchangeHelpers
         return string.IsNullOrWhiteSpace(normalized) ? null : normalized;
     }
 
-    public static bool TryValidatePhoneNumber(
-        string? raw,
-        int maxLength,
-        out string errorCode,
-        out string errorMessage
-    )
+    public static bool TryValidatePhoneNumber(string? raw, int maxLength, out string errorCode, out string errorMessage)
     {
         if (string.IsNullOrWhiteSpace(raw) || SpreadsheetValueNormalizer.IsNullPlaceholder(raw))
         {
@@ -377,8 +271,7 @@ internal static class CrmDataExchangeHelpers
             return false;
         }
 
-        var digitCount = digitsNormalized.Count(char.IsDigit);
-        if (digitCount < 6)
+        if (digitsNormalized.Count(char.IsDigit) < 6)
         {
             errorCode = "INVALID_PHONE";
             errorMessage = $"Phone value '{raw}' must contain at least 6 digits.";

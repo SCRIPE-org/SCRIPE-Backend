@@ -40,7 +40,36 @@ public sealed partial class UpdateOpportunityCommandHandler
             else
             {
                 var decryptedParty = _idEncryption.TryDecrypt(request.PartyId);
-                if (decryptedParty.HasValue && decryptedParty.Value != Guid.Empty)
+                if (!decryptedParty.HasValue || decryptedParty.Value == Guid.Empty)
+                {
+                    return (
+                        null,
+                        null,
+                        Error.Validation(
+                            "CRM_INVALID_PARTY_ID",
+                            "The specified party ID is invalid."
+                        )
+                    );
+                }
+
+                if (_partyReadService != null)
+                {
+                    var verifiedParty =
+                        await CRM.Application.Common.CrmReferenceValidationHelper.ResolveTenantPartyAsync(
+                            tenantId,
+                            decryptedParty.Value,
+                            _partyReadService,
+                            _accountPartyRefRepository,
+                            null,
+                            ct
+                        );
+                    if (verifiedParty.IsFailure)
+                    {
+                        return (null, null, verifiedParty.Error);
+                    }
+                    newPartyId = verifiedParty.Value;
+                }
+                else
                 {
                     newPartyId = decryptedParty.Value;
                 }
@@ -68,21 +97,42 @@ public sealed partial class UpdateOpportunityCommandHandler
             else
             {
                 var decryptedAcc = _idEncryption.TryDecrypt(request.AccountId);
-                if (decryptedAcc.HasValue && decryptedAcc.Value != Guid.Empty)
+                if (!decryptedAcc.HasValue || decryptedAcc.Value == Guid.Empty)
                 {
-                    newAccountId = decryptedAcc.Value;
-                    var accountRef = await _accountPartyRefRepository.GetByIdAsync(
-                        newAccountId.Value,
-                        ct
+                    return (
+                        null,
+                        null,
+                        Error.Validation(
+                            "CRM_INVALID_ACCOUNT_ID",
+                            "The specified account ID is invalid."
+                        )
                     );
-                    if (
-                        accountRef != null
-                        && accountRef.TenantId == tenantId
-                        && !newPartyId.HasValue
-                    )
-                    {
-                        newPartyId = accountRef.PartyId;
-                    }
+                }
+
+                var accountRef = await _accountPartyRefRepository.GetByIdAsync(
+                    decryptedAcc.Value,
+                    ct
+                );
+                if (
+                    accountRef == null
+                    || accountRef.IsDeleted
+                    || accountRef.TenantId != tenantId
+                )
+                {
+                    return (
+                        null,
+                        null,
+                        Error.Validation(
+                            "CRM_INVALID_ACCOUNT_ID",
+                            "The specified customer account was not found in the active workspace."
+                        )
+                    );
+                }
+
+                newAccountId = accountRef.Id;
+                if (!newPartyId.HasValue && accountRef.PartyId != Guid.Empty)
+                {
+                    newPartyId = accountRef.PartyId;
                 }
             }
         }

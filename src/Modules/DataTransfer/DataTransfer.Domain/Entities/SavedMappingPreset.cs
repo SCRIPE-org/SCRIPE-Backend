@@ -5,7 +5,7 @@ namespace DataTransfer.Domain.Entities;
 /// <summary>
 /// Saved tenant column mapping + transform preset for repeatable recurring imports.
 /// </summary>
-public class SavedMappingPreset : AuditableEntity<Guid>, ITenantAwareEntity
+public class SavedMappingPreset : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
 {
     private Guid? _tenantId;
 
@@ -31,4 +31,6 @@ public class SavedMappingPreset : AuditableEntity<Guid>, ITenantAwareEntity
     public string MappingJson { get; set; } = "[]";
     public bool IsDefault { get; set; }
     public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
+
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

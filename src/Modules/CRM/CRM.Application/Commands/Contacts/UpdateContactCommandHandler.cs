@@ -28,6 +28,7 @@ public sealed partial class UpdateContactCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmPartyReadService _partyReadService;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
+    private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
 
     public UpdateContactCommandHandler(
         ICrmContactPartyRefRepository contactRepository,
@@ -37,7 +38,8 @@ public sealed partial class UpdateContactCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICrmPartyReadService partyReadService,
-        ICrmIdempotencyStore? idempotencyStore = null
+        ICrmIdempotencyStore? idempotencyStore = null,
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
     )
     {
         _contactRepository = contactRepository;
@@ -48,6 +50,7 @@ public sealed partial class UpdateContactCommandHandler
         _idEncryption = idEncryption;
         _partyReadService = partyReadService;
         _idempotencyStore = idempotencyStore;
+        _referenceGuard = referenceGuard;
     }
 
     public async Task<Result<CrmContactDto>> Handle(
@@ -70,6 +73,17 @@ public sealed partial class UpdateContactCommandHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.contacts.update")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.contacts.update."
             );
         }
 
@@ -177,18 +191,23 @@ public sealed partial class UpdateContactCommandHandler
             else
             {
                 var decAcc = _idEncryption.TryDecrypt(request.PrimaryAccountId);
-                if (decAcc.HasValue && decAcc.Value != Guid.Empty)
+                if (!decAcc.HasValue || decAcc.Value == Guid.Empty)
                 {
-                    var acc = await _accountRepository.GetByIdAsync(decAcc.Value, ct);
-                    if (acc == null || acc.TenantId != tenantId.Value || acc.IsDeleted)
-                    {
-                        return Error.NotFound(
-                            "CRM_ACCOUNT_NOT_FOUND",
-                            "The specified primary account does not exist."
-                        );
-                    }
-                    contact.PrimaryAccountId = decAcc.Value;
+                    return Error.Validation(
+                        "CRM_INVALID_ACCOUNT_ID",
+                        "The specified primary account ID is invalid."
+                    );
                 }
+
+                var acc = await _accountRepository.GetByIdAsync(decAcc.Value, ct);
+                if (acc == null || acc.TenantId != tenantId.Value || acc.IsDeleted)
+                {
+                    return Error.NotFound(
+                        "CRM_ACCOUNT_NOT_FOUND",
+                        "The specified primary account does not exist."
+                    );
+                }
+                contact.PrimaryAccountId = decAcc.Value;
             }
         }
 
@@ -210,19 +229,53 @@ public sealed partial class UpdateContactCommandHandler
         if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
         {
             var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
-            if (decOwner.HasValue && decOwner.Value != Guid.Empty)
+            if (!decOwner.HasValue || decOwner.Value == Guid.Empty)
             {
-                contact.OwnerUserId = decOwner.Value;
+                return Error.Validation(
+                    "CRM_CONTACT_INVALID_OWNER",
+                    "Invalid owner user identifier."
+                );
             }
+
+            if (_referenceGuard != null)
+            {
+                var ownerErr = await _referenceGuard.VerifyActiveUserAsync(
+                    tenantId.Value,
+                    decOwner.Value,
+                    ct
+                );
+                if (ownerErr != null)
+                {
+                    return ownerErr;
+                }
+            }
+            contact.OwnerUserId = decOwner.Value;
         }
 
         if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
         {
             var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
-            if (decTeam.HasValue && decTeam.Value != Guid.Empty)
+            if (!decTeam.HasValue || decTeam.Value == Guid.Empty)
             {
-                contact.OwnerTeamId = decTeam.Value;
+                return Error.Validation(
+                    "CRM_CONTACT_INVALID_TEAM",
+                    "Invalid owner team identifier."
+                );
             }
+
+            if (_referenceGuard != null)
+            {
+                var teamErr = await _referenceGuard.VerifyActiveTeamAsync(
+                    tenantId.Value,
+                    decTeam.Value,
+                    ct
+                );
+                if (teamErr != null)
+                {
+                    return teamErr;
+                }
+            }
+            contact.OwnerTeamId = decTeam.Value;
         }
 
         contact.AdvanceRowVersion();

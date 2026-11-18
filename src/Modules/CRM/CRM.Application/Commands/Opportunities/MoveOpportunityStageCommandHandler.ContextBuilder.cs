@@ -105,9 +105,22 @@ public sealed partial class MoveOpportunityStageCommandHandler
             }
         }
 
-        var approvedByRoles = new HashSet<string>(userRoles, StringComparer.OrdinalIgnoreCase);
+        var approvedByRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (
-            recordFields.TryGetValue("approvedByRoles", out var rawApproved)
+            !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
+            || _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("crm.opportunities.stage.override")
+        )
+        {
+            foreach (var r in userRoles)
+            {
+                approvedByRoles.Add(r);
+            }
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
+            && recordFields.TryGetValue("approvedByRoles", out var rawApproved)
             && !string.IsNullOrWhiteSpace(rawApproved)
         )
         {
@@ -123,21 +136,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         var allActivitiesCompleted = true;
-        if (
-            recordFields.TryGetValue("allActivitiesCompleted", out var rawAllCompleted)
-            && bool.TryParse(rawAllCompleted, out var parsedAllCompleted)
-        )
-        {
-            allActivitiesCompleted = parsedAllCompleted;
-        }
-        else if (
-            recordFields.TryGetValue("hasOpenSubtasks", out var rawOpenSubtasks)
-            && string.Equals(rawOpenSubtasks, "true", StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            allActivitiesCompleted = false;
-        }
-        else if (_activityRepository != null)
+        if (_activityRepository != null)
         {
             var activities = await _activityRepository.GetActivitiesByParentAsync(
                 null,
@@ -147,38 +146,81 @@ public sealed partial class MoveOpportunityStageCommandHandler
             );
             if (activities is { Count: > 0 })
             {
-                allActivitiesCompleted = !activities.Any(a =>
-                    !string.IsNullOrWhiteSpace(a.MetadataJson)
-                    && (
-                        a.MetadataJson.Contains(
-                            "\"status\":\"Open\"",
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                        || a.MetadataJson.Contains(
-                            "\"isCompleted\":false",
-                            StringComparison.OrdinalIgnoreCase
+                var workItemIds = activities
+                    .Where(a => a.WorkItemRefId.HasValue && a.WorkItemRefId.Value != Guid.Empty)
+                    .Select(a => a.WorkItemRefId!.Value)
+                    .Distinct()
+                    .ToList();
+
+                if (workItemIds.Count > 0 && _followUpTaskService != null)
+                {
+                    var liveStatuses = await _followUpTaskService.GetWorkItemStatusesAsync(
+                        workItemIds,
+                        ct
+                    );
+                    if (liveStatuses.IsFailure)
+                    {
+                        allActivitiesCompleted = false;
+                    }
+                    else
+                    {
+                        foreach (var wiId in workItemIds)
+                        {
+                            if (
+                                !liveStatuses.Value.TryGetValue(wiId, out var status)
+                                || (
+                                    !string.Equals(
+                                        status,
+                                        "Completed",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                    && !string.Equals(
+                                        status,
+                                        "Done",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                    && !string.Equals(
+                                        status,
+                                        "Cancelled",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                )
+                            )
+                            {
+                                allActivitiesCompleted = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (
+                    allActivitiesCompleted
+                    && activities.Any(a =>
+                        !a.WorkItemRefId.HasValue
+                        && !string.IsNullOrWhiteSpace(a.MetadataJson)
+                        && (
+                            a.MetadataJson.Contains(
+                                "\"status\":\"Open\"",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            || a.MetadataJson.Contains(
+                                "\"isCompleted\":false",
+                                StringComparison.OrdinalIgnoreCase
+                            )
                         )
                     )
-                );
+                )
+                {
+                    allActivitiesCompleted = false;
+                }
             }
         }
 
-        bool hasManagerApproval;
-        if (
-            recordFields.TryGetValue("hasManagerApproval", out var rawMgrApproval)
-            && bool.TryParse(rawMgrApproval, out var parsedMgrApproval)
-        )
-        {
-            hasManagerApproval = parsedMgrApproval;
-        }
-        else
-        {
-            hasManagerApproval =
-                !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
-                || _currentUser.IsSystemProtectedAdmin
-                || _currentUser.HasPermission("crm.opportunities.stage.override")
-                || approvedByRoles.Count > 0;
-        }
+        bool hasManagerApproval =
+            !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
+            || _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("crm.opportunities.stage.override");
 
         bool hasActiveQuote;
         if (
@@ -195,8 +237,11 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     recordFields.TryGetValue("quoteId", out var qId)
                     && !string.IsNullOrWhiteSpace(qId)
                 )
-                || !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef)
-                || opportunity.SolutionFitConfirmed;
+                || (
+                    recordFields.TryGetValue("custom:quoteId", out var cqId)
+                    && !string.IsNullOrWhiteSpace(cqId)
+                )
+                || !string.IsNullOrWhiteSpace(opportunity.ApprovalEvidenceRef);
         }
 
         return new WorkflowEvaluationContext(

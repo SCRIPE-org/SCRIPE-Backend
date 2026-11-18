@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Services;
 using Hrms.Application.Services;
@@ -394,7 +394,7 @@ public class HrmsStaffLookupProviderTests
     {
         // staff.IsActive is StaffMember's own `new bool IsActive`, shadowing Entity<TId>.IsActive rather
         // than inheriting it -- CreateStaffMemberCommandHandler and UpdateStaffMemberCommandHandler both
-        // write it from the request DTO, and StaffMemberMappingRule renders the same property on the
+        // write it from the request DTO, and StaffMemberMaps renders the same property on the
         // staff list screen. A hardcoded true here would offer a deactivated staff member in the picker
         // as if nothing were wrong, and the picker and the screen would disagree about this one row.
         var staff = Staff("Ahmed", "Ali");

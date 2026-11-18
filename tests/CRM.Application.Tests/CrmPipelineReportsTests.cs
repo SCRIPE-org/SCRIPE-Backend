@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
@@ -33,6 +33,7 @@ public sealed class CrmPipelineReportsTests
     {
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
+        _currentUser.HasPermission("crm.reports.read").Returns(true);
 
         var pipelineId = Guid.NewGuid();
         var pipeline = new CrmPipeline
@@ -362,6 +363,7 @@ public sealed class CrmPipelineReportsTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
+                ActorUserId = _userId,
                 ActivityKind = SalesActivityKind.Note,
                 Summary = "Note 1",
             },
@@ -369,6 +371,7 @@ public sealed class CrmPipelineReportsTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
+                ActorUserId = _userId,
                 ActivityKind = SalesActivityKind.CallLog,
                 Summary = "Call 1",
             },
@@ -376,6 +379,7 @@ public sealed class CrmPipelineReportsTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
+                ActorUserId = _userId,
                 ActivityKind = SalesActivityKind.MeetingLog,
                 Summary = "Meeting 1",
             },
@@ -383,6 +387,7 @@ public sealed class CrmPipelineReportsTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
+                ActorUserId = _userId,
                 ActivityKind = SalesActivityKind.CommunicationSent,
                 Summary = "Email 1",
             },
@@ -390,6 +395,7 @@ public sealed class CrmPipelineReportsTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
+                ActorUserId = _userId,
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = "FollowUp 1",
             },

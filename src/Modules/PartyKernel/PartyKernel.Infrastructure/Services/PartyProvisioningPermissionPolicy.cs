@@ -1,0 +1,49 @@
+using Core.Application.Abstractions;
+
+namespace PartyKernel.Infrastructure.Services;
+
+/// <summary>
+/// Declarative caller authorization policy for cross-module party provisioning.
+/// Maps party-kernel capabilities and authorized integration caller scopes without scattering
+/// module permission strings across persistence write helpers.
+/// </summary>
+internal static class PartyProvisioningPermissionPolicy
+{
+    private static readonly string[] PersonCapabilityPermissions =
+    [
+        "party-people.create",
+        "party-people.import",
+        "parties.create",
+        "crm.contacts.create",
+        "crm.contacts.import",
+        "crm.contacts.update",
+        "crm.leads.convert",
+        "crm.leads.update",
+    ];
+
+    private static readonly string[] OrganizationCapabilityPermissions =
+    [
+        "party-organizations.create",
+        "party-organizations.import",
+        "parties.create",
+        "crm.accounts.create",
+        "crm.accounts.import",
+        "crm.accounts.update",
+        "crm.leads.convert",
+    ];
+
+    public static bool CanProvisionParty(ICurrentUser currentUser, bool isPerson)
+    {
+        if (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin)
+            return true;
+
+        var capabilities = isPerson ? PersonCapabilityPermissions : OrganizationCapabilityPermissions;
+        foreach (var permission in capabilities)
+        {
+            if (currentUser.HasPermission(permission))
+                return true;
+        }
+
+        return false;
+    }
+}

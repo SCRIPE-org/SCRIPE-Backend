@@ -1,6 +1,6 @@
 using API.Controllers;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -180,7 +180,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -210,7 +210,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -238,7 +238,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.Required);
     }
@@ -266,7 +266,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -296,7 +296,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -361,7 +361,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         // Error.Validation (-> 422 via ErrorResponse.FromError), never let an exception
         // escape the validation loop and land on the calling handler's DbUpdateException-only
         // catch, which would surface as an uncaught, un-localized 500.
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -392,7 +392,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             ValidatorParam: "AE"
         );
         var aeResult = await controller.CreateCustomField(aeRequest, CancellationToken.None);
-        var aeObjectResult = aeResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var aeObjectResult = aeResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
 
         var genericRequest = new CreateCustomFieldRequest(
             EntityTypeKey,
@@ -412,7 +412,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             genericRequest,
             CancellationToken.None
         );
-        var genericObjectResult = genericResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var genericObjectResult = genericResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
 
         // Both reject with the same status code and the same machine-readable ErrorCode --
         // the whole point of this proof is that they do NOT share the same human-readable

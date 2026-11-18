@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Reports;
 using Compliance.Domain.Entities;
@@ -63,9 +63,7 @@ public sealed class GenerateComplianceReportCommandHandlerTests
         saved.Should().NotBeNull();
         saved!
             .TenantId.Should()
-            .BeNull(
-                "a no-tenant caller generates a genuine global report, not a Guid.Empty-tenant row"
-            );
+            .BeNull();
 
         // The real bug: previously the quota was checked against request.TenantId with no
         // no-tenant guard at all, and the controller coalesced a no-tenant caller to Guid.Empty

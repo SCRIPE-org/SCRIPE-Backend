@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Integrations.Application.DTOs;
+using Integrations.Application.Mapping;
 using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
@@ -16,19 +17,19 @@ public sealed class GetIntegrationByIdQueryHandler
 {
     private readonly IIntegrationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetIntegrationByIdQueryHandler(
         IIntegrationRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
@@ -53,6 +54,6 @@ public sealed class GetIntegrationByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("integration"));
         }
 
-        return _mapper.Map<IntegrationResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

@@ -43,7 +43,8 @@ public static partial class CrmLeadDtoMapper
         CrmLead lead,
         HashSet<string> restrictedFields,
         IIdEncryptionService idEncryption,
-        bool isReplay = false
+        bool isReplay = false,
+        CRM.Application.Common.CrmRecordDisplayNames? displayNames = null
     )
     {
         var maskedFieldKeys = new List<string>();
@@ -118,13 +119,32 @@ public static partial class CrmLeadDtoMapper
         var rowVersionBase64 =
             lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
 
+        var fullName = $"{lead.FirstName} {lead.LastName}".Trim();
+        var accountDisplayName =
+            displayNames?.AccountDisplayName
+            ?? (!string.IsNullOrWhiteSpace(lead.CompanyName)
+                ? lead.CompanyName.Trim()
+                : !string.IsNullOrWhiteSpace(lead.SubmissionCompanyName)
+                    ? lead.SubmissionCompanyName.Trim()
+                    : null);
+        var primaryContactName =
+            displayNames?.PrimaryContactName
+            ?? (!string.IsNullOrWhiteSpace(fullName)
+                ? fullName
+                : !string.IsNullOrWhiteSpace(lead.SubmissionContactName)
+                    ? lead.SubmissionContactName.Trim()
+                    : null);
+        var partyDisplayName =
+            displayNames?.PartyDisplayName ?? accountDisplayName ?? primaryContactName;
+        var ownerDisplayName = displayNames?.OwnerDisplayName;
+
         var dto = new CrmLeadDtoModel
         {
             Id = encryptedId,
             Title = lead.Title,
             FirstName = lead.FirstName,
             LastName = lead.LastName,
-            FullName = $"{lead.FirstName} {lead.LastName}".Trim(),
+            FullName = fullName,
             CompanyName = lead.CompanyName,
             SubmissionCompanyName = lead.SubmissionCompanyName,
             SubmissionContactName = lead.SubmissionContactName,
@@ -172,6 +192,10 @@ public static partial class CrmLeadDtoMapper
                 : lead.Status.ToString(),
             StageLabelArSnapshot = lead.StageLabelArSnapshot,
             EnteredStageAtUtc = lead.EnteredStageAtUtc ?? lead.CreatedAt,
+            PartyDisplayName = partyDisplayName,
+            AccountDisplayName = accountDisplayName,
+            PrimaryContactName = primaryContactName,
+            OwnerDisplayName = ownerDisplayName,
         }.ToDtoProjection();
 
         return new CrmLeadDto(
@@ -222,7 +246,12 @@ public static partial class CrmLeadDtoMapper
             StageKey: dto.StageKey,
             StageLabelEnSnapshot: dto.StageLabelEnSnapshot,
             StageLabelArSnapshot: dto.StageLabelArSnapshot,
-            EnteredStageAtUtc: dto.EnteredStageAtUtc
+            EnteredStageAtUtc: dto.EnteredStageAtUtc,
+            TriggerDealConversion: false,
+            PartyDisplayName: dto.PartyDisplayName,
+            AccountDisplayName: dto.AccountDisplayName,
+            PrimaryContactName: dto.PrimaryContactName,
+            OwnerDisplayName: dto.OwnerDisplayName
         );
     }
 

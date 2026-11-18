@@ -1,5 +1,5 @@
 using System.Net.Http;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
 using Identity.Infrastructure.Persistence;
@@ -90,7 +90,7 @@ public class DevSeedExhaustiveVerificationTests
 
         // 2. Tenants: All 5 tenants must exist
         var tenants = await identityCtx.Tenants.IgnoreQueryFilters().ToListAsync();
-        tenants.Select(t => t.Id).Should().Contain(DevSeedConstants.AllTenantIds);
+        tenants.Select(t => t.Id).Should().Contain(DevSeedConstants.AllTenantIds.ToArray());
 
         // 3. For EACH of the 5 tenants: Only ONE protected tenant admin
         foreach (var tenantId in DevSeedConstants.AllTenantIds)

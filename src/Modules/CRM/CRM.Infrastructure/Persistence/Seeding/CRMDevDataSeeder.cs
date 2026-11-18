@@ -42,6 +42,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         await SeedFalconCrmDataAsync(context, logger, ct);
         await SeedApexCrmDataAsync(context, logger, ct);
         await SeedCommunityCrmDataAsync(context, logger, ct);
+        await SeedArabContractorsCrmDataAsync(context, logger, ct);
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation("CRM development seeding complete ✅");

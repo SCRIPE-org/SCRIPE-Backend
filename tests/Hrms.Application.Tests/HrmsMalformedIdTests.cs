@@ -1,4 +1,5 @@
 using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -55,7 +56,7 @@ public sealed class HrmsMalformedIdTests
         var handler = new GetStaffMemberByIdQueryHandler(
             Substitute.For<IStaffMemberRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -126,7 +127,7 @@ public sealed class HrmsMalformedIdTests
         var handler = new GetCertificationByIdQueryHandler(
             Substitute.For<ICertificationRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -204,7 +205,7 @@ public sealed class HrmsMalformedIdTests
         var handler = new GetEmploymentRecordByIdQueryHandler(
             Substitute.For<IEmploymentRecordRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -281,7 +282,7 @@ public sealed class HrmsMalformedIdTests
         var handler = new GetQualificationByIdQueryHandler(
             Substitute.For<IQualificationRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -358,7 +359,7 @@ public sealed class HrmsMalformedIdTests
         var handler = new GetStaffAssignmentByIdQueryHandler(
             Substitute.For<IStaffAssignmentRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -438,7 +439,7 @@ public sealed class HrmsMalformedIdTests
         var handler = new GetStaffAvailabilityByIdQueryHandler(
             Substitute.For<IStaffAvailabilityRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -516,7 +517,7 @@ public sealed class HrmsMalformedIdTests
         var handler = new GetStaffCompetencyByIdQueryHandler(
             Substitute.For<IStaffCompetencyRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 

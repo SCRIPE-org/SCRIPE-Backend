@@ -63,7 +63,7 @@ public class DataTransferDevDataSeeder : IModuleDevDataSeeder
 
         DataExchangeColumnMapping[] contactMappings =
         [
-            new("Legal Name (EN)", "LegalNameEn", trimRule),
+            new("Legal Name (EN)", "FullNameEn", trimRule),
             new("Work Email", "Email", trimLowerRule),
             new("Job Title", "JobTitleSnapshot", trimRule),
             new("Department", "DepartmentName", trimRule),
@@ -94,6 +94,22 @@ public class DataTransferDevDataSeeder : IModuleDevDataSeeder
                 IsDefault = true,
                 CreatedAt = seededAtUtc.AddMinutes(5),
                 CreatedBy = DevSeedConstants.AhlySuperAdminId,
+            },
+            new SavedMappingPreset
+            {
+                Id = DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "datatransfer.preset",
+                    1
+                ),
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                EntityKey = "crm.lead",
+                Name = "Arab Contractors FC Commercial Lead Intake (Default)",
+                ImportMode = nameof(DataExchangeImportMode.Upsert),
+                MappingJson = JsonSerializer.Serialize(leadMappings, JsonOptions),
+                IsDefault = true,
+                CreatedAt = seededAtUtc.AddMinutes(10),
+                CreatedBy = DevSeedConstants.ArabContractorsSuperAdminId,
             },
         };
 

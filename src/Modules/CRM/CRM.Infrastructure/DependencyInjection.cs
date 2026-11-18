@@ -87,6 +87,14 @@ public static class DependencyInjection
             Core.Application.Abstractions.Crm.ICrmFollowUpTaskService,
             FallbackCrmFollowUpTaskService
         >(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
+            Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader,
+            FallbackCrmTenantUserLookupReader
+        >(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
+            Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader,
+            FallbackCrmTenantTeamLookupReader
+        >(services);
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CRMSoftDeleteCleanupJob>();

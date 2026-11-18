@@ -216,11 +216,9 @@ public sealed class CustomFieldPropertyForwardingTests
         )
         {
             PublicProps(type)
+                .Select(p => p.Name)
                 .Should()
-                .Contain(
-                    p => p.Name == "ReferenceTargetEntityTypeKey",
-                    $"{type.Name} must carry the reference target pin"
-                );
+                .Contain("ReferenceTargetEntityTypeKey");
         }
     }
 

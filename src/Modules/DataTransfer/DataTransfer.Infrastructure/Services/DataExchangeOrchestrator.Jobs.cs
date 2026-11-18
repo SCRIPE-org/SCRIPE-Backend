@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Application.Mapping;
 using DataTransfer.Domain.Entities;
@@ -58,13 +59,13 @@ public sealed partial class DataExchangeOrchestrator
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLowerInvariant();
+            var pattern = $"%{EscapeLikePattern(search.Trim())}%";
             query = query.Where(j =>
-                j.EntityKey.ToLower().Contains(term)
-                || (j.OriginalFileName != null && j.OriginalFileName.ToLower().Contains(term))
-                || (j.ErrorSummary != null && j.ErrorSummary.ToLower().Contains(term))
-                || j.ImportMode.ToLower().Contains(term)
-                || j.FileFormat.ToLower().Contains(term)
+                EF.Functions.Like(j.EntityKey, pattern)
+                || (j.OriginalFileName != null && EF.Functions.Like(j.OriginalFileName, pattern))
+                || (j.ErrorSummary != null && EF.Functions.Like(j.ErrorSummary, pattern))
+                || EF.Functions.Like(j.ImportMode, pattern)
+                || EF.Functions.Like(j.FileFormat, pattern)
             );
         }
 
@@ -206,11 +207,39 @@ public sealed partial class DataExchangeOrchestrator
             }
         }
 
+        if (!_currentUser.IsSystemProtectedAdmin)
+        {
+            var flsGate = await ValidateDownloadArtifactFieldClearanceAsync(
+                job,
+                parsedSheets,
+                entityKeysToVerify,
+                isRejected,
+                tenantId,
+                ct
+            );
+            if (flsGate.IsFailure)
+                return Result.Failure<DataExchangeStreamFile>(flsGate.Error);
+        }
+
         var blobKey = isRejected ? job.RejectedBlobKey : job.ExportBlobKey;
         if (string.IsNullOrWhiteSpace(blobKey))
             return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.ArtifactUnavailable", "Requested artifact is unavailable or expired."));
 
-        var stream = await _blobStorage.DownloadAsync(BlobContainer, blobKey, ct);
+        Stream? stream;
+        try
+        {
+            stream = await _blobStorage.DownloadAsync(BlobContainer, blobKey, ct);
+        }
+        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
+        {
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.ServiceUnavailable(
+                    "DataTransfer.StorageUnavailable",
+                    "Temporary storage outage while downloading artifact. Please retry."
+                )
+            );
+        }
+
         if (stream is null)
             return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.ArtifactUnavailable", "Requested artifact could not be loaded from storage."));
 
@@ -219,6 +248,289 @@ public sealed partial class DataExchangeOrchestrator
             : $"{job.EntityKey.Replace('.', '-')}-export-{job.Id:N}.{job.FileFormat}";
 
         return Result.Success(new DataExchangeStreamFile(stream, FormatToContentType(ParseFormat(isRejected ? "xlsx" : job.FileFormat)), fileName));
+    }
+
+    private async Task<Result> ValidateDownloadArtifactFieldClearanceAsync(
+        DataTransferJob job,
+        IReadOnlyList<DataExchangeSheetMappingInputDto> parsedSheets,
+        IReadOnlySet<string> entityKeysToVerify,
+        bool isRejected,
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        DataTransferActorSnapshot? creatorSnapshot = null;
+        if (!string.IsNullOrWhiteSpace(job.ActorSnapshotJson))
+        {
+            try
+            {
+                creatorSnapshot = JsonSerializer.Deserialize<DataTransferActorSnapshot>(job.ActorSnapshotJson, JsonOpts);
+            }
+            catch (JsonException)
+            {
+                creatorSnapshot = null;
+            }
+        }
+
+        HashSet<string>? selectedExportCols = null;
+        Dictionary<string, HashSet<string>>? mappedImportColsByEntity = null;
+
+        if (!isRejected && !string.IsNullOrWhiteSpace(job.MappingJson))
+        {
+            try
+            {
+                var exportReq = JsonSerializer.Deserialize<DataExchangeExportRequestDto>(job.MappingJson, JsonOpts);
+                if (exportReq?.SelectedColumns is { Count: > 0 })
+                    selectedExportCols = exportReq.SelectedColumns.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+            catch (JsonException)
+            {
+                selectedExportCols = null;
+            }
+        }
+        else if (isRejected)
+        {
+            mappedImportColsByEntity = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var sheet in parsedSheets)
+            {
+                if (!mappedImportColsByEntity.TryGetValue(sheet.EntityKey, out var set))
+                {
+                    set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    mappedImportColsByEntity[sheet.EntityKey] = set;
+                }
+                foreach (var m in sheet.Mappings)
+                {
+                    if (!string.IsNullOrWhiteSpace(m.TargetFieldKey))
+                        set.Add(m.TargetFieldKey);
+                }
+            }
+
+            if (mappedImportColsByEntity.Count == 0 && !string.IsNullOrWhiteSpace(job.MappingJson))
+            {
+                try
+                {
+                    var singleMappings = JsonSerializer.Deserialize<List<DataExchangeColumnMapping>>(job.MappingJson, JsonOpts);
+                    if (singleMappings is { Count: > 0 })
+                    {
+                        mappedImportColsByEntity[job.EntityKey] = singleMappings
+                            .Where(m => !string.IsNullOrWhiteSpace(m.TargetFieldKey))
+                            .Select(m => m.TargetFieldKey)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    }
+                }
+                catch (JsonException)
+                {
+                    // Fallback to full entity verification when mapping payload is unavailable
+                }
+            }
+        }
+
+        var callerCanViewSensitive = _currentUser.HasPermission("custom-fields.view-sensitive");
+        var creatorCouldViewSensitive =
+            creatorSnapshot is null
+            || creatorSnapshot.CanViewSensitiveCustomFields
+            || creatorSnapshot.IsSystemProtectedAdmin;
+        var effectiveCreatorSnapshot =
+            creatorSnapshot
+            ?? new DataTransferActorSnapshot(
+                UserId: Guid.Empty,
+                Username: "unknown",
+                IsAdmin: true,
+                IsSuperAdmin: false,
+                IsSystemProtectedAdmin: false,
+                ClaimTenantId: tenantId,
+                ContextTenantId: tenantId,
+                TenantHierarchyPath: null,
+                IncludeChildTenants: false,
+                IpAddress: null,
+                UserAgent: null,
+                Roles: [],
+                Permissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                IsMembershipContext: false,
+                RestrictedFields: new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                PermissionScopes: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                CanViewSensitiveCustomFields: true,
+                EffectivePermissions: new HashSet<string>(["custom-fields.view-sensitive"], StringComparer.OrdinalIgnoreCase)
+            );
+
+        static bool HasRestrictedFieldMatch(IReadOnlySet<string> set, string field)
+        {
+            if (set.Contains(field))
+                return true;
+
+            return field.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+                ? set.Contains(field[3..])
+                : set.Contains("cf:" + field);
+        }
+
+        foreach (var entityKey in entityKeysToVerify)
+        {
+            var providerResult = ResolveProviderResult(entityKey);
+            if (providerResult.IsFailure)
+                return Result.Failure(providerResult.Error);
+
+            var rawDesc = await providerResult.Value.GetDescriptorAsync(tenantId, ct);
+            var permissionResource = ResolvePermissionResource(rawDesc);
+            var callerRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(permissionResource, ct);
+            var callerAllowedCfKeys = (await _customFieldBridge.GetCustomFieldColumnsAsync(entityKey, permissionResource, ct))
+                .Select(c => c.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            HashSet<string>? artifactFields = null;
+            if (!isRejected)
+            {
+                artifactFields = selectedExportCols;
+            }
+            else if (mappedImportColsByEntity is not null && mappedImportColsByEntity.TryGetValue(entityKey, out var mappedSet))
+            {
+                artifactFields = mappedSet;
+            }
+
+            if (callerRestricted.Count > 0)
+            {
+                HashSet<string>? creatorRestricted = null;
+                if (creatorSnapshot?.RestrictedFields is not null)
+                {
+                    foreach (var kv in creatorSnapshot.RestrictedFields)
+                    {
+                        if (string.Equals(kv.Key, permissionResource, StringComparison.OrdinalIgnoreCase))
+                        {
+                            creatorRestricted = kv.Value.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                            break;
+                        }
+                    }
+                }
+
+                if (artifactFields is not null)
+                {
+                    foreach (var field in artifactFields)
+                    {
+                        if (
+                            HasRestrictedFieldMatch(callerRestricted, field)
+                            && (creatorRestricted is null || !HasRestrictedFieldMatch(creatorRestricted, field))
+                        )
+                        {
+                            return Result.Failure(
+                                Error.Forbidden(
+                                    "DataTransfer.Forbidden",
+                                    $"Field-level security blocks downloading restricted field '{field}'."
+                                )
+                            );
+                        }
+                    }
+                }
+                else
+                {
+                    var exportableStandardCols = rawDesc.Columns
+                        .Where(c => isRejected || c.Direction != DataExchangeFieldDirection.ImportOnly)
+                        .Select(c => c.Key);
+                    foreach (var field in exportableStandardCols)
+                    {
+                        if (
+                            HasRestrictedFieldMatch(callerRestricted, field)
+                            && (creatorRestricted is null || !HasRestrictedFieldMatch(creatorRestricted, field))
+                        )
+                        {
+                            return Result.Failure(
+                                Error.Forbidden(
+                                    "DataTransfer.Forbidden",
+                                    $"Field-level security blocks downloading restricted field '{field}'."
+                                )
+                            );
+                        }
+                    }
+
+                    // Standard ImportOnly columns are never exported, so ignore restrictions scoped strictly to them
+                    var importOnlyCols = isRejected
+                        ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                        : rawDesc.Columns
+                            .Where(c => c.Direction == DataExchangeFieldDirection.ImportOnly)
+                            .Select(c => c.Key)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    foreach (var restrictedKey in callerRestricted)
+                    {
+                        if (!importOnlyCols.Contains(restrictedKey)
+                            && (creatorRestricted is null || !HasRestrictedFieldMatch(creatorRestricted, restrictedKey)))
+                        {
+                            return Result.Failure(
+                                Error.Forbidden(
+                                    "DataTransfer.Forbidden",
+                                    $"Field-level security blocks downloading restricted field '{restrictedKey}'."
+                                )
+                            );
+                        }
+                    }
+                }
+            }
+
+            HashSet<string> creatorCfKeys;
+            using (DataExchangeAmbientContext.Begin(effectiveCreatorSnapshot))
+            {
+                creatorCfKeys = (await _customFieldBridge.GetCustomFieldColumnsAsync(entityKey, permissionResource, ct))
+                    .Select(c => c.Key)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (!isRejected)
+            {
+                var exportedCfKeys = artifactFields is null
+                    ? creatorCfKeys
+                    : creatorCfKeys.Where(artifactFields.Contains);
+                if (exportedCfKeys.Any(k => !callerAllowedCfKeys.Contains(k)))
+                {
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "DataTransfer.Forbidden",
+                            "Field-level security or missing permission 'custom-fields.view-sensitive' blocks downloading this export artifact."
+                        )
+                    );
+                }
+
+                if (
+                    creatorCouldViewSensitive
+                    && !callerCanViewSensitive
+                    && artifactFields is not null
+                    && artifactFields.Any(k => k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+                )
+                {
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "DataTransfer.Forbidden",
+                            "Missing permission 'custom-fields.view-sensitive' to download artifacts generated with sensitive custom fields."
+                        )
+                    );
+                }
+            }
+            else if (artifactFields is not null)
+            {
+                if (creatorCfKeys.Where(artifactFields.Contains).Any(k => !callerAllowedCfKeys.Contains(k)))
+                {
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "DataTransfer.Forbidden",
+                            "Field-level security or missing permission 'custom-fields.view-sensitive' blocks downloading this artifact."
+                        )
+                    );
+                }
+
+                if (
+                    creatorCouldViewSensitive
+                    && !callerCanViewSensitive
+                    && artifactFields.Any(k => k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+                )
+                {
+                    return Result.Failure(
+                        Error.Forbidden(
+                            "DataTransfer.Forbidden",
+                            "Missing permission 'custom-fields.view-sensitive' to download artifacts generated with sensitive custom fields."
+                        )
+                    );
+                }
+            }
+        }
+
+        return Result.Success();
     }
 
     /// <summary>

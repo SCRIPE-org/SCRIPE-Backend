@@ -214,8 +214,11 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         var descResult = await orchestrator.GetEntityDescriptorAsync("test.player");
         descResult.IsSuccess.Should().BeTrue();
         descResult.Value.RestrictedFieldKeys.Should().BeEquivalentTo(["Salary", "NationalId"]);
-        descResult.Value.Descriptor.Columns.Select(c => c.Key).Should().Contain("FullName");
-        descResult.Value.Descriptor.Columns.Select(c => c.Key).Should().NotContain(["Salary", "NationalId", "PasswordHash"]);
+        var descKeys = descResult.Value.Descriptor.Columns.Select(c => c.Key).ToList();
+        descKeys.Should().Contain("FullName");
+        descKeys.Should().NotContain("Salary");
+        descKeys.Should().NotContain("NationalId");
+        descKeys.Should().NotContain("PasswordHash");
 
         var exportResult = await orchestrator.ExecuteExportAsync(
             new DataExchangeExportRequestDto("test.player", Format: "csv", Locale: "en")
@@ -224,7 +227,8 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         exportResult.IsSuccess.Should().BeTrue();
         provider.LastExportQuery.Should().NotBeNull();
         provider.LastExportQuery!.RestrictedFields.Should().BeEquivalentTo(["Salary", "NationalId"]);
-        provider.LastExportQuery.SelectedColumns.Should().NotContain(["Salary", "NationalId"]);
+        provider.LastExportQuery.SelectedColumns.Should().NotContain("Salary");
+        provider.LastExportQuery.SelectedColumns.Should().NotContain("NationalId");
 
         var csvText = Encoding.UTF8.GetString(exportResult.Value.Bytes);
         csvText.Should().Contain("FullName");

@@ -11,6 +11,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Account;
 
@@ -36,6 +37,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IQuotaCounterService? _quotaCounterService;
+    private readonly ILogger<CreateAccountIntegrationItemCommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateAccountIntegrationItemCommandHandler"/>.
@@ -52,7 +54,8 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         IFeatureChecker? featureChecker = null,
-        IQuotaCounterService? quotaCounterService = null
+        IQuotaCounterService? quotaCounterService = null,
+        ILogger<CreateAccountIntegrationItemCommandHandler>? logger = null
     )
     {
         _currentUser = currentUser;
@@ -67,6 +70,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         _tenantPermissionRepository = tenantPermissionRepository;
         _featureChecker = featureChecker;
         _quotaCounterService = quotaCounterService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -258,17 +262,28 @@ public sealed class CreateAccountIntegrationItemCommandHandler
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "Personal Access Token (PAT) Generated",
-                $"A new API Personal Access Token '{pat.Name}' ({prefix}) was created on your account.",
-                NotificationType.Warning,
-                NotificationTarget.User,
-                userId: adminId,
-                tenantId: _currentUser.TenantId,
-                category: NotificationCategory.Security,
-                actionUrl: "/account/integrations",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Personal Access Token (PAT) Generated",
+                    $"A new API Personal Access Token '{pat.Name}' ({prefix}) was created on your account.",
+                    NotificationType.Warning,
+                    NotificationTarget.User,
+                    userId: adminId,
+                    tenantId: _currentUser.TenantId,
+                    category: NotificationCategory.Security,
+                    actionUrl: "/account/integrations",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit PAT creation notification failed for admin {AdminId}.",
+                    adminId
+                );
+            }
         }
 
         return new CreatedAccountIntegrationItemResultDto(

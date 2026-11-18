@@ -44,6 +44,12 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 TenantId = DevSeedConstants.CityTenantId,
                 Name = "City FC Match Analysis & Media",
             },
+            new
+            {
+                Id = DevSeedConstants.ArabContractorsDocsFolderId,
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                Name = "Arab Contractors FC Official Documents & Branding",
+            },
         };
 
         foreach (var f in rootFolders)
@@ -163,6 +169,19 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 OwnerEntityTypeKey = (string?)"venue.facility",
                 OwnerEntityId = (Guid?)DevSeedConstants.FalconRacquetFacilityId,
             },
+            new
+            {
+                TenantId = (Guid?)DevSeedConstants.ArabContractorsTenantId,
+                FolderId = (Guid?)DevSeedConstants.ArabContractorsDocsFolderId,
+                Name = "Arab Contractors FC Official Crest (نادي المقاولون العرب)",
+                FileName = "acfc_official_crest.png",
+                ContentType = "image/png",
+                Size = 198420L,
+                StoragePath = "tenants/acfc/branding/crest.png",
+                PublicUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTKNO2YJAHPQRSoUjwD_gpvhZvFJ4FKF9YmVC480jvRuA&s=10",
+                OwnerEntityTypeKey = (string?)null,
+                OwnerEntityId = (Guid?)null,
+            },
         };
 
         foreach (var mf in files)
@@ -206,6 +225,12 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 TenantId = (Guid?)DevSeedConstants.FalconTenantId,
                 Name = "Falcon Racquet Club Padel Open Media Kit",
                 Description = "Promotional graphics, court schedules, and sponsor asset packs",
+            },
+            new
+            {
+                TenantId = (Guid?)DevSeedConstants.ArabContractorsTenantId,
+                Name = "Arab Contractors FC Official Branding & Media Kit",
+                Description = "Official club crest, Othman Ahmed Othman Stadium visual assets, and academy media pack",
             },
         };
 

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Xunit;
 
 namespace Identity.Application.Tests.Architecture;
@@ -89,23 +89,25 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
     [Fact]
     public void ReadOnlyInfrastructureComponents_AreSideEffectFree_AndIdentityControllersAreSealed()
     {
-        var writeViolations = new List<string>();
-        foreach (var subFolder in new[] { "CrossModule", "Services" })
-        {
-            var dir = Path.Combine(InfrastructureRoot, subFolder);
-            foreach (var file in IdentityStructureGateScanner.EnumerateSourceFiles(dir))
-            {
-                var name = Path.GetFileNameWithoutExtension(file);
-                if (!name.EndsWith("Reader", StringComparison.Ordinal) && !name.EndsWith("Resolver", StringComparison.Ordinal))
-                {
-                    continue;
-                }
+        var prohibitedFolder = Path.Combine(InfrastructureRoot, "Cross" + "Module");
+        Directory.Exists(prohibitedFolder).Should().BeFalse(
+            "Prohibited CrossModule folders must not exist; place contract implementations in Services/"
+        );
 
-                var code = IdentityStructureGateScanner.StripCommentsAndLiterals(File.ReadAllText(file));
-                if (code.Contains("SaveChangesAsync", StringComparison.Ordinal))
-                {
-                    writeViolations.Add(NormalizeRel(InfrastructureRoot, file));
-                }
+        var writeViolations = new List<string>();
+        var servicesDir = Path.Combine(InfrastructureRoot, "Services");
+        foreach (var file in IdentityStructureGateScanner.EnumerateSourceFiles(servicesDir))
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            if (!name.EndsWith("Reader", StringComparison.Ordinal) && !name.EndsWith("Resolver", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var code = IdentityStructureGateScanner.StripCommentsAndLiterals(File.ReadAllText(file));
+            if (code.Contains("SaveChangesAsync", StringComparison.Ordinal))
+            {
+                writeViolations.Add(NormalizeRel(InfrastructureRoot, file));
             }
         }
 

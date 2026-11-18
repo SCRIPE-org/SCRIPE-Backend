@@ -49,7 +49,7 @@ public sealed partial class DataExchangeOrchestrator
         {
             inspected = await _streamEngine.ValidateAndInspectAsync(buffered, fileName, ct);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex) || ex is IOException)
         {
             return Result.Failure<DataExchangeInspectResponseDto>(
                 Error.Validation("DataTransfer.InvalidFile", ex.Message)
@@ -73,11 +73,31 @@ public sealed partial class DataExchangeOrchestrator
         {
             foreach (var p in _providers.Values)
             {
-                if (!descriptors.ContainsKey(p.EntityKey))
+                if (descriptors.ContainsKey(p.EntityKey))
+                    continue;
+
+                var rawDesc = await p.GetDescriptorAsync(tenantId, ct);
+                if (
+                    !string.IsNullOrWhiteSpace(rawDesc.RequiredFeatureKey)
+                    && !await IsFeatureEnabledAsync(tenantId, rawDesc.RequiredFeatureKey, ct)
+                )
                 {
-                    var (d, _) = await BuildEffectiveDescriptorAsync(tenantId, p, ct);
-                    descriptors[p.EntityKey] = d;
+                    continue;
                 }
+
+                if (
+                    !string.IsNullOrWhiteSpace(rawDesc.ModuleImportFeatureKey)
+                    && !await IsFeatureEnabledAsync(tenantId, rawDesc.ModuleImportFeatureKey, ct)
+                )
+                {
+                    continue;
+                }
+
+                if (!HasPerm(rawDesc.RequiredImportPermission))
+                    continue;
+
+                var (d, _) = await BuildEffectiveDescriptorAsync(tenantId, p, ct);
+                descriptors[p.EntityKey] = d;
             }
         }
 
@@ -85,7 +105,19 @@ public sealed partial class DataExchangeOrchestrator
         var ext = FormatToExtension(inspected.Format);
         var stagingKey = BuildStagingBlobKey(tenantId, uploadId, ext);
         buffered.Position = 0;
-        await _blobStorage.UploadAsync(BlobContainer, stagingKey, buffered, FormatToContentType(inspected.Format), ct);
+        try
+        {
+            await _blobStorage.UploadAsync(BlobContainer, stagingKey, buffered, FormatToContentType(inspected.Format), ct);
+        }
+        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
+        {
+            return Result.Failure<DataExchangeInspectResponseDto>(
+                Error.ServiceUnavailable(
+                    "DataTransfer.StorageUnavailable",
+                    "Temporary blob storage failure while staging the uploaded file. Please retry."
+                )
+            );
+        }
 
         var defaultPresetsByEntity = await LoadDefaultMappingPresetsByEntityAsync(
             tenantId,

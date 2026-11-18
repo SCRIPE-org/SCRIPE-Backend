@@ -20,11 +20,29 @@ public sealed partial class MoveOpportunityStageCommandHandler
             ["solutionFitConfirmed"] = opportunity.SolutionFitConfirmed ? "true" : "false",
             ["partyId"] = opportunity.PartyId?.ToString(),
             ["accountId"] = opportunity.AccountId?.ToString(),
+            ["ownerUserId"] =
+                opportunity.OwnerUserId.HasValue && opportunity.OwnerUserId.Value != Guid.Empty
+                    ? opportunity.OwnerUserId.Value.ToString()
+                    : null,
             ["targetCloseDate"] = opportunity.TargetCloseDate?.ToString("O"),
+            ["expectedCloseDate"] = opportunity.TargetCloseDate?.ToString("O"),
             ["closeNotes"] = opportunity.CloseNotes,
             ["lossReasonCode"] = opportunity.LossReasonCode,
             ["competitorName"] = opportunity.CompetitorName,
         };
+
+        var protectedSystemKeys = new HashSet<string>(
+            ReservedWorkflowEvaluationKeys,
+            StringComparer.OrdinalIgnoreCase
+        );
+        foreach (var key in fields.Keys)
+        {
+            protectedSystemKeys.Add(key);
+        }
+        foreach (var key in Common.PermittedExitFieldKeys.All)
+        {
+            protectedSystemKeys.Add(key);
+        }
 
         if (!string.IsNullOrWhiteSpace(opportunity.ExitChecklistJson))
         {
@@ -51,25 +69,47 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         {
                             foreach (var cf in prop.Value.EnumerateObject())
                             {
-                                if (ReservedWorkflowEvaluationKeys.Contains(cf.Name))
-                                {
-                                    continue;
-                                }
-
                                 var val = cf.Value.ToString();
-                                fields[cf.Name] = val;
                                 fields[$"custom:{cf.Name}"] = val;
+                                if (!protectedSystemKeys.Contains(cf.Name))
+                                {
+                                    fields[cf.Name] = val;
+                                }
                             }
+                        }
+                        else if (
+                            string.Equals(
+                                prop.Name,
+                                "contactId",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            || string.Equals(
+                                prop.Name,
+                                "discountPercent",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            || string.Equals(
+                                prop.Name,
+                                "nextStepSummary",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                        {
+                            fields[prop.Name] = prop.Value.ToString();
                         }
                         else
                         {
                             var val = prop.Value.ToString();
-                            fields[prop.Name] = val;
-                            if (
-                                !prop.Name.StartsWith("custom:", StringComparison.OrdinalIgnoreCase)
+                            var normalizedCustomKey = prop.Name.StartsWith(
+                                "custom:",
+                                StringComparison.OrdinalIgnoreCase
                             )
+                                ? prop.Name
+                                : $"custom:{prop.Name}";
+                            fields[normalizedCustomKey] = val;
+                            if (!protectedSystemKeys.Contains(prop.Name))
                             {
-                                fields[$"custom:{prop.Name}"] = val;
+                                fields[prop.Name] = val;
                             }
                         }
                     }

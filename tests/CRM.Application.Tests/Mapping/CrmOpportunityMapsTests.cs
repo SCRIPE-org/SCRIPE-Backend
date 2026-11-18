@@ -1,6 +1,6 @@
 using System.Reflection;
 using AstraFlow.Security;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
@@ -12,7 +12,7 @@ using Xunit;
 namespace CRM.Application.Tests.Mapping;
 
 /// <summary>
-/// Unit tests for AstraFlow 2.3.0 compile-time source-generated mapping
+/// Unit tests for AstraFlow 2.4.7 compile-time source-generated mapping
 /// and AstraFlow.Security sensitive data classification for CRM Opportunities (Deals).
 /// </summary>
 public class CrmOpportunityMapsTests
@@ -245,27 +245,25 @@ public class CrmOpportunityMapsTests
             .GetProperty("CloseNotes")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("OpportunityResponse.CloseNotes must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         typeof(OpportunityResponse)
             .GetProperty("ApprovalEvidenceRef")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("OpportunityResponse.ApprovalEvidenceRef must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         // Assert - CrmOpportunityDto sensitive fields
         typeof(CrmOpportunityDto)
             .GetProperty("CloseNotes")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("CrmOpportunityDto.CloseNotes must be decorated with [property: AstraSensitive]");
+            .NotBeNull();
 
         typeof(CrmOpportunityDto)
             .GetProperty("ApprovalEvidenceRef")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull(
-                "CrmOpportunityDto.ApprovalEvidenceRef must be decorated with [property: AstraSensitive]"
-            );
+            .NotBeNull();
     }
 }

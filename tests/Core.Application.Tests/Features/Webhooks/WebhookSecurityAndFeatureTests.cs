@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Features.Webhooks.Queries;

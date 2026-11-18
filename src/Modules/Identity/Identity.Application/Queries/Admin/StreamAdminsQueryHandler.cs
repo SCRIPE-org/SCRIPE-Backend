@@ -8,7 +8,7 @@ namespace Identity.Application.Queries.Admin;
 
 /// <summary>
 /// Streams admin list items matching the filter criteria.
-/// Uses AstraFlow v1.6.0 <see cref="IStreamRequestHandler{TRequest,TResponse}"/>.
+/// Uses AstraFlow.Mediator <see cref="IStreamRequestHandler{TRequest,TResponse}"/>.
 ///
 /// <para>
 /// Each yielded item is projected from the repository's async enumerable —

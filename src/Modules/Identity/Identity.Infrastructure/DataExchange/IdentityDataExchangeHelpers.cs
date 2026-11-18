@@ -181,4 +181,18 @@ internal static partial class IdentityDataExchangeHelpers
             ? clean
             : $"{prefix}{clean}";
     }
+
+    /// <summary>
+    /// Resolves an explicit entity UUID from the mapped <c>Id</c> column or resolved <c>ExternalKey</c> lookup map.
+    /// </summary>
+    public static Guid? TryResolveTargetId(DataExchangeRowPayload row)
+    {
+        if (GetValue(row.Values, "Id") is { } rawId && Guid.TryParse(rawId, out var parsedId))
+            return parsedId;
+
+        if (row.ResolvedLookups is not null && row.ResolvedLookups.TryGetValue("ExternalKey", out var extId))
+            return extId;
+
+        return null;
+    }
 }

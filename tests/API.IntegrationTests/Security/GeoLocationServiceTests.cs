@@ -1,5 +1,5 @@
 using System.Net;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;

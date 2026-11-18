@@ -1,5 +1,5 @@
 using System.Threading;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;

@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
@@ -44,6 +44,12 @@ public class LeadIntakeTests
         _currentUser.Id.Returns(_userId);
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.HasPermission("crm.leads.read").Returns(true);
+        _currentUser.HasPermission("crm.leads.create").Returns(true);
+        _currentUser.HasPermission("crm.leads.update").Returns(true);
+        _currentUser.HasPermission("crm.leads.qualify").Returns(true);
+        _currentUser.HasPermission("crm.leads.stage").Returns(true);
+        _currentUser.HasPermission("crm.records.assign").Returns(true);
 
         _leadRepository = Substitute.For<ICrmLeadRepository>();
         _unitOfWork = Substitute.For<ICRMUnitOfWork>();

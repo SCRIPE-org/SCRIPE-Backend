@@ -1,5 +1,5 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using NSubstitute;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Application.Mapping;
@@ -8,16 +8,14 @@ using PartyKernel.Domain.Enums;
 
 namespace PartyKernel.Application.Tests.Mapping;
 
-public sealed class PartyRelationshipMappingRuleTests
+public sealed class PartyRelationshipMapsTests
 {
     [Fact]
     public void Detail_and_list_map_party_endpoints_to_encrypted_canonical_ids()
     {
         var codec = Substitute.For<ISecureIdCodec>();
         codec.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc-{call.Arg<Guid>()}");
-        var mapper = new AstraFlowObjectMapper([
-            new PartyRelationshipMappingRule(new SecureIdMapper(codec)),
-        ]);
+        var ids = new SecureIdMapper(codec);
         var relation = new PartyRelationship
         {
             Id = Guid.NewGuid(),
@@ -28,8 +26,8 @@ public sealed class PartyRelationshipMappingRuleTests
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
         };
 
-        var detail = mapper.Map<PartyRelationshipResponse>(relation);
-        var list = mapper.Map<PartyRelationshipListResponse>(relation);
+        var detail = relation.ToResponse(ids);
+        var list = relation.ToListResponse(ids);
 
         detail.Id.Should().Be($"enc-{relation.Id}");
         detail.SourcePartyId.Should().Be($"enc-{relation.SourcePartyId}");

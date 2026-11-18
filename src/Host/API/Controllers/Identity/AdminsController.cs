@@ -143,7 +143,7 @@ public sealed partial class AdminsController : ControllerBase
 
     /// <summary>
     /// Stream all admins matching the filter as Server-Sent Events (NDJSON).
-    /// Uses AstraFlow v1.6.0 IStreamQuery — zero-buffer, connection-aware streaming.
+    /// Uses AstraFlow.Mediator IStreamQuery for zero-buffer, cancellation-aware streaming.
     /// Each SSE event is one AdminListResponse JSON object.
     /// </summary>
     /// <remarks>

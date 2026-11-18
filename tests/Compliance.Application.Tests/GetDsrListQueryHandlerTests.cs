@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.Queries.Dsr;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
@@ -101,6 +101,6 @@ public sealed class GetDsrListQueryHandlerTests
         var globalResponse = items.Single(i => i.SubjectEmail == "global-subject@example.test");
         globalResponse
             .TenantName.Should()
-            .BeNull("the row has TenantId == null and is a platform-level/global DSR");
+            .BeNull();
     }
 }

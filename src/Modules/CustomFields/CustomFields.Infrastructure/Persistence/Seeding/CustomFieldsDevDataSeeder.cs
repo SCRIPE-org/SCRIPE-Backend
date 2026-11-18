@@ -805,6 +805,36 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             v => v.ValueBoolean = false
         );
 
+        // Arab Contractors FC (Admin, Coach Ahmed Hassan, Main Stadium Facility)
+        EnsureValue(
+            DevSeedConstants.ArabContractorsTenantId,
+            DevSeedConstants.ArabContractorsSuperAdminId,
+            "identity.admin",
+            "emergency_contact",
+            v => v.ValueText = "Coach Ahmed Hassan (+20 110 000 0001)"
+        );
+        EnsureValue(
+            DevSeedConstants.ArabContractorsTenantId,
+            DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+            "party.person",
+            "playing_position",
+            v => v.ValueText = "Midfielder"
+        );
+        EnsureValue(
+            DevSeedConstants.ArabContractorsTenantId,
+            DevSeedConstants.ArabContractorsStadiumFacilityId,
+            "venue.facility",
+            "floodlights_lux",
+            v => v.ValueNumber = 1500
+        );
+        EnsureValue(
+            DevSeedConstants.ArabContractorsTenantId,
+            DevSeedConstants.ArabContractorsStadiumFacilityId,
+            "venue.facility",
+            "wifi_access_available",
+            v => v.ValueBoolean = true
+        );
+
         await context.SaveChangesAsync(ct);
         logger.LogInformation("✅ CustomFields dev data seeded successfully.");
     }

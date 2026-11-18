@@ -90,6 +90,7 @@ public record CloneMessageTemplateCommand(string Id, string? NewKeySuffix)
 /// <summary>
 /// Represents the PublishMessageTemplateCommand type.
 /// </summary>
+#pragma warning disable AFAN0101 // The matching handler is intentionally declared in Communication.Application.
 public record PublishMessageTemplateCommand(string Id)
     : ICommand,
         IRequireFeature,
@@ -98,10 +99,12 @@ public record PublishMessageTemplateCommand(string Id)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
 }
+#pragma warning restore AFAN0101
 
 /// <summary>
 /// Represents the ArchiveMessageTemplateCommand type.
 /// </summary>
+#pragma warning disable AFAN0101 // The matching handler is intentionally declared in Communication.Application.
 public record ArchiveMessageTemplateCommand(string Id)
     : ICommand,
         IRequireFeature,
@@ -110,6 +113,7 @@ public record ArchiveMessageTemplateCommand(string Id)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.EmailTemplates.Enabled";
 }
+#pragma warning restore AFAN0101
 
 /// <summary>
 /// Resets one template's DesignVariables JSON to the current platform default. Never touches

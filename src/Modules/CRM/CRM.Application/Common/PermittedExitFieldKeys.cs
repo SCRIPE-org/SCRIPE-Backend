@@ -7,7 +7,14 @@ public static class PermittedExitFieldKeys
 {
     public const string EstimatedAmount = "estimatedAmount";
     public const string TargetCloseDate = "targetCloseDate";
+    public const string ExpectedCloseDate = "expectedCloseDate";
     public const string PartyId = "partyId";
+    public const string ContactId = "contactId";
+    public const string AccountId = "accountId";
+    public const string OwnerUserId = "ownerUserId";
+    public const string DiscountPercent = "discountPercent";
+    public const string NextStepSummary = "nextStepSummary";
+    public const string LossReason = "lossReason";
     public const string PrimaryContactRole = "primaryContactRole";
     public const string SolutionFitConfirmed = "solutionFitConfirmed";
 
@@ -19,6 +26,7 @@ public static class PermittedExitFieldKeys
 
     public const string LeadPhoneOrEmail = "leadPhoneOrEmail";
     public const string LeadSource = "leadSource";
+    public const string LeadSourceChannel = "leadSourceChannel";
     public const string LeadBantNotes = "leadBantNotes";
     public const string LeadAccountOrContact = "leadAccountOrContact";
 
@@ -26,7 +34,14 @@ public static class PermittedExitFieldKeys
     {
         EstimatedAmount,
         TargetCloseDate,
+        ExpectedCloseDate,
         PartyId,
+        ContactId,
+        AccountId,
+        OwnerUserId,
+        DiscountPercent,
+        NextStepSummary,
+        LossReason,
         PrimaryContactRole,
         SolutionFitConfirmed,
         TransitionReason,
@@ -36,6 +51,7 @@ public static class PermittedExitFieldKeys
         AutoCreateTask,
         LeadPhoneOrEmail,
         LeadSource,
+        LeadSourceChannel,
         LeadBantNotes,
         LeadAccountOrContact,
     };

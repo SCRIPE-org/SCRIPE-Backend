@@ -137,7 +137,7 @@ public class PlatformOptionSetSeederTests
             .OrderBy(i => i.SortOrder)
             .ToList();
 
-        items.Select(i => i.SortOrder).Should().Equal(Enumerable.Range(0, items.Count));
+        items.Select(i => i.SortOrder).Should().BeEquivalentTo(Enumerable.Range(0, items.Count));
         items.Select(i => i.LabelEn).Should().BeInAscendingOrder(StringComparer.Ordinal);
     }
 

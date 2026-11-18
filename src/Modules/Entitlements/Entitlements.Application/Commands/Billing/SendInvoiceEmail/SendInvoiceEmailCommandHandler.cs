@@ -110,17 +110,36 @@ public sealed class SendInvoiceEmailCommandHandler
             "application/pdf"
         );
 
-        await _emailSender
-            .ForRole(EmailSenderRole.Billing)
-            .SendEmailAsync(
-                recipient: recipientEmail,
-                subject: subject,
-                body: body,
-                cc: null,
-                bcc: null,
-                attachments: new[] { attachment },
-                cancellationToken: ct
+        try
+        {
+            await _emailSender
+                .ForRole(EmailSenderRole.Billing)
+                .SendEmailAsync(
+                    recipient: recipientEmail,
+                    subject: subject,
+                    body: body,
+                    cc: null,
+                    bcc: null,
+                    attachments: new[] { attachment },
+                    cancellationToken: ct
+                );
+        }
+        catch (EmailDeliveryException ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to send invoice email for Invoice {InvoiceNumber} via {Provider} (Status: {StatusCode})",
+                invoice.InvoiceNumber,
+                ex.Provider,
+                ex.StatusCode
             );
+            return Result.Failure(
+                Error.Problem(
+                    "Email.DeliveryFailed",
+                    "Invoice email could not be delivered right now. Please try again later."
+                )
+            );
+        }
 
         _logger.LogInformation(
             "Invoice email sent for Invoice {InvoiceNumber}",

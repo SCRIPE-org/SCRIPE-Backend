@@ -1,5 +1,5 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Admin;
@@ -161,9 +161,7 @@ public sealed class GetAdminsQueryHandlerTests
         result
             .Value.Items[0]
             .CanModify.Should()
-            .BeTrue(
-                "non-superadmin platform admins like opsadmin/auditor must remain modifiable and deletable"
-            );
+            .BeTrue();
     }
 
     [Fact]

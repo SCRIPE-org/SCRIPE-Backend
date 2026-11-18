@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Security;
 using API.Controllers;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using global::Media.Application.Queries;
@@ -162,9 +162,7 @@ public sealed class DownloadsControllerTests
         controllerType
             .GetCustomAttribute<AuthorizeAttribute>()
             .Should()
-            .NotBeNull(
-                "the controller's class-level [Authorize] is what actually gates CreateSession"
-            );
+            .NotBeNull();
         createSessionMethod!
             .GetCustomAttribute<AllowAnonymousAttribute>()
             .Should()
@@ -175,9 +173,7 @@ public sealed class DownloadsControllerTests
         downloadBySessionMethod!
             .GetCustomAttribute<AllowAnonymousAttribute>()
             .Should()
-            .NotBeNull(
-                "DownloadBySession redeems an already-minted session and must stay anonymous"
-            );
+            .NotBeNull();
     }
 
     // ── Gap: CreateSession touched the filesystem before checking access ──

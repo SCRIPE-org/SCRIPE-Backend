@@ -118,7 +118,7 @@ public sealed class SubscriptionMapDto
 }
 
 /// <summary>
-/// Compile-time source-generated detail mapper for <see cref="TenantSubscription"/> using AstraFlow 2.3.0 Roslyn generator.
+/// Compile-time source-generated detail mapper for <see cref="TenantSubscription"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
 public static partial class SubscriptionMaps
 {

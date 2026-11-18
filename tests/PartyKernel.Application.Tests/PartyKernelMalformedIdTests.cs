@@ -1,4 +1,5 @@
 using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -51,7 +52,7 @@ public sealed class PartyKernelMalformedIdTests
     {
         var handler = new GetPartyByIdQueryHandler(
             Substitute.For<IPartyRepository>(),
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -118,7 +119,7 @@ public sealed class PartyKernelMalformedIdTests
     {
         var handler = new GetPartyPersonByIdQueryHandler(
             Substitute.For<IPartyPersonRepository>(),
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -186,7 +187,7 @@ public sealed class PartyKernelMalformedIdTests
     {
         var handler = new GetPartyOrganizationByIdQueryHandler(
             Substitute.For<IPartyOrganizationRepository>(),
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -258,7 +259,7 @@ public sealed class PartyKernelMalformedIdTests
     {
         var handler = new GetPartyRoleByIdQueryHandler(
             Substitute.For<IPartyRoleRepository>(),
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -331,7 +332,7 @@ public sealed class PartyKernelMalformedIdTests
         var handler = new GetPartyRelationshipByIdQueryHandler(
             Substitute.For<IPartyRelationshipRepository>(),
             CurrentUserWithTenant(),
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
@@ -413,7 +414,7 @@ public sealed class PartyKernelMalformedIdTests
     {
         var handler = new GetMergeCandidateByIdQueryHandler(
             Substitute.For<IMergeCandidateRepository>(),
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 

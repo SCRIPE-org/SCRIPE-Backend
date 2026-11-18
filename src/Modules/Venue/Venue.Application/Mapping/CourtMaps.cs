@@ -12,7 +12,7 @@ namespace Venue.Application.Mapping;
 public static partial class CourtMaps
 {
     /// <summary>
-    /// Identity converter enabling compile-time <see cref="Guid"/> property assignment in AstraFlow 2.3.0 generators.
+    /// Identity converter enabling compile-time <see cref="Guid"/> property assignment in AstraFlow 2.4.7 generators.
     /// </summary>
     /// <param name="value">The identifier value to preserve.</param>
     /// <returns>The unchanged <see cref="Guid"/> value.</returns>
@@ -36,7 +36,7 @@ public static partial class CourtMaps
 
     /// <summary>
     /// Maps a flat <see cref="CourtClusterMapModel"/> bridge to a <see cref="CourtClusterDto"/>
-    /// utilizing AstraFlow 2.3.0 compile-time collection projection.
+    /// utilizing AstraFlow 2.4.7 compile-time collection projection.
     /// </summary>
     /// <param name="model">The flat court cluster bridge model.</param>
     /// <returns>A mapped <see cref="CourtClusterDto"/> instance.</returns>

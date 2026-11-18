@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CRM.Application.Abstractions;
 using CRM.Application.Commands.Leads;
@@ -431,7 +431,7 @@ public sealed class CrmUniversalWorkflowEngineTests
         res.Value.Stages.Should().HaveCount(3);
         res.Value.Stages[0].StatusCategory.Should().Be("todo");
         res.Value.Stages[0].SlaTargetDays.Should().Be(5);
-        res.Value.Stages[2].TriggerDealConversion.Should().BeTrue();
+        res.Value.Stages[2].TriggerDealConversion.Should().HaveValue().Which.Should().BeTrue();
 
         pipeline.Transitions.Should().HaveCount(1);
         var persistedTransition = pipeline.Transitions.First();
@@ -997,7 +997,7 @@ public sealed class CrmUniversalWorkflowEngineTests
             out var referencedPermissions
         );
 
-        spec.Stages.First().Properties.Should().NotBeNull();
+        ((object?)spec.Stages.First().Properties).Should().NotBeNull();
         spec.Stages.First().Properties!["lockedFields"].Should().Be("estimatedAmount,currency");
         spec.Stages.First()
             .Properties!["playbookTasks"]

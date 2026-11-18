@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;

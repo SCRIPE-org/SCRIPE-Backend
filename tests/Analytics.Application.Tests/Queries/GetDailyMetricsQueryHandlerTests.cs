@@ -1,7 +1,7 @@
 using Analytics.Application.Queries;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;

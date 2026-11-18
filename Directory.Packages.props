@@ -6,22 +6,23 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- AstraFlow 2.3.0 Package Family -->
-    <PackageVersion Include="AstraFlow" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Analyzers" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.AspNetCore" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Cli" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Contracts" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Diagnostics" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.FluentValidation" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Generators" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Mapper" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Mapper.Conventions" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Mapper.EntityFrameworkCore" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Mediator" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.OpenTelemetry" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Security" Version="2.3.0" />
-    <PackageVersion Include="AstraFlow.Testing" Version="2.3.0" />
+    <!-- AstraFlow 2.4.7 Package Family -->
+    <PackageVersion Include="AstraFlow" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Analyzers" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.AspNetCore" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Assertions" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Cli" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Contracts" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Diagnostics" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.FluentValidation" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Generators" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Mapper" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Mapper.Conventions" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Mapper.EntityFrameworkCore" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Mediator" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.OpenTelemetry" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Security" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Testing" Version="2.4.7" />
 
     <!-- Shared Infrastructure Package (Directory.Build.props) -->
     <PackageVersion Include="Microsoft.Bcl.Memory" Version="10.0.14" />
@@ -32,7 +33,6 @@
     <PackageVersion Include="Asp.Versioning.Mvc" Version="10.2.1" />
     <PackageVersion Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
     <PackageVersion Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
-    <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="AWSSDK.S3" Version="4.0.104.6" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.1" />
     <PackageVersion Include="BCrypt.Net-Next" Version="4.2.0" />

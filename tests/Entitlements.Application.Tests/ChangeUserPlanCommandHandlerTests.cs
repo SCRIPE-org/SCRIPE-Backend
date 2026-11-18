@@ -1,5 +1,5 @@
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -99,7 +99,7 @@ public sealed class ChangeUserPlanCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse("the destination plan is already at its MaxUsers cap");
+        result.IsSuccess.Should().BeFalse();
         await _subs
             .DidNotReceive()
             .AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());

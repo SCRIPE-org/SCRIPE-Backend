@@ -1,7 +1,7 @@
 using System.Net;
 using System.Threading.RateLimiting;
 using API.Extensions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -127,14 +127,14 @@ public sealed class ForwardedHeadersSecurityTests
                 // First 10 requests from this physical IP are permitted
                 lease
                     .IsAcquired.Should()
-                    .BeTrue($"Request #{i} should be permitted within login quota");
+                    .BeTrue();
             }
             else
             {
                 // Requests 11-15 MUST be throttled despite rotating X-Forwarded-For headers
                 lease
                     .IsAcquired.Should()
-                    .BeFalse($"Request #{i} must be throttled by login rate limiter");
+                    .BeFalse();
             }
         }
     }
@@ -228,7 +228,7 @@ public sealed class ForwardedHeadersSecurityTests
             // Each client gets their own rate limit partition, so all 12 distinct users succeed
             lease
                 .IsAcquired.Should()
-                .BeTrue($"Client 198.51.100.{i} should have independent rate limit bucket");
+                .BeTrue();
         }
     }
 

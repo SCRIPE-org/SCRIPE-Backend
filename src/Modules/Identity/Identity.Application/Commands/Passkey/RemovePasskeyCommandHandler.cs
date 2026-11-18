@@ -94,17 +94,28 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "WebAuthn Passkey Revoked",
-                $"Hardware passkey '{passkey.DeviceName}' was removed from your account.",
-                NotificationType.Warning,
-                NotificationTarget.User,
-                userId: adminId.Value,
-                tenantId: _currentUser.TenantId,
-                category: NotificationCategory.Security,
-                actionUrl: "/account/security",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "WebAuthn Passkey Revoked",
+                    $"Hardware passkey '{passkey.DeviceName}' was removed from your account.",
+                    NotificationType.Warning,
+                    NotificationTarget.User,
+                    userId: adminId.Value,
+                    tenantId: _currentUser.TenantId,
+                    category: NotificationCategory.Security,
+                    actionUrl: "/account/security",
+                    ct: ct
+                );
+            }
+            catch (Exception notifEx)
+            {
+                _logger.LogWarning(
+                    notifEx,
+                    "Non-fatal failure dispatching passkey revocation notification for admin {AdminId}",
+                    adminId.Value
+                );
+            }
         }
 
         _logger.LogInformation(

@@ -70,6 +70,20 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 OccurredAt = DateTime.UtcNow.AddHours(-14),
                 IdempotencyKey = "city-seed-attendance-event-01",
             },
+            new
+            {
+                TenantId = (Guid?)DevSeedConstants.ArabContractorsTenantId,
+                EventName = "facility.booking.created",
+                SourceModule = "Venue",
+                SubjectEntityTypeKey = (string?)"venue.booking",
+                SubjectEntityId = (Guid?)DevSeedConstants.ArabContractorsStadiumFacilityId,
+                ActorId = (Guid?)DevSeedConstants.ArabContractorsSuperAdminId,
+                Value = (decimal?)950m,
+                Unit = "EGP",
+                PayloadJson = "{\"facility\":\"Othman Ahmed Othman Stadium 11v11 Pitch\",\"tier\":\"Enterprise\"}",
+                OccurredAt = DateTime.UtcNow.AddHours(-6),
+                IdempotencyKey = "acfc-seed-booking-event-01",
+            },
         };
 
         foreach (var ev in events)
@@ -147,6 +161,28 @@ public class AnalyticsDevDataSeeder : IModuleDevDataSeeder
                 ValueMin = (decimal?)1m,
                 ValueMax = (decimal?)1m,
                 LastEventAt = yesterdayUtc.AddHours(17),
+            },
+            new
+            {
+                TenantId = (Guid?)DevSeedConstants.ArabContractorsTenantId,
+                EventName = "facility.booking.created",
+                BucketDateUtc = yesterdayUtc,
+                Count = 18L,
+                ValueSum = 17100m,
+                ValueMin = (decimal?)450m,
+                ValueMax = (decimal?)1500m,
+                LastEventAt = yesterdayUtc.AddHours(22),
+            },
+            new
+            {
+                TenantId = (Guid?)DevSeedConstants.ArabContractorsTenantId,
+                EventName = "finance.invoice.issued",
+                BucketDateUtc = yesterdayUtc,
+                Count = 12L,
+                ValueSum = 38400m,
+                ValueMin = (decimal?)950m,
+                ValueMax = (decimal?)9500m,
+                LastEventAt = yesterdayUtc.AddHours(19),
             },
         };
 

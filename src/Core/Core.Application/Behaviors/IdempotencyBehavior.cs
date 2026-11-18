@@ -153,7 +153,9 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         var actorScope = currentUser?.Id?.ToString("N") ?? "anonymous";
         var operationScope = RequestMetadata.OperationName;
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash(normalizedKey);
-        var payloadHash = IdempotencyReceiptHelper.ComputePayloadHash(request);
+        var payloadHash = request is ICustomIdempotencyFingerprint customFingerprint
+            ? customFingerprint.ComputePayloadHash()
+            : IdempotencyReceiptHelper.ComputePayloadHash(request);
 
         var receiptCacheKey =
             $"idempotency:receipt:{tenantScope}:{actorScope}:{operationScope}:{keyHash}";
@@ -178,6 +180,15 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                     keyHash,
                     cancellationToken
                 );
+
+                if (
+                    existingReceipt is not null
+                    && !string.IsNullOrEmpty(existingReceipt.ActorScope)
+                    && !string.Equals(existingReceipt.ActorScope, actorScope, StringComparison.Ordinal)
+                )
+                {
+                    existingReceipt = null;
+                }
 
                 if (existingReceipt is not null)
                 {
@@ -283,6 +294,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                         KeyHash = keyHash,
                         PayloadHash = payloadHash,
                         OperationName = operationScope,
+                        ActorScope = actorScope,
                         SnapshotJson = snapshotJson,
                         IsNonReplayableSecret = !isCacheable,
                         CreatedAtUtc = DateTime.UtcNow,
@@ -365,7 +377,9 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         );
         var operation = RequestMetadata.OperationName;
         var keyHash = IdempotencyReceiptHelper.ComputeKeyHash(normalizedKey);
-        var payloadHash = IdempotencyReceiptHelper.ComputePayloadHash(request);
+        var payloadHash = request is ICustomIdempotencyFingerprint customFingerprint
+            ? customFingerprint.ComputePayloadHash()
+            : IdempotencyReceiptHelper.ComputePayloadHash(request);
 
         var receiptSet = moduleContext.Set<ModuleIdempotencyReceipt>();
 
@@ -516,6 +530,44 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         CancellationToken cancellationToken
     )
     {
+        if (request is IIdempotentCommand { BypassBusinessTransaction: true })
+        {
+            try
+            {
+                var response = await next();
+                SynchronizeReplayState(response, idempotencyContext);
+
+                if (
+                    response is Result { IsSuccess: true } successResult
+                    && !successResult.IsReplay()
+                )
+                {
+                    await CommitCompletionAsync(
+                        moduleContext,
+                        receiptSet,
+                        claim,
+                        request,
+                        response,
+                        hasStableSubject,
+                        encryptionService,
+                        cacheService,
+                        cancellationToken
+                    );
+                }
+                else if (response is Result { IsSuccess: false })
+                {
+                    await ReleaseClaimAsync(moduleContext, claim.Id, cancellationToken);
+                }
+
+                return response;
+            }
+            catch (Exception)
+            {
+                await ReleaseClaimAsync(moduleContext, claim.Id, CancellationToken.None);
+                throw;
+            }
+        }
+
         var isRelational =
             moduleContext.Database.ProviderName?.Contains(
                 "InMemory",
@@ -984,7 +1036,12 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
 
         if (
             ResponseMetadata.ResultValueType is not null
-            && typeof(System.IO.Stream).IsAssignableFrom(ResponseMetadata.ResultValueType)
+            && (
+                typeof(System.IO.Stream).IsAssignableFrom(ResponseMetadata.ResultValueType)
+                || ResponseMetadata.ResultValueType
+                    .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Any(p => typeof(System.IO.Stream).IsAssignableFrom(p.PropertyType))
+            )
         )
         {
             return null;
@@ -1167,6 +1224,8 @@ public sealed class PipelineIdempotencyReceipt
     public string PayloadHash { get; set; } = string.Empty;
 
     public string OperationName { get; set; } = string.Empty;
+
+    public string? ActorScope { get; set; }
 
     public string? SnapshotJson { get; set; }
 

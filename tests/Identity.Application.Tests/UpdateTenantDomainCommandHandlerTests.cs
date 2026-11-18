@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -59,7 +59,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             new UpdateTenantDomainCommand(
                 "encrypted-tenant-id",
                 "encrypted-domain-id",
-                domain.RowVersion,
+                domain.RowVersion!,
                 "seif.com",
                 301
             ),
@@ -92,7 +92,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             new UpdateTenantDomainCommand(
                 "encrypted-tenant-id",
                 "encrypted-domain-id",
-                domain.RowVersion,
+                domain.RowVersion!,
                 null,
                 null
             ),
@@ -122,7 +122,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             new UpdateTenantDomainCommand(
                 "encrypted-tenant-id",
                 "encrypted-domain-id",
-                domain.RowVersion,
+                domain.RowVersion!,
                 "seif.com",
                 308
             ),

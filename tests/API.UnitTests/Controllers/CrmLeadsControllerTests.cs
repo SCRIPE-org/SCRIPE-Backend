@@ -1,6 +1,6 @@
 using API.Controllers.CRM;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Commands.Leads;
@@ -249,9 +249,9 @@ public sealed class CrmLeadsControllerTests
         var controller = new API.Controllers.PaymentGatewaySettingsController(resolver);
         var response = await controller.TestConnection("Stripe", CancellationToken.None);
 
-        var objectResult = response.Should().BeOfType<ObjectResult>().Subject;
+        var objectResult = response.Should().BeOfTypeAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status502BadGateway);
-        var error = objectResult.Value.Should().BeOfType<ErrorResponse>().Subject;
+        var error = objectResult.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
         error.ErrorCode.Should().Be("GATEWAY_CREDENTIALS_INVALID");
     }
 
@@ -263,9 +263,9 @@ public sealed class CrmLeadsControllerTests
 
         var response = await controller.ExportDashboard(CancellationToken.None);
 
-        var objectResult = response.Should().BeOfType<ObjectResult>().Subject;
+        var objectResult = response.Should().BeOfTypeAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status501NotImplemented);
-        var error = objectResult.Value.Should().BeOfType<ErrorResponse>().Subject;
+        var error = objectResult.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
         error.ErrorCode.Should().Be("NOT_IMPLEMENTED");
     }
 
@@ -292,7 +292,7 @@ public sealed class CrmLeadsControllerTests
             CancellationToken.None
         );
 
-        var badRequest = response.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var badRequest = response.Should().BeOfTypeAndWhich<BadRequestObjectResult>().Subject;
         badRequest.Value.Should().BeOfType<ErrorResponse>();
     }
 

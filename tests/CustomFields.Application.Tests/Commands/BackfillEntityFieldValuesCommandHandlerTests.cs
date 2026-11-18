@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -424,9 +424,9 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         result.Value.ValuesCreated.Should().Be(1);
         captured.Should().NotBeNull();
         captured!.ValueText.Should().BeNull(); // source never set ValueText for these types
-        captured.ValueNumber.Should().Be(type == CustomFieldValueType.Number ? 42m : null);
-        captured.ValueBoolean.Should().Be(type == CustomFieldValueType.Boolean ? true : null);
-        captured.ValueDate.Should().Be(type == CustomFieldValueType.Date ? expectedDate : null);
+        (captured.ValueNumber == (type == CustomFieldValueType.Number ? 42m : (decimal?)null)).Should().BeTrue();
+        (captured.ValueBoolean == (type == CustomFieldValueType.Boolean ? true : (bool?)null)).Should().BeTrue();
+        (captured.ValueDate == (type == CustomFieldValueType.Date ? expectedDate : (DateTime?)null)).Should().BeTrue();
     }
 
     [Fact]

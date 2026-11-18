@@ -20,7 +20,7 @@ namespace API.Controllers.DataTransfer;
 /// formula-safe exports, mapping presets, and job history dispatched via AstraFlow Mediator.
 /// </summary>
 [ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/data-transfer")]
-[BelongsToModule("DataTransfer"), Authorize, EnableRateLimiting("per-user")]
+[BelongsToModule("DataTransfer"), Authorize, AdminOnly, EnableRateLimiting("per-user")]
 public sealed class DataTransferController(ISender mediator) : ControllerBase
 {
     /// <summary>
@@ -85,6 +85,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// </summary>
     [HttpPost("inspect")]
     [PermissionRequired("datatransfer.jobs.manage")]
+    [EnableRateLimiting("export-heavy")]
     [RequestSizeLimit(26_214_400)]
     [RequestFormLimits(MultipartBodyLengthLimit = 26_214_400)]
     [ProducesResponseType(typeof(DataExchangeInspectResponseDto), StatusCodes.Status200OK)]
@@ -98,12 +99,30 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
         if (file is null || file.Length == 0)
             return this.BadRequestError("A non-empty .xlsx, .csv, or .tsv file is required.");
 
-        await using var stream = file.OpenReadStream();
-        var result = await mediator.Send(
-            new InspectDataExchangeUploadCommand(entityKey, stream, file.FileName, multiSheet),
-            ct
-        );
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        await using var rawStream = file.OpenReadStream();
+        Stream streamToInspect = rawStream;
+        MemoryStream? seekableBuffer = null;
+        try
+        {
+            if (!rawStream.CanSeek)
+            {
+                seekableBuffer = new MemoryStream();
+                await rawStream.CopyToAsync(seekableBuffer, ct);
+                seekableBuffer.Position = 0;
+                streamToInspect = seekableBuffer;
+            }
+
+            var result = await mediator.Send(
+                new InspectDataExchangeUploadCommand(entityKey, streamToInspect, file.FileName, multiSheet),
+                ct
+            );
+            return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        }
+        finally
+        {
+            if (seekableBuffer is not null)
+                await seekableBuffer.DisposeAsync();
+        }
     }
 
     /// <summary>
@@ -111,6 +130,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// </summary>
     [HttpPost("dry-run")]
     [PermissionRequired("datatransfer.jobs.manage")]
+    [EnableRateLimiting("export-heavy")]
     [ProducesResponseType(typeof(DataExchangeDryRunResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> DryRun(
         [FromBody] DataExchangeDryRunRequestDto request,
@@ -126,6 +146,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// </summary>
     [HttpPost("import")]
     [PermissionRequired("datatransfer.jobs.manage")]
+    [EnableRateLimiting("export-heavy")]
     [ProducesResponseType(typeof(DataExchangeExecuteImportResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> ExecuteImport(
         [FromBody] DataExchangeExecuteImportRequestDto request,

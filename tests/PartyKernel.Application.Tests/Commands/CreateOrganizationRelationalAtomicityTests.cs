@@ -743,7 +743,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         var handler = new GetPartyPersonByIdQueryHandler(
             new PartyPersonRepository(foreignContext),
-            Substitute.For<AstraFlow.Mapper.IMapper>(),
+            new AstraFlow.Mapper.SecureIdMapper(new AstraFlow.Testing.TestSecureIdCodec()),
             localizer
         );
 

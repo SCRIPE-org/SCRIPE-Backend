@@ -38,6 +38,13 @@ public interface IIdempotentCommand
     bool RequiresIdempotencyKey => false;
 
     /// <summary>
+    /// Whether the idempotency behavior should execute the handler outside a database transaction
+    /// (for commands that stream blob I/O or external storage uploads before writing the receipt).
+    /// Defaults to <c>false</c>.
+    /// </summary>
+    bool BypassBusinessTransaction => false;
+
+    /// <summary>
     /// Whether the response from this command is safe to cache and replay from the idempotency receipt store.
     /// When false (e.g., file streams, image uploads, non-cacheable binary payloads, or tokens/secrets), the pipeline executes the handler
     /// without serializing or caching the response payload in the receipt store.
@@ -59,4 +66,14 @@ public interface IIdempotentReplayResult
     /// True when the response payload was reconstructed from a previously committed idempotency receipt.
     /// </summary>
     bool IsReplay { get; }
+}
+
+/// <summary>
+/// Optional contract for commands containing non-JSON payloads (such as seekable <see cref="System.IO.Stream"/>s)
+/// to supply a deterministic SHA-256 request payload fingerprint for idempotency conflict detection.
+/// </summary>
+public interface ICustomIdempotencyFingerprint
+{
+    /// <summary>Computes a canonical lowercase hexadecimal SHA-256 payload digest.</summary>
+    string ComputePayloadHash();
 }

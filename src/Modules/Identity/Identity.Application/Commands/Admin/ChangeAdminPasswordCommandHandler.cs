@@ -232,17 +232,28 @@ public sealed class ChangeAdminPasswordCommandHandler
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "Administrative Password Rotated",
-                "Your enterprise administrative password was changed and all prior sessions were revoked.",
-                Core.Domain.Enums.NotificationType.Warning,
-                Core.Domain.Enums.NotificationTarget.User,
-                userId: admin.Id,
-                tenantId: _currentUser.TenantId,
-                category: Core.Domain.Enums.NotificationCategory.Security,
-                actionUrl: "/account/security",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Administrative Password Rotated",
+                    "Your enterprise administrative password was changed and all prior sessions were revoked.",
+                    Core.Domain.Enums.NotificationType.Warning,
+                    Core.Domain.Enums.NotificationTarget.User,
+                    userId: admin.Id,
+                    tenantId: _currentUser.TenantId,
+                    category: Core.Domain.Enums.NotificationCategory.Security,
+                    actionUrl: "/account/security",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Post-commit password rotation notification failed for admin {AdminId}.",
+                    admin.Id
+                );
+            }
         }
 
         return Result.Success();

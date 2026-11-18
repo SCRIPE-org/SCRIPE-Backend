@@ -21,13 +21,21 @@ public sealed class GetOpportunityByIdQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly ICrmAccountPartyRefRepository? _accountRepository;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _userLookupReader;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? _teamLookupReader;
 
     public GetOpportunityByIdQueryHandler(
         ICrmOpportunityRepository opportunityRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
+        ICrmAccountPartyRefRepository? accountRepository = null,
+        Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? userLookupReader = null,
+        Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? teamLookupReader = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -35,6 +43,10 @@ public sealed class GetOpportunityByIdQueryHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _partyReadService = partyReadService;
+        _accountRepository = accountRepository;
+        _userLookupReader = userLookupReader;
+        _teamLookupReader = teamLookupReader;
     }
 
     public async Task<Result<OpportunityDetailDto>> Handle(
@@ -57,6 +69,17 @@ public sealed class GetOpportunityByIdQueryHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.opportunities.read")
+        )
+        {
+            return Error.Forbidden(
+                "Forbidden",
+                "You do not have permission to read opportunities."
             );
         }
 
@@ -91,11 +114,22 @@ public sealed class GetOpportunityByIdQueryHandler
             "crm.opportunities",
             ct
         );
+        var displayNames = await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
+            tenantId.Value,
+            [opportunity],
+            _partyReadService,
+            _accountRepository,
+            _opportunityRepository,
+            _userLookupReader,
+            _teamLookupReader,
+            ct
+        );
         var opportunityDto = CrmOpportunityDtoMapper.MapToDto(
             opportunity,
             restrictedFields,
             _idEncryption,
-            isReplay: false
+            isReplay: false,
+            displayNames.GetValueOrDefault(opportunity.Id)
         );
 
         var historyEntities = await _opportunityRepository.GetStageHistoryAsync(opportunity.Id, ct);

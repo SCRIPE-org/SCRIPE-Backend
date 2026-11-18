@@ -174,17 +174,28 @@ public sealed class CompletePasskeyRegistrationHandler
 
             if (_notificationService is not null)
             {
-                await _notificationService.SendAsync(
-                    "New WebAuthn Passkey Enrolled",
-                    $"Hardware passkey '{passkey.DeviceName}' was enrolled on your enterprise account.",
-                    NotificationType.Info,
-                    NotificationTarget.User,
-                    userId: adminId.Value,
-                    tenantId: _currentUser.TenantId,
-                    category: NotificationCategory.Security,
-                    actionUrl: "/account/security",
-                    ct: ct
-                );
+                try
+                {
+                    await _notificationService.SendAsync(
+                        "New WebAuthn Passkey Enrolled",
+                        $"Hardware passkey '{passkey.DeviceName}' was enrolled on your enterprise account.",
+                        NotificationType.Info,
+                        NotificationTarget.User,
+                        userId: adminId.Value,
+                        tenantId: _currentUser.TenantId,
+                        category: NotificationCategory.Security,
+                        actionUrl: "/account/security",
+                        ct: ct
+                    );
+                }
+                catch (Exception notifEx)
+                {
+                    _logger.LogWarning(
+                        notifEx,
+                        "Non-fatal failure dispatching passkey registration notification for admin {AdminId}",
+                        adminId.Value
+                    );
+                }
             }
 
             _logger.LogInformation(

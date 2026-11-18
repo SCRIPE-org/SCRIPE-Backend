@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated hierarchy mapper for <see cref="TenantTreeNode"/> using AstraFlow 2.3.0 Roslyn generator.
+/// Compile-time source-generated hierarchy mapper for <see cref="TenantTreeNode"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
 public static partial class TenantTreeMaps
 {

@@ -67,13 +67,13 @@ public sealed class EnterpriseSecurityAndQuotaTests
     // ═══════════════════════════════════════════════════════════════════════════
 
     [Fact]
-    public async Task CustomFieldBridge_ApplyBatchPatchAsync_WhenNoTenantByokSecret_EncryptsConfidentialFieldWithPlatformKey()
+    public async Task CustomFieldBridge_ApplyBatchPatchAsync_EnforcesActiveTenantEncryptionKeyAndEncryptsWithTenantSecret()
     {
         var tenantId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
         var currentUser = new ConfigurableCurrentUser(
             tenantId,
-            permissions: ["crm.leads.sensitive.view"]
+            permissions: ["custom-fields.view-sensitive"]
         );
 
         await using var cfDb = CreateCustomFieldsDb(tenantId, currentUser);
@@ -82,9 +82,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EntityTypeKey = "crm.lead",
-            Key = "passport_secret",
-            LabelEn = "Passport Secret",
-            LabelAr = "رقم الجواز السري",
+            Key = "passport_number",
+            LabelEn = "Passport Number",
+            LabelAr = "رقم جواز السفر",
             ValueType = CustomFieldValueType.Text,
             Sensitivity = FieldSensitivity.Confidential,
             IsActive = true,
@@ -96,10 +96,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var fieldEncryption = CreateRealFieldEncryptionService();
         var bridge = CreateRealCustomFieldBridge(cfDb, currentUser, fieldEncryption);
 
-        var errors = await bridge.ApplyBatchPatchAsync(
+        // Fail closed when no active CustomFieldTenantEncryptionKey is provisioned for confidential custom fields
+        var missingKeyErrors = await bridge.ApplyBatchPatchAsync(
             entityTypeKey: "crm.lead",
             permissionResource: "crm.leads",
-            mappedCustomFieldKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_secret" },
+            mappedCustomFieldKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_number" },
             rows:
             [
                 new CustomFieldBatchRowInput(
@@ -107,7 +108,40 @@ public sealed class EnterpriseSecurityAndQuotaTests
                     OwnerEntityId: ownerId,
                     Values: new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                     {
-                        ["cf:passport_secret"] = "SECRET-PASS-99",
+                        ["cf:passport_number"] = "SECRET-PASS-99",
+                    }
+                ),
+            ]
+        );
+        missingKeyErrors.Should().ContainSingle(e => e.ErrorCode == "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED");
+
+        // Provision active tenant BYOK key -> encryption and export decryption succeed
+        const string rawTenantSecret = "tenant-secret-key-for-confidential-cf-test";
+        cfDb.Set<CustomFieldTenantEncryptionKey>().Add(
+            new CustomFieldTenantEncryptionKey
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                TenantCode = "TENANT_BYOK",
+                Status = EncryptionKeyStatus.Active,
+                ActiveVersion = 1,
+                EncryptedTenantSecret = fieldEncryption.EncryptTenantSecret(rawTenantSecret),
+            }
+        );
+        await cfDb.SaveChangesAsync();
+
+        var errors = await bridge.ApplyBatchPatchAsync(
+            entityTypeKey: "crm.lead",
+            permissionResource: "crm.leads",
+            mappedCustomFieldKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_number" },
+            rows:
+            [
+                new CustomFieldBatchRowInput(
+                    RowNumber: 2,
+                    OwnerEntityId: ownerId,
+                    Values: new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["cf:passport_number"] = "SECRET-PASS-99",
                     }
                 ),
             ]
@@ -123,7 +157,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         persisted.ValueText.Should().NotContain("SECRET-PASS-99");
         fieldEncryption.IsEncrypted(persisted.ValueText).Should().BeTrue();
         fieldEncryption
-            .Decrypt(persisted.ValueText!, tenantId, "default", ownerId, fieldDef.Id, customTenantSecret: null)
+            .Decrypt(persisted.ValueText!, tenantId, "TENANT_BYOK", ownerId, fieldDef.Id, customTenantSecret: rawTenantSecret)
             .Should()
             .Be("SECRET-PASS-99");
 
@@ -133,12 +167,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             [ownerId],
             new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         );
-        exported[ownerId]["cf:passport_secret"].Should().Be("SECRET-PASS-99");
+        exported[ownerId]["cf:passport_number"].Should().Be("SECRET-PASS-99");
     }
 
     [Theory]
-    [InlineData("custom_fields.sensitive.view")]
-    [InlineData("crm.leads.sensitive.view")]
+    [InlineData("custom-fields.view-sensitive")]
     public async Task CustomFieldBridge_GetExportValuesBatchAsync_AuthorizedCaller_DecryptsWithoutMutatingTrackedEntity(
         string grantedSensitivePermission
     )
@@ -156,9 +189,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             EntityTypeKey = "crm.lead",
-            Key = "passport_secret",
-            LabelEn = "Passport Secret",
-            LabelAr = "رقم الجواز السري",
+            Key = "passport_number",
+            LabelEn = "Passport Number",
+            LabelAr = "رقم جواز السفر",
             ValueType = CustomFieldValueType.Text,
             Sensitivity = FieldSensitivity.Confidential,
             IsActive = true,
@@ -198,7 +231,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         );
 
         exported.Should().ContainKey(ownerId);
-        exported[ownerId]["cf:passport_secret"].Should().Be("CONFIDENTIAL-VIP-42");
+        exported[ownerId]["cf:passport_number"].Should().Be("CONFIDENTIAL-VIP-42");
 
         // Decryption must operate on detached clones and never mutate tracked EF entities.
         trackedValue.ValueText.Should().Be(encryptedCiphertext);
@@ -218,9 +251,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
             Id = fieldId,
             TenantId = tenantId,
             EntityTypeKey = "crm.lead",
-            Key = "passport_secret",
-            LabelEn = "Passport Secret",
-            LabelAr = "رقم الجواز السري",
+            Key = "passport_number",
+            LabelEn = "Passport Number",
+            LabelAr = "رقم جواز السفر",
             ValueType = CustomFieldValueType.Text,
             Sensitivity = FieldSensitivity.Confidential,
             IsActive = true,
@@ -237,7 +270,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             customTenantSecret: null
         );
 
-        // 1. Unauthorized caller (no custom_fields.sensitive.view and no crm.leads.sensitive.view)
+        // 1. Unauthorized caller (no custom-fields.view-sensitive) -> confidential field omitted
         var unauthorizedUser = new ConfigurableCurrentUser(tenantId, permissions: ["crm.leads.view"]);
         await using (var cfDbUnauthorized = CreateCustomFieldsDb(tenantId, unauthorizedUser))
         {
@@ -263,11 +296,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 [ownerId],
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             );
-            exportedUnauthorized[ownerId]["cf:passport_secret"].Should().Be(RedactedSentinel);
+            exportedUnauthorized.GetValueOrDefault(ownerId)?.Should().NotContainKey("cf:passport_number");
         }
 
-        // 2. Authorized caller, but decryption throws -> catches gracefully and yields [REDACTED]
-        var authorizedUser = new ConfigurableCurrentUser(tenantId, permissions: ["custom_fields.sensitive.view"]);
+        // 2. Authorized caller, but decryption throws -> catches gracefully and omits unreadable confidential field
+        var authorizedUser = new ConfigurableCurrentUser(tenantId, permissions: ["custom-fields.view-sensitive"]);
         await using var cfDbFailing = CreateCustomFieldsDb(tenantId, authorizedUser);
         cfDbFailing.CustomFields.Add(
             new CustomField
@@ -275,9 +308,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 Id = fieldId,
                 TenantId = tenantId,
                 EntityTypeKey = "crm.lead",
-                Key = "passport_secret",
-                LabelEn = "Passport Secret",
-                LabelAr = "رقم الجواز السري",
+                Key = "passport_number",
+                LabelEn = "Passport Number",
+                LabelAr = "رقم جواز السفر",
                 ValueType = CustomFieldValueType.Text,
                 Sensitivity = FieldSensitivity.Confidential,
                 IsActive = true,
@@ -320,7 +353,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             [ownerId],
             new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         );
-        exportedFailing[ownerId]["cf:passport_secret"].Should().Be(RedactedSentinel);
+        exportedFailing.Should().ContainKey(ownerId);
+        exportedFailing[ownerId].Should().NotContainKey("cf:passport_number");
     }
 
     [Fact]
@@ -338,7 +372,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 "crm.leads.import",
                 "crm.leads.create",
                 "crm.leads.update",
-                "crm.leads.sensitive.view",
+                "custom-fields.view-sensitive",
             ]
         );
 
@@ -358,9 +392,23 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 IsDeleted = false,
             }
         );
+        cfDb.Set<CustomFieldTenantEncryptionKey>().Add(
+            new CustomFieldTenantEncryptionKey
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                TenantCode = "TENANT_FAIL",
+                Status = EncryptionKeyStatus.Active,
+                ActiveVersion = 1,
+                EncryptedTenantSecret = "encrypted-tenant-secret",
+            }
+        );
         await cfDb.SaveChangesAsync();
 
         var failingEncryption = Substitute.For<IFieldEncryptionService>();
+        failingEncryption
+            .DecryptTenantSecret(Arg.Any<string>(), Arg.Any<int>())
+            .Returns("plaintext-tenant-secret");
         failingEncryption
             .Encrypt(
                 Arg.Any<string>(),
@@ -478,6 +526,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 ["CRM.MaxLeads"] = QuotaResourceTypes.CrmLead,
                 ["CRM.MaxOpportunities"] = QuotaResourceTypes.CrmOpportunity,
                 ["PartyKernel.Parties.MaxPerTenant"] = QuotaResourceTypes.Party,
+                ["Integrations.ApiKeys.MaxPerTenant"] = QuotaResourceTypes.ApiKey,
                 ["Venue.MaxReservationsPerMonth"] = QuotaResourceTypes.Reservation,
             }
         );
@@ -578,13 +627,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
         );
         var realRepo = new QuotaCounterRepository(entitlementsDb, NullLogger<QuotaCounterRepository>.Instance);
         await realRepo.EnsureCounterAsync(tenantId, QuotaResourceTypes.User, maxLimit: 25, currentUsed: 7);
+        // When Reserved == 0, EnsureCounterAsync reconciles Used to live currentUsed (99)
         await realRepo.EnsureCounterAsync(tenantId, QuotaResourceTypes.User, maxLimit: 25, currentUsed: 99);
 
         var efCounter = await entitlementsDb.QuotaCounters.AsNoTracking()
             .IgnoreQueryFilters()
             .SingleAsync(c => c.TenantId == tenantId && c.ResourceType == QuotaResourceTypes.User);
         efCounter.Max.Should().Be(25);
-        efCounter.Used.Should().Be(7);
+        efCounter.Used.Should().Be(99);
         efCounter.Reserved.Should().Be(0);
         efCounter.PoolMax.Should().Be(-1);
     }
@@ -1045,7 +1095,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
             new DownloadDataExchangeArtifactQuery(Guid.NewGuid(), "rejected"),
         ];
 
-        instances.Select(q => q.GetType()).Should().BeEquivalentTo(queryTypes);
+        instances.Select(q => q.GetType().FullName!).OrderBy(n => n, StringComparer.Ordinal).ToArray()
+            .Should()
+            .Equal(queryTypes.Select(t => t.FullName!).OrderBy(n => n, StringComparer.Ordinal).ToArray());
 
         foreach (var q in instances)
         {
@@ -1161,7 +1213,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         traversalResult.Error!.Code.Should().Be("DataTransfer.InvalidArtifactKind");
         blobStorage.RequestedKeys.Should().NotContain(k => k.Contains("..", StringComparison.Ordinal));
 
-        // 7. Physical LocalBlobStorage strips traversal directories cleanly and confines I/O inside container root
+        // 7. Physical LocalBlobStorage rejects traversal paths fail-closed and preserves tenant sub-path isolation
         var tempRoot = Path.Combine(Path.GetTempPath(), $"scripe-blob-traversal-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempRoot);
         try
@@ -1178,18 +1230,29 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 NullLogger<LocalBlobStorage>.Instance
             );
 
-            var outsideRead = await localStorage.DownloadAsync("data-transfer", "../../etc/passwd");
-            outsideRead.Should().BeNull();
+            var outsideReadAct = async () => await localStorage.DownloadAsync("data-transfer", "../../etc/passwd");
+            await outsideReadAct.Should().ThrowAsync<System.Security.SecurityException>();
 
-            await using (var ms = new MemoryStream([1, 2, 3]))
+            var uploadTraversalAct = async () =>
             {
+                await using var ms = new MemoryStream([1, 2, 3]);
                 await localStorage.UploadAsync("data-transfer", "..\\..\\secret.txt", ms);
-            }
+            };
+            await uploadTraversalAct.Should().ThrowAsync<System.Security.SecurityException>();
             File.Exists(Path.Combine(tempRoot, "secret.txt")).Should().BeFalse();
-            File.Exists(Path.Combine(tempRoot, "blobs", "data-transfer", "secret.txt")).Should().BeTrue();
 
             var emptySegmentAct = async () => await localStorage.DownloadAsync("data-transfer", "../../");
-            await emptySegmentAct.Should().ThrowAsync<ArgumentException>();
+            await emptySegmentAct.Should().ThrowAsync<System.Security.SecurityException>();
+
+            var tenantAId = Guid.NewGuid();
+            var tenantBId = Guid.NewGuid();
+            await using (var msA = new MemoryStream([10, 20]))
+                await localStorage.UploadAsync("data-transfer", $"staging/{tenantAId:N}/file.xlsx", msA);
+            await using (var msB = new MemoryStream([30, 40]))
+                await localStorage.UploadAsync("data-transfer", $"staging/{tenantBId:N}/file.xlsx", msB);
+
+            File.Exists(Path.Combine(tempRoot, "blobs", "data-transfer", "staging", tenantAId.ToString("N"), "file.xlsx")).Should().BeTrue();
+            File.Exists(Path.Combine(tempRoot, "blobs", "data-transfer", "staging", tenantBId.ToString("N"), "file.xlsx")).Should().BeTrue();
         }
         finally
         {

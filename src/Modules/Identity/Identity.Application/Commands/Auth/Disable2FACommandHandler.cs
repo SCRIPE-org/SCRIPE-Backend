@@ -7,6 +7,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -23,6 +24,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
+    private readonly ILogger<Disable2FACommandHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Disable2FACommandHandler"/> class.
@@ -34,7 +36,8 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
-        INotificationService? notificationService = null
+        INotificationService? notificationService = null,
+        ILogger<Disable2FACommandHandler>? logger = null
     )
     {
         _adminRepository = adminRepository;
@@ -44,6 +47,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         _auditService = auditService;
         _l = localizer;
         _notificationService = notificationService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -119,17 +123,28 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "Two-Factor Authentication (2FA) Disabled",
-                "TOTP Multi-Factor Authentication was disabled on your enterprise account.",
-                Core.Domain.Enums.NotificationType.Warning,
-                Core.Domain.Enums.NotificationTarget.User,
-                userId: admin.Id,
-                tenantId: admin.TenantId,
-                category: Core.Domain.Enums.NotificationCategory.Security,
-                actionUrl: "/account/security",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Two-Factor Authentication (2FA) Disabled",
+                    "TOTP Multi-Factor Authentication was disabled on your enterprise account.",
+                    Core.Domain.Enums.NotificationType.Warning,
+                    Core.Domain.Enums.NotificationTarget.User,
+                    userId: admin.Id,
+                    tenantId: admin.TenantId,
+                    category: Core.Domain.Enums.NotificationCategory.Security,
+                    actionUrl: "/account/security",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit 2FA disablement notification failed for admin {AdminId}.",
+                    admin.Id
+                );
+            }
         }
 
         return true;

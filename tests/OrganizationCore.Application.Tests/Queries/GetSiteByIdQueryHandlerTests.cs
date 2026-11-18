@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -17,13 +18,15 @@ public sealed class GetSiteByIdQueryHandlerTests
 {
     private readonly ISiteRepository _repository = Substitute.For<ISiteRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetSiteByIdQueryHandler _handler;
 
     public GetSiteByIdQueryHandlerTests()
     {
-        _handler = new GetSiteByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetSiteByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -32,14 +35,24 @@ public sealed class GetSiteByIdQueryHandlerTests
         // Arrange
         var query = new GetSiteByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var branchId = Guid.NewGuid();
+        var createdAt = DateTime.UtcNow;
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Name = "Test Site",
+            BranchId = branchId,
+            Address = "123 Main St",
+            TimeZone = "America/New_York",
+            CreatedAt = createdAt,
+        };
         var expectedResponse = new SiteResponse(
-            query.Id,
+            _ids.Encrypt(decryptedGuid),
             "Test Site",
-            "encrypted-branch-id",
+            _ids.Encrypt(branchId),
             "123 Main St",
             "America/New_York",
-            DateTime.UtcNow,
+            createdAt,
             null
         );
 
@@ -47,14 +60,13 @@ public sealed class GetSiteByIdQueryHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<SiteResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedResponse);
+        result.Value.Should().BeEquivalentTo(expectedResponse);
     }
 
     [Fact]

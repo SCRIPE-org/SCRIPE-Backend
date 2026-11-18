@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
 using Xunit;

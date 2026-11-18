@@ -19,7 +19,12 @@ public sealed record DataTransferActorSnapshot(
     string? IpAddress,
     string? UserAgent,
     IReadOnlyList<string> Roles,
-    HashSet<string> Permissions
+    HashSet<string> Permissions,
+    bool IsMembershipContext = false,
+    Dictionary<string, List<string>>? RestrictedFields = null,
+    Dictionary<string, string>? PermissionScopes = null,
+    bool CanViewSensitiveCustomFields = false,
+    HashSet<string>? EffectivePermissions = null
 );
 
 /// <summary>
@@ -43,6 +48,22 @@ public static class DataExchangeAmbientContext
         if (!currentUser.Id.HasValue || !currentUser.IsAuthenticated)
             return null;
 
+        var effectivePermissions = currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var restrictedFields = currentUser.RestrictedFields.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value.ToList(),
+            StringComparer.OrdinalIgnoreCase
+        );
+        var permissionScopes = currentUser.PermissionScopes.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value,
+            StringComparer.OrdinalIgnoreCase
+        );
+        var canViewSensitive =
+            currentUser.IsSystemProtectedAdmin
+            || effectivePermissions.Contains("custom-fields.view-sensitive")
+            || currentUser.HasPermission("custom-fields.view-sensitive");
+
         return new DataTransferActorSnapshot(
             UserId: currentUser.Id.Value,
             Username: currentUser.Username ?? "system",
@@ -56,7 +77,12 @@ public static class DataExchangeAmbientContext
             IpAddress: currentUser.IpAddress,
             UserAgent: currentUser.UserAgent,
             Roles: currentUser.Roles.ToArray(),
-            Permissions: currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase)
+            Permissions: effectivePermissions,
+            IsMembershipContext: currentUser.IsMembershipContext,
+            RestrictedFields: restrictedFields,
+            PermissionScopes: permissionScopes,
+            CanViewSensitiveCustomFields: canViewSensitive,
+            EffectivePermissions: new HashSet<string>(effectivePermissions, StringComparer.OrdinalIgnoreCase)
         );
     }
 

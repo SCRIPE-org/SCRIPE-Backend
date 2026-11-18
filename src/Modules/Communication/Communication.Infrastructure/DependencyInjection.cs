@@ -28,7 +28,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddCommunicationModule(
         this IServiceCollection services,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IHostEnvironment? environment = null
     )
     {
         // Register Application services (mapping rules)
@@ -105,14 +106,53 @@ public static class DependencyInjection
         var emailSection = configuration.GetSection(
             Communication.Infrastructure.Settings.EmailSettings.SectionName
         );
-        var provider = emailSection["Provider"];
-        var emailMode = emailSection["Mode"] ?? "Dev";
+        var boundEmailSettings = new Communication.Infrastructure.Settings.EmailSettings();
+        emailSection.Bind(boundEmailSettings);
 
-        if (string.IsNullOrWhiteSpace(provider))
+        var provider = emailSection["Provider"];
+        var emailMode = emailSection["Mode"];
+        var isDevelopment =
+            environment?.IsDevelopment() == true
+            || string.Equals(
+                configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"],
+                "Development",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+        if (string.Equals(emailMode, "Dev", StringComparison.OrdinalIgnoreCase))
         {
-            provider = emailMode.Equals("Prod", StringComparison.OrdinalIgnoreCase)
+            // Explicit Dev mode always uses DevEmailSender even when base config specifies Provider="Resend".
+            provider = "Dev";
+        }
+        else if (string.IsNullOrWhiteSpace(provider))
+        {
+            provider = string.Equals(emailMode, "Prod", StringComparison.OrdinalIgnoreCase)
                 ? "Resend"
                 : "Dev";
+        }
+
+        if (
+            provider.Equals("Resend", StringComparison.OrdinalIgnoreCase)
+            && isDevelopment
+            && Communication.Infrastructure.Services.ResendEmailSender.IsMissingOrPlaceholderApiKey(
+                Communication.Infrastructure.Services.ResendEmailSender.ResolveApiKey(
+                    boundEmailSettings
+                )
+            )
+        )
+        {
+            // Keep Development resilient when local overrides (.env / appsettings.local.json) leave
+            // Email:Provider="Resend" without a valid API key.
+            provider = "Dev";
+        }
+
+        if (
+            provider.Equals("Smtp", StringComparison.OrdinalIgnoreCase)
+            && isDevelopment
+            && string.IsNullOrWhiteSpace(boundEmailSettings.Host)
+        )
+        {
+            provider = "Dev";
         }
 
         if (provider.Equals("Resend", StringComparison.OrdinalIgnoreCase))

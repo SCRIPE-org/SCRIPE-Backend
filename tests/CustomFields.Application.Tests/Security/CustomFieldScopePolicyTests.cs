@@ -203,7 +203,7 @@ public sealed class CustomFieldScopePolicyTests
         var decision = _policy.ResolveExistingScope(entity);
 
         decision.Scope.Should().Be(expectedScope);
-        decision.TenantId.Should().Be(entity.TenantId);
+        (decision.TenantId == entity.TenantId).Should().BeTrue();
         decision.IsGloballyAvailable.Should().Be(isGloballyAvailable);
     }
 

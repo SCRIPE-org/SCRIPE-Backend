@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Xunit;
@@ -148,11 +148,11 @@ public sealed class LiveFullHappyPathGateTests
                 reader
                     .GetBoolean(0)
                     .Should()
-                    .BeFalse("Operational default must be initially disabled");
+                    .BeFalse();
                 reader
                     .GetBoolean(1)
                     .Should()
-                    .BeFalse("Operational cancellation exposure must be initially disabled");
+                    .BeFalse();
             }
 
             // ── Step 5: Enable Guest Experience (A1.5) ──
@@ -406,7 +406,7 @@ public sealed class LiveFullHappyPathGateTests
             // Verify Set-Cookie header has HttpOnly, SameSite=Lax, and scr_guest_session
             var allCookies = sessionResponse.Headers.GetValues("Set-Cookie").ToList();
             var guestCookie = allCookies.FirstOrDefault(c => c.Contains("scr_guest_session="));
-            guestCookie.Should().NotBeNull("Response must set scr_guest_session cookie");
+            guestCookie.Should().NotBeNull();
             guestCookie!.ToLowerInvariant().Should().Contain("httponly");
             guestCookie.ToLowerInvariant().Should().Contain("samesite=lax");
 
@@ -520,9 +520,7 @@ public sealed class LiveFullHappyPathGateTests
                 reader
                     .IsDBNull(2)
                     .Should()
-                    .BeTrue(
-                        "ActorId MUST remain null for guest actions to protect Identity FK integrity"
-                    );
+                    .BeTrue();
                 reader.GetString(3).Should().Contain("Family emergency conflict");
             }
 

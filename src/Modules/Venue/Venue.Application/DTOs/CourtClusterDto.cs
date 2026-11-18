@@ -4,7 +4,7 @@ using Venue.Application.Mapping;
 namespace Venue.Application.DTOs;
 
 /// <summary>
-/// Read-model DTO for a CourtCluster demonstrating AstraFlow 2.3.0 collection mapping.
+/// Read-model DTO for a CourtCluster demonstrating AstraFlow 2.4.7 collection mapping.
 /// </summary>
 public class CourtClusterDto
 {

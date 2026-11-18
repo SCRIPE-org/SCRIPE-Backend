@@ -361,16 +361,11 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         return await q.FirstOrDefaultAsync(context.CancellationToken);
     }
 
-    private bool HasCustomFindExistingOverride()
-    {
-        var findMethod = GetType().GetMethod(
-            nameof(FindExistingEntityAsync),
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
-        );
-        return findMethod is not null
-            && findMethod.DeclaringType
-                != typeof(EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>);
-    }
+    /// <summary>
+    /// Indicates whether a subclass overrides <see cref="FindExistingEntityAsync"/> to resolve entities
+    /// by natural keys beyond primary <c>Id</c> (avoids reflection overhead per chunk).
+    /// </summary>
+    protected virtual bool UsesCustomFindExistingLookup => false;
 
     /// <inheritdoc />
     public virtual async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
@@ -384,7 +379,7 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var createdCount = 0;
         var preloaded = await PreloadExistingEntitiesAsync(rows, context);
-        var hasCustomRowLookup = HasCustomFindExistingOverride();
+        var hasCustomRowLookup = UsesCustomFindExistingLookup;
 
         foreach (var row in rows)
         {
@@ -522,18 +517,27 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
 
         const int ExportPageSize = 500;
         var remaining = Math.Clamp(query.MaxRows, 1, 50_000);
-        var offset = 0;
-
-        var orderedQuery = q
-            .OrderByDescending(x => x.CreatedAt)
-            .ThenBy(x => x.Id);
+        DateTime? lastCreatedAt = null;
+        Guid? lastId = null;
 
         while (remaining > 0)
         {
             ct.ThrowIfCancellationRequested();
             var take = Math.Min(ExportPageSize, remaining);
-            var page = await orderedQuery
-                .Skip(offset)
+            IQueryable<TEntity> pageQuery = q;
+            if (lastCreatedAt.HasValue && lastId.HasValue)
+            {
+                var cursorCreatedAt = lastCreatedAt.Value;
+                var cursorId = lastId.Value;
+                pageQuery = pageQuery.Where(x =>
+                    x.CreatedAt < cursorCreatedAt
+                    || (x.CreatedAt == cursorCreatedAt && x.Id.CompareTo(cursorId) > 0)
+                );
+            }
+
+            var page = await pageQuery
+                .OrderByDescending(x => x.CreatedAt)
+                .ThenBy(x => x.Id)
                 .Take(take)
                 .ToListAsync(ct);
 
@@ -550,7 +554,9 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
                 );
             }
 
-            offset += page.Count;
+            var last = page[^1];
+            lastCreatedAt = last.CreatedAt;
+            lastId = last.Id;
             remaining -= page.Count;
 
             if (page.Count < take)

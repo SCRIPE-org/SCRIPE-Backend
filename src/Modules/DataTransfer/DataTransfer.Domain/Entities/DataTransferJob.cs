@@ -9,7 +9,7 @@ namespace DataTransfer.Domain.Entities;
 /// holding staging/rejected/export blob pointers (24h TTL), quota lease references, actor snapshots,
 /// and transactional outbox domain events.
 /// </summary>
-public class DataTransferJob : AggregateRoot<Guid>, ITenantAwareEntity
+public class DataTransferJob : AggregateRoot<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
 {
     private Guid? _tenantId;
 
@@ -122,6 +122,9 @@ public class DataTransferJob : AggregateRoot<Guid>, ITenantAwareEntity
 
     /// <summary>Gets or sets the optimistic concurrency token for job ledger updates.</summary>
     public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>Advances the optimistic concurrency token prior to persistence.</summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
     /// <summary>
     /// Raises a <see cref="DataExchangeJobCompletedEvent"/> once for this job's terminal state so

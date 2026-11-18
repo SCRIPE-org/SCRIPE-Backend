@@ -10,7 +10,8 @@ namespace DataTransfer.Infrastructure.Services;
 /// </summary>
 public sealed partial class DataExchangeOrchestrator
 {
-    private async Task<(byte[] Bytes, int RowCount)> GenerateExportArtifactAsync(
+    private async Task<int> WriteExportArtifactAsync(
+        Stream destination,
         Guid tenantId,
         IEntityDataExchangeProvider provider,
         DataExchangeEntityDescriptor effectiveDesc,
@@ -54,9 +55,8 @@ public sealed partial class DataExchangeOrchestrator
 
         var includeAr = string.Equals(request.Locale, "ar", StringComparison.OrdinalIgnoreCase);
         var counter = new RowCountHolder();
-        using var ms = new MemoryStream();
         await _streamEngine.WriteDataWorkbookAsync(
-            ms,
+            destination,
             fmt,
             MakeSafeSheetName(effectiveDesc.DisplayNameEn),
             exportCols,
@@ -65,7 +65,7 @@ public sealed partial class DataExchangeOrchestrator
             ct
         );
 
-        return (ms.ToArray(), counter.Count);
+        return counter.Count;
     }
 
     private async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> StreamMergedExportRowsAsync(

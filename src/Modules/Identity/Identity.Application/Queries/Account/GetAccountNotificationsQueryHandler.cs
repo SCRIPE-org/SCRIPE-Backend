@@ -76,11 +76,7 @@ public sealed class GetAccountNotificationsQueryHandler
                 "Security & Zero-Trust Alerts",
                 "Password rotations, WebAuthn Passkey enrollments, 2FA changes, PAT issuance, and suspicious sign-in attempts.",
                 InAppEnabled: true,
-                EmailEnabled: IsEnabled(
-                    NotificationCategory.Security,
-                    NotificationChannel.Email,
-                    true
-                ),
+                EmailEnabled: true,
                 SmsEnabled: IsEnabled(NotificationCategory.Security, NotificationChannel.SMS, true),
                 PushEnabled: IsEnabled(
                     NotificationCategory.Security,

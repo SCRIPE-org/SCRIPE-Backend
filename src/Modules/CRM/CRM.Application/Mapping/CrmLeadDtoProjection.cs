@@ -102,4 +102,9 @@ public class CrmLeadDtoProjection
         nameof(CrmLeadDtoMapper.IdentityNullableDateTime)
     )]
     public DateTime? EnteredStageAtUtc { get; set; }
+
+    public string? PartyDisplayName { get; set; }
+    public string? AccountDisplayName { get; set; }
+    public string? PrimaryContactName { get; set; }
+    public string? OwnerDisplayName { get; set; }
 }

@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Entitlements.Application.Tests;
 

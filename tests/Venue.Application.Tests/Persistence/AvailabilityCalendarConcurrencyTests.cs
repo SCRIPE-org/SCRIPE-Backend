@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
 
@@ -17,7 +17,7 @@ public sealed class AvailabilityCalendarConcurrencyTests
 
         version
             .Should()
-            .NotBeNull("calendar replacement needs a provider-neutral persistence CAS token");
+            .NotBeNull();
         version!.ClrType.Should().Be(typeof(long));
         version.IsConcurrencyToken.Should().BeTrue();
     }

@@ -106,6 +106,22 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 DeptName = "Grassroots Coaching Unit",
                 TeamName = "Alexandria Grassroots Stars",
             },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                LegalName = "Arab Contractors Sporting Club (El-Mokawloon El-Arab)",
+                Country = "EG",
+                RegNum = "EGY-ACFC-1973",
+                BuName = "Football & Multi-Sport Operations",
+                BranchName = "Nasr City Main Campus",
+                TimeZone = "Africa/Cairo",
+                MainSiteId = DevSeedConstants.ArabContractorsMainSiteId,
+                MainSiteName = "Othman Ahmed Othman Stadium (Nasr City) / ستاد عثمان أحمد عثمان (مدينة نصر)",
+                SecondSiteId = (Guid?)DevSeedConstants.ArabContractorsEastSiteId,
+                SecondSiteName = (string?)"Arab Contractors 5th Settlement Branch / فرع التجمع الخامس",
+                DeptName = "First Team & Youth Football Academy",
+                TeamName = "Arab Contractors U-21 Elite Squad",
+            },
         };
 
         foreach (var tc in tenantConfigs)

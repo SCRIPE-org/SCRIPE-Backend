@@ -31,6 +31,7 @@ public sealed partial class UpdateOpportunityCommandHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
 
     public UpdateOpportunityCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
@@ -42,7 +43,8 @@ public sealed partial class UpdateOpportunityCommandHandler
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -55,6 +57,7 @@ public sealed partial class UpdateOpportunityCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _partyReadService = partyReadService;
     }
 
     public async Task<Result<CrmOpportunityDto>> Handle(
@@ -190,6 +193,14 @@ public sealed partial class UpdateOpportunityCommandHandler
             return Error.Validation(
                 "CRM_VALIDATION_FAILED",
                 "Estimated amount cannot be negative."
+            );
+        }
+
+        if (request.TargetCloseDate.HasValue && request.TargetCloseDate.Value.Year <= 1900)
+        {
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "Target close date must be a valid calendar date."
             );
         }
 
